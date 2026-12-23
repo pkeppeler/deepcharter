@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -64,6 +65,10 @@ public final class Terminals {
             case Access.Granted granted -> {
                 Optional<TerminalRefusal> refusal = run(player, granted, pos, action, args);
                 if (refusal.isPresent()) {
+                    // Its own handler's refusal has sent the page already, with why.
+                    if (TerminalActions.refreshes(action) && refusal.get() != TerminalRefusal.ACTION_REFUSED) {
+                        sendView(player, pos, granted);
+                    }
                     yield refuse(player, granted.type(), refusal.get());
                 }
                 sendView(player, pos, granted);
@@ -233,8 +238,12 @@ public final class Terminals {
             // action-bar: message.deepcharter.fuel.bad_amount message.deepcharter.fuel.no_pod
             // action-bar: message.deepcharter.fuel.tank_full message.deepcharter.fuel.no_room
             // action-bar: message.deepcharter.fuel.cannot_pay message.deepcharter.fuel.no_coolant_system
-            // action-bar: message.deepcharter.fuel.coolant_full
+            // action-bar: message.deepcharter.fuel.coolant_full message.deepcharter.pad.*
+            // action-bar: message.deepcharter.pad.desk.*
             player.sendOverlayMessage(refusal.get());
+            if (TerminalActions.refreshes(action)) {
+                sendView(player, pos, access, List.of(TerminalActions.pageLine(action, player, refusal.get())));
+            }
             return Optional.of(TerminalRefusal.ACTION_REFUSED);
         }
         return Optional.empty();
@@ -263,11 +272,17 @@ public final class Terminals {
     }
 
     private static void sendView(ServerPlayer player, BlockPos pos, Access.Granted access) {
+        sendView(player, pos, access, List.of());
+    }
+
+    /** As {@link #sendView(ServerPlayer, BlockPos, Access.Granted)}, with {@code said} after the sources' notices. */
+    private static void sendView(ServerPlayer player, BlockPos pos, Access.Granted access, List<Component> said) {
         if (ServerPlayNetworking.canSend(player, TerminalViewPayload.TYPE)) {
             MinecraftServer server = player.level().getServer();
             Optional<TerminalFeature> feature =
                     TerminalFeatures.supply(access.type(), server, player, access.charter(), pos);
-            List<Component> notices = TerminalNotices.collect(server, player, access.charter(), pos);
+            List<Component> notices = new ArrayList<>(TerminalNotices.collect(server, player, access.charter(), pos));
+            notices.addAll(said);
             PodChoice pods =
                     PodPick.serves(access.type()) ? PodPick.choice(player, pos, access.charter()) : PodChoice.NONE;
             ServerPlayNetworking.send(

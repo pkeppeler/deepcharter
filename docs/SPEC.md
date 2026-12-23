@@ -394,6 +394,7 @@ Staged.
 
 - Teleport only between pads you have built, paired with each other, at a power cost that grows with depth and mass.
 - They carry players and pods with empty cargo bays. Nothing mined teleports.
+- Built (#2208, [ADR 0217](adr/0217-pads-pair-an-outpost-plate-with-the-hoist-house-and-carry-nothing-mined.md)): a charter sets a plate in its outpost's hall, and the plate pairs with the Hoist House in Prosperity. There is no outpost-to-outpost trip. A trip waits for a 3 second count that moving or damage calls off. Only a person's way home takes debt, and a pad arrival is no depth reached.
 
 The Behemoth's anchor mode is a temporary outpost.
 

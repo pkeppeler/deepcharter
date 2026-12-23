@@ -19,6 +19,18 @@ import net.minecraft.server.MinecraftServer;
 public final class OutpostAccess {
     private OutpostAccess() {}
 
+    /**
+     * True when {@code viewer} may use what is {@code owner}'s at depth: their own, or a live charter's that shares its
+     * outposts.
+     */
+    public static boolean mayUse(MinecraftServer server, CharterId viewer, CharterId owner) {
+        return viewer.equals(owner)
+                || Charters.readableFind(server, owner)
+                        .filter(Charter::outpostsShared)
+                        .filter(charter -> !charter.dormant())
+                        .isPresent();
+    }
+
     /** {@code action}, run only when {@link #refusal} has none. */
     public static TerminalAction guarded(TerminalAction action) {
         return context -> refusal(context).or(() -> action.run(context));
@@ -45,14 +57,8 @@ public final class OutpostAccess {
             return Optional.of(Component.translatable("message.deepcharter.outpost.not_yours"));
         }
         Optional<CharterId> acting = context.charter().map(Charter::id);
-        if (acting.equals(owner)) {
-            return Optional.empty();
-        }
-        boolean shared = acting.isPresent()
-                && Charters.readableFind(server, owner.get())
-                        .filter(Charter::outpostsShared)
-                        .filter(charter -> !charter.dormant())
-                        .isPresent();
-        return shared ? Optional.empty() : Optional.of(Component.translatable("message.deepcharter.outpost.closed"));
+        boolean served =
+                acting.map(viewer -> mayUse(server, viewer, owner.get())).orElse(false);
+        return served ? Optional.empty() : Optional.of(Component.translatable("message.deepcharter.outpost.closed"));
     }
 }

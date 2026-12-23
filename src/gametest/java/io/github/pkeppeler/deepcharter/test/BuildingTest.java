@@ -192,8 +192,32 @@ public class BuildingTest {
         helper.succeed();
     }
 
+    /** Once the dig has given its one fuse, the Hoist House's door names the terminal that sells one. */
+    @GameTest
+    public void theHoistHouseDoorNamesTheTerminalOnceItsFuseHasTurnedUp(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer caller = player(helper, helper.getLevel(), "Knocker", helper.absolutePos(TERMINAL));
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, new BuildingPower())
+                .with(FuseFinds.TYPE, new FuseFinds())
+                .run(() -> {
+                    Building house = Building.HOIST_HOUSE;
+                    expectLine(helper, caller.player(), house, house.doorLineKey());
+                    FuseFinds.crateOpened(caller.player(), 3, FuseFinds::where);
+                    expectLine(helper, caller.player(), house, house.carriedLineKey());
+                    caller.player().getInventory().clearContent();
+                    expectLine(helper, caller.player(), house, house.soldLineKey());
+                });
+        helper.succeed();
+    }
+
     private static void expectLine(GameTestHelper helper, ServerPlayer player, String key) {
-        Component line = Buildings.doorLine(player, Building.PAY_OFFICE);
+        expectLine(helper, player, Building.PAY_OFFICE, key);
+    }
+
+    private static void expectLine(GameTestHelper helper, ServerPlayer player, Building building, String key) {
+        Component line = Buildings.doorLine(player, building);
         expect(
                 helper,
                 line.getContents() instanceof TranslatableContents said
@@ -303,7 +327,7 @@ public class BuildingTest {
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
         ColonyLayout.Power power = ColonyLayout.read(server).power().orElseThrow();
         List<BlockPos> own = power.lights().stream()
-                .filter(light -> light.building().isPresent())
+                .filter(light -> light.building().equals(Optional.of(Building.PAY_OFFICE.id())))
                 .map(light -> colony.center().offset(light.at()))
                 .toList();
         ColonyChunks.whenTicking(helper, level, ColonyChunks.of(colony), () -> true, () -> {
@@ -470,11 +494,15 @@ public class BuildingTest {
                                 TownLights.breaker(server, Building.PAY_OFFICE).isEmpty(),
                                 "no breaker stands");
                         expect(helper, !Buildings.isAwake(server, Building.PAY_OFFICE), "a dark town has no power");
+                        expectNoHoistHouse(helper, level, charter);
                         WorldData.replace(server, TownPower.TYPE, TownPowers.on());
+                        expectNoHoistHouse(helper, level, charter);
                         expect(helper, Buildings.isAwake(server, Building.PAY_OFFICE), "power opens what was open");
                         expect(helper, !FuseSale.forSale(level, charter, Building.PAY_OFFICE), "nothing is sold");
                         FuseFinds.crateOpened(buyer.player(), 1, building -> Optional.of(new FuseFinds.Where.Crate(1)));
                         expect(helper, !FuseFinds.get(server).turnedUp(Building.PAY_OFFICE), "and nothing is ever due");
+                        FuseFinds.crateOpened(buyer.player(), 3, FuseFinds::where);
+                        expect(helper, !FuseFinds.get(server).turnedUp(Building.HOIST_HOUSE), "nor the Hoist House's");
                     });
             TownLights.replan();
             expect(helper, TownLights.breaker(server, Building.PAY_OFFICE).isPresent(), "the real colony keeps it");
@@ -553,6 +581,17 @@ public class BuildingTest {
                 "the door should say %s, says %s",
                 key,
                 line);
+    }
+
+    /**
+     * The Hoist House was not open before it had a door, so where it does not stand it is shut: no breaker (and so no
+     * shutter or terminal, which stand with it), no fuse on sale, and no pad offers a trip.
+     */
+    private static void expectNoHoistHouse(GameTestHelper helper, ServerLevel level, Charter charter) {
+        MinecraftServer server = level.getServer();
+        expect(helper, TownLights.breaker(server, Building.HOIST_HOUSE).isEmpty(), "no Hoist House breaker");
+        expect(helper, !Buildings.isAwake(server, Building.HOIST_HOUSE), "the Hoist House is shut");
+        expect(helper, !FuseSale.forSale(level, charter, Building.HOIST_HOUSE), "its fuse is not sold");
     }
 
     /** Buys at the upgrade terminal as a world does where no fuse is sold from the start. */

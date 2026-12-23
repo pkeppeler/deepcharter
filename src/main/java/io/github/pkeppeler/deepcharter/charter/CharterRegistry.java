@@ -9,6 +9,7 @@ public final class CharterRegistry {
 
     public static void register() {
         CharterSyncPayload.register();
+        DeepestPoint.init();
         ServerPlayConnectionEvents.JOIN.register(
                 (handler, sender, server) -> CharterSyncPayload.send(server, handler.getPlayer()));
         ServerPlayConnectionEvents.JOIN.register(

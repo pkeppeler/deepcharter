@@ -45,6 +45,8 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices.Unattended;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.outpost.VisitCause;
+import io.github.pkeppeler.deepcharter.pad.PadRegistry;
+import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -223,7 +225,30 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                 .toList(),
                         Optional.of(new ProcessorView.Bricks(999, 999, 9999))));
         features.put(RecordsTerminal.TYPE, recordsView());
+        // PADS on the pump, and the Hoist House's page with more places than one of its pages holds.
+        features.put(TerminalTypes.FUEL_PUMP, padView());
+        features.put(PadRegistry.HOIST_HOUSE, padView());
         return features;
+    }
+
+    /** Every outpost of this charter and of three that share, at the longest name and a dear fare, from a full pod. */
+    private static PadView padView() {
+        List<PadView.Destination> destinations = new ArrayList<>();
+        for (int crew = 0; crew < 4; crew++) {
+            for (int layer = 1; layer <= 3; layer++) {
+                String name = crew == 0 ? "" : "W".repeat(NAME_LENGTH);
+                destinations.add(new PadView.Destination(false, layer, UUID.randomUUID(), name, 9999, crew == 3));
+            }
+        }
+        return new PadView(
+                true, false, destinations, Optional.empty(), "PROSPECTOR-9999", 2, Optional.of("all_plated"));
+    }
+
+    /** The Hoist House page for a person on foot at an outpost whose fare home is more than they have. */
+    private static TerminalView onDebtView() {
+        PadView.Destination home = new PadView.Destination(true, 0, UUID.randomUUID(), "", 9999, false);
+        PadView view = new PadView(true, false, List.of(home), Optional.empty(), "", 0, Optional.empty());
+        return new TerminalView(POS, PadRegistry.HOIST_HOUSE.id(), Optional.of(view), List.of(), PodChoice.NONE);
     }
 
     /** More charters than a screen holds, with the longest names and figures, each count marked late. */
@@ -278,6 +303,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         checkNarrow(context, screenCase, problems);
                     }
                 }
+                // With no charter the balance is 0, so the pads page says the way home would be borrowed.
+                checkNarrow(
+                        context, new Case("way home on debt", () -> TerminalScreens.create(onDebtView())), problems);
             } finally {
                 // The recipe console's case taught the client's book the nanobots' recipe: it goes again.
                 context.runOnClient(client -> {
@@ -512,7 +540,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         problems.addAll(context.computeOnClient(client -> {
             screen.resize(NARROW_WIDTH, HEIGHT);
             List<String> found = new ArrayList<>(problemsOf(name, screen, screenCase.scrollRegions()));
-            found.addAll(swatchProblems(name, screen));
+            if (SWITCHED.matcher(screenCase.name()).matches()) {
+                found.addAll(swatchProblems(name, screen));
+            }
             return found;
         }));
         System.out.println("[screen-layout] " + name + ": the pod switch checked");
@@ -803,6 +833,19 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             problems.addAll(context.computeOnClient(client ->
                     problemsOf(name + " at 320", Objects.requireNonNull(client.gui.screen(), name), List.of())));
         }
+        // The pads' page after a refused press, the owing charter's debt line under it, at the narrowest GUI.
+        Component holder = Component.translatable("screen.deepcharter.pad.carries_them", "W".repeat(16), "Cicatrium");
+        Component refused = Component.translatable("screen.deepcharter.pad.carries_more", holder, 2);
+        List<PadView.Destination> two = padView().destinations().subList(0, 2);
+        TerminalView noticed = new TerminalView(
+                POS,
+                PadRegistry.HOIST_HOUSE.id(),
+                Optional.of(new PadView(
+                        true, false, two, Optional.empty(), "PROSPECTOR-9999", 2, Optional.of("all_plated"))),
+                List.of(refused),
+                PodChoice.NONE);
+        checkNarrow(
+                context, new Case("pads page, refused press in debt", () -> TerminalScreens.create(noticed)), problems);
     }
 
     /** A terminal of a charter in debt that draws no line saying so. Run on the client thread, typed out. */

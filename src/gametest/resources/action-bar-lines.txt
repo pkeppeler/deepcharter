@@ -310,3 +310,12 @@ deepcharter.find_set.vault.sealed
 deepcharter.find_set.vault.empty
 notice.deepcharter.outpost.burst_ate
 deepcharter.objective_hidden  Left Control
+
+# Pads (#2208)
+message.deepcharter.pad.*
+message.deepcharter.pad.plate.*
+message.deepcharter.pad.desk.*
+message.deepcharter.pad.fare_changed  $2,200
+message.deepcharter.pad.arrived  $2,200
+message.deepcharter.pad.cannot_pay_fare  $2,200
+message.deepcharter.pad.count  3

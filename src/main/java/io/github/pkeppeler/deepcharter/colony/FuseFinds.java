@@ -125,6 +125,7 @@ public final class FuseFinds extends SavedData {
             case BRICKWORKS -> Optional.of(new Where.Dig(1, Zones.count(1) - 1));
             // The Upper Levels, the top of layer 2 (#2207).
             case PERSONNEL_OFFICE -> Optional.of(new Where.Dig(2, 0));
+            case HOIST_HOUSE -> Optional.of(new Where.Crate(3));
         };
     }
 

@@ -64,6 +64,8 @@ public class TerminalWaresTest {
             Map.entry("ore_processor/withdraw_ore", "hands back ore the player already owns"),
             Map.entry("ore_processor/work_order_deliver", "pays the player for ore delivered"),
             Map.entry("fuel_pump/select_pod", "picks which parked pod the terminal serves, no price"),
+            Map.entry("fuel_pump/pad_send", "a trip, not a ware: the pads' screen shows each fare before the press"),
+            Map.entry("hoist_house/pad_send", "a trip, not a ware: the pads' screen shows each fare before the press"),
             Map.entry("repair_station/select_pod", "picks which parked pod the terminal serves, no price"),
             Map.entry("upgrade_terminal/select_pod", "picks which parked pod the terminal serves, no price"),
             Map.entry("hangar_console/select_pod", "picks which parked pod the console paints, no price"));
