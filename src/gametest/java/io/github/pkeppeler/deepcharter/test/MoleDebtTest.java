@@ -60,6 +60,8 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -664,18 +666,16 @@ public class MoleDebtTest {
                                     .isEmpty(),
                             "approving an offline applicant");
                     MockPlayer back = MockPlayers.join(helper, "Night Hire", id);
-                    back.leave();
-                    // Joined again in the body: a delayed step would run with the world's own records back in place.
-                    MockPlayer again = MockPlayers.join(helper, "Night Hire", id);
+                    // The same login handlers run again, in the body: a delayed step would run with the world's own
+                    // records back in place.
+                    ServerPlayConnectionEvents.JOIN
+                            .invoker()
+                            .onPlayReady(
+                                    back.player().connection, ServerPlayNetworking.getSender(back.player()), server);
                     helper.runAfterDelay(3, () -> {
-                        expect(
-                                helper,
-                                movedLines(back) == 1 && movedLines(again) == 0,
-                                "told once at the first login only: %s then %s",
-                                movedLines(back),
-                                movedLines(again));
+                        expect(helper, movedLines(back) == 1, "told once over two logins, got %s", movedLines(back));
                         mole.discard();
-                        again.leave();
+                        back.leave();
                         clearFloor(helper);
                         helper.succeed();
                     });
