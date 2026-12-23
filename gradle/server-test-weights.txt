@@ -229,6 +229,7 @@ PodUnknownChassisTest 1
 ProgressBeforeCharterTest 5
 ProspectorChassisTest 8
 RadioTest 3
+PlayLogTest 3
 RampUpTest 3
 ReadoutFadeTest 2
 RecipeIngredientUnlockTest 1
