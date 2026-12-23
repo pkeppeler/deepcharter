@@ -61,10 +61,10 @@
     }
   ],
   "pages": [
-    "deepcharter:handbook/staying_safe/repair_hull",
-    "deepcharter:handbook/met/hazard",
-    "deepcharter:handbook/staying_safe/line_slab",
-    "deepcharter:handbook/staying_safe/line_slab",
+    "deepcharter:handbook/every_sale_counts/sell_ore",
+    "deepcharter:handbook/seeing_below/install_scanner",
+    "deepcharter:handbook/staying_safe/fit_hopper",
+    "deepcharter:handbook/met/heat",
     "deepcharter:handbook/met/static",
     "deepcharter:handbook/met/hard_rock",
     "deepcharter:handbook/met/outpost",

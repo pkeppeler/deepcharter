@@ -298,9 +298,8 @@ public class QuestMapClientTest implements FabricClientGameTest {
             case HandbookPage.Slip slip -> 0;
             case HandbookPage.Letter letter -> 0;
             case HandbookPage.Contents contents -> 0;
-            case HandbookPage.Controls controls -> 0;
+            case HandbookPage.Controls controls -> -1;
             case HandbookPage.ChapterText text -> text.number();
-            case HandbookPage.ChapterControls controls -> controls.number();
             case HandbookPage.Chapter map -> map.number();
             case HandbookPage.Pencil pencil -> throw new AssertionError("these pages hold no pencil sheet");
             case HandbookPage.Appendix appendix -> -1;
@@ -311,7 +310,9 @@ public class QuestMapClientTest implements FabricClientGameTest {
     private static void everyPageShowsTheTabsAndSelectsItsSection() {
         HandbookScreen screen = screen(new HandbookMemory(), WIDTH, HEIGHT);
         List<HandbookPage> pages = pages();
-        require(tabs(screen).size() == IDS.size() + 1, "a tab for the intro and one for each chapter");
+        require(
+                tabs(screen).size() == IDS.size(),
+                "a tab for the intro and one for each chapter up to the classified one");
         for (int index = 0; index < pages.size(); index++) {
             screen.goTo(index);
             List<AbstractWidget> tabs = tabs(screen);
@@ -351,10 +352,10 @@ public class QuestMapClientTest implements FabricClientGameTest {
     }
 
     private static void aClassifiedChapterKeepsItsRedactedPage() {
-        HandbookScreen screen = mapScreen(new HandbookMemory(), 4);
+        HandbookScreen screen = mapScreen(new HandbookMemory(), 3);
         List<String> texts = texts(screen);
         require(
-                texts.stream().noneMatch(text -> text.contains("Do thing 4") || text.contains("Title 4")),
+                texts.stream().noneMatch(text -> text.contains("Do thing 3") || text.contains("Title 3")),
                 "a classified chapter shows no title and no step: " + texts);
         require(
                 String.join(" ", texts)

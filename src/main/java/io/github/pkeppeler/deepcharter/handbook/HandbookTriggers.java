@@ -13,11 +13,13 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
+import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
@@ -27,7 +29,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
-import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
@@ -35,6 +36,8 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.transmission.Transmission;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionEvents;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
@@ -109,6 +112,7 @@ public final class HandbookTriggers {
     static final Identifier MET_HAZARD = directive("met/hazard");
 
     static final Identifier MET_STATIC = directive("met/static");
+    static final Identifier MET_HEAT = directive("met/heat");
     static final Identifier MET_HARD_ROCK = directive("met/hard_rock");
     static final Identifier MET_OUTPOST = directive("met/outpost");
     static final Identifier MET_LISTENING = directive("met/listening");
@@ -117,9 +121,6 @@ public final class HandbookTriggers {
 
     private static final Set<HullCause> HAZARD_HURTS =
             Set.of(HullCause.LAVA, HullCause.HARD_LANDING, HullCause.GAS_BLAST);
-
-    /** The layer of the Fungal Hollows, where what listens lives. */
-    private static final int THE_HOLLOWS = 3;
 
     /** Layer 1, the Claim, and layer 2, the Old Workings. */
     private static final int THE_CLAIM = 1;
@@ -152,6 +153,12 @@ public final class HandbookTriggers {
                 Directives.fire(player, RESTORE_PROSPECTOR);
             }
         });
+        // The first relay is the first thing on the line: static is what comes of it.
+        TransmissionEvents.DELIVERED.register((server, charter, player, transmission) -> {
+            if (transmission.framing() == Transmission.Framing.RELAY) {
+                HandbookProgress.meet(player, MET_STATIC);
+            }
+        });
         TerminalEvents.OPENED.register((server, type, player, pos) -> {
             if (type == HangarTerminal.TYPE) {
                 HandbookProgress.meet(player, MET_RECOVERY);
@@ -170,6 +177,9 @@ public final class HandbookTriggers {
 
     /** A part fitted from a unit or bought at the upgrade terminal: the scanner and the spoil hopper are steps. */
     private static void onFitted(ServerPlayer player, ComponentTrack track) {
+        if (track == ComponentTrack.LISTENER) {
+            HandbookProgress.meet(player, MET_LISTENING);
+        }
         if (track == ComponentTrack.SCANNER) {
             Directives.fire(player, INSTALL_SCANNER);
         } else if (track == ComponentTrack.SPOIL_HOPPER) {
@@ -262,24 +272,23 @@ public final class HandbookTriggers {
                 done,
                 MET_HAZARD,
                 () -> riding.filter(pod -> HullLosses.sawAny(pod, HAZARD_HURTS)).isPresent());
+        // Below the Claim's topsoil is where lava starts.
         meetOnce(
                 player,
                 done,
-                MET_STATIC,
-                () -> riding.filter(pod -> SignalDecay.intensity(pod) > 0).isPresent());
-        // The rock hardens below the Claim's topsoil.
-        meetOnce(
-                player,
-                done,
-                MET_HARD_ROCK,
+                MET_HEAT,
                 () -> zone.filter(found -> found.layer() > THE_CLAIM || found.index() > 0)
                         .isPresent());
         meetOnce(
                 player,
                 done,
-                MET_LISTENING,
-                () -> zone.filter(found -> found.layer() >= THE_HOLLOWS).isPresent());
+                MET_HARD_ROCK,
+                () -> player.getInventory()
+                        .contains(stack -> HandDrill.of(stack).isPresent()));
         meetOnce(player, done, MET_OUTPOST, () -> {
+            if (player.getInventory().contains(stack -> stack.is(OutpostRegistry.KIT))) {
+                return true;
+            }
             CharterId charter = Charters.readableCharterOf(server, player.getUUID())
                     .orElseThrow()
                     .id();

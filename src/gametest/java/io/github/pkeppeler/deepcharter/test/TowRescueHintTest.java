@@ -361,12 +361,12 @@ public class TowRescueHintTest {
         String limits = lang.get("deepcharter.handbook.controls.tow.limits").getAsString();
         expect(
                 helper,
-                limits.contains("%s seconds") && limits.contains("%s m"),
+                limits.contains("%s s ") && limits.contains("%s m"),
                 "the controls take the window and the reach from the tuning, got %s",
                 limits);
         expect(
                 helper,
-                lang.get("deepcharter.handbook.controls.tow.hook").getAsString().contains("holding a tow cable"),
+                lang.get("deepcharter.handbook.controls.tow.hook").getAsString().contains("With a cable"),
                 "the controls say the cable is held");
         helper.succeed();
     }

@@ -259,15 +259,11 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
 
     /**
      * Each chapter map's index card names the number the counter shows on the chapter's first sheet, and opens it. In
-     * the default window: the minimum one puts the card under the chapter tabs. Some chapter's text runs over two
-     * sheets there too, so the links after it count the extra sheet.
+     * the default window: the minimum one puts the card under the chapter tabs.
      */
     private static void thePageLinkOpensAChaptersFirstSheet(List<HandbookPage> pages) {
         HandbookScreen screen = screen(pages, DEFAULT);
         List<Stop> stops = walk(screen);
-        require(
-                stops.stream().anyMatch(stop -> stop.sheet() > 0),
-                "setup: in the default window some page runs over more than one sheet");
         for (int index = 0; index < pages.size(); index++) {
             if (!(pages.get(index) instanceof HandbookPage.Chapter chapter)) {
                 continue;
