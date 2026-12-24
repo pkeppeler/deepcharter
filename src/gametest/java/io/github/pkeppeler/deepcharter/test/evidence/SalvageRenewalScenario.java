@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -143,7 +144,7 @@ public class SalvageRenewalScenario extends EvidenceScenario {
         PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
         pod.setPos(player.position().add(0, 0, 4));
         server.overworld().addFreshEntity(pod);
-        PodLining.modify(pod, lining -> lining.withSpoil(SPOIL));
+        PodLining.modify(pod, lining -> LiningStocks.withSpoil(lining, SPOIL));
         return at;
     }
 

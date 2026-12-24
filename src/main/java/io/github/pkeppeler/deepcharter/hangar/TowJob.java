@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStores;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -358,8 +359,8 @@ public final class TowJob {
                         .filter(site -> wreck.level() == site.level()
                                 && wreck.position().distanceTo(site.wreckPos()) <= UNMOVED)
                         .isPresent()
-                && wreck.cargo().isReadable()
-                && wreck.cargo().occupied() == 0
+                // Nothing in any store, so letting her go destroys nothing.
+                && PodStores.isEmpty(wreck)
                 && PodTowing.tower(wreck).isEmpty()
                 && !wreck.level().hasNearbyAlivePlayer(wreck.getX(), wreck.getY(), wreck.getZ(), HELD_BY_A_VISITOR);
     }
@@ -575,10 +576,8 @@ public final class TowJob {
             PodTowing.detach(wreck);
         }
         // Anything a player stowed in her on the way is theirs, not the Company's.
-        if (wreck.cargo().isReadable()) {
-            for (ItemStack stowed : wreck.cargo().takeAll(wreck)) {
-                wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
-            }
+        for (ItemStack stowed : PodStores.takeAll(wreck)) {
+            wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
         }
         wreck.discard();
         tellCharter(

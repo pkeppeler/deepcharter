@@ -43,9 +43,11 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -57,9 +59,11 @@ import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -72,7 +76,9 @@ import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -102,6 +108,7 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.portal.TeleportTransition;
@@ -409,6 +416,7 @@ public class TowJobTest {
     }
 
     // The stand-in ground the shafts are cut in and the job's records, both new: an earlier test's shafts are filled.
+    // The yard lies under the dig yard, where other tests dive, so the ground is put back when this test ends (#2334).
     private static void freshYard(GameTestHelper helper) {
         server(helper).getDataStorage().computeIfAbsent(TowJobData.TYPE).forget();
         List<TowJobSite> sites = TowJobSite.all(server(helper));
@@ -425,8 +433,29 @@ public class TowJobTest {
                         new AABB(x1, first.floor().getY() - 3, z1, x2 + 1, ground + 8, z2 + 1),
                         entity -> !(entity instanceof ServerPlayer))
                 .forEach(Entity::discard);
+        putBackWhenDone(helper, level, x1, x2, first.floor().getY() - 3, ground + 8, z1, z2);
         RoomCarver.carve(level, x1, x2, first.floor().getY() - 3, ground, z1, z2, Blocks.STONE);
         RoomCarver.carve(level, x1, x2, ground + 1, ground + 8, z1, z2, Blocks.AIR);
+    }
+
+    // Keeps the yard and the shell the carve seals round it, and puts them back when the test ends, rails, shafts and
+    // whatever stands there gone. The game cuts those on a server tick, which no write guard sees.
+    private static void putBackWhenDone(
+            GameTestHelper helper, ServerLevel level, int x1, int x2, int y1, int y2, int z1, int z2) {
+        Map<BlockPos, BlockState> before = new LinkedHashMap<>();
+        BlockPos.betweenClosed(x1 - 1, y1 - 1, z1 - 1, x2 + 1, y2 + 1, z2 + 1)
+                .forEach(pos -> before.put(pos.immutable(), level.getBlockState(pos)));
+        AABB box = new AABB(x1 - 1, y1 - 1, z1 - 1, x2 + 2, y2 + 2, z2 + 2);
+        TestCleanups.onFinish(helper, () -> {
+            level.getEntitiesOfClass(Entity.class, box, entity -> !(entity instanceof ServerPlayer))
+                    .forEach(Entity::discard);
+            before.forEach((pos, state) -> {
+                if (level.getBlockState(pos) != state) {
+                    level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+            });
+            level.getServer().getDataStorage().computeIfAbsent(TowJobData.TYPE).forget();
+        });
     }
 
     // The later parts of a test: each waits for something and then runs, one at a time, from the test's one tick
@@ -661,6 +690,7 @@ public class TowJobTest {
         expect(helper, Wrecks.isWreck(near) && !near.isRemoved(), "she is still a wreck");
         expect(helper, balance(helper, hauler) == funded, "and nothing was paid for");
         expect(helper, HoldLoads.add(near, OreRegistry.stack(OreType.IRONIUM)), "a stowed stack");
+        PodLining.modify(near, state -> LiningStocks.state(0, 7, 0, false, false));
 
         BlockPos anchor = hangarAnchor(helper);
         tug.setPos(Vec3.atBottomCenterOf(anchor).add(0, 6, 0));
@@ -698,6 +728,19 @@ public class TowJobTest {
                                             item -> item.getItem().is(OreRegistry.item(OreType.IRONIUM)))
                                     .isEmpty(),
                             "what was stowed in her is left behind, not taken with her");
+                    expect(
+                            helper,
+                            server(helper)
+                                            .overworld()
+                                            .getEntitiesOfClass(
+                                                    ItemEntity.class,
+                                                    new AABB(anchor).inflate(12),
+                                                    item -> item.getItem().is(SlagBrick.item()))
+                                            .stream()
+                                            .mapToInt(item -> item.getItem().getCount())
+                                            .sum()
+                                    == 7,
+                            "so is the brick a member put in her rack");
                     withFreshWorld(helper, () -> {
                         BlockPos again = console(helper, hauler);
                         expectRefused(helper, act(hauler.player(), again, TowJob.TAKE_JOB), "the job a second time");

@@ -63,6 +63,7 @@ import net.minecraft.resources.Identifier;
  * @param buttonRows how many rows
  * @param ghostColor the veil over a ghost item in the crafting grid, the recipe the player has all the ingredients of but has not filled in
  * @param missingColor the veil over a ghost item the player lacks, which marks that slot of the grid as missing
+ * @param unknownColor the veil that greys a catalogue cell whose recipe the charter does not know (#2261)
  */
 public record CatalogueLook(
         int maxPanelWidth,
@@ -117,7 +118,8 @@ public record CatalogueLook(
         int buttonColumns,
         int buttonRows,
         int ghostColor,
-        int missingColor) {
+        int missingColor,
+        int unknownColor) {
     /** The star of a favourite, filled: {@code textures/gui/sprites/catalogue/star.png}, white, drawn a line high and tinted. */
     public static final Identifier STAR = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "catalogue/star");
     /** The star of any other item, its outline only: {@code textures/gui/sprites/catalogue/star_hollow.png}. */
@@ -316,7 +318,8 @@ public record CatalogueLook(
                 d.integer("buttonColumns", 1, 6),
                 d.integer("buttonRows", 1, 6),
                 d.color("ghostColor"),
-                d.color("missingColor"));
+                d.color("missingColor"),
+                d.color("unknownColor"));
         if (look.minPanelWidth() > look.maxPanelWidth()) {
             throw d.conflict("minPanelWidth must not exceed maxPanelWidth", "minPanelWidth", "maxPanelWidth");
         }

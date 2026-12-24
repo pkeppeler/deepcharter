@@ -3,7 +3,9 @@ package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
@@ -72,7 +74,10 @@ public final class CatalogueState {
         craftableOnly = !craftableOnly;
     }
 
-    /** The known items that match the search and, with the filter on, can be made at {@code bench} from {@code contents} now. */
+    /**
+     * The known items that match the search and, with the filter on, can be made at {@code bench} from {@code contents}
+     * now; then, while there is a search and no filter, the {@link #greyed} items that match it and are not among them.
+     */
     public List<Item> shown(PartsCatalogue catalogue, StackedItemContents contents, Bench bench) {
         List<Item> shown = new ArrayList<>();
         for (Item item : catalogue.items()) {
@@ -81,7 +86,22 @@ public final class CatalogueState {
                 shown.add(item);
             }
         }
+        if (!craftableOnly && !query.isBlank()) {
+            Set<Item> known = new HashSet<>(catalogue.items());
+            RecipeUnlocks.named()
+                    .filter(item -> !known.contains(item) && CatalogueSearch.matches(query, item))
+                    .sorted(PartsCatalogue.ORDER)
+                    .forEach(shown::add);
+        }
         return shown;
+    }
+
+    /**
+     * Whether a cell of the grid shows {@code item} greyed: a search is on, the charter knows no recipe of it and the
+     * search may name it ({@link RecipeUnlocks#nameable}). Looking it up says what to carry (#1955, #2261).
+     */
+    public boolean greyed(PartsCatalogue catalogue, Item item) {
+        return !query.isBlank() && catalogue.recipesFor(item).isEmpty() && RecipeUnlocks.nameable(item);
     }
 
     /** How many known items can be made at {@code bench} from {@code contents} now, whatever the search and the filter say. */

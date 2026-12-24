@@ -53,6 +53,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.M2SliceEndState;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -1104,7 +1105,9 @@ public class M2SliceScenario extends EvidenceScenario {
                 PodEntity fitting = pod(server, mole.get());
                 fitUnit(real, fitting, new ItemStack(PartUnits.unit(ComponentTrack.SPOIL_HOPPER)), "spoil hopper unit");
                 Brickworks.wake(server);
-                PodLining.modify(fitting, state -> state.withSpoil(bricks * PodLiningTuning.DEFAULT.spoilPerBrick()));
+                PodLining.modify(
+                        fitting,
+                        state -> LiningStocks.withSpoil(state, bricks * PodLiningTuning.DEFAULT.spoilPerBrick()));
                 return null;
             });
             awaitServer(server -> directiveDone(server, "staying_safe/fit_hopper"));

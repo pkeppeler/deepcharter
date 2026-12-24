@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
+import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
@@ -101,6 +102,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.RandomizableContainer;
@@ -421,6 +423,7 @@ public class ObtainableItemsTest {
             auditNeeded(helper, server, derived);
             List<String> idle = stationFindings(derivation.idleStations());
             expect(helper, idle.isEmpty(), "%s", idle);
+            auditDepthTags(helper, server, found);
             auditLayers(
                     helper,
                     found,
@@ -461,6 +464,40 @@ public class ObtainableItemsTest {
      * why a crew can wait for it. None today.
      */
     private static final Map<String, String> DEEP_COSTS = Map.of();
+
+    /**
+     * The catalogue's two depth tags match the world (#2261): every item a recipe makes or takes (so the catalogue
+     * could name it) that the world first yields in layer 1 is in {@link ObtainableItems#CATALOGUE_LAYER_1}, one first
+     * yielded below it is in {@link ObtainableItems#CATALOGUE_UNNAMED}, and nothing else is in either.
+     */
+    private static void auditDepthTags(GameTestHelper helper, MinecraftServer server, Map<Item, Found> found) {
+        Set<Item> nameable =
+                new HashSet<>(RecipeUnlocksPayload.of(server).unlockers().keySet());
+        ContextMap context = SlotDisplayContext.fromLevel(server.overworld());
+        server.getRecipeManager()
+                .getLearnableRecipes()
+                .forEach(holder -> holder.value().placementInfo().ingredients().stream()
+                        .flatMap(ingredient -> ingredient.display().resolveForStacks(context).stream())
+                        .forEach(stack -> nameable.add(stack.getItem())));
+        List<String> wrong = new ArrayList<>();
+        for (TagKey<Item> tag : List.of(ObtainableItems.CATALOGUE_LAYER_1, ObtainableItems.CATALOGUE_UNNAMED)) {
+            boolean layerOne = tag.equals(ObtainableItems.CATALOGUE_LAYER_1);
+            BuiltInRegistries.ITEM.stream().forEach(item -> {
+                Found where = nameable.contains(item) ? found.get(item) : null;
+                boolean belongs = where != null && (layerOne ? where.layer() == 1 : where.layer() > 1);
+                if (belongs != new ItemStack(item).is(tag)) {
+                    wrong.add((belongs ? "add " : "remove ") + id(item) + " in "
+                            + tag.location().getPath());
+                }
+            });
+        }
+        expect(
+                helper,
+                wrong.isEmpty(),
+                "the parts catalogue sorts what it names by depth, from data/deepcharter/tags/item/<tag>.json, which"
+                        + " does not match what the world yields; edit the files: %s",
+                wrong);
+    }
 
     /**
      * Every cost is paid from what the world yields at or above the band that asks for it ({@link #layerCosts}),

@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -189,7 +190,7 @@ public class SeatedHotbarScenario extends EvidenceScenario {
                     EngineSoot.STATE,
                     Versioned.of(
                             new EngineSoot.State(FuelTuning.DEFAULT.soot().limpLitres(), 0f, 0f, Optional.empty())));
-            pod.setAttached(PodLining.STATE, Versioned.of(new PodLining.State(3, 6, 0, false, true)));
+            pod.setAttached(PodLining.STATE, Versioned.of(LiningStocks.state(3, 6, 0, false, true)));
             pod.setStranded(true);
             BlockPos feet = pod.blockPosition();
             RoomCarver.carve(

@@ -393,6 +393,11 @@ public final class CataloguePanel {
         return craftableCount;
     }
 
+    /** Whether {@code item}'s cell is greyed ({@link CatalogueState#greyed}). */
+    public boolean greyed(Item item) {
+        return state.greyed(catalogue(), item);
+    }
+
     /** Whether {@code item} is made only at a crafting table by what the player holds, which its cell is marked with an icon for. */
     public boolean marksTable(Item item) {
         return tableOnly.contains(item);
@@ -927,13 +932,13 @@ public final class CataloguePanel {
                 drawCard(graphics, now, hit);
             }
             if (hit != null) {
-                RecipeConsole.nameStrip(
-                        graphics,
-                        font,
-                        now.catalogueGlass().contains(hit.cell().x(), hit.cell().y())
-                                ? now.catalogueGlass()
-                                : now.recipeGlass(),
-                        hit);
+                if (!now.catalogueGlass().contains(hit.cell().x(), hit.cell().y())) {
+                    RecipeConsole.nameStrip(graphics, font, now.recipeGlass(), hit);
+                } else if (greyed(hit.item())) {
+                    RecipeConsole.unknownStrip(graphics, font, now.catalogueGlass(), hit);
+                } else {
+                    RecipeConsole.nameStrip(graphics, font, now.catalogueGlass(), hit);
+                }
             }
             if (showsRecipePanel()) {
                 drawFillStatus(graphics, now, look);
@@ -1115,7 +1120,12 @@ public final class CataloguePanel {
         CatalogueState.Lookup lookup = state.lookup();
         boolean lit = (hit != null && hit.cell().equals(cell)) || (lookup != null && lookup.item() == item);
         CatalogueHardware.slot(graphics, cell, lit, CrtTuning.current());
-        graphics.item(new ItemStack(item), cell.x() + look.iconInset(), cell.y() + look.iconInset());
+        int iconX = cell.x() + look.iconInset();
+        int iconY = cell.y() + look.iconInset();
+        graphics.item(new ItemStack(item), iconX, iconY);
+        if (greyed(item)) {
+            graphics.fill(iconX, iconY, iconX + ICON, iconY + ICON, look.unknownColor());
+        }
         if (marksTable(item)) {
             CatalogueHardware.tableIcon(
                     graphics, look, cell.right() - look.tableIconSize(), cell.bottom() - look.tableIconSize());
