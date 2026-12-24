@@ -178,7 +178,6 @@ public final class ExploredMaps {
     /** The others on the roster of the player's charter; none when they are on none or it cannot be read. */
     private static Set<UUID> crewmates(MinecraftServer server, UUID player) {
         return Charters.readableCharterOf(server, player)
-                .filter(charter -> charter.onRoster(player))
                 .map(charter -> charter.roster().stream()
                         .filter(mate -> !mate.equals(player))
                         .collect(Collectors.toUnmodifiableSet()))

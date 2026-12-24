@@ -7,15 +7,13 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /** The waypoints shared in the player's charter, as the server last said (#2290). Client thread only. */
 final class ClientCrewWaypoints {
-    private static final CrewWaypointsPayload NONE = new CrewWaypointsPayload(List.of(), List.of());
-
-    private static CrewWaypointsPayload now = NONE;
+    private static CrewWaypointsPayload now = CrewWaypointsPayload.NONE;
 
     private ClientCrewWaypoints() {}
 
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(CrewWaypointsPayload.TYPE, (payload, context) -> now = payload);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> now = NONE);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> now = CrewWaypointsPayload.NONE);
     }
 
     static List<CrewWaypointsPayload.Shared> crews() {

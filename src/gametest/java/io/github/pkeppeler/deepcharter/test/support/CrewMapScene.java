@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -23,11 +22,12 @@ import net.minecraft.world.phys.Vec3;
  * charter, with ground of their own. Call on the test thread.
  */
 public final class CrewMapScene {
-    /** The map's parts, each over the one before it. */
-    public static final List<ComponentTrack> PARTS = List.of(
-            ComponentTrack.MAP_MEMORY, ComponentTrack.MAP_ABOVE, ComponentTrack.MAP_OUTLINES, ComponentTrack.MAP_CREW);
-
     private CrewMapScene() {}
+
+    /** Fits {@link ScannerPods#mapParts} to the pod the player sits in. */
+    public static void fit(TestSingleplayerContext singleplayer, boolean crewMap) {
+        ScannerPods.mapParts(crewMap).forEach(part -> WaypointScene.fit(singleplayer, part));
+    }
 
     /** Joins {@code name} to the client player's charter, in creative, on a block at {@code spot}. */
     public static MockPlayer mate(

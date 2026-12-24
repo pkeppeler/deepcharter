@@ -90,11 +90,7 @@ public class CrewMapScenario extends EvidenceScenario {
                         new Add("Gold vein", WaypointMark.DIAMOND, new Waypoint.Spot(vein.getX(), depth, vein.getZ())));
                 Waypoints.handle(mate.player(), new Share(1, true));
             });
-            for (ComponentTrack part : CrewMapScene.PARTS) {
-                if (part != ComponentTrack.MAP_CREW) {
-                    WaypointScene.fit(singleplayer, part);
-                }
-            }
+            CrewMapScene.fit(singleplayer, false);
             CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, false));
             WaypointScene.give(
                     context,

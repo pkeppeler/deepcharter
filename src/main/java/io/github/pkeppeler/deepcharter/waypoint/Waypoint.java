@@ -90,7 +90,7 @@ public record Waypoint(int id, String name, WaypointMark mark, Spot spot, boolea
         return name.equals(other.name) && mark == other.mark && spot.equals(other.spot);
     }
 
-    /** This under another id: that of a player's own copy, or its number among a charter's. */
+    /** This with its number among a charter's in place of its id. */
     Waypoint numbered(int number) {
         return new Waypoint(number, name, mark, spot, shown);
     }

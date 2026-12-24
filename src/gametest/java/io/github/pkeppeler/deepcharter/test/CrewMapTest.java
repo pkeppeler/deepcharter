@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.explored.CrewCubesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.CrewPlacesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.CrewPlacesPayload.Place;
@@ -37,7 +36,6 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -433,19 +431,6 @@ public class CrewMapTest {
         return mock;
     }
 
-    /** Seats {@code player} in a new pod with the map's parts, up to the crew map or the one before it. */
-    private static PodEntity board(GameTestHelper helper, ServerPlayer player, boolean crewMap) {
-        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
-        List<ComponentTrack> parts = new ArrayList<>(
-                List.of(ComponentTrack.MAP_MEMORY, ComponentTrack.MAP_ABOVE, ComponentTrack.MAP_OUTLINES));
-        if (crewMap) {
-            parts.add(ComponentTrack.MAP_CREW);
-        }
-        parts.forEach(part -> ScannerPods.fit(helper.getLevel().getServer(), player, pod, part, 1));
-        expect(helper, player.startRiding(pod), "the player boards");
-        return pod;
-    }
-
     private static CrewView view(MockPlayer mock) {
         return CrewView.of(mock.payloadsOf(CrewCubesPayload.class));
     }
@@ -485,7 +470,7 @@ public class CrewMapTest {
         TestCharters.found(helper, server, rival.player());
         Charters.apply(server, applicant.player().getUUID(), charter);
         ghost.player().setGameMode(GameType.SPECTATOR);
-        board(helper, pilot.player(), true);
+        ScannerPods.boardWithMap(helper, pilot.player(), true);
         List<MockPlayer> all = List.of(pilot, mate, ghost, rival, applicant);
         UUID mateId = mate.player().getUUID();
         helper.startSequence()
@@ -550,7 +535,7 @@ public class CrewMapTest {
                     mate.leave();
                     pilot.leave();
                     back[0] = player(helper, "offline-pilot", pilotId);
-                    board(helper, back[0].player(), true);
+                    ScannerPods.boardWithMap(helper, back[0].player(), true);
                     back[0].send(new ExploredViewPayload(true));
                 })
                 .thenWaitUntil(() -> {
@@ -573,7 +558,7 @@ public class CrewMapTest {
         MockPlayer mate = player(helper, "partless-mate", UUID.randomUUID());
         CharterId charter = TestCharters.found(helper, server, pilot.player());
         TestCharters.join(helper, server, charter, pilot.player(), mate.player());
-        PodEntity pod = board(helper, pilot.player(), false);
+        PodEntity pod = ScannerPods.boardWithMap(helper, pilot.player(), false);
         helper.startSequence()
                 .thenWaitUntil(
                         () -> expect(helper, isRead(helper, mate) && isRead(helper, pilot), "both maps are read"))
@@ -596,7 +581,7 @@ public class CrewMapTest {
                 .thenExecute(() -> {
                     pilot.player().stopRiding();
                     pod.discard();
-                    board(helper, pilot.player(), false);
+                    ScannerPods.boardWithMap(helper, pilot.player(), false);
                     ExploredProbe.dug(mate.player(), List.of(dug(helper, 2)));
                 })
                 .thenIdle(40)
@@ -628,7 +613,7 @@ public class CrewMapTest {
         mate.player().setNoGravity(true);
         CharterId charter = TestCharters.found(helper, server, pilot.player());
         TestCharters.join(helper, server, charter, pilot.player(), mate.player());
-        board(helper, pilot.player(), true);
+        ScannerPods.boardWithMap(helper, pilot.player(), true);
         pilot.send(new ExploredViewPayload(true));
         helper.startSequence()
                 .thenWaitUntil(() -> {
@@ -643,7 +628,7 @@ public class CrewMapTest {
     @GameTest(maxTicks = 200)
     public void aPlayerOnNoCharterSeesTheirOwnMapAlone(GameTestHelper helper) {
         MockPlayer pilot = player(helper, "loner-pilot", UUID.randomUUID());
-        board(helper, pilot.player(), true);
+        ScannerPods.boardWithMap(helper, pilot.player(), true);
         Charters.leave(helper.getLevel().getServer(), pilot.player().getUUID());
         pilot.send(new ExploredViewPayload(true));
         helper.startSequence()

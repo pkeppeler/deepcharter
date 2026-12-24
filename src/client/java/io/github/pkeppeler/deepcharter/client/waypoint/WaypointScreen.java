@@ -216,7 +216,7 @@ public final class WaypointScreen extends CrtScreen {
                             BUTTON_HEIGHT,
                             Component.translatable("screen.deepcharter.waypoints." + switches.get(index)),
                             pressed -> press.run())
-                    .selected(index > 0 && List.of("followed", SHARED).contains(switches.get(index))));
+                    .selected(List.of("followed", SHARED).contains(switches.get(index))));
         }
     }
 

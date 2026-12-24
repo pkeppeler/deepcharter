@@ -67,11 +67,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
                     .runOnServer(server -> ExploredProbe.dug(
                             WreckMarkerScene.player(server), BlockPos.betweenClosed(box(both)[0], box(both)[1])));
 
-            CrewMapScene.PARTS.forEach(part -> {
-                if (part != ComponentTrack.MAP_CREW) {
-                    WaypointScene.fit(singleplayer, part);
-                }
-            });
+            CrewMapScene.fit(singleplayer, false);
             CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, false));
             withoutThePart(context, ground, crews, both);
             WaypointScene.fit(singleplayer, ComponentTrack.MAP_CREW);
@@ -201,9 +197,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
                     "the player on foot",
                     client -> ClientSession.player(client).getVehicle() == null);
             WreckMarkerScene.seat(context, singleplayer);
-            CrewMapScene.PARTS.stream()
-                    .filter(part -> crewMap || part != ComponentTrack.MAP_CREW)
-                    .forEach(part -> WaypointScene.fit(singleplayer, part));
+            CrewMapScene.fit(singleplayer, crewMap);
             CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, crewMap));
             ExploredViewScreen map = openMap(context, ground);
             require(!hover(context, map, both).equals("nothing"), "the player's own ground in either pod");

@@ -6,14 +6,11 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.waypoint.CrewWaypointsPayload;
 import io.github.pkeppeler.deepcharter.waypoint.SharedWaypoints;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
@@ -43,8 +40,6 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * The server's side of sharing waypoints with the crew (#2290, ADR 0237): private until its owner shares it, seen only
@@ -65,20 +60,6 @@ public class CrewWaypointTest {
                         Versioned.of(new WaypointState(
                                 true, 1, List.of(), Optional.empty(), Optional.empty(), Optional.empty())));
         return mock;
-    }
-
-    private static void board(GameTestHelper helper, ServerPlayer player, boolean crewMap) {
-        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
-        MinecraftServer server = helper.getLevel().getServer();
-        for (ComponentTrack part :
-                List.of(ComponentTrack.MAP_MEMORY, ComponentTrack.MAP_ABOVE, ComponentTrack.MAP_OUTLINES)) {
-            ScannerPods.fit(server, player, pod, part, 1);
-        }
-        if (crewMap) {
-            ScannerPods.fit(server, player, pod, ComponentTrack.MAP_CREW, 1);
-        }
-        player.stopRiding();
-        expect(helper, player.startRiding(pod), "the player boards");
     }
 
     private static CrewWaypointsPayload told(MockPlayer mock) {
@@ -109,8 +90,8 @@ public class CrewWaypointTest {
         MockPlayer rival = opened(helper, "share-rival");
         CharterId charter = TestCharters.found(helper, server, owner.player());
         TestCharters.join(helper, server, charter, owner.player(), pilot.player());
-        board(helper, pilot.player(), true);
-        board(helper, rival.player(), true);
+        ScannerPods.boardWithMap(helper, pilot.player(), true);
+        ScannerPods.boardWithMap(helper, rival.player(), true);
         Waypoints.handle(owner.player(), new Add("Secret", WaypointMark.RING, SPOT));
         Waypoints.handle(owner.player(), new Add("Gold", WaypointMark.PLUS, SPOT));
         Waypoints.handle(owner.player(), new Share(2, true));
@@ -126,9 +107,9 @@ public class CrewWaypointTest {
                     pilot.player().stopRiding();
                 })
                 .thenWaitUntil(() -> expectCrews(helper, pilot, List.of("Silver by share-owner"), "on foot, renamed"))
-                .thenExecute(() -> board(helper, pilot.player(), false))
+                .thenExecute(() -> ScannerPods.boardWithMap(helper, pilot.player(), false))
                 .thenWaitUntil(() -> expectCrews(helper, pilot, List.of(), "in a pod without the part"))
-                .thenExecute(() -> board(helper, pilot.player(), true))
+                .thenExecute(() -> ScannerPods.boardWithMap(helper, pilot.player(), true))
                 .thenWaitUntil(
                         () -> expectCrews(helper, pilot, List.of("Silver by share-owner"), "back in one with it"))
                 .thenExecute(owner::leave)
@@ -154,8 +135,8 @@ public class CrewWaypointTest {
         CharterId charter = TestCharters.found(helper, server, owner.player());
         TestCharters.join(helper, server, charter, owner.player(), pilot.player());
         TestCharters.join(helper, server, charter, owner.player(), third.player());
-        board(helper, pilot.player(), true);
-        board(helper, third.player(), true);
+        ScannerPods.boardWithMap(helper, pilot.player(), true);
+        ScannerPods.boardWithMap(helper, third.player(), true);
         Waypoints.handle(owner.player(), new Add("Gold", WaypointMark.PLUS, SPOT));
         Waypoints.handle(owner.player(), new Share(1, true));
         int[] number = new int[1];

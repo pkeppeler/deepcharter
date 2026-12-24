@@ -257,8 +257,11 @@ final class CrewFeed {
                 Optional<ExploredSection.Snapshot> cube = map.snapshot(now, section);
                 if (cube.isPresent()) {
                     crew.add(new CrewMerge.Source(readings.getOrDefault(mate.getKey(), List.of()), cube.get()));
-                    copied += map.isOpen(now, section) ? 1 : 0;
-                    bytes += map.isOpen(now, section) ? 0 : cube.get().packed().get().length;
+                    if (map.isOpen(now, section)) {
+                        copied++;
+                    } else {
+                        bytes += cube.get().packed().get().length;
+                    }
                 }
             }
             copied += !crew.isEmpty() && own.isOpen(now, section) ? 1 : 0;

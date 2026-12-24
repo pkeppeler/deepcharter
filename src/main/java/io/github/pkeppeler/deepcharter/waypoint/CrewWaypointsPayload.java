@@ -18,7 +18,7 @@ public record CrewWaypointsPayload(List<Integer> mine, List<Shared> crew) implem
     public static final Type<CrewWaypointsPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "crew_waypoints"));
 
-    static final CrewWaypointsPayload NONE = new CrewWaypointsPayload(List.of(), List.of());
+    public static final CrewWaypointsPayload NONE = new CrewWaypointsPayload(List.of(), List.of());
 
     /**
      * A crewmate's.

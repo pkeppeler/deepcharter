@@ -61,11 +61,6 @@ final class CrewWaypoints {
         SEEING.remove(player);
     }
 
-    private static Optional<Charter> charter(ServerPlayer player) {
-        return Charters.readableCharterOf(player.level().getServer(), player.getUUID())
-                .filter(charter -> charter.onRoster(player.getUUID()));
-    }
-
     private static boolean sees(ServerPlayer player) {
         if (player.getVehicle() instanceof PodEntity pod) {
             if (MapFeatures.of(pod).crew()) {
@@ -94,7 +89,7 @@ final class CrewWaypoints {
         MinecraftServer server = player.level().getServer();
         UUID id = player.getUUID();
         boolean sees = sees(player);
-        return charter(player)
+        return Charters.readableCharterOf(server, id)
                 .flatMap(charter -> SharedWaypoints.readable(server).map(data -> data.of(charter.id())))
                 .map(shared -> new CrewWaypointsPayload(
                         shared.stream()
@@ -160,8 +155,10 @@ final class CrewWaypoints {
     }
 
     private static void withShared(ServerPlayer player, Change change) {
-        SharedWaypoints.readable(player.level().getServer())
-                .ifPresent(shared -> charter(player).ifPresent(charter -> change.apply(shared, charter)));
+        MinecraftServer server = player.level().getServer();
+        SharedWaypoints.readable(server)
+                .ifPresent(shared -> Charters.readableCharterOf(server, player.getUUID())
+                        .ifPresent(charter -> change.apply(shared, charter)));
         tell(player);
     }
 }
