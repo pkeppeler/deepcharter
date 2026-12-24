@@ -901,8 +901,8 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /**
-     * Tells the client the first typed slot that gained something since {@code before}, in the order a shift-click tries
-     * them. A click that filled none says nothing.
+     * Tells the client the first typed slot that gained something since {@code before}, in the order a shift-click
+     * tries them. A click that filled none says nothing.
      */
     private void tellMoved(ServerPlayer player, List<ItemStack> before) {
         for (int i = 0; i < before.size(); i++) {
