@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
@@ -171,6 +172,11 @@ public final class ObjectiveLines {
         return Math.hypot(here.pos().getX() - start.getX(), here.pos().getZ() - start.getZ()) >= WALKED
                 ? memory.withWalked()
                 : memory;
+    }
+
+    /** The middle of the striped dig yard, a ground block; empty before the colony is built, or where it has none. */
+    public static Optional<BlockPos> digGround(MinecraftServer server) {
+        return Colony.placed(server).flatMap(colony -> digYard(server).map(yard -> yard.middle(colony.center())));
     }
 
     static Optional<ColonyLayout.DigYard> digYard(MinecraftServer server) {

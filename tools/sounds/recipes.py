@@ -106,7 +106,8 @@ def layer_1_loop():
 
 
 def layer_2_loop():
-    """Lower and slower: a drone a fifth and an octave up, a pair beating once in twenty-four seconds, a thin ringing in the rock."""
+    """Lower and slower: a drone a fifth and an octave up, a pair beating once in twenty-four seconds, a thin ringing in the rock. The two
+    lowest tones sound again two octaves up, so a small speaker plays some of it (#2304)."""
     length = 24.0
 
     def voice(count, side):
@@ -117,6 +118,8 @@ def layer_2_loop():
         return dsp.plus(
             dsp.scale(cycles(count, length, 864, 0.6 * side), 0.4),
             dsp.scale(cycles(count, length, 1296, 1.9 * side), 0.35),
+            dsp.scale(cycles(count, length, 3456, 0.6 * side), 0.2),
+            dsp.scale(cycles(count, length, 5184, 1.9 * side), 0.175),
             dsp.scale(cycles(count, length, 1440, 0.0), 0.3),
             dsp.scale(cycles(count, length, 1441, 2.2 * side), 0.3),
             dsp.scale(cycles(count, length, 2160, 1.1 * side), 0.12),

@@ -146,6 +146,7 @@ public class TowCablePickClientTest implements FabricClientGameTest {
      */
     private static void still(ClientGameTestContext context, TwoPlayerServer two, String name) {
         two.server().runOnServer(server -> lookAtStackFrom(real(server.overworld(), two), VIEW_AT, HEIGHT));
+        // drawn-ok: the two isSectionCompiledAndVisible below are false until the pods' sections are meshed
         ClientWait.until(
                 context,
                 "the view of the stack for " + name + " rendered",

@@ -69,8 +69,7 @@ public class TowSizesScenario extends EvidenceScenario {
                 player.teleportTo(level, eye.x, eye.y, eye.z, Set.of(), 0f, 90f, true);
             });
             context.waitTicks(SETTLE_TICKS);
-            ClientWait.until(
-                    context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+            ClientWait.worldDrawn(context);
             context.waitTicks(10);
             screenshot(context, "tow-sizes");
             frame(context);

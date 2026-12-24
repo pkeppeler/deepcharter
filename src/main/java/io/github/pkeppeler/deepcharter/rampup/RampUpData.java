@@ -41,8 +41,8 @@ public final class RampUpData extends SavedData {
      * One player.
      *
      * @param name     the name they last joined with
-     * @param measured false for a player who had already played in this world when they were first seen: they may
-     *                 have taken steps nobody timed, so none of theirs is ever timed
+     * @param measured false for a player who had already played in this world when they were first seen, who may have
+     *                 taken steps nobody timed, and for everyone in a world started late: none of theirs is ever timed
      * @param played   their play time when they were last seen, in ticks
      * @param marks    the play time, in ticks, at which each mark was first reached
      */
@@ -63,6 +63,11 @@ public final class RampUpData extends SavedData {
 
         Entry seenAs(String newName, long newPlayed) {
             return new Entry(player, newName, measured, newPlayed, marks);
+        }
+
+        /** With nothing timed, now or later. */
+        Entry unmeasured() {
+            return new Entry(player, name, false, played, Map.of());
         }
 
         /** With {@code mark} reached at this row's play time. */
