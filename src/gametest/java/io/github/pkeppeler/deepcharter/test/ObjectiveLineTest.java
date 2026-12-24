@@ -518,7 +518,7 @@ public class ObjectiveLineTest {
             // The station serves a parked pod, and a dry one cannot drive there.
             scene.mole().setStranded(true);
             scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
-            scene.expect(ObjectiveState.FOOT_DRY, "dry.pump", "damaged and dry, in the bay");
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "damaged and dry in the bay, no fuel carried");
             scene.mole().setStranded(false);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "fuelled again");
             scene.mole().cargo().takeAll(scene.mole());
@@ -531,7 +531,21 @@ public class ObjectiveLineTest {
     public void aWreckADryMoleAndNoMoleComeBeforeTheStep(GameTestHelper helper) {
         scene(helper, scene -> {
             scene.mole().setStranded(true);
-            scene.expect(ObjectiveState.FOOT_DRY, "dry.pump", "a dry Mole in the bay, on foot");
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "a dry Mole in the bay, on foot");
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            scene.player(),
+                            ObjectiveState.FOOT_DRY,
+                            "dry.bring",
+                            "the way to the dry Mole"),
+                    scene.mole().blockPosition(),
+                    "the arrow is on the Mole");
+            scene.player().getInventory().add(new ItemStack(Items.COAL));
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.hand", "a dry Mole in the bay, fuel in the pack");
+            scene.player().getInventory().clearContent();
             Vec3 parked = scene.mole().position();
             scene.mole().setPos(parked.add(0, 30, 0));
             scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "a dry Mole away from the bay");
@@ -577,6 +591,9 @@ public class ObjectiveLineTest {
             scene.player().startRiding(tug);
             scene.player().setPos(tug.position());
             scene.expect(ObjectiveState.TUG, "wreck.take_cable", "in the seat by the wreck");
+            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+            scene.expect(ObjectiveState.TUG, "wreck.no_cable", "in the seat, the tug's cable gone");
+            tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE));
             tug.setPos(Vec3.atBottomCenterOf(wreck.below(100)));
             scene.player().setPos(tug.position());
             expectTarget(

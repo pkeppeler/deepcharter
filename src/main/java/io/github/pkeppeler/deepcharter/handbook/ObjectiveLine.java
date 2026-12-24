@@ -673,11 +673,18 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     "deepcharter.objective.scanner.earn", Money.format(price - account - carried))));
         }
 
-        /** Their dry Mole: the pump is beside one in the bay; anywhere else it needs fuel brought, or a tow. */
+        /**
+         * Their dry Mole. In the bay it cannot drive to the pump, so it is filled by hand where it stands; anywhere else
+         * it needs fuel brought, or a tow.
+         */
         private ObjectiveLine dry(PodEntity pod) {
-            return Hangar.inBay(server, pod)
-                    ? at(key("dry.pump"), ObjectivePlace.FUEL_PUMP)
-                    : at(key("dry.away"), GlobalPos.of(pod.level().dimension(), pod.blockPosition()));
+            GlobalPos at = GlobalPos.of(pod.level().dimension(), pod.blockPosition());
+            if (!Hangar.inBay(server, pod)) {
+                return at(key("dry.away"), at);
+            }
+            return player.getInventory().contains(stack -> stack.is(PodFuelItems.TAG))
+                    ? at(key("dry.hand", use()), at)
+                    : at(key("dry.bring"), at);
         }
 
         private ObjectiveLine noMole() {

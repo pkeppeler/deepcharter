@@ -63,6 +63,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -700,6 +701,11 @@ public class RescueTugHangarTest {
                         PodEntity mole = Hangar.moleOf(server, id)
                                 .orElseThrow(() -> failure(helper, "the Mole is not in the bay"));
                         float hull = mole.hull();
+                        if (!away) {
+                            // Dry, so the line says how it is filled where it stands.
+                            mole.setFuel(0f);
+                            mole.setStranded(true);
+                        }
                         Vec3 slot = Hangar.freeSlot(level, anchor, Chassis.TUG)
                                 .orElseThrow(() -> failure(helper, "no place for a tug"));
                         PodEntity tug = TestEntities.create(PodRegistry.TUG, level);
@@ -751,6 +757,14 @@ public class RescueTugHangarTest {
                                 helper,
                                 CueLines.told(homeOwner[0].chatMessages(), "deepcharter.hangar.towed_home") > 0,
                                 "an owner online is told where their Mole is, heard %s",
+                                homeOwner[0].chatMessages());
+                        expect(
+                                helper,
+                                homeOwner[0].chatMessages().stream()
+                                        .flatMap(line -> line.getSiblings().stream())
+                                        .anyMatch(part -> part.getContents() instanceof TranslatableContents contents
+                                                && contents.getKey().equals("deepcharter.hangar.towed_home.fill")),
+                                "a dry Mole's owner is told how to fill it, heard %s",
                                 homeOwner[0].chatMessages());
                         homeOwner[0].leave();
                         clearFloor(helper);
