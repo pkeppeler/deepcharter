@@ -190,7 +190,8 @@ public class OverburdenedClientTest implements FabricClientGameTest {
                         "Ore/Fuel",
                         "Mass " + OreEncumbrance.shown(OreEncumbrance.tenths(mass)) + ", walking " + percent
                                 + "% slower",
-                        "Ore, coal, charcoal and biofuel in your pack add to it",
+                        Component.translatable("effect.deepcharter.overburdened.counts")
+                                .getString(),
                         "Stow it in your pod to walk freely")),
                 "a light load's tooltip gives its small mass and slowdown, listed " + lines);
     }

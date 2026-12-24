@@ -1,11 +1,14 @@
 package io.github.pkeppeler.deepcharter.fuel;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.ore.CargoWeight;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import java.util.function.Function;
 import net.fabricmc.fabric.api.item.v1.DefaultItemComponentEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -24,8 +27,17 @@ public final class FuelRegistry {
     /** Used on a pod, it fits a {@link ReserveTank}. */
     public static final Item RESERVE_TANK = item("reserve_tank", 16);
 
-    /** The hauler's can ({@link FuelCan}). */
-    public static final Item FUEL_CAN = item("fuel_can", 1);
+    /** What is in a {@link FuelCan}, set on the stack. */
+    public static final DataComponentType<Versioned<FuelLitres>> FUEL_LITRES = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fuel_litres"),
+            DataComponentType.<Versioned<FuelLitres>>builder()
+                    .persistent(Versioned.codec(FuelLitres.VERSION, FuelLitres.BODY))
+                    .networkSynchronized(Versioned.streamCodec(FuelLitres.VERSION, FuelLitres.STREAM_CODEC))
+                    .build());
+
+    /** Carries pump fuel to a pod ({@link FuelCan}). The fuel pump sells it empty. */
+    public static final Item FUEL_CAN = register("fuel_can", 1, FuelCanItem::new);
 
     private FuelRegistry() {}
 
@@ -46,11 +58,15 @@ public final class FuelRegistry {
     }
 
     private static Item item(String path, int stackSize) {
+        return register(path, stackSize, Item::new);
+    }
+
+    private static Item register(String path, int stackSize, Function<Item.Properties, Item> make) {
         ResourceKey<Item> key =
                 ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
         return Registry.register(
                 BuiltInRegistries.ITEM,
                 key,
-                new Item(new Item.Properties().setId(key).stacksTo(stackSize)));
+                make.apply(new Item.Properties().setId(key).stacksTo(stackSize)));
     }
 }

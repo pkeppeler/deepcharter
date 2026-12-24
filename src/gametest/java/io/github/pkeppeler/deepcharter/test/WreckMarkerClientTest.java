@@ -16,8 +16,10 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
-import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
+import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
+import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
+import io.github.pkeppeler.deepcharter.client.waypoint.WaypointHud;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -38,10 +40,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -91,7 +91,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             BlockPos ground = WreckMarkerScene.platform(context, singleplayer);
             context.runOnClient(
                     client -> require(WreckMarkerHud.target(client).isEmpty(), "a Mole that works is not marked"));
-            context.runOnClient(client -> require(WreckMarkerHud.waypoints().isEmpty(), "nothing to list yet"));
+            context.runOnClient(client -> require(ClientWaypoints.rows(client).isEmpty(), "nothing to list yet"));
             theKeyOpensTheListWithNoScan(context); // on foot with nothing to list
             WreckMarkerScene.wreck(singleplayer, ground, ACROSS, DOWN);
             ClientWait.until(
@@ -99,7 +99,11 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                     "the wreck's marker",
                     client -> WreckMarkerHud.target(client).isPresent());
 
-            dieAndRespawn(context, singleplayer);
+            WreckMarkerScene.dieAndRespawn(context, singleplayer);
+            ClientWait.until(
+                    context,
+                    "the marker after a death",
+                    client -> WreckMarkerHud.target(client).isPresent());
 
             look(context, singleplayer, ground, NORTH, 0f);
             context.runOnClient(client -> {
@@ -120,7 +124,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             look(context, singleplayer, ground, BESIDE_SOUTH, AT_WRECK - IN_VIEW_ABOVE);
             context.runOnClient(client -> {
                 require(
-                        !cross(client).pointer(),
+                        !cross(client).aside(),
                         "a wreck in view is marked where it is: "
                                 + cross(client).icon() + " avoid "
                                 + HudKeepClear.rects(
@@ -137,15 +141,16 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
 
             context.runOnClient(client -> client.gui.setScreen(new ChatScreen("", false)));
             context.runOnClient(client -> require(
-                    WreckMarkerHud.marker(client, NARROW_WIDTH, NARROW_HEIGHT).isEmpty()
-                            && WreckMarkerHud.line(client, NARROW_WIDTH, NARROW_HEIGHT)
+                    WaypointHud.followedMarker(client, NARROW_WIDTH, NARROW_HEIGHT)
+                                    .isEmpty()
+                            && WaypointHud.line(client, NARROW_WIDTH, NARROW_HEIGHT)
                                     .isEmpty(),
                     "a screen open takes both away"));
             context.runOnClient(client -> client.gui.setScreen(null));
 
             look(context, singleplayer, ground, SOUTH, AT_WRECK);
             context.runOnClient(client -> {
-                require(cross(client).pointer(), "a wreck under the crosshair is pointed at from beside it");
+                require(cross(client).aside(), "a wreck under the crosshair is marked beside it");
                 checkCross(client, "under the crosshair");
             });
             context.takeScreenshot("wreck-marker-crosshair");
@@ -158,7 +163,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             theKeyOpensTheListWithNoScan(context); // in a pod without a scan
             context.runOnClient(client -> require(CockpitHud.seated(client).isPresent(), "the cockpit is up"));
             context.runOnClient(client -> require(
-                    wreckWords(client).endsWith("[M]"), "with no scan the line names the key: " + wreckWords(client)));
+                    wreckWords(client).endsWith("[M]"), "the line names the key of the list: " + wreckWords(client)));
             for (float yaw : new float[] {SOUTH, WEST, NORTH, EAST}) {
                 for (float pitch : new float[] {-60f, 0f, 30f, AT_WRECK, 89f}) {
                     singleplayer.getServer().runOnServer(server -> {
@@ -182,8 +187,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             context.waitTicks(3);
             context.takeScreenshot("wreck-marker-seated");
 
-            withMapMemoryTheKeyIsTheMaps(context, singleplayer);
-            withAScanTheKeyIsTheMaps(context, singleplayer);
+            withMapMemoryTheKeyOpensTheMap(context, singleplayer);
+            withAScanTheKeyOpensTheMap(context, singleplayer);
 
             BlockPos below = ground.below(DOWN * 2);
             singleplayer.getServer().runOnServer(server -> {
@@ -221,26 +226,6 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                     "the marker to go with the restore",
                     client -> WreckMarkerHud.target(client).isEmpty());
         }
-    }
-
-    /** The marker is still there after a death and a respawn; leaves the player in creative. */
-    private static void dieAndRespawn(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = player(server);
-            player.setGameMode(GameType.SURVIVAL);
-            player.kill(player.level());
-            require(player.isDeadOrDying(), "the player should be dead");
-            player.connection.handleClientCommand(
-                    new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
-        });
-        ClientWait.until(
-                context,
-                "the player back, with the marker",
-                client -> client.player != null
-                        && client.player.isAlive()
-                        && WreckMarkerHud.target(client).isPresent());
-        context.runOnClient(client -> client.gui.setScreen(null));
-        singleplayer.getServer().runOnServer(server -> player(server).setGameMode(GameType.CREATIVE));
     }
 
     private static void look(
@@ -295,6 +280,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                     context,
                     "the objective line back",
                     client -> ObjectiveHud.shown(client).isPresent());
+            // Popups are told of the line as the last frame laid it out, so one draws with the objective line first.
+            context.waitTicks(2);
             context.runOnClient(client -> {
                 requireLineUnderTheMargin(client, "under the objective line");
                 checkLine(client, "with a top margin");
@@ -309,7 +296,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
 
     private static void requireLineUnderTheMargin(Minecraft client, String when) {
         for (int[] size : sizes(client)) {
-            HudKeepClear.Rect line = WreckMarkerHud.line(client, size[0], size[1])
+            HudKeepClear.Rect line = WaypointHud.line(client, size[0], size[1])
                     .orElseThrow(() -> new AssertionError("no line " + when))
                     .box();
             require(line.y() >= HudTop.margin(client), when + ": " + line + " is under the margin");
@@ -334,7 +321,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             for (int[] size : sizes(client)) {
                 require(
-                        WreckMarkerHud.line(client, size[0], size[1]).isEmpty(),
+                        WaypointHud.line(client, size[0], size[1]).isEmpty(),
                         "the objective line's arrow is the only one to the wreck");
             }
         });
@@ -351,8 +338,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                 () -> context.runOnClient(client -> {
                     for (int[] size : sizes(client)) {
                         require(
-                                WreckMarkerHud.line(client, size[0], size[1]).isEmpty()
-                                        && WreckMarkerHud.marker(client, size[0], size[1])
+                                WaypointHud.line(client, size[0], size[1]).isEmpty()
+                                        && WaypointHud.followedMarker(client, size[0], size[1])
                                                 .isEmpty(),
                                 "a hidden HUD has no line and no cross");
                     }
@@ -360,14 +347,14 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
     }
 
     private static String wreckWords(Minecraft client) {
-        return WreckMarkerHud.words(
+        return WaypointHud.words(
                         ClientSession.player(client),
                         WreckMarkerHud.target(client).orElseThrow())
                 .getString();
     }
 
-    /** Map memory opens the explored map with no scanner fitted, so there too the wreck's line leaves the key off. */
-    private static void withMapMemoryTheKeyIsTheMaps(
+    /** Map memory opens the explored map with no scanner fitted, whose button opens the list. */
+    private static void withMapMemoryTheKeyOpensTheMap(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         Versioned<PodComponents.State> before = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = player(server);
@@ -379,7 +366,9 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
         ClientWait.until(context, "Map memory's map to open", ScannerViewScreen::opens);
         context.runOnClient(client -> {
             require(!ScannerHud.hasMap(), "the pod should have no scan");
-            require(!wreckWords(client).contains("["), "the line leaves the key off: " + wreckWords(client));
+            require(
+                    wreckWords(client).endsWith("[M]"),
+                    "the line names the key of the map with the list's button: " + wreckWords(client));
         });
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.screen(context, ExploredViewScreen.class);
@@ -393,8 +382,9 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
         theKeyOpensTheListWithNoScan(context);
     }
 
-    /** Aboard a pod with a map to show, M opens the map, so the wreck's line does not name it. */
-    private static void withAScanTheKeyIsTheMaps(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    /** Aboard a pod with a scan, M opens the scan, whose button opens the list, and the list closes to it. */
+    private static void withAScanTheKeyOpensTheMap(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
             if (!(player.getVehicle() instanceof PodEntity pod)) {
@@ -403,8 +393,9 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             ScannerPods.fit(server, player, pod, ComponentTrack.SCANNER, 1);
         });
         ClientWait.until(context, "a map to show", client -> ScannerHud.hasMap());
-        context.runOnClient(client ->
-                require(!wreckWords(client).contains("["), "the line leaves the key off: " + wreckWords(client)));
+        context.runOnClient(client -> require(
+                wreckWords(client).endsWith("[M]"),
+                "the line names the key of the map with the list's button: " + wreckWords(client)));
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.screen(context, ScannerViewScreen.class);
         context.getInput().pressKey(ScannerViewKeys.OPEN);
@@ -419,8 +410,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
         context.waitTicks(5);
         context.runOnClient(client -> {
             WaypointsScreen screen = ClientSession.screen(client, WaypointsScreen.class);
-            Waypoint entry = WreckMarkerHud.waypoints().getFirst();
-            require(entry.shown() && entry.followed() && !entry.canRemove() && !entry.canRename(), "the wreck's row");
+            WaypointRow entry = ClientWaypoints.rows(client).getFirst();
+            require(entry.shown() && entry.followed() && entry.edit().isEmpty(), "the wreck's row");
             // The widest the row is ever asked to hold.
             Component widest = Component.translatable("hud.deepcharter.marker.down", 2000, 2000);
             require(
@@ -437,8 +428,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             for (int[] size : sizes(client)) {
                 require(
-                        WreckMarkerHud.line(client, size[0], size[1]).isEmpty()
-                                && WreckMarkerHud.marker(client, size[0], size[1])
+                        WaypointHud.line(client, size[0], size[1]).isEmpty()
+                                && WaypointHud.followedMarker(client, size[0], size[1])
                                         .isEmpty(),
                         "a hidden wreck has no line and no cross");
             }
@@ -469,7 +460,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
     }
 
     private static PlaceMarker.Placed cross(Minecraft client) {
-        return WreckMarkerHud.marker(
+        return WaypointHud.followedMarker(
                         client,
                         client.getWindow().getGuiScaledWidth(),
                         client.getWindow().getGuiScaledHeight())
@@ -479,9 +470,9 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
     /** The line, not the cross, shows and begins its words with {@code start}. */
     private static void requireLine(Minecraft client, String start, String when) {
         for (int[] size : sizes(client)) {
-            require(WreckMarkerHud.marker(client, size[0], size[1]).isEmpty(), when + ": no cross out of view");
+            require(WaypointHud.followedMarker(client, size[0], size[1]).isEmpty(), when + ": no cross out of view");
         }
-        String words = WreckMarkerHud.words(
+        String words = WaypointHud.words(
                         ClientSession.player(client),
                         WreckMarkerHud.target(client).orElseThrow())
                 .getString();
@@ -491,7 +482,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
 
     /** Whichever of the two shows at this size is laid out as it must be; one of them always does. */
     private static void checkEither(Minecraft client, String when) {
-        if (WreckMarkerHud.marker(
+        if (WaypointHud.followedMarker(
                         client,
                         client.getWindow().getGuiScaledWidth(),
                         client.getWindow().getGuiScaledHeight())
@@ -505,11 +496,11 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
     /** At the window's own GUI and the narrowest, the line stands under the objective line, clear of the HUD. */
     private static void checkLine(Minecraft client, String when) {
         for (int[] size : sizes(client)) {
-            if (WreckMarkerHud.marker(client, size[0], size[1]).isPresent()) {
+            if (WaypointHud.followedMarker(client, size[0], size[1]).isPresent()) {
                 continue;
             }
             String at = when + " at " + size[0] + "x" + size[1];
-            HudKeepClear.Rect line = WreckMarkerHud.line(client, size[0], size[1])
+            HudKeepClear.Rect line = WaypointHud.line(client, size[0], size[1])
                     .orElseThrow(() -> new AssertionError("no line " + at))
                     .box();
             ObjectiveHud.place(client, size[0], size[1])
@@ -528,11 +519,9 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
     private static void checkCross(Minecraft client, String when) {
         for (int[] size : sizes(client)) {
             String at = when + " at " + size[0] + "x" + size[1];
-            PlaceMarker.Placed placed = WreckMarkerHud.marker(client, size[0], size[1])
+            PlaceMarker.Placed placed = WaypointHud.followedMarker(client, size[0], size[1])
                     .orElseThrow(() -> new AssertionError("no cross " + at));
-            require(
-                    WreckMarkerHud.line(client, size[0], size[1]).isEmpty(),
-                    at + ": the line goes while the cross shows");
+            require(WaypointHud.line(client, size[0], size[1]).isEmpty(), at + ": the line goes while the cross shows");
             HudKeepClear.Rect label = placed.label().orElseThrow(() -> new AssertionError("no label " + at));
             require(
                     gap(placed.icon(), label) <= LABEL_REACH,
