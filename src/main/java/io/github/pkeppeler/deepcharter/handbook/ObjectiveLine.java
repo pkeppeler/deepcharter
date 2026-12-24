@@ -729,6 +729,14 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine dry(PodEntity pod) {
             GlobalPos at = GlobalPos.of(pod.level().dimension(), pod.blockPosition());
             if (!Hangar.inBay(server, pod)) {
+                // Hanging on their own tug already: getting back in is what is left.
+                Optional<PodEntity> carrier = PodTowing.tower(pod)
+                        .filter(tug -> hangar.flatMap(data -> data.tug(tug.getUUID()))
+                                .filter(held -> held.player().equals(player.getUUID()))
+                                .isPresent());
+                if (carrier.isPresent()) {
+                    return at(key("wreck.board", use()), positionOf(carrier.get()));
+                }
                 // The cable's own rule: a tug takes no dry pod too heavy to climb, nor one with a pod on its cable.
                 if (PodLoad.of(pod).cannotClimb()) {
                     return at(key("dry.heavy"), at);
@@ -829,9 +837,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine hook(HangarData.Tug tug) {
             Optional<PodEntity> rig = Hangar.podOf(server, tug.pod());
             Optional<GlobalPos> wreck = molePosition();
-            // At hand: the tug can hook the wreck, and they are within a cable's reach of one of the two.
+            boolean towing = mole.filter(Facts::tows).isPresent();
+            // At hand: the tug can hook the wreck, or reach what still tows something, and they are within a cable's
+            // reach of one of the two.
             boolean atHand = mole.isPresent()
-                    && rig.filter(pod -> PodTowing.refusal(pod, mole.get()).isEmpty())
+                    && rig.filter(pod -> towing
+                                    ? pod.distanceTo(mole.get()) <= PodTowing.reach()
+                                    : PodTowing.refusal(pod, mole.get()).isEmpty())
                             .filter(pod -> player.level() == pod.level()
                                     && (player.distanceTo(pod) <= PodTowing.reach()
                                             || player.distanceTo(mole.get()) <= PodTowing.reach()))
@@ -843,7 +855,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 return at(
                         key(dryBeside ? "wreck.board_fuelled" : "wreck.board", use()), rig.flatMap(Facts::positionOf));
             }
-            return cableOnFoot(rig.orElseThrow(), "wreck.hook_tug", wreck);
+            return cableOnFoot(rig.orElseThrow(), towing ? "tug.unhook" : "wreck.hook_tug", wreck);
         }
 
         /** On foot with the cable: hook {@code name}'s two at {@code where}; without it, take it from {@code tug}. */
@@ -923,20 +935,32 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine tow() {
             // A tug tows one pod: with another on the cable, that one goes home first.
             PodEntity tug = riding.orElseThrow();
-            if (!PodTowing.towed(tug).isEmpty()
-                    || mole.filter(PodTowing::isTowed).isPresent()) {
-                return home(PodTowing.towed(tug).stream().allMatch(Wrecks::isWreck));
+            if (!PodTowing.towed(tug).isEmpty()) {
+                // With it home already, landing is all that is left.
+                return towedHome(tug).orElseGet(() -> at(key("tug.land"), ObjectivePlace.HANGAR));
+            }
+            if (mole.filter(PodTowing::isTowed).isPresent()) {
+                return home(true);
             }
             if (!moleInReach()) {
                 return fly("wreck.fly", molePosition());
             }
-            return cableFromTheSeat();
+            return cableFromTheSeat(mole.filter(Facts::tows).isPresent() ? outToUnhook() : getOutToHook());
         }
 
-        /** In a tug within a cable's reach of the pod to hook: out with the cable, or take it from the hold first. */
-        private ObjectiveLine cableFromTheSeat() {
+        private static boolean tows(PodEntity pod) {
+            return !PodTowing.towed(pod).isEmpty();
+        }
+
+        /** Out of the seat to take off what a wreck still tows, which no tug can take it with. */
+        private ObjectiveLine outToUnhook() {
+            return plain(key(landed() ? "tug.unhook_out" : "tug.unhook_land", bound("key.sneak"), use()));
+        }
+
+        /** In a tug within a cable's reach of a pod: {@code then} with the cable, else take it from the hold first. */
+        private ObjectiveLine cableFromTheSeat(ObjectiveLine then) {
             if (hasCable()) {
-                return getOutToHook();
+                return then;
             }
             return plain(
                     riding.filter(PodTug::hasCable).isPresent()
@@ -1096,7 +1120,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (found.pod()
                     .filter(pod -> pod.level() == tug.level() && tug.distanceTo(pod) <= PodTowing.reach())
                     .isPresent()) {
-                return Optional.of(cableFromTheSeat());
+                return Optional.of(cableFromTheSeat(getOutToHook()));
             }
             String name = found.wreck() ? "tug.fetch" : ownMole(found.id()) ? "tug.fetch_mine" : "tug.fetch_dry";
             return Optional.of(fly(name, found.where()));
@@ -1105,7 +1129,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine beyondATug(Stuck found) {
             // A wreck takes no fuel; freeing what it tows lets a tug take both.
             if (found.wreck()) {
-                return at(key("tug.unhook"), found.where());
+                PodEntity tug = riding.orElseThrow();
+                return found.pod()
+                                .filter(pod -> pod.level() == tug.level() && tug.distanceTo(pod) <= PodTowing.reach())
+                                .isPresent()
+                        ? cableFromTheSeat(outToUnhook())
+                        : fly("tug.fetch", found.where());
             }
             String why = found.tows() ? "tug.towing" : "tug.heavy";
             return at(key(why + (ownMole(found.id()) ? "_mine" : "_dry")), found.where());
@@ -1131,12 +1160,16 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             }
             return stuck(tug.level(), tug.position()).stream()
                     .filter(found -> found.pod()
-                            .filter(pod -> PodTowing.refusal(tug, pod).isEmpty()
+                            .filter(pod -> ((found.wreck() && found.tows())
+                                            ? tug.distanceTo(pod) <= PodTowing.reach()
+                                            : PodTowing.refusal(tug, pod).isEmpty())
                                     && (atTug || player.distanceTo(pod) <= PodTowing.reach()))
                             .isPresent())
                     .findFirst()
-                    .map(found ->
-                            cableOnFoot(tug, found.wreck() ? "wreck.hook_tug" : "wreck.hook_tug_pod", found.where()));
+                    .map(found -> cableOnFoot(
+                            tug,
+                            !found.wreck() ? "wreck.hook_tug_pod" : found.tows() ? "tug.unhook" : "wreck.hook_tug",
+                            found.where()));
         }
 
         /** What an open step waits for, and whether that is got in town. */
