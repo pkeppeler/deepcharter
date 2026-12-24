@@ -115,7 +115,11 @@ cat >"$work/bin/sleep" <<'STUB'
 echo "sleep $*" >>"$LOG"
 STUB
 # The gate report's cost check reads git: it finds none here, so it asks for the run.
-printf '#!/usr/bin/env bash\nexit 1\n' >"$work/bin/git"
+cat >"$work/bin/git" <<'STUB'
+#!/usr/bin/env bash
+[[ $* == "rev-parse --is-shallow-repository" && -e $ST/shallow ]] && { echo true; exit 0; }
+exit 1
+STUB
 chmod +x "$work/bin/gh" "$work/bin/sleep" "$work/bin/git"
 
 A=$(printf 'a%.0s' {1..40})
@@ -316,6 +320,7 @@ has "report: the gate sweep" "WARNING: the merge will refuse: it changes gate co
 has "report: the demo, after an earlier refusal" "WARNING: the merge will refuse: it changes in-game code" "$work/out"
 has "report: the closing reference" "has no closing reference" "$work/out"
 has "report: says what to do about a cost pair" "start it at the last head that changes worldgen" "$work/out"
+check "report: a full clone says nothing of its history" 0 "$(grep -c shallow\  "$work/out" || true)"
 check "report: printed before the ready call" 1 "$(awk '/WARNING/ { w = 1 } /marking .* ready/ { print w + 0; exit }' "$work/out")"
 setup "$A"
 draft_run "$A"
@@ -325,6 +330,15 @@ check "report: an unreadable read does not stop the ready call" "0 1" "$rc $(cou
 has "report: says the checks could not run" "could not run the merge gate's body checks:" "$work/out"
 has "report: says why" "it has no readable labels" "$work/out"
 check "report: claims no refusal it does not know of" 0 "$(grep -c 'will refuse' "$work/out" || true)"
+# A shallow clone: the wait for its history is announced before the checks.
+setup "$A"
+draft_run "$A"
+: >"$ST/shallow"
+echo "nothing closes" >"$ST/body"
+run
+has "report: a shallow clone says the fetch may take minutes" "this clone is shallow: a worldgen PR's cost check" "$work/out"
+check "report: says it before the checks" 1 "$(awk '/this clone is shallow/ { s = 1 } /WARNING/ { print s + 0; exit }' "$work/out")"
+check "report: no cost pair advice when no cost pair is missing" 0 "$(grep -c 'cost pair takes' "$work/out" || true)"
 # A check that crashes, in a copy of the tool: it is not a pass.
 cp -R "$(dirname "$script")" "$work/tools"
 printf '\ncheck_demo() { exit 127; }\n' >>"$work/tools/lib/pr-body-checks.sh"

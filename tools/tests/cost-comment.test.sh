@@ -198,6 +198,13 @@ cd "$work/shallow"
 gate "" "$fill"
 allowed "shallow clone: unshallowed, and a comment-only PR passes"
 if [[ $(git rev-parse --is-shallow-repository) == false ]]; then pass "shallow clone: has its history"; else fail "shallow clone: still shallow"; fi
+# A shallow origin: the unshallow succeeds and leaves the clone shallow.
+git clone -q --bare --depth 1 "file://$work/origin.git" "$work/thin.git" 2>/dev/null
+git -C "$work/thin.git" fetch -q --depth 1 origin refs/pull/7/head:refs/pull/7/head
+git clone -q "file://$work/thin.git" "$work/thin" 2>/dev/null
+cd "$work/thin"
+gate "" "$fill"
+refused "a clone that stays shallow: asks for the run" "this clone is still shallow"
 cd "$work/stuck"
 git remote set-url origin "$work/nowhere.git"
 gate "" "$fill"

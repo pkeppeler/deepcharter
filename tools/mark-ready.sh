@@ -50,6 +50,8 @@ pr=$1
 # The gate's checks read git in the repo this tool is in.
 tools=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$tools/.."
+# shellcheck source=lib/cost-paths.sh
+source "$tools/lib/cost-paths.sh"
 for value in "$poll" "$register_max" "$live_max" "$skip_grace" "$restarts_max"; do
   [[ $value =~ ^(0|[1-9][0-9]*)$ ]] || { echo "mark-ready: the MARK_READY_* settings must be whole numbers" >&2; exit 2; }
 done
@@ -147,7 +149,7 @@ set_draft() {
 
 # warn_gate: print what the merge gate would refuse on $sha. Never fails: this is advice.
 warn_gate() {
-  local report rc=0 line refusals=0
+  local report rc=0 line refusals=0 pair=''
   report=$(
     # Not followed: the lib's own $branch stays in this subshell.
     # shellcheck source=/dev/null
@@ -165,10 +167,12 @@ warn_gate() {
       "UNCHECKED: "*) say "WARNING: could not check ${line#UNCHECKED: }" ;;
       *) continue ;;
     esac
+    # Every cost pair refusal names the tool.
+    [[ $line != *tools/cost-pair.sh* ]] || pair=". A cost pair takes about two hours: start it at the last head that changes worldgen"
     refusals=$((refusals + 1))
   done <<<"$report"
   if ((refusals)); then
-    say "going on: fix each before the merge. A cost pair takes about two hours: start it at the last head that changes worldgen"
+    say "going on: fix each before the merge$pair"
   else
     say "the merge gate's body, label and file checks pass on ${sha:0:9}"
   fi
@@ -228,6 +232,8 @@ read_pr
 while true; do
   sha=$head
   rc=0
+  note=$(shallow_cost_note)
+  [[ -z $note ]] || say "$note"
   warn_gate
   if [[ $draft == true ]]; then
     say "waiting for GitHub to register the push of ${sha:0:9}"
