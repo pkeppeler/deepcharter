@@ -282,14 +282,14 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 
 **The mechanic.**
 - **The spoil hopper.** The stock pod keeps no spoil: SPEC section 7 says only ore is kept, and the hopper is the "keep stone" upgrade it allows. The hopper is a part of its own track (`spoil_hopper`, one tier) that was sold for $100 at first, one early layer 1 run of a stock Mole, so a charter had it before Deep Claim, where lava starts. The terminal sells it for $100 ([Tier 1 is sold](#tier-1-is-sold-2195-user-decision)). Without it the drill destroys stone and dirt as before. The user chose this form (#313).
-- **Spoil.** With a hopper the drill keeps one spoil for each block of waste rock it bores: the blocks in the tag `deepcharter:waste_rock` (stone and dirt). The bay holds 64, and a drill past that loses the rock, as it loses ore past a full cargo bay. Spoil is not cargo, so it takes no ore slot. It is a pod attachment (`PodLining.State`), and it cuts lift like ore does (0.1 mass each).
+- **Spoil.** With a hopper the drill keeps one spoil for each block of waste rock it bores: the blocks in the tag `deepcharter:waste_rock` (stone and dirt). The hopper holds 64 blocks, and a drill past that loses the rock, as it loses ore past a full cargo bay. Spoil is not cargo, so it takes no ore slot. It is the mined blocks themselves in a pod attachment (`PodLining.State`, [#2274](#spoil-and-brick-as-items-2274-a)), and it cuts lift like ore does (0.1 mass each).
 - **Slag brick.** The processor's new button, MAKE SLAG BRICK, turns 2 spoil into 1 brick, for no money ([#363](#liner-bricks-363-a)), from every pod the charter may use that is parked at the processor. The bricks go to each pod's rack (24, 0.2 mass each) and, when a rack is full, to the buyer's pack (a stack is 64). The processor's title row shows the racks against their size and the bricks in the pack, so the result stays on screen, and the pod screen shows its rack (#1649). It makes only the bricks that have a place to go. A brick is a plain full block, so lava neither flows into it nor replaces it. It drops itself when broken by hand. The drill bores it and gets nothing.
 - **Lining.** The key R, from the pilot's seat (`key.deepcharter.line_slab`). The pod places one brick every 8 ticks, and stops while it does: no drive, no climb, no drill (the pod keeps its power, its lights and its fuel burn). Another press stops it. The cells, in order: lava first, then open cells beside lava, then the rest, lowest first. Since #1673 a press with lava in reach lines only the lava and the cells beside it, and stops ([Cover the lava, then the ring](#cover-the-lava-then-the-ring-1673-a)).
   - The ring: the air and fluid cells beside the footprint (2 wide and 3 tall for a Mole since #400), from the slab below the pod to the top of its box.
   - The floor: lava in the footprint's cells in the slab below and the one under it. The drill bores no liquid, and the pod touches lava the moment it sinks onto it.
   - Never replaced: rock, ore, Densestone, and a cell next to an unloaded chunk.
 - **Bricks used.** The rack first (if `PodComponents.mayAccess` lets the pilot use the pod's stores), then the pilot's pack. No brick is made by lining.
-- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  3 BRICKS", #1673), the stock line ("Slag 14  Spoil 20"), and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
+- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  3 BRICKS", #1673), the stock line ("Spoil 20/64") and the rack's slot by the hotbar, and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
 - **Persists.** Bricks are blocks in the world, saved with the chunk. Hazards do not delete them (SPEC section 10; the gas blast clears only `natural_rock`).
 
 **Trade-offs.**
@@ -4244,3 +4244,19 @@ A count that began late carries a mark, and the foot of the board says that earl
 **Knobs.** `tools/colony/road.py` (distances, stops, lamp spacing), `HaulRoadTuning` (lamp pace and reach, vein reach), `ColonyTuning.haulRoadBank`, the horizon's colours and scale in `tools/colony/horizon.py`.
 
 **Arrival (#2201, ADR 0213).** New players start at the road head, their Moles stand in the bays, and the town's own contract terminal is dark until the gate fuse.
+
+## Spoil and brick as items (#2274, A)
+
+**Problem.** The pod kept spoil as a number and showed a readout. The user asked twice for real blocks that move like any inventory (#1649, #2274).
+
+- **The stores are stacks.** The pod screen has 12 hopper slots (two rows of 6, right of the parts) and the rack's slot (one for each stack of its limit, so a larger rack gets more). The hopper takes only `deepcharter:waste_rock` blocks, 64 in all in any mix; the rack takes only slag brick, 24. A drag, a shift-click and Q work as on the hold. A shift-click from the pack tries the hopper or rack first, onto its own kind before an empty slot, and passes what they do not take to the hold; past the hopper's limit the screen says so.
+- **The drill keeps the block it broke** (stone, not cobblestone). Over the limit, or with a new kind of rock and no slot free, the rock is lost as before; a loss for want of a slot, under the limit, is told to the pilot once. 12 slots are more than a run's kinds of rock.
+- **The Brickworks takes from the hopper's slots in order**, any mix: 2 blocks a brick, and a crate's price as before.
+- **Weight.** A mined block weighs 0.1 and a slag brick 0.2 aboard a pod: in the hopper, the rack, the hold and a rider's pack, so moving one to the pack never makes the pod lighter with its pilot aboard. On foot neither weighs anything, so the opening is no slower. The pod screen's MASS line counts the hopper and rack with the hold, as flight does.
+- **Where stores go.** They stay with the pod through a teleport and a breach (a pad refuses a pod with spoil, as before, and a rider with any waste rock in the pack: the tag `deepcharter:mined` holds it all), a wreck keeps them, a salvage (and so a scrap) hands them to the salvager, a lost tug or a delivered tow job drops them, and a write-off destroys them with the hold. Every site that ends a pod goes through `PodStores`.
+- **Older saves.** A version 2 state, which counted the stores, loads as stone and slag brick.
+- **Seated, the rack is a slot by the hotbar** with its count and the lining key, on the side the off-hand is not.
+
+**Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `brickCapacity` and `spoilMass`.
+
+**Open.** The larger rack is #2311. A rack of more than one stack needs a new layout: its slot sits between the hopper and the strongbox.

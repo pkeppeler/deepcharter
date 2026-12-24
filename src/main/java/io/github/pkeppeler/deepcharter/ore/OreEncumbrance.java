@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -77,7 +78,7 @@ public final class OreEncumbrance {
             float mass = 0f;
             for (Entity rider : pod.getPassengers()) {
                 if (rider instanceof ServerPlayer player) {
-                    mass += carriedMass(player);
+                    mass += packMass(player, true);
                 }
             }
             return mass;
@@ -92,11 +93,32 @@ public final class OreEncumbrance {
      * contents of containers.
      */
     public static float carriedMass(ServerPlayer player) {
+        return packMass(player, false);
+    }
+
+    /** The mass of every slot of the pack, on foot or {@code aboard} a pod. */
+    private static float packMass(ServerPlayer player, boolean aboard) {
         float mass = 0f;
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            mass += massOf(player.getInventory().getItem(slot));
+            mass += weigh(player.getInventory().getItem(slot), aboard);
         }
         return mass;
+    }
+
+    /**
+     * What a stack weighs aboard a pod: {@link #massOf}, and mined rock and slag brick too (#2274), which weigh in the
+     * hopper, the rack, the hold and a rider's pack but never slow a player on foot.
+     */
+    public static float podMassOf(ItemStack stack) {
+        return weigh(stack, true);
+    }
+
+    /** What each item of {@code stack} weighs only aboard a pod: a mined block or a slag brick, else nothing. */
+    static float podOnlyMass(ItemStack stack) {
+        if (SlagBrick.isWasteRock(stack)) {
+            return PodLiningTuning.DEFAULT.spoilMass();
+        }
+        return stack.is(SlagBrick.item()) ? PodLiningTuning.DEFAULT.brickMass() : 0f;
     }
 
     /**
@@ -104,22 +126,30 @@ public final class OreEncumbrance {
      * inside it.
      */
     public static float massOf(ItemStack stack) {
+        return weigh(stack, false);
+    }
+
+    private static float weigh(ItemStack stack, boolean aboard) {
         float mass = CargoWeight.of(stack)
                 + OreRegistry.typeOf(stack)
                                 .map(type -> DrilledMass.each(stack, type))
                                 .orElse(0f)
                         * stack.getCount();
+        if (aboard) {
+            mass += podOnlyMass(stack) * stack.getCount();
+        }
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container != null) {
             mass += (float) container
                     .nonEmptyItemCopyStream()
-                    .mapToDouble(OreEncumbrance::massOf)
+                    .mapToDouble(inside -> weigh(inside, aboard))
                     .sum();
         }
         BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
         if (bundle != null) {
-            mass += (float)
-                    bundle.itemCopies().mapToDouble(OreEncumbrance::massOf).sum();
+            mass += (float) bundle.itemCopies()
+                    .mapToDouble(inside -> weigh(inside, aboard))
+                    .sum();
         }
         return mass;
     }

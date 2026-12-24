@@ -109,7 +109,7 @@
   "screen.deepcharter.hangar.job.offered_fuse": "JOB: TOW A WRECK UP FROM THE OLD SHAFT BY THE WEST GATE, %s M DOWN. $%s AND THE PAY OFFICE FUSE. FIRST TUG FREE.",
   "screen.deepcharter.hangar.job.taken": "JOB: WRECK %s M DOWN THE RAILED SHAFT BY THE WEST GATE. FLY A TUG DOWN, BRAKING. $%s.",
   "screen.deepcharter.hangar.job.waiting": "JOB WAITING: GET A WORKING MOLE FIRST.",
-  "screen.deepcharter.hangar.mole.armed": "WRITE OFF FOR $%s OF DEBT? THE WRECK, ITS PARTS AND HOLD ARE LOST. PACKS COME BACK. A BARE MOLE ARRIVES AT ONCE.",
+  "screen.deepcharter.hangar.mole.armed": "WRITE OFF FOR $%s OF DEBT? THE WRECK, ITS PARTS, HOLD, ROCK AND BRICK ARE LOST. PACKS COME BACK. A BARE MOLE ARRIVES AT ONCE.",
   "screen.deepcharter.hangar.mole.due": "A FREE MOLE IS DUE YOU. IT NEEDS A CLEAR PLACE IN THE BAY.",
   "screen.deepcharter.hangar.mole.none": "NO MOLE. BUY A BARE ONE, ON DEBT IF SHORT.",
   "screen.deepcharter.hangar.mole.working": "YOUR MOLE WORKS. ONE PER PILOT.",

@@ -332,7 +332,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                             + " landing, the hollows' alarm, loose ore in a pack, a leaking cab and fuel to put in: got "
                             + alerts);
         }
-        PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.slag", 0, 0), 0);
+        PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.spoil", 0, 0), 0);
         PodStatusHud.Line warning = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.burning"), 0);
         if (CockpitHud.lampsLit(false, false, false, false, List.of(note))[3]
                 || !CockpitHud.lampsLit(false, false, false, false, List.of(note, warning))[3]) {
@@ -1673,8 +1673,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("low_fuel_carried", "Right Shift"),
                 line("no_fuel_carried", "Right Shift"));
         List<PodStatusHud.Line> notes = List.of(
-                line("slag", lining.brickCapacity(), lining.spoilCapacity()),
-                line("slag_only", lining.brickCapacity()),
+                line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
                 line("liner", 3),
                 line("lining_lava", lining.brickCapacity()),
                 line("brace_working"),

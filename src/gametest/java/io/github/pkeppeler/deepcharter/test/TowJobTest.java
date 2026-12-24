@@ -43,9 +43,11 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -57,6 +59,7 @@ import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -661,6 +664,7 @@ public class TowJobTest {
         expect(helper, Wrecks.isWreck(near) && !near.isRemoved(), "she is still a wreck");
         expect(helper, balance(helper, hauler) == funded, "and nothing was paid for");
         expect(helper, HoldLoads.add(near, OreRegistry.stack(OreType.IRONIUM)), "a stowed stack");
+        PodLining.modify(near, state -> LiningStocks.state(0, 7, 0, false, false));
 
         BlockPos anchor = hangarAnchor(helper);
         tug.setPos(Vec3.atBottomCenterOf(anchor).add(0, 6, 0));
@@ -698,6 +702,19 @@ public class TowJobTest {
                                             item -> item.getItem().is(OreRegistry.item(OreType.IRONIUM)))
                                     .isEmpty(),
                             "what was stowed in her is left behind, not taken with her");
+                    expect(
+                            helper,
+                            server(helper)
+                                            .overworld()
+                                            .getEntitiesOfClass(
+                                                    ItemEntity.class,
+                                                    new AABB(anchor).inflate(12),
+                                                    item -> item.getItem().is(SlagBrick.item()))
+                                            .stream()
+                                            .mapToInt(item -> item.getItem().getCount())
+                                            .sum()
+                                    == 7,
+                            "so is the brick a member put in her rack");
                     withFreshWorld(helper, () -> {
                         BlockPos again = console(helper, hauler);
                         expectRefused(helper, act(hauler.player(), again, TowJob.TAKE_JOB), "the job a second time");

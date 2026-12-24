@@ -11,11 +11,13 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -26,6 +28,7 @@ import io.github.pkeppeler.deepcharter.pod.TugTuning;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -335,6 +338,7 @@ public class RescueTugTest {
             PodComponents.register(tug, charter);
             PodFuelSlot.container(tug).setItem(0, new ItemStack(Items.COAL, 5));
             expect(helper, HoldLoads.add(tug, OreRegistry.stack(ore)), "the tug's hold takes an ore");
+            PodLining.modify(tug, state -> LiningStocks.state(0, 3, 0, false, false));
             expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards the tug");
             tug.damageHull(tug.maxHull());
             expect(helper, !PodTowing.isTowed(wreck), "the wreck it towed is off the cable");
@@ -361,8 +365,10 @@ public class RescueTugTest {
                 expect(
                         helper,
                         dropped.stream().anyMatch(stack -> stack.is(Items.COAL) && stack.getCount() == 5)
-                                && dropped.stream().anyMatch(stack -> stack.is(OreRegistry.item(ore))),
-                        "the fuel slot's coal and the hold's ore drop where the tug was lost, dropped %s",
+                                && dropped.stream().anyMatch(stack -> stack.is(OreRegistry.item(ore)))
+                                && dropped.stream()
+                                        .anyMatch(stack -> stack.is(SlagBrick.item()) && stack.getCount() == 3),
+                        "the fuel slot's coal, the hold's ore and the rack's brick drop where the tug was lost, dropped %s",
                         dropped);
                 expectTold(helper, pilot.chatMessages(), "deepcharter.wreck.tug_lost");
                 helper.succeed();

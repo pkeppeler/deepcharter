@@ -104,7 +104,7 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
             int y = topPos + slot.y;
             CrtDraw.border(graphics, x - 1, y - 1, x + SLOT - 1, y + SLOT - 1, tuning.dimColor());
             if (slot instanceof SlottedMenu.RuleSlot typed && !slot.hasItem()) {
-                typed.rule().ghost().ifPresent(ghost -> {
+                typed.rule().ghost().filter(ghost -> !ghost.icon().isEmpty()).ifPresent(ghost -> {
                     graphics.fakeItem(ghost.icon(), x, y);
                     graphics.fill(x, y, x + SLOT - 2, y + SLOT - 2, tuning.ghostVeilColor());
                 });
