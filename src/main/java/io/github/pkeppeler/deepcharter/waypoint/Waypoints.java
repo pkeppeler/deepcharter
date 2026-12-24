@@ -54,10 +54,15 @@ public final class Waypoints {
         return Versioned.readable(player, WaypointState.TYPE).orElse(WaypointState.NONE);
     }
 
+    /** Whether {@code player} sits in a pod with Map memory, which opens waypoints to them; on either side. */
+    public static boolean isAboardWithMapMemory(Player player) {
+        return player.getVehicle() instanceof PodEntity pod
+                && MapFeatures.of(pod).memory();
+    }
+
     /** Opens them to a player aboard a pod with Map memory, and says so the first time. */
     private static void unlockAboard(ServerPlayer player) {
-        if (player.getVehicle() instanceof PodEntity pod
-                && MapFeatures.of(pod).memory()
+        if (isAboardWithMapMemory(player)
                 && Versioned.readable(player, WaypointState.TYPE)
                         .filter(state -> !state.unlocked())
                         .isPresent()) {

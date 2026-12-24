@@ -7,18 +7,16 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
-import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene.Place;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -55,7 +53,7 @@ public class WaypointsMapScenario extends EvidenceScenario {
             WreckMarkerScene.closeList(context);
 
             WreckMarkerScene.seat(context, singleplayer);
-            fit(singleplayer, ComponentTrack.SCANNER);
+            WaypointScene.fit(singleplayer, ComponentTrack.SCANNER);
             ClientWait.until(context, "a scan", ScannerViewScreen::opens);
             context.getInput().pressKey(ScannerViewKeys.OPEN);
             ClientWait.screen(context, ScannerViewScreen.class);
@@ -64,7 +62,7 @@ public class WaypointsMapScenario extends EvidenceScenario {
 
             dig(singleplayer, ground);
             context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
-            fit(singleplayer, ComponentTrack.MAP_MEMORY);
+            WaypointScene.fit(singleplayer, ComponentTrack.MAP_MEMORY);
             context.waitTicks(20); // tick-wait: the server's check finds the player aboard
             screen(context, "waypoints-unlocked-line");
             quiet(context);
@@ -77,8 +75,8 @@ public class WaypointsMapScenario extends EvidenceScenario {
             ClientWait.screen(context, ExploredViewScreen.class);
             closeMap(context);
 
-            fit(singleplayer, ComponentTrack.MAP_ABOVE);
-            fit(singleplayer, ComponentTrack.MAP_OUTLINES);
+            WaypointScene.fit(singleplayer, ComponentTrack.MAP_ABOVE);
+            WaypointScene.fit(singleplayer, ComponentTrack.MAP_OUTLINES);
             WreckMarkerScene.wreck(singleplayer, ground, 20, 100);
             WaypointScene.give(
                     context,
@@ -127,7 +125,7 @@ public class WaypointsMapScenario extends EvidenceScenario {
         List<Place> places = new ArrayList<>();
         places.add(new Place("Gold vein", WaypointMark.DIAMOND, ground.offset(36, -60, 0)));
         WaypointMark[] marks = WaypointMark.values();
-        for (int i = 1; i < 32; i++) {
+        for (int i = 1; i < WaypointState.MOST; i++) {
             places.add(new Place(
                     "A long name for a dig " + i,
                     marks[i % marks.length],
@@ -150,13 +148,6 @@ public class WaypointsMapScenario extends EvidenceScenario {
             }) {
                 ExploredProbe.dug(player, BlockPos.betweenClosed(box[0], box[1]));
             }
-        });
-    }
-
-    private static void fit(TestSingleplayerContext singleplayer, ComponentTrack track) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = WreckMarkerScene.player(server);
-            ScannerPods.fit(server, player, TestEntities.vehicle(player, PodEntity.class), track, 1);
         });
     }
 

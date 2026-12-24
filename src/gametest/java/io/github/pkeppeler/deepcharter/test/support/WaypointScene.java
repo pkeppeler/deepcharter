@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.test.support;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Follow;
@@ -55,6 +57,14 @@ public final class WaypointScene {
                                 .filter(row -> row.edit().isPresent())
                                 .count()
                         == places.size());
+    }
+
+    /** Fits {@code track} to the pod the player sits in. */
+    public static void fit(TestSingleplayerContext singleplayer, ComponentTrack track) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = WreckMarkerScene.player(server);
+            ScannerPods.fit(server, player, TestEntities.vehicle(player, PodEntity.class), track, 1);
+        });
     }
 
     /** Asks the server as the client would, and waits for what the client is then told. */

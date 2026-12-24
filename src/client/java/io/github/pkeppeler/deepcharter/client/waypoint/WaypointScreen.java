@@ -139,9 +139,12 @@ public final class WaypointScreen extends CrtScreen {
         setFocused(field);
         for (WaypointMark each : WaypointMark.values()) {
             CrtButton button = new CrtButton(
-                            markLeft(each), marksTop(), markWidth(), MARK_HEIGHT, Component.empty(), pressed -> {
-                                pick(each);
-                            })
+                            markLeft(each),
+                            marksTop(),
+                            markWidth(),
+                            MARK_HEIGHT,
+                            Component.empty(),
+                            pressed -> pick(each))
                     .marked(each == mark);
             addRenderableWidget(button.narration(
                     Component.translatable("screen.deepcharter.waypoint.mark." + each.getSerializedName())));

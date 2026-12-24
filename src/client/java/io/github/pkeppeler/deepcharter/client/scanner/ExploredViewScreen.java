@@ -805,11 +805,6 @@ public final class ExploredViewScreen extends Screen {
         return ticks;
     }
 
-    /** How far the pod lies off what {@code plane} shows, or 0 when it is in it. */
-    private int podOff(MapPlane plane, PodEntity pod) {
-        return offCut(plane, pod.blockPosition());
-    }
-
     /** How far {@code pos} lies off what {@code plane} shows, or 0 when it is in it. */
     private int offCut(MapPlane plane, BlockPos pos) {
         int depth = plane.depth(pos);
@@ -820,7 +815,9 @@ public final class ExploredViewScreen extends Screen {
     /** The label of a pod that is not in the level or cut that the large view shows. */
     // test-seam: the client test reads what the hollow mark says
     public Optional<Component> podAway() {
-        return pod().map(pod -> podOff(large, pod)).filter(off -> off != 0).map(off -> podAway(large, off));
+        return pod().map(pod -> offCut(large, pod.blockPosition()))
+                .filter(off -> off != 0)
+                .map(off -> podAway(large, off));
     }
 
     private static Component podAway(MapPlane plane, int off) {
@@ -833,7 +830,7 @@ public final class ExploredViewScreen extends Screen {
             return;
         }
         ScreenRectangle mark = podAt(pane, pod().get());
-        int off = podOff(pane.plane(), pod().get());
+        int off = offCut(pane.plane(), pod().get().blockPosition());
         if (off == 0) {
             graphics.fill(mark.left(), mark.top(), mark.right(), mark.bottom(), look.podColor());
             return;
