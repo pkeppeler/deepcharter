@@ -50,8 +50,8 @@ public final class VisitBreaks {
     private static final int SILENTLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     /**
-     * What a run of visits broke: what was lost by item (by block for a block with no item), the heaps made, and the box
-     * round every cell changed.
+     * What a run of visits broke: what was lost by item (by block for a block with no item), the heaps made,
+     * and the box round every cell changed.
      */
     public record Broken(Map<Identifier, Integer> lost, int heaps, Optional<BoundingBox> changed) {}
 
