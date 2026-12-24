@@ -131,10 +131,10 @@ public final class PodSeals {
     }
 
     /** Heard in the cab only: each rider's own client plays it at their ears, and no one outside is sent it. */
-    private static void playAboard(PodEntity pod, DeepSound sound) {
+    private static void playLeak(PodEntity pod) {
         for (Entity passenger : pod.getPassengers()) {
             if (passenger instanceof ServerPlayer player) {
-                SoundPackets.playTo(player, sound, SoundSource.NEUTRAL);
+                SoundPackets.playTo(player, DeepSound.POD_CAB_LEAK, SoundSource.NEUTRAL);
             }
         }
     }
@@ -148,7 +148,7 @@ public final class PodSeals {
         boolean leaking = leak != Leak.SEALED;
         long now = pod.level().getGameTime();
         if (leaking && newlyTrue(LEAKED_AT, pod, now)) {
-            playAboard(pod, DeepSound.POD_CAB_LEAK);
+            playLeak(pod);
         }
         for (Entity passenger : pod.getPassengers()) {
             if (!(passenger instanceof LivingEntity rider) || !rider.isUnderWater()) {
