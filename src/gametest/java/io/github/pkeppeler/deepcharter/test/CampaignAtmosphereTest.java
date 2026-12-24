@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerAtmosphere;
+import io.github.pkeppeler.deepcharter.layer.LayerAttributes;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
@@ -107,6 +108,9 @@ public class CampaignAtmosphereTest {
     /** The brightest a channel of a layer's water fog may be: the art direction's world stays black (#1187). */
     private static final float DARKEST_WATER = 0x20 / 255f;
 
+    /** Vanilla's water tint, which the art direction has none of. */
+    private static final int VANILLA_WATER = 0x3f76e4;
+
     /**
      * The visual and audio attributes a timeline of the type drives that no underground player can see or hear, each with why. A new
      * one in a timeline fails {@link #everyTimelineAttributeIsSeenOrAcknowledged} until it is listed here or in {@link #UNDERGROUND}.
@@ -171,7 +175,9 @@ public class CampaignAtmosphereTest {
                     () -> at(flat, moment, () -> {
                         int compared = 0;
                         for (EnvironmentAttribute<?> attribute : BuiltInRegistries.ENVIRONMENT_ATTRIBUTE) {
-                            if (!isVisual(attribute)) {
+                            // Not the water's fog: the campaign's surface biomes state their own, for the blend into
+                            // layer 1 (#1213), and no timeline or weather drives it.
+                            if (!isVisual(attribute) || attribute == EnvironmentAttributes.WATER_FOG_COLOR) {
                                 continue;
                             }
                             expectEqual(
@@ -337,72 +343,97 @@ public class CampaignAtmosphereTest {
     }
 
     /**
-     * The eyes adjusting lift a water fog colour to full brightness unless a channel is exactly 0, so each underground
-     * biome sets a dark water fog with a zero channel, ending where its air fog ends, and two biomes one above the
-     * other share a zero channel (ADR 0062, note of #1187). The surface keeps vanilla's water fog (#1213), so the walk
-     * starts at layer 1's top zone.
+     * The eyes adjusting lift a water fog colour to full brightness unless a channel is exactly 0, so every biome of the
+     * level sets a dark water fog with a zero channel, and two biomes one above the other share a zero channel (ADR 0062,
+     * note of #1187). The surface counts too: the camera blends it into the water at the top of layer 1 (#1213). Under the
+     * surface the water fog also ends where the air fog ends.
      */
-    @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE)
-    public void everyUndergroundBiomeSetsADarkWaterFogTheEyesCannotLift(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        List<Holder<Biome>> topToBottom = new ArrayList<>();
-        source(level).layers().stream()
-                .sorted(Comparator.comparingInt(BandBiomeSource.Layer::minY).reversed())
-                .forEach(layer -> topToBottom.addAll(layer.biomes()));
-        expect(helper, !topToBottom.isEmpty(), "the sample level places no layer biome");
-        topToBottom.add(unbuiltBiome(helper, level));
-        Holder<Biome> above = null;
-        for (Holder<Biome> holder : topToBottom) {
-            Biome biome = holder.value();
-            Identifier id = id(holder);
-            for (EnvironmentAttribute<?> attribute :
-                    List.of(EnvironmentAttributes.WATER_FOG_COLOR, EnvironmentAttributes.WATER_FOG_END_DISTANCE)) {
+    @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void everyBiomeSetsADarkWaterFogTheEyesCannotLift(GameTestHelper helper) {
+        whenUnbuiltDepthLoaded(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            List<Holder<Biome>> under = undergroundBiomes(helper, level);
+            for (Holder<Biome> holder : surfaceBiomes(helper, level)) {
+                darkWaterFog(helper, holder);
+            }
+            List<Holder<Biome>> topToBottom = new ArrayList<>();
+            source(level).layers().stream()
+                    .sorted(Comparator.comparingInt(BandBiomeSource.Layer::minY).reversed())
+                    .forEach(layer -> topToBottom.addAll(layer.biomes()));
+            expect(helper, !topToBottom.isEmpty(), "the sample level places no layer biome");
+            topToBottom.add(unbuiltBiome(helper, level));
+            for (Holder<Biome> holder : under) {
+                Biome biome = holder.value();
+                darkWaterFog(helper, holder);
                 expect(
                         helper,
-                        biome.getAttributes().contains(attribute),
+                        biome.getAttributes().contains(EnvironmentAttributes.WATER_FOG_END_DISTANCE),
                         "underground biome %s does not set %s, so its water shows vanilla's",
-                        id,
-                        name(attribute));
-            }
-            float waterEnd = wanted(biome, EnvironmentAttributes.WATER_FOG_END_DISTANCE);
-            float airEnd = wanted(biome, EnvironmentAttributes.FOG_END_DISTANCE);
-            expect(
-                    helper,
-                    waterEnd == airEnd,
-                    "underground biome %s: water fog ends at %s blocks, its air fog at %s; set them equal",
-                    id,
-                    waterEnd,
-                    airEnd);
-            Vector3fc water = wanted(biome, EnvironmentAttributes.WATER_FOG_COLOR);
-            expect(
-                    helper,
-                    !zeroChannels(water).isEmpty(),
-                    "underground biome %s: water fog %s has no channel at 0, so the eyes adjusting lift it to full"
-                            + " brightness",
-                    id,
-                    hex(water));
-            expect(
-                    helper,
-                    Math.max(water.x(), Math.max(water.y(), water.z())) <= DARKEST_WATER,
-                    "underground biome %s: water fog %s is brighter than %s on a channel, but the world stays black",
-                    id,
-                    hex(water),
-                    hex(new Vector3f(DARKEST_WATER)));
-            if (above != null) {
-                Set<Integer> shared =
-                        new TreeSet<>(zeroChannels(wanted(above.value(), EnvironmentAttributes.WATER_FOG_COLOR)));
-                shared.retainAll(zeroChannels(water));
+                        id(holder),
+                        name(EnvironmentAttributes.WATER_FOG_END_DISTANCE));
+                float waterEnd = wanted(biome, EnvironmentAttributes.WATER_FOG_END_DISTANCE);
+                float airEnd = wanted(biome, EnvironmentAttributes.FOG_END_DISTANCE);
                 expect(
                         helper,
-                        !shared.isEmpty(),
-                        "the water fogs of %s and %s below it share no zero channel, so their blend is lifted to full"
-                                + " brightness",
-                        id(above),
-                        id);
+                        waterEnd == airEnd,
+                        "underground biome %s: water fog ends at %s blocks, its air fog at %s; set them equal",
+                        id(holder),
+                        waterEnd,
+                        airEnd);
             }
-            above = holder;
-        }
-        helper.succeed();
+            for (Holder<Biome> surface : surfaceBiomes(helper, level)) {
+                sharesAZeroChannel(helper, surface, topToBottom.getFirst());
+            }
+            for (int i = 1; i < topToBottom.size(); i++) {
+                sharesAZeroChannel(helper, topToBottom.get(i - 1), topToBottom.get(i));
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A water block takes its biome's tint, and vanilla's is a bright blue the art direction has none of (#1213), so every
+     * biome of the level states its own.
+     */
+    @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void everyBiomeStatesItsOwnWaterColour(GameTestHelper helper) {
+        whenUnbuiltDepthLoaded(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            for (Holder<Biome> holder : source(level).possibleBiomes()) {
+                expectStatedWaterColour(helper, holder);
+            }
+            expectStatedWaterColour(helper, unbuiltBiome(helper, level));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Night vision brightens the air fog to a full channel, which turns a layer's near-black into bright haze and snaps to
+     * black where the fog is black (#1201), so every biome under the surface turns that off, and no surface biome does
+     * (ADR 0248).
+     */
+    @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void nightVisionLiftsNoFogUnderTheSurface(GameTestHelper helper) {
+        whenUnbuiltDepthLoaded(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            for (Holder<Biome> holder : undergroundBiomes(helper, level)) {
+                expect(
+                        helper,
+                        holder.value().getAttributes().contains(LayerAttributes.NIGHT_VISION_FOG_LIFT)
+                                && wanted(holder.value(), LayerAttributes.NIGHT_VISION_FOG_LIFT) == 0f,
+                        "underground biome %s: set %s to 0.0, or night vision turns its fog into bright haze",
+                        id(holder),
+                        name(LayerAttributes.NIGHT_VISION_FOG_LIFT));
+            }
+            for (Holder<Biome> holder : surfaceBiomes(helper, level)) {
+                expect(
+                        helper,
+                        wanted(holder.value(), LayerAttributes.NIGHT_VISION_FOG_LIFT) == 1f,
+                        "surface biome %s turns night vision's fog down, which the surface keeps",
+                        id(holder));
+            }
+            helper.succeed();
+        });
     }
 
     /**
@@ -671,6 +702,58 @@ public class CampaignAtmosphereTest {
         List<Holder<Biome>> biomes = new ArrayList<>(layerBiomes(level));
         biomes.add(unbuiltBiome(helper, level));
         return biomes;
+    }
+
+    /** The level's biomes that are not under the surface. */
+    private static List<Holder<Biome>> surfaceBiomes(GameTestHelper helper, ServerLevel level) {
+        List<Holder<Biome>> surface =
+                new ArrayList<>(source(level).possibleBiomes().stream().toList());
+        surface.removeAll(undergroundBiomes(helper, level));
+        expect(helper, surface.size() >= 4, "the surface has %s biomes, wanted at least 4", surface.size());
+        return surface;
+    }
+
+    /** {@code biome} sets a water fog with a channel at 0, no brighter than {@link #DARKEST_WATER} on any. */
+    private static void darkWaterFog(GameTestHelper helper, Holder<Biome> biome) {
+        expect(
+                helper,
+                biome.value().getAttributes().contains(EnvironmentAttributes.WATER_FOG_COLOR),
+                "biome %s does not set %s, so its water shows vanilla's",
+                id(biome),
+                name(EnvironmentAttributes.WATER_FOG_COLOR));
+        Vector3fc water = wanted(biome.value(), EnvironmentAttributes.WATER_FOG_COLOR);
+        expect(
+                helper,
+                !zeroChannels(water).isEmpty(),
+                "biome %s: water fog %s has no channel at 0, so the eyes adjusting lift it to full brightness",
+                id(biome),
+                hex(water));
+        expect(
+                helper,
+                Math.max(water.x(), Math.max(water.y(), water.z())) <= DARKEST_WATER,
+                "biome %s: water fog %s is brighter than %s on a channel, but the world stays black",
+                id(biome),
+                hex(water),
+                hex(new Vector3f(DARKEST_WATER)));
+    }
+
+    private static void sharesAZeroChannel(GameTestHelper helper, Holder<Biome> above, Holder<Biome> below) {
+        Set<Integer> shared = new TreeSet<>(zeroChannels(wanted(above.value(), EnvironmentAttributes.WATER_FOG_COLOR)));
+        shared.retainAll(zeroChannels(wanted(below.value(), EnvironmentAttributes.WATER_FOG_COLOR)));
+        expect(
+                helper,
+                !shared.isEmpty(),
+                "the water fogs of %s and %s below it share no zero channel, so their blend is lifted to full brightness",
+                id(above),
+                id(below));
+    }
+
+    private static void expectStatedWaterColour(GameTestHelper helper, Holder<Biome> biome) {
+        expect(
+                helper,
+                (biome.value().getWaterColor() & 0xFFFFFF) != VANILLA_WATER,
+                "biome %s keeps vanilla's blue water: set effects.water_color",
+                id(biome));
     }
 
     private static Identifier id(Holder<Biome> biome) {

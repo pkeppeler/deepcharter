@@ -3517,10 +3517,10 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 | Zone | Fog, distances | Ambient light | Water fog | Water fog end | Water tint |
 |---|---|---|---|---|---|
-| the Seep | `#0a0d10`, 3 to 40 | `#08090a` | `#000c0a` | 40 | `#4a4632` |
-| the Drowned Road | `#070c10`, 3 to 36 | `#07080a` | `#00100e` | 36 | `#2e4a48` |
-| Black Water | `#020406`, 2 to 24 | `#040506` | `#000208` | 24 | `#101820` |
-| the Basin | `#050806`, 3 to 32 | `#050605` | `#000a04` | 32 | `#2a3a26` |
+| the Seep | `#0a0d10`, 3 to 40 | `#08090a` | `#000c0a` | 40 | `#7c7450` |
+| the Drowned Road | `#070c10`, 3 to 36 | `#07080a` | `#00100e` | 36 | `#48766e` |
+| Black Water | `#020406`, 2 to 24 | `#040506` | `#000208` | 24 | `#263a4a` |
+| the Basin | `#050806`, 3 to 32 | `#050605` | `#000a04` | 32 | `#4a6840` |
 
 **Steps.** The fill, the seal and the flood stand in decoration steps 1, 2 and 3, which no other band uses, so they reseed nothing above them ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)'s amendment, `CampaignDecorationStepsTest`), and none writes outside its own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)).
 
@@ -4372,3 +4372,28 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 **Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `brickCapacity` and `spoilMass`.
 
 **Open.** The larger rack is #2311. The screen has room for a rack of five stacks (`PodMenu.RACK_ROOM`), which grows to the right from its one slot.
+
+## Night vision, fog and water under the surface (#1201, #1213, A)
+
+**Problem.** Vanilla brightens a fog colour to a full channel under night vision (air) and as the eyes adjust (water), unless one channel is exactly 0. Night vision turned every layer's dark fog into bright haze, snapping to black at the unbuilt depth. Water at the top of layer 1 lifted to lavender and gold where the camera blends in the surface, and water blocks above layer 4 were vanilla's blue.
+
+**Night vision (A).** It helps you see built layers and does nothing for the dark. It lights rock and ore as far as the fog lets you see, and leaves every fog under the surface as it looks without it. The surface keeps vanilla's night vision. No layer looks different without it. The rule and the options weighed: [ADR 0248](../adr/0248-a-biome-says-how-much-of-night-visions-fog-lift-it-keeps.md).
+
+**Water (A).** The surface's water fog is Topsoil Claims' `#1d1700`; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four keep their hues and are lighter, so the flow shows in the lamps (the Drowned Deep's table).
+
+| Where | Water tint |
+|---|---|
+| the surface's biomes, Topsoil Claims | `#8c6c40` |
+| Stone Benches | `#7c623c` |
+| Deep Claim | `#6c5434` |
+| Upper Levels | `#5a7c6a` |
+| Shift Change | `#4e6e5e` |
+| Prospectors' Run | `#44605a` |
+| the Quiet | `#3a566a` |
+| the Spore Fields | `#3c746c` |
+| the Garden | `#44607e` |
+| the unbuilt depth | `#101418` |
+
+**A new biome** states a water fog with a channel at 0 (shared with the biomes above and below it) and a water tint, and under the surface sets `deepcharter:visual/night_vision_fog_lift` to 0.0. `CampaignAtmosphereTest` fails one that does not.
+
+**Tuning knobs.** Each biome's `effects.water_color`, `water_fog_color` and `night_vision_fog_lift` (1 gives vanilla's haze back).
