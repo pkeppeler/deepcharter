@@ -82,9 +82,9 @@ final class ArrivalLines {
 
     /** What a pilot of this stage has to get: the wreck at the end of the passage, or a Prospector of their own. */
     private static Optional<Component> toGet(Started started, PodEntity pod) {
-        String cable = Money.format(Consumable.TOW_CABLE.price());
         if (started.stage() == Stage.WRECK_FOUND) {
-            return Optional.of(Component.translatable("deepcharter.start.wreck", cable));
+            return Optional.of(
+                    Component.translatable("deepcharter.start.wreck", Money.format(Consumable.TOW_CABLE.price())));
         }
         if (!lacksProspector(started, pod)) {
             return Optional.empty();
@@ -99,7 +99,7 @@ final class ArrivalLines {
         }
         return Optional.of(line.append(Component.translatable(
                 "deepcharter.start.no_prospector",
-                cable,
+                Money.format(Consumable.TOW_CABLE.price()),
                 Money.format(HangarPrices.restoring(Chassis.PROSPECTOR)),
                 catalyst.count(),
                 OreRegistry.stack(catalyst.ore()).getHoverName())));
