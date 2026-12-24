@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 import com.google.common.base.Splitter;
 import java.util.Locale;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -18,13 +19,19 @@ public final class CatalogueSearch {
 
     private CatalogueSearch() {}
 
+    /** What else a player may call the item ({@code deepcharter.catalogue.also.<namespace>.<path>}), or nothing. */
+    private static String otherWords(Identifier id) {
+        String key = "deepcharter.catalogue.also." + id.getNamespace() + "." + id.getPath();
+        return Language.getInstance().getOrDefault(key, "");
+    }
+
     public static boolean matches(String query, Item item) {
         String trimmed = query.strip();
         if (trimmed.isEmpty()) {
             return true;
         }
         Identifier id = BuiltInRegistries.ITEM.getKey(item);
-        String name = new ItemStack(item).getHoverName().getString().toLowerCase(Locale.ROOT);
+        String name = (new ItemStack(item).getHoverName().getString() + " " + otherWords(id)).toLowerCase(Locale.ROOT);
         for (String word : WORDS.split(trimmed.toLowerCase(Locale.ROOT))) {
             boolean found = word.startsWith("@")
                     ? id.getNamespace().startsWith(word.substring(1))
