@@ -33,7 +33,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 
 /**
- * Client GameTest for #2304: a layer's drone falls while a radio line or a terminal's hum plays and comes back after it,
+ * Client GameTest for #2304: a layer's drone falls under a radio line or a terminal's hum and comes back after it,
  * a muted one ducks nothing, and a change of dimension ends the duck under a transmission still on screen.
  */
 public class DroneDuckClientTest implements FabricClientGameTest {
