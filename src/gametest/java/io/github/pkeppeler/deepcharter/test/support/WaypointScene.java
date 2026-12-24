@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.waypoint.WaypointState;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -41,10 +42,11 @@ public final class WaypointScene {
                                 true);
                     })
                     .toList();
-            boolean wreckLies = Waypoints.of(player).wreckLies();
+            Optional<UUID> wreck = Waypoints.of(player).wreck();
             player.setAttached(
                     WaypointState.TYPE,
-                    Versioned.of(new WaypointState(true, places.size() + 1, waypoints, Optional.empty(), wreckLies)));
+                    Versioned.of(new WaypointState(
+                            true, places.size() + 1, waypoints, Optional.empty(), Optional.empty(), wreck)));
         });
         ClientWait.until(
                 context,

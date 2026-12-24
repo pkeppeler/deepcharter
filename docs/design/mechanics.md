@@ -2131,11 +2131,11 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 3. **Later:** sharing one with the crew, with the crew map (#2290).
 
 **In the world.**
-- **An icon at the true place,** seen through rock, always 9 pixels. It fades from 64 blocks to 1,000 and never goes under 160 of 255. The followed one does not fade.
-- **A column from the player's own depth to the place** and no farther. Its near end has a flat cap: that is where to start digging. It shortens as they come level and is gone within 2 blocks. The followed one always has it. The others lose it between 48 and 160 blocks across. It is cut out behind the crosshair and every part of the HUD.
+- **An icon at the true place,** seen through rock, always 9 pixels. It fades from 64 blocks to 1,000 and never goes under 160 of 255. A wedge over it says that the place lies above the player, one under it below. The followed one does not fade and has brackets round it. An icon that steps aside from the crosshair keeps its shape.
+- **A column from the player's own depth to the place** and no farther. Its near end has a flat cap: that is where to start digging. It shortens as they come level and is gone within 2 blocks. The followed one always has it. The others lose it between 48 and 160 blocks across. It is cut out behind the crosshair, every part of the HUD and every name.
 - **A name only where it is asked for:** on the followed one, on the one nearest the crosshair, and on up to 3 within 24 blocks. A name covers no other icon while there is another place beside its own.
 - **Several at one spot show as one,** `Camp +2`. The followed one is on top, then the one looked at, then the nearest.
-- **The followed one has the line under the objective line,** as the wreck had, while it is out of view. Two arrows never point at one place. There is no pointer at the screen's edge.
+- **The followed one has the line under the objective line,** as the wreck had, while it is out of view. A new wreck takes it once and gives it back when it is home, hidden, restored or given up. Two arrows never point at one place. There is no pointer at the screen's edge.
 - **The same on foot and in every seat.** Nothing is drawn with the HUD hidden or a screen open.
 
 **Told apart by more than colour (A).** A player picks one of eight marks, each a shape with a colour of its own: diamond, square, circle, plus, hourglass, ring, frame, bars. The cross stays the wreck's.

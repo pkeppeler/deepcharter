@@ -63,8 +63,10 @@ public class WaypointsMapScenario extends EvidenceScenario {
             context.getInput().pressKey(ScannerViewKeys.OPEN);
 
             dig(singleplayer, ground);
+            context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
             fit(singleplayer, ComponentTrack.MAP_MEMORY);
             context.waitTicks(20); // tick-wait: the server's check finds the player aboard
+            screen(context, "waypoints-unlocked-line");
             quiet(context);
             map(context, "waypoints-map-memory-alone", screen -> screen.zoomTo(ZOOM));
             // One is marked with the mouse, as a player does it.

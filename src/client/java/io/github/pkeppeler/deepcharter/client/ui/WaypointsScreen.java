@@ -24,7 +24,7 @@ public final class WaypointsScreen extends CrtScreen {
     private static final int MARGIN = 24;
     private static final int ROW_HEIGHT = 26;
     /** The height of a row whose two buttons stand one over the other. */
-    private static final int STACKED_ROW_HEIGHT = 36;
+    private static final int STACKED_ROW_HEIGHT = 42;
 
     private static final int SHOW_WIDTH = 40;
     private static final int FOLLOW_WIDTH = 50;

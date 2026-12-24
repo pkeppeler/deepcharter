@@ -75,11 +75,15 @@ public final class WreckMarkers {
         if (!ServerPlayNetworking.canSend(player, WreckMarkerPayload.TYPE)) {
             return;
         }
-        WreckMarkerPayload now = wreckOf(server, player.getUUID())
-                .flatMap(pod -> spotFor(server, pod)
+        Optional<UUID> wreck = wreckOf(server, player.getUUID());
+        WreckMarkerPayload now = wreck.flatMap(pod -> spotFor(server, pod)
                         .map(spot -> new WreckMarkerPayload(Optional.of(spot), !isHidden(server, pod))))
                 .orElse(NONE);
-        Waypoints.wreckLies(player, now.spot().isPresent());
+        // One the player has hidden, or that is home, is nothing to be led to.
+        Waypoints.seeWreck(
+                player,
+                wreck.flatMap(pod -> WreckSightings.find(server, pod)).map(WreckSightings.Sighting::wreck),
+                now.spot().isPresent() && now.shown());
         if (!now.equals(SENT.getOrDefault(player.getUUID(), NONE))) {
             ServerPlayNetworking.send(player, now);
             SENT.put(player.getUUID(), now);

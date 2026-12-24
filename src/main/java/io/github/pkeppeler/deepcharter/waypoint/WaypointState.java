@@ -8,11 +8,13 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -24,23 +26,36 @@ import net.minecraft.resources.Identifier;
  * @param nextId the id the next one gets
  * @param waypoints theirs, oldest first
  * @param followed the id of the one with the line under the objective; empty when that is their own wreck's
- * @param wreckLies whether their own wreck lay somewhere to be found when last checked, so a new one is noticed
+ * @param before the id of the one that had the line until a new wreck took it, which gets it back
+ * @param wreck the player's last wreck that was noticed, so a tow of it is not taken for a new one
  */
 public record WaypointState(
-        boolean unlocked, int nextId, List<Waypoint> waypoints, Optional<Integer> followed, boolean wreckLies) {
+        boolean unlocked,
+        int nextId,
+        List<Waypoint> waypoints,
+        Optional<Integer> followed,
+        Optional<Integer> before,
+        Optional<UUID> wreck) {
     static final int VERSION = 1;
 
     /** The most one player can have. */
     public static final int MOST = 32;
 
-    public static final WaypointState NONE = new WaypointState(false, 1, List.of(), Optional.empty(), false);
+    public static final WaypointState NONE =
+            new WaypointState(false, 1, List.of(), Optional.empty(), Optional.empty(), Optional.empty());
 
     static final MapCodec<WaypointState> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                     Codec.BOOL.fieldOf("unlocked").forGetter(WaypointState::unlocked),
                     Codec.INT.fieldOf("next_id").forGetter(WaypointState::nextId),
-                    Waypoint.CODEC.listOf().fieldOf("waypoints").forGetter(WaypointState::waypoints),
+                    // Held to the most there can be: the client refuses a longer list, and an edited save may have one.
+                    Waypoint.CODEC
+                            .listOf()
+                            .xmap(WaypointState::held, held -> held)
+                            .fieldOf("waypoints")
+                            .forGetter(WaypointState::waypoints),
                     Codec.INT.optionalFieldOf("followed").forGetter(WaypointState::followed),
-                    Codec.BOOL.fieldOf("wreck_lies").forGetter(WaypointState::wreckLies))
+                    Codec.INT.optionalFieldOf("before").forGetter(WaypointState::before),
+                    UUIDUtil.CODEC.optionalFieldOf("wreck").forGetter(WaypointState::wreck))
             .apply(instance, WaypointState::new));
 
     static final StreamCodec<ByteBuf, WaypointState> STREAM = StreamCodec.composite(
@@ -52,8 +67,10 @@ public record WaypointState(
             WaypointState::waypoints,
             ByteBufCodecs.optional(ByteBufCodecs.VAR_INT),
             WaypointState::followed,
-            ByteBufCodecs.BOOL,
-            WaypointState::wreckLies,
+            ByteBufCodecs.optional(ByteBufCodecs.VAR_INT),
+            WaypointState::before,
+            ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC),
+            WaypointState::wreck,
             WaypointState::new);
 
     /** On the player: saved with them, kept through a death, and sent to their own client alone. */
@@ -71,6 +88,10 @@ public record WaypointState(
         waypoints = List.copyOf(waypoints);
     }
 
+    private static List<Waypoint> held(List<Waypoint> saved) {
+        return saved.size() <= MOST ? saved : saved.subList(0, MOST);
+    }
+
     public boolean full() {
         return waypoints.size() >= MOST;
     }
@@ -80,27 +101,27 @@ public record WaypointState(
     }
 
     WaypointState withUnlocked() {
-        return new WaypointState(true, nextId, waypoints, followed, wreckLies);
+        return new WaypointState(true, nextId, waypoints, followed, before, wreck);
     }
 
     /** With one more; the caller has checked that it is allowed and that there is room. */
     WaypointState with(String name, WaypointMark mark, Waypoint.Spot spot) {
         List<Waypoint> more = Stream.concat(waypoints.stream(), Stream.of(new Waypoint(nextId, name, mark, spot, true)))
                 .toList();
-        return new WaypointState(unlocked, nextId + 1, more, followed, wreckLies);
+        return new WaypointState(unlocked, nextId + 1, more, followed, before, wreck);
     }
 
     WaypointState changed(int id, UnaryOperator<Waypoint> change) {
         List<Waypoint> next = waypoints.stream()
                 .map(waypoint -> waypoint.id() == id ? change.apply(waypoint) : waypoint)
                 .toList();
-        return new WaypointState(unlocked, nextId, next, followed, wreckLies);
+        return new WaypointState(unlocked, nextId, next, followed, before, wreck);
     }
 
     WaypointState without(int id) {
         List<Waypoint> next =
                 waypoints.stream().filter(waypoint -> waypoint.id() != id).toList();
-        return new WaypointState(unlocked, nextId, next, followed, wreckLies).notFollowing(id);
+        return new WaypointState(unlocked, nextId, next, followed, before, wreck).notFollowing(id);
     }
 
     /** Shows or hides one. A hidden one is followed no longer, so the line is free for the wreck. */
@@ -109,8 +130,15 @@ public record WaypointState(
         return shown ? next : next.notFollowing(id);
     }
 
+    /** With {@code id} followed no longer, now or once the wreck is gone. */
     private WaypointState notFollowing(int id) {
-        return followed.filter(now -> now == id).isPresent() ? followingTheWreck() : this;
+        return new WaypointState(
+                unlocked,
+                nextId,
+                waypoints,
+                followed.filter(now -> now != id),
+                before.filter(then -> then != id),
+                wreck);
     }
 
     /** Follows one of them, and shows it. */
@@ -119,21 +147,27 @@ public record WaypointState(
             return this;
         }
         List<Waypoint> next = changed(id, waypoint -> waypoint.shown(true)).waypoints;
-        return new WaypointState(unlocked, nextId, next, Optional.of(id), wreckLies);
+        return new WaypointState(unlocked, nextId, next, Optional.of(id), Optional.empty(), wreck);
     }
 
+    /** As the player asked: nothing takes the line back from the wreck by itself. */
     WaypointState followingTheWreck() {
-        return new WaypointState(unlocked, nextId, waypoints, Optional.empty(), wreckLies);
+        return new WaypointState(unlocked, nextId, waypoints, Optional.empty(), Optional.empty(), wreck);
     }
 
     /**
-     * As it is now that the player's own wreck lies somewhere to be found, or no longer does. A new wreck takes the
-     * line from a waypoint followed before it, until the player follows one again.
+     * As it is now that the player's Mole is the wreck {@code now}, if it is one, and {@code leads} says whether that
+     * lies out there to be led to: not home, not hidden. A wreck not noticed before takes the line, once. When it leads
+     * nowhere any more, the waypoint it took the line from has it again, as the player did not choose to lose it.
      */
-    WaypointState seeingWreck(boolean lies) {
-        if (lies == wreckLies) {
-            return this;
+    WaypointState seeingWreck(Optional<UUID> now, boolean leads) {
+        Optional<UUID> seen = now.or(() -> wreck);
+        if (leads && !seen.equals(wreck)) {
+            return new WaypointState(unlocked, nextId, waypoints, Optional.empty(), followed.or(() -> before), seen);
         }
-        return new WaypointState(unlocked, nextId, waypoints, lies ? Optional.empty() : followed, lies);
+        if (!leads && followed.isEmpty() && before.isPresent()) {
+            return new WaypointState(unlocked, nextId, waypoints, before, Optional.empty(), seen);
+        }
+        return new WaypointState(unlocked, nextId, waypoints, followed, before, seen);
     }
 }

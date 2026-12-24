@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -218,6 +219,21 @@ public class WaypointMapClientTest implements FabricClientGameTest {
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.screen(context, ExploredViewScreen.class);
         context.runOnClient(client -> require(client.gui.screen() == map, "the key goes back to the same map"));
+        // What arrives after that is drawn: the map was let go of while the list covered it.
+        BlockPos later = ground.offset(-8, -16, 0);
+        context.waitTicks(3);
+        require(
+                hover(context, map, later).equals("nothing"),
+                "nothing known there yet, got " + hover(context, map, later));
+        singleplayer
+                .getServer()
+                .runOnServer(server -> ExploredProbe.dug(
+                        WreckMarkerScene.player(server),
+                        BlockPos.betweenClosed(later.offset(-1, -1, -1), later.offset(1, 1, 1))));
+        ClientWait.until(
+                context,
+                "the block dug after the list closed",
+                client -> !hoverOn(map, map.onScreen(later)).equals("nothing"));
         closeMap(context);
     }
 
@@ -283,7 +299,49 @@ public class WaypointMapClientTest implements FabricClientGameTest {
                 client -> ClientWaypoints.rows(client).getFirst().shown()
                         && ClientWaypoints.rows(client).getFirst().followed());
         require(WaypointScene.state(singleplayer).followed().isPresent(), "and the server has it so");
+        editsFromTheListHoldWhatWasSaved(context, singleplayer);
         WreckMarkerScene.closeList(context);
+    }
+
+    /** With the list open: another icon alone, saved, is the one the row opens with next; and the screen's switches. */
+    private static void editsFromTheListHoldWhatWasSaved(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        Waypoint before = WaypointScene.state(singleplayer).waypoints().getFirst();
+        clickButton(context, before.name());
+        ClientWait.screen(context, WaypointScreen.class);
+        context.runOnClient(
+                client -> ClientSession.screen(client, WaypointScreen.class).pick(WaypointMark.BARS));
+        clickButton(context, "SAVE");
+        ClientWait.screen(context, WaypointsScreen.class);
+        ClientWait.until(
+                context,
+                "the new icon",
+                client -> Waypoints.of(ClientSession.player(client))
+                        .waypoints()
+                        .getFirst()
+                        .mark()
+                        .equals(WaypointMark.BARS));
+        clickButton(context, before.name());
+        ClientWait.screen(context, WaypointScreen.class);
+        context.runOnClient(client -> require(
+                ClientSession.screen(client, WaypointScreen.class).mark() == WaypointMark.BARS,
+                "the row opens with the icon that was saved"));
+        clickButton(context, "TRACKED");
+        ClientWait.until(
+                context,
+                "it tracked no longer",
+                client -> !ClientWaypoints.rows(client).getFirst().followed());
+        context.waitTicks(2);
+        clickButton(context, "HIDE");
+        ClientWait.until(
+                context,
+                "it hidden",
+                client -> !ClientWaypoints.rows(client).getFirst().shown());
+        context.waitTicks(2);
+        clickButton(context, "SHOW");
+        context.waitTicks(2);
+        clickButton(context, "CANCEL");
+        ClientWait.screen(context, WaypointsScreen.class);
     }
 
     private static void theRowsFitTheSmallestGui(ClientGameTestContext context) {
@@ -331,9 +389,13 @@ public class WaypointMapClientTest implements FabricClientGameTest {
     }
 
     private static String hover(ClientGameTestContext context, ExploredViewScreen map, BlockPos pos) {
-        double[] at = point(context, map, pos);
-        return context.computeOnClient(
-                client -> map.hover(at[0], at[1]).map(Component::getString).orElse("nothing"));
+        return context.computeOnClient(client -> hoverOn(map, map.onScreen(pos)));
+    }
+
+    private static String hoverOn(ExploredViewScreen map, ScreenRectangle box) {
+        return map.hover(box.left() + box.width() / 2.0, box.top() + box.height() / 2.0)
+                .map(Component::getString)
+                .orElse("nothing");
     }
 
     private static void rightClick(ClientGameTestContext context, ExploredViewScreen map, BlockPos pos) {

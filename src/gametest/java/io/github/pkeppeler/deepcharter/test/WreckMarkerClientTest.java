@@ -124,7 +124,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             look(context, singleplayer, ground, BESIDE_SOUTH, AT_WRECK - IN_VIEW_ABOVE);
             context.runOnClient(client -> {
                 require(
-                        !cross(client).pointer(),
+                        !cross(client).aside(),
                         "a wreck in view is marked where it is: "
                                 + cross(client).icon() + " avoid "
                                 + HudKeepClear.rects(
@@ -150,7 +150,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
 
             look(context, singleplayer, ground, SOUTH, AT_WRECK);
             context.runOnClient(client -> {
-                require(cross(client).pointer(), "a wreck under the crosshair is pointed at from beside it");
+                require(cross(client).aside(), "a wreck under the crosshair is marked beside it");
                 checkCross(client, "under the crosshair");
             });
             context.takeScreenshot("wreck-marker-crosshair");

@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.waypoint.WaypointHud;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -11,6 +13,7 @@ import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene.Place;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -65,6 +68,15 @@ public class WaypointsScenario extends EvidenceScenario {
             }
 
             still(context, "waypoint-line-under-the-objective", 150f, 0f);
+            WreckMarkerScene.wreck(singleplayer, town, 40, 20);
+            awaitLine(context, "Your wrecked Mole");
+            still(context, "waypoint-line-taken-by-a-new-wreck", 150f, 0f);
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity mole = WreckMarkerScene.mole(server);
+                Wrecks.restore(mole, mole.maxHull());
+            });
+            awaitLine(context, "Great cave");
+            still(context, "waypoint-line-given-back", 150f, 0f);
             WreckMarkerScene.seat(context, singleplayer);
             quiet(context);
             still(context, "waypoints-seated", SOUTH, 12f);
@@ -86,6 +98,22 @@ public class WaypointsScenario extends EvidenceScenario {
             still(context, "waypoint-behind-rock", SOUTH, 0f);
             still(context, "waypoint-above", 19f, -38f);
 
+            // Two near the crosshair at once, one over the player and one under, then one 1,500 m down.
+            WaypointScene.give(
+                    context,
+                    singleplayer,
+                    List.of(
+                            new Place("Over", WaypointMark.PLUS, layer.offset(6, 5, 40)),
+                            new Place("Under", WaypointMark.SQUARE, layer.offset(-6, -5, 40))));
+            WaypointScene.follow(context, singleplayer, 1);
+            still(context, "waypoint-above-and-one-below", SOUTH, -2f);
+            WaypointScene.give(
+                    context,
+                    singleplayer,
+                    List.of(new Place("Bottom of the world", WaypointMark.RING, layer.offset(3, -1500, 60))));
+            still(context, "waypoint-1500-down-from-its-column", SOUTH, 8f);
+            still(context, "waypoint-1500-down", SOUTH, 87f);
+
             WreckMarkerScene.wreck(singleplayer, layer, 40, 20);
             ClientWait.until(
                     context,
@@ -95,6 +123,15 @@ public class WaypointsScenario extends EvidenceScenario {
             quiet(context);
             still(context, "waypoints-twenty", SOUTH, 15f);
         }
+    }
+
+    private static void awaitLine(ClientGameTestContext context, String name) {
+        ClientWait.until(
+                context,
+                "the line for " + name,
+                client -> WaypointHud.lineWords(client)
+                        .filter(words -> words.getString().contains(name))
+                        .isPresent());
     }
 
     /** Twenty, near and far, over and under the player, three of them on one spot, all ahead. */

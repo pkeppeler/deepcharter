@@ -24,14 +24,17 @@ import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.impl.attachment.AttachmentTypeImpl;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -49,7 +52,9 @@ public class WaypointTest {
     private static ServerPlayer opened(GameTestHelper helper, String name) {
         ServerPlayer player = MockPlayers.join(helper, name).player();
         player.setAttached(
-                WaypointState.TYPE, Versioned.of(new WaypointState(true, 1, List.of(), Optional.empty(), false)));
+                WaypointState.TYPE,
+                Versioned.of(
+                        new WaypointState(true, 1, List.of(), Optional.empty(), Optional.empty(), Optional.empty())));
         return player;
     }
 
@@ -179,15 +184,31 @@ public class WaypointTest {
         expectFollowed(helper, player, Optional.of(2), "the one the player follows");
         expect(helper, Waypoints.of(player).find(2).orElseThrow().shown(), "following a hidden one shows it");
 
-        Waypoints.wreckLies(player, true);
+        Optional<UUID> first = Optional.of(UUID.randomUUID());
+        Waypoints.seeWreck(player, first, true);
         expectFollowed(helper, player, Optional.empty(), "a new wreck");
+        Waypoints.seeWreck(player, first, false);
+        expectFollowed(helper, player, Optional.of(2), "the one before, with the wreck home");
+        Waypoints.seeWreck(player, first, true);
+        expectFollowed(helper, player, Optional.of(2), "still that one: a tow makes no new wreck");
+        Waypoints.seeWreck(player, Optional.empty(), false);
+        expectFollowed(helper, player, Optional.of(2), "still that one, with the Mole restored");
+
+        // The next one, with another in its place before the owner is back: each is new, and what it took is kept.
+        Waypoints.seeWreck(player, Optional.of(UUID.randomUUID()), true);
+        Waypoints.seeWreck(player, Optional.of(UUID.randomUUID()), true);
+        expectFollowed(helper, player, Optional.empty(), "the last wreck");
+        Waypoints.seeWreck(player, Optional.empty(), false);
+        expectFollowed(helper, player, Optional.of(2), "the one before both");
+
+        Waypoints.seeWreck(player, first, true);
         Waypoints.handle(player, new Follow(Optional.of(1)));
-        Waypoints.wreckLies(player, true);
+        Waypoints.seeWreck(player, first, true);
         expectFollowed(helper, player, Optional.of(1), "the one chosen over the wreck");
-        Waypoints.wreckLies(player, false);
-        expectFollowed(helper, player, Optional.of(1), "still that one with the wreck gone");
-        Waypoints.wreckLies(player, true);
-        expectFollowed(helper, player, Optional.empty(), "the next wreck");
+        Waypoints.seeWreck(player, Optional.of(UUID.randomUUID()), true);
+        Waypoints.handle(player, new Follow(Optional.empty()));
+        Waypoints.seeWreck(player, Optional.empty(), false);
+        expectFollowed(helper, player, Optional.empty(), "none: the player chose the wreck");
 
         Waypoints.handle(player, new Follow(Optional.of(1)));
         Waypoints.handle(player, new Show(1, false));
@@ -240,7 +261,9 @@ public class WaypointTest {
         saved.putBoolean("unlocked", true);
         saved.putInt("next_id", 9);
         saved.putInt("followed", 8);
-        saved.putBoolean("wreck_lies", true);
+        saved.putInt("before", 8);
+        UUID wreck = new UUID(1, 2);
+        saved.put("wreck", UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, wreck).getOrThrow());
         CompoundTag one = new CompoundTag();
         one.putInt("id", 8);
         one.putString("name", "Deep find");
@@ -259,7 +282,8 @@ public class WaypointTest {
                 9,
                 List.of(new Waypoint(8, "Deep find", WaypointMark.HOURGLASS, new Waypoint.Spot(5, 700, -5), false)),
                 Optional.of(8),
-                true);
+                Optional.of(8),
+                Optional.of(wreck));
         var codec = Optional.ofNullable(WaypointState.TYPE.persistenceCodec()).orElseThrow();
         Versioned<WaypointState> read = codec.parse(NbtOps.INSTANCE, saved).getOrThrow();
         expect(helper, read.equals(Versioned.of(expected)), "read as %s, got %s", expected, read);
@@ -272,6 +296,47 @@ public class WaypointTest {
                         .toList()
                         .equals(List.of("diamond", "square", "circle", "plus", "hourglass", "ring", "frame", "bars")),
                 "the saved names of the marks do not change");
+        for (int i = 0; i < WaypointState.MOST + 5; i++) {
+            list.add(one.copy());
+        }
+        Versioned<WaypointState> tooLong = codec.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        expect(
+                helper,
+                tooLong instanceof Versioned.Readable<WaypointState> held
+                        && held.value().waypoints().size() == WaypointState.MOST,
+                "an edited save with too many is held to what the client takes");
+        helper.succeed();
+    }
+
+    /** The client offers it once aboard, so one asked for before the server's next check is not lost. */
+    @GameTest
+    public void oneAskedForAsSoonAsThePlayerIsAboardIsPlaced(GameTestHelper helper) {
+        ServerPlayer player = MockPlayers.join(helper, "waypoint-at-once").player();
+        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
+        ScannerPods.fit(helper.getLevel().getServer(), player, pod, ComponentTrack.MAP_MEMORY, 1);
+        expect(helper, player.startRiding(pod), "the player boards");
+        add(player, "At once");
+        pod.discard();
+        expect(helper, names(player).equals(List.of("At once")), "placed in the same tick, got %s", names(player));
+        helper.succeed();
+    }
+
+    @GameTest
+    public void noneIsPlacedInTheNether(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerLevel nether = Optional.ofNullable(server.getLevel(Level.NETHER)).orElseThrow();
+        MockPlayer mock = MockPlayers.join(server, "waypoint-nether", nether, new Vec3(0.5, 100, 0.5));
+        try {
+            mock.player()
+                    .setAttached(
+                            WaypointState.TYPE,
+                            Versioned.of(new WaypointState(
+                                    true, 1, List.of(), Optional.empty(), Optional.empty(), Optional.empty())));
+            add(mock.player(), "Not here");
+            expect(helper, names(mock.player()).isEmpty(), "none in the Nether, got %s", names(mock.player()));
+        } finally {
+            mock.leave();
+        }
         helper.succeed();
     }
 
@@ -287,7 +352,7 @@ public class WaypointTest {
                         "read", () -> Waypoints.of(player),
                         "add", () -> add(player, "Lost"),
                         "follow", () -> Waypoints.handle(player, new Follow(Optional.of(1))),
-                        "wreck", () -> Waypoints.wreckLies(player, true)));
+                        "wreck", () -> Waypoints.seeWreck(player, Optional.of(new UUID(1, 2)), true)));
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
         ScannerPods.fit(helper.getLevel().getServer(), player, pod, ComponentTrack.MAP_MEMORY, 1);
         player.startRiding(pod);

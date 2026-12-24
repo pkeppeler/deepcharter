@@ -11,6 +11,8 @@ import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Follow;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Remove;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Request;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Show;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -73,6 +75,8 @@ public final class Waypoints {
     public static void handle(ServerPlayer player, Request request) {
         switch (request) {
             case Add add -> {
+                // The client offers it from the moment the player is aboard, which may be before the next check.
+                unlockAboard(player);
                 String name = Waypoint.clean(add.name());
                 WaypointState state = of(player);
                 if (state.unlocked() && !state.full() && !name.isEmpty() && inTheWorld(player.level(), add.spot())) {
@@ -117,8 +121,11 @@ public final class Waypoints {
         });
     }
 
-    /** Takes note of whether {@code player}'s own wreck lies somewhere to be found ({@code hangar/WreckMarkers}). */
-    public static void wreckLies(ServerPlayer player, boolean lies) {
-        change(player, state -> state.seeingWreck(lies));
+    /**
+     * Takes note of {@code player}'s own wreck ({@code hangar/WreckMarkers}): which one it is, if any, and whether it
+     * {@code leads} the player anywhere.
+     */
+    public static void seeWreck(ServerPlayer player, Optional<UUID> wreck, boolean leads) {
+        change(player, state -> state.seeingWreck(wreck, leads));
     }
 }

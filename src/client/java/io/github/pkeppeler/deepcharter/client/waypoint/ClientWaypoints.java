@@ -6,8 +6,11 @@ import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Follow;
@@ -69,10 +72,33 @@ public final class ClientWaypoints {
                 PlaceMarker.toward(client, name, colour, shape, spot.x(), spot.depth(), spot.z()),
                 waypoint.shown(),
                 followed.isPresent(),
-                () -> ask(new Show(waypoint.id(), !waypoint.shown())),
-                // Pressed again, it gives the line back to the wreck.
-                () -> ask(new Follow(followed.isPresent() ? Optional.empty() : Optional.of(waypoint.id()))),
-                Optional.of(back -> client.gui.setScreen(new WaypointScreen(waypoint, back))));
+                () -> toggle(client, waypoint.id()),
+                () -> follow(client, waypoint.id()),
+                Optional.of(back -> edit(client, waypoint.id(), back)));
+    }
+
+    // Each of these reads the waypoint when it is asked for: a row may have been made before the last change arrived.
+
+    /** The player's waypoint {@code id} as it is now. */
+    static Optional<Waypoint> find(Minecraft client, int id) {
+        return state(client).find(id);
+    }
+
+    static boolean isFollowed(Minecraft client, int id) {
+        return state(client).followed().filter(now -> now == id).isPresent();
+    }
+
+    static void toggle(Minecraft client, int id) {
+        find(client, id).ifPresent(now -> ask(new Show(id, !now.shown())));
+    }
+
+    /** Follows it, or when it is the followed one gives the line back to the wreck. */
+    static void follow(Minecraft client, int id) {
+        ask(new Follow(isFollowed(client, id) ? Optional.empty() : Optional.of(id)));
+    }
+
+    private static void edit(Minecraft client, int id, Screen back) {
+        find(client, id).ifPresent(now -> client.gui.setScreen(new WaypointScreen(now, back)));
     }
 
     /** Why the player cannot place one now; empty when they can. */
@@ -83,7 +109,9 @@ public final class ClientWaypoints {
                 && player.getVehicle() instanceof PodEntity pod
                 && MapFeatures.of(pod).memory();
         if (!state.unlocked() && !aboard) {
-            return Optional.of(Component.translatable("screen.deepcharter.waypoints.locked"));
+            return Optional.of(Component.translatable(
+                    "screen.deepcharter.waypoints.locked",
+                    Money.format(UpgradeTuning.DEFAULT.price(ComponentTrack.MAP_MEMORY, 1))));
         }
         if (player == null || !Waypoints.worksIn(player.level(), player.getBlockY())) {
             return Optional.of(Component.translatable("screen.deepcharter.waypoints.not_here"));

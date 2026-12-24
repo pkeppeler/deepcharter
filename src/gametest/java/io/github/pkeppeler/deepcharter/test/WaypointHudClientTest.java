@@ -165,6 +165,10 @@ public class WaypointHudClientTest implements FabricClientGameTest {
                     "the one looked at says its name and where it is: "
                             + deep.placed().lines());
             require(
+                    deep.placed().target().equals(deep.target())
+                            && !deep.placed().tracked(),
+                    "beside the crosshair it keeps its own shape, by which it is told from the others");
+            require(
                     marker(client, "Shallow")
                             .map(found -> found.placed().lines().isEmpty())
                             .orElse(true),
@@ -212,6 +216,7 @@ public class WaypointHudClientTest implements FabricClientGameTest {
             }
             Marker far = marker(client, "Far across").orElseThrow();
             require(far.followed() && far.placed().alpha() == 255, "the followed one does not fade");
+            require(far.placed().tracked(), "and has its brackets");
             require(!far.placed().lines().isEmpty(), "and has its name");
             require(column(client, "Far across").isPresent(), "and its column");
         });
@@ -397,6 +402,12 @@ public class WaypointHudClientTest implements FabricClientGameTest {
         for (List<PlaceColumn.Line> lines :
                 WaypointHud.columns(client, size[0], size[1]).values()) {
             for (PlaceColumn.Line line : lines) {
+                HudKeepClear.Rect dot = new HudKeepClear.Rect(
+                        "column", (int) ((line.x0() + line.x1()) / 2), (int) ((line.y0() + line.y1()) / 2), 1, 1);
+                WaypointHud.markers(client, size[0], size[1]).stream()
+                        .flatMap(marker -> marker.placed().label().stream())
+                        .forEach(label -> require(
+                                !label.grow(-1).overlaps(dot), at + ": the column " + line + " runs through " + label));
                 // The middle of each piece: its ends touch what it was cut at.
                 HudKeepClear.Rect middle = new HudKeepClear.Rect(
                         "column", (int) ((line.x0() + line.x1()) / 2), (int) ((line.y0() + line.y1()) / 2), 1, 1);

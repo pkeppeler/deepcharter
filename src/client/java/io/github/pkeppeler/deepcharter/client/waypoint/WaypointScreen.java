@@ -47,6 +47,10 @@ public final class WaypointScreen extends CrtScreen {
     private boolean removing;
 
     private @Nullable CrtButton save;
+    /** Whether the screen has been laid out once. */
+    private boolean opened;
+    /** The labels of the two switches as they were laid out. */
+    private List<String> switches = List.of();
 
     private WaypointScreen(
             String title, OptionalInt id, String name, WaypointMark mark, Waypoint.Spot spot, Screen back) {
@@ -73,6 +77,19 @@ public final class WaypointScreen extends CrtScreen {
     /** To change or remove {@code waypoint}. Closes to {@code back}. */
     public WaypointScreen(Waypoint waypoint, Screen back) {
         this("edit", OptionalInt.of(waypoint.id()), waypoint.name(), waypoint.mark(), waypoint.spot(), back);
+    }
+
+    /** The icon it has now, saved or not. */
+    // test-seam: the client test reads which waypoint the screen opened with
+    public WaypointMark mark() {
+        return mark;
+    }
+
+    /** Takes {@code picked} for its icon, as a press on its button does. */
+    // test-seam: the buttons of the icons have no words for the client test to find them by
+    public void pick(WaypointMark picked) {
+        mark = picked;
+        rebuildWidgets();
     }
 
     private int fieldTop() {
@@ -109,7 +126,11 @@ public final class WaypointScreen extends CrtScreen {
         field.setMaxLength(Waypoint.MAX_NAME);
         field.setValue(name);
         field.moveCursorToEnd(false);
-        field.setHighlightPos(0);
+        if (!opened) {
+            // Only then: a click on an icon lays the screen out again, and what was typed is not to be typed over.
+            opened = true;
+            field.setHighlightPos(0);
+        }
         field.setResponder(typed -> {
             name = typed;
             refresh();
@@ -119,8 +140,7 @@ public final class WaypointScreen extends CrtScreen {
         for (WaypointMark each : WaypointMark.values()) {
             CrtButton button = new CrtButton(
                             markLeft(each), marksTop(), markWidth(), MARK_HEIGHT, Component.empty(), pressed -> {
-                                mark = each;
-                                rebuildWidgets();
+                                pick(each);
                             })
                     .marked(each == mark);
             addRenderableWidget(button.narration(
@@ -151,7 +171,40 @@ public final class WaypointScreen extends CrtScreen {
                     Component.translatable("screen.deepcharter.waypoint." + (removing ? "sure" : "remove")),
                     pressed -> remove()));
         }
+        switches = switches();
+        id.ifPresent(own -> {
+            addSwitch(0, () -> ClientWaypoints.toggle(minecraft, own));
+            addSwitch(1, () -> ClientWaypoints.follow(minecraft, own));
+        });
         refresh();
+    }
+
+    /** What the two switches of the list say for this waypoint now: hide or show, and track; none for a new one. */
+    private List<String> switches() {
+        return id.isEmpty()
+                ? List.of()
+                : ClientWaypoints.find(minecraft, id.getAsInt())
+                        .map(now -> List.of(
+                                now.shown() ? "hide" : "show",
+                                ClientWaypoints.isFollowed(minecraft, now.id()) ? "followed" : "follow"))
+                        .orElse(List.of());
+    }
+
+    private void addSwitch(int index, Runnable press) {
+        if (index < switches.size()) {
+            addRenderableWidget(new CrtButton(
+                            contentLeft(MARGIN) + index * (BUTTON_WIDTH + GAP),
+                            switchesTop(),
+                            BUTTON_WIDTH,
+                            BUTTON_HEIGHT,
+                            Component.translatable("screen.deepcharter.waypoints." + switches.get(index)),
+                            pressed -> press.run())
+                    .selected(switches.get(index).equals("followed")));
+        }
+    }
+
+    private int switchesTop() {
+        return marksTop() + MARK_HEIGHT + GAP + font.lineHeight + GAP;
     }
 
     private void refresh() {
@@ -190,6 +243,9 @@ public final class WaypointScreen extends CrtScreen {
     @Override
     public void tick() {
         super.tick();
+        if (!switches().equals(switches)) {
+            rebuildWidgets();
+        }
         refresh();
     }
 
@@ -221,7 +277,7 @@ public final class WaypointScreen extends CrtScreen {
         int y = marksTop() + MARK_HEIGHT + GAP;
         Component depth = Component.translatable("screen.deepcharter.waypoint.depth", Altimeter.number(spot.depth()));
         CrtDraw.glowText(graphics, font, depth.getString(), left, y, tuning.phosphorColor());
-        y += font.lineHeight + GAP;
+        y = id.isPresent() ? switchesTop() + BUTTON_HEIGHT + GAP : switchesTop();
         List<String> why = refusal()
                 .map(line -> CrtText.wrap(font, line.getString(), contentWidth(MARGIN)))
                 .orElse(List.of());

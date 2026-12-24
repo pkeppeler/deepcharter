@@ -16,6 +16,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -25,6 +26,10 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointState;
+import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -40,6 +45,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -167,6 +173,42 @@ public class WreckMarkerTest {
                         told(crew.owner()));
                 helper.succeed();
             });
+        });
+    }
+
+    /** The line of a tracked waypoint: a new wreck takes it, a tow home gives it back, and out again leaves it. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWreckTakesTheLineOnceAndGivesItBack(GameTestHelper helper) {
+        inTheHangar(helper, before -> {
+            Crew crew = Crew.of(helper);
+            withFreshWorld(helper, () -> {
+                PodEntity mole = crew.takeMole(helper, before);
+                MinecraftServer server = server(helper);
+                ServerPlayer owner = crew.owner().player();
+                Waypoint own = new Waypoint(7, "Mine", WaypointMark.RING, new Waypoint.Spot(0, 40, 0), true);
+                owner.setAttached(
+                        WaypointState.TYPE,
+                        Versioned.of(new WaypointState(
+                                true, 8, List.of(own), Optional.of(7), Optional.empty(), Optional.empty())));
+                mole.damageHull(mole.maxHull());
+                WreckMarkers.check(server);
+                expect(helper, Waypoints.of(owner).followed().isEmpty(), "a new wreck takes the line");
+                Vec3 away = mole.position();
+                mole.setPos(Vec3.atBottomCenterOf(hangarAnchor(helper)));
+                WreckMarkers.check(server);
+                expect(helper, Waypoints.of(owner).followed().equals(Optional.of(7)), "home, it gives the line back");
+                mole.setPos(away);
+                WreckMarkers.check(server);
+                expect(helper, Waypoints.of(owner).followed().equals(Optional.of(7)), "towed out, it takes nothing");
+                // Restored and wrecked again with no check between, as while the owner is away.
+                Wrecks.restore(mole, mole.maxHull());
+                mole.damageHull(mole.maxHull());
+                WreckMarkers.check(server);
+                expect(helper, Waypoints.of(owner).followed().isEmpty(), "wrecked again, it is a new wreck");
+                WreckMarkers.toggle(server, owner);
+                expect(helper, Waypoints.of(owner).followed().equals(Optional.of(7)), "hidden, it leads nowhere");
+            });
+            helper.succeed();
         });
     }
 

@@ -14,7 +14,7 @@ status: accepted
 - **The client asks, the server decides** (`WaypointRequestPayload`). A request names no player, so nobody can reach another's. The server cleans the name (24 characters, no formatting codes or control characters), holds the count to 32 and keeps the place inside the world. It does not check that the place is explored: a mark shows only what the player put there.
 - **Being aboard a pod with Map memory once opens them for good.** It is recorded on the player. A crewmate who rides in such a pod gets them too.
 - **With no Map memory any more, nothing changes:** the waypoints stay in the world and in the list, and new ones can be placed. The map itself does need the part.
-- **The wreck is followed while no waypoint is.** A waypoint the player follows takes the line. A new wreck takes it back, until they follow one again: the server notes when a wreck begins to lie somewhere to be found. Hiding or removing the followed one gives the line back too.
+- **The wreck is followed while no waypoint is.** A waypoint the player follows takes the line. A new wreck takes the line once. When it is home, hidden, restored or given up, the waypoint it took the line from has it again, unless the player chose otherwise meanwhile. Each wreck has an id of its own on its sighting (`WreckSightings` version 3), so a tow makes no new wreck, and a Mole restored and wrecked again while its owner was away does. Hiding or removing the followed waypoint gives the line back to the wreck.
 - **One HUD part draws them all, the wreck among them** (`client/waypoint/WaypointHud`), so they step round each other. The wreck's own state stays where it was (`WreckSightings`, `WreckMarkers`).
 
 ## Considered options

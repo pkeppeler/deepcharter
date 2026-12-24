@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.client.waypoint;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
-import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarMarkView;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
@@ -18,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -47,13 +47,26 @@ public final class WaypointHud {
 
     private static final int OPAQUE = 255;
 
+    /** The end of a column has its cap while the piece at it starts within this many GUI pixels of it. */
+    private static final int CAP_REACH = 2;
+
     /** The most GUI pixels between an icon and its name. */
     private static final int LABEL_REACH = 30;
 
     private static final HudKeepClear.Source LINE_SOURCE = WaypointHud::keepClear;
 
-    /** The icons of the frame being drawn: laid out once, for the ones under the HUD and the ones over it. */
-    private static List<Marker> frame = List.of();
+    /** A waypoint's column, in the pieces that show. */
+    private record Column(Entry entry, List<PlaceColumn.Line> lines) {}
+
+    /** All that is drawn of the waypoints on a GUI of one size. */
+    private record Frame(
+            int width, int height, List<Marker> markers, List<Column> columns, Optional<ObjectiveHud.Placed> line) {}
+
+    /**
+     * What was laid out for the frame being drawn, for each of its parts and for the popups that ask where the line is.
+     * Empty from the end of a tick until the next frame.
+     */
+    private static Optional<Frame> drawn = Optional.empty();
 
     private WaypointHud() {}
 
@@ -69,6 +82,7 @@ public final class WaypointHud {
         // keep-clear-ok: the icons move with the view, so a popup that stepped round them would jump; they step round
         // the HUD
         HudElementRegistry.addLast(MARKERS_ID, WaypointHud::extractMarkers);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> drawn = Optional.empty());
     }
 
     /** A waypoint that is to be drawn. */
@@ -111,7 +125,14 @@ public final class WaypointHud {
     }
 
     /** A place on the screen that an icon goes on: a waypoint's own, or the near end of its column. */
-    private record Anchor(Entry entry, PlaceMarker.Target at, HudKeepClear.Rect icon, double fromMiddle) {
+    private record Anchor(
+            Entry entry, PlaceMarker.Target at, HudKeepClear.Rect icon, SonarMarkView.Spot spot, double fromMiddle) {
+        /** Whether the two shapes would lie on each other, their wedges and brackets left out. */
+        boolean covers(Anchor other) {
+            int size = MarkerLook.current().iconPixels();
+            return Math.abs(spot.x() - other.spot.x()) < size && Math.abs(spot.y() - other.spot.y()) < size;
+        }
+
         boolean onPlace() {
             return at.equals(entry.target());
         }
@@ -124,7 +145,8 @@ public final class WaypointHud {
                 ? Optional.of(new Anchor(
                         entry,
                         at,
-                        PlaceMarker.iconAt(spot, guiWidth, guiHeight),
+                        PlaceMarker.iconAt(spot, at, entry.followed(), guiWidth, guiHeight),
+                        spot,
                         Math.hypot(spot.x() - guiWidth / 2.0, spot.y() - guiHeight / 2.0)))
                 : Optional.empty();
     }
@@ -153,11 +175,49 @@ public final class WaypointHud {
                 target.rise());
     }
 
+    /**
+     * Lays out all of it for a GUI {@code guiWidth} x {@code guiHeight} as the camera stands. What the waypoints are
+     * and where the HUD's parts are is asked once, as the second takes the most.
+     */
+    private static Frame layOut(Minecraft client, int guiWidth, int guiHeight) {
+        List<Entry> entries = entries(client);
+        if (entries.isEmpty()) {
+            return new Frame(guiWidth, guiHeight, List.of(), List.of(), Optional.empty());
+        }
+        List<HudKeepClear.Rect> gauges = PlaceMarker.gauges(client, guiWidth, guiHeight, LINE_SOURCE);
+        List<Marker> markers = markers(client, entries, gauges, guiWidth, guiHeight);
+        Optional<ObjectiveHud.Placed> line = markers.stream().anyMatch(Marker::followed)
+                ? Optional.empty()
+                : entries.stream()
+                        .filter(Entry::followed)
+                        .findFirst()
+                        .flatMap(entry -> line(client, entry.target(), guiWidth, guiHeight));
+        // A column is not drawn behind the crosshair, a part of the HUD or a name: most are letters alone.
+        List<HudKeepClear.Rect> holes = new ArrayList<>(gauges);
+        line.ifPresent(placed -> holes.add(placed.box()));
+        markers.forEach(marker -> marker.placed().label().ifPresent(holes::add));
+        List<Column> columns = entries.stream()
+                .filter(entry -> columnAlpha(entry) > 0)
+                .map(entry -> new Column(
+                        entry,
+                        PlaceColumn.lines(
+                                client.gameRenderer.mainCamera(), entry.target(), guiWidth, guiHeight, holes)))
+                .filter(column -> !column.lines().isEmpty())
+                .toList();
+        return new Frame(guiWidth, guiHeight, markers, columns, line);
+    }
+
     /** What shows of the waypoints on a GUI {@code guiWidth} x {@code guiHeight} now, the followed one first. */
+    // test-seam: the client test reads the icons at sizes the window does not have
     public static List<Marker> markers(Minecraft client, int guiWidth, int guiHeight) {
+        return layOut(client, guiWidth, guiHeight).markers();
+    }
+
+    private static List<Marker> markers(
+            Minecraft client, List<Entry> entries, List<HudKeepClear.Rect> gauges, int guiWidth, int guiHeight) {
         Camera camera = client.gameRenderer.mainCamera();
         List<Anchor> anchors = new ArrayList<>();
-        for (Entry entry : entries(client)) {
+        for (Entry entry : entries) {
             anchor(entry, camera, guiWidth, guiHeight).ifPresent(anchors::add);
         }
         if (anchors.isEmpty()) {
@@ -178,13 +238,10 @@ public final class WaypointHud {
         Map<Anchor, Integer> more = new HashMap<>();
         for (Anchor anchor : anchors) {
             leaders.stream()
-                    .filter(leader -> leader.onPlace()
-                            && anchor.onPlace()
-                            && leader.icon().overlaps(anchor.icon()))
+                    .filter(leader -> leader.onPlace() && anchor.onPlace() && leader.covers(anchor))
                     .findFirst()
                     .ifPresentOrElse(leader -> more.merge(leader, 1, Integer::sum), () -> leaders.add(anchor));
         }
-        List<HudKeepClear.Rect> gauges = PlaceMarker.gauges(client, guiWidth, guiHeight, LINE_SOURCE);
         List<HudKeepClear.Rect> avoid = PlaceMarker.avoid(gauges, guiWidth, guiHeight);
         List<HudKeepClear.Rect> icons = leaders.stream().map(Anchor::icon).toList();
         List<Marker> markers = new ArrayList<>();
@@ -199,7 +256,16 @@ public final class WaypointHud {
             if (!chosen && !near) {
                 // An icon alone lies under the rest of the HUD, so vanilla's hotbar and its lines may be over it.
                 if (gauges.stream().noneMatch(leader.icon()::overlaps)) {
-                    PlaceMarker.place(client.font, camera, leader.at(), guiWidth, guiHeight, gauges, List.of(), alpha)
+                    PlaceMarker.place(
+                                    client.font,
+                                    camera,
+                                    leader.at(),
+                                    entry.followed(),
+                                    guiWidth,
+                                    guiHeight,
+                                    gauges,
+                                    List.of(),
+                                    alpha)
                             .ifPresent(
                                     placed -> markers.add(new Marker(entry.target(), entry.followed(), true, placed)));
                 }
@@ -208,18 +274,42 @@ public final class WaypointHud {
             // A name goes over no other icon where it has a place by its own. Ringed by icons it goes over one, as a
             // name far from its icon says nothing.
             List<HudKeepClear.Rect> clearOf = new ArrayList<>(avoid);
-            icons.stream().filter(icon -> icon != leader.icon()).forEach(clearOf::add);
+            icons.stream().filter(icon -> !icon.overlaps(leader.icon())).forEach(clearOf::add);
             List<Component> lines = List.of(
                     named(entry, more.getOrDefault(leader, 0)), entry.target().distance());
             Optional<PlaceMarker.Placed> placed = PlaceMarker.place(
-                            client.font, camera, leader.at(), guiWidth, guiHeight, clearOf, lines, alpha)
+                            client.font,
+                            camera,
+                            leader.at(),
+                            entry.followed(),
+                            guiWidth,
+                            guiHeight,
+                            clearOf,
+                            lines,
+                            alpha)
                     .filter(WaypointHud::isNamedBeside)
                     .or(() -> PlaceMarker.place(
-                                    client.font, camera, leader.at(), guiWidth, guiHeight, avoid, lines, alpha)
+                                    client.font,
+                                    camera,
+                                    leader.at(),
+                                    entry.followed(),
+                                    guiWidth,
+                                    guiHeight,
+                                    avoid,
+                                    lines,
+                                    alpha)
                             .filter(WaypointHud::isNamedBeside))
                     // In a corner beside the hotbar there is no room for it at all.
                     .or(() -> PlaceMarker.place(
-                            client.font, camera, leader.at(), guiWidth, guiHeight, avoid, List.of(), alpha));
+                            client.font,
+                            camera,
+                            leader.at(),
+                            entry.followed(),
+                            guiWidth,
+                            guiHeight,
+                            avoid,
+                            List.of(),
+                            alpha));
             if (placed.isEmpty()) {
                 continue;
             }
@@ -269,28 +359,10 @@ public final class WaypointHud {
     public static Map<PlaceMarker.Target, List<PlaceColumn.Line>> columns(
             Minecraft client, int guiWidth, int guiHeight) {
         Map<PlaceMarker.Target, List<PlaceColumn.Line>> columns = new HashMap<>();
-        List<HudKeepClear.Rect> holes = holes(client, guiWidth, guiHeight);
-        for (Entry entry : entries(client)) {
-            if (columnAlpha(entry) > 0) {
-                List<PlaceColumn.Line> lines = column(client, entry.target(), guiWidth, guiHeight, holes);
-                if (!lines.isEmpty()) {
-                    columns.put(entry.target(), lines);
-                }
-            }
-        }
+        layOut(client, guiWidth, guiHeight)
+                .columns()
+                .forEach(column -> columns.put(column.entry().target(), column.lines()));
         return columns;
-    }
-
-    /** What a column is not drawn behind: the crosshair and every part of the HUD, as most are letters alone. */
-    private static List<HudKeepClear.Rect> holes(Minecraft client, int guiWidth, int guiHeight) {
-        List<HudKeepClear.Rect> holes = HudKeepClear.rects(client, guiWidth, guiHeight);
-        holes.add(AccountHud.crosshair(guiWidth, guiHeight));
-        return holes;
-    }
-
-    private static List<PlaceColumn.Line> column(
-            Minecraft client, PlaceMarker.Target target, int guiWidth, int guiHeight, List<HudKeepClear.Rect> holes) {
-        return PlaceColumn.lines(client.gameRenderer.mainCamera(), target, guiWidth, guiHeight, holes);
     }
 
     /** The words of the followed waypoint, whether or not its line shows now. */
@@ -339,16 +411,20 @@ public final class WaypointHud {
      * while there is one; empty while its icon shows, while the objective line itself draws an arrow to the same place,
      * or when nothing has room.
      */
+    // test-seam: the client test reads the line at sizes the window does not have
     public static Optional<ObjectiveHud.Placed> line(Minecraft client, int guiWidth, int guiHeight) {
+        return layOut(client, guiWidth, guiHeight).line();
+    }
+
+    private static Optional<ObjectiveHud.Placed> line(
+            Minecraft client, PlaceMarker.Target target, int guiWidth, int guiHeight) {
         LocalPlayer player = client.player;
-        Optional<PlaceMarker.Target> target =
-                followed(client).map(Entry::target).filter(found -> !hasIcon(client, found, guiWidth, guiHeight));
-        if (player == null || target.isEmpty()) {
+        if (player == null) {
             return Optional.empty();
         }
         // One arrow to one place: the objective line's words say what to do there, so they stand.
         Optional<ObjectiveHud.Placed> objective = ObjectiveHud.place(client, guiWidth, guiHeight);
-        BlockPos place = BlockPos.containing(target.get().at());
+        BlockPos place = BlockPos.containing(target.at());
         if (objective.isPresent()
                 && ObjectiveHud.arrowTarget(player).filter(place::equals).isPresent()) {
             return Optional.empty();
@@ -358,71 +434,42 @@ public final class WaypointHud {
         int under = objective
                 .map(found -> found.box().bottom() + 1)
                 .orElse(HudLook.current().objectiveMargin());
-        Component words = words(player, target.get());
+        Component words = words(player, target);
         return ObjectiveHud.layOut(client.font, "waypoint line", words, avoid, under, under, guiWidth, guiHeight);
     }
 
-    private static boolean hasIcon(Minecraft client, PlaceMarker.Target target, int guiWidth, int guiHeight) {
-        Camera camera = client.gameRenderer.mainCamera();
-        // Asked first, as working out what is in the way takes the most.
-        return PlaceMarker.project(camera, target, guiWidth, guiHeight).onScreen()
-                && PlaceMarker.place(
-                                client.font,
-                                camera,
-                                target,
-                                guiWidth,
-                                guiHeight,
-                                PlaceMarker.avoid(
-                                        PlaceMarker.gauges(client, guiWidth, guiHeight, LINE_SOURCE),
-                                        guiWidth,
-                                        guiHeight),
-                                List.of(),
-                                OPAQUE)
-                        .isPresent();
-    }
-
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        line(client, guiWidth, guiHeight).ifPresent(line -> into.add(line.box()));
+        drawn.filter(frame -> frame.width() == guiWidth && frame.height() == guiHeight)
+                .orElseGet(() -> layOut(client, guiWidth, guiHeight))
+                .line()
+                .ifPresent(line -> into.add(line.box()));
     }
 
     /** Draws what lies under every other part of the HUD: the columns, and the icons that have no name. */
     private static void extractUnder(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
-        extractColumns(client, graphics);
-        frame = markers(client, graphics.guiWidth(), graphics.guiHeight());
-        for (Marker marker : frame.reversed()) {
-            if (marker.under()) {
-                PlaceMarker.draw(graphics, client.font, marker.placed());
-            }
-        }
-    }
-
-    private static void extractColumns(Minecraft client, GuiGraphicsExtractor graphics) {
-        int guiWidth = graphics.guiWidth();
-        int guiHeight = graphics.guiHeight();
+        drawn = Optional.empty();
+        Frame frame = layOut(client, graphics.guiWidth(), graphics.guiHeight());
+        drawn = Optional.of(frame);
         WaypointLook look = WaypointLook.current();
-        List<Entry> entries = entries(client);
-        if (entries.stream().allMatch(entry -> columnAlpha(entry) == 0)) {
-            return;
-        }
-        List<HudKeepClear.Rect> holes = holes(client, guiWidth, guiHeight);
-        for (Entry entry : entries) {
-            int alpha = columnAlpha(entry);
-            if (alpha == 0) {
-                continue;
-            }
-            PlaceMarker.Target target = entry.target();
+        Camera camera = client.gameRenderer.mainCamera();
+        for (Column column : frame.columns()) {
+            int alpha = columnAlpha(column.entry());
+            PlaceMarker.Target target = column.entry().target();
             int colour = PlaceMarker.faded(target.colour(), alpha);
             int edge = PlaceMarker.faded(look.columnEdgeColor(), alpha);
-            for (PlaceColumn.Line line : column(client, target, guiWidth, guiHeight, holes)) {
-                PlaceColumn.draw(graphics, line, colour, edge);
+            column.lines().forEach(line -> PlaceColumn.draw(graphics, line, colour, edge));
+            // The cap, where the end itself shows: it is cut out with the piece it stands on.
+            SonarMarkView.Spot end = PlaceMarker.project(camera, columnEnd(target), frame.width(), frame.height());
+            PlaceColumn.Line first = column.lines().getFirst();
+            if (end.onScreen() && Math.hypot(end.x() - first.x0(), end.y() - first.y0()) <= CAP_REACH) {
+                int half = MarkerLook.current().iconPixels() / 2 - 1;
+                PlaceMarker.icon(graphics, MarkShapes.COLUMN_END, end.x(), end.y(), half, colour, edge);
             }
-            SonarMarkView.Spot spot =
-                    PlaceMarker.project(client.gameRenderer.mainCamera(), columnEnd(target), guiWidth, guiHeight);
-            HudKeepClear.Rect box = PlaceMarker.iconAt(spot, guiWidth, guiHeight);
-            if (spot.onScreen() && holes.stream().noneMatch(box::overlaps)) {
-                PlaceMarker.icon(
-                        graphics, MarkShapes.COLUMN_END, spot.x(), spot.y(), box.width() / 2 - 1, colour, edge);
+        }
+        for (Marker marker : frame.markers().reversed()) {
+            if (marker.under()) {
+                PlaceMarker.draw(graphics, client.font, marker.placed());
             }
         }
     }
@@ -430,7 +477,7 @@ public final class WaypointHud {
     private static void extractMarkers(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         // The first is the most wanted, so it is drawn last, over the rest.
-        for (Marker marker : frame.reversed()) {
+        for (Marker marker : drawn.map(Frame::markers).orElse(List.of()).reversed()) {
             if (!marker.under()) {
                 PlaceMarker.draw(graphics, client.font, marker.placed());
             }
@@ -439,7 +486,6 @@ public final class WaypointHud {
 
     private static void extractLine(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
-        line(client, graphics.guiWidth(), graphics.guiHeight())
-                .ifPresent(line -> ObjectiveHud.draw(graphics, client.font, line));
+        drawn.flatMap(Frame::line).ifPresent(line -> ObjectiveHud.draw(graphics, client.font, line));
     }
 }
