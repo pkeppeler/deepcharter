@@ -516,7 +516,7 @@ public final class PodCargo {
         }
     }
 
-    /** The share of its weight that what is in the hold puts on the pod's rotor: its cargo bay's frame bears the rest. */
+    /** The share of the hold's weight that is on the pod's rotor: its cargo bay's frame bears the rest. */
     public static float oreWeightShare(PodEntity pod) {
         return UpgradeTuning.DEFAULT.oreWeightShare(PodComponents.effectiveTier(pod, ComponentTrack.CARGO_BAY));
     }

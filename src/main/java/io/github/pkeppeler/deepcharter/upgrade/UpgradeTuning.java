@@ -11,7 +11,7 @@ import java.util.Objects;
  * @param tracks       for each {@link ComponentTrack}, what each tier is worth and costs
  * @param tradeInShare the share of the old part's worth a purchase takes off the new part's price, for the part it
  *                     trades in (#1661: a quarter, the user's call of 2026-11-28, so trading in is not pure loss)
- * @param engineSpeeds    the drive speed with each engine tier, in times the stock engine's. A table of its own (#2267):
+ * @param engineSpeeds    the drive speed with each engine tier, in times the stock engine's, its own table (#2267):
  *                        what an engine lifts grows much faster than a pod should drive
  * @param oreWeightShares the share of its weight that ore in each cargo bay tier puts on the rotor (#2267). Deep ore is
  *                        so heavy that no pod fills a big bay with it, so from tier 3 the bay's frame bears a part
@@ -123,7 +123,7 @@ public record UpgradeTuning(
     }
 
     /**
-     * Trial values of #2267, not agreed yet: each price and effect here is what the balance model needs to keep the hard
+     * Trial values of #2267, not agreed yet: each price and effect is what the balance model needs to keep the hard
      * ranges of balance/limits.txt. The scanner's and the map parts' prices are the user's (#2264). The notes on single
      * tracks below still give the reasons of the older prices.
      *
