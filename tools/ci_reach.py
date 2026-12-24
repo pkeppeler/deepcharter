@@ -29,6 +29,7 @@ import functools
 import hashlib
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -411,22 +412,33 @@ class Graph:
                 found[target] = names
         return found
 
+    @functools.cached_property
+    def _tests_by_directory(self) -> dict[str, set[str]]:
+        """Each directory to the tests that are in it or refer directly to a file in it."""
+        found: dict[str, set[str]] = {}
+        for path, referrers in self.referred_by.items():
+            found.setdefault(path.rpartition("/")[0], set()).update(t for t in referrers | {path} if t in self.leaves)
+        return found
+
     def package_tests(self, path: str) -> set[str]:
         """The tests that refer directly to a file in `path`'s directory: the feature it belongs to."""
-        directory = str(Path(path).parent)
-        return {t for p in self.sources if str(Path(p).parent) == directory for t in self.referred_by[p] | {p} if t in self.leaves}
+        return set(self._tests_by_directory.get(path.rpartition("/")[0], ()))
+
+    @functools.cache
+    def _words(self, path: str) -> Counter[str]:
+        return Counter(re.findall(r"\w+", self.sources[path].text))
 
     def nearby_tests(self, path: str) -> list[str]:
         """The tests to run for a change in `path` that reaches none (#2332): its package's tests, and if it has none, those of the
         nearest package above that has any (subpackages included), in the same source root. The tests that name its type most often come
         first, so a caller that can only take some takes the ones about it."""
         found = self.package_tests(path)
-        directory = Path(path).parent
-        while not found and directory.name != "java":
-            directory = directory.parent
-            found = {t for p in self.sources if p.startswith(f"{directory}/") for t in self.referred_by[p] | {p} if t in self.leaves}
-        stem = re.compile(rf"\b{re.escape(Path(path).stem)}\b")
-        return sorted(found, key=lambda t: (-len(stem.findall(self.sources[t].text)), t))
+        directory = path.rpartition("/")[0]
+        while not found and not directory.endswith("/java"):
+            directory = directory.rpartition("/")[0]
+            found = set().union(*(t for d, t in self._tests_by_directory.items() if d == directory or d.startswith(f"{directory}/")))
+        stem = Path(path).stem
+        return sorted(found, key=lambda t: (-self._words(t)[stem], t))
 
     def files_naming(self, matches: Callable[[str], bool]) -> dict[str, set[str]]:
         """Each file with a literal that `matches`, to those literals."""

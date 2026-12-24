@@ -21,7 +21,8 @@ or sounds.json change only the keys it changed, and init code only what its chan
 On stderr, each selected class is logged with the chain of files that reached it.
 
 Both suites run whole for a batch PR (head ref `batch/*`), for a PR labelled `full-ci`, and for any change that can reach every test: build
-files and workflows (a gate's own script or allowlist excepted: it runs in `check`, never in a GameTest), actions, mixins, data resources,
+files and workflows (a gate's own script or allowlist excepted: it runs in `check`, never in a GameTest), actions, mixins (the test mod's
+too), the classes the test mod names as entrypoints, data resources,
 any `src/` path not understood, or an affected set that outweighs half the suite. Otherwise a class runs when the change reaches it
 (tools/ci_reach.py: by member name through the reference graph, a test class and a hub passing nothing on, at most one game class between
 the change and the test), and:
@@ -36,9 +37,11 @@ the change and the test), and:
     members naming it, plus the server classes that name an asset path; one no Java file names runs the whole client suite.
 
 A changed Java file whose change reaches no test (a hub's override body or header, a member nothing names) runs the tests of its package, and
-if it has none those of the packages above, the ones that name it most first, as many as fit `fallback-server-shards` and
-`fallback-client-shards` of gradle/ci-budget.txt, and at least one; `why-full` names the file (#2332). A change of comments and layout alone,
-a file under evidence/, and a test-support file nothing refers to run nothing, and the log says so.
+if it has none those of the packages above, the ones that name it most first; `why-full` names the file, and the log the tests left out
+(#2332). A hub is judged suite by suite. The fall-back has `fallback-server-shards` and `fallback-client-shards` of its own
+(gradle/ci-budget.txt) beside what the change selects, within one wave of jobs (`server-wave-shards`, `client-wave-shards`); each such file
+gets its best test even past them. A change of comments and layout alone, a file under evidence/, and a test-support file nothing refers to
+run nothing, and the log says so.
 
 The shard count is the fewest shards whose heaviest holds the budget of gradle/ci-budget.txt, never more than a full run's. Docs, tools,
 the shard weights and the budget file affect no GameTest. A class with no @GameTest method, and an evidence scenario, is never listed."""
@@ -67,10 +70,13 @@ _EVERYTHING = (
                r"keybind-allowlist\.txt$|banned-vanilla-sounds\.txt$|vanilla-sound-allowlist\.txt$)"),
     re.compile(r"^\.github/(workflows|actions)/"),
     re.compile(r"^\.python-version$"),
-    re.compile(r"^src/(main|client)/java/.*/mixin/"),
+    re.compile(r"^src/(main|client|gametest)/java/.*/mixin/"),
     re.compile(r"^src/(main|client)/resources/(?!assets/)"),
     re.compile(r"^src/gametest/resources/"),
 )
+# The test mod's JSON, whose entrypoints run for every test: a class it names can change them all, with no Java file referring to it (its
+# mixins are under mixin/, which _EVERYTHING covers).
+_TEST_MOD = "src/gametest/fabric.mod.template.json"
 # Paths no Gradle task reads, the same list as DENY in tools/ci-reuse-compiled.sh (test_ci_affected.py checks they agree): a push that
 # changes only these runs no Gradle job. A tool the build's gates run (a Java gate, a gate check) is read by Gradle after all.
 _DENY = re.compile(r"^(docs/|tools/|\.github/|\.claude/|\.githooks/|prompts/|\.papercuts\.jsonl$|(README|CONTEXT)\.md$)")
@@ -116,6 +122,15 @@ def _places_rock_or_ore(path: str, root: Path) -> bool:
     listed = root / "tools/cost-paths.txt"
     globs = [line.strip() for line in listed.read_text().splitlines()] if listed.is_file() else []
     return any(fnmatch.fnmatchcase(path, glob) for glob in globs if glob and not glob.startswith(("#", "!")))
+
+
+def test_entrypoints(root: Path) -> frozenset[str]:
+    """The files of the classes the test mod names as entrypoints."""
+    template = root / _TEST_MOD
+    if not template.is_file():
+        return frozenset()
+    named = (name for names in json.loads(template.read_text()).get("entrypoints", {}).values() for name in names)
+    return frozenset(f"src/gametest/java/{name.replace('.', '/')}.java" for name in named if not name.startswith("@"))
 
 
 def needs_gradle(changed: list[str]) -> bool:
@@ -234,16 +249,30 @@ def _same_code(old: str | None, new: str | None) -> bool:
     return re.findall(r"\w+|[^\w\s]", reach.member_code(old)) == re.findall(r"\w+|[^\w\s]", reach.member_code(new))
 
 
-def _silent(graph: reach.Graph, texts: Texts, out: Selection, log: Callable[[str], None]) -> list[str]:
-    """The changed Java files whose own change reaches no test (#2332). The balance classes, which every game change runs, do not count:
-    they say nothing about the file."""
+def _silent(
+    graph: reach.Graph, texts: Texts, out: Selection, client_leaves: frozenset[str], log: Callable[[str], None]
+) -> list[tuple[str, set[str]]]:
+    """The changed Java files whose own change reaches no test (#2332), each with the suites that lack one. The balance classes, which
+    every game change runs, do not count: they say nothing about the file. A hub is judged suite by suite, because the graph stops
+    following it, so one test that shares a lang key with it says nothing about the other suite; a game file under src/client is not asked
+    for a server test so."""
     found = []
     for path, one in sorted(out.files.items()):
         name = Path(path).name
         if path in graph.leaves or one.full or one.extra_tests:
             continue
-        reached = graph.reach(one.seeds, tests_only=one.tests_only - one.seeds_changed) & graph.leaves
-        if any(not (_BALANCE.match(path) and Path(t).stem in _BALANCE_TESTS) for t in reached):
+        reached = {
+            "client" if t in client_leaves else "server"
+            for t in graph.reach(one.seeds, tests_only=one.tests_only - one.seeds_changed) & graph.leaves
+            if not (_BALANCE.match(path) and Path(t).stem in _BALANCE_TESTS)
+        }
+        suites = {"server", "client"} - reached
+        if reached:
+            if path not in graph.hubs or path.startswith("src/client/"):
+                suites -= {"server"}
+            if path not in graph.hubs:
+                suites = set()
+        if not suites:
             continue
         if path.startswith("src/gametest/") and "/evidence/" in path:
             log(f"{name}: evidence code, which no GameTest runs")
@@ -252,7 +281,7 @@ def _silent(graph: reach.Graph, texts: Texts, out: Selection, log: Callable[[str
         elif path.startswith("src/gametest/") and not graph.referred_by.get(path):
             out.reasons.append(f"{name}: its change reaches no test: nothing refers to it")
         else:
-            found.append(path)
+            found.append((path, suites))
     return found
 
 
@@ -306,15 +335,25 @@ def _select(graph: reach.Graph, root: Path, changed: list[str], texts: Texts, ou
     _select_assets(graph, [p for p in changed if _ASSETS.match(p)], texts, out)
 
 
-def _fill(chosen: list[str], ranked: list[list[str]], fits: Callable[[list[str]], bool]) -> list[str]:
+def _fill(chosen: list[str], ranked: list[list[str]], fits: Callable[[list[str], list[str]], bool]) -> tuple[list[str], list[str]]:
     """What to add to `chosen` for the silent files, each with its tests best first: every file's best, whatever it weighs, then more in
-    turns while the whole selection fits."""
+    turns while `fits(added, chosen + added)`. Also the tests left out, best first."""
     added: list[str] = []
+    left: dict[str, None] = {}
     for turn in range(max(map(len, ranked), default=0)):
         for tests in ranked:
-            if turn < len(tests) and (name := tests[turn]) not in chosen and name not in added and (turn == 0 or fits(chosen + added + [name])):
+            if turn >= len(tests) or (name := tests[turn]) in chosen or name in added:
+                continue
+            if turn == 0 or fits(added + [name], chosen + added + [name]):
                 added.append(name)
-    return added
+                left.pop(name, None)
+            else:
+                left[name] = None
+    return added, list(left)
+
+
+def _cut(names: list[str]) -> str:
+    return ", ".join(names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
 
 
 def plan(
@@ -343,11 +382,12 @@ def plan(
         else "the full-ci label" if "full-ci" in labels
         else next((p for p in changed if any(rx.match(p) for rx in _EVERYTHING)), None)
         or next((p for p in changed if _SRC.match(p) and not _JAVA.match(p) and not _ASSETS.match(p) and not _LANG.match(p)), None)
+        or next((p for p in changed if p in test_entrypoints(root)), None)
     )
     build_needed = bool(everything) or needs_gradle(changed)
     assets = [p for p in changed if _ASSETS.match(p)]
     selection = Selection()
-    silent: list[list[str]] = []
+    silent: list[tuple[list[str], set[str]]] = []
     if not everything:
         graph = reach.graph(root, test_paths(server, client))
         try:
@@ -358,11 +398,15 @@ def plan(
             selection = Selection()
             texts = working_tree_texts(root, None)
             _select(graph, root, changed, texts, selection, base_known=False)
-        for path in _silent(graph, texts, selection, log):
-            nearby = [Path(t).stem for t in graph.nearby_tests(path)]
+        client_leaves = test_paths([], client)
+        for path, lacking in _silent(graph, texts, selection, client_leaves, log):
+            nearby = [t for t in graph.nearby_tests(path) if ("client" if t in client_leaves else "server") in lacking]
+            kind = "" if len(lacking) == 2 else f"{next(iter(lacking))} "
             if nearby:
-                silent.append(nearby)
-                reason = f"its change reaches no test, so it runs tests of its package that name it most ({len(nearby)} to choose from)"
+                silent.append(([Path(t).stem for t in nearby], lacking))
+                reason = f"its change reaches no {kind}test, so it runs tests of its package that name it most ({len(nearby)} to choose from)"
+            elif kind:
+                continue
             else:
                 reason = "its change reaches no test, and no test refers to its packages"
             selection.reasons.append(f"{Path(path).name}: {reason}")
@@ -399,13 +443,18 @@ def plan(
         limit = budget[f"{suite}-shard-seconds"]
 
         def fits(names: list[str], count: int) -> bool:
+            if not names:
+                return True
             units = [[simple[n]] for n in names] if suite == "client" else shards.campaign_units([simple[n] for n in names], environments)
             max_unit = limit if suite == "server" else float("inf")
             return max(shards.loads(shards.shards(units, count, weights, default, max_unit), weights, default)) <= limit
 
         if not whole and silent:
-            added = _fill(chosen, [[n for n in ranked if n in simple] for ranked in silent],
-                          lambda names: fits(names, int(budget[f"fallback-{suite}-shards"])))
+            own, wave = int(budget[f"fallback-{suite}-shards"]), int(budget[f"{suite}-wave-shards"])
+            added, left = _fill(chosen, [[n for n in ranked if n in simple] for ranked, lacking in silent if suite in lacking],
+                                lambda extra, all_: fits(extra, own) and fits(all_, wave))
+            if left:
+                log(f"{suite}: {len(left)} tests left out by the fall-back cap: {_cut(left)}")
             if added:
                 log(f"{', '.join(added)} (for a change that reaches no test)")
                 chosen = sorted(chosen + added)

@@ -17,8 +17,12 @@ job-limit-minutes 5
 # classes need; only a full run uses the whole count, so the spare ones cost about a minute of queue.
 spare-shards 3
 slow-runner-factor 1.3
-# A changed file whose change reaches no test runs tests of its package up to this many shards of each suite (#2332, ADR 0116): at most
-# one wave of jobs (the `max-parallel` of the two workflows), so the push stays in its time budget. It costs about half a wave.
+# A changed file whose change reaches no test runs tests of its package in up to this many shards of each suite, beside the ones the change
+# selects (#2332, ADR 0116); about half a wave. Each such file gets its best test whatever the cap says, so very many of them pass it.
+# The two wave lines are the `max-parallel` of the server shards (ci.yml) and the client shards (client-tests.yml): the fall-back adds
+# nothing past one wave of them but that best test.
+server-wave-shards 6
+client-wave-shards 10
 fallback-server-shards 3
 fallback-client-shards 5
 # The most any job may take at that factor, under the limit of 300 s.
