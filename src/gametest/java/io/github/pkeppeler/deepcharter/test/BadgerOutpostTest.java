@@ -42,7 +42,7 @@ public class BadgerOutpostTest {
     private static final int DRIVE_TICKS = 3000;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + DRIVE_TICKS;
     private static final Input SPRINT = new Input(false, false, false, false, false, false, true);
-    /** Ticks of a held sprint, on the ground and with the drill still, that count as a refusal: more than two tellings. */
+    /** Ticks of a held sprint on the ground, the drill still, that count as a refusal: more than two tellings. */
     private static final int REFUSED_TICKS = 90;
     /** Blocks over the floor block at which a pod starts: in the shaft, over the hatch. */
     private static final int DROP = 8;
@@ -63,7 +63,7 @@ public class BadgerOutpostTest {
         private @Nullable PodEntity pod;
         private int still;
 
-        /** Carves the stage; the hall's floor lies {@code raised} blocks above the crust's top. Call from the test method. */
+        /** Carves the stage, its floor {@code raised} blocks above the crust's top. Call from the test method. */
         Drop(GameTestHelper helper, int layer, int x, int raised, EntityType<PodEntity> type) {
             this.helper = helper;
             this.type = type;
@@ -82,7 +82,7 @@ public class BadgerOutpostTest {
             RoomCarver.carve(hall.level(), a, b, block.defaultBlockState());
         }
 
-        /** Builds the hall and drops the pod with its middle at {@code dx}, {@code dz} from the floor block's corner. */
+        /** Builds the hall and drops the pod, its middle {@code dx}, {@code dz} from the floor block's corner. */
         void whenReady(Runnable build, double dx, double dz) {
             FarChunks.awaitEntityTicking(helper, hall.level(), hall.floor(), () -> {
                 build.run();
@@ -263,7 +263,7 @@ public class BadgerOutpostTest {
                 hall.level().getServer(), SuitScenes.dataWith(outpost).all().getFirst());
     }
 
-    /** Expects the drill to refuse on the hall's floor or roof, {@code height} over the floor block, and to say {@code key}. */
+    /** Expects the drill to refuse {@code height} over the floor block, and to say {@code key}. */
     private static void refusesAt(
             GameTestHelper helper, Drop drop, Runnable build, double dx, double dz, double height, String key) {
         drop.whenReady(build, dx, dz);

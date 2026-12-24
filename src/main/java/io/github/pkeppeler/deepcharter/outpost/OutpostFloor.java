@@ -50,7 +50,7 @@ public final class OutpostFloor {
         }
     }
 
-    /** Why no drill takes {@code slab}, if what stops it is the Company's own plate of a hall: which part, and the way. */
+    /** Why no drill takes {@code slab}, if a hall's own plate stops it: which part of the hall, and the way on. */
     public static Optional<Component> refusal(ServerLevel level, List<BlockPos> slab) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         for (BlockPos pos : slab) {
