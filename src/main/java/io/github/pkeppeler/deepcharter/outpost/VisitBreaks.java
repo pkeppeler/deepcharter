@@ -7,7 +7,6 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -22,6 +21,7 @@ import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AbstractBedBlock;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -29,7 +29,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 
@@ -96,7 +95,7 @@ public final class VisitBreaks {
     }
 
     /** The cells of the block at {@code pos}: its own, and the other's for a door, a bed or any block of two cells. */
-    static List<BlockPos> cellsOf(ServerLevel level, BlockPos pos) {
+    private static List<BlockPos> cellsOf(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
             DoubleBlockHalf half = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF);
@@ -109,11 +108,10 @@ public final class VisitBreaks {
         }
         if (state.hasProperty(BlockStateProperties.BED_PART)) {
             BedPart part = state.getValue(BlockStateProperties.BED_PART);
-            Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             return withOther(
                     level,
                     pos,
-                    part == BedPart.FOOT ? facing : facing.getOpposite(),
+                    AbstractBedBlock.getConnectedDirection(state),
                     there -> there.is(state.getBlock()) && there.getValue(BlockStateProperties.BED_PART) != part);
         }
         return List.of(pos);
@@ -216,26 +214,22 @@ public final class VisitBreaks {
         }
         // A rail's shape update says nothing of its support: it looks when its neighbour changes.
         if (state.getBlock() instanceof BaseRailBlock rail) {
-            RailShape shape = state.getValue(rail.getShapeProperty());
             if (!state.canSurvive(level, pos)) {
                 return true;
             }
-            if (!shape.isSlope()) {
-                return false;
-            }
             // A sloped rail also rests on the block it climbs to.
-            Direction up = Objects.requireNonNull(
-                    Direction.byName(shape.getSerializedName().substring("ascending_".length())),
-                    "a sloped rail's shape names its direction");
-            return !Block.canSupportRigidBlock(level, pos.relative(up));
+            return switch (state.getValue(rail.getShapeProperty())) {
+                case ASCENDING_EAST -> !Block.canSupportRigidBlock(level, pos.east());
+                case ASCENDING_WEST -> !Block.canSupportRigidBlock(level, pos.west());
+                case ASCENDING_NORTH -> !Block.canSupportRigidBlock(level, pos.north());
+                case ASCENDING_SOUTH -> !Block.canSupportRigidBlock(level, pos.south());
+                case NORTH_SOUTH, EAST_WEST, SOUTH_EAST, SOUTH_WEST, NORTH_WEST, NORTH_EAST -> false;
+            };
         }
         BlockState after = state.updateShape(
                 level, level, pos, toEmptied, emptied, level.getBlockState(emptied), level.getRandom());
-        if (after.isAir()) {
-            return true;
-        }
-
-        return level.getBlockTicks().hasScheduledTick(pos, state.getBlock()) && !after.canSurvive(level, pos);
+        return after.isAir()
+                || (level.getBlockTicks().hasScheduledTick(pos, state.getBlock()) && !after.canSurvive(level, pos));
     }
 
     /** Takes down, with no item, each painting that lost its wall with {@code cells}; left, it would drop itself. */

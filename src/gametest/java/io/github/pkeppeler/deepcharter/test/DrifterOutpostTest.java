@@ -667,19 +667,19 @@ public class DrifterOutpostTest {
     /** What a visit knows after it ate: a burst has no shell and counts nothing. */
     private record Eaten(OutpostShell.@Nullable Shell shell, Map<Identifier, Integer> lost) {}
 
-    private static Eaten eat(GameTestHelper helper, Room room, BlockPos plank, boolean visit) {
+    private static Eaten eat(GameTestHelper helper, Room room, BlockPos target, boolean visit) {
         ServerLevel level = room.level();
         if (!visit) {
-            List<BlockPos> burst = BurstBreaks.apply(level, Vec3.atCenterOf(plank.west()), RADIUS, 1);
-            expect(helper, burst.equals(List.of(plank)), "the burst takes the plank: %s", burst);
+            List<BlockPos> burst = BurstBreaks.apply(level, Vec3.atCenterOf(target.west()), RADIUS, 1);
+            expect(helper, burst.equals(List.of(target)), "the burst takes its target: %s", burst);
             return new Eaten(null, Map.of());
         }
         OutpostShell.Shell shell = OutpostSettling.shell(level, room.outpost(), room.zone());
         List<BlockPos> candidates = shell.candidates();
-        int pick = candidates.indexOf(plank);
-        expect(helper, pick >= 0, "a visit may take the plank: %s", candidates);
+        int pick = candidates.indexOf(target);
+        expect(helper, pick >= 0, "a visit may take %s: %s", target, candidates);
         VisitBreaks.Broken broken = VisitBreaks.apply(level, shell, 1, 1, picking(pick, candidates.size()));
-        expect(helper, level.getBlockState(plank).isAir(), "the visit takes the plank");
+        expect(helper, level.getBlockState(target).isAir(), "the visit takes %s", target);
         return new Eaten(shell, broken.lost());
     }
 
@@ -697,16 +697,12 @@ public class DrifterOutpostTest {
             for (BlockPos hit : List.of(foot, head)) {
                 level.setBlock(foot, bed, UNSHAPED);
                 level.setBlock(head, bed.setValue(BlockStateProperties.BED_PART, BedPart.HEAD), UNSHAPED);
-                OutpostShell.Shell shell = OutpostSettling.shell(level, room.outpost(), room.zone());
-                List<BlockPos> candidates = shell.candidates();
-                int pick = candidates.indexOf(hit);
-                expect(helper, pick >= 0, "a visit may take %s of the bed: %s", hit, candidates);
-                VisitBreaks.Broken broken = VisitBreaks.apply(level, shell, 1, 1, picking(pick, candidates.size()));
+                Eaten eaten = eat(helper, room, hit, true);
                 expect(
                         helper,
-                        names(broken.lost()).equals(Map.of("White Bed", 1)),
+                        names(eaten.lost()).equals(Map.of("White Bed", 1)),
                         "one bed is lost, not %s",
-                        broken.lost());
+                        eaten.lost());
                 expect(
                         helper,
                         level.getBlockState(foot).isAir()

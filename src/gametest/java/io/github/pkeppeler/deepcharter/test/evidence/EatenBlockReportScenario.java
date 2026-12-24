@@ -54,7 +54,7 @@ public class EatenBlockReportScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
-            Scene scene = singleplayer.getServer().computeOnServer(server -> OutpostScene.stage(server));
+            Scene scene = singleplayer.getServer().computeOnServer(OutpostScene::stage);
             // The painting goes in where the pilot now stands, so wait until they are there.
             ClientWait.arrived(context, singleplayer.getServer());
             Map<Identifier, Integer> lost = singleplayer.getServer().computeOnServer(server -> {
