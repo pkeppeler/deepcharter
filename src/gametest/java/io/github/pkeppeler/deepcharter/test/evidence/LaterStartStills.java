@@ -161,6 +161,7 @@ record LaterStartStills(EvidenceScenario scenario) {
         for (Entity entity : Objects.requireNonNull(client.level).entitiesForRendering()) {
             if (entity instanceof PodEntity
                     && client.levelRenderer.isSectionCompiledAndVisible(entity.blockPosition(), 1L)) {
+                // drawn-ok: the pod's own section is compiled and visible
                 return client.levelRenderer.hasRenderedAllSections();
             }
         }
@@ -195,7 +196,7 @@ record LaterStartStills(EvidenceScenario scenario) {
                 .getFirst()
                 .teleportTo(mouth.getX() + 2.5, mouth.getY() + 1, mouth.getZ() + 9.5));
         ClientWait.arrived(context, server);
-        drawn(context);
+        ClientWait.worldDrawn(context);
         context.getInput().lookAt(mouth);
         frames(context, 10);
         scenario.screenshot(context, "layer_4-mouth");
@@ -210,7 +211,7 @@ record LaterStartStills(EvidenceScenario scenario) {
         ClientWait.until(
                 context, "the player aboard", client -> client.player != null && client.player.getVehicle() != null);
         context.getInput().lookAt(mouth);
-        drawn(context);
+        ClientWait.worldDrawn(context);
         frames(context, 10);
         scenario.screenshot(context, "layer_4-mouth-seat");
         server.runOnServer(running -> best(running).setPos(mouth.getX() + 1, mouth.getY() + 1, mouth.getZ() + 1));
@@ -218,12 +219,6 @@ record LaterStartStills(EvidenceScenario scenario) {
         server.runOnServer(running -> {
             running.getPlayerList().getPlayers().getFirst().stopRiding();
         });
-    }
-
-    private static void drawn(ClientGameTestContext context) {
-        context.waitTicks(5);
-        ClientWait.until(
-                context, "every section in view drawn", client -> client.levelRenderer.hasRenderedAllSections());
     }
 
     private void frames(ClientGameTestContext context, int count) {
