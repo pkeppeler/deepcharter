@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
-import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -46,9 +45,6 @@ import org.jspecify.annotations.Nullable;
  * <p>Every callback is on a gameplay path, so none of them throws.
  */
 public final class PlayLog {
-    /** The version each line carries. */
-    public static final int LINE_VERSION = 1;
-
     static final String FILE_NAME = "deepcharter-playlog.jsonl";
 
     /** After every other end-of-tick listener, so that what one of them charges is written before anything else is. */
@@ -181,25 +177,9 @@ public final class PlayLog {
         return state.players.indexOf(player) + 1;
     }
 
-    /** The start of every line. */
-    static JsonObject line(String type) {
-        JsonObject line = new JsonObject();
-        line.addProperty("v", LINE_VERSION);
-        line.addProperty("type", type);
-        return line;
-    }
-
-    /** The start of a line about one player: {@code played} is their play time when what it tells of happened. */
-    static JsonObject line(String type, int player, long played) {
-        JsonObject line = line(type);
-        line.addProperty("player", player);
-        line.addProperty("minutes", minutesOf(played));
-        return line;
-    }
-
-    static void write(JsonObject line) {
+    static void write(Line line) {
         if (file != null) {
-            file.append(line.toString());
+            file.append(Line.write(line).toString());
         }
     }
 

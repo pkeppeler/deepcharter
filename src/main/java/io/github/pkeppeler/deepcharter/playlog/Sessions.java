@@ -1,7 +1,5 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
-import com.google.gson.JsonObject;
-import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -24,7 +22,8 @@ final class Sessions {
             PlayLog.number(server, state, id);
             PlayLogData.Person person = person(state, id);
             write(server, state, person);
-            keep(server, state, person.came(PlayLog.playTime(player), account(server, id)));
+            Money money = money(server, id);
+            keep(server, state, person.came(PlayLog.playTime(player), money.account(), money.debt()));
         });
     }
 
@@ -56,7 +55,8 @@ final class Sessions {
                 && !Wrecks.isWreck(ridden)) {
             pod = Optional.of(Dives.build(ridden));
         }
-        keep(server, state, person.looked(PlayLog.playTime(player), account(server, player.getUUID()), reach, pod));
+        Money money = money(server, player.getUUID());
+        keep(server, state, person.looked(PlayLog.playTime(player), money.account(), money.debt(), reach, pod));
     }
 
     /** The log has just written of {@code player}: {@code at} is their play time when it happened. */
@@ -73,8 +73,13 @@ final class Sessions {
         PlayLogData.get(server).changed();
     }
 
-    private static long account(MinecraftServer server, UUID player) {
-        return Charters.readableCharterOf(server, player).map(Charter::account).orElse(0L);
+    /** What the player's charter has and owes: nothing and nothing outside one. */
+    private record Money(long account, long debt) {}
+
+    private static Money money(MinecraftServer server, UUID player) {
+        return Charters.readableCharterOf(server, player)
+                .map(charter -> new Money(charter.account(), charter.debt()))
+                .orElse(new Money(0, 0));
     }
 
     /** Writes the line of the stay of {@code person}, when one is running. */
@@ -82,18 +87,19 @@ final class Sessions {
         if (person.since().isEmpty()) {
             return;
         }
-        JsonObject line = PlayLog.line("session", PlayLog.number(server, state, person.player()), person.seen());
-        line.addProperty("start_minutes", PlayLog.minutesOf(person.since().get()));
-        line.addProperty("layer", person.reach().layer());
-        line.addProperty("zone", person.reach().zone());
-        line.addProperty("account", person.account());
-        Dives.build(line, person.pod().orElse(new PlayLogData.Build("", Map.of())));
-        line.addProperty(
-                "last",
-                person.last().map(last -> PlayLogData.word(last.thing())).orElse("none"));
-        person.last()
-                .ifPresent(last ->
-                        line.addProperty("after_minutes", PlayLog.minutesOf(Math.max(0, person.seen() - last.at()))));
+        PlayLogData.Build pod = person.pod().orElse(new PlayLogData.Build("", Map.of()));
+        Line line = new Line.Session(
+                PlayLog.number(server, state, person.player()),
+                PlayLog.minutesOf(person.since().get()),
+                PlayLog.minutesOf(person.seen()),
+                person.reach().layer(),
+                person.reach().zone(),
+                person.account(),
+                person.debt(),
+                pod.chassis(),
+                pod.parts(),
+                person.last().map(last -> PlayLogData.word(last.thing())).orElse("none"),
+                person.last().map(last -> PlayLog.minutesOf(Math.max(0, person.seen() - last.at()))));
         PlayLog.write(line);
     }
 }

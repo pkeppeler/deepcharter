@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.playlog.Line;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogData;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogFile;
@@ -49,12 +50,19 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -742,6 +750,56 @@ public class PlayLogTest {
             throw failure(helper, "a version 1 record should be read and kept, wrote %s", again);
         }
         helper.succeed();
+    }
+
+    /** The writer gives each kind of line exactly the keys of its record, which is what the tool is held to. */
+    @GameTest
+    public void everyKindOfLineIsWrittenWithTheKeysOfItsRecord(GameTestHelper helper) {
+        for (Class<?> kind : Line.class.getPermittedSubclasses()) {
+            RecordComponent[] components = kind.getRecordComponents();
+            Set<String> expected = new TreeSet<>(Set.of("v", "type"));
+            Object[] values = new Object[components.length];
+            Class<?>[] types = new Class<?>[components.length];
+            for (int i = 0; i < components.length; i++) {
+                expected.add(components[i]
+                        .getName()
+                        .replaceAll("(?<!^)(?=[A-Z])", "_")
+                        .toLowerCase(Locale.ROOT));
+                types[i] = components[i].getType();
+                values[i] = sample(components[i].getGenericType());
+            }
+            Line line;
+            try {
+                line = (Line) kind.getDeclaredConstructor(types).newInstance(values);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("cannot make a sample " + kind.getSimpleName(), e);
+            }
+            Set<String> written = new TreeSet<>(Line.write(line).keySet());
+            if (!written.equals(expected)) {
+                throw failure(helper, "%s should write %s, writes %s", kind.getSimpleName(), expected, written);
+            }
+        }
+        helper.succeed();
+    }
+
+    private static Object sample(Type type) {
+        if (type instanceof ParameterizedType generic) {
+            Type raw = generic.getRawType();
+            if (raw == Optional.class) {
+                return Optional.of(sample(generic.getActualTypeArguments()[0]));
+            }
+            return raw == List.class ? List.of() : Map.of();
+        }
+        if (type == String.class) {
+            return "x";
+        }
+        if (type == boolean.class) {
+            return true;
+        }
+        if (type == double.class || type == Double.class) {
+            return 1.0;
+        }
+        return type == long.class ? (Object) 1L : (Object) 1;
     }
 
     /** A record from another version is left alone, and the server goes on. */

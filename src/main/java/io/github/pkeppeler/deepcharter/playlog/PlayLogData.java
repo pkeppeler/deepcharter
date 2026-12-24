@@ -369,6 +369,7 @@ public final class PlayLogData extends SavedData {
      * @param since   their play time when they came into the world; empty once that stay's line is written
      * @param seen    their play time at the last look
      * @param account their charter's account at the last look
+     * @param debt    what their charter owed then
      * @param reach   the deepest they have been
      * @param pod     the pod they last piloted, a tug aside
      * @param last    the last thing the log has of them
@@ -378,6 +379,7 @@ public final class PlayLogData extends SavedData {
             Optional<Long> since,
             long seen,
             long account,
+            long debt,
             Reach reach,
             Optional<Build> pod,
             Optional<Last> last) {
@@ -386,25 +388,27 @@ public final class PlayLogData extends SavedData {
                         Codec.LONG.optionalFieldOf("since").forGetter(Person::since),
                         Codec.LONG.fieldOf("seen").forGetter(Person::seen),
                         Codec.LONG.fieldOf("account").forGetter(Person::account),
+                        Codec.LONG.fieldOf("debt").forGetter(Person::debt),
                         Reach.CODEC.fieldOf("reach").forGetter(Person::reach),
                         Build.CODEC.optionalFieldOf("pod").forGetter(Person::pod),
                         Last.CODEC.optionalFieldOf("last").forGetter(Person::last))
                 .apply(instance, Person::new));
 
         static Person unknown(UUID player) {
-            return new Person(player, Optional.empty(), 0, 0, new Reach(0, "", 0), Optional.empty(), Optional.empty());
+            return new Person(
+                    player, Optional.empty(), 0, 0, 0, new Reach(0, "", 0), Optional.empty(), Optional.empty());
         }
 
-        Person came(long now, long money) {
-            return new Person(player, Optional.of(now), now, money, reach, pod, last);
+        Person came(long now, long money, long owed) {
+            return new Person(player, Optional.of(now), now, money, owed, reach, pod, last);
         }
 
-        Person looked(long now, long money, Reach deepest, Optional<Build> piloted) {
-            return new Person(player, since, now, money, deepest, piloted, last);
+        Person looked(long now, long money, long owed, Reach deepest, Optional<Build> piloted) {
+            return new Person(player, since, now, money, owed, deepest, piloted, last);
         }
 
         Person gone() {
-            return new Person(player, Optional.empty(), seen, account, reach, pod, last);
+            return new Person(player, Optional.empty(), seen, account, debt, reach, pod, last);
         }
 
         /** With {@code thing} as the last thing, unless a later one is there already. */
@@ -412,7 +416,7 @@ public final class PlayLogData extends SavedData {
             if (last.filter(found -> found.at() > at).isPresent()) {
                 return this;
             }
-            return new Person(player, since, seen, account, reach, pod, Optional.of(new Last(thing, at)));
+            return new Person(player, since, seen, account, debt, reach, pod, Optional.of(new Last(thing, at)));
         }
     }
 

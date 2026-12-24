@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
-import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -9,6 +8,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -72,9 +72,13 @@ final class Purchases {
             return;
         }
         PlayLog.state(server).ifPresent(state -> {
-            JsonObject line =
-                    PlayLog.line("purchase", PlayLog.number(server, state, player.getUUID()), PlayLog.playTime(player));
-            write(line, spend.part(), type.id().getPath() + "/" + action.getPath(), price, spend.account());
+            write(
+                    Optional.of(PlayLog.number(server, state, player.getUUID())),
+                    Optional.of(PlayLog.minutesOf(PlayLog.playTime(player))),
+                    spend.part(),
+                    type.id().getPath() + "/" + action.getPath(),
+                    price,
+                    spend.account());
             Sessions.did(server, state, player.getUUID(), PlayLogData.Thing.PURCHASE, PlayLog.playTime(player));
         });
     }
@@ -102,9 +106,13 @@ final class Purchases {
         long account =
                 Charters.readableFind(server, charter).map(Charter::account).orElse(0L);
         PlayLog.state(server).ifPresent(state -> {
-            JsonObject line = PlayLog.line(
-                    "purchase", PlayLog.number(server, state, presser.getUUID()), PlayLog.playTime(presser));
-            write(line, null, "pad_fare", fare, account);
+            write(
+                    Optional.of(PlayLog.number(server, state, presser.getUUID())),
+                    Optional.of(PlayLog.minutesOf(PlayLog.playTime(presser))),
+                    null,
+                    "pad_fare",
+                    fare,
+                    account);
             Sessions.did(server, state, presser.getUUID(), PlayLogData.Thing.PURCHASE, PlayLog.playTime(presser));
         });
     }
@@ -114,15 +122,18 @@ final class Purchases {
         Spend spend = pending;
         pending = null;
         if (spend != null && spend.price() > 0) {
-            write(PlayLog.line("purchase"), null, "other", spend.price(), spend.account());
+            write(Optional.empty(), Optional.empty(), null, "other", spend.price(), spend.account());
         }
     }
 
-    private static void write(JsonObject line, @Nullable String part, String action, long price, long account) {
-        line.addProperty("kind", part == null ? "other" : "part");
-        line.addProperty("what", part == null ? action : part);
-        line.addProperty("price", price);
-        line.addProperty("account", account);
-        PlayLog.write(line);
+    private static void write(
+            Optional<Integer> player,
+            Optional<Double> minutes,
+            @Nullable String part,
+            String action,
+            long price,
+            long account) {
+        PlayLog.write(new Line.Purchase(
+                player, minutes, part == null ? "other" : "part", part == null ? action : part, price, account));
     }
 }

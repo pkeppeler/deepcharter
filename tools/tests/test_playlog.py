@@ -50,22 +50,18 @@ SAMPLE = [
     purchase(1, 9.5, "fuel_pump/fill_fuel", 27, kind="other"),
     dive(1, 14.0, 240, hull={"lava": 5.0, "gas_blast": 40.0}, dollars=0, ended="wreck", result="wreck"),
     {"v": 1, "type": "loss", "player": 1, "minutes": 14.0, "chassis": "mole", "parts": {}, "layer": 1,
-     "zone": "stone_benches", "depth": 90, "dollars_lost": 60},
+     "zone": "stone_benches", "depth": 90, "at_home": False, "dollars_lost": 60},
     {"v": 1, "type": "back", "player": 1, "minutes": 20.0, "chassis": "mole", "layer": 1, "zone": "stone_benches",
-     "outcome": "restored", "dollars": 100, "after_minutes": 6.0},
+     "at_home": False, "outcome": "restored", "dollars": 100, "after_minutes": 6.0},
     dive(1, 25.0, 300),
     purchase(2, 30.0, "drill_1", 200),
     purchase(1, 40.0, "cargo_bay_1", 200),
     {"v": 1, "type": "purchase", "kind": "other", "what": "other", "price": 8, "account": 1},
 ]
 
-def income(what: str, dollars: int) -> dict:
-    return {"v": 1, "type": "income", "what": what, "dollars": dollars, "account": 900}
-
-
 def session(player: int, start: float, end: float, last: str, account: int = 900, **more: object) -> dict:
     line = {"v": 1, "type": "session", "player": player, "start_minutes": start, "minutes": end, "layer": 1,
-            "zone": "stone_benches", "account": account, "chassis": "mole", "parts": {}, "last": last}
+            "zone": "stone_benches", "account": account, "debt": 0, "chassis": "mole", "parts": {}, "last": last}
     if last != "none":
         line["after_minutes"] = 2.0
     line.update(more)
@@ -74,10 +70,6 @@ def session(player: int, start: float, end: float, last: str, account: int = 900
 
 SNAPSHOT = """\
 # a comment
-income message t07: $100 once
-income order morale_initiative: $1,250 for 10 silverium, again and again
-income tow job: $250 once
-income vault payroll: $2,250 once
 upgrade drill 2: $900, solo 9 min
 upgrade drill 1: $200, solo 6 min (5 to 7), straight down 3, crew of 4 first 6, all 6, straight down 3
 upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 6, straight down 3
@@ -162,23 +154,6 @@ class PlayLog(unittest.TestCase):
         self.assertIn("player 1: 2 dives;", text)
         self.assertIn("drill_1: player 1 at 4.0 min", text)
 
-    def test_money_in_is_given_by_source_beside_the_models(self) -> None:
-        self.write([*SAMPLE, income("t07", 100), income("t07", 100), income("tow_job", 250), income("relic_set", 2250),
-                    income("morale_initiative", 1250), income("sale", 60), income("operator", 500),
-                    dive(2, 50.0, 60, dollars=900, result="order")])
-        text = self.report()
-        # Three dives sold $300, $100 and $300 (the wreck gave none); the model says $660 a sale in that zone.
-        self.assertIn("## Money in, by source\n", text)
-        self.assertIn("sales from dives: $700 from 3 | model: $1,980\n", text)
-        self.assertIn("sales not from a dive: $60 from 1\n", text)
-        self.assertIn("work orders from dives: $900 from 1\n", text)
-        self.assertIn("morale_initiative: $1,250 from 1 | model: $1,250\n", text)
-        self.assertIn("t07: $200 from 2 | model: $200\n", text)
-        self.assertIn("tow_job: $250 from 1 | model: $250\n", text)
-        self.assertIn("relic_set: $2,250 from 1 | model: $2,250\n", text)
-        self.assertIn("operator: $500 from 1, put in by hand\n", text)
-        self.assertIn("all: $6,110 | spent: $635\n", text)
-
     def test_each_player_has_their_sessions_and_what_came_before_each_leave(self) -> None:
         self.write([session(1, 0.0, 30.0, "dive"), session(1, 30.0, 45.0, "loss", account=50),
                     session(2, 0.0, 12.0, "none", account=10), session(2, 12.0, 20.0, "purchase")])
@@ -206,11 +181,11 @@ class PlayLog(unittest.TestCase):
         self.assertNotIn("could buy", text)
         self.assertIn("1 player: a hint, not proof", text)
 
-    def test_a_log_with_no_income_or_session_lines_still_reads(self) -> None:
+    def test_a_log_from_before_session_lines_still_reads(self) -> None:
         self.write(SAMPLE)
         text = self.report()
+        self.assertIn("skipped 0 lines", text)
         self.assertIn("no session line", text)
-        self.assertIn("sales from dives: $700 from 3", text)
 
     def test_a_kind_of_line_it_does_not_know_is_counted_apart_from_a_broken_one(self) -> None:
         self.write([dive(1, 8.0, 180), {"v": 1, "type": "weather"}, "{"])

@@ -1,7 +1,5 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -269,33 +267,36 @@ final class Dives {
         if (dive.reach().layer() == 0) {
             return;
         }
-        JsonObject line = PlayLog.line("dive", PlayLog.number(server, state, dive.pilot()), dive.seen());
-        JsonArray crew = new JsonArray();
-        dive.crew().forEach(member -> crew.add(PlayLog.number(server, state, member)));
-        line.add("crew", crew);
-        line.addProperty("start_minutes", PlayLog.minutesOf(dive.start()));
-        line.addProperty("seconds", dive.aboard() / 20);
-        build(line, dive.build());
-        line.addProperty("layer", dive.reach().layer());
-        line.addProperty("zone", dive.reach().zone());
-        line.addProperty("depth", dive.reach().depth());
-        line.addProperty("litres", PlayLog.tenths(dive.burn().litres()));
-        JsonObject hull = new JsonObject();
-        new TreeMap<>(dive.hull())
-                .forEach((cause, amount) -> hull.addProperty(PlayLogData.word(cause), PlayLog.tenths(amount)));
-        line.add("hull", hull);
-        JsonObject ores = new JsonObject();
-        new TreeMap<>(dive.hold().ores()).forEach((ore, held) -> {
+        Map<String, Double> hull = new TreeMap<>();
+        dive.hull().forEach((cause, amount) -> hull.put(PlayLogData.word(cause), PlayLog.tenths(amount)));
+        Map<String, Integer> ores = new TreeMap<>();
+        dive.hold().ores().forEach((ore, held) -> {
             int gained = held - dive.before().ores().getOrDefault(ore, 0);
             if (gained > 0) {
-                ores.addProperty(ore, gained);
+                ores.put(ore, gained);
             }
         });
-        line.add("ores", ores);
-        line.addProperty("dollars", dollars);
-        line.addProperty("carried", carried);
-        dive.ended().ifPresent(why -> line.addProperty("ended", PlayLogData.word(why)));
-        line.addProperty("result", PlayLogData.word(result));
+        List<Integer> crew = dive.crew().stream()
+                .map(member -> PlayLog.number(server, state, member))
+                .toList();
+        Line line = new Line.Dive(
+                PlayLog.number(server, state, dive.pilot()),
+                crew,
+                PlayLog.minutesOf(dive.seen()),
+                PlayLog.minutesOf(dive.start()),
+                dive.aboard() / 20,
+                dive.build().chassis(),
+                dive.build().parts(),
+                dive.reach().layer(),
+                dive.reach().zone(),
+                dive.reach().depth(),
+                PlayLog.tenths(dive.burn().litres()),
+                hull,
+                ores,
+                dollars,
+                carried,
+                dive.ended().map(PlayLogData::word),
+                PlayLogData.word(result));
         PlayLog.write(line);
         if (result != PlayLogData.Result.WRECK && result != PlayLogData.Result.LEFT_POD) {
             cameHomeToAll(server, state, dive);
@@ -322,13 +323,6 @@ final class Dives {
             }
         }
         return new PlayLogData.Build(pod.chassis().id(), parts);
-    }
-
-    static void build(JsonObject line, PlayLogData.Build build) {
-        line.addProperty("chassis", build.chassis());
-        JsonObject parts = new JsonObject();
-        new TreeMap<>(build.parts()).forEach(parts::addProperty);
-        line.add("parts", parts);
     }
 
     /** {@code reach}, or where {@code entity} is when that is deeper. */
