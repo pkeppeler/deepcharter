@@ -75,6 +75,7 @@ final class Purchases {
             JsonObject line =
                     PlayLog.line("purchase", PlayLog.number(server, state, player.getUUID()), PlayLog.playTime(player));
             write(line, spend.part(), type.id().getPath() + "/" + action.getPath(), price, spend.account());
+            Sessions.did(server, state, player.getUUID(), PlayLogData.Thing.PURCHASE, PlayLog.playTime(player));
         });
     }
 
@@ -104,6 +105,7 @@ final class Purchases {
             JsonObject line = PlayLog.line(
                     "purchase", PlayLog.number(server, state, presser.getUUID()), PlayLog.playTime(presser));
             write(line, null, "pad_fare", fare, account);
+            Sessions.did(server, state, presser.getUUID(), PlayLogData.Thing.PURCHASE, PlayLog.playTime(presser));
         });
     }
 

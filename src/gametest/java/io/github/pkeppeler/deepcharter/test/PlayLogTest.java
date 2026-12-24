@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.PlayLogLines;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
@@ -54,6 +55,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -101,27 +103,11 @@ public class PlayLogTest {
     }
 
     private static List<JsonObject> linesAfter(Stage stage, long from) {
-        if (size(stage) == from) {
-            return List.of();
-        }
-        try {
-            byte[] all = Files.readAllBytes(PlayLog.path(stage.server()));
-            String added = new String(all, (int) from, (int) (all.length - from), StandardCharsets.UTF_8);
-            return added.lines()
-                    .map(text -> JsonParser.parseString(text).getAsJsonObject())
-                    .toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return PlayLogLines.after(stage.server(), from);
     }
 
     private static long size(Stage stage) {
-        Path path = PlayLog.path(stage.server());
-        try {
-            return Files.exists(path) ? Files.size(path) : 0;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return PlayLogLines.end(stage.server());
     }
 
     /** The one line of {@code type} added since {@code from}. */
@@ -153,7 +139,16 @@ public class PlayLogTest {
     }
 
     private static MockPlayer pilot(Stage stage, String name) {
-        MockPlayer mock = MockPlayers.join(stage.helper(), name);
+        return placed(stage, MockPlayers.join(stage.helper(), name));
+    }
+
+    /** As {@link #pilot}, for a player who comes back: the same id each time. */
+    private static MockPlayer returning(Stage stage, String name) {
+        UUID id = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
+        return placed(stage, MockPlayers.join(stage.helper(), name, id));
+    }
+
+    private static MockPlayer placed(Stage stage, MockPlayer mock) {
         mock.player().setGameMode(GameType.SURVIVAL);
         mock.teleportTo(stage.level(), stage.home(), 0f, 0f);
         playedFor(mock.player(), START);
@@ -613,6 +608,140 @@ public class PlayLogTest {
             pod.discard();
             miner.leave();
         });
+    }
+
+    /** One session line for a stay, with what the player had and what came before they left. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void leavingWritesOneSessionLine(GameTestHelper helper) {
+        staged(helper, X + 384, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            long from = size(stage);
+            MockPlayer miner = pilot(stage, "LogSitter");
+            TestCharters.join(helper, server, charter, founder, miner.player());
+            if (Charters.deposit(server, charter, 500).isPresent()) {
+                throw failure(helper, "funding the account should succeed");
+            }
+            miner.teleportTo(stage.level(), stage.away(), 0f, 0f);
+            PlayLog.poll(server);
+            playedFor(miner.player(), START + 120 * SECOND);
+            long before = size(stage);
+            miner.leave();
+            JsonObject line = one(stage, before, "session");
+            has(
+                    stage,
+                    line,
+                    "{\"v\":1,\"player\":1,\"start_minutes\":0.0,\"minutes\":7.0,\"account\":500,"
+                            + "\"layer\":1,\"chassis\":\"\",\"parts\":{},\"last\":\"none\"}");
+            if (line.has("after_minutes") || line.get("zone").getAsString().isEmpty()) {
+                throw failure(helper, "nothing came before, in a zone of layer 1: %s", line);
+            }
+            if (PlayLogLines.after(server, from, "session").size() != 1) {
+                throw failure(helper, "one stay is one line: %s", linesAfter(stage, from));
+            }
+        });
+    }
+
+    /** What the log has last of a player: a dive home, then a purchase, then a loss. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aSessionSaysWhatCameBeforeItEnded(GameTestHelper helper) {
+        staged(helper, X + 448, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            MockPlayer miner = returning(stage, "LogQuitter");
+            TestCharters.join(helper, server, charter, founder, miner.player());
+            PodEntity pod = boarded(stage, miner);
+            out(stage, pod);
+            back(stage, pod);
+            playedFor(miner.player(), START + 60 * SECOND);
+            long before = size(stage);
+            PlayLog.stopping(server);
+            has(stage, one(stage, before, "session"), "{\"last\":\"dive\",\"after_minutes\":1.0,\"chassis\":\"mole\"}");
+            before = size(stage);
+            miner.leave();
+            if (!PlayLogLines.after(server, before, "session").isEmpty()) {
+                throw failure(helper, "a stop has written the line already: %s", linesAfter(stage, before));
+            }
+            pod.discard();
+
+            miner = returning(stage, "LogQuitter");
+            pod = boarded(stage, miner);
+            out(stage, pod);
+            playedFor(miner.player(), START + 180 * SECOND);
+            if (Charters.deposit(server, charter, 10_000).isPresent()) {
+                throw failure(helper, "funding the account should succeed");
+            }
+            BlockPos pump = terminal(stage, -3, TerminalTypes.FUEL_PUMP);
+            pod.setPos(stage.home());
+            pod.setFuel(1f);
+            expectDone(stage, miner, Terminals.act(miner.player(), pump, FuelPump.FILL, new CompoundTag()));
+            playedFor(miner.player(), START + 300 * SECOND);
+            before = size(stage);
+            miner.leave();
+            has(stage, one(stage, before, "session"), "{\"last\":\"purchase\",\"after_minutes\":2.0}");
+            pod.discard();
+
+            miner = returning(stage, "LogQuitter");
+            pod = boarded(stage, miner);
+            out(stage, pod);
+            miner.player().stopRiding();
+            playedFor(miner.player(), START + 360 * SECOND);
+            HullLosses.take(pod, HullCause.LAVA, 10_000f);
+            playedFor(miner.player(), START + 420 * SECOND);
+            before = size(stage);
+            miner.leave();
+            has(stage, one(stage, before, "session"), "{\"last\":\"loss\",\"after_minutes\":1.0}");
+            pod.discard();
+        });
+    }
+
+    /** After a crash the world holds a stay nobody closed: the next join writes it, once. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aStayCutShortIsWrittenWhenThePlayerNextJoins(GameTestHelper helper) {
+        staged(helper, X + 512, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            MockPlayer miner = returning(stage, "LogCrasher");
+            playedFor(miner.player(), START + 120 * SECOND);
+            PlayLog.poll(server);
+            Tag saved = PlayLogData.CODEC
+                    .encodeStart(NbtOps.INSTANCE, PlayLogData.get(server))
+                    .getOrThrow();
+            miner.leave();
+            // The server comes back with what was last saved, which has the stay still open.
+            WorldData.replace(
+                    server,
+                    PlayLogData.TYPE,
+                    PlayLogData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow());
+            long before = size(stage);
+            miner = returning(stage, "LogCrasher");
+            has(stage, one(stage, before, "session"), "{\"minutes\":7.0,\"last\":\"none\"}");
+            before = size(stage);
+            miner.leave();
+            one(stage, before, "session");
+        });
+    }
+
+    /** A record of the version before this one keeps its players and is written back as this one. */
+    @GameTest
+    public void aRecordFromTheVersionBeforeStillLoads(GameTestHelper helper) {
+        CompoundTag body = new CompoundTag();
+        net.minecraft.nbt.ListTag players = new net.minecraft.nbt.ListTag();
+        players.add(net.minecraft.nbt.StringTag.valueOf("00000000-0000-0000-0000-000000000007"));
+        body.put("players", players);
+        body.put("dives", new net.minecraft.nbt.ListTag());
+        body.put("losses", new net.minecraft.nbt.ListTag());
+        CompoundTag saved = new CompoundTag();
+        saved.putInt("version", 1);
+        saved.put("log", body);
+        CompoundTag again = (CompoundTag) PlayLogData.CODEC
+                .encodeStart(
+                        NbtOps.INSTANCE,
+                        PlayLogData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
+                .getOrThrow();
+        if (again.getIntOr("version", 0) != PlayLogData.VERSION
+                || PlayLogData.VERSION == 1
+                || again.getCompoundOrEmpty("log").getListOrEmpty("players").size() != 1) {
+            throw failure(helper, "a version 1 record should be read and kept, wrote %s", again);
+        }
+        helper.succeed();
     }
 
     /** A record from another version is left alone, and the server goes on. */

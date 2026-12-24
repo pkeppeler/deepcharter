@@ -71,6 +71,7 @@ final class Losses {
             line.addProperty("at_home", atHome);
             line.addProperty("dollars_lost", hold.colonyDollars());
             PlayLog.write(line);
+            Sessions.did(server, state, pilot, PlayLogData.Thing.LOSS, now);
             keep(
                     server,
                     state,

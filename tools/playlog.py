@@ -6,7 +6,8 @@ Usage:
 
 The older file beside it (`.1`) is read first. Every minute in the report is a player's own play time: "at N min" is
 counted from the start of their first dive, which is where the model's clock starts. The model's figures come from
-`balance/snapshot.txt` and are left out when it is not there. The line format is ADR 0231.
+`balance/snapshot.txt` and are left out when it is not there. The line format is ADR 0231. "Nothing they could buy"
+means the account is under the price of the next tier of every part, as the model prices them.
 """
 import argparse
 import json
@@ -26,38 +27,54 @@ FIELDS = {
     "purchase": {"kind": str, "what": str},
     "loss": {"player": int},
     "back": {"player": int, "chassis": str, "zone": str, "outcome": str, "dollars": int, "after_minutes": NUMBER},
+    "income": {"what": str, "dollars": int, "account": int},
+    "session": {"player": int, "start_minutes": NUMBER, "minutes": NUMBER, "account": int, "parts": dict, "last": str},
 }
 UPGRADE = re.compile(r"^upgrade (\S+) (\d+): \$[\d,]+, (.*)$")
 DIVE = re.compile(r"^dive (\S+): ([\d.]+) minutes, \d+ ores for (\$[\d,]*\d)")
+PRICE = re.compile(r"^upgrade (\S+) (\d+): \$([\d,]+),")
+INCOME = re.compile(r"^income (?:message (\S+)|order (\S+)|(tow job)|(vault payroll)): \$([\d,]+)")
 
 
-def read(log: Path) -> tuple[list[dict], int]:
-    """The lines of the log, oldest first, and how many could not be used."""
+def read(log: Path) -> tuple[list[dict], int, int]:
+    """The lines of the log, oldest first, how many are broken and how many are of a kind this tool does not know."""
     lines: list[dict] = []
-    skipped = 0
+    skipped = unknown = 0
     for path in (Path(f"{log}.1"), log):
         if not path.is_file():
             continue
         for text in path.read_text(encoding="utf-8", errors="replace").splitlines():
             line = parse(text)
-            if line is None:
-                skipped += 1
-            else:
+            if line is not None:
                 lines.append(line)
-    return lines, skipped
+            elif of_a_newer_kind(text):
+                unknown += 1
+            else:
+                skipped += 1
+    return lines, skipped, unknown
 
 
-def parse(text: str) -> dict | None:
+def decode(text: str) -> dict | None:
     try:
         line = json.loads(text)
     except ValueError:
         return None
-    if not isinstance(line, dict) or line.get("v") != VERSION:
+    return line if isinstance(line, dict) and line.get("v") == VERSION else None
+
+
+def parse(text: str) -> dict | None:
+    line = decode(text)
+    if line is None:
         return None
     fields = FIELDS.get(str(line.get("type")))
     if fields is None or any(not isinstance(line.get(name), kind) for name, kind in fields.items()):
         return None
     return line
+
+
+def of_a_newer_kind(text: str) -> bool:
+    line = decode(text)
+    return line is not None and isinstance(line.get("type"), str) and line["type"] not in FIELDS
 
 
 def model(snapshot: Path) -> tuple[dict[str, str], dict[str, str]]:
@@ -188,13 +205,108 @@ def loss_lines(lines: list[dict], dives: list[dict]) -> list[str]:
     return out
 
 
+def model_incomes(snapshot: Path) -> dict[str, int]:
+    """What the model says each source of income pays, by the name an `income` line gives it."""
+    found: dict[str, int] = {}
+    if snapshot.is_file():
+        for text in snapshot.read_text(encoding="utf-8").splitlines():
+            if match := INCOME.match(text):
+                what = match[1] or match[2] or ("tow_job" if match[3] else "relic_set")
+                found[what] = dollars(match[5])
+    return found
+
+
+def model_sales(figures: dict[str, str]) -> dict[str, int]:
+    """What the model says one sale after a dive in each zone brings."""
+    return {zone: dollars(figure.rsplit("$", 1)[1]) for zone, figure in figures.items()}
+
+
+def part_prices(snapshot: Path) -> dict[tuple[str, int], int]:
+    """The price of each tier of each part, empty when there is no snapshot."""
+    found: dict[tuple[str, int], int] = {}
+    if snapshot.is_file():
+        for text in snapshot.read_text(encoding="utf-8").splitlines():
+            if match := PRICE.match(text):
+                found[(match[1], int(match[2]))] = dollars(match[3])
+    return found
+
+
+def dollars(text: str) -> int:
+    return int(text.replace(",", ""))
+
+
+def money_lines(lines: list[dict], sales: dict[str, int], figures: dict[str, int]) -> list[str]:
+    """Money in by source: a `dive` line gives what its sale or work order paid, an `income` line all the rest."""
+    out = ["## Money in, by source"]
+    total = 0
+    for name, result in (("sales from dives", "sale"), ("work orders from dives", "order")):
+        paid = [d for d in lines if d["type"] == "dive" and d["result"] == result and d["dollars"] > 0]
+        if paid:
+            earned = sum(d["dollars"] for d in paid)
+            total += earned
+            modelled = sum(sales[d["zone"]] for d in paid) if result == "sale" and all(
+                d["zone"] in sales for d in paid) else None
+            out.append(f"{name}: ${earned:,} from {len(paid)}" + beside(f"${modelled:,}" if modelled else None))
+    income: dict[str, list[int]] = defaultdict(list)
+    for line in lines:
+        if line["type"] == "income":
+            income[line["what"]].append(line["dollars"])
+    for what, paid in sorted(income.items(), key=lambda item: (item[0] == "operator", item[0])):
+        total += sum(paid)
+        name = "sales not from a dive" if what == "sale" else what
+        note = ", put in by hand" if what == "operator" else ""
+        modelled = beside(f"${figures[what] * len(paid):,}" if what in figures else None)
+        out.append(f"{name}: ${sum(paid):,} from {len(paid)}{note}{modelled}")
+    spent = sum(line.get("price", 0) for line in lines if line["type"] == "purchase")
+    out.append(f"all: ${total:,} | spent: ${spent:,}")
+    return out
+
+
+def cannot_buy(session: dict, prices: dict[tuple[str, int], int]) -> bool:
+    fitted = session["parts"]
+    tracks = {track for track, _ in prices}
+    next_tiers = [prices[key] for track in tracks if (key := (track, fitted.get(track, 0) + 1)) in prices]
+    return not next_tiers or session["account"] < min(next_tiers)
+
+
+def came_before(session: dict) -> str:
+    if session["last"] == "none":
+        return "left with nothing before"
+    return f"left {session.get('after_minutes', 0):.1f} min after a {session['last']}"
+
+
+def session_lines(lines: list[dict], prices: dict[tuple[str, int], int]) -> list[str]:
+    out = ["## Sessions, and what came before each player left"]
+    sessions = [line for line in lines if line["type"] == "session"]
+    players = {line["player"] for line in lines if "player" in line}
+    out.append(f"{count(len(players), 'player')}: a hint, not proof")
+    if not sessions:
+        return [*out, "no session line"]
+    for found in sessions:
+        broke = "; nothing they could buy" if prices and cannot_buy(found, prices) else ""
+        out.append(f"player {found['player']}: session of {found['minutes'] - found['start_minutes']:.1f} min, "
+                   f"{came_before(found)}{broke}")
+    for player in sorted({s["player"] for s in sessions}):
+        own = [s for s in sessions if s["player"] == player]
+        minutes = sum(s["minutes"] - s["start_minutes"] for s in own)
+        out.append(f"player {player}: {count(len(own), 'session')}, {minutes:.1f} min")
+    out.append(f"last before leaving: {tally(Counter(s['last'] for s in sessions))}")
+    total = count(len(sessions), "session")
+    out.append(f"left after a loss: {sum(s['last'] == 'loss' for s in sessions)} of {total}")
+    if prices:
+        out.append(f"left with nothing they could buy: {sum(cannot_buy(s, prices) for s in sessions)} of {total}")
+    return out
+
+
 def report(log: Path, snapshot: Path) -> str:
-    lines, skipped = read(log)
+    lines, skipped, unknown = read(log)
     upgrades, zones = model(snapshot)
     dives = [line for line in lines if line["type"] == "dive"]
-    out = [f"{count(len(lines), 'line')} read, skipped {count(skipped, 'line')}"]
+    newer = f", and {unknown} of a kind it does not know" if unknown else ""
+    out = [f"{count(len(lines), 'line')} read, skipped {count(skipped, 'line')}{newer}"]
     for part in (upgrade_lines(lines, upgrades), between_lines(lines), dive_lines(dives, zones), hull_lines(dives),
-                 loss_lines(lines, dives)):
+                 loss_lines(lines, dives), money_lines(lines, model_sales(zones), model_incomes(snapshot)),
+                 session_lines(lines, part_prices(snapshot))):
         out += ["", *part]
     return "\n".join(out)
 

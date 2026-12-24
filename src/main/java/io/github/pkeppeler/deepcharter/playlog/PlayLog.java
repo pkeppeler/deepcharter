@@ -39,8 +39,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Writes the play log (#2317, ADR 0231). This class hears the events of the features that own each deed and hands each
- * to {@link Dives}, {@link Losses} or {@link Purchases}, and once each {@link PlayLogTuning#pollTicks} it has the
- * first two look again. Nothing runs for a block or for an entity on a tick.
+ * to {@link Dives}, {@link Losses}, {@link Purchases} or {@link Sessions}, and once each {@link
+ * PlayLogTuning#pollTicks} it has the dives, the losses and the sessions looked at again. Nothing runs for a block or for an entity on a tick.
  *
  * <p>Every callback is on a gameplay path, so none of them throws.
  */
@@ -65,15 +65,16 @@ public final class PlayLog {
             FAILED.clear();
             file = new PlayLogFile(path(server), PlayLogTuning.DEFAULT.maxBytes());
         });
+        ServerLifecycleEvents.SERVER_STOPPING.register(PlayLog::stopping);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             Purchases.forget();
             file = null;
         });
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> guard(
-                "join",
-                () -> state(server)
-                        .ifPresent(state ->
-                                number(server, state, handler.getPlayer().getUUID()))));
+        ServerPlayConnectionEvents.JOIN.register(
+                (handler, sender, server) -> guard("join", () -> Sessions.join(server, handler.getPlayer())));
+        // Fabric does not promise the server thread here.
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                server.execute(() -> guard("leave", () -> Sessions.leave(server, handler.getPlayer()))));
         ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, LAST);
         ServerTickEvents.END_SERVER_TICK.register(
                 LAST,
@@ -86,6 +87,16 @@ public final class PlayLog {
         dives();
         losses();
         purchases();
+    }
+
+    /** The server is stopping: writes the line of each session still running. The server does this itself. */
+    // test-seam: a test cannot stop the server it runs on
+    public static void stopping(MinecraftServer server) {
+        guard("stop", () -> {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                Sessions.leave(server, player);
+            }
+        });
     }
 
     private static void dives() {
@@ -125,8 +136,9 @@ public final class PlayLog {
                 (server, player, pod, track, tier) -> guard("part", () -> Purchases.part(track, tier)));
         PadEvents.BILLED.register((server, presser, charter, fare) ->
                 guard("fare", () -> Purchases.padFare(server, presser, charter, fare)));
-        TerminalEvents.ACTED.register(
-                (server, type, player, action) -> guard("action", () -> Purchases.acted(server, type, player, action)));
+        TerminalEvents.ACTED.register((server, type, player, action) -> {
+            guard("action", () -> Purchases.acted(server, type, player, action));
+        });
     }
 
     /** The log of the running world. */
@@ -151,6 +163,7 @@ public final class PlayLog {
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             guard("start", () -> Dives.start(server, state, player));
+            guard("session", () -> Sessions.look(server, state, player));
         }
     }
 
@@ -214,9 +227,9 @@ public final class PlayLog {
                                 && outpost.contains(pod.blockPosition()));
     }
 
-    /** The zone the pod is in, empty outside every zone. */
-    static String zone(PodEntity pod) {
-        return Zones.of(pod.level(), pod.getBlockY())
+    /** The zone {@code entity} is in, empty outside every zone. */
+    static String zone(Entity entity) {
+        return Zones.of(entity.level(), entity.getBlockY())
                 .map(found -> found.id().getPath())
                 .orElse("");
     }

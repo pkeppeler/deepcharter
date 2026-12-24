@@ -28,11 +28,11 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * the players in the order they joined, which gives each their number, the dives still out and the losses whose pilot
  * has not dived since. The UUIDs stay here; none is written to the log.
  *
- * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable and is written back
- * unchanged (ADR 0007).
+ * <p>The saved form has a {@link #VERSION}. Version 1 had no {@code people} and is still read. Data of another
+ * version loads as unreadable and is written back unchanged (ADR 0007).
  */
 public final class PlayLogData extends SavedData {
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "play_log");
 
     private static final Codec<HullCause> HULL_CAUSE = Codec.STRING.comapFlatMap(
@@ -341,18 +341,98 @@ public final class PlayLogData extends SavedData {
         }
     }
 
+    /** The last thing the log has of a player, and their play time then. */
+    record Last(Thing thing, long at) {
+        static final Codec<Last> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        Thing.CODEC.fieldOf("thing").forGetter(Last::thing),
+                        Codec.LONG.fieldOf("at").forGetter(Last::at))
+                .apply(instance, Last::new));
+    }
+
+    /** What a session line says came before it. */
+    enum Thing implements StringRepresentable {
+        DIVE,
+        LOSS,
+        PURCHASE;
+
+        static final Codec<Thing> CODEC = StringRepresentable.fromEnum(Thing::values);
+
+        @Override
+        public String getSerializedName() {
+            return word(this);
+        }
+    }
+
+    /**
+     * What a session line needs about one player.
+     *
+     * @param since   their play time when they came into the world; empty once that stay's line is written
+     * @param seen    their play time at the last look
+     * @param account their charter's account at the last look
+     * @param reach   the deepest they have been
+     * @param pod     the pod they last piloted, a tug aside
+     * @param last    the last thing the log has of them
+     */
+    record Person(
+            UUID player,
+            Optional<Long> since,
+            long seen,
+            long account,
+            Reach reach,
+            Optional<Build> pod,
+            Optional<Last> last) {
+        static final Codec<Person> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.STRING_CODEC.fieldOf("player").forGetter(Person::player),
+                        Codec.LONG.optionalFieldOf("since").forGetter(Person::since),
+                        Codec.LONG.fieldOf("seen").forGetter(Person::seen),
+                        Codec.LONG.fieldOf("account").forGetter(Person::account),
+                        Reach.CODEC.fieldOf("reach").forGetter(Person::reach),
+                        Build.CODEC.optionalFieldOf("pod").forGetter(Person::pod),
+                        Last.CODEC.optionalFieldOf("last").forGetter(Person::last))
+                .apply(instance, Person::new));
+
+        static Person unknown(UUID player) {
+            return new Person(player, Optional.empty(), 0, 0, new Reach(0, "", 0), Optional.empty(), Optional.empty());
+        }
+
+        Person came(long now, long money) {
+            return new Person(player, Optional.of(now), now, money, reach, pod, last);
+        }
+
+        Person looked(long now, long money, Reach deepest, Optional<Build> piloted) {
+            return new Person(player, since, now, money, deepest, piloted, last);
+        }
+
+        Person gone() {
+            return new Person(player, Optional.empty(), seen, account, reach, pod, last);
+        }
+
+        /** With {@code thing} as the last thing, unless a later one is there already. */
+        Person did(Thing thing, long at) {
+            if (last.filter(found -> found.at() > at).isPresent()) {
+                return this;
+            }
+            return new Person(player, since, seen, account, reach, pod, Optional.of(new Last(thing, at)));
+        }
+    }
+
     /** The live state: changed in place, with {@link #changed} after. */
     static final class State {
         final List<UUID> players = new ArrayList<>();
         final Map<UUID, Dive> dives = new LinkedHashMap<>();
         final Map<UUID, Loss> losses = new LinkedHashMap<>();
+        final Map<UUID, Person> people = new LinkedHashMap<>();
     }
 
-    private record Body(List<UUID> players, List<Dive> dives, List<Loss> losses) {
+    private record Body(List<UUID> players, List<Dive> dives, List<Loss> losses, List<Person> people) {
         static final Codec<Body> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.STRING_CODEC.listOf().fieldOf("players").forGetter(Body::players),
                         Dive.CODEC.listOf().fieldOf("dives").forGetter(Body::dives),
-                        Loss.CODEC.listOf().fieldOf("losses").forGetter(Body::losses))
+                        Loss.CODEC.listOf().fieldOf("losses").forGetter(Body::losses),
+                        Person.CODEC
+                                .listOf()
+                                .optionalFieldOf("people", List.of())
+                                .forGetter(Body::people))
                 .apply(instance, Body::new));
 
         State state() {
@@ -360,11 +440,13 @@ public final class PlayLogData extends SavedData {
             state.players.addAll(players);
             dives.forEach(dive -> state.dives.put(dive.pilot(), dive));
             losses.forEach(loss -> state.losses.put(loss.pod(), loss));
+            people.forEach(person -> state.people.put(person.player(), person));
             return state;
         }
     }
 
-    private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, Body.CODEC.fieldOf("log"));
+    private static final Codec<Versioned<Body>> VERSIONED_CODEC =
+            Versioned.codec(VERSION, Body.CODEC.fieldOf("log"), Map.of(1, Body.CODEC.fieldOf("log")));
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<PlayLogData> CODEC = VERSIONED_CODEC.xmap(PlayLogData::new, PlayLogData::versioned);
@@ -398,6 +480,9 @@ public final class PlayLogData extends SavedData {
 
     private Versioned<Body> versioned() {
         return state.versioned(live -> new Body(
-                List.copyOf(live.players), List.copyOf(live.dives.values()), List.copyOf(live.losses.values())));
+                List.copyOf(live.players),
+                List.copyOf(live.dives.values()),
+                List.copyOf(live.losses.values()),
+                List.copyOf(live.people.values())));
     }
 }

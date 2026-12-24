@@ -297,6 +297,20 @@ final class Dives {
         dive.ended().ifPresent(why -> line.addProperty("ended", PlayLogData.word(why)));
         line.addProperty("result", PlayLogData.word(result));
         PlayLog.write(line);
+        if (result != PlayLogData.Result.WRECK && result != PlayLogData.Result.LEFT_POD) {
+            cameHomeToAll(server, state, dive);
+        }
+    }
+
+    /** A dive home is the last thing for its pilot, and for each of its crew who is still on. */
+    private static void cameHomeToAll(MinecraftServer server, PlayLogData.State state, PlayLogData.Dive dive) {
+        Sessions.did(server, state, dive.pilot(), PlayLogData.Thing.DIVE, dive.seen());
+        for (UUID member : dive.crew()) {
+            ServerPlayer player = server.getPlayerList().getPlayer(member);
+            if (player != null) {
+                Sessions.did(server, state, member, PlayLogData.Thing.DIVE, PlayLog.playTime(player));
+            }
+        }
     }
 
     static PlayLogData.Build build(PodEntity pod) {
@@ -317,13 +331,14 @@ final class Dives {
         line.add("parts", parts);
     }
 
-    private static PlayLogData.Reach deeper(PlayLogData.Reach reach, PodEntity pod) {
-        Optional<LayerChain.Band> band = LayerChain.layerAt(pod.level(), pod.getBlockY());
-        int depth = Depth.of(pod.level(), pod.getBlockY());
+    /** {@code reach}, or where {@code entity} is when that is deeper. */
+    static PlayLogData.Reach deeper(PlayLogData.Reach reach, Entity entity) {
+        Optional<LayerChain.Band> band = LayerChain.layerAt(entity.level(), entity.getBlockY());
+        int depth = Depth.of(entity.level(), entity.getBlockY());
         if (band.isEmpty() || (reach.layer() > 0 && depth <= reach.depth())) {
             return reach;
         }
-        return new PlayLogData.Reach(band.get().layer(), PlayLog.zone(pod), depth);
+        return new PlayLogData.Reach(band.get().layer(), PlayLog.zone(entity), depth);
     }
 
     private static boolean empty(PodEntity pod) {
