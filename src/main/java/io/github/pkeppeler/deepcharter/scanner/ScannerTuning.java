@@ -24,8 +24,8 @@ import java.util.List;
  * @param findGlintTier the lowest scanner tier that glints at a find (#1659): "something's here"; below it a find reads
  *     as its host rock
  * @param findKindTier the lowest scanner tier that names a find's kind and draws it as the find it is
- * @param crossTier the lowest scanner tier that scans a second sheet, at right angles to the one the cockpit shows (#2291);
- *     only the explored map shows it
+ * @param crossTier the lowest scanner tier that scans a second sheet, at right angles to the one the cockpit shows
+ *     (#2291); only the explored map shows it
  * @param allRoundTier the lowest scanner tier that scans its whole area round the pod, not a sheet of it (#2291). It
  *     tells everything apart, so what it shows of a block follows from the block alone ({@code Reading.allRound})
  * @param rescanTicks client ticks between rescans

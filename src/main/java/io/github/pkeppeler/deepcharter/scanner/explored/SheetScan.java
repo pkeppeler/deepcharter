@@ -77,7 +77,7 @@ final class SheetScan implements Scan {
         return run == runs.size();
     }
 
-    /** Reads the next columns into {@code map}, no more than {@link #CELLS_A_TICK} cells, and answers how many cells. */
+    /** Reads the next columns into {@code map}, at most {@link #CELLS_A_TICK} cells, and answers how many cells. */
     int goOn(ExploredMap map, LoadedChunks blocks, long now) {
         Run of = runs.get(run);
         int half = Math.clamp((CELLS_A_TICK / area.rows() - 1) / 2, 0, (of.to() - of.from()) / 2);
