@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.ore;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.economy.Economy;
+import io.github.pkeppeler.deepcharter.economy.Gain;
 import java.util.Arrays;
 import java.util.Optional;
 import net.minecraft.resources.Identifier;
@@ -20,14 +22,14 @@ public enum FindKind {
 
     private final String name;
     private final int layer;
-    private final int value;
     private final int referenceMass;
+    private final Gain.Ware sale;
 
     FindKind(String name, int layer, int value, int referenceMass) {
         this.name = name;
         this.layer = layer;
-        this.value = value;
         this.referenceMass = referenceMass;
+        this.sale = Economy.ware("find/" + name, value);
     }
 
     /** The kind's name, as its block's path and as the find set's saved data names it (#1878). Never changes. */
@@ -50,7 +52,12 @@ public enum FindKind {
 
     /** What a terminal at the colony pays for one find of this kind, in dollars. */
     public int value() {
-        return value;
+        return (int) sale.dollars();
+    }
+
+    /** What selling one pays a charter. */
+    public Gain.Ware sale() {
+        return sale;
     }
 
     /** Mass of one find in pod units, in the unit of {@link OreType#mass()}. */

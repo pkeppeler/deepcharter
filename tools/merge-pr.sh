@@ -176,6 +176,8 @@ if [[ $mode == preflight ]]; then
   check_gate_sweep
   check_cost_pair
   check_balance_change
+  check_balance_limits
+  check_balance_rules
   echo "PREFLIGHT OK: PR #$pr at $sha"
   exit 0
 fi
@@ -228,6 +230,8 @@ check_map_fresh
 check_gate_sweep
 check_cost_pair
 check_balance_change
+check_balance_limits
+check_balance_rules
 
 check_client_suite_ran
 

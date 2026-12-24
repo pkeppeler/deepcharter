@@ -13,10 +13,11 @@ import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
-import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
@@ -40,13 +41,13 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -412,9 +413,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** What the first haul has to pay: the hull, a tank of fuel and the scanner. */
         private long bill(PodEntity pod) {
-            long mend = (long) Math.ceil((pod.maxHull() - pod.hull()) * RepairTuning.DEFAULT.repairCostPerHp());
-            long fill = (long) Math.ceil(PodStats.of(pod).tankLitres()) * FuelTuning.DEFAULT.pricePerLitre();
-            return mend + fill + UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
+            long mend = RepairPrices.mending(pod.maxHull() - pod.hull());
+            long fill = (long) Math.ceil(PodStats.of(pod).tankLitres()) * FuelPrices.litre();
+            return mend + fill + UpgradePrices.listed(ComponentTrack.SCANNER, 1);
         }
 
         /** Whether no ore is left under the old shaft; false while the vein is not loaded. */
@@ -499,7 +500,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (inTown(BESIDE).filter(Facts::underHalfTank).isEmpty()) {
                 return Optional.empty();
             }
-            if (charter.orElseThrow().account() >= FuelTuning.DEFAULT.pricePerLitre()) {
+            if (charter.orElseThrow().account() >= FuelPrices.litre()) {
                 return Optional.of(at(key("fuel_is_life.refuel_mole", use()), ObjectivePlace.FUEL_PUMP));
             }
             return carried() > 0 ? Optional.of(sell()) : Optional.empty();
@@ -513,7 +514,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (carried() > 0) {
                 return Optional.of(sell());
             }
-            return charter.orElseThrow().account() >= RepairTuning.DEFAULT.repairCostPerHp()
+            return charter.orElseThrow().account() >= RepairPrices.hullPoint()
                     ? Optional.of(at(key("staying_safe.repair_hull", use()), ObjectivePlace.REPAIR_STATION))
                     : Optional.empty();
         }
@@ -653,7 +654,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     || memory.scannedMole().equals(mole.map(PodEntity::getUUID))) {
                 return Optional.empty();
             }
-            long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
+            long price = UpgradePrices.listed(ComponentTrack.SCANNER, 1);
             long account = charter.orElseThrow().account();
             long carried = carried();
             boolean down = riding.isPresent() && below();
@@ -713,7 +714,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     freeTug()
                             ? key("wreck.tow_free")
                             : Component.translatable(
-                                    "deepcharter.objective.wreck.tow", Money.format(HangarTuning.DEFAULT.tugPrice())),
+                                    "deepcharter.objective.wreck.tow", Money.format(HangarPrices.tug())),
                     ObjectivePlace.HANGAR);
         }
 
@@ -747,8 +748,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return Optional.of(
                     freeTug()
                             ? Component.translatable("deepcharter.wreck.tug_offer_free")
-                            : Component.translatable(
-                                    "deepcharter.wreck.tug_offer", Money.format(HangarTuning.DEFAULT.tugPrice())));
+                            : Component.translatable("deepcharter.wreck.tug_offer", Money.format(HangarPrices.tug())));
         }
 
         /**
@@ -945,7 +945,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     return Optional.of(new Wait(plain(key("hopper.stone")), false));
                 }
             }
-            long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
+            long price = UpgradePrices.listed(ComponentTrack.SPOIL_HOPPER, 1);
             if (charter.orElseThrow().account() >= price) {
                 Component buy = key(name(HandbookTriggers.FIT_HOPPER), use());
                 return Optional.of(new Wait(at(buy, ObjectivePlace.UPGRADE_TERMINAL), true));
@@ -1010,7 +1010,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             }
             Optional<PodEntity> pod = riding.or(() -> mole);
             if (step.equals(HandbookTriggers.FIT_HOPPER)) {
-                return charter.orElseThrow().account() >= UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
+                return charter.orElseThrow().account() >= UpgradePrices.listed(ComponentTrack.SPOIL_HOPPER, 1);
             }
             if (step.equals(HandbookTriggers.REFUEL_MOLE)) {
                 return pod.filter(Facts::underHalfTank).isPresent();
@@ -1107,7 +1107,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
          * the purchase; until then, more ore.
          */
         private ObjectiveLine money(HandbookChapter.Entry entry) {
-            long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
+            long price = UpgradePrices.listed(ComponentTrack.SCANNER, 1);
             long account = charter.orElseThrow().account();
             long carried = carried();
             boolean selling = entry.id().equals(HandbookTriggers.SELL_ORE);

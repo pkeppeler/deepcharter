@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
@@ -40,10 +41,9 @@ public final class CoolantPump {
                 PodCoolantTuning.DEFAULT.quenchesPerCanister());
     }
 
-    /** What loading {@code quenches} costs, in whole dollars, rounded up. */
-    public static long price(int quenches) {
-        PodCoolantTuning tuning = PodCoolantTuning.DEFAULT;
-        return (quenches * tuning.canisterPrice() + tuning.quenchesPerCanister() - 1) / tuning.quenchesPerCanister();
+    /** What loading {@code quenches} costs, rounded up to the dollar. */
+    public static Price price(int quenches) {
+        return FuelPrices.COOLANT_CANISTER.priceOfParts(quenches, PodCoolantTuning.DEFAULT.quenchesPerCanister());
     }
 
     /** The quenches the pod's rack has room for: 0 with no coolant system. */
@@ -75,11 +75,12 @@ public final class CoolantPump {
                 .orElseThrow()
                 .account();
         int loaded = room;
-        while (loaded > 0 && price(loaded) > account) {
+        while (loaded > 0 && price(loaded).dollars() > account) {
             loaded--;
         }
         if (loaded == 0) {
-            return Optional.of(Component.translatable("message.deepcharter.fuel.cannot_pay", Money.format(price(1))));
+            return Optional.of(
+                    Component.translatable("message.deepcharter.fuel.cannot_pay", Money.format(price(1).dollars())));
         }
         Optional<CharterRefusal> refusal = Charters.spend(context.server(), charter.get(), price(loaded));
         if (refusal.isPresent()) {

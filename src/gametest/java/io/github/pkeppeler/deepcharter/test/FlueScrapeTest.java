@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -83,7 +84,7 @@ public class FlueScrapeTest {
         pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(soot, 0f, 0f, Optional.empty())));
         expect(
                 helper,
-                account == 0 || Charters.deposit(server, charter, account).isEmpty(),
+                account == 0 || TestMoney.deposit(server, charter, account).isEmpty(),
                 "funding the account should succeed");
         Scene scene = new Scene(station, pilot, charter, pod);
         whilePowered(helper, () -> presses.accept(scene));

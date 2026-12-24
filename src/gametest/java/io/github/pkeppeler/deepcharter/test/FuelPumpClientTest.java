@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
@@ -140,7 +141,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
 
             // An empty account: nothing is live, and a press sent anyway is refused and changes nothing.
             singleplayer.getServer().runOnServer(server -> {
-                Charters.spend(
+                TestMoney.spend(
                         server,
                         scene.charter(),
                         Charters.findOrThrow(server, scene.charter())
@@ -194,7 +195,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
-            Charters.deposit(server, charter, 1_000);
+            TestMoney.deposit(server, charter, 1_000);
         });
         ClientWait.until(
                 context,
@@ -253,7 +254,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         singleplayer
                 .getServer()
                 .runOnServer(server -> require(
-                        Charters.borrow(server, scene.charter(), 999_999).isEmpty(), "borrowing should succeed"));
+                        TestMoney.borrow(server, scene.charter(), 999_999).isEmpty(), "borrowing should succeed"));
         ClientWait.until(
                 context,
                 "the debt on the client",
@@ -320,7 +321,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();
-        require(Charters.deposit(server, charter, START_BALANCE).isEmpty(), "the deposit should succeed");
+        require(TestMoney.deposit(server, charter, START_BALANCE).isEmpty(), "the deposit should succeed");
         TownPowers.switchOn(server);
         BlockPos pump = player.blockPosition().relative(Direction.EAST, 2);
         server.overworld().setBlock(pump, TerminalTypes.FUEL_PUMP.block().defaultBlockState(), 3);

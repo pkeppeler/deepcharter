@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
@@ -13,6 +14,8 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
+import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
+import io.github.pkeppeler.deepcharter.test.support.balance.Prices;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
@@ -54,23 +57,25 @@ public class BalanceModelTest {
      * What those parts cost and layer 1's ores sold for on the day of the playtest, over the part traded in: $3,350 in
      * all with the scanner. Literals on purpose: a new price does not change what was played.
      */
-    private static final Map<String, Long> THAT_DAYS_DOLLARS = Map.ofEntries(
-            Map.entry("scanner 1", 100L),
-            Map.entry("cargo_bay 1", 200L),
-            Map.entry("drill 1", 200L),
-            Map.entry("fuel_tank 1", 200L),
-            Map.entry("hull 1", 200L),
-            Map.entry("engine 1", 200L),
-            Map.entry("cargo_bay 2", 450L),
-            Map.entry("drill 2", 450L),
-            Map.entry("fuel_tank 2", 450L),
-            Map.entry("hull 2", 450L),
-            Map.entry("engine 2", 450L),
-            Map.entry("ironium", 30L),
-            Map.entry("bronzium", 60L),
-            Map.entry("silverium", 100L),
-            Map.entry("goldium", 250L),
-            Map.entry("platinium", 750L));
+    private static Prices thatDaysDollars() {
+        return new Prices(Map.ofEntries(
+                Map.entry(Entries.of("part/scanner_1"), 100.0),
+                Map.entry(Entries.of("part/cargo_bay_1"), 200.0),
+                Map.entry(Entries.of("part/drill_1"), 200.0),
+                Map.entry(Entries.of("part/fuel_tank_1"), 200.0),
+                Map.entry(Entries.of("part/hull_1"), 200.0),
+                Map.entry(Entries.of("part/engine_1"), 200.0),
+                Map.entry(Entries.of("part/cargo_bay_2"), 450.0),
+                Map.entry(Entries.of("part/drill_2"), 450.0),
+                Map.entry(Entries.of("part/fuel_tank_2"), 450.0),
+                Map.entry(Entries.of("part/hull_2"), 450.0),
+                Map.entry(Entries.of("part/engine_2"), 450.0),
+                Map.entry(OreType.IRONIUM.sale(), 30.0),
+                Map.entry(OreType.BRONZIUM.sale(), 60.0),
+                Map.entry(OreType.SILVERIUM.sale(), 100.0),
+                Map.entry(OreType.GOLDIUM.sale(), 250.0),
+                Map.entry(OreType.PLATINIUM.sale(), 750.0)));
+    }
 
     @GameTest
     public void theBalanceIsWhatTheCommittedSnapshotSays(GameTestHelper helper) {
@@ -153,7 +158,7 @@ public class BalanceModelTest {
      */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {
-        WhatIf thatDay = new WhatIf(1, true, false, 1, null, THAT_DAYS_DOLLARS);
+        WhatIf thatDay = new WhatIf(1, true, false, 1, null, thatDaysDollars());
         Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN, thatDay);
         double sale = solo.dives().getFirst().dive().toSale();
         LOGGER.info("[balance] first sale {} s after layer 1, played {} s", sale, PLAYED_TO_FIRST_SALE);
@@ -284,7 +289,7 @@ public class BalanceModelTest {
                     1,
                     pilot,
                     Shopper.EVERYTHING,
-                    new WhatIf(1, false, true, CampaignBands.lastLayer(), null, Map.of()));
+                    new WhatIf(1, false, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE));
             double with = gold.moleFinished(0);
             double without = none.moleFinished(0);
             LOGGER.info(

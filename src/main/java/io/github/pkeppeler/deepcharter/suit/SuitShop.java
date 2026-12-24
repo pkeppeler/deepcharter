@@ -70,7 +70,7 @@ public final class SuitShop {
         Optional<CharterRefusal> unpaid = Charters.spend(
                 context.server(),
                 context.charter().orElseThrow().id(),
-                track.get().price(tier.get()));
+                track.get().sale(tier.get()).price());
         if (unpaid.isPresent()) {
             return Optional.of(unpaid.get().message());
         }

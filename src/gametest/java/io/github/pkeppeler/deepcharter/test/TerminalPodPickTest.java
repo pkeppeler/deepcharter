@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -68,7 +69,7 @@ public class TerminalPodPickTest {
         MockPlayer mock = MockPlayers.join(helper, "pod-picker-" + PLAYERS.incrementAndGet());
         mock.player().setGameMode(GameType.SURVIVAL);
         CharterId charter = found(helper, mock);
-        if (Charters.deposit(server, charter, 100).isPresent()) {
+        if (TestMoney.deposit(server, charter, 100).isPresent()) {
             throw failure(helper, "the deposit should succeed");
         }
         Vec3 centre = Vec3.atCenterOf(pump);

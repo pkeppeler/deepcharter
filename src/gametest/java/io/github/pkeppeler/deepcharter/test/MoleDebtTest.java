@@ -25,10 +25,12 @@ import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterBooks;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -726,7 +728,7 @@ public class MoleDebtTest {
                     joinCharter(helper, director, crew);
                     UUID directorId = director.player().getUUID();
                     CharterId charter = charterOf(helper, director).id();
-                    expect(helper, Charters.borrow(server, charter, 2_000).isEmpty(), "borrowing");
+                    expect(helper, TestMoney.borrow(server, charter, 2_000).isEmpty(), "borrowing");
 
                     expect(
                             helper,
@@ -738,7 +740,7 @@ public class MoleDebtTest {
                             "the last one may not");
                     expect(helper, charterOf(helper, director).id().equals(charter), "and is still on the charter");
 
-                    expect(helper, Charters.sell(server, charter, 4_000).isEmpty(), "selling");
+                    expect(helper, TestMoney.sell(server, charter, 4_000).isEmpty(), "selling");
                     expect(helper, Charters.leave(server, directorId).isEmpty(), "with the debt paid they may leave");
                     helper.succeed();
                 }));
@@ -1013,7 +1015,7 @@ public class MoleDebtTest {
                     long price = OreType.GOLDIUM.value();
                     // Owes one dollar more than half of one sale, so the first sale leaves a dollar.
                     long owed = (price + 1) / 2 + 1;
-                    expect(helper, Charters.spendOnDebt(server, charter, owed).isEmpty(), "borrowing");
+                    expect(helper, TestMoney.spendOnDebt(server, charter, owed).isEmpty(), "borrowing");
 
                     give(seller.player(), OreRegistry.item(OreType.GOLDIUM), 1);
                     expectDone(helper, act(seller.player(), processor, OreProcessor.SELL_INVENTORY), "selling");
@@ -1041,7 +1043,7 @@ public class MoleDebtTest {
         UUID director = UUID.randomUUID();
         CharterId id = CharterId.random();
         expect(helper, data.found(director, "Ledger", id).isEmpty(), "founding");
-        expect(helper, data.spendOnDebt(id, 700).isEmpty(), "borrowing");
+        expect(helper, CharterBooks.spendOnDebt(data, id, 700).isEmpty(), "borrowing");
         CompoundTag saved = (CompoundTag)
                 CharterData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
         Charter loaded = CharterData.CODEC
@@ -1131,7 +1133,7 @@ public class MoleDebtTest {
         if (held > 0) {
             expect(
                     helper,
-                    Charters.spend(server(helper), charterOf(helper, mock).id(), held)
+                    TestMoney.spend(server(helper), charterOf(helper, mock).id(), held)
                             .isEmpty(),
                     "emptying the account");
         }

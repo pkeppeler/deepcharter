@@ -806,12 +806,13 @@ public final class Hangar {
         registration
                 .flatMap(owned -> Charters.readableFind(server, owned.owner()))
                 .ifPresent(charter -> {
-                    long price = HangarTuning.DEFAULT.tugPrice();
                     boolean repaid = paid
                             && cable
-                            && Charters.deposit(server, charter.id(), price).isEmpty();
+                            && Charters.refund(server, charter.id(), HangarPrices.TUG.refund())
+                                    .isEmpty();
                     Component line = repaid
-                            ? Component.translatable("deepcharter.hangar.tug_taken_back", serial, Money.format(price))
+                            ? Component.translatable(
+                                    "deepcharter.hangar.tug_taken_back", serial, Money.format(HangarPrices.tug()))
                             : Component.translatable(
                                     paid && !cable
                                             ? "deepcharter.hangar.tug_cleared_no_cable"

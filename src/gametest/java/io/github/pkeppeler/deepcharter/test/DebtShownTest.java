@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.SaleSplit;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -53,7 +54,7 @@ public class DebtShownTest {
                 helper, name + ": 1 person, 0 applications, account $0, deepest point", run(server, director, "info"));
         expectStart(helper, name + ": 1 person, account $0", run(server, director, "list"));
 
-        if (Charters.borrow(server, charter.id(), 12_345).isPresent()) {
+        if (TestMoney.borrow(server, charter.id(), 12_345).isPresent()) {
             throw failure(helper, "borrowing should succeed");
         }
         expectStart(
@@ -97,7 +98,7 @@ public class DebtShownTest {
             player.getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
             player.getInventory().add(OreRegistry.stack(OreType.EINSTEINIUM));
             long paid = (long) OreType.GOLDIUM.value() + OreType.EINSTEINIUM.value();
-            if (Charters.borrow(server, id, 2_001).isPresent()) {
+            if (TestMoney.borrow(server, id, 2_001).isPresent()) {
                 throw failure(helper, "borrowing should succeed");
             }
 

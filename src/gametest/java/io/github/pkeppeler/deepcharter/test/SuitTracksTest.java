@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
@@ -119,7 +120,7 @@ public class SuitTracksTest {
                             Vec3.atCenterOf(pos).add(2, -buyer.player().getEyeHeight(), 0),
                             0,
                             0);
-                    if (Charters.deposit(server, charter.id(), FUNDS).isPresent()) {
+                    if (TestMoney.deposit(server, charter.id(), FUNDS).isPresent()) {
                         throw helper.assertionException("funding the account should succeed");
                     }
                     body.accept(new Station(pos, buyer, charter));
@@ -371,7 +372,7 @@ public class SuitTracksTest {
                         what[i]);
             }
             // An account too small refuses too, and changes nothing.
-            if (Charters.spend(server, station.charter().id(), station.account(server) - 100)
+            if (TestMoney.spend(server, station.charter().id(), station.account(server) - 100)
                     .isPresent()) {
                 throw helper.assertionException("draining the account should succeed");
             }

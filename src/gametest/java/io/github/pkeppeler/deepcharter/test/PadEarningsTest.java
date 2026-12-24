@@ -51,7 +51,7 @@ public class PadEarningsTest {
         double back = DIG_YARD.distanceTo(PROCESSOR) / walkSpeed;
         int depth =
                 LayerTuning.DEFAULT.seaLevel() - (CampaignBands.LAYER_1.minY() + LayerTuning.DEFAULT.crustThickness());
-        long fare = PadFare.of(depth, PadFare.pod(chassis.seats(), 1));
+        long fare = PadFare.of(depth, PadFare.pod(chassis.seats(), 1)).dollars();
         double count = PadTuning.DEFAULT.countTicks() / 20.0;
         for (String name : EarlyRunModel.zoneNames(3)) {
             Dive dive = Objects.requireNonNull(Dives.byZone().get(name), "every built zone has a dive");

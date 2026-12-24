@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -81,7 +82,7 @@ public class PayOfficeClientTest implements FabricClientGameTest {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Fuse Crew").isEmpty(), "founding succeeds");
         var charter = Charters.readableCharterOf(server, player.getUUID()).orElseThrow();
-        require(Charters.deposit(server, charter.id(), 1_000).isEmpty(), "funding succeeds");
+        require(TestMoney.deposit(server, charter.id(), 1_000).isEmpty(), "funding succeeds");
         require(Terminals.powerOn(player), "the town powers");
         // Past layer 1, so the terminal sells the Pay Office's fuse: until then the tow job is how it is come by.
         int layerTwo = LayerChain.topDepth(server.overworld(), 2);

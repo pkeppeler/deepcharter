@@ -231,6 +231,44 @@ check_balance_change() {
   done <<<"$pr_files"
 }
 
+# A PR that changes what the balance has to keep to links the user's decision (#2315, ADR 0229): balance/limits.txt is the
+# user's, and an agent whose price does not fit changes the price. The link has to be to a comment of this repo that starts
+# with **User decision. It cannot be told whether the user wrote it: every session posts as them. Adding the file is no
+# change to a limit. Needs $repo, $pr_files and $body.
+check_balance_limits() {
+  local link answer
+  changes_file balance/limits.txt || return 0
+  link=$(sed -nE "s#^User decision: (https://github\.com/$repo/(issues|pull)/[0-9]+\#issuecomment-[0-9]+)([^0-9].*)?\$#\1#p" <<<"$body" | head -1)
+  [[ -n $link ]] \
+    || refuse "changes a limit of the balance (balance/limits.txt) but its body has no 'User decision: <link to the user's comment>' line: the limits are the user's, so change the price, its effect or its place instead, or ask the user"
+  answer=$(gh api "repos/$repo/issues/comments/${link##*-}" --jq '.html_url + "\n" + .body' 2>/dev/null) || answer=
+  [[ $answer == "$link"$'\n''**User decision'* ]] \
+    || refuse "links $link as the user's decision on balance/limits.txt, but that is no comment here that starts with '**User decision' (or GitHub did not answer: retry)"
+}
+
+# A PR that changes how the balance model places a price, or where money moves, says why in words a reviewer reads (#2315,
+# ADR 0229). Adding the files is no change. Needs $pr_files and $body.
+check_balance_rules() {
+  local file reason changed='' model=src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance
+  for file in balance/money-moves.txt "$model/Rules.java" "$model/Rule.java" "$model/Sources.java" "$model/LeftOut.java" \
+    "$model/Limits.java" "$model/Buy.java" "${model%/balance}/MoneyMoves.java"; do
+    if changes_file "$file"; then changed+=" ${file##*/}"; fi
+  done
+  [[ -n $changed ]] || return 0
+  reason=$(sed -nE 's/^Balance rules:[[:space:]]*([^<[:space:]].*)$/\1/p' <<<"$body" | head -1)
+  [[ $(wc -w <<<"$reason") -ge 3 ]] \
+    || refuse "changes how the balance model places a price or where money moves ($changed ) but its body has no 'Balance rules: <why>' line of three words or more: name each new place where money moves, and anything the model counted that it now leaves out"
+}
+
+# changes_file <path>: true when the PR changes, removes or moves the file, false when it adds it. Needs $pr_files.
+changes_file() {
+  local state path previous
+  while IFS=$'\t' read -r state path previous; do
+    if [[ $state != added && ( $path == "$1" || $previous == "$1" ) ]]; then return 0; fi
+  done <<<"$pr_files"
+  return 1
+}
+
 # All the body and label checks, for a caller that does not need them interleaved with others
 # (tools/mark-review-passed.sh). Needs $sha.
 check_pr_body_and_labels() {
@@ -245,4 +283,6 @@ check_pr_body_and_labels() {
   check_gate_sweep
   check_cost_pair
   check_balance_change
+  check_balance_limits
+  check_balance_rules
 }
