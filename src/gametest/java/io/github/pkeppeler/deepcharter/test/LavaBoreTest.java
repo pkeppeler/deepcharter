@@ -44,6 +44,7 @@ import io.github.pkeppeler.deepcharter.test.support.BoreBot.Side;
 import io.github.pkeppeler.deepcharter.test.support.DecayCells;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OddPods;
@@ -859,7 +860,7 @@ public class LavaBoreTest {
                 || bore.shieldTier > 0
                 || (bore.leaves && REQUESTED_BRICKS != null)) {
             int bricks = positiveEnv(helper, BRICKS_ENV, REQUESTED_BRICKS, PodLiningTuning.DEFAULT.brickCapacity());
-            PodLining.modify(pod, state -> new PodLining.State(0, bricks, 0, false, false));
+            PodLining.modify(pod, state -> LiningStocks.state(0, bricks, 0, false, false));
             bore.startBricks = bricks;
             if ((bore.linerTier > 0 || bore.shieldTier > 0) && REQUESTED_PACK != null && !REQUESTED_PACK.isBlank()) {
                 bore.startPack = positiveEnv(helper, PACK_ENV, REQUESTED_PACK, 0);

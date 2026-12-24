@@ -65,10 +65,7 @@ public final class PodHeatShield {
         if (PodLining.readable(pod).filter(state -> state.bricks() > 0).isEmpty()) {
             return false;
         }
-        PodLining.modify(
-                pod,
-                state -> new PodLining.State(
-                        state.spoil(), state.bricks() - 1, state.used(), state.working(), state.dry()));
+        PodLining.modify(pod, state -> state.takingBricks(1));
         return true;
     }
 

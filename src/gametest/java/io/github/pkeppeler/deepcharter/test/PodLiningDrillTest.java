@@ -3,13 +3,16 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
@@ -21,11 +24,16 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -100,6 +108,8 @@ public class PodLiningDrillTest {
                 new BlockPos(x - 1, FLOOR - 1, Z - 1),
                 OreBlocks.of(OreType.IRONIUM).defaultBlockState(),
                 3);
+        level.setBlock(new BlockPos(x, FLOOR - 1, Z - 1), Blocks.ANDESITE.defaultBlockState(), 3);
+        level.setBlock(new BlockPos(x - 1, FLOOR - 1, Z), Blocks.DIRT.defaultBlockState(), 3);
         Rig rig = Rig.await(helper, level, x, "spoil-ore", (pod, pilot) -> fitHopper(helper, pod, pilot));
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent() || !slabBored(level, x)) {
@@ -109,13 +119,63 @@ public class PodLiningDrillTest {
             List<Item> kept = rig.pod.get().cargo().entries().stream()
                     .map(entry -> entry.stack().getItem())
                     .toList();
+            List<String> hopper = PodLining.of(rig.pod.get()).hopper().stream()
+                    .filter(stack -> !stack.isEmpty())
+                    .map(stack -> stack.getCount() + " " + stack.getItem())
+                    .sorted()
+                    .toList();
+            List<String> mined = Stream.of(Items.ANDESITE, Items.DIRT, Items.STONE)
+                    .map(item -> "1 " + item)
+                    .sorted()
+                    .toList();
+            if (!hopper.equals(mined)) {
+                throw failure(helper, "the hopper holds each block the drill mined, %s, it holds %s", mined, hopper);
+            }
             if (PodLining.of(rig.pod.get()).spoil() != 3
                     || kept.size() != 1
                     || !kept.contains(OreRegistry.item(OreType.IRONIUM))) {
                 throw failure(
                         helper,
-                        "one ore and three stone make one cargo and 3 spoil, not %s cargo and %s spoil",
+                        "one ore and three rocks make one cargo and 3 spoil, not %s cargo and %s spoil",
                         kept,
+                        PodLining.of(rig.pod.get()).spoil());
+            }
+            rig.pod.get().discard();
+            helper.succeed();
+        });
+    }
+
+    /** Twelve kinds hold every slot: the stone the drill then mines is lost under the limit, and the pilot is told. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aRockLostForWantOfASlotIsToldToThePilot(GameTestHelper helper) {
+        int x = 3956;
+        ServerLevel level = TestLayers.level(helper, 1);
+        room(level, x);
+        List<Item> kinds = BuiltInRegistries.BLOCK.stream()
+                .filter(block -> block.defaultBlockState().is(SlagBrick.WASTE_ROCK) && block != Blocks.STONE)
+                .map(Block::asItem)
+                .limit(PodLining.HOPPER_SLOTS)
+                .toList();
+        Rig rig = Rig.await(helper, level, x, "spoil-no-slot", (pod, pilot) -> {
+            fitHopper(helper, pod, pilot);
+            PodLining.modify(pod, state -> {
+                for (Item kind : kinds) {
+                    state = state.keeping(kind).orElseThrow();
+                }
+                return state;
+            });
+        });
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent() || !slabBored(level, x)) {
+                return;
+            }
+            rig.pilot.releaseInput();
+            ServerPlayer player = rig.pilot.player();
+            if (PodLining.of(rig.pod.get()).spoil() != PodLining.HOPPER_SLOTS
+                    || !ReadMarks.isRead(player, PodLining.NO_SLOT_MARK)) {
+                throw failure(
+                        helper,
+                        "the stone is lost and the pilot told, the hopper holds %s",
                         PodLining.of(rig.pod.get()).spoil());
             }
             rig.pod.get().discard();
@@ -158,7 +218,7 @@ public class PodLiningDrillTest {
         room(level, x);
         Rig rig = Rig.await(helper, level, x, "spoil-full", (pod, pilot) -> {
             fitHopper(helper, pod, pilot);
-            PodLining.modify(pod, state -> state.withSpoil(62));
+            PodLining.modify(pod, state -> LiningStocks.withSpoil(state, 62));
         });
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent() || !slabBored(level, x)) {
@@ -183,7 +243,7 @@ public class PodLiningDrillTest {
         room(level, x);
         // The pod stands in an open room, so its ring is open at the pod's own two levels: 8 cells each, 16 bricks.
         Rig rig = Rig.await(helper, level, x, "line-and-drill", (pod, pilot) -> {
-            PodLining.modify(pod, state -> new PodLining.State(0, 16, 0, false, false));
+            PodLining.modify(pod, state -> LiningStocks.state(0, 16, 0, false, false));
             PodLining.toggle(pilot.player());
             if (!PodLining.working(pod)) {
                 throw failure(helper, "the press should have started the lining");
