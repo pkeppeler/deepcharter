@@ -15,8 +15,10 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -25,7 +27,8 @@ import org.jspecify.annotations.Nullable;
  * buys the cheapest lasting thing their pod does not have yet. The clock starts as the first pod reaches layer 1.
  *
  * <p>A pilot works a layer's zones from the top down and starts a new shaft at its floor. They go a layer deeper once
- * the parts of {@link Buy#CORE} are the best their chassis takes and the chassis is the one the layer is built for.
+ * their pod is {@link Ready} for it and is the chassis the layer is built for, or once nothing is left to buy that
+ * could make it so.
  */
 public final class ProgressionModel {
     /** A climb longer than this means that something can never be bought. */
@@ -36,7 +39,35 @@ public final class ProgressionModel {
         /** Everything their pod can use, the cheapest first. */
         EVERYTHING,
         /** Only a scanner and what takes them a layer deeper: the parts of {@link Buy#CORE} and the next chassis. */
-        STRAIGHT_DOWN
+        STRAIGHT_DOWN,
+        /** As {@link #STRAIGHT_DOWN}, but what a dive brings home comes first. */
+        HAUL_FIRST(ComponentTrack.CARGO_BAY, ComponentTrack.DRILL, ComponentTrack.ENGINE),
+        /** As {@link #STRAIGHT_DOWN}, but how far the pod gets on its tank comes first. */
+        REACH_FIRST(ComponentTrack.FUEL_TANK, ComponentTrack.ENGINE),
+        /** As {@link #STRAIGHT_DOWN}, but what the pod can be hit with comes first. */
+        SURVIVE_FIRST(
+                ComponentTrack.HULL,
+                ComponentTrack.RADIATOR,
+                ComponentTrack.SPOIL_HOPPER,
+                ComponentTrack.LINER,
+                ComponentTrack.SOUNDER,
+                ComponentTrack.COOLANT,
+                ComponentTrack.HEAT_SHIELD);
+
+        private final Set<ComponentTrack> leads;
+
+        Shopper(ComponentTrack... leads) {
+            this.leads = Set.of(leads);
+        }
+
+        /** True for what this pilot buys before anything else. */
+        boolean leads(Buy buy) {
+            return buy instanceof Buy.Part part && leads.contains(part.track());
+        }
+
+        private boolean wants(Buy buy) {
+            return this == EVERYTHING || buy.takesDeeper() || leads(buy);
+        }
     }
 
     /**
@@ -48,6 +79,8 @@ public final class ProgressionModel {
      * @param layers         the layers the charter plays, from the top
      * @param luck           what each ore off a wall is; null for the average
      * @param pinned         dollars that differ from the game's, by {@link Buy#id} or by the path of an ore's item
+     * @param danger         false for rock that hurts no pod
+     * @param unsold         a track that nobody sells; null for none
      */
     public record WhatIf(
             double layerOnePrices,
@@ -55,9 +88,33 @@ public final class ProgressionModel {
             boolean towJob,
             int layers,
             @Nullable Luck luck,
-            Map<String, Long> pinned) {
+            Map<String, Long> pinned,
+            boolean danger,
+            @Nullable ComponentTrack unsold) {
         /** The game as it is. */
-        public static final WhatIf AS_IT_IS = new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Map.of());
+        public static final WhatIf AS_IT_IS =
+                new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Map.of(), true, null);
+
+        /** The game but for the first six. */
+        public WhatIf(
+                double layerOnePrices,
+                boolean wallGold,
+                boolean towJob,
+                int layers,
+                @Nullable Luck luck,
+                Map<String, Long> pinned) {
+            this(layerOnePrices, wallGold, towJob, layers, luck, pinned, true, null);
+        }
+
+        /** The game with rock that hurts no pod. */
+        public static WhatIf withoutDanger() {
+            return new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Map.of(), false, null);
+        }
+
+        /** The game with no part of {@code track} for sale. */
+        static WhatIf without(ComponentTrack track) {
+            return new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Map.of(), true, track);
+        }
 
         /** The game with layer 1's parts, all but the first scanner, at {@code times} their price. */
         public static WhatIf layerOnePricesTimes(double times) {
@@ -77,19 +134,26 @@ public final class ProgressionModel {
     private final Pilot pilot;
     private final Shopper shopper;
     private final WhatIf whatIf;
-    private final List<List<ZoneOre>> layers = new ArrayList<>();
+    private final List<Digging.Ground> layers = new ArrayList<>();
 
     private ProgressionModel(Pilot pilot, Shopper shopper, WhatIf whatIf) {
         this.pilot = pilot;
         this.shopper = shopper;
         this.whatIf = whatIf;
-        List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
-            layers.add(EarlyRunModel.zoneNames(layer).stream()
-                    .map(name -> ZoneOre.load(name, survey).sellingFor(whatIf.pinned()))
-                    .map(zone -> whatIf.wallGold() ? zone : zone.withoutWallGold())
-                    .toList());
+            layers.add(ground(pilot, layer, whatIf));
         }
+    }
+
+    /** {@code layer} as {@code whatIf} has it. */
+    static Digging.Ground ground(Pilot pilot, int layer, WhatIf whatIf) {
+        List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
+        List<ZoneOre> zones = EarlyRunModel.zoneNames(layer).stream()
+                .map(name -> ZoneOre.load(name, survey).sellingFor(whatIf.pinned()))
+                .map(zone -> whatIf.wallGold() ? zone : zone.withoutWallGold())
+                .map(zone -> whatIf.danger() ? zone : zone.withoutDanger())
+                .toList();
+        return new Digging.Ground(pilot, layer, zones);
     }
 
     /**
@@ -97,8 +161,17 @@ public final class ProgressionModel {
      *
      * @param bought seconds at which each thing was bought, by its id: one for each pilot, in the order they got it
      * @param dives  every dive, in the order they ended
+     * @param ready  seconds at which each pilot's pod was {@link Ready} for a layer, by the layer, in the order they
+     *               were; a layer that nobody was ready for is not in it
+     * @param wentTo seconds at which the first pilot started on each layer, by the layer
+     * @param buys   what the first pilot bought, with their pod as it was before
      */
-    public record Climb(Map<String, List<Double>> bought, List<Logged> dives) {
+    public record Climb(
+            Map<String, List<Double>> bought,
+            List<Logged> dives,
+            Map<Integer, List<Double>> ready,
+            Map<Integer, Double> wentTo,
+            List<Bought> buys) {
         /** The minutes at which the first pilot has it, empty when no built chassis takes it. */
         public Optional<Double> first(String id) {
             return Optional.ofNullable(bought.get(id)).map(times -> times.getFirst() / 60);
@@ -111,14 +184,21 @@ public final class ProgressionModel {
                     .toList();
         }
 
-        /** The minutes at which {@code pilot} buys the last part they want in layer 1. */
-        public double moleFinished(int pilot) {
-            return moleDives(pilot).stream()
-                            .filter(dive -> !dive.bought().isEmpty())
-                            .mapToDouble(Logged::endSeconds)
+        /** The minutes at which the main parts of {@code count} pods are the best a Mole takes. */
+        public double moleFinished(int count) {
+            return Buy.CORE.stream()
+                            .map(track -> new Buy.Part(track, Math.min(track.maxTier(), Chassis.MOLE.tierCap())).id())
+                            .mapToDouble(id ->
+                                    Objects.requireNonNull(bought.get(id), id).get(count))
                             .max()
                             .orElseThrow()
                     / 60;
+        }
+
+        /** The minutes at which {@code count} pods, and one, were ready for {@code layer}; empty if never so many. */
+        public Optional<Double> readyFor(int layer, int count) {
+            List<Double> times = ready.getOrDefault(layer, List.of());
+            return times.size() > count ? Optional.of(times.get(count) / 60) : Optional.empty();
         }
 
         /** The most dives in a row after which the first pilot bought nothing, in layer 1. */
@@ -138,6 +218,9 @@ public final class ProgressionModel {
         }
     }
 
+    /** One purchase, and the pod and layer it was made for. */
+    record Bought(Buy buy, RealPods.Fit before, int layer) {}
+
     /** One dive of the log: when it ended, whose it was, in which layer, and what was bought after it. */
     public record Logged(double endSeconds, int pilot, int layer, Dive dive, List<String> bought) {}
 
@@ -148,21 +231,25 @@ public final class ProgressionModel {
         private final Map<ComponentTrack, Integer> tiers = new EnumMap<>(ComponentTrack.class);
         private final Set<String> owned = new HashSet<>();
         private double clock;
-        private int layer = 1;
-        private int zone;
-        private double rowsInZone;
-        private double walls;
+        private Digging digging;
+        /** The deepest layer the pod has been ready for. */
+        private int readyFor = 1;
 
-        private Pod(int number) {
+        private Pod(int number, Digging digging) {
             this.number = number;
+            this.digging = digging;
+        }
+
+        private int layer() {
+            return digging.layer();
+        }
+
+        private RealPods.Fit fit() {
+            return RealPods.fit(chassis, tiers);
         }
 
         private int tier(ComponentTrack track) {
             return tiers.getOrDefault(track, 0);
-        }
-
-        private boolean ready() {
-            return Buy.CORE.stream().allMatch(track -> tier(track) >= Math.min(track.maxTier(), chassis.tierCap()));
         }
     }
 
@@ -182,39 +269,44 @@ public final class ProgressionModel {
     private Climb run(int crew) {
         List<Pod> pods = new ArrayList<>();
         for (int number = 0; number < crew; number++) {
-            pods.add(new Pod(number));
+            pods.add(new Pod(number, new Digging(1, layers.getFirst().zones())));
         }
         List<Buy> wares = Buy.all().stream()
-                .filter(buy -> shopper == Shopper.EVERYTHING || buy.takesDeeper())
+                .filter(shopper::wants)
+                .filter(buy -> !(buy instanceof Buy.Part part && part.track() == whatIf.unsold()))
                 .toList();
         Pod lead = pods.getFirst();
         Map<String, List<Double>> bought = new LinkedHashMap<>();
         List<Logged> log = new ArrayList<>();
+        Map<Integer, List<Double>> ready = new TreeMap<>();
+        Map<Integer, Double> wentTo = new TreeMap<>();
+        List<Bought> buys = new ArrayList<>();
         Set<Transmission> heard = new HashSet<>();
         double account = 0;
         while (true) {
             Pod pod = pods.stream()
                     .filter(each -> next(each, lead, wares).isPresent()
-                            || deeper(each)
+                            || deeper(each, wares)
                             || (each != lead && next(lead, lead, wares).isPresent()))
                     .min(Comparator.comparingDouble((Pod each) -> each.clock).thenComparingInt(each -> each.number))
                     .orElse(null);
             if (pod == null) {
-                return new Climb(bought, log);
+                return new Climb(bought, log, ready, wentTo, buys);
             }
             if (pod.clock > MOST_SECONDS) {
                 throw new IllegalStateException("after " + pod.clock / 3600 + " hours a pilot still wants "
                         + next(pod, lead, wares).map(Buy::id).orElse("to go deeper"));
             }
-            if (deeper(pod)) {
+            if (deeper(pod, wares)) {
                 // On the way down they pass the zones they have not worked, and hear what is said there.
-                for (int zone = 0; zone < layers.get(pod.layer - 1).size(); zone++) {
-                    account += bonuses(pod.layer, zone, heard);
+                for (int zone = 0; zone < layers.get(pod.layer() - 1).zones().size(); zone++) {
+                    account += bonuses(pod.layer(), zone, heard);
                 }
-                pod.layer++;
-                pod.zone = 0;
-                pod.rowsInZone = 0;
-                pod.walls = 0;
+                pod.digging =
+                        new Digging(pod.layer() + 1, layers.get(pod.layer()).zones());
+                if (pod == lead) {
+                    wentTo.put(pod.layer(), pod.clock);
+                }
             }
             // (A) The tow job (#2204) is the first pilot's trip after their second dive, and takes a trip of its own.
             if (whatIf.towJob()
@@ -223,10 +315,9 @@ public final class ProgressionModel {
                 pod.clock += pilot.get(Assumption.TOW_SECONDS);
                 account += HangarTuning.DEFAULT.jobBounty();
             }
-            int layer = pod.layer;
-            ZoneOre zone = layers.get(layer - 1).get(pod.zone);
-            account += bonuses(layer, pod.zone, heard);
-            Dive dive = dive(pod, zone);
+            int layer = pod.layer();
+            account += bonuses(layer, pod.digging.zone(), heard);
+            Dive dive = pod.digging.dive(pilot, pod.fit(), whatIf.luck());
             // The clock starts as the first dive reaches the layer: the way there is the opening's.
             pod.clock +=
                     log.size() < pods.size() ? dive.seconds() - Dive.downSeconds(Dive.rowsAbove(1)) : dive.seconds();
@@ -241,65 +332,56 @@ public final class ProgressionModel {
                     home = true;
                 }
                 Buy buy = want.get();
+                if (pod == lead) {
+                    buys.add(new Bought(buy, pod.fit(), layer));
+                }
                 account -= whatIf.price(buy);
                 account += take(pod, buy, heard);
                 bought.computeIfAbsent(buy.id(), id -> new ArrayList<>()).add(pod.clock);
                 basket.add(buy.id());
             }
             log.add(new Logged(pod.clock, pod.number, layer, dive, List.copyOf(basket)));
+            while (isReady(pod, pod.readyFor + 1)) {
+                pod.readyFor++;
+                ready.computeIfAbsent(pod.readyFor, deeper -> new ArrayList<>()).add(pod.clock);
+            }
         }
     }
 
-    private Dive dive(Pod pod, ZoneOre zone) {
-        List<ZoneOre> zones = layers.get(pod.layer - 1);
-        double zoneRows = CampaignBands.layer(pod.layer).height() / (double) zones.size();
-        Dive dive = Dive.run(
-                pilot,
-                pod.chassis,
-                RealPods.stats(pod.chassis, pod.tiers),
-                pod.layer,
-                zone,
-                pod.zone * zoneRows + pod.rowsInZone,
-                zoneRows - pod.rowsInZone,
-                pod.walls,
-                whatIf.luck());
-        pod.rowsInZone += dive.rows();
-        pod.walls = dive.wallsLeft();
-        if (pod.rowsInZone >= zoneRows && pod.walls < 1) {
-            pod.zone = (pod.zone + 1) % zones.size();
-            pod.rowsInZone = 0;
-            pod.walls = 0;
-        }
-        return dive;
+    private boolean isReady(Pod pod, int layer) {
+        return layer <= whatIf.layers()
+                && Ready.chassisFits(pod.chassis, layer)
+                && Ready.forLayer(pod.fit(), layers.get(layer - 1)).is(pilot);
     }
 
     /** From the outpost to the colony's terminals and back, with the stop there. */
     private double tripHome(Pod pod) {
         double rows = Dive.rowsAbove(1);
-        for (int above = 1; above <= Dive.outpost(pod.layer); above++) {
+        for (int above = 1; above <= Dive.outpost(pod.layer()); above++) {
             rows += CampaignBands.layer(above).height();
         }
-        return Dive.upSeconds(RealPods.stats(pod.chassis, pod.tiers), rows, 0)
-                + pilot.get(Assumption.TOWN_SECONDS)
-                + Dive.downSeconds(rows);
+        return Dive.upSeconds(pod.fit().stats(), rows, 0) + pilot.get(Assumption.TOWN_SECONDS) + Dive.downSeconds(rows);
     }
 
     /** True when the pilot goes down a layer before the next dive. */
-    private boolean deeper(Pod pod) {
-        return pod.layer < whatIf.layers()
-                && pod.ready()
-                && pod.chassis.tierCap() >= CaveSurvey.podOf(pod.layer + 1).tierCap();
+    private boolean deeper(Pod pod, List<Buy> wares) {
+        return pod.layer() < whatIf.layers()
+                && Ready.chassisFits(pod.chassis, pod.layer() + 1)
+                && (pod.readyFor > pod.layer() || wares.stream().noneMatch(buy -> wants(pod, buy)));
     }
 
-    /** The cheapest thing the pilot can use and does not have; the first of {@link Buy#all} at the same price. */
+    /**
+     * The cheapest thing the pilot can use and does not have, of what their kind buys first while there is any; the
+     * first of {@link Buy#all} at the same price.
+     */
     private Optional<Buy> next(Pod pod, Pod lead, List<Buy> wares) {
         return wares.stream()
                 .filter(buy -> wants(pod, buy) && (pod == lead || lead.owned.contains(buy.id())))
-                .min(Comparator.comparingLong(whatIf::price));
+                .min(Comparator.comparing((Buy buy) -> !shopper.leads(buy)).thenComparingLong(whatIf::price));
     }
 
-    private static boolean wants(Pod pod, Buy buy) {
-        if (pod.owned.contains(buy.id()) || buy.fromLayer() > pod.layer) {
+    private boolean wants(Pod pod, Buy buy) {
+        if (pod.owned.contains(buy.id()) || (buy.fromLayer() > pod.layer() && !shopper.leads(buy))) {
             return false;
         }
         return switch (buy) {

@@ -1,0 +1,94 @@
+package io.github.pkeppeler.deepcharter.test.support.balance;
+
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
+import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
+import java.util.Locale;
+
+/**
+ * What one upgrade changes about what a pod can do (#2316), over a whole layer.
+ *
+ * @param haul    the change in dollars a minute, as a share
+ * @param reach   the change in how deep the pod gets and comes back on its tank, as a share
+ * @param survive the change in how many dives' harm the hull takes, as a share; 0 where nothing harms it
+ */
+record Effect(double haul, double reach, double survive) {
+    static final Effect NONE = new Effect(0, 0, 0);
+
+    /** What {@code ground} becomes when a pod goes from {@code before} to {@code after}. */
+    static Effect of(RealPods.Fit before, RealPods.Fit after, Digging.Ground ground) {
+        Digging.Work was = Digging.wholeLayer(before, ground);
+        Digging.Work is = Digging.wholeLayer(after, ground);
+        return new Effect(
+                (is.dollarsAMinute() - was.dollarsAMinute()) / Math.abs(was.dollarsAMinute()),
+                reachBlocks(after.stats(), ground.pilot()) / reachBlocks(before.stats(), ground.pilot()) - 1,
+                was.harm() == 0 || is.harm() == 0
+                        ? 0
+                        : after.stats().maxHull() / is.harm() / (before.stats().maxHull() / was.harm()) - 1);
+    }
+
+    /** Blocks of open shaft that the pod drives down and climbs again, with a stock bay of the commonest ore aboard. */
+    static double reachBlocks(PodStats stats, Pilot pilot) {
+        float load = PodStats.base().cargoSlots() * OreType.IRONIUM.mass();
+        double down = EarlyRunModel.driveDownLitres(stats, 1000) / 1000;
+        double up = Dive.upSeconds(stats, 1, load) * (stats.movingLitresPerSecond() + stats.idleLitresPerSecond());
+        return (1 - pilot.get(Assumption.SPARE_TANK)) * stats.tankLitres() / (down + up);
+    }
+
+    /** The largest of the three. */
+    double most() {
+        return Math.max(haul, Math.max(reach, survive));
+    }
+
+    /** Each ability at the better of the two. */
+    Effect orBetter(Effect other) {
+        return new Effect(Math.max(haul, other.haul), Math.max(reach, other.reach), Math.max(survive, other.survive));
+    }
+
+    /** True when {@code other} gives at least as much of everything and more of something. */
+    boolean isUnder(Effect other) {
+        return haul <= other.haul
+                && reach <= other.reach
+                && survive <= other.survive
+                && haul + reach + survive < other.haul + other.reach + other.survive;
+    }
+
+    String words() {
+        return String.format(
+                Locale.ROOT,
+                "haul %+d%%, reach %+d%%, survive %+d%%",
+                Math.round(haul * 100),
+                Math.round(reach * 100),
+                Math.round(survive * 100));
+    }
+
+    /**
+     * What a track gives that the model cannot put a number on, in a word; empty for one that it measures. A better
+     * tier of these counts as a payoff because its own number is better, and the report says that it is not measured.
+     */
+    static String stated(Buy buy) {
+        return switch (buy) {
+            case Buy.Part part ->
+                switch (part.track()) {
+                    case SCANNER, LIGHTS, CONSOLE, LOCATOR, LISTENER, RETURN_GAUGE, FOSSIL_SENSOR -> "sight";
+                    case STRONGBOX -> "keeping";
+                    // It feeds a liner and a shield here, and the pilot's own lining and building, which are not.
+                    case SPOIL_HOPPER -> "slag brick";
+                    case DRILL,
+                            HULL,
+                            ENGINE,
+                            FUEL_TANK,
+                            RADIATOR,
+                            CARGO_BAY,
+                            LINER,
+                            SOUNDER,
+                            BRACE,
+                            HEAT_SHIELD,
+                            COOLANT -> "";
+                };
+            case Buy.Suit suit -> "time on foot";
+            case Buy.Restore restore -> "the next layer";
+        };
+    }
+}

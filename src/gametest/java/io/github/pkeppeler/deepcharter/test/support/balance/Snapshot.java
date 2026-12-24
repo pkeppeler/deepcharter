@@ -64,6 +64,7 @@ public final class Snapshot {
         dives(lines);
         upgrades(lines);
         pace(lines);
+        lines.addAll(new Questions(ProgressionModel.WhatIf.AS_IT_IS, 1).lines());
         assumptions(lines);
         return lines;
     }
@@ -174,14 +175,17 @@ public final class Snapshot {
     private static void dives(List<String> lines) {
         for (Map.Entry<String, Dive> entry : Dives.byZone().entrySet()) {
             Dive dive = entry.getValue();
-            lines.add("dive %s: %.1f minutes, %.0f ores for %s, %s spent, home on %s"
-                    .formatted(
-                            entry.getKey(),
-                            dive.seconds() / 60,
-                            dive.ores(),
-                            dollars(coarse(dive.gross())),
-                            dollars(coarse(dive.costs())),
-                            dive.end().words()));
+            lines.add(
+                    "dive %s: %.1f minutes, %.0f ores for %s, %s spent, home on %s, %.0f in 100 cut short and %.1f wrecked"
+                            .formatted(
+                                    entry.getKey(),
+                                    dive.seconds() / 60,
+                                    dive.ores(),
+                                    dollars(coarse(dive.gross())),
+                                    dollars(coarse(dive.costs())),
+                                    dive.end().words(),
+                                    dive.cutShort() * 100,
+                                    dive.wreck() * 100));
         }
     }
 
@@ -216,7 +220,7 @@ public final class Snapshot {
 
     private void pace(List<String> lines) {
         lines.add(
-                "pace solo: the Mole is finished after %d dives with %d upgrades, at most %d in a row with nothing bought"
+                "pace solo: they leave layer 1 after %d dives with %d upgrades, at most %d in a row with nothing bought"
                         .formatted(
                                 solo.moleDives(0).size(),
                                 solo.moleDives(0).stream()
@@ -230,7 +234,10 @@ public final class Snapshot {
         lines.add("pace crew of %d: their Moles are finished at %s min".formatted(CREW, String.join(", ", finished)));
     }
 
-    /** Each judgment of the model, and how far the climb hangs on it: a twentieth is as fine as that can be told. */
+    /**
+     * Each judgment of the model, and how far the climb hangs on it, to the nearest twentieth. One it hangs on a lot
+     * is worth measuring in play.
+     */
     private void assumptions(List<String> lines) {
         for (Assumption assumption : Assumption.values()) {
             double most = 0;
@@ -248,7 +255,9 @@ public final class Snapshot {
                             BigDecimal.valueOf(assumption.value())
                                     .stripTrailingZeros()
                                     .toPlainString(),
-                            twentieths == 0 ? "next to nothing" : "up to about " + 5 * twentieths + "%"));
+                            twentieths == 0
+                                    ? "next to nothing"
+                                    : "about " + 5 * twentieths + "%" + (twentieths >= 3 ? ": worth measuring" : "")));
         }
     }
 

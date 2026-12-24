@@ -13,10 +13,12 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
+import io.github.pkeppeler.deepcharter.test.support.balance.HullChance;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.WhatIf;
+import io.github.pkeppeler.deepcharter.test.support.balance.Questions;
 import io.github.pkeppeler.deepcharter.test.support.balance.RealPods;
 import io.github.pkeppeler.deepcharter.test.support.balance.Snapshot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -24,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.slf4j.Logger;
@@ -71,6 +74,35 @@ public class BalanceModelTest {
             Map.entry("silverium", 100L),
             Map.entry("goldium", 250L),
             Map.entry("platinium", 750L));
+
+    /**
+     * What today's game misses of the hard questions: #2267 mends each and takes it off. Never answer a miss with a
+     * wider range or another {@link Assumption}.
+     */
+    private static final Set<String> MENDED_BY_2267 = Set.of(
+            "pace layer 2",
+            // Weight ends the dive before a bigger bay is full, and an engine lifts hardly more.
+            "payoff cargo_bay 2",
+            "payoff cargo_bay 3",
+            "payoff cargo_bay 4",
+            "payoff engine 1",
+            "payoff engine 3",
+            "payoff engine 4",
+            // Below layer 2 most of the way is open cave, and little is left to drill.
+            "payoff drill 3",
+            "payoff drill 4",
+            // The crust takes less hull than a pilot has who turns back in time.
+            "payoff brace 1",
+            // The tier below already stops nearly all the lava there is.
+            "payoff liner 2",
+            "payoff coolant 3",
+            "payoff heat_shield 3",
+            "stakes layer 2 given up",
+            // Restoring a bigger pod is priced as finding it, never on debt, and it cannot be given up.
+            "stakes layer 3 towed home",
+            "stakes layer 3 way back",
+            "stakes layer 4 towed home",
+            "stakes layer 4 way back");
 
     @GameTest
     public void theBalanceIsWhatTheCommittedSnapshotSays(GameTestHelper helper) {
@@ -149,7 +181,8 @@ public class BalanceModelTest {
      * Two marks of one session. The first is no proof: {@link Assumption#AIM_SECONDS} was chosen to land near it, and
      * it is here so that the model does not drift away from it. The second was not fitted. Nobody wrote down how many
      * shared the account, so what was played has to lie between a crew of four's time and one player's. The prices are
-     * that day's and there is no tow job, which came later, so a new price cannot fail this.
+     * that day's for the parts and layer 1's ores, and there is no tow job, which came later. Fuel, repairs, charges,
+     * finds and message bonuses are read as they are now.
      */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {
@@ -172,7 +205,9 @@ public class BalanceModelTest {
                 helper,
                 four <= played && played <= alone,
                 "a Mole's best parts take a crew of four %.0f s after reaching layer 1 and one player %.0f s, and the"
-                        + " playtest's %.0f s is not between them: the model is wrong",
+                        + " playtest's %.0f s is not between them: the model is wrong. If you changed how a dive goes on"
+                        + " purpose (ore, power, fuel, repair), that playtest no longer describes this game: drop this"
+                        + " mark or take a newer play from the log, and say so. Never tune an Assumption to get back",
                 four,
                 alone,
                 played);
@@ -205,7 +240,8 @@ public class BalanceModelTest {
                 Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, shopper, dearer);
                 Climb crew = ProgressionModel.climb(4, Pilot.TYPICAL, shopper, dearer);
                 LOGGER.info(
-                        "[balance] curve x{} {}: Mole {} min, {} upgrades in {} dives, longest wait {}, in the first hour {},"
+                        "[balance] curve x{} {}: Mole {} min, {} upgrades in {} dives, longest wait {}, in the first hour {}, ready for"
+                                + " layer 2 at {}, and the last of four at {},"
                                 + " Prospector {}, Badger {}, engine 4 {}, crew's Moles {} {} {} {}",
                         times,
                         shopper,
@@ -218,6 +254,8 @@ public class BalanceModelTest {
                         solo.bought().values().stream()
                                 .filter(at -> at.getFirst() <= 3600)
                                 .count(),
+                        solo.readyFor(2, 0).map(Math::round).orElse(-1L),
+                        crew.readyFor(2, 3).map(Math::round).orElse(-1L),
                         Math.round(solo.first("prospector restore").orElseThrow()),
                         Math.round(solo.first("badger restore").orElseThrow()),
                         Math.round(solo.first("engine 4").orElseThrow()),
@@ -300,9 +338,100 @@ public class BalanceModelTest {
                     helper,
                     none.dives().getFirst().dive().gross()
                             != gold.dives().getFirst().dive().gross(),
-                    "for a pilot who takes one ore in %s, no gold on walls changes nothing: the question is not asked",
+                    "for a pilot who takes one ore in %s, no gold on walls changes nothing: the question is not asked."
+                            + " If your change takes all Goldium and Platinium off the top zone's walls, delete this test",
                     picky);
         }
+        helper.succeed();
+    }
+
+    /** Pace, payoff and stakes (#2316) hold, but for what #2267 mends. */
+    @GameTest
+    public void theHardQuestionsHoldButForWhatTheReworkMends(GameTestHelper helper) {
+        Map<String, String> misses = new Questions(WhatIf.AS_IT_IS, 1).misses();
+        List<String> wrong = new ArrayList<>();
+        misses.forEach((what, why) -> {
+            LOGGER.info("[balance] missed, {}: {}", what, why);
+            if (!MENDED_BY_2267.contains(what)) {
+                wrong.add(what + ": " + why);
+            }
+        });
+        MENDED_BY_2267.stream()
+                .filter(what -> !misses.containsKey(what))
+                .sorted()
+                .forEach(what -> wrong.add(what + ": it holds now, so take it out of MENDED_BY_2267"));
+        expect(helper, wrong.isEmpty(), "the balance misses a hard range (#2316):\n  %s", String.join("\n  ", wrong));
+        helper.succeed();
+    }
+
+    /** Pace broken on purpose, both ways: layer 1's parts far too dear, and nothing down there to be ready for. */
+    @GameTest
+    public void aPaceOutsideItsRangeNamesTheLayer(GameTestHelper helper) {
+        expectMiss(helper, new Questions(WhatIf.layerOnePricesTimes(40), 1), "pace layer 2", "too much");
+        expectMiss(helper, new Questions(WhatIf.withoutDanger(), 1), "pace layer 2", "too little");
+        helper.succeed();
+    }
+
+    /** Payoff broken on purpose: with no danger, what only guards against it does nothing. */
+    @GameTest
+    public void anUpgradeThatDoesNothingIsNamed(GameTestHelper helper) {
+        Questions harmless = new Questions(WhatIf.withoutDanger(), 1);
+        for (String part : List.of("hull 1", "radiator 1", "heat_shield 1", "liner 1", "sounder 1", "coolant 1")) {
+            expectMiss(helper, harmless, "payoff " + part, "Make it do more");
+        }
+        helper.succeed();
+    }
+
+    /** Stakes broken on purpose: every loss at ten times its cost, and at a tenth. */
+    @GameTest
+    public void aLossThatCostsTooMuchOrTooLittleIsNamed(GameTestHelper helper) {
+        for (double times : new double[] {10, 0.1}) {
+            Questions broken = new Questions(WhatIf.AS_IT_IS, times);
+            for (int layer = 1; layer <= 2; layer++) {
+                expectMiss(helper, broken, "stakes layer %d towed home".formatted(layer), "the restore's price");
+                expectMiss(helper, broken, "stakes layer %d given up".formatted(layer), "write-off");
+            }
+        }
+        helper.succeed();
+    }
+
+    private static void expectMiss(GameTestHelper helper, Questions questions, String what, String says) {
+        String why = questions.misses().get(what);
+        expect(helper, why != null && why.contains(says), "broken on purpose, '%s' reads: %s", what, why);
+    }
+
+    /** The three parts that looked worthless while nothing hurt a pod: each pays in layer 2, and only for its danger. */
+    @GameTest
+    public void hullRadiatorAndHeatShieldPayOnlyWhereThereIsDanger(GameTestHelper helper) {
+        Questions game = new Questions(WhatIf.AS_IT_IS, 1);
+        Questions harmless = new Questions(WhatIf.withoutDanger(), 1);
+        for (ComponentTrack track : List.of(ComponentTrack.HULL, ComponentTrack.RADIATOR, ComponentTrack.HEAT_SHIELD)) {
+            double pays = game.haulInLayerTwo(track);
+            double without = harmless.haulInLayerTwo(track);
+            LOGGER.info("[balance] {} adds {} of a layer 2 Mole's haul, {} with no danger", track.id(), pays, without);
+            expect(helper, pays > 0.01, "a %s adds %s of the haul in layer 2: the model has no danger", track, pays);
+            expect(helper, Math.abs(without) < 1e-9, "with no danger a %s still adds %s", track, without);
+        }
+        helper.succeed();
+    }
+
+    /** The sum behind every wreck here, on a hull of 100 that two blows of 60 may each strike with even odds. */
+    @GameTest
+    public void theChanceOfAWreckIsWorkedOutAndNotRolled(GameTestHelper helper) {
+        HullChance hull = new HullChance(100);
+        hull.hit(0.5, 60);
+        hull.hit(0.5, 60);
+        double wrecked = hull.takeWrecked();
+        HullChance.Leaving hurt = hull.leave(0.4);
+        HullChance.Leaving whole = hull.leave(1);
+        expect(helper, Math.abs(wrecked - 0.25) < 1e-9, "both blows strike in %s of the dives, not a quarter", wrecked);
+        expect(
+                helper,
+                Math.abs(hurt.share() - 0.5) < 1e-9 && Math.abs(hurt.hullLost() - 30) < 1e-9,
+                "one blow strikes in %s of the dives and takes %s hull, not half and 30",
+                hurt.share(),
+                hurt.hullLost());
+        expect(helper, Math.abs(whole.share() - 0.25) < 1e-9, "%s of the dives are whole, not a quarter", whole);
         helper.succeed();
     }
 }

@@ -1,0 +1,36 @@
+---
+status: accepted
+---
+
+# The balance is judged by six questions, and three of them can fail a build
+
+Issue [#2316](https://github.com/pkeppeler/deepcharter/issues/2316), part of [#2193](https://github.com/pkeppeler/deepcharter/issues/2193). Builds on [ADR 0222](0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md), whose model had no targets.
+
+## Context
+
+The model measured one thing: how long until everything is bought. The user (2026-12-23) does not mind a long way to 100%. What counts is when a player is ready for the next layer, whether an upgrade is worth having and what a mistake costs. The model also had no danger in it, so every part that guards a pod looked worthless.
+
+## Decision
+
+- **Six questions.** Pace, payoff and stakes are held to a range in `BalanceModelTest`. Choice and crew warn in `balance/snapshot.txt`, and extras is only reported there. A warning never fails.
+- **Danger is counted on real terrain,** by the same survey that counts ore: gas set off, lava opened and falls into caves, for each zone, apart for rows bored down and slabs bored for ore on walls.
+- **What a hit costs is the game's own sum,** asked of a real pod with its parts on. A part that softens a blow counts the day it does.
+- **A dive carries the chance of each hull state.** At every step some share of dives turns back hurt and some share is a wreck, which is towed home. It is a sum and never a roll, so the same code gives the same answer.
+- **Ready** is three numbers in `Assumption`: haul, tank left and chance of a wreck, on the average dive over the whole layer. The first zone alone will not do: it is mostly open cave, and lets a stock Mole through after one dive.
+- **A pilot goes a layer deeper when ready,** and no longer when five parts are at their best.
+- **Payoff is the most an upgrade does** to haul, reach or survive: as bought in any of four builds, taken off the layer's finished pod, or alone on the layer's own pod. One that only looks poor beside a cheaper part is a warning under choice.
+- **What the model cannot measure is stated:** sight, time on foot and slag brick. The report says so on each line.
+- **Core is measured:** a track is core for a layer when a player who cannot buy it is ready later.
+- **What today's game misses is a list in the test, `MENDED_BY_2267`.** A new miss fails, and so does an entry that no longer misses. Nobody widens a range or changes an `Assumption` to pass.
+
+## Considered options
+
+- **Rolling dice for wrecks, many dives over.** Rejected: the answer would move with the seed, and a rare wreck needs many rolls.
+- **"Survive" as the share of dives not cut short.** Tried and dropped: it is 1 as soon as one part makes a pod safe, so the next one reads as nothing. It is now how many dives' harm the hull takes, a capacity like reach.
+- **Danger from the bore bot of `LavaBoreTest`.** It plays real ticks and takes minutes for one layer and one pod. Its measurements give the pilot's three numbers for lava and gas instead.
+
+## Consequences
+
+- The user decided the range for layer 2 (45 to 75 minutes). The ranges for payoff and stakes are the builder's until the user has seen them, and pace has no range below layer 2 yet.
+- Tests that hold a price to `Dives` now read an income with danger in it.
+- Terrain that changes where gas or lava lies fails the survey, as ore does.

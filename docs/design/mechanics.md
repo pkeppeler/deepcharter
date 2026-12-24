@@ -112,7 +112,7 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Knobs.** `OreType` values and masses; the fill JSONs (`fill_<zone>.json`), whose new-ore chances follow the rule above; `OrePlacementTest.WINDOW_MAX` and `WINDOW_MIN`. A jump in a zone's income shows on its `dive` line in `balance/snapshot.txt`.
 
-**Open.** The layers 5 to 7 ores ship with their layers, each with the same rule. Layer 4's shipped with it (#2162); its income is in `balance/snapshot.txt` too, with no bound yet (#2316). Catalysts are out of this bundle.
+**Open.** The layers 5 to 7 ores ship with their layers, each with the same rule. Layer 4's shipped with it (#2162); its income is in `balance/snapshot.txt` too. Catalysts are out of this bundle.
 
 ## Finds (#1659)
 

@@ -37,10 +37,27 @@ public enum Assumption {
     LEAST_CLIMB(0.5, "share of the pod's best climb that it keeps under a full load"),
     /** Finding the tow job's wreck in the middle of layer 1, hitching it and flying it home. */
     TOW_SECONDS(300, "seconds the first tow takes, for the tow job's pay"),
-    /** Bumps, gas and lava, mended at the station after each dive. */
-    HULL_LOST(20, "hull points lost on a dive and mended after it"),
+    /** Small bumps on the way: gas, lava and falls are {@link Hazards}'. */
+    HULL_LOST(5, "hull points lost to small bumps on a dive"),
+    /**
+     * As the bore bot that reacts after half a second and climbs out measured it: 55 ticks in lava a bore over 1.06
+     * contacts (docs/design/mechanics.md, "The heat shield vs. the ladder").
+     */
+    LAVA_SECONDS(2.6, "seconds in lava each time a bore opens some"),
+    /** Of the pockets a sounder marked, the bot with one stepped round three for each one it set off. */
+    GAS_HEARD(0.75, "share of the gas pockets that a sounder marks which the pilot steps round"),
+    /** A pilot holds the rotor on when a bore breaks into a cave, but for the odd time. */
+    LANDINGS_MISSED(0.05, "share of the drops into a cave that a pilot does not brake"),
+    /** One more blast would end the pod about here, so the pilot takes home what they have. */
+    TURN_BACK(0.4, "share of the hull left at which a pilot goes home"),
     /** Blasting charges, bought as they are used, in a zone that has Company rock. */
-    CHARGES(1, "blasting charges used on a dive where there is Company rock");
+    CHARGES(1, "blasting charges used on a dive where there is Company rock"),
+    /** The three that say when a pod is {@link Ready} for a layer. Half a load still beats staying. */
+    READY_HAUL(0.5, "share of the layer's best undisturbed haul that a pod ready for it brings home"),
+    /** Over {@link #SPARE_TANK}, so that a wrong turn does not strand a pilot who is new to the layer. */
+    READY_TANK(0.3, "share of the tank that a pod ready for a layer lands with"),
+    /** One dive in twenty: about once in the time a layer takes. */
+    READY_WRECK(0.05, "chance of a wreck on a dive that a pod ready for the layer may run");
 
     private final double value;
     private final String meaning;

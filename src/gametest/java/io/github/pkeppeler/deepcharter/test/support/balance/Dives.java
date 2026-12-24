@@ -20,7 +20,7 @@ public final class Dives {
 
     /** The typical pilot's first dive: a stock Mole into the top zone of layer 1, from the colony. */
     public static Dive first() {
-        return typical(Chassis.MOLE, Map.of(), 1, 0, BalanceFiles.read(BalanceFiles.CAVE_ORE));
+        return typical(RealPods.fit(Chassis.MOLE, Map.of()), 1, 0, BalanceFiles.read(BalanceFiles.CAVE_ORE));
     }
 
     /**
@@ -32,36 +32,31 @@ public final class Dives {
                 byZone().get(EarlyRunModel.zoneNames(layer).getFirst()), "every built zone has a dive");
     }
 
+    /** The layer's own pod with the best main parts it takes, and nothing else. */
+    static RealPods.Fit bestPod(int layer) {
+        Chassis chassis = CaveSurvey.podOf(layer);
+        Map<ComponentTrack, Integer> best = new EnumMap<>(ComponentTrack.class);
+        Buy.CORE.forEach(track -> best.put(track, Math.min(track.maxTier(), chassis.tierCap())));
+        return RealPods.fit(chassis, best);
+    }
+
     /** The typical pilot's dive into each built zone, by the zone's name. */
     public static Map<String, Dive> byZone() {
         Map<String, Dive> dives = new LinkedHashMap<>();
         List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
-            Chassis chassis = CaveSurvey.podOf(layer);
-            Map<ComponentTrack, Integer> best = new EnumMap<>(ComponentTrack.class);
-            Buy.CORE.forEach(track -> best.put(track, Math.min(track.maxTier(), chassis.tierCap())));
             List<String> zones = EarlyRunModel.zoneNames(layer);
             for (int index = 0; index < zones.size(); index++) {
-                dives.put(zones.get(index), typical(chassis, best, layer, index, survey));
+                dives.put(zones.get(index), typical(bestPod(layer), layer, index, survey));
             }
         }
         return dives;
     }
 
     /** The typical pilot's dive from the top of the zone {@code index} of {@code layer}, the zones above it dug. */
-    private static Dive typical(
-            Chassis chassis, Map<ComponentTrack, Integer> parts, int layer, int index, List<String> survey) {
+    private static Dive typical(RealPods.Fit fit, int layer, int index, List<String> survey) {
         List<String> zones = EarlyRunModel.zoneNames(layer);
         double rows = CampaignBands.layer(layer).height() / (double) zones.size();
-        return Dive.run(
-                Pilot.TYPICAL,
-                chassis,
-                RealPods.stats(chassis, parts),
-                layer,
-                ZoneOre.load(zones.get(index), survey),
-                index * rows,
-                rows,
-                0,
-                null);
+        return Dive.run(Pilot.TYPICAL, fit, layer, ZoneOre.load(zones.get(index), survey), index * rows, rows, 0, null);
     }
 }
