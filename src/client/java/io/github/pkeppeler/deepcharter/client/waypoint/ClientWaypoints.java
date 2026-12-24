@@ -87,7 +87,7 @@ public final class ClientWaypoints {
                 Optional.of(back -> edit(client, waypoint.id(), back)));
     }
 
-    /** One that a crewmate shares: the list, the map and the world say whose it is, so it is not taken for one's own. */
+    /** One that a crewmate shares: the list, the map and the world say whose it is, unlike the player's own. */
     private static WaypointRow crewRow(Minecraft client, CrewWaypointsPayload.Shared shared, WaypointState state) {
         Waypoint waypoint = shared.waypoint();
         int colour = WaypointLook.current().color(waypoint.mark());

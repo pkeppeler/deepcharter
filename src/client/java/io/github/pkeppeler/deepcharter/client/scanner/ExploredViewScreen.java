@@ -739,9 +739,9 @@ public final class ExploredViewScreen extends Screen {
     }
 
     /**
-     * The {@link ScanMarks}, kept on the scan of now: never on ground that is only remembered. The scan's own view shows
-     * them as the cockpit's map does. In another, a mark off the cut is hollow, and a gap is drawn only where the cut
-     * holds it. From above a gap is under the pod's mark, so it is a square round it.
+     * The {@link ScanMarks}, kept on the scan of now: never on ground that is only remembered. The scan's own view
+     * shows them as the cockpit's map does. In another, a mark off the cut is hollow, and a gap is drawn only where the
+     * cut holds it. From above a gap is under the pod's mark, so it is a square round it.
      */
     private void liveMarks(
             GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look, ScanMarks marks) {

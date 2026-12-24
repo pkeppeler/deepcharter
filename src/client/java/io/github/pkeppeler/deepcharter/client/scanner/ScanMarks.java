@@ -111,8 +111,9 @@ record ScanMarks(List<Point> points, List<Gap> gaps, List<Line> lines) {
     }
 
     /**
-     * {@code point} over the middle of {@code cell}, kept inside {@code shown}: a mark beyond what shows is drawn at its
-     * edge, so it points the way. Hollow, it is a place off what the view is cut through. Answers where it was drawn.
+     * {@code point} over the middle of {@code cell}, kept inside {@code shown}: a mark beyond what shows is drawn at
+     * its edge, so it points the way. Hollow, it is a place off what the view is cut through. Answers where it was
+     * drawn.
      */
     static ScreenRectangle draw(
             GuiGraphicsExtractor graphics, Point point, ScreenRectangle cell, ScreenRectangle shown, boolean hollow) {

@@ -59,8 +59,8 @@ final class CrewFeed {
     private final Consumer<ExploredMap.At> watcher = this::changed;
 
     /**
-     * Whose ground the client has been given of a level it no longer shows, or shows now; kept until they leave the crew,
-     * so the player is told of it once whichever layer they look at then.
+     * Whose ground the client has been given of a level it no longer shows, or shows now; kept until they leave the
+     * crew, so the player is told of it once whichever layer they look at then.
      */
     private final Set<UUID> given = new HashSet<>();
 
