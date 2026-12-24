@@ -482,7 +482,7 @@
   "deepcharter.spec.value.map_above": "THREE VIEWS",
   "deepcharter.spec.item.part_map_outlines": "A map outlines part. Tunnels up to 32 m off, in outline.",
   "deepcharter.spec.value.map_outlines": "NEAR TUNNELS",
-  "deepcharter.spec.item.part_map_crew": "A crew map part. What crewmates explored, under slanted lines, and where they are.",
+  "deepcharter.spec.item.part_map_crew": "A crew map part. Ground your crew explored, and where they are.",
   "deepcharter.spec.value.map_crew": "CREW'S GROUND",
   "hud.deepcharter.objective.heading": "%s %s m",
   "deepcharter.objective.hopper.earn": "Earn $%s for a spoil hopper: drill more ore",
