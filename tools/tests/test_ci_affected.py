@@ -53,7 +53,7 @@ FILES = {
     f"{PKG}/evidence/OneScenario.java": "public class OneScenario extends EvidenceScenario { void run() { new Mid().run(); } }\n",
     "gradle/server-test-weights.txt": "".join(f"{n}Test 10\n" for n in ("Alpha", "Depth", "Mid", "Far", "Beta", "Hint", "Sound", "Lang")),
     "gradle/client-test-weights.txt": "OneClientTest 40\nTwoClientTest 40\nThreeClientTest 40\n",
-    "gradle/ci-budget.txt": "server-shard-seconds 100\nclient-shard-seconds 100\n",
+    "gradle/ci-budget.txt": "server-shard-seconds 100\nclient-shard-seconds 100\nfallback-server-shards 1\nfallback-client-shards 1\n",
 }
 FULL = {"server": 16, "client": 34}
 
@@ -251,6 +251,82 @@ class MemberTest(unittest.TestCase):
             core = FILES[f"{MAIN}/Core.java"]
             touched = plan([f"{MAIN}/Core.java"], files=users, old={f"{MAIN}/Core.java": core.replace("return 2", "return 3")})
             self.assertEqual(["DepthTest"], names(touched, "server"))
+
+
+class SilentChangeTest(unittest.TestCase):
+    """A change the graph follows to no test (#2332) runs the tests of its package, and says so."""
+
+    BLOCK = f"{MAIN}/feature/Block.java"
+    TEXT = (
+        "public class Block extends Base { public static int size() { return 1; } "
+        "@Override public int use() { return 2; } }\n"
+    )
+    BLOCK_TEST = f"{PKG}/BlockTest.java"
+
+    def files(self, referrers: int) -> dict[str, str]:
+        """Block with this many files referring to it: BlockTest and main users."""
+        users = {f"{MAIN}/User{i}.java": f"public class User{i} {{ int u() {{ return Block.size(); }} }}\n" for i in range(referrers - 1)}
+        test = f"public class BlockTest {{ {GAME_TEST} {{ Block.size(); }} }}\n"
+        return {**users, self.BLOCK: self.TEXT, self.BLOCK_TEST: test}
+
+    def change(self, referrers: int, old: str, new: str) -> dict[str, str]:
+        return plan([self.BLOCK], files=self.files(referrers), old={self.BLOCK: self.TEXT.replace(new, old)})
+
+    def test_forty_referrers_is_no_hub_and_its_override_runs_what_names_the_file(self):
+        result = self.change(40, "return 3;", "return 2;")
+        self.assertIn("BlockTest", names(result, "server"))
+        self.assertEqual("", result["why-full"])
+
+    def test_forty_one_referrers_and_an_override_body_runs_the_package_tests_and_says_why(self):
+        result = self.change(41, "return 3;", "return 2;")
+        self.assertEqual(["BlockTest"], names(result, "server"))
+        self.assertIn("Block.java: its change reaches no test", result["why-full"])
+
+    def test_forty_one_referrers_and_a_header_change_runs_the_package_tests_and_says_why(self):
+        result = self.change(41, "extends Old", "extends Base")
+        self.assertEqual(["BlockTest"], names(result, "server"))
+        self.assertIn("Block.java: its change reaches no test", result["why-full"])
+
+    def test_a_change_of_comments_and_layout_alone_runs_nothing(self):
+        result = plan([self.BLOCK], files=self.files(41), old={self.BLOCK: "// was\n" + self.TEXT.replace("{ return 2", "{\n    return 2")})
+        self.assertEqual([], names(result, "server"))
+        self.assertEqual("", result["why-full"])
+
+    def test_a_package_with_no_test_widens_to_the_packages_above(self):
+        files = {f"{MAIN}/feature/inner/Lone.java": "public class Lone { int a() { return 1; } }\n", **self.files(2)}
+        lone = f"{MAIN}/feature/inner/Lone.java"
+        result = plan([lone], files=files, old={lone: files[lone].replace("return 1", "return 2")})
+        self.assertEqual(["BlockTest"], names(result, "server"))
+
+    def test_no_test_anywhere_above_is_said(self):
+        lone = f"{CLIENT}/lone/Lone.java"
+        files = {lone: "public class Lone { int a() { return 1; } }\n"}
+        with mock.patch.dict(FILES, {f"{PKG}/OneClientTest.java": "public class OneClientTest implements FabricClientGameTest { }\n"}):
+            result = plan([lone], files=files, old={lone: files[lone].replace("return 1", "return 2")})
+        self.assertEqual(("0", "0"), (result["server-count"], result["client-count"]))
+        self.assertIn("Lone.java: its change reaches no test, and no test refers to its packages", result["why-full"])
+
+    def test_the_fallback_stops_at_its_shards_and_takes_the_tests_that_name_the_file_most(self):
+        files = self.files(41)
+        for n, mentions in (("Aaa", 1), ("Bbb", 3), ("Ccc", 2)):
+            files[f"{PKG}/{n}Test.java"] = f"public class {n}Test {{ {GAME_TEST} {{ {'Block.size(); ' * mentions}}} }}\n"
+        files["gradle/server-test-weights.txt"] = FILES["gradle/server-test-weights.txt"] + "AaaTest 50\nBbbTest 50\nCccTest 50\nBlockTest 50\n"
+        result = plan([self.BLOCK], files=files, old={self.BLOCK: self.TEXT.replace("return 2", "return 3")})
+        self.assertEqual(["BbbTest", "CccTest"], names(result, "server"), "one shard of 100 s holds the two that name Block most")
+        self.assertEqual("1", result["server-count"])
+
+    def test_every_silent_file_gets_a_test_however_full_the_fallback_is(self):
+        files = self.files(41)
+        other = f"{MAIN}/other/Plate.java"
+        files[other] = "public class Plate { int a() { return 1; } }\n"
+        files[f"{PKG}/PlateTest.java"] = f"public class PlateTest {{ {GAME_TEST} {{ Plate p; }} }}\n"
+        files["gradle/server-test-weights.txt"] = FILES["gradle/server-test-weights.txt"] + "PlateTest 100\nBlockTest 100\nAlphaTest 500\n"
+        result = plan(
+            [self.BLOCK, other],
+            files=files,
+            old={self.BLOCK: self.TEXT.replace("return 2", "return 3"), other: files[other].replace("return 1", "return 2")},
+        )
+        self.assertEqual(["BlockTest", "PlateTest"], names(result, "server"))
 
 
 class WiringTest(unittest.TestCase):
@@ -509,13 +585,17 @@ class FallBackTest(unittest.TestCase):
         self.assertEqual("false", result["client-full"])
 
 
+class FallBackBudgetTest(unittest.TestCase):
+    def test_the_fallback_is_at_most_one_wave_of_jobs(self):
+        budget = affected.shards.budgets(REPO)
+        for suite, workflow in (("server", "ci.yml"), ("client", "client-tests.yml")):
+            waves = [int(n) for n in re.findall(r"^\s*max-parallel: (\d+)", (REPO / ".github/workflows" / workflow).read_text(), re.M)]
+            with self.subTest(suite):
+                self.assertLessEqual(budget[f"fallback-{suite}-shards"], min(waves))
+
+
 class RealTreeSelectionTest(unittest.TestCase):
     """Over the real tree: no main or client file escapes the mapping unseen."""
-
-    # A file that selects no test, and why. A new entry needs a reason a reviewer can check.
-    ALLOWED: dict[str, str] = {
-        "src/main/java/io/github/pkeppeler/deepcharter/economy/Refund.java": "EconomyTest tests it, which every game change runs and this leaves out",
-    }
 
     @classmethod
     def setUpClass(cls):
@@ -530,33 +610,28 @@ class RealTreeSelectionTest(unittest.TestCase):
         result = affected.plan([path], "1-slug", set(), 16, 34)
         return reaches_nothing(result)
 
-    def test_no_main_or_client_file_selects_no_test_unless_listed_with_a_reason(self):
-        silent = [p for p in self.files if self.selects_nothing(p) and p not in self.ALLOWED]
+    def test_no_main_or_client_file_selects_no_test(self):
+        silent = [p for p in self.files if self.selects_nothing(p)]
         self.assertEqual([], silent, "these select no test: a class no test reaches, or a gap in the mapping")
-        stale = [p for p in self.ALLOWED if p not in self.files or not self.selects_nothing(p)]
-        self.assertEqual([], stale, "ALLOWED names a file that selects a test now or is gone")
+
+    def test_a_change_no_test_can_see_still_selects_one(self):
+        # The worst case the graph has (#2332): the old side holds one member more, which nothing names, so no file's change travels.
+        silent, fell_back = [], 0
+        for path in self.files:
+            new = (REPO / path).read_text()
+            end = new.rindex("}")
+            old = f"{new[:end]} int ciReachUnused; {new[end:]}"
+            result = affected.plan([path], "1-slug", set(), 16, 34, texts=lambda p: (old if p == path else None, new))
+            fell_back += f"{Path(path).name}: its change reaches no test" in result["why-full"]
+            if reaches_nothing(result):
+                silent.append(path)
+        self.assertEqual([], silent)
+        self.assertGreater(fell_back, 300, "the probe no longer exercises the fall-back")
 
 
 class RealTreeMemberSelectionTest(unittest.TestCase):
     """Over the real tree with a base: a change inside one member (the first string literal in code, not in a comment or an annotation)
-    selects a test, or is listed with the reason no test sees it. Files with no such literal are not probed."""
-
-    # A file whose probed member reaches no test, and why. A new entry needs a reason a reviewer can check against ADR 0122.
-    ALLOWED: dict[str, str] = {
-        "src/main/java/io/github/pkeppeler/deepcharter/economy/Refund.java": "EconomyTest tests it, which every game change runs and this leaves out",
-        "src/client/java/io/github/pkeppeler/deepcharter/client/theme/PanelLook.java": "FRAME is drawn by CrtDraw, a hub, which passes it to no test",
-        "src/client/java/io/github/pkeppeler/deepcharter/client/ui/PixelDigits.java": "SHEET is drawn by CrtDraw, a hub, which passes it to no test",
-        "src/main/java/io/github/pkeppeler/deepcharter/layer/DrillTier.java": (
-            "built only in HandBreakTuning.DEFAULT, read as LayerTuning.DEFAULT.handBreak(): through LayerTuning, a hub"
-        ),
-        "src/main/java/io/github/pkeppeler/deepcharter/upgrade/PartLabel.java": "CODEC is read by PodComponents and ComponentItems, both hubs",
-        **{
-            f"src/main/java/io/github/pkeppeler/deepcharter/{name}.java": (
-                "the literal is the id of its economy entry, which EconomyBalanceTest reads from the registry, and every game change runs that"
-            )
-            for name in ("market/WorkOrder", "suit/SuitTrack")
-        },
-    }
+    selects a test. Files with no such literal are not probed."""
 
     @staticmethod
     def probed(text: str) -> str | None:
@@ -576,7 +651,7 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
         result = affected.plan([path], "1-slug", set(), 16, 34, texts=lambda p: (old if p == path else None, text))
         return reaches_nothing(result)
 
-    def test_a_change_inside_a_member_selects_a_test_unless_listed_with_a_reason(self):
+    def test_a_change_inside_a_member_selects_a_test(self):
         files = sorted(
             str(p.relative_to(REPO))
             for root in ("src/main/java", "src/client/java")
@@ -585,10 +660,8 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
         )
         found = {p: self.selects_nothing(p) for p in files}
         self.assertGreater(sum(v is not None for v in found.values()), 300, "the probe found too few literals to mean anything")
-        silent = [p for p, nothing in found.items() if nothing and p not in self.ALLOWED]
-        self.assertEqual([], silent, "a change inside these reaches no test: a gap in the mapping, or a case to list with its reason")
-        stale = [p for p in self.ALLOWED if found.get(p) is not True]
-        self.assertEqual([], stale, "ALLOWED names a file that selects a test now, has no literal to probe, or is gone")
+        silent = [p for p, nothing in found.items() if nothing]
+        self.assertEqual([], silent, "a change inside these reaches no test: a gap in the mapping")
 
 
 class RealTreeTest(unittest.TestCase):

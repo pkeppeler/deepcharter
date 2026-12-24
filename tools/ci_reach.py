@@ -19,6 +19,8 @@ Two cuts keep this from selecting everything: a listed test class is a leaf, and
 file more than `HUB_FAN_IN` files refer to: PodEntity, a registry, the shared test kit). That a change reaches a file every second test
 touches says nothing about which tests it affects. A changed hub still passes on the names its change touched.
 
+A changed file whose change reaches no test runs `Graph.nearby_tests` instead (tools/ci_affected.py, #2332).
+
 This is a static over-approximation of who calls what, by name: a member name two files share counts for both. What it cannot see is
 behaviour the game drives through a hub (a tick in PodEntity that calls a changed class): that, and anything else it misses, the batch's
 full suites catch before the change lands (ADR 0116)."""
@@ -413,6 +415,18 @@ class Graph:
         """The tests that refer directly to a file in `path`'s directory: the feature it belongs to."""
         directory = str(Path(path).parent)
         return {t for p in self.sources if str(Path(p).parent) == directory for t in self.referred_by[p] | {p} if t in self.leaves}
+
+    def nearby_tests(self, path: str) -> list[str]:
+        """The tests to run for a change in `path` that reaches none (#2332): its package's tests, and if it has none, those of the
+        nearest package above that has any (subpackages included), in the same source root. The tests that name its type most often come
+        first, so a caller that can only take some takes the ones about it."""
+        found = self.package_tests(path)
+        directory = Path(path).parent
+        while not found and directory.name != "java":
+            directory = directory.parent
+            found = {t for p in self.sources if p.startswith(f"{directory}/") for t in self.referred_by[p] | {p} if t in self.leaves}
+        stem = re.compile(rf"\b{re.escape(Path(path).stem)}\b")
+        return sorted(found, key=lambda t: (-len(stem.findall(self.sources[t].text)), t))
 
     def files_naming(self, matches: Callable[[str], bool]) -> dict[str, set[str]]:
         """Each file with a literal that `matches`, to those literals."""

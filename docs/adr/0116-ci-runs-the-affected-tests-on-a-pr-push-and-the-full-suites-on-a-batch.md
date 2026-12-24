@@ -8,6 +8,10 @@ Amended 2026-11-28 (#1721) by [ADR 0122](0122-a-pr-push-selects-the-gametests-it
 
 Amended 2026-11-30 (#1788) by [ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md): a PR-tier client run that changes the Java of `src/main`, `src/client` or `src/gametest` runs the client compile job, and its shards download its output.
 
+Amended 2026-12-24 (#2332): a changed file whose change reaches no test no longer runs nothing. A hub passes on only the names its change touched, so an override's body or the class header of a file more than 40 files refer to was silent (`TerminalBlock`: 50 server classes of its own at 40 referrers, none at 41). Such a file, and any other changed Java file that reaches no test, now runs the tests of its package, or of the nearest package above that has any, the ones that name its type most often first, up to `fallback-server-shards` and `fallback-client-shards` of `gradle/ci-budget.txt` and at least one; `why-full` names it. The balance classes do not count as reaching, as every change to the game runs them. A change of comments and layout alone, a file under `evidence/`, and a test-support file nothing refers to still run nothing.
+
+The cap is what keeps a push in its time. A whole suite is many waves of jobs, and the `pod` package's own tests are about 15 server and 35 client shards against waves of 6 and 10, so neither can be the fall-back. The cap is about half a wave. It trades coverage for time: the batch's full suites stay the proof. A larger wave-filling cap was the alternative, and costs about twice the jobs per hub change.
+
 Issue #1592, part 2 of #1574. [ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md) cut every suite into shards that fit five minutes: 29 client shards, 16 server shards, 8 tool-test parts, a compile job each for CI and the client suite, and the aggregates, about 50 jobs. Run on every PR push, that is more than the account's concurrent-job cap allows more than one PR at a time, and most pushes change one class.
 
 ## Decision

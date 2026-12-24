@@ -30,10 +30,11 @@
 # Exit status: cost_pair.py's (0 within, 1 a band over, 2 not judged), 2 for a usage error, 3 for a machine that stayed
 # loaded, and a run's own status when it wrote no readings or a branch run failed.
 #
-# Status file (#2033): once <dir> is known, <dir>/status reads `running <pid> <UTC start time>`, and on exit the exit
+# Status file (#2033): once <dir> is known, <dir>/status reads `running <pid> <UTC start time>`, then where there is a
+# /proc the process start time in clock ticks (/proc/<pid>/stat field 22; macOS writes none), and on exit the exit
 # status alone, written by the EXIT trap (128 + the signal for a HUP, INT or TERM). A reader of a detached run tells
 # three states apart: ended (a number), running (`running` and the PID alive), and died (`running` and the PID gone,
-# as after a SIGKILL or a lost container). An error before <dir> is known (a usage error, a refused --out) writes none.
+# or reused by a process with another start time, as after a SIGKILL or a lost container). An error before <dir> is known (a usage error, a refused --out) writes none.
 # A HUP, INT or TERM ends the script at once: each build and run is in a process group of its own, which it stops.
 #
 # Resume (#2180): a run takes hours, and a lost container ends it. At its start a run writes <dir>/run (the base and
@@ -44,7 +45,9 @@
 # written and the other's not, is dropped from both and measured again), rebuilds both trees and runs the missing
 # pairs from the next one, in the same A B B A order. It refuses, naming what differs, when any recorded value is not
 # this command's, and refuses a dirty tree, a <dir> without a run record, a planted symlink, a ledger whose pool
-# lengths do not grow, and a run whose PID is alive and still a cost-pair.sh (or alive where ps cannot say). A ledger
+# lengths do not grow, and a run whose PID is alive and still a cost-pair.sh (or alive where ps cannot say). A PID that
+# is the resume's own, or whose process started at another time than the status records, is a dead run (#2184): a new
+# container can hand it out again. A ledger
 # line with no newline is a torn write and is ignored. A mkdir lock, <dir>/.lock, holds from that check to the status
 # write, so two resumes cannot both pass it. A run that already ended resumes too: with every pair kept it is judged
 # again. On resume a failed fetch of <ref> is a warning: the local ref still names the base the record is checked
@@ -111,6 +114,14 @@ record() {
 lock=
 refuse() { echo "cost-pair.sh: cannot resume $out: $1" >&2; exit 2; }
 lines() { if [[ -e $1 ]]; then wc -l <"$1" | tr -d ' '; else echo 0; fi; }
+# started <pid>: when the process started, in clock ticks since boot; nothing where /proc cannot say. The name in
+# parentheses (field 2) may hold spaces, so fields are counted from after it: the 20th there is field 22.
+started() {
+  local stat fields
+  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
+  read -ra fields <<<"${stat##*) }"
+  echo "${fields[19]:-}"
+}
 # put <file>: stdin to a temp file in <dir> renamed over <file>, so a planted link is replaced, never followed.
 put() {
   local tmp
@@ -141,8 +152,14 @@ if [[ -n $resume ]]; then
     [[ $had == "$want" ]] || mismatch+="; $key was '$had', this command's is '$want'"
   done < <(record)
   [[ -z $mismatch ]] || refuse "the recorded run differs${mismatch}"
-  read -r word pid _ <"$out/status" 2>/dev/null || word=
-  if [[ $word == running && $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+  read -r word pid _ ticks <"$out/status" 2>/dev/null || word=
+  if [[ $word == running && $pid =~ ^[0-9]+$ && $pid != "$$" ]] && kill -0 "$pid" 2>/dev/null; then
+    now_ticks=$(started "$pid")
+  else
+    now_ticks=
+    word=
+  fi
+  if [[ $word == running ]] && [[ -z $ticks || -z $now_ticks || $ticks == "$now_ticks" ]]; then
     args=$(ps -o args= -p "$pid" 2>/dev/null) || args=
     [[ -n $args ]] || refuse "its run's PID $pid is alive and ps cannot say whether it is still this run"
     [[ $args != *cost-pair.sh* ]] || refuse "its run is still going (PID $pid: $args)"
@@ -205,7 +222,8 @@ trap finish EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-put_status "running $$ $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+ticks=$(started $$)
+put_status "running $$ $(date -u +%Y-%m-%dT%H:%M:%SZ)${ticks:+ $ticks}"
 if [[ -n $resume ]]; then
   # A worktree a died run left, registered or (after a lost container) only a directory.
   git worktree remove --force "$tree" 2>/dev/null || true

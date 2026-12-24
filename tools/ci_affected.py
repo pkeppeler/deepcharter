@@ -35,6 +35,11 @@ the change and the test), and:
   - a sound event (sounds.json), a sound file (through the events that play it) and any other asset run the tests that reach the Java
     members naming it, plus the server classes that name an asset path; one no Java file names runs the whole client suite.
 
+A changed Java file whose change reaches no test (a hub's override body or header, a member nothing names) runs the tests of its package, and
+if it has none those of the packages above, the ones that name it most first, as many as fit `fallback-server-shards` and
+`fallback-client-shards` of gradle/ci-budget.txt, and at least one; `why-full` names the file (#2332). A change of comments and layout alone,
+a file under evidence/, and a test-support file nothing refers to run nothing, and the log says so.
+
 The shard count is the fewest shards whose heaviest holds the budget of gradle/ci-budget.txt, never more than a full run's. Docs, tools,
 the shard weights and the budget file affect no GameTest. A class with no @GameTest method, and an evidence scenario, is never listed."""
 import argparse
@@ -161,6 +166,7 @@ class Selection:
         self.tests_only: set[str] = set()
         self.seeds_changed: set[str] = set()
         self.reasons: list[str] = []
+        self.files: dict[str, "Selection"] = {}
 
     def seed(self, path: str, names: frozenset[str] | None) -> None:
         held = self.seeds.get(path, frozenset())
@@ -170,38 +176,84 @@ class Selection:
         self.full |= suites
         self.reasons.append(reason)
 
+    def merge(self, other: "Selection") -> None:
+        for path, names in other.seeds.items():
+            self.seed(path, names)
+        self.full |= other.full
+        self.extra_tests |= other.extra_tests
+        self.tests_only |= other.tests_only
+        self.seeds_changed |= other.seeds_changed
+        self.reasons += other.reasons
+
 
 def _select_java(graph: reach.Graph, java: set[str], texts: Texts, out: Selection, base_known: bool) -> None:
+    """Each changed file is selected on its own, so that one whose change reaches no test is seen beside others that reach many."""
+    for path in sorted(java):
+        one = Selection()
+        _select_file(graph, path, texts, one, base_known)
+        out.merge(one)
+        out.files[path] = one
+
+
+def _select_file(graph: reach.Graph, path: str, texts: Texts, out: Selection, base_known: bool) -> None:
     """A changed file passes on the members its change touched. Init or registration code, which no test reaches, passes on what its
     changed lines name (a newly registered handler, whole); if that reaches no test, the tests of its package run; if there are none,
     its side's suites run whole."""
-    for path in sorted(java):
-        if path not in graph.sources:
-            for referrer, names in graph.referrers_of_name(Path(path).stem).items():
-                out.seed(referrer, names)
+    if path not in graph.sources:
+        for referrer, names in graph.referrers_of_name(Path(path).stem).items():
+            out.seed(referrer, names)
+        return
+    old, new = texts(path)
+    out.seed(path, graph.seed_names(path, old, new))
+    out.seeds_changed.add(path)
+    # A new file is tested by what the PR changes beside it, and its lines name what it uses, not what it registers. Without a
+    # base, every line counts as changed.
+    # A test helper a test mixin names is wired, but it is no init code: only game code registers with the game.
+    if base_known and old is None or path.startswith("src/gametest/") or not graph.is_wiring(path):
+        return
+    targets = graph.changed_line_targets(path, old, new)
+    added = {line.strip() for line in (new or "").splitlines()} - {line.strip() for line in (old or "").splitlines()} - {""}
+    if base_known and not targets and not added:  # it only stops registering what the PR deleted, whose users are seeds already
+        return
+    hubs = {t for t in targets if t in graph.hubs}
+    if graph.reach(targets, tests_only=hubs) & graph.leaves:
+        for target, names in targets.items():
+            out.seed(target, names)
+        out.tests_only |= hubs
+    elif tests := graph.package_tests(path):
+        out.extra_tests |= tests
+    else:
+        side = {"client"} if path.startswith("src/client/") else {"server", "client"}
+        out.widen(side, f"{Path(path).name}: init or registry code that reaches no test, in a package no test names")
+
+
+def _same_code(old: str | None, new: str | None) -> bool:
+    """True when only comments and layout differ."""
+    if old is None or new is None:
+        return False
+    return re.findall(r"\w+|[^\w\s]", reach.member_code(old)) == re.findall(r"\w+|[^\w\s]", reach.member_code(new))
+
+
+def _silent(graph: reach.Graph, texts: Texts, out: Selection, log: Callable[[str], None]) -> list[str]:
+    """The changed Java files whose own change reaches no test (#2332). The balance classes, which every game change runs, do not count:
+    they say nothing about the file."""
+    found = []
+    for path, one in sorted(out.files.items()):
+        name = Path(path).name
+        if path in graph.leaves or one.full or one.extra_tests:
             continue
-        old, new = texts(path)
-        out.seed(path, graph.seed_names(path, old, new))
-        out.seeds_changed.add(path)
-        # A new file is tested by what the PR changes beside it, and its lines name what it uses, not what it registers. Without a
-        # base, every line counts as changed.
-        # A test helper a test mixin names is wired, but it is no init code: only game code registers with the game.
-        if base_known and old is None or path.startswith("src/gametest/") or not graph.is_wiring(path):
+        reached = graph.reach(one.seeds, tests_only=one.tests_only - one.seeds_changed) & graph.leaves
+        if any(not (_BALANCE.match(path) and Path(t).stem in _BALANCE_TESTS) for t in reached):
             continue
-        targets = graph.changed_line_targets(path, old, new)
-        added = {line.strip() for line in (new or "").splitlines()} - {line.strip() for line in (old or "").splitlines()} - {""}
-        if base_known and not targets and not added:  # it only stops registering what the PR deleted, whose users are seeds already
-            continue
-        hubs = {t for t in targets if t in graph.hubs}
-        if graph.reach(targets, tests_only=hubs) & graph.leaves:
-            for target, names in targets.items():
-                out.seed(target, names)
-            out.tests_only |= hubs
-        elif tests := graph.package_tests(path):
-            out.extra_tests |= tests
+        if path.startswith("src/gametest/") and "/evidence/" in path:
+            log(f"{name}: evidence code, which no GameTest runs")
+        elif path in graph.sources and _same_code(*texts(path)):
+            log(f"{name}: only comments or layout changed, so no test")
+        elif path.startswith("src/gametest/") and not graph.referred_by.get(path):
+            out.reasons.append(f"{name}: its change reaches no test: nothing refers to it")
         else:
-            side = {"client"} if path.startswith("src/client/") else {"server", "client"}
-            out.widen(side, f"{Path(path).name}: init or registry code that reaches no test, in a package no test names")
+            found.append(path)
+    return found
 
 
 def _seed_literals(graph: reach.Graph, naming: dict[str, set[str]], out: Selection) -> None:
@@ -254,6 +306,17 @@ def _select(graph: reach.Graph, root: Path, changed: list[str], texts: Texts, ou
     _select_assets(graph, [p for p in changed if _ASSETS.match(p)], texts, out)
 
 
+def _fill(chosen: list[str], ranked: list[list[str]], fits: Callable[[list[str]], bool]) -> list[str]:
+    """What to add to `chosen` for the silent files, each with its tests best first: every file's best, whatever it weighs, then more in
+    turns while the whole selection fits."""
+    added: list[str] = []
+    for turn in range(max(map(len, ranked), default=0)):
+        for tests in ranked:
+            if turn < len(tests) and (name := tests[turn]) not in chosen and name not in added and (turn == 0 or fits(chosen + added + [name])):
+                added.append(name)
+    return added
+
+
 def plan(
     changed: list[str],
     head_ref: str,
@@ -284,6 +347,7 @@ def plan(
     build_needed = bool(everything) or needs_gradle(changed)
     assets = [p for p in changed if _ASSETS.match(p)]
     selection = Selection()
+    silent: list[list[str]] = []
     if not everything:
         graph = reach.graph(root, test_paths(server, client))
         try:
@@ -292,7 +356,17 @@ def plan(
             # Every changed file read whole, as with no base: a wider run, never a narrower one.
             log(f"the base cannot be read ({error}); reading every changed file whole")
             selection = Selection()
-            _select(graph, root, changed, working_tree_texts(root, None), selection, base_known=False)
+            texts = working_tree_texts(root, None)
+            _select(graph, root, changed, texts, selection, base_known=False)
+        for path in _silent(graph, texts, selection, log):
+            nearby = [Path(t).stem for t in graph.nearby_tests(path)]
+            if nearby:
+                silent.append(nearby)
+                reason = f"its change reaches no test, so it runs tests of its package that name it most ({len(nearby)} to choose from)"
+            else:
+                reason = "its change reaches no test, and no test refers to its packages"
+            selection.reasons.append(f"{Path(path).name}: {reason}")
+            log(f"{Path(path).name}: {reason}")
         via: dict[str, str] = {}
         reached = graph.reach(selection.seeds, via, tests_only=selection.tests_only - selection.seeds_changed) | selection.extra_tests
         for path in sorted(reached & graph.leaves):
@@ -322,22 +396,26 @@ def plan(
         simple = {c.rsplit(".", 1)[-1]: c for c in classes}
         whole = everything or suite in selection.full
         chosen = [] if whole else sorted(n for n in simple if n in reached_names or (assets and suite == "server" and mentions_assets(simple[n])))
+        limit = budget[f"{suite}-shard-seconds"]
+
+        def fits(names: list[str], count: int) -> bool:
+            units = [[simple[n]] for n in names] if suite == "client" else shards.campaign_units([simple[n] for n in names], environments)
+            max_unit = limit if suite == "server" else float("inf")
+            return max(shards.loads(shards.shards(units, count, weights, default, max_unit), weights, default)) <= limit
+
+        if not whole and silent:
+            added = _fill(chosen, [[n for n in ranked if n in simple] for ranked in silent],
+                          lambda names: fits(names, int(budget[f"fallback-{suite}-shards"])))
+            if added:
+                log(f"{', '.join(added)} (for a change that reaches no test)")
+                chosen = sorted(chosen + added)
         weight = sum(shards.weight_of(simple[n], weights, default) for n in chosen)
         total = sum(shards.weight_of(c, weights, default) for c in classes)
         if whole or weight >= FULL_FRACTION * total:
             out.update({f"{suite}-full": "true", f"{suite}-classes": "", f"{suite}-count": str(full_count)})
             out[f"{suite}-matrix"] = json.dumps(list(range(1, full_count + 1)))
             continue
-        units = [[simple[n]] for n in chosen] if suite == "client" else shards.campaign_units([simple[n] for n in chosen], environments)
-        limit = budget[f"{suite}-shard-seconds"]
-        count = 0
-        if chosen:
-            max_unit = limit if suite == "server" else float("inf")
-            count = next(
-                k
-                for k in range(1, len(chosen) + 1)
-                if k == len(chosen) or max(shards.loads(shards.shards(units, k, weights, default, max_unit), weights, default)) <= limit
-            )
+        count = next((k for k in range(1, len(chosen) + 1) if k == len(chosen) or fits(chosen, k)), 0)
         count = min(count, full_count)
         out.update({f"{suite}-full": "false", f"{suite}-classes": ",".join(chosen), f"{suite}-count": str(count)})
         out[f"{suite}-matrix"] = json.dumps(list(range(1, count + 1)))
