@@ -639,11 +639,14 @@ public final class ExploredViewScreen extends Screen {
             shafts(graphics, pane, picture, labels, look);
         }
         scanMark(graphics, pane, look);
+        Optional<ScanMarks> live = ScanMarks.current();
+        live.ifPresent(marks -> liveMarks(graphics, pane, labels, look, marks));
         if (scale().blocks() == 1) {
             // Farther out the frame is too small to see, and its name would lie on the crosshair's mark.
             frame(pane).ifPresent(frame -> nameFrame(pane, frame, labels, look));
         }
         notice(pane, labels, look);
+        live.ifPresent(marks -> liveLines(pane, labels, marks));
         waypoints(graphics, pane, labels, look);
         crewmates(graphics, pane, labels, look);
         podMark(graphics, pane, labels, look);
@@ -691,35 +694,139 @@ public final class ExploredViewScreen extends Screen {
      * view whose cut it does not reach shows neither.
      */
     private void scanMark(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
+        scanExtent(pane).ifPresent(extent -> {
+            int colour = look.explored().scanColor();
+            if (frame(pane).isPresent()) {
+                CrtDraw.border(graphics, extent.left(), extent.top(), extent.right(), extent.bottom(), colour);
+            } else {
+                graphics.fill(extent.left(), extent.top(), extent.right(), extent.bottom(), colour);
+            }
+        });
+    }
+
+    /** Where the scan of now is in {@code pane}: its frame, or the line where it crosses the view. */
+    private Optional<ScreenRectangle> scanExtent(Pane pane) {
         if (scan().isEmpty()) {
-            return;
+            return Optional.empty();
         }
         ScanSlice slice = scan().get();
         MapPlane plane = pane.plane();
         MapPlane own = MapPlane.along(slice.facing());
+        if (plane == own) {
+            return frame(pane);
+        }
         BlockPos origin = slice.origin();
         ScanArea area = slice.area();
-        int colour = look.explored().scanColor();
         int middle = own.across(origin);
-        int top = screenY(pane, -1 - (origin.getY() + area.up()));
-        int bottom = screenY(pane, -origin.getY() + area.down());
-        if (plane == own) {
-            frame(pane).ifPresent(frame -> {
-                CrtDraw.border(graphics, frame.left(), frame.top(), frame.right(), frame.bottom(), colour);
-            });
-        } else if (plane.isUpright()) {
-            if (Math.abs(plane.depth(crosshair) - middle) <= area.halfWidth()) {
-                int at = screenX(pane, own.depth(origin) + 0.5);
-                graphics.fill(at, top, at + 1, bottom, colour);
+        if (plane.isUpright()) {
+            if (Math.abs(plane.depth(crosshair) - middle) > area.halfWidth()) {
+                return Optional.empty();
             }
-        } else if (allDepths
-                || (crosshair.getY() <= origin.getY() + area.up() && crosshair.getY() >= origin.getY() - area.down())) {
-            boolean westEast = own == MapPlane.WEST_EAST;
-            int x = screenX(pane, origin.getX() + (westEast ? -area.halfWidth() : 0.5));
-            int y = screenY(pane, origin.getZ() + (westEast ? 0.5 : -area.halfWidth()));
-            int length = (int) Math.round(area.columns() * scale().pixelsABlock() / guiScale());
-            graphics.fill(x, y, westEast ? x + length : x + 1, westEast ? y + 1 : y + length, colour);
+            int at = screenX(pane, own.depth(origin) + 0.5);
+            int top = screenY(pane, -1 - (origin.getY() + area.up()));
+            int bottom = screenY(pane, -origin.getY() + area.down());
+            return Optional.of(new ScreenRectangle(at, top, 1, bottom - top));
         }
+        if (!allDepths
+                && (crosshair.getY() > origin.getY() + area.up() || crosshair.getY() < origin.getY() - area.down())) {
+            return Optional.empty();
+        }
+        boolean westEast = own == MapPlane.WEST_EAST;
+        int x = screenX(pane, origin.getX() + (westEast ? -area.halfWidth() : 0.5));
+        int y = screenY(pane, origin.getZ() + (westEast ? 0.5 : -area.halfWidth()));
+        int length = (int) Math.round(area.columns() * scale().pixelsABlock() / guiScale());
+        return Optional.of(new ScreenRectangle(x, y, westEast ? length : 1, westEast ? 1 : length));
+    }
+
+    /**
+     * The {@link ScanMarks}, kept on the scan of now: never on ground that is only remembered. The scan's own view shows
+     * them as the cockpit's map does. In another, a mark off the cut is hollow, and a gap is drawn only where the cut
+     * holds it. From above a gap is under the pod's mark, so it is a square round it.
+     */
+    private void liveMarks(
+            GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look, ScanMarks marks) {
+        Optional<ScreenRectangle> extent = scanExtent(pane);
+        if (extent.isEmpty()) {
+            return;
+        }
+        ScreenRectangle live = extent.get();
+        MapPlane plane = pane.plane();
+        boolean own = frame(pane).isPresent();
+        // A line is widened to a mark's breadth.
+        ScreenRectangle shown = new ScreenRectangle(
+                        live.left() - (live.width() == 1 ? 2 : 0),
+                        live.top() - (live.height() == 1 ? 2 : 0),
+                        live.width() == 1 ? 5 : live.width(),
+                        live.height() == 1 ? 5 : live.height())
+                .intersection(new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height()));
+        if (shown == null) {
+            return;
+        }
+        for (ScanMarks.Gap gap : marks.gaps()) {
+            if (!plane.isUpright()) {
+                if (allDepths || offCut(plane, gap.top()) == 0) {
+                    ringRoundPod(graphics, pane, gap, look);
+                }
+            } else if (own || offCut(plane, gap.top()) == 0) {
+                ScanMarks.draw(graphics, gap, pos -> cellOf(pane, pos));
+            }
+        }
+        for (ScanMarks.Point point : marks.points()) {
+            boolean off = !own && offCut(plane, point.pos()) != 0;
+            labels.keepClear(ScanMarks.draw(graphics, point, cellOf(pane, point.pos()), shown, off));
+        }
+    }
+
+    private void ringRoundPod(GuiGraphicsExtractor graphics, Pane pane, ScanMarks.Gap gap, ScannerLook look) {
+        ScreenRectangle cell = cellOf(pane, gap.top());
+        int reach = look.explored().crosshairBoxPixels() + 2;
+        graphics.outline(
+                cell.left() + cell.width() / 2 - reach,
+                cell.top() + cell.height() / 2 - reach,
+                2 * reach + 1,
+                2 * reach + 1,
+                gap.edge());
+    }
+
+    /**
+     * The lines that name the nearest heard contact and fall, in the large view: under the scan of now, or inside its
+     * bottom edge, as part of it.
+     */
+    private void liveLines(Pane pane, MapLabels labels, ScanMarks marks) {
+        Optional<ScreenRectangle> extent = scanExtent(pane)
+                .filter(box -> box.overlaps(new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height())));
+        if (pane.plane() != large || extent.isEmpty()) {
+            return;
+        }
+        int under = extent.get().bottom() + 2 * CLEAR;
+        int inside = extent.get().bottom() - LINE;
+        for (int i = 0; i < marks.lines().size(); i++) {
+            ScanMarks.Line line = marks.lines().get(i);
+            int width = labels.width(line.text());
+            int first = Math.clamp(
+                    extent.get().left() + 1, pane.left() + 1, Math.max(pane.left() + 1, pane.right() - width - 1));
+            int last = Math.clamp(
+                    extent.get().right() - width, pane.left() + 1, Math.max(pane.left() + 1, pane.right() - width - 1));
+            int step = i * LINE;
+            if (Stream.of(
+                            new ScreenPosition(first, under + step),
+                            new ScreenPosition(last, under + step),
+                            new ScreenPosition(first, inside - step),
+                            new ScreenPosition(last, inside - step))
+                    .noneMatch(spot -> labels.place(line.text(), spot.x(), spot.y(), line.colour()))) {
+                labels.force(line.text(), first, under + step);
+            }
+        }
+    }
+
+    /** Where {@code pane} draws the block at {@code pos}, its depth aside. */
+    private ScreenRectangle cellOf(Pane pane, BlockPos pos) {
+        int across = pane.plane().across(pos);
+        int down = pane.plane().down(pos);
+        int left = screenX(pane, across);
+        int top = screenY(pane, down);
+        return new ScreenRectangle(
+                left, top, Math.max(1, screenX(pane, across + 1) - left), Math.max(1, screenY(pane, down + 1) - top));
     }
 
     /** The frame round the scan of now in {@code pane}, where the scan lies in its cut. */
@@ -818,14 +925,7 @@ public final class ExploredViewScreen extends Screen {
     /** Where the large view draws the block at {@code pos}. */
     // test-seam: the client test holds the ticks off an ore
     public ScreenRectangle onScreen(BlockPos pos) {
-        Pane pane = panes().getFirst();
-        int left = screenX(pane, large.across(pos));
-        int top = screenY(pane, large.down(pos));
-        return new ScreenRectangle(
-                left,
-                top,
-                Math.max(1, screenX(pane, large.across(pos) + 1) - left),
-                Math.max(1, screenY(pane, large.down(pos) + 1) - top));
+        return cellOf(panes().getFirst(), pos);
     }
 
     /**
@@ -852,6 +952,13 @@ public final class ExploredViewScreen extends Screen {
                 .orElse(first);
         labels.write(
                 name, left, top, ARGB.opaque(look.explored().scanColor())); // colour-ok: a theme colour, made solid
+    }
+
+    /** The part of the screen the large view draws its map in. */
+    // test-seam: the client test holds the marks to it
+    public ScreenRectangle mapArea() {
+        Pane pane = panes().getFirst();
+        return new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height());
     }
 
     /** The scan's frame in the large view. */
@@ -980,13 +1087,6 @@ public final class ExploredViewScreen extends Screen {
      * short and then left out: the line under the map has it.
      */
     private void waypoints(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look) {
-        // All of the icons first, so that no name is written over one that is drawn after it.
-        for (BlockPos pos : Stream.concat(
-                        waypoints().stream().flatMap(row -> placeOf(row).stream()),
-                        mates().stream().map(ExploredViewScreen::placeOf))
-                .toList()) {
-            labels.keepClear(iconBox(iconAt(pane, pos)));
-        }
         for (WaypointRow row : waypoints()) {
             BlockPos pos = placeOf(row).orElseThrow();
             mark(graphics, pane, labels, look, new Mark(row.name().getString(), pos, row.shape(), row.colour(), false));
@@ -1083,6 +1183,10 @@ public final class ExploredViewScreen extends Screen {
 
     /** The waypoint's place that a right click at the pointer means: what the line under the map names there. */
     private Optional<BlockPos> markedAt(double mouseX, double mouseY) {
+        Optional<CrewPlacesPayload.Place> mate = mateAt(mouseX, mouseY);
+        if (mate.isPresent()) {
+            return mate.map(ExploredViewScreen::placeOf);
+        }
         Optional<Pane> pane = paneAt(mouseX, mouseY);
         Optional<BlockPos> at = blockAt(mouseX, mouseY);
         return pane.isPresent() && pane.get().plane() == MapPlane.ABOVE && allDepths
@@ -1105,8 +1209,13 @@ public final class ExploredViewScreen extends Screen {
                 .ifPresent(pos -> ClientWaypoints.addAt(minecraft, pos, this));
     }
 
-    /** Keeps the labels off the crosshair's box, off its marks at the edges, and off the pod. */
+    /** Keeps the labels off the crosshair's box, off its marks at the edges, off the pod and off every icon. */
     private void keepMarksClear(Pane pane, MapLabels labels, ScannerLook look) {
+        // Here, before any label is written, so that none lies on an icon that is drawn after it.
+        Stream.concat(
+                        waypoints().stream().flatMap(row -> placeOf(row).stream()),
+                        mates().stream().map(ExploredViewScreen::placeOf))
+                .forEach(pos -> labels.keepClear(iconBox(iconAt(pane, pos))));
         pod().ifPresent(pod -> labels.keepClear(podAt(pane, pod)));
         if (features.fromAbove()) {
             labels.keepClear(crosshairBox(pane, look));

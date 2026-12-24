@@ -18,8 +18,10 @@ import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -269,6 +271,7 @@ public final class ScannerViewScreen extends Screen {
         try {
             ScannerHud.drawCells(
                     graphics, client, scanned, ScannerMap.VIEW, zoom, left, top, viewLeft(), viewTop(), viewBottom);
+            marks(graphics, client, scanned, left, top);
             cellAt(mouseX, mouseY).ifPresent(cell -> {
                 ScanArea area = scanned.area();
                 int x = left + (cell[0] + area.halfWidth()) * zoom;
@@ -284,6 +287,36 @@ public final class ScannerViewScreen extends Screen {
         }
         hoverAt(mouseX, mouseY).ifPresent(line -> centred(graphics, line, viewBottom + 2, look.titleColor()));
         centred(graphics, footer(mouseX, mouseY), viewBottom + 2 + LINE, look.rulerLabelColor());
+    }
+
+    /**
+     * The {@link ScanMarks} over the cells, kept to the part of the area in view. Their lines stand at its bottom left,
+     * or at its bottom right where that would lie on the pod.
+     */
+    private void marks(GuiGraphicsExtractor graphics, Minecraft client, ScanSlice scanned, int left, int top) {
+        ScanArea area = scanned.area();
+        ScreenRectangle view = new ScreenRectangle(viewLeft(), viewTop(), viewWidth(), viewHeight());
+        ScreenRectangle shown =
+                new ScreenRectangle(left, top, area.columns() * zoom, area.rows() * zoom).intersection(view);
+        if (shown == null) {
+            return;
+        }
+        ScanMarks.current().ifPresent(marks -> {
+            Function<BlockPos, ScreenRectangle> cellOf = ScannerHud.cells(scanned, zoom, left, top);
+            marks.gaps().forEach(gap -> ScanMarks.draw(graphics, gap, cellOf));
+            marks.points().forEach(point -> ScanMarks.draw(graphics, point, cellOf.apply(point.pos()), shown, false));
+            ScreenRectangle pod = cellOf.apply(scanned.origin());
+            for (int i = 0; i < marks.lines().size(); i++) {
+                ScanMarks.Line line = marks.lines().get(i);
+                int width = font.width(line.text());
+                int x = shown.left() + 2;
+                int lineTop = shown.bottom() - (i + 1) * (font.lineHeight + 1);
+                if (pod.overlaps(new ScreenRectangle(x, lineTop, width, font.lineHeight))) {
+                    x = Math.max(x, shown.right() - width - 2);
+                }
+                ScannerHud.bottomLine(graphics, client, shown, x, i, line);
+            }
+        });
     }
 
     private void centred(GuiGraphicsExtractor graphics, Component line, int y, int colour) {
@@ -401,6 +434,12 @@ public final class ScannerViewScreen extends Screen {
         mapTop = y - (y - mapTop) * next / zoom;
         zoom = next;
         keepInView(scanned.area());
+    }
+
+    /** The part of the screen the map is drawn in, which its marks and their lines stay inside. */
+    // test-seam: the client test holds the marks to it
+    public ScreenRectangle mapArea() {
+        return new ScreenRectangle(viewLeft(), viewTop(), viewWidth(), viewHeight());
     }
 
     /** Where the pod's cell is drawn, its top left corner in GUI pixels. */

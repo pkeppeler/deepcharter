@@ -657,7 +657,7 @@
   "deepcharter.handbook.controls.scanner.map": "With Map memory it shows all you explored, else the live scan. A thin outline is a tunnel beside it, and how far.",
   "deepcharter.handbook.controls.scanner.views": "Map above: 1, 2, 3 swap views; a click moves all three cuts there.",
   "deepcharter.handbook.controls.scanner.waypoints": "On that map, right-click marks a place of your own. Right-click the mark to rename or remove it.",
-  "deepcharter.handbook.controls.scanner.crew": "Crew map: slanted lines are crewmates' ground, figures are them. Theirs shows your ground, you and waypoints you SHARE, even if you have none. Who leaves takes theirs.",
+  "deepcharter.handbook.controls.scanner.crew": "Crew map: slanted lines are crewmates' ground, figures are them. A crewmate with one sees you, your ground and what you SHARE. Leavers take theirs.",
   "deepcharter.handbook.controls.scanner.levels": "L: one level; Up/Down move it, Page Up/Down by a zone. Shift + scroll: next slice.",
   "deepcharter.handbook.controls.tow.title": "Towing",
   "deepcharter.handbook.controls.tow.hook": "With a cable, %s the working pod, then the other.",

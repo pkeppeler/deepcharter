@@ -80,25 +80,27 @@ public final class ClientWaypoints {
                 PlaceMarker.toward(client, name, colour, shape, spot.x(), spot.depth(), spot.z()),
                 waypoint.shown(),
                 followed,
+                ClientCrewWaypoints.isShared(waypoint.id()),
                 () -> toggle(client, waypoint.id()),
                 () -> follow(client, waypoint.id()),
                 Optional.empty(),
                 Optional.of(back -> edit(client, waypoint.id(), back)));
     }
 
-    /** One that a crewmate shares: the list and the map say whose it is, and the world its name alone. */
+    /** One that a crewmate shares: the list, the map and the world say whose it is, so it is not taken for one's own. */
     private static WaypointRow crewRow(Minecraft client, CrewWaypointsPayload.Shared shared, WaypointState state) {
         Waypoint waypoint = shared.waypoint();
         int colour = WaypointLook.current().color(waypoint.mark());
         PlaceMarker.Shape shape = MarkShapes.of(waypoint.mark());
         Waypoint.Spot spot = waypoint.spot();
+        Component name = Component.translatable("screen.deepcharter.waypoints.crews", waypoint.name(), shared.owner());
         return new WaypointRow(
-                Component.translatable("screen.deepcharter.waypoints.crews", waypoint.name(), shared.owner()),
+                name,
                 colour,
                 shape,
-                PlaceMarker.toward(
-                        client, Component.literal(waypoint.name()), colour, shape, spot.x(), spot.depth(), spot.z()),
+                PlaceMarker.toward(client, name, colour, shape, spot.x(), spot.depth(), spot.z()),
                 waypoint.shown(),
+                false,
                 false,
                 () -> ask(new ShowCrews(waypoint.id(), !waypoint.shown())),
                 () -> {},

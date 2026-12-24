@@ -33,6 +33,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -568,6 +569,23 @@ public class CrewMapTest {
                     expectGone(helper, other, List.of());
                 })
                 .thenSucceed();
+    }
+
+    /** A mate who leaves while the player looks at another layer is still named, and once (#2414). */
+    @GameTest
+    public void aLeaverIsNamedAfterAChangeOfLayer(GameTestHelper helper) {
+        CrewProbe probe = new CrewProbe(helper.getLevel());
+        UUID mate = probe.join();
+        probe.mine(Optional.of(mate), 1, 0);
+        BlockPos at = BlockPos.ZERO;
+        probe.fill(at);
+        probe.tickIn(Level.NETHER, at);
+        probe.leave(mate);
+        Set<UUID> first = probe.gone();
+        expect(helper, first.equals(Set.of(mate)), "the leaver is named, got %s", first);
+        Set<UUID> again = probe.gone();
+        expect(helper, again.isEmpty(), "and only once, got %s", again);
+        helper.succeed();
     }
 
     /** How each line ends that says whose ground went. */

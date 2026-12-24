@@ -72,7 +72,7 @@
   "screen.deepcharter.explored.hint.with_crew": "%s · %s",
   "screen.deepcharter.explored.hint.crew_and_cut": "Click: cut here · Right-click: waypoint · %s",
   "screen.deepcharter.explored.hint.crew": "Right-click: waypoint · %s",
-  "screen.deepcharter.explored.hint.crew_lines": "Slanted lines: your crew's",
+  "screen.deepcharter.explored.hint.crew_lines": "Slanted or dashed: your crew's",
   "screen.deepcharter.explored.hint.crew_colour": "Orange: your crew's",
   "message.deepcharter.crew_map.mate_gone": "%s's ground and waypoints are off your map.",
   "message.deepcharter.crew_map.crew_gone": "The crew's ground and waypoints are off your map.",
