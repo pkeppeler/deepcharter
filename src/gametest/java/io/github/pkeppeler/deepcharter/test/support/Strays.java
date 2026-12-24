@@ -16,7 +16,7 @@ public final class Strays {
         return entity instanceof Mob || entity instanceof ItemEntity;
     }
 
-    /** 
+    /**
      * Discards the strays of every level. {@code getAllEntities} is the live list, so they are collected first (#2378).
      */
     public static void discard(MinecraftServer server) {
