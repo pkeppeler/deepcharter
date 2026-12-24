@@ -13,7 +13,9 @@ import io.github.pkeppeler.deepcharter.economy.LooseEntries;
 import io.github.pkeppeler.deepcharter.economy.Often;
 import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
@@ -39,6 +41,8 @@ import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Pods;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -347,6 +351,29 @@ public class PlayLogTest {
             if (!one(stage, before, "money").toString().contains("\"entry\":\"fuel/litre\"")) {
                 throw failure(helper, "a fill should be logged as litres of fuel: %s", linesAfter(stage, before));
             }
+            // The can (#2275): bought at its own price, then its litres are the pump's fuel, as FILL UP's are.
+            args = new CompoundTag();
+            args.putString(RepairStation.ITEM_KEY, Consumable.FUEL_CAN.itemId().toString());
+            before = size(stage);
+            expectDone(stage, miner, Terminals.act(miner.player(), pump, RepairStation.BUY, args));
+            long can = Consumable.FUEL_CAN.price();
+            has(
+                    stage,
+                    one(stage, before, "money"),
+                    "{\"player\":1,\"account_change\":" + -can
+                            + ",\"parts\":[{\"entry\":\"item/fuel_can\",\"units\":1.0," + "\"dollars\":" + can
+                            + ",\"list\":" + can + "}]}");
+            before = size(stage);
+            expectDone(stage, miner, Terminals.act(miner.player(), pump, FuelCan.FILL, new CompoundTag()));
+            // This pump stands at depth, where a litre is dearer than its list price.
+            int litres = FuelTuning.DEFAULT.can().shownLitres();
+            long paid = litres * OutpostRates.fuelPricePerLitre(miner.player().level(), pump.getY());
+            has(
+                    stage,
+                    one(stage, before, "money"),
+                    "{\"player\":1,\"account_change\":" + -paid + ",\"parts\":[{\"entry\":\"fuel/litre\",\"units\":"
+                            + litres + ".0,\"dollars\":" + paid + ",\"list\":" + FuelTuning.DEFAULT.pricePerLitre()
+                            + "}]}");
             String everything = linesAfter(stage, from).toString();
             for (ServerPlayer named : List.of(miner.player(), mate.player())) {
                 if (everything.contains(named.getScoreboardName())
