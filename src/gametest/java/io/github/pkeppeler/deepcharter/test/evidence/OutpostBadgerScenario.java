@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Input;
@@ -29,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
 public class OutpostBadgerScenario extends EvidenceScenario {
     private static final Input SPRINT = new Input(false, false, false, false, false, false, true);
     private static final int TICKS_PER_FRAME = 6;
-    private static final int MAX_TICKS = 1500;
+    private static final int MAX_TICKS = 600;
     private static final float NORTH_EAST = -135f;
 
     @Override
@@ -68,7 +69,8 @@ public class OutpostBadgerScenario extends EvidenceScenario {
             PodEntity[] badger = {null};
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
-                Vec3 at = Vec3.atBottomCenterOf(floor.above(8));
+                // Square in the shaft, which is 4 wide and so has no middle block.
+                Vec3 at = Vec3.atLowerCornerOf(floor).add(1, 8, 1);
                 pilot[0] = MockPlayers.join(server, "BadgerPilot", one, at, 0f);
                 badger[0] = TestEntities.create(PodRegistry.BADGER, one);
                 badger[0].setPos(at);
@@ -82,7 +84,7 @@ public class OutpostBadgerScenario extends EvidenceScenario {
             context.waitTicks(10);
             still(context, "outpost-badger-1-landed");
             singleplayer.getServer().runOnServer(server -> pilot[0].setInput(SPRINT));
-            drive(context, singleplayer, badger, floor.getY(), -1.5, false);
+            drive(context, singleplayer, badger, floor.getY(), 0.01, false);
             still(context, "outpost-badger-2-going-through");
             drive(context, singleplayer, badger, floor.getY(), -4, false);
             singleplayer.getServer().runOnServer(server -> {
@@ -107,9 +109,13 @@ public class OutpostBadgerScenario extends EvidenceScenario {
                     context,
                     "the player seated in the Mole",
                     client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
-            context.runOnClient(client -> ClientSession.player(client).setXRot(30f));
+            context.runOnClient(client -> {
+                client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                ClientSession.player(client).setXRot(35f);
+            });
             context.getInput().holdKey(options -> options.keySprint);
             context.waitTicks(60);
+            context.runOnClient(client -> TransmissionOverlay.reset());
             still(context, "outpost-badger-5-refusal-says-why");
             context.getInput().releaseKey(options -> options.keySprint);
         }
@@ -134,6 +140,12 @@ public class OutpostBadgerScenario extends EvidenceScenario {
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
         }
-        throw new AssertionError("the Badger did not get to " + height + " over the floor");
+        String where = singleplayer
+                .getServer()
+                .computeOnServer(server -> badger[0].position() + ", moving "
+                        + badger[0].getDeltaMovement() + ", on ground " + badger[0].onGround() + ", hull "
+                        + badger[0].hull()
+                        + ", ridden by " + badger[0].getPassengers() + ", age " + badger[0].tickCount);
+        throw new AssertionError("the Badger did not get to " + height + " over the floor: it is at " + where);
     }
 }
