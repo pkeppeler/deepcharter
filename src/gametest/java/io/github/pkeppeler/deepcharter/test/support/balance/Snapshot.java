@@ -38,7 +38,7 @@ public final class Snapshot {
     /** (A) A judgment is worth measuring when a third off moves the climb by this share. */
     private static final double WORTH_MEASURING = 0.125;
 
-    private static final int CREW = 4;
+    static final int CREW = 4;
     /** Where a climb is measured: what ends a stage of it. */
     private static final List<String> MARKS = List.of("engine 2", "prospector restore", "badger restore", "engine 4");
 

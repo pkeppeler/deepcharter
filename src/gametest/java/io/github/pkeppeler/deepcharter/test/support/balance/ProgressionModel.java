@@ -172,7 +172,7 @@ public final class ProgressionModel {
         }
     }
 
-    /** What {@link #ground} was asked: reading a layer's files again for every climb took longer than the climbs. */
+    /** The key of {@link #GROUNDS}: to read a layer's files again for every climb takes longer than the climbs. */
     private record Asked(Pilot pilot, int layer, boolean wallGold, boolean danger, Prices prices) {}
 
     private static final Map<Asked, Digging.Ground> GROUNDS = new HashMap<>();
@@ -350,33 +350,36 @@ public final class ProgressionModel {
         pod.chassis = CaveSurvey.podOf(layer);
         int cap = layer == 1 ? 0 : CaveSurvey.podOf(layer - 1).tierCap();
         Buy.CORE.forEach(track -> pod.tiers.put(track, Math.min(track.maxTier(), cap)));
-        goal.ifPresent(buy -> {
-            switch (buy) {
-                case Buy.Part part -> {
-                    pod.tiers.put(part.track(), part.tier() - 1);
-                    // What it is of no use without is on the pod already.
-                    if (Buy.USE_BRICK.contains(part.track())) {
-                        pod.tiers.put(ComponentTrack.SPOIL_HOPPER, 1);
-                    } else if (part.track() == ComponentTrack.SPOIL_HOPPER) {
-                        pod.tiers.put(ComponentTrack.LINER, 1);
-                    }
-                    for (Optional<ComponentTrack> needed = part.track().needs();
-                            needed.isPresent();
-                            needed = needed.get().needs()) {
-                        pod.tiers.put(needed.get(), 1);
-                    }
-                }
-                case Buy.Suit suit -> {
-                    if (suit.tier() > 1) {
-                        pod.owned.add(new Buy.Suit(suit.track(), suit.tier() - 1).id());
-                    }
-                }
-                case Buy.Tool tool -> {}
-                case Buy.Restore restore -> {}
-            }
-        });
+        goal.ifPresent(buy -> fitWhatComesBefore(pod, buy));
         pod.tours = goal.isEmpty();
         return model.run(List.of(pod), goal.stream().toList());
+    }
+
+    /** Puts on {@code pod} what has to be there before {@code goal} is bought and is of use. */
+    private static void fitWhatComesBefore(Pod pod, Buy goal) {
+        switch (goal) {
+            case Buy.Part part -> {
+                pod.tiers.put(part.track(), part.tier() - 1);
+                // What it is of no use without is on the pod already.
+                if (Buy.USE_BRICK.contains(part.track())) {
+                    pod.tiers.put(ComponentTrack.SPOIL_HOPPER, 1);
+                } else if (part.track() == ComponentTrack.SPOIL_HOPPER) {
+                    pod.tiers.put(ComponentTrack.LINER, 1);
+                }
+                for (Optional<ComponentTrack> needed = part.track().needs();
+                        needed.isPresent();
+                        needed = needed.get().needs()) {
+                    pod.tiers.put(needed.get(), 1);
+                }
+            }
+            case Buy.Suit suit -> {
+                if (suit.tier() > 1) {
+                    pod.owned.add(new Buy.Suit(suit.track(), suit.tier() - 1).id());
+                }
+            }
+            case Buy.Tool tool -> {}
+            case Buy.Restore restore -> {}
+        }
     }
 
     private Climb run(int crew) {
@@ -408,13 +411,7 @@ public final class ProgressionModel {
         double spent = 0;
         double upgraded = 0;
         while (true) {
-            Pod pod = pods.stream()
-                    .filter(each -> (each.tours && !each.digging.toured())
-                            || next(each, lead, wares).isPresent()
-                            || deeper(each, wares)
-                            || (each != lead && next(lead, lead, wares).isPresent()))
-                    .min(Comparator.comparingDouble((Pod each) -> each.clock).thenComparingInt(each -> each.number))
-                    .orElse(null);
+            Pod pod = nextToFly(pods, wares);
             if (pod == null && waiting) {
                 upgraded = log.getLast().endSeconds();
                 double from = upgraded;
@@ -482,6 +479,18 @@ public final class ProgressionModel {
                 ready.computeIfAbsent(pod.readyFor, deeper -> new ArrayList<>()).add(pod.clock);
             }
         }
+    }
+
+    /** Of the pilots with something left to do, the one whose clock is furthest back; null when none has. */
+    private @Nullable Pod nextToFly(List<Pod> pods, List<Buy> wares) {
+        Pod lead = pods.getFirst();
+        return pods.stream()
+                .filter(each -> (each.tours && !each.digging.toured())
+                        || next(each, lead, wares).isPresent()
+                        || deeper(each, wares)
+                        || (each != lead && next(lead, lead, wares).isPresent()))
+                .min(Comparator.comparingDouble((Pod each) -> each.clock).thenComparingInt(each -> each.number))
+                .orElse(null);
     }
 
     private boolean isReady(Pod pod, int layer) {

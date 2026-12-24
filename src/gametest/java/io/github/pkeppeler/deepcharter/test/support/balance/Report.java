@@ -28,8 +28,6 @@ final class Report {
      */
     private static final double CORE_DELAY = 1.05;
 
-    private static final int CREW = 4;
-
     private final Questions questions;
     private final Climb solo;
 
@@ -41,12 +39,12 @@ final class Report {
     /** The six answers for the report, a fact a line. */
     List<String> lines() {
         List<String> lines = new ArrayList<>();
-        Climb crew = questions.climb(CREW, Shopper.EVERYTHING);
+        Climb crew = questions.climb(Snapshot.CREW, Shopper.EVERYTHING);
         paceAndCrew(lines, crew);
         payoff(lines, crew);
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             List<Stakes.Loss> losses = questions.losses(layer);
-            for (int pods : new int[] {1, CREW}) {
+            for (int pods : new int[] {1, Snapshot.CREW}) {
                 lines.add("answer stakes layer %d, %s: minutes of digging for %s"
                         .formatted(
                                 layer,
@@ -57,7 +55,7 @@ final class Report {
             }
         }
         choice(lines, 1);
-        choice(lines, CREW);
+        choice(lines, Snapshot.CREW);
         worse(lines);
         extras(lines, crew);
         return lines;
@@ -72,9 +70,9 @@ final class Report {
                                     layer,
                                     minutes(alone),
                                     minutes(alone.map(at -> at - startOf(solo, at))),
-                                    CREW,
+                                    Snapshot.CREW,
                                     minutes(crew.readyFor(layer, 0)),
-                                    minutes(crew.readyFor(layer, CREW - 1))));
+                                    minutes(crew.readyFor(layer, Snapshot.CREW - 1))));
         }
         Climb noSuits = questions.climb(1, Shopper.NO_SUITS);
         for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
@@ -83,12 +81,12 @@ final class Report {
         }
         for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
             Optional<Double> first = crew.readyFor(layer, 0);
-            Optional<Double> last = crew.readyFor(layer, CREW - 1);
+            Optional<Double> last = crew.readyFor(layer, Snapshot.CREW - 1);
             boolean apart = last.isEmpty() || last.get() > first.orElse(0.0) * CREW_MOST;
             lines.add("answer crew layer %d: the last of %d is ready %s min after the first%s"
                     .formatted(
                             layer,
-                            CREW,
+                            Snapshot.CREW,
                             minutes(last.map(at -> at - first.orElse(0.0))),
                             apart ? warning(CREW_MOST) : ""));
         }
@@ -127,23 +125,21 @@ final class Report {
 
     /** Upgrades with a cheaper or equal one in the same layer that does more of everything. */
     private void worse(List<String> lines) {
-        questions
-                .payoffs()
-                .forEach((buy, payoff) -> questions.payoffs().entrySet().stream()
-                        .filter(other -> payoff.effect().most() >= Limits.value("payoff_least")
-                                && other.getValue().layer() == payoff.layer()
-                                && track(other.getKey()) != track(buy)
-                                && other.getKey().entry().dollars()
-                                        <= buy.entry().dollars()
-                                && payoff.effect().isUnder(other.getValue().effect()))
-                        .findFirst()
-                        .ifPresent(other -> lines.add(
-                                "answer choice %s: WARNING: %s costs no more, does no less of anything and more of something"
-                                        .formatted(buy.id(), other.getKey().id()))));
-    }
-
-    private static ComponentTrack track(Buy measured) {
-        return ((Buy.Part) measured).track();
+        double least = Limits.value("payoff_least");
+        questions.payoffs().forEach((buy, payoff) -> {
+            if (payoff.effect().most() < least) {
+                return;
+            }
+            questions.payoffs().entrySet().stream()
+                    .filter(other -> other.getValue().layer() == payoff.layer()
+                            && other.getKey().track() != buy.track()
+                            && other.getKey().entry().dollars() <= buy.entry().dollars()
+                            && payoff.effect().isUnder(other.getValue().effect()))
+                    .findFirst()
+                    .ifPresent(other -> lines.add(
+                            "answer choice %s: WARNING: %s costs no more, does no less of anything and more of something"
+                                    .formatted(buy.id(), other.getKey().id())));
+        });
     }
 
     /** Which tracks each layer cannot do without, by taking each off the shelves, and how long it all takes. */
@@ -151,9 +147,11 @@ final class Report {
         core(lines);
         lines.add("answer extras upgrades: %s min for one player, %s for a crew of %d"
                 .formatted(
-                        minutes(Optional.of(solo.upgraded() / 60)), minutes(Optional.of(crew.upgraded() / 60)), CREW));
+                        minutes(Optional.of(solo.upgraded() / 60)),
+                        minutes(Optional.of(crew.upgraded() / 60)),
+                        Snapshot.CREW));
         lines.add("answer extras everything, the tools too: %s min for one player, %s for a crew of %d"
-                .formatted(minutes(Optional.of(end(solo))), minutes(Optional.of(end(crew))), CREW));
+                .formatted(minutes(Optional.of(end(solo))), minutes(Optional.of(end(crew))), Snapshot.CREW));
     }
 
     /**
@@ -183,7 +181,7 @@ final class Report {
     }
 
     private void payoff(List<String> lines, Climb crew) {
-        Map<Buy, Questions.Payoff> inACrew = questions.payoffs(List.of(crew));
+        Map<Buy.Part, Questions.Payoff> inACrew = questions.payoffs(List.of(crew));
         questions.payoffs().forEach((buy, payoff) -> {
             Questions.Payoff shared = inACrew.get(buy);
             lines.add("answer payoff %s: in layer %d, %s%s"
@@ -195,7 +193,7 @@ final class Report {
                                     ? ""
                                     : ", in a crew of %d %s at most"
                                             .formatted(
-                                                    CREW,
+                                                    Snapshot.CREW,
                                                     Effect.percent(
                                                             shared.effect().most()))));
         });

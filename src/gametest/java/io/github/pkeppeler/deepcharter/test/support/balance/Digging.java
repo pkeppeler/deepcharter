@@ -19,13 +19,8 @@ final class Digging {
     private double walls;
     /** True once a zone has been dug to its floor. */
     private boolean done;
-
-    private boolean toured;
-
     /** True once every zone has been dug to its floor. */
-    boolean toured() {
-        return toured;
-    }
+    private boolean toured;
 
     Digging(Ground ground) {
         this(ground, 0, 0);
@@ -44,6 +39,10 @@ final class Digging {
 
     int zone() {
         return zone;
+    }
+
+    boolean toured() {
+        return toured;
     }
 
     /** The next dive, from where the last one stopped. */

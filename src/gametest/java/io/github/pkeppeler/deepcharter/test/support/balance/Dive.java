@@ -141,22 +141,9 @@ public record Dive(
         PodStats stats = fit.stats();
         double shaft = rowsAbove(layer) + rowsBefore;
         double sale = outpost(layer) > 0 ? OutpostTuning.DEFAULT.sellPercent() / 100.0 : 1;
-        List<Ware> picked = zone.picked(pilot.get(Assumption.SEEN_PER_TAKEN));
-        double pickedValue = 0;
-        double pickedMass = 0;
-        for (Ware ware : picked) {
-            pickedValue += ware.share() * price(ware, layer, sale, prices);
-            pickedMass += ware.share() * ware.mass();
-        }
-        double boredPerRow = 0;
-        double boredValue = 0;
-        double boredMass = 0;
+        Aboard picked = Aboard.of(zone.picked(pilot.get(Assumption.SEEN_PER_TAKEN)), 1, layer, sale, prices);
         double yield = pilot.get(Assumption.BORE_YIELD) * zone.rockShare() * chassis.slabCells();
-        for (Ware ware : zone.inRock()) {
-            boredPerRow += yield * ware.share();
-            boredValue += yield * ware.share() * price(ware, layer, sale, prices);
-            boredMass += yield * ware.share() * ware.mass();
-        }
+        Aboard bored = Aboard.of(zone.inRock(), yield, layer, sale, prices);
         double work = 0;
         double rows = 0;
         double ores = 0;
@@ -181,9 +168,7 @@ public record Dive(
                     LayerTuning.DEFAULT.seaLevel() - CampaignBands.layer(layer).topExclusive() + rowsBefore + rows);
             double fly;
             double drill;
-            double moreOres;
-            double moreValue;
-            double moreMass;
+            Aboard more;
             boolean fromWall = inSight >= 1;
             if (fromWall) {
                 fly = pilot.get(Assumption.AIM_SECONDS)
@@ -197,14 +182,11 @@ public record Dive(
                                 + Math.max(0, zone.slabsPerOre() - 1)
                                         * PodDrill.drillTicks(stats, rockHardness(), depth))
                         / TICKS_PER_SECOND;
-                moreOres = 1;
                 if (luck == null) {
-                    moreValue = pickedValue;
-                    moreMass = pickedMass;
+                    more = new Aboard(1, picked.value(), picked.mass());
                 } else {
                     Ware next = luck.next(zone, prices);
-                    moreValue = price(next, layer, sale, prices);
-                    moreMass = next.mass();
+                    more = new Aboard(1, price(next, layer, sale, prices), next.mass());
                 }
             } else if (rows >= rowsLeft) {
                 end = End.ZONE_DONE;
@@ -216,15 +198,13 @@ public record Dive(
                         * (oreInSlab * PodDrill.drillTicks(stats, oreHardness(), depth)
                                 + (1 - oreInSlab) * PodDrill.drillTicks(stats, rockHardness(), depth))
                         / TICKS_PER_SECOND;
-                moreOres = boredPerRow;
-                moreValue = boredValue;
-                moreMass = boredMass;
+                more = bored;
             }
             double spoil = waste
                     * (fromWall
                             ? zone.slabsPerOre() * chassis.boreWidth() * chassis.boreHeight()
                             : zone.rockShare() * chassis.slabCells());
-            Step step = new Step(moreOres, moreMass + hazards.spoilMass(spoil), fly * moving + drill * drilling);
+            Step step = new Step(more.ores(), more.mass() + hazards.spoilMass(spoil), fly * moving + drill * drilling);
             Room room = new Room(
                     stats.cargoSlots() - ores,
                     mass + hazards.extraMass(),
@@ -238,9 +218,9 @@ public record Dive(
             double part = full == null ? 1 : room.most(stats, step);
             litres += part * step.litres();
             work += part * (fly + drill);
-            ores += part * moreOres;
-            gross += part * moreValue;
-            mass += part * moreMass;
+            ores += part * more.ores();
+            gross += part * more.value();
+            mass += part * more.mass();
             hazards.spoil(part * spoil);
             if (fromWall) {
                 inSight -= part;
@@ -293,6 +273,22 @@ public record Dive(
                 cutShort,
                 wreck,
                 hazards.harm());
+    }
+
+    /** What an ore off a wall or a row bored puts in the hold, on average, and what it sells for. */
+    private record Aboard(double ores, double value, double mass) {
+        /** {@code wares}, {@code count} of them in all, each by its share. */
+        private static Aboard of(List<Ware> wares, double count, int layer, double sale, Prices prices) {
+            double ores = 0;
+            double value = 0;
+            double mass = 0;
+            for (Ware ware : wares) {
+                ores += count * ware.share();
+                value += count * ware.share() * price(ware, layer, sale, prices);
+                mass += count * ware.share() * ware.mass();
+            }
+            return new Aboard(ores, value, mass);
+        }
     }
 
     /** What the next ore or row brings aboard and burns. */

@@ -62,9 +62,10 @@ record Effect(double haul, double reach, double survive) {
     /** Whole percents, and a tenth more finely near the line that an upgrade has to reach. */
     static String percent(double share) {
         double percent = share * 100;
-        return Math.abs(percent) >= 0.05 && Math.abs(percent) < 10
-                ? String.format(Locale.ROOT, "%+.1f%%", percent)
-                : Math.abs(percent) < 0.05 ? "0%" : String.format(Locale.ROOT, "%+.0f%%", percent);
+        if (Math.abs(percent) < 0.05) {
+            return "0%";
+        }
+        return String.format(Locale.ROOT, Math.abs(percent) < 10 ? "%+.1f%%" : "%+.0f%%", percent);
     }
 
     String words() {

@@ -172,7 +172,7 @@ sealed interface Buy {
             ComponentTrack.HULL,
             ComponentTrack.ENGINE);
 
-    /** The parts a pod needs at a chassis' best tier before its pilot goes a layer deeper. */
+    /** The main parts: a layer's best pod has each at the best tier that its chassis takes. */
     List<ComponentTrack> CORE = FIRST;
 
     /** True when a pilot who works {@code layer} in its own pod can want it. */

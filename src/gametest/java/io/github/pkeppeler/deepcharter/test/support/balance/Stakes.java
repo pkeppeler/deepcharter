@@ -61,8 +61,8 @@ public final class Stakes {
     }
 
     /**
-     * The minutes that {@code entry} takes to earn back, by layer, from the first where it happens. The range is held
-     * on the losses of {@link #in}, which add up what one takes.
+     * The minutes that {@code entry} takes to earn back, by layer, from the first where it happens. No range is held
+     * on one entry alone: a loss of {@link #in} adds up all that it costs.
      */
     public static Map<Integer, Double> minutes(EconomyEntry entry, Rule.Loss loss) {
         Map<Integer, Double> minutes = new TreeMap<>();

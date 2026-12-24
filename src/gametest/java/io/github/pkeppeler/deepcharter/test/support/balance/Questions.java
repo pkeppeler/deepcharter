@@ -8,11 +8,14 @@ import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Sho
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.WhatIf;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * The three questions of #2316 that can fail a build: pace, payoff and stakes, each held to its range in {@code
@@ -22,7 +25,7 @@ public final class Questions {
     /** Under this an upgrade does nothing at all; from here to its line it works and is too weak to feel. */
     private static final double NOTHING = 0.005;
 
-    static final String ADD_NOTHING =
+    private static final String ADD_NOTHING =
             " Do not add a miss to balance/limits.txt, nor move a line of it, nor mark an upgrade as stated:"
                     + " change the price, the effect or the place, or ask the user.";
     static final List<Shopper> BUILDS = List.of(Shopper.HAUL_FIRST, Shopper.REACH_FIRST, Shopper.SURVIVE_FIRST);
@@ -30,7 +33,7 @@ public final class Questions {
     private final WhatIf whatIf;
     private final Climb solo;
     /** What each upgrade that the model measures does, in the order of {@link Buy#all}. */
-    private final Map<Buy, Payoff> payoffs;
+    private final Map<Buy.Part, Payoff> payoffs;
 
     /** What an upgrade does, in the layer where a build gets the most from it. */
     record Payoff(int layer, Effect effect) {}
@@ -62,7 +65,7 @@ public final class Questions {
         return solo;
     }
 
-    Map<Buy, Payoff> payoffs() {
+    Map<Buy.Part, Payoff> payoffs() {
         return payoffs;
     }
 
@@ -82,49 +85,50 @@ public final class Questions {
         return Stakes.in(ground(layer), whatIf);
     }
 
-    /**
-     * What each upgrade does at its best: for the pod it is bought for in any build, for the finished pod of that layer
-     * when it is taken off again (a hopper feeds a liner that comes later), and alone on the layer's own pod (a shield
-     * has little left to do beside coolant, which {@link Report} tells and is no fault of the shield).
-     */
-    Map<Buy, Payoff> payoffs(List<Climb> climbs) {
-        Map<String, Payoff> best = new HashMap<>();
+    /** What each measured upgrade does at its best, over what is bought in {@code climbs}. */
+    Map<Buy.Part, Payoff> payoffs(List<Climb> climbs) {
+        Map<Buy.Part, Payoff> best = new HashMap<>();
         for (Climb climb : climbs) {
             Map<Integer, RealPods.Fit> finished = new LinkedHashMap<>();
             for (ProgressionModel.Bought bought : climb.buys()) {
                 finished.put(bought.layer(), after(bought.before(), bought.buy()));
             }
             for (ProgressionModel.Bought bought : climb.buys()) {
-                Buy buy = bought.buy();
-                if (Effect.stated(buy).isPresent()) {
+                if (!(bought.buy() instanceof Buy.Part part)
+                        || Effect.stated(part).isPresent()) {
                     continue;
                 }
-                Digging.Ground ground = ground(bought.layer());
-                Effect effect = Effect.of(bought.before(), after(bought.before(), buy), ground);
                 RealPods.Fit last =
                         Objects.requireNonNull(finished.get(bought.layer()), "each layer bought in has its pod");
-                if (buy instanceof Buy.Part part && last.tiers().getOrDefault(part.track(), 0) == part.tier()) {
-                    effect = effect.orBetter(Effect.of(last.with(part.track(), part.tier() - 1), last, ground));
-                }
-                if (buy instanceof Buy.Part part) {
-                    RealPods.Fit alone = Dives.bestPod(bought.layer()).with(ComponentTrack.SPOIL_HOPPER, 1);
-                    effect = effect.orBetter(Effect.of(
-                            alone.with(part.track(), part.tier() - 1), alone.with(part.track(), part.tier()), ground));
-                }
                 best.merge(
-                        buy.id(),
-                        new Payoff(bought.layer(), effect),
+                        part,
+                        new Payoff(bought.layer(), atItsBest(part, bought, last)),
                         (kept, next) -> next.effect().most() > kept.effect().most() ? next : kept);
             }
         }
-        Map<Buy, Payoff> ordered = new LinkedHashMap<>();
+        Map<Buy.Part, Payoff> ordered = new LinkedHashMap<>();
         for (Buy buy : Buy.all()) {
-            Payoff payoff = best.get(buy.id());
-            if (payoff != null) {
-                ordered.put(buy, payoff);
+            if (buy instanceof Buy.Part part && best.containsKey(part)) {
+                ordered.put(part, best.get(part));
             }
         }
         return ordered;
+    }
+
+    /**
+     * What {@code part} does at its best: for the pod it is {@code bought} for, for the {@code finished} pod of that
+     * layer when it is taken off again (a hopper feeds a liner that comes later), and alone on the layer's own pod (a
+     * shield has little left to do beside coolant, which {@link Report} tells and is no fault of the shield).
+     */
+    private Effect atItsBest(Buy.Part part, ProgressionModel.Bought bought, RealPods.Fit finished) {
+        Digging.Ground ground = ground(bought.layer());
+        Effect effect = Effect.of(bought.before(), after(bought.before(), part), ground);
+        if (finished.tiers().getOrDefault(part.track(), 0) == part.tier()) {
+            effect = effect.orBetter(Effect.of(finished.with(part.track(), part.tier() - 1), finished, ground));
+        }
+        RealPods.Fit alone = Dives.bestPod(bought.layer()).with(ComponentTrack.SPOIL_HOPPER, 1);
+        return effect.orBetter(
+                Effect.of(alone.with(part.track(), part.tier() - 1), alone.with(part.track(), part.tier()), ground));
     }
 
     /** The pod with what was bought on it; the hopper comes with a part that is of no use without. */
@@ -139,45 +143,50 @@ public final class Questions {
         };
     }
 
+    /** One purchase of a pilot of one kind, alone or in a crew. */
+    private record Made(Shopper shopper, int crew, ProgressionModel.Bought bought) {
+        String who() {
+            return "%s, a crew of %d, layer %d".formatted(shopper, crew, bought.layer());
+        }
+    }
+
+    /** What a pilot of any build buys, alone and in a crew. */
+    private Stream<Made> everyPurchase() {
+        return IntStream.of(1, Snapshot.CREW)
+                .boxed()
+                .flatMap(crew -> Arrays.stream(Shopper.values())
+                        .flatMap(shopper ->
+                                climb(crew, shopper).buys().stream().map(bought -> new Made(shopper, crew, bought))));
+    }
+
     /**
      * What a pilot of any build, alone or in a crew, bought and had only harm of over the layer they bought it for.
      * Empty when every purchase is one a player could want.
      */
     public List<String> regretted() {
         List<String> regretted = new ArrayList<>();
-        for (int crew : new int[] {1, 4}) {
-            for (Shopper shopper : Shopper.values()) {
-                for (ProgressionModel.Bought bought : climb(crew, shopper).buys()) {
-                    if (bought.buy() instanceof Buy.Part part) {
-                        Effect effect =
-                                Effect.of(bought.before(), after(bought.before(), part), ground(bought.layer()));
-                        if (effect.most() < NOTHING && effect.least() < -NOTHING) {
-                            regretted.add("%s, a crew of %d, layer %d, %s: %s"
-                                    .formatted(shopper, crew, bought.layer(), part.id(), effect.words()));
-                        }
-                    }
+        everyPurchase().forEach(made -> {
+            if (made.bought().buy() instanceof Buy.Part part) {
+                RealPods.Fit before = made.bought().before();
+                Effect effect = Effect.of(
+                        before, after(before, part), ground(made.bought().layer()));
+                if (effect.most() < NOTHING && effect.least() < -NOTHING) {
+                    regretted.add("%s, %s: %s".formatted(made.who(), part.id(), effect.words()));
                 }
             }
-        }
+        });
         return regretted;
     }
 
     /** Each hopper that a pilot of any build, alone or in a crew, bought with no liner and no shield on the pod. */
     public List<String> hoppersWithNothingToFeed() {
-        List<String> found = new ArrayList<>();
-        for (int crew : new int[] {1, 4}) {
-            for (Shopper shopper : Shopper.values()) {
-                climb(crew, shopper).buys().stream()
-                        .filter(bought -> bought.buy() instanceof Buy.Part part
-                                && part.track() == ComponentTrack.SPOIL_HOPPER
-                                && Buy.USE_BRICK.stream()
-                                        .noneMatch(
-                                                use -> bought.before().tiers().containsKey(use)))
-                        .forEach(bought ->
-                                found.add("%s, a crew of %d, layer %d".formatted(shopper, crew, bought.layer())));
-            }
-        }
-        return found;
+        return everyPurchase()
+                .filter(made -> made.bought().buy() instanceof Buy.Part part
+                        && part.track() == ComponentTrack.SPOIL_HOPPER
+                        && Buy.USE_BRICK.stream()
+                                .noneMatch(use -> made.bought().before().tiers().containsKey(use)))
+                .map(Made::who)
+                .toList();
     }
 
     /** What a hopper with nothing to feed changes about a layer 1 pod, as a share: nothing, for it is dumped empty. */
@@ -205,6 +214,15 @@ public final class Questions {
     /** Every hard range that is not kept, by what misses it and which way. */
     public Map<String, Miss> misses() {
         Map<String, Miss> misses = new LinkedHashMap<>();
+        pace(misses);
+        payoff(misses);
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
+            stakes(layer, misses);
+        }
+        return misses;
+    }
+
+    private void pace(Map<String, Miss> misses) {
         double never = Double.POSITIVE_INFINITY;
         double ready = solo.readyFor(2, 0).orElse(never);
         String pace = "one player is ready for layer 2 %s, and it should take %s to %s minutes of digging."
@@ -229,6 +247,9 @@ public final class Questions {
                             pace + " Layer 1 pays too badly, its parts are too dear or layer 2 is too harsh."
                                     + ADD_NOTHING));
         }
+    }
+
+    private void payoff(Map<String, Miss> misses) {
         double least = Limits.value("payoff_least");
         payoffs.forEach((buy, payoff) -> {
             double most = payoff.effect().most();
@@ -250,10 +271,6 @@ public final class Questions {
                                         + ADD_NOTHING));
             }
         });
-        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
-            stakes(layer, misses);
-        }
-        return misses;
     }
 
     private void stakes(int layer, Map<String, Miss> misses) {
