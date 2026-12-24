@@ -1059,8 +1059,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         /**
-         * Out of their tug at a pod to fetch: the cable on the tug and then on the pod, and once it is hooked, back into
-         * the tug. Empty unless they are within a cable's reach of one of the two.
+         * Out of their tug at a pod to fetch: the cable on the tug and then on the pod, and once it is hooked, back
+         * into the tug. Empty unless they are within a cable's reach of one of the two.
          */
         private Optional<ObjectiveLine> hookOnFoot() {
             Optional<PodEntity> useful =
