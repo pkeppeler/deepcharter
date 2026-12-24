@@ -101,6 +101,7 @@ message.deepcharter.towing.picked_more  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.put_away
 message.deepcharter.towing.towing_now
 message.deepcharter.towing.refused.*
+message.deepcharter.towing.refused.too_heavy_for_tug  999 | 999 | 999
 message.deepcharter.towing.refused.too_far  8
 message.deepcharter.tether.arrived
 message.deepcharter.tether.clipped
@@ -248,6 +249,8 @@ deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.tug_docked_free
 deepcharter.hangar.tug_free  TUG-0042
 deepcharter.hangar.tug_over_bay  2
+deepcharter.hangar.tug_short  15.40 | 15.40 | Left Control
+deepcharter.hangar.tug_way_home  15.40 | 15.40 | Left Control
 deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
 deepcharter.hangar.restored  100

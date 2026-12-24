@@ -646,7 +646,7 @@ public final class PodTether {
         Optional<PodTowing.Refusal> refusal = PodTowing.refusal(tower, target);
         if (refusal.isPresent()) {
             // action-bar: message.deepcharter.towing.refused.*
-            person.sendOverlayMessage(refusal.get().message());
+            person.sendOverlayMessage(refusal.get().message(target));
             return InteractionResult.FAIL;
         }
         PodTowing.attach(tower, target);

@@ -20,10 +20,10 @@
   "message.deepcharter.towing.refused.not_on_foot": "Get out of the pod, then right-click one pod and the other",
   "message.deepcharter.towing.refused.same_pod": "A pod cannot tow itself",
   "message.deepcharter.towing.refused.too_far": "The pods must be within %s m of each other",
+  "message.deepcharter.towing.refused.too_heavy_for_tug": "Too heavy for a tug: LOAD %1$s/%2$s. Take %3$s LOAD out",
   "message.deepcharter.towing.refused.towed_tows": "That pod is towing a pod, so it cannot be towed",
   "message.deepcharter.towing.refused.tower_is_towed": "That pod is on a cable, so it cannot tow. Pick a free pod",
   "message.deepcharter.towing.refused.tower_is_wreck": "A wreck cannot tow. Click the working pod first",
-  "message.deepcharter.towing.refused.tug_tows_wrecks_only": "A tug tows wrecks only: that pod still works",
   "message.deepcharter.towing.refused.unreadable": "A pod here has data from another version of the mod",
   "message.deepcharter.towing.towing_now": "Your pod is towing another pod now"
 }
