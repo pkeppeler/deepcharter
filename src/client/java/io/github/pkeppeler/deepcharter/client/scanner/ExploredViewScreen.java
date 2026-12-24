@@ -538,7 +538,10 @@ public final class ExploredViewScreen extends Screen {
             shafts(graphics, pane, picture, labels, look);
         }
         scanMark(graphics, pane, look);
-        frame(pane).ifPresent(frame -> nameFrame(pane, frame, labels, look));
+        if (scale().blocks() == 1) {
+            // Farther out the frame is too small to see, and its name would lie on the crosshair's mark.
+            frame(pane).ifPresent(frame -> nameFrame(pane, frame, labels, look));
+        }
         notice(pane, labels, look);
         podMark(graphics, pane, labels, look);
         if (plane.isUpright()) {
@@ -725,7 +728,7 @@ public final class ExploredViewScreen extends Screen {
     /**
      * The name of the scan's frame in the frame's own colour: over its top edge at the left, or as near that as the
      * view shows of the frame, along the edge from a mark that is in the way. It is written before any other label
-     * and left out only with the whole frame.
+     * and left out only when the frame is out of view.
      */
     private static void nameFrame(Pane pane, ScreenRectangle frame, MapLabels labels, ScannerLook look) {
         if (frame.right() <= pane.left()

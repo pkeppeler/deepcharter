@@ -427,6 +427,27 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         });
     }
 
+    /** Farther out than a pixel a block the scan's frame is too small to see, so its name is not written. */
+    private static void theFrameHasNoNameFarOut(ClientGameTestContext context) {
+        ExploredViewScreen screen = open(context);
+        context.runOnClient(client -> {
+            screen.enlarge(alongPod(client));
+            screen.zoomTo(0);
+        });
+        context.waitTicks(3);
+        context.runOnClient(client -> {
+            ScreenRectangle frame = screen.scanFrame().orElseThrow();
+            int blocks = screen.blockAt(frame.left(), frame.top())
+                    .orElseThrow()
+                    .distManhattan(screen.blockAt(frame.left(), frame.top() + 1).orElseThrow());
+            require(blocks > 1, "the farthest zoom should be farther than a pixel a block, one is " + blocks);
+            require(
+                    !screen.labels().contains("LIVE SCAN"),
+                    "at the farthest zoom the frame " + frame + " should have no name: " + screen.placed());
+        });
+        close(context);
+    }
+
     private static ScreenRectangle frameName(ExploredViewScreen screen) {
         return screen.placed().entrySet().stream()
                 .filter(label -> label.getValue().text().equals("LIVE SCAN"))
@@ -480,6 +501,24 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         context.waitTicks(3);
         requireFrameNamed(context, screen, where + ", at 8 pixels a block");
         theFrameNameFindsAPlace(context, screen);
+        close(context);
+    }
+
+    /** A tunnel dug while the map is open and nothing else on it changes gets its distance: no old places are kept. */
+    private static void aTunnelDugWithTheMapOpenIsNamed(ClientGameTestContext context, TestServerContext server) {
+        ExploredViewScreen screen = open(context);
+        context.runOnClient(client -> screen.enlarge(alongPod(client)));
+        context.waitTicks(20);
+        require(
+                context.computeOnClient(client -> screen.labels()).stream()
+                        .noneMatch(label -> label.startsWith("20 M ")),
+                "nothing should be 20 blocks beside the scan yet");
+        digBeside(server, -30, 20);
+        ClientWait.until(
+                context,
+                "the distance of the tunnel dug with the map open",
+                client -> screen.labels().stream().anyMatch(label -> label.startsWith("20 M ")),
+                client -> "labels " + screen.labels());
         close(context);
     }
 
@@ -609,10 +648,12 @@ public class ExploredViewClientTest implements FabricClientGameTest {
             // One farther off, by which the distance of the first one would be read as its own.
             digBeside(server, 14, 10);
             theShaftBesideTheScanIsNamed(context, "in the default window");
+            aTunnelDugWithTheMapOpenIsNamed(context, server);
             context.getInput().resizeWindow(SMALL_WINDOW[0], SMALL_WINDOW[1]);
             context.runOnClient(client -> client.options.guiScale().set(2));
             context.waitTicks(5);
             theShaftBesideTheScanIsNamed(context, "at 320 wide");
+            theFrameHasNoNameFarOut(context);
             context.getInput().resizeWindow(854, 480);
             context.waitTicks(5);
             aFindSaysItsWorth(context, server);
