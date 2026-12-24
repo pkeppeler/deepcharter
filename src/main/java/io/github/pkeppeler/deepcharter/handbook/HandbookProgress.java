@@ -85,18 +85,11 @@ public final class HandbookProgress {
      * about to work {@code layer}, and the pages of what it has met.
      *
      * @param inLayer  whether it has been in that layer already, down to its bottom zone
-     * @param outpost  whether it has built an outpost
      * @param listener whether it has a passive listener
      * @param relayed  whether it has heard a relayed message
      */
     public static void passTo(
-            MinecraftServer server,
-            CharterId charter,
-            int layer,
-            boolean inLayer,
-            boolean outpost,
-            boolean listener,
-            boolean relayed) {
+            MinecraftServer server, CharterId charter, int layer, boolean inLayer, boolean listener, boolean relayed) {
         Optional<HandbookProgressData> data = readableData(server);
         if (data.isEmpty()) {
             return;
@@ -110,11 +103,12 @@ public final class HandbookProgress {
                 .map(HandbookChapter.Entry::id)
                 .takeWhile(step -> !next.equals(Optional.of(step)))
                 .forEach(step -> data.get().complete(charter, step));
-        List<Identifier> met = new ArrayList<>(
-                List.of(HandbookTriggers.MET_HAZARD, HandbookTriggers.MET_HEAT, HandbookTriggers.MET_RECOVERY));
-        if (outpost) {
-            met.add(HandbookTriggers.MET_OUTPOST);
-        }
+        // Its outpost on layer 1's floor is where it dives into layer 2 from.
+        List<Identifier> met = new ArrayList<>(List.of(
+                HandbookTriggers.MET_HAZARD,
+                HandbookTriggers.MET_HEAT,
+                HandbookTriggers.MET_RECOVERY,
+                HandbookTriggers.MET_OUTPOST));
         if (listener) {
             met.add(HandbookTriggers.MET_LISTENING);
         }
