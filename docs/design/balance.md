@@ -6,12 +6,12 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
 
 ## The six questions
 
-[ADR 0230](../adr/0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md) has the reasons. Pace, payoff and stakes are hard: a build fails outside their range in [`balance/limits.txt`](../../balance/limits.txt), but for the known misses listed there, which #2267 mends. The ranges are the user's ([#2316](https://github.com/pkeppeler/deepcharter/issues/2316)). Pace has none below layer 2 yet.
+[ADR 0230](../adr/0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md) has the reasons. Pace, payoff and stakes are hard: a build fails outside their range in [`balance/limits.txt`](../../balance/limits.txt), but for the known misses listed there, which #2267 mends. The ranges are the user's ([#2316](https://github.com/pkeppeler/deepcharter/issues/2316)), for one steady player: every upgrade adds at least 5%, giving up a wreck costs 9 to 18 minutes of digging at every depth, as a debt and never a wait, and the tow and restore bill is 0.5 to 3 minutes. Pace has none below layer 2 yet. **(A)** marks what the session chose and the user did not.
 
-1. **Pace: when is a player ready for the next layer?** Ready means that an average dive over the whole layer brings home half of what the layer's best pod would with nothing to hurt it, lands with 30% of the tank and wrecks at most one time in twenty.
+1. **Pace: when is a player ready for the next layer?** (A) Ready means that an average dive over the whole layer brings home half of what the layer's best pod would with nothing to hurt it, lands with 30% of the tank and wrecks at most one time in twenty.
    - **So ready means earning, not safe.** The wreck test never decides it today, and the average hides the worst zones: in Shift Change and Prospectors Run about 9 dives in 10 turn back early, even with the best main parts.
-   - **Too soon.** One player is ready for layer 2 after 26 minutes; the range is 45 to 75. Layer 3 comes after 110 and layer 4 after 200. These are exact to about a dive, 4 minutes.
-   - Suits are in that, each tier on the way to the first layer whose ratings ask for it: heat 1, pressure 1 and 2 and air 1 before layer 3, pressure 3 and air 2 before layer 4. The snapshot has the pace without suits beside it: layer 3 after 100 minutes and layer 4 after 175.
+   - **Too soon.** One player is ready for layer 2 after 26 minutes; the range is 45 to 75. Layer 3 comes after 110 and layer 4 after 200. The model repeats to about a dive, but the play it assumes is a guess: read a pace as give or take a quarter.
+   - (A) Suits are in that, each tier on the way to the first layer whose ratings ask for it: heat 1, pressure 1 and 2 and air 1 before layer 3, pressure 3 and air 2 before layer 4. The snapshot has the pace without suits beside it: layer 3 after 100 minutes and layer 4 after 175.
 2. **Payoff: does each upgrade do something a player notices?** At least 5% more haul (dollars a minute), reach (how deep the pod gets and comes back on its tank) or survival (how many dives' harm the hull takes), at its best in any layer where a build buys it, or alone on that layer's own pod. The range is one player's; the snapshot gives a crew's figure beside it. **Nine miss:**
    - Cargo bays 2, 3 and 4 and heat shield 3 do nothing.
    - Engines 1, 2 and 4 and drills 3 and 4 work, but too weakly to feel: 3 to 5% more haul.
@@ -43,11 +43,11 @@ One session is thin. The marks of the next playtest should go into the same test
 
 ## What it assumes
 
-Each judgment is a line of `Assumption` with its reason, and the `assumption` lines of the snapshot say how far the climb moves when one is a third off. Those marked "worth measuring" are for the next playtest, with `tools/playlog.py`. They jump when a purchase falls on another landing, so read them as "matters" or "does not".
+Each judgment is a line of `Assumption` with its reason, and the `assumption` lines of the snapshot mark as "worth measuring" those that the climb hangs on, for the next playtest, with `tools/playlog.py`. A judgment without the mark may still matter, because which landing a purchase falls on hides it.
 
 **Danger** is gas, lava and falls, counted on real terrain (`balance/cave-ore.txt`). What a hit takes is the game's own sum for that pod with its parts. A pilot turns back with 40% of the hull left, and a wreck is towed home and restored, in time and money.
 
-**The pilot** buys the cheapest thing their pod can use, once what it needs is there (a spoil hopper comes with the first liner or shield), works a layer from the top down, and goes deeper once ready. They build the outposts on the floors of layers 1 and 3, find the Prospector and the Badger with their catalysts, and fly the tow job after their second dive. A crew flies a pod each and fits out one first.
+**The pilot** (A) buys the cheapest thing their pod can use, once what it needs is there (a spoil hopper comes with the first liner or shield), works a layer from the top down, and goes deeper once ready. They build the outposts on the floors of layers 1 and 3, find the Prospector and the Badger with their catalysts, and fly the tow job after their second dive. A crew flies a pod each and fits out one first.
 
 **Luck** moves a charter by about one dive either way (`CaveOreSurveyTest` rolls 200 of them).
 

@@ -401,7 +401,7 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** A part is bought once what it needs is there: no purchase does only harm, as a hopper with no liner did. */
+    /** A part is bought once what it needs is there: no purchase does only harm. */
     @GameTest
     public void noPurchaseMakesTheNextDivesWorse(GameTestHelper helper) {
         List<String> regretted = new Questions(WhatIf.AS_IT_IS).regretted();
@@ -424,7 +424,7 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** A suit tier is bought before the first layer that asks for it, and one that none asks for is an extra. */
+    /** A suit tier is bought in the layer above the first that asks for it, and one that none asks for is an extra. */
     @GameTest
     public void aSuitTierIsBoughtForTheLayerThatAsksForIt(GameTestHelper helper) {
         Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING);
@@ -455,6 +455,14 @@ public class BalanceModelTest {
                             layer,
                             id,
                             bought - from);
+                    double above = solo.wentTo().getOrDefault(layer - 1, 0.0);
+                    expect(
+                            helper,
+                            bought >= above,
+                            "layer %s asks for %s, bought %s s before the pilot was in the layer above it",
+                            layer,
+                            id,
+                            above - bought);
                 }
             }
         }

@@ -304,21 +304,21 @@ answer extras core for layer 3, one player: drill, fuel_tank; every other track 
 answer extras core for layer 4, one player: drill, engine, fuel_tank; every other track is an extra
 answer extras upgrades: 260 min for one player, 260 for a crew of 4
 answer extras everything, the tools too: 280 min for one player, 290 for a crew of 4
-assumption aim_seconds: 8, a third off moves the climb by about 35%: worth measuring
-assumption seen_per_taken: 2, a third off moves the climb by about 25%: worth measuring
-assumption bore_yield: 0.7, a third off moves the climb by about 25%: worth measuring
-assumption town_seconds: 60, a third off moves the climb by about 10%
-assumption spare_tank: 0.2, a third off moves the climb by about 25%: worth measuring
-assumption least_climb: 0.5, a third off moves the climb by about 25%: worth measuring
-assumption tow_seconds: 300, a third off moves the climb by about 5%
-assumption hull_lost: 5, a third off moves the climb by about 25%: worth measuring
-assumption lava_seconds: 2.6, a third off moves the climb by about 5%
-assumption liner_blocks: 5, a third off moves the climb by about 5%
-assumption liner_misses: 0.0135, a third off moves the climb by next to nothing
-assumption gas_heard: 0.75, a third off moves the climb by about 5%
-assumption landings_missed: 0.05, a third off moves the climb by about 25%: worth measuring
-assumption turn_back: 0.4, a third off moves the climb by about 15%: worth measuring
-assumption charges: 1, a third off moves the climb by about 5%
-assumption ready_haul: 0.5, a third off moves the climb by about 15%: worth measuring
-assumption ready_tank: 0.3, a third off moves the climb by next to nothing
-assumption ready_wreck: 0.05, a third off moves the climb by next to nothing
+assumption aim_seconds: 8, worth measuring
+assumption seen_per_taken: 2, worth measuring
+assumption bore_yield: 0.7, worth measuring
+assumption town_seconds: 60
+assumption spare_tank: 0.2, worth measuring
+assumption least_climb: 0.5, worth measuring
+assumption tow_seconds: 300
+assumption hull_lost: 5, worth measuring
+assumption lava_seconds: 2.6
+assumption liner_blocks: 5
+assumption liner_misses: 0.0135
+assumption gas_heard: 0.75
+assumption landings_missed: 0.05, worth measuring
+assumption turn_back: 0.4, worth measuring
+assumption charges: 1
+assumption ready_haul: 0.5, worth measuring
+assumption ready_tank: 0.3
+assumption ready_wreck: 0.05

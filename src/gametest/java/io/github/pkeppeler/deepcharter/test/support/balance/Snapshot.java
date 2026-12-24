@@ -35,6 +35,9 @@ import java.util.Set;
  * order, item, part or chassis is in it without a change here.
  */
 public final class Snapshot {
+    /** (A) A judgment is worth measuring when a third off moves the climb by this share. */
+    private static final double WORTH_MEASURING = 0.125;
+
     private static final int CREW = 4;
     /** Where a climb is measured: what ends a stage of it. */
     private static final List<String> MARKS = List.of("engine 2", "prospector restore", "badger restore", "engine 4");
@@ -252,8 +255,8 @@ public final class Snapshot {
     }
 
     /**
-     * Each judgment of the model, and how far the climb hangs on it, to the nearest twentieth. One it hangs on a lot
-     * is worth measuring in play.
+     * Each judgment of the model, and whether the climb hangs on it enough to be worth measuring in play. How much is
+     * left out: a purchase that falls on another landing can move it as much.
      */
     private void assumptions(List<String> lines) {
         for (Assumption assumption : Assumption.values()) {
@@ -265,16 +268,13 @@ public final class Snapshot {
                     most = Math.max(most, Math.abs(moved.first(mark).orElseThrow() / before - 1));
                 }
             }
-            long twentieths = Math.round(most * 20);
-            lines.add("assumption %s: %s, a third off moves the climb by %s"
+            lines.add("assumption %s: %s%s"
                     .formatted(
                             assumption.name().toLowerCase(Locale.ROOT),
                             BigDecimal.valueOf(assumption.value())
                                     .stripTrailingZeros()
                                     .toPlainString(),
-                            twentieths == 0
-                                    ? "next to nothing"
-                                    : "about " + 5 * twentieths + "%" + (twentieths >= 3 ? ": worth measuring" : "")));
+                            most >= WORTH_MEASURING ? ", worth measuring" : ""));
         }
     }
 
