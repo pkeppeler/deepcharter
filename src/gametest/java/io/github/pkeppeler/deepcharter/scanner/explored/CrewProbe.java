@@ -12,6 +12,7 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
@@ -94,11 +95,33 @@ public final class CrewProbe {
         return ExploredSection.pack(cells);
     }
 
-    /** One server tick, and the client's side of what it sends. */
+    /** One server tick with the view open at {@code at}, and the client's side of what it sends. */
     public void tick(BlockPos at) {
+        tickIn(level.dimension(), at);
+    }
+
+    /** As {@link #tick}, with the player in {@code in}. */
+    public void tickIn(ResourceKey<Level> in, BlockPos at) {
+        feed.keepOnly(crew.keySet());
         Map<UUID, CompletableFuture<Optional<ExploredMap>>> maps = new HashMap<>();
         crew.forEach((id, map) -> maps.put(id, CompletableFuture.completedFuture(Optional.of(map))));
-        feed.next(level.dimension(), at, own, maps).ifPresent(this::receive);
+        feed.next(in, at, own, maps).ifPresent(this::receive);
+    }
+
+    /** One server tick with the view closed, or in a pod without the part. */
+    public void tickHidden() {
+        feed.keepOnly(crew.keySet());
+        feed.takeBack(own).ifPresent(this::receive);
+    }
+
+    /** Whether the client is still to forget something of who has left. */
+    public boolean isTakingBack() {
+        return feed.isTakingBack();
+    }
+
+    /** Puts a cube of damaged bytes in the map of the crewmate {@code of}, round {@code pos}. */
+    public void damage(UUID of, BlockPos pos) {
+        map(Optional.of(of)).load(level.dimension(), SectionPos.asLong(pos), new byte[] {0, 1, 0, 1, 9}, 0);
     }
 
     private void receive(CrewCubesPayload payload) {

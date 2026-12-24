@@ -170,6 +170,9 @@ public class CrewWaypointTest {
                     expectCrews(helper, third, List.of("Gold by keep-owner"), "for the pilot alone");
                     Waypoints.handle(pilot.player(), new ShowCrews(number[0], true));
                     Waypoints.handle(pilot.player(), new Keep(number[0]));
+                    // Shown again and pressed again, it makes no second copy.
+                    Waypoints.handle(pilot.player(), new ShowCrews(number[0], true));
+                    Waypoints.handle(pilot.player(), new Keep(number[0]));
                     List<Waypoint> own = Waypoints.of(pilot.player()).waypoints();
                     expect(
                             helper,

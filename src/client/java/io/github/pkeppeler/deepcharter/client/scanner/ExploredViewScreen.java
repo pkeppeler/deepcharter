@@ -67,7 +67,7 @@ import net.minecraft.world.phys.Vec3;
  * not in the level or cut shown is a hollow mark, with how far off it is and which way. The controls copy {@link
  * ScannerViewScreen}'s.
  *
- * <p>With the crew map the ground that only the rest of the charter explored is hatched, and each of them who is in
+ * <p>With the crew map the ground that only the rest of the charter explored has slanted lines, and each of them who is in
  * play is a small figure with their name (#2290).
  */
 public final class ExploredViewScreen extends Screen {
@@ -208,6 +208,7 @@ public final class ExploredViewScreen extends Screen {
         this.features = MapFeatures.of(ridden);
         BlockPos pod = ridden.blockPosition();
         ClientExplored.show(ridden.level().dimension());
+        ClientExplored.showCrew(features.crew());
         this.crosshair = pod;
         this.large = features.fromAbove() ? MapPlane.WEST_EAST : MapPlane.along(ridden.getDirection());
         for (MapPlane plane : MapPlane.values()) {
@@ -322,17 +323,13 @@ public final class ExploredViewScreen extends Screen {
         int room = width - 2 * MARGIN;
         int deepest = level().getMinY();
         for (Block block : BuiltInRegistries.BLOCK) {
-            for (boolean crews : new boolean[] {false, true}) {
-                lines.add(new int[] {
-                    wrapped(line(block.getName(), deepest, FAR, crews)).size(), 2
-                });
-            }
+            lines.add(new int[] {
+                wrapped(crews(line(block.getName(), deepest, FAR), true)).size(), 2
+            });
         }
         for (FindKind kind : FindKind.values()) {
             Component name = Component.translatable(kind.nameKey());
-            for (boolean crews : new boolean[] {false, true}) {
-                lines.add(new int[] {font.width(type(line(name, deepest, FAR, crews))), room});
-            }
+            lines.add(new int[] {font.width(type(line(name, deepest, FAR))), room});
             lines.add(new int[] {font.width(type(ScannerViewScreen.worth(kind))), room});
         }
         return lines;
@@ -481,32 +478,36 @@ public final class ExploredViewScreen extends Screen {
                     .map(pos -> line(Component.translatable("screen.deepcharter.scanner_view.open"), pos));
         }
         return seen(mouseX, mouseY)
-                .map(seen ->
-                        line(ScannerViewScreen.name(seen.cell(), seen.state(), seen.pos()), seen.pos(), seen.crews()));
+                .map(seen -> crews(
+                        line(ScannerViewScreen.name(seen.cell(), seen.state(), seen.pos()), seen.pos()),
+                        // A find's second line says it, as its first has no room.
+                        seen.crews() && ScannerViewScreen.worth(seen.cell()).isEmpty()));
     }
 
     private Component line(Component name, BlockPos pos) {
-        return line(name, pos, false);
-    }
-
-    private Component line(Component name, BlockPos pos, boolean crews) {
         BlockPos from = pod().map(PodEntity::blockPosition).orElse(crosshair);
-        return line(name, pos.getY(), Math.round(Math.sqrt(pos.distSqr(from))), crews);
+        return line(name, pos.getY(), Math.round(Math.sqrt(pos.distSqr(from))));
     }
 
-    /** The line for what is called {@code name}; {@code crews} says that only the crew explored it. */
-    private static Component line(Component name, int y, long distance, boolean crews) {
+    private static Component line(Component name, int y, long distance) {
         return Component.translatable(
-                "screen.deepcharter.explored.hover" + (crews ? "_crews" : ""),
-                name,
-                Altimeter.readingNumber(level(), y),
-                distance);
+                "screen.deepcharter.explored.hover", name, Altimeter.readingNumber(level(), y), distance);
+    }
+
+    /** {@code line} about ground that, where {@code crews}, only the player's crew explored. */
+    private static Component crews(Component line, boolean crews) {
+        return crews ? Component.translatable("screen.deepcharter.explored.crews", line) : line;
     }
 
     /** What the find under the pointer pays and weighs, as the plain view says it (#1659). */
     // test-seam: the client test reads the line without reading pixels
     public Optional<Component> worth(double mouseX, double mouseY) {
-        return seen(mouseX, mouseY).flatMap(seen -> ScannerViewScreen.worth(seen.cell()));
+        return seen(mouseX, mouseY)
+                .flatMap(seen -> ScannerViewScreen.worth(seen.cell())
+                        // Where the smallest GUI has no room for both, what it pays: the lines over it say whose it is.
+                        .map(worth -> Optional.of(crews(worth, seen.crews()))
+                                .filter(both -> font.width(type(both)) <= width - 2 * MARGIN)
+                                .orElse(worth)));
     }
 
     /** Whether the scanner shows the block under the pointer now, or empty where nothing is known. */
@@ -534,18 +535,19 @@ public final class ExploredViewScreen extends Screen {
         String hint = "screen.deepcharter.explored.hint.";
         Component first = Component.translatable(hint + view + ".1", ScannerViewScreen.CENTRE_KEY_NAME, key);
         Component wide = Component.translatable(hint + (above ? "with_scan_above" : "with_scan"), first);
-        // The scan's frame has its name on the map, so the crew's hatching comes before it where one has room.
+        // The scan's frame has its name on the map, so the crew's lines come before it where one has room. They are
+        // named at every width, as nothing else on the map says what they are.
         List<Component> best = features.crew()
                 ? List.of(
                         Component.translatable(hint + "with_crew", wide),
                         Component.translatable(hint + "with_crew", first),
-                        wide)
-                : List.of(wide);
+                        Component.translatable(hint + "crew"))
+                : List.of(wide, first);
         return List.of(
                 best.stream()
                         .filter(line -> font.width(type(line)) <= width - 2 * MARGIN)
                         .findFirst()
-                        .orElse(first),
+                        .orElse(best.getLast()),
                 Component.translatable(hint + keys + ".2", key, ScannerViewScreen.CENTRE_KEY_NAME));
     }
 
@@ -965,7 +967,7 @@ public final class ExploredViewScreen extends Screen {
         }
         for (WaypointRow row : waypoints()) {
             BlockPos pos = placeOf(row).orElseThrow();
-            mark(graphics, pane, labels, look, new Mark(row.name().getString(), pos, row.shape(), row.colour()));
+            mark(graphics, pane, labels, look, new Mark(row.name().getString(), pos, row.shape(), row.colour(), false));
         }
     }
 
@@ -981,7 +983,8 @@ public final class ExploredViewScreen extends Screen {
                             mate.name(),
                             placeOf(mate),
                             CREWMATE,
-                            look.explored().crewColor()));
+                            look.explored().crewColor(),
+                            true));
         }
     }
 
@@ -993,8 +996,13 @@ public final class ExploredViewScreen extends Screen {
         return new BlockPos(mate.x(), Depth.of(level(), 0) - mate.depth(), mate.z());
     }
 
-    /** Something with a name and a place that every view shows. */
-    private record Mark(String name, BlockPos pos, PlaceMarker.Shape shape, int colour) {}
+    /**
+     * Something with a name and a place that every view shows.
+     *
+     * @param digs whether it is somebody who digs: their tunnel most often runs to one side, so their name goes over or
+     *     under them first
+     */
+    private record Mark(String name, BlockPos pos, PlaceMarker.Shape shape, int colour, boolean digs) {}
 
     private void mark(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look, Mark mark) {
         ScreenPosition at = iconAt(pane, mark.pos());
@@ -1031,10 +1039,14 @@ public final class ExploredViewScreen extends Screen {
             int beside = ICON_HALF + 1 + 2 * CLEAR;
             int width = labels.width(text);
             int row = at.y() - LETTERS / 2;
-            if (labels.place(text, at.x() + beside, row, mark.colour())
-                    || labels.place(text, at.x() - beside - width, row, mark.colour())
-                    || labels.place(text, at.x() - width / 2, at.y() - beside - LETTERS, mark.colour())
-                    || labels.place(text, at.x() - width / 2, at.y() + beside, mark.colour())) {
+            List<ScreenPosition> sides =
+                    List.of(new ScreenPosition(at.x() + beside, row), new ScreenPosition(at.x() - beside - width, row));
+            List<ScreenPosition> ends = List.of(
+                    new ScreenPosition(at.x() - width / 2, at.y() - beside - LETTERS),
+                    new ScreenPosition(at.x() - width / 2, at.y() + beside));
+            if (Stream.of(mark.digs() ? ends : sides, mark.digs() ? sides : ends)
+                    .flatMap(List::stream)
+                    .anyMatch(spot -> labels.place(text, spot.x(), spot.y(), mark.colour()))) {
                 return;
             }
         }

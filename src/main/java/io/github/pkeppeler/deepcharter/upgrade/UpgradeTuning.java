@@ -180,8 +180,8 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks, double tradeInSha
         tracks.put(ComponentTrack.MAP_MEMORY, new Tiers(List.of(0f, 1f), List.of(0L, 250L)));
         tracks.put(ComponentTrack.MAP_ABOVE, new Tiers(List.of(0f, 1f), List.of(0L, 750L)));
         tracks.put(ComponentTrack.MAP_OUTLINES, new Tiers(List.of(0f, 1f), List.of(0L, 1000L)));
-        // The crew map (#2290, the user's price): one pilot's buy shows them the whole crew's exploring. A Mole takes
-        // it, but it costs what a Prospector's restore does, so it is a layer 3 buy.
+        // The crew map (#2290, the user's price): one pilot's buy shows them the whole crew's exploring. It
+        // costs what a Prospector's restore does, which a pilot in a Mole buys first.
         tracks.put(ComponentTrack.MAP_CREW, new Tiers(List.of(0f, 1f), List.of(0L, 2500L)));
         return tracks;
     }

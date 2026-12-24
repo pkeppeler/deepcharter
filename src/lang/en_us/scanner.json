@@ -68,6 +68,7 @@
   "screen.deepcharter.explored.hint.memory.2": "Shows the way the pod faces. Close to turn her.",
   "screen.deepcharter.explored.hint.with_scan": "%s · Framed: live scan",
   "screen.deepcharter.explored.hint.with_scan_above": "%s · Blue line: live scan",
-  "screen.deepcharter.explored.hint.with_crew": "%s · Hatched: crew",
-  "screen.deepcharter.explored.hover_crews": "%s · %s M · %s M off · crew's"
+  "screen.deepcharter.explored.hint.with_crew": "%s · Slanted lines: your crew's",
+  "screen.deepcharter.explored.hint.crew": "Right-click: waypoint · Slanted lines: your crew's",
+  "screen.deepcharter.explored.crews": "%s · your crew's"
 }

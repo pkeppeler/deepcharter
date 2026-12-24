@@ -115,10 +115,13 @@ public final class Waypoints {
     private static void keep(ServerPlayer player, int number) {
         WaypointState state = of(player);
         if (state.unlocked() && !state.full()) {
-            CrewWaypoints.find(player, number).ifPresent(crews -> {
-                change(player, now -> now.with(crews.name(), crews.mark(), crews.spot()));
-                CrewWaypoints.show(player, number, false);
-            });
+            // One copy: pressed twice, or again after the crewmate's was shown once more, it makes no second.
+            CrewWaypoints.find(player, number)
+                    .filter(crews -> state.waypoints().stream().noneMatch(crews::isLike))
+                    .ifPresent(crews -> {
+                        change(player, now -> now.with(crews.name(), crews.mark(), crews.spot()));
+                        CrewWaypoints.show(player, number, false);
+                    });
         }
     }
 

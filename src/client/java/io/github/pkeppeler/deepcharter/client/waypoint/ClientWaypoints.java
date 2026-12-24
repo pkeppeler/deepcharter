@@ -55,7 +55,7 @@ public final class ClientWaypoints {
             rows.add(row(client, waypoint, followed));
         }
         for (CrewWaypointsPayload.Shared shared : ClientCrewWaypoints.crews()) {
-            rows.add(crewRow(client, shared, !state.full()));
+            rows.add(crewRow(client, shared, state));
         }
         return rows;
     }
@@ -87,7 +87,7 @@ public final class ClientWaypoints {
     }
 
     /** One that a crewmate shares: the list and the map say whose it is, and the world its name alone. */
-    private static WaypointRow crewRow(Minecraft client, CrewWaypointsPayload.Shared shared, boolean room) {
+    private static WaypointRow crewRow(Minecraft client, CrewWaypointsPayload.Shared shared, WaypointState state) {
         Waypoint waypoint = shared.waypoint();
         int colour = WaypointLook.current().color(waypoint.mark());
         PlaceMarker.Shape shape = MarkShapes.of(waypoint.mark());
@@ -102,7 +102,10 @@ public final class ClientWaypoints {
                 false,
                 () -> ask(new ShowCrews(waypoint.id(), !waypoint.shown())),
                 () -> {},
-                Optional.of(new WaypointRow.Keep(room, () -> ask(new Keep(waypoint.id())))),
+                Optional.of(new WaypointRow.Keep(
+                        !state.full(),
+                        state.waypoints().stream().anyMatch(waypoint::isLike),
+                        () -> ask(new Keep(waypoint.id())))),
                 Optional.empty());
     }
 

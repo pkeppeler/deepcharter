@@ -1225,7 +1225,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 false,
                 () -> {},
                 () -> {},
-                Optional.of(new WaypointRow.Keep(false, () -> {})),
+                Optional.of(new WaypointRow.Keep(false, false, () -> {})),
                 Optional.empty());
     }
 

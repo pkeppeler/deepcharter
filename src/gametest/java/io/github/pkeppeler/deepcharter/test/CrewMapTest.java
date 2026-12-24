@@ -39,6 +39,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -173,6 +174,108 @@ public class CrewMapTest {
         tick(probe, 60);
         expect(helper, probe.at(second).isEmpty(), "who left takes their ground with them, got %s", probe.at(second));
         expect(helper, probe.at(first).isPresent() && probe.at(later).isPresent(), "who stayed is still on the map");
+        helper.succeed();
+    }
+
+    /** A mate's tunnel that is filled in and scanned again is taken off the map: nothing is left that it adds. */
+    @GameTest
+    public void whatAddsNothingAnyMoreIsTakenBack(GameTestHelper helper) {
+        CrewProbe probe = new CrewProbe(helper.getLevel());
+        UUID mate = probe.join();
+        BlockPos pos = new BlockPos(1, 0, 0);
+        probe.remember(OWN, pos, rock());
+        probe.remember(Optional.of(mate), pos, Reading.VISITED);
+        probe.fill(BlockPos.ZERO);
+        expect(helper, probe.at(pos).equals(Optional.of(Reading.VISITED)), "their tunnel shows through the rock");
+        probe.remember(Optional.of(mate), pos, rock());
+        tick(probe, 30);
+        expect(helper, probe.at(pos).isEmpty(), "filled in, it is gone, got %s", probe.at(pos));
+        expect(helper, probe.cubes() == 0, "with its cube, %s are left", probe.cubes());
+        helper.succeed();
+    }
+
+    /** Once the map is whole, a mate who joins, and what was dug while it was closed, still come in at full speed. */
+    @GameTest
+    public void aLateJoinerComesInAsFastAsTheFirst(GameTestHelper helper) {
+        CrewProbe probe = new CrewProbe(helper.getLevel());
+        int each = 3000;
+        probe.mine(Optional.of(probe.join()), each, 1);
+        int first = probe.fill(BlockPos.ZERO);
+        UUID late = probe.join();
+        probe.mine(Optional.of(late), each, 2);
+        tick(probe, first + 5);
+        expect(helper, probe.cubes() == 2 * each, "%s cubes in %s ticks", probe.cubes(), first + 5);
+        // Three batches' worth, dug while the view is closed.
+        int dug = 300;
+        for (int i = 0; i < dug; i++) {
+            probe.tickHidden();
+            probe.remember(Optional.of(late), new BlockPos(16 * i, -4000, 0), Reading.VISITED);
+        }
+        expect(helper, probe.cubes() == 2 * each, "nothing comes in while it is closed");
+        tick(probe, 30);
+        expect(helper, probe.cubes() == 2 * each + dug, "%s cubes once it is open", probe.cubes());
+        helper.succeed();
+    }
+
+    /** One of four leaves, with the view closed: their ground goes within seconds, and nothing else is sent again. */
+    @GameTest
+    public void aLeaverCostsNoSecondFill(GameTestHelper helper) {
+        CrewProbe probe = new CrewProbe(helper.getLevel());
+        int each = 1000;
+        UUID leaver = probe.join();
+        probe.mine(Optional.of(leaver), each, 0);
+        for (int mate = 1; mate <= 3; mate++) {
+            probe.mine(Optional.of(probe.join()), each, mate);
+        }
+        // Ground that a mate who stays knows as well.
+        BlockPos shared = new BlockPos(7, -3, 8);
+        Optional<UUID> stays = Optional.of(probe.join());
+        probe.remember(stays, shared, Reading.VISITED);
+        probe.fill(BlockPos.ZERO);
+        long filled = probe.bytes();
+        probe.leave(leaver);
+        int ticks = 0;
+        do {
+            probe.tickHidden();
+            ticks++;
+        } while (probe.isTakingBack() && ticks < 200);
+        expect(helper, probe.cubes() == 3 * each + 1, "the others' cubes are left, not %s", probe.cubes());
+        expect(helper, probe.at(shared).equals(Optional.of(Reading.VISITED)), "and what a mate knows too");
+        // 27 times this many for a campaign.
+        expect(helper, ticks * CAMPAIGN_CUBES / each <= 100, "it takes %s ticks", ticks);
+        long sent = probe.bytes() - filled;
+        expect(helper, sent <= 10L * each, "%s bytes to forget %s cubes, the fill was %s", sent, each, filled);
+        helper.succeed();
+    }
+
+    /** A damaged cube of one mate reads as never seen, and the rest of the batch it is in arrives. */
+    @GameTest
+    public void aDamagedCubeLosesNoOther(GameTestHelper helper) {
+        CrewProbe probe = new CrewProbe(helper.getLevel());
+        UUID mate = probe.join();
+        BlockPos damaged = new BlockPos(1, 0, 0);
+        BlockPos whole = new BlockPos(40, 0, 0);
+        probe.damage(mate, damaged);
+        probe.remember(Optional.of(mate), whole, Reading.VISITED);
+        probe.fill(BlockPos.ZERO);
+        expect(helper, probe.at(damaged).isEmpty(), "nothing of the damaged one");
+        expect(helper, probe.at(whole).equals(Optional.of(Reading.VISITED)), "and the other all the same");
+        helper.succeed();
+    }
+
+    /** Another level is sent afresh, and the first one again when the player is back. */
+    @GameTest
+    public void aChangeOfLevelBeginsAnew(GameTestHelper helper) {
+        CrewProbe probe = new CrewProbe(helper.getLevel());
+        BlockPos pos = new BlockPos(1, 0, 0);
+        probe.remember(Optional.of(probe.join()), pos, Reading.VISITED);
+        probe.fill(BlockPos.ZERO);
+        for (int i = 0; i < 5; i++) {
+            probe.tickIn(Level.NETHER, BlockPos.ZERO);
+        }
+        expect(helper, probe.cubes() == 0, "nothing of the first level in the second");
+        tick(probe, 5);
+        expect(helper, probe.at(pos).equals(Optional.of(Reading.VISITED)), "back in the first it is all there");
         helper.succeed();
     }
 
@@ -414,6 +517,24 @@ public class CrewMapTest {
                 })
                 .thenWaitUntil(() -> expect(
                         helper, view(pilot).at(dug(helper, 1)).isPresent(), "with the part it all arrives at once"))
+                .thenExecute(() -> {
+                    pilot.player().stopRiding();
+                    pod.discard();
+                    board(helper, pilot.player(), false);
+                    ExploredProbe.dug(mate.player(), List.of(dug(helper, 2)));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    expect(helper, view(pilot).at(dug(helper, 2)).isEmpty(), "in a pod without it no more comes in");
+                    long afresh = pilot.payloadsOf(CrewCubesPayload.class).stream()
+                            .filter(CrewCubesPayload::afresh)
+                            .count();
+                    expect(helper, afresh == 1, "and nothing starts over, it did %s times", afresh);
+                    Charters.remove(
+                            server, pilot.player().getUUID(), mate.player().getUUID());
+                })
+                .thenWaitUntil(() -> expect(
+                        helper, view(pilot).at(dug(helper, 1)).isEmpty(), "who is removed takes it along there too"))
                 .thenSucceed();
     }
 

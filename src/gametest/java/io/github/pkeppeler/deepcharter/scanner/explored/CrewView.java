@@ -29,6 +29,7 @@ public final class CrewView {
         }
         readings.addAll(payload.readings());
         payload.cubes().forEach(cube -> cubes.put(cube.section(), ExploredSection.unpack(cube.packed())));
+        payload.gone().forEach(cubes::remove);
         whole = !payload.more();
     }
 

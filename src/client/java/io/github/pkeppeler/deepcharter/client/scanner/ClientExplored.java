@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredGround.Column;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.explored.CrewCubesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredCubesPayload;
@@ -11,8 +12,8 @@ import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.BitSet;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -45,8 +46,6 @@ final class ClientExplored {
     /** Cubes held unpacked: enough for the cut of one wide view, at 8 KB each. */
     private static final int MAX_OPEN = 2048;
 
-    static final int NO_TOP = Integer.MIN_VALUE;
-
     /** Every reading by its number; number 0 is a block never seen. */
     private static final List<Optional<Reading>> READINGS = new ArrayList<>(List.of(Optional.empty()));
 
@@ -66,11 +65,16 @@ final class ClientExplored {
 
     private static final Long2ObjectOpenHashMap<byte[]> CREW_CUBES = new Long2ObjectOpenHashMap<>();
 
-    /** How many cubes have something in them, the player's own or the crew's. */
-    private static int known;
+    /** The player's own ground, and with the crew's; the second is null while there is none of the crew's. */
+    private static ExploredGround own = new ExploredGround();
 
+    private static @Nullable ExploredGround all;
+
+    /** Whether the crew's ground is drawn: a pod without the crew map shows none, though it stays here. */
+    private static boolean crewShown;
+
+    /** The cells as they are drawn. */
     private static final Long2ObjectLinkedOpenHashMap<short[]> OPEN = new Long2ObjectLinkedOpenHashMap<>();
-    private static final Long2ObjectOpenHashMap<Column> COLUMNS = new Long2ObjectOpenHashMap<>();
 
     /** For each view, the cubes behind each 16 by 16 piece of it ({@link ChunkPos#pack}), as their depths in 16s. */
     private static final Map<MapPlane, Long2ObjectOpenHashMap<IntArrayList>> PIECES = new EnumMap<>(MapPlane.class);
@@ -79,14 +83,6 @@ final class ClientExplored {
     private static final Set<ExploredPicture> SHOWN = new HashSet<>();
 
     private static @Nullable ResourceKey<Level> level;
-
-    /** The cubes' reach: the corner of the lowest coordinates and that of the highest, in blocks. */
-    private static Optional<BoundingBox> reach = Optional.empty();
-
-    /** The highest and the lowest open block. */
-    private static int highestSpace = Integer.MIN_VALUE;
-
-    private static int lowestSpace = Integer.MAX_VALUE;
 
     /** Whether the server has sent all it had of this level when the map was opened. */
     private static boolean filled;
@@ -101,36 +97,6 @@ final class ClientExplored {
     }
 
     private ClientExplored() {}
-
-    /**
-     * For the 256 block columns of a chunk: how many blocks of each are known, open, and visited, how many of the known
-     * and of the visited are the player's own, how high the highest open one lies ({@link #NO_TOP} for none), and the
-     * highest and lowest visited. A height that is filled in again stays until the next session.
-     */
-    @SuppressWarnings("ArrayRecordComponent") // never compared, and counted in place
-    record Column(
-            int[] known,
-            int[] open,
-            int[] visited,
-            int[] ownKnown,
-            int[] ownVisited,
-            int[] tops,
-            int[] visitedTops,
-            int[] visitedLows) {
-        static Column empty() {
-            int[] tops = new int[256];
-            Arrays.fill(tops, NO_TOP);
-            int[] lows = new int[256];
-            Arrays.fill(lows, Integer.MAX_VALUE);
-            return new Column(
-                    new int[256], new int[256], new int[256], new int[256], new int[256], tops, tops.clone(), lows);
-        }
-
-        /** Whether what a view from above draws of the column {@code at} is the crew's alone. */
-        boolean isCrews(int at) {
-            return visited[at] > 0 ? ownVisited[at] == 0 : ownKnown[at] == 0;
-        }
-    }
 
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(ExploredCubesPayload.TYPE, (payload, context) -> receive(payload));
@@ -166,13 +132,10 @@ final class ClientExplored {
     private static void forget() {
         CUBES.clear();
         CREW_CUBES.clear();
-        known = 0;
+        own = new ExploredGround();
+        all = null;
         OPEN.clear();
-        COLUMNS.clear();
         PIECES.values().forEach(Long2ObjectOpenHashMap::clear);
-        reach = Optional.empty();
-        highestSpace = Integer.MIN_VALUE;
-        lowestSpace = Integer.MAX_VALUE;
         filled = false;
         crewFilled = false;
         SHOWN.forEach(ExploredPicture::forget);
@@ -189,17 +152,26 @@ final class ClientExplored {
 
     static void receive(CrewCubesPayload payload) {
         if (payload.afresh()) {
+            show(payload.level());
             forgetCrew();
-        }
-        if (payload.cubes().isEmpty() && payload.more()) {
-            // Only to forget the crew: the level may be one that the player's own map is not of.
+        } else if (level != payload.level()) {
+            // It is for a level that this has forgotten since, and is sent whole when it is shown again.
             return;
         }
-        show(payload.level());
         crewFilled |= !payload.more();
         payload.readings().forEach(reading -> CREW_NUMBERS.add(number(reading, true)));
         for (ExploredCubesPayload.Cube cube : payload.cubes()) {
             numbered(cube, CREW_NUMBERS).ifPresent(packed -> add(CREW_CUBES, cube.section(), packed));
+        }
+        takeAway(payload.gone());
+    }
+
+    /** Draws the crew's ground from now on, or the player's own alone. */
+    static void showCrew(boolean show) {
+        if (crewShown != show) {
+            crewShown = show;
+            OPEN.clear();
+            SHOWN.forEach(ExploredPicture::forget);
         }
     }
 
@@ -215,15 +187,44 @@ final class ClientExplored {
     private static void forgetCrew() {
         CREW_NUMBERS.size(1);
         crewFilled = false;
-        if (CREW_CUBES.isEmpty()) {
+        CREW_CUBES
+                .keySet()
+                .longStream()
+                .filter(section -> !CUBES.containsKey(section))
+                .forEach(ClientExplored::unlist);
+        CREW_CUBES.clear();
+        all = null;
+        OPEN.clear();
+        SHOWN.forEach(ExploredPicture::forget);
+    }
+
+    /** Forgets the crew's cubes {@code gone}, which nobody of the crew knows any more or the player knows as well. */
+    private static void takeAway(List<Long> gone) {
+        ExploredGround ground = all;
+        if (ground == null) {
             return;
         }
-        // What was counted of the two together cannot be told apart again, so the player's own is counted anew.
-        Long2ObjectOpenHashMap<byte[]> own = CUBES.clone();
-        boolean whole = filled;
-        forget();
-        filled = whole;
-        own.long2ObjectEntrySet().forEach(cube -> add(CUBES, cube.getLongKey(), cube.getValue()));
+        LongOpenHashSet chunks = new LongOpenHashSet();
+        for (long section : gone) {
+            if (CREW_CUBES.remove(section) == null) {
+                continue;
+            }
+            if (!CUBES.containsKey(section)) {
+                unlist(section);
+                ground.remove(section);
+            }
+            chunks.add(ChunkPos.pack(SectionPos.x(section), SectionPos.z(section)));
+            changed(section);
+        }
+        // Once for each chunk, as those who leave take many cubes of one.
+        chunks.forEach((long chunk) -> {
+            Long2ObjectOpenHashMap<short[]> held = new Long2ObjectOpenHashMap<>();
+            pieces(MapPlane.ABOVE).getOrDefault(chunk, new IntArrayList()).forEach((int row) -> {
+                long section = SectionPos.asLong(ChunkPos.getX(chunk), row, ChunkPos.getZ(chunk));
+                laid(section, true).ifPresent(cells -> held.put(section, cells));
+            });
+            ground.recount(chunk, held);
+        });
     }
 
     /** The packed bytes of {@code cube} with the numbers here, or empty for a damaged cube, which is left out. */
@@ -238,74 +239,71 @@ final class ClientExplored {
     }
 
     private static void add(Long2ObjectOpenHashMap<byte[]> layer, long section, byte[] packed) {
-        BlockPos corner = SectionPos.of(section).origin();
-        short[] before = cells(section);
-        layer.put(section, packed);
-        short[] now = Objects.requireNonNull(laid(section), "it was just put there");
-        if (before == null) {
-            known++;
+        if (!CUBES.containsKey(section) && !CREW_CUBES.containsKey(section)) {
+            BlockPos corner = SectionPos.of(section).origin();
             for (MapPlane plane : MapPlane.values()) {
                 pieces(plane)
-                        .computeIfAbsent(
-                                ChunkPos.pack(plane.across(corner) >> 4, plane.down(corner) >> 4),
-                                any -> new IntArrayList())
+                        .computeIfAbsent(piece(plane, corner), any -> new IntArrayList())
                         .add(plane.depth(corner) >> 4);
             }
-            BoundingBox cube = BoundingBox.fromCorners(corner, corner.offset(15, 15, 15));
-            reach = Optional.of(
-                    reach.map(box -> BoundingBox.encapsulating(box, cube)).orElse(cube));
-        } else {
-            count(section, before, -1);
         }
-        count(section, now, 1);
-        open(section, now);
+        if (layer == CREW_CUBES && all == null) {
+            all = own.copy();
+        }
+        ExploredGround ground = all;
+        Optional<short[]> before = laid(section, false);
+        Optional<short[]> allBefore = ground == null ? Optional.empty() : laid(section, true);
+        layer.put(section, packed);
+        if (layer == CUBES) {
+            own.put(section, before, laid(section, false).orElseThrow());
+        }
+        if (ground != null) {
+            ground.put(section, allBefore, laid(section, true).orElseThrow());
+        }
+        changed(section);
+    }
+
+    /** The piece of the view {@code plane} that the cube at {@code corner} lies behind. */
+    private static long piece(MapPlane plane, BlockPos corner) {
+        return ChunkPos.pack(plane.across(corner) >> 4, plane.down(corner) >> 4);
+    }
+
+    /** Takes a cube that nothing is known of any more off the views' lists. */
+    private static void unlist(long section) {
+        BlockPos corner = SectionPos.of(section).origin();
+        for (MapPlane plane : MapPlane.values()) {
+            IntArrayList cubes = pieces(plane).get(piece(plane, corner));
+            if (cubes != null) {
+                cubes.rem(plane.depth(corner) >> 4);
+            }
+        }
+    }
+
+    private static void changed(long section) {
+        OPEN.remove(section);
+        BlockPos corner = SectionPos.of(section).origin();
         SHOWN.forEach(picture -> picture.arrived(corner));
     }
 
-    /** The player's own cells of a cube with the crew's laid under them, or null when neither knows any. */
-    private static short @Nullable [] laid(long section) {
-        byte[] own = CUBES.get(section);
-        byte[] crew = CREW_CUBES.get(section);
-        if (own == null || crew == null) {
-            return own != null ? ExploredSection.unpack(own) : crew != null ? ExploredSection.unpack(crew) : null;
+    /**
+     * The player's own cells of a cube, {@code withCrew} with the crew's laid under them, or empty when nothing is
+     * known of it.
+     */
+    private static Optional<short[]> laid(long section, boolean withCrew) {
+        Optional<short[]> cells = Optional.ofNullable(CUBES.get(section)).map(ExploredSection::unpack);
+        Optional<short[]> crew =
+                Optional.ofNullable(withCrew ? CREW_CUBES.get(section) : null).map(ExploredSection::unpack);
+        if (cells.isEmpty() || crew.isEmpty()) {
+            return cells.or(() -> crew);
         }
-        short[] cells = ExploredSection.unpack(own);
-        short[] under = ExploredSection.unpack(crew);
-        for (int i = 0; i < cells.length; i++) {
-            if (under[i] != 0 && (cells[i] == 0 || reading(under[i]).addsTo(reading(cells[i])))) {
-                cells[i] = under[i];
+        short[] over = cells.get();
+        short[] under = crew.get();
+        for (int i = 0; i < over.length; i++) {
+            if (under[i] != 0 && (over[i] == 0 || reading(under[i]).addsTo(reading(over[i])))) {
+                over[i] = under[i];
             }
         }
         return cells;
-    }
-
-    private static void count(long section, short[] cells, int by) {
-        Column column = COLUMNS.computeIfAbsent(
-                ChunkPos.pack(SectionPos.x(section), SectionPos.z(section)), any -> Column.empty());
-        int bottom = SectionPos.y(section) << 4;
-        for (int i = 0; i < cells.length; i++) {
-            if (cells[i] == 0) {
-                continue;
-            }
-            int at = i & 255;
-            int y = bottom + (i >> 8);
-            Kind kind = reading(cells[i]).kind();
-            int own = isCrews(cells[i]) ? 0 : by;
-            column.known()[at] += by;
-            column.ownKnown()[at] += own;
-            if (kind.isSpace()) {
-                column.open()[at] += by;
-                column.tops()[at] = Math.max(column.tops()[at], y);
-                highestSpace = Math.max(highestSpace, y);
-                lowestSpace = Math.min(lowestSpace, y);
-            }
-            if (kind == Kind.VISITED) {
-                column.visited()[at] += by;
-                column.ownVisited()[at] += own;
-                column.visitedTops()[at] = Math.max(column.visitedTops()[at], y);
-                column.visitedLows()[at] = Math.min(column.visitedLows()[at], y);
-            }
-        }
     }
 
     private static void open(long section, short[] cells) {
@@ -334,35 +332,42 @@ final class ClientExplored {
         return OWN_NUMBERS.size();
     }
 
+    /** What is drawn now, summed up. */
+    private static ExploredGround drawn() {
+        ExploredGround ground = all;
+        return crewShown && ground != null ? ground : own;
+    }
+
     static int cubes() {
-        return known;
+        return drawn().cubes();
     }
 
     /** The lowest row of the lowest cube that anything is known of. */
     static int lowest() {
-        return reach.map(BoundingBox::minY).orElse(Integer.MAX_VALUE);
+        return drawn().reach().map(BoundingBox::minY).orElse(Integer.MAX_VALUE);
     }
 
     static int highestSpace() {
-        return highestSpace;
+        return drawn().highestSpace();
     }
 
     /** The highest open block in the column of {@code pos}, or empty when none is known there. */
     static Optional<BlockPos> highestSpace(BlockPos pos) {
-        Column column = COLUMNS.get(ChunkPos.pack(pos));
-        int top = column == null ? NO_TOP : column.tops()[(pos.getZ() & 15) << 4 | (pos.getX() & 15)];
-        return top == NO_TOP ? Optional.empty() : Optional.of(pos.atY(top));
+        Column column = columns().get(ChunkPos.pack(pos));
+        int top = column == null ? ExploredGround.NO_TOP : column.tops()[(pos.getZ() & 15) << 4 | (pos.getX() & 15)];
+        return top == ExploredGround.NO_TOP ? Optional.empty() : Optional.of(pos.atY(top));
     }
 
     static int lowestSpace() {
-        return lowestSpace;
+        return drawn().lowestSpace();
     }
 
     /** The place nearest {@code pos} that is among what is explored or at {@code pod}: a view never loses both. */
     static Vec3 inSight(Vec3 pos, BlockPos pod) {
         BoundingBox here = new BoundingBox(pod);
-        BoundingBox box =
-                reach.map(known -> BoundingBox.encapsulating(known, here)).orElse(here);
+        BoundingBox box = drawn().reach()
+                .map(known -> BoundingBox.encapsulating(known, here))
+                .orElse(here);
         return new Vec3(
                 Math.clamp(pos.x, box.minX(), box.maxX() + 1.0),
                 Math.clamp(pos.y, box.minY(), box.maxY() + 1.0),
@@ -380,14 +385,20 @@ final class ClientExplored {
     }
 
     static Long2ObjectOpenHashMap<Column> columns() {
-        return COLUMNS;
+        return drawn().columns();
+    }
+
+    /** Whether what a view from above draws of the column {@code at} in {@code chunk} is the crew's alone. */
+    static boolean isCrews(long chunk, Column drawn, int at) {
+        Column mine = own.columns().get(chunk);
+        return mine == null || (drawn.visited()[at] > 0 ? mine.visited()[at] == 0 : mine.known()[at] == 0);
     }
 
     /** The cells of the cube {@code section}, by {@link ExploredSection#index}, or null when none of it is known. */
     static short @Nullable [] cells(long section) {
         short[] cells = OPEN.getAndMoveToLast(section);
         if (cells == null) {
-            cells = laid(section);
+            cells = laid(section, crewShown).orElse(null);
             if (cells == null) {
                 return null;
             }

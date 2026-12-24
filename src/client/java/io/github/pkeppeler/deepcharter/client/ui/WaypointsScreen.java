@@ -49,7 +49,7 @@ public final class WaypointsScreen extends CrtScreen {
             List<Component> names,
             List<Boolean> shown,
             List<Boolean> followed,
-            List<Optional<Boolean>> room,
+            List<Optional<List<Boolean>>> keep,
             Optional<Component> no) {}
 
     private final Supplier<List<WaypointRow>> entries;
@@ -81,7 +81,9 @@ public final class WaypointsScreen extends CrtScreen {
                 rows.stream().map(WaypointRow::name).toList(),
                 rows.stream().map(WaypointRow::shown).toList(),
                 rows.stream().map(WaypointRow::followed).toList(),
-                rows.stream().map(row -> row.keep().map(WaypointRow.Keep::room)).toList(),
+                rows.stream()
+                        .map(row -> row.keep().map(keep -> List.of(keep.room(), keep.kept())))
+                        .toList(),
                 adding.get().refusal());
     }
 
@@ -167,7 +169,9 @@ public final class WaypointsScreen extends CrtScreen {
                     Component.translatable("screen.deepcharter.waypoints." + (entry.shown() ? "hide" : "show")),
                     button -> entry.toggle().run());
             addRenderableWidget(show.narration(said(show.getMessage(), entry)));
-            String label = entry.keep().isPresent() ? "keep" : entry.followed() ? "followed" : "follow";
+            String label = entry.keep()
+                    .map(keep -> keep.kept() ? "kept" : "keep")
+                    .orElse(entry.followed() ? "followed" : "follow");
             CrtButton follow = new CrtButton(
                             followLeft,
                             stacked ? top + BUTTON_HEIGHT + 1 : buttonTop,
@@ -179,7 +183,7 @@ public final class WaypointsScreen extends CrtScreen {
                                     .orElse(entry.follow())
                                     .run())
                     .selected(entry.followed());
-            follow.active = entry.keep().map(WaypointRow.Keep::room).orElse(true);
+            follow.active = entry.keep().map(WaypointRow.Keep::active).orElse(true);
             addRenderableWidget(list.shown(follow.narration(said(follow.getMessage(), entry))));
         }
         Adding add = adding.get();

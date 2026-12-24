@@ -35,6 +35,12 @@ public record WaypointRow(
      * What KEEP does.
      *
      * @param room whether the player has room for one more
+     * @param kept whether they have a copy already
      */
-    public record Keep(boolean room, Runnable take) {}
+    public record Keep(boolean room, boolean kept, Runnable take) {
+        /** Whether pressing it does something. */
+        public boolean active() {
+            return room && !kept;
+        }
+    }
 }

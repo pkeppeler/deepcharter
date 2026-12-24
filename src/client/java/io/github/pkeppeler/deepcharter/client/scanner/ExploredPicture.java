@@ -82,6 +82,9 @@ final class ExploredPicture {
 
     private static final int SEVERAL = -1;
 
+    /** Pixels a block under which the crew's ground is coloured through and through. */
+    private static final double MIN_HATCHED = 3;
+
     /** The fewest outlined cells that are drawn: less is a glimpse, not a place. */
     private static final int MIN_CELLS = 12;
 
@@ -439,7 +442,7 @@ final class ExploredPicture {
             }
             int x0 = ChunkPos.getX(entry.getLongKey()) << 4;
             int z0 = ChunkPos.getZ(entry.getLongKey()) << 4;
-            ClientExplored.Column column = entry.getValue();
+            ExploredGround.Column column = entry.getValue();
             for (int i = 0; i < 256; i++) {
                 int ways = (column.visitedTops()[i] > shot.cut() + HALF_CUT ? 1 : 0)
                         + (column.visitedLows()[i] < shot.cut() - HALF_CUT ? 2 : 0);
@@ -511,7 +514,7 @@ final class ExploredPicture {
                 int been = entry.getValue().visited()[i];
                 int value = been > 0 ? VISITED + been : 1 + entry.getValue().open()[i];
                 int top = entry.getValue().tops()[i];
-                boolean theirs = entry.getValue().isCrews(i);
+                boolean theirs = ClientExplored.isCrews(entry.getLongKey(), entry.getValue(), i);
                 for (int y = Math.max(0, py); y < Math.min(shot.height(), py + size); y++) {
                     for (int x = Math.max(0, px); x < Math.min(shot.width(), px + size); x++) {
                         int at = y * shot.width() + x;
@@ -551,7 +554,8 @@ final class ExploredPicture {
     private static void hatch(int[] image, Shot shot, int x, int y, int count) {
         ScannerLook.Explored look = shot.look().explored();
         double scale = shot.scale().pixelsABlock();
-        int gap = look.crewHatchPixels();
+        // Lines over cells this small would leave most of a tunnel plain and dot the rest: all of it is coloured.
+        int gap = scale < MIN_HATCHED ? 1 : look.crewHatchPixels();
         int width = Math.max(1, gap / 4);
         long first = Math.round(shot.left() * scale) + Math.round(shot.top() * scale) + x + y;
         for (int i = 0; i < count; i++) {

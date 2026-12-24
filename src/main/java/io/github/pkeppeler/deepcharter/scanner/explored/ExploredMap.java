@@ -168,13 +168,16 @@ public final class ExploredMap {
         int number = table.number(reading);
         if (section.get(index) != number) {
             section.set(index, number);
-            At at = Objects.requireNonNull(lastAt, "section() sets it");
-            changed.add(at);
-            if (at.level() == sending) {
-                unsent.add(at);
-            }
-            watchers.forEach(watcher -> watcher.accept(at));
+            wrote(Objects.requireNonNull(lastAt, "section() sets it"));
         }
+    }
+
+    private void wrote(At at) {
+        changed.add(at);
+        if (at.level() == sending) {
+            unsent.add(at);
+        }
+        watchers.forEach(watcher -> watcher.accept(at));
     }
 
     /**

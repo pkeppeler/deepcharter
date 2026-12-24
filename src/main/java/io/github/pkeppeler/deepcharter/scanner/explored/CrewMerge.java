@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,9 @@ final class CrewMerge {
     private final ReadingTable numbers = new ReadingTable();
     private int numbersSent;
 
+    /** The cubes of which the client holds something. */
+    private final LongOpenHashSet given = new LongOpenHashSet();
+
     /**
      * One cube.
      *
@@ -25,7 +29,7 @@ final class CrewMerge {
     /** One player's memory of a cube, and the readings that its numbers name, from 1. */
     record Source(List<Reading> readings, ExploredSection.Snapshot cube) {
         private Memory unpacked() {
-            return new Memory(readings, ExploredSection.unpack(cube.packed().get()));
+            return new Memory(readings, ExploredSection.readable(cube.packed().get()));
         }
     }
 
@@ -33,22 +37,40 @@ final class CrewMerge {
     private record Memory(List<Reading> readings, short[] cells) {
         @Nullable
         Reading at(int index) {
-            return cells[index] == ReadingTable.UNKNOWN ? null : readings.get(cells[index] - 1);
+            int number = cells[index];
+            // A damaged cube may name a number that there is not.
+            return number <= ReadingTable.UNKNOWN || number > readings.size() ? null : readings.get(number - 1);
         }
     }
 
-    /** What goes to the client: the readings it has not had, and the cubes that add something. */
-    record Merged(List<Reading> readings, List<ExploredCubesPayload.Cube> cubes) {}
+    /**
+     * What goes to the client: the readings it has not had, the cubes that add something, and those it holds of which
+     * nothing is left to add.
+     */
+    record Merged(List<Reading> readings, List<ExploredCubesPayload.Cube> cubes, List<Long> gone) {
+        static final Merged NOTHING = new Merged(List.of(), List.of(), List.of());
+
+        boolean isNothing() {
+            return cubes.isEmpty() && gone.isEmpty();
+        }
+    }
 
     Merged merge(List<Cube> cubes) {
         List<ExploredCubesPayload.Cube> merged = new ArrayList<>();
+        List<Long> gone = new ArrayList<>();
         for (Cube cube : cubes) {
-            merge(cube).ifPresent(packed -> merged.add(new ExploredCubesPayload.Cube(cube.section(), packed)));
+            Optional<byte[]> packed = cube.crew().isEmpty() ? Optional.empty() : merge(cube);
+            if (packed.isPresent()) {
+                merged.add(new ExploredCubesPayload.Cube(cube.section(), packed.get()));
+                given.add(cube.section());
+            } else if (given.remove(cube.section())) {
+                gone.add(cube.section());
+            }
         }
         List<Reading> all = numbers.inOrder();
         List<Reading> fresh = all.subList(numbersSent, all.size());
         numbersSent = all.size();
-        return new Merged(fresh, merged);
+        return new Merged(fresh, merged, gone);
     }
 
     /** What the crew adds to a cube, packed, or empty when that is nothing. */

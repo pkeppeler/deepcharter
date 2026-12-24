@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,6 +15,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -34,7 +36,13 @@ final class CrewFeed {
      */
     private static final int COPIED = 128;
 
-    /** Once the client has it all, what changes is gathered for this long: a digging pod changes a cube each tick. */
+    /** The most cubes in one: those of a mate who has left hold nothing to read, and would all go in. */
+    private static final int CUBES = 512;
+
+    /**
+     * While less than a batch has changed it is gathered for this long, as a digging pod changes a cube each tick.
+     * More than that goes out as fast as it can: a mate who joins, or what was dug while the view was closed.
+     */
     private static final int GATHER_TICKS = 20;
 
     private final Executor worker;
@@ -61,14 +69,24 @@ final class CrewFeed {
     /** The cubes that have changed since. */
     private final LongLinkedOpenHashSet changed = new LongLinkedOpenHashSet();
 
-    /** The batch on the other thread, and whether more was owed after it. */
+    /** The cubes of those who left, which go before anything else. */
+    private final LongLinkedOpenHashSet leavers = new LongLinkedOpenHashSet();
+
+    /** The batch on the other thread. */
     private Optional<Batch> batch = Optional.empty();
+
+    /** Whether every map that is asked for has been read. */
+    private boolean allRead;
 
     private boolean afresh;
     private boolean toldFilled;
     private int wait;
 
-    private record Batch(CompletableFuture<CrewMerge.Merged> merged, boolean more) {}
+    /**
+     * @param more whether more of what there was at first is owed after it
+     * @param takesBack whether cubes of somebody who left are in it
+     */
+    private record Batch(CompletableFuture<CrewMerge.Merged> merged, boolean more, boolean takesBack) {}
 
     CrewFeed(Executor worker) {
         this.worker = worker;
@@ -79,21 +97,41 @@ final class CrewFeed {
         return wanted;
     }
 
-    /** Whether the client may hold something of a player who is not among {@code crew}. */
-    boolean holdsOther(Set<UUID> crew) {
-        return !crew.containsAll(wanted);
+    /** Whether the client is still to be told to forget ground of somebody who is crew no longer. */
+    boolean isTakingBack() {
+        return !leavers.isEmpty() || batch.filter(Batch::takesBack).isPresent();
     }
 
-    /** Lets go of everything; the next payload tells the client to do the same. */
+    /** Lets go of everything, as the client does when it disconnects or shows another level. */
     void stop() {
         watched.values().forEach(map -> map.unwatch(watcher));
         watched.clear();
         wanted = Set.of();
         level = Optional.empty();
         changed.clear();
+        leavers.clear();
         batch = Optional.empty();
         owed = CompletableFuture.completedFuture(new long[0]);
         taken = 0;
+    }
+
+    /**
+     * Drops the maps of all who are not among {@code crew}. Only their own cubes are laid anew, without them, so the
+     * client forgets what nobody else knows and is not sent the rest again.
+     */
+    void keepOnly(Set<UUID> crew) {
+        if (crew.containsAll(wanted)) {
+            return;
+        }
+        wanted = wanted.stream().filter(crew::contains).collect(Collectors.toUnmodifiableSet());
+        level.ifPresent(shown -> watched.entrySet().removeIf(mate -> {
+            boolean left = !crew.contains(mate.getKey());
+            if (left) {
+                mate.getValue().unwatch(watcher);
+                leavers.addAll(LongArrayList.wrap(mate.getValue().cubes(shown)));
+            }
+            return left;
+        }));
     }
 
     private void changed(ExploredMap.At at) {
@@ -111,7 +149,7 @@ final class CrewFeed {
             BlockPos at,
             ExploredMap own,
             Map<UUID, CompletableFuture<Optional<ExploredMap>>> crew) {
-        if (!level.equals(Optional.of(now)) || holdsOther(crew.keySet())) {
+        if (!level.equals(Optional.of(now))) {
             stop();
             level = Optional.of(now);
             // The numbers start again, and a batch under way is of no use to anyone.
@@ -121,25 +159,35 @@ final class CrewFeed {
             wait = 0;
         }
         wanted = Set.copyOf(crew.keySet());
-        boolean allRead = lay(now, at, crew);
+        lay(now, at, crew);
+        return goOn(own, true);
+    }
+
+    /** As {@link #next} while the crew's ground is not shown: only what is to be taken back goes out. */
+    Optional<CrewCubesPayload> takeBack(ExploredMap own) {
+        return level.isPresent() ? goOn(own, false) : Optional.empty();
+    }
+
+    /** Answers with the batch that is done, if one is, and hands over the next. */
+    private Optional<CrewCubesPayload> goOn(ExploredMap own, boolean showing) {
+        ResourceKey<Level> shown = level.orElseThrow();
         if (batch.filter(under -> !under.merged().isDone()).isPresent()) {
             return Optional.empty();
         }
-        Optional<CrewCubesPayload> answer = batch.flatMap(done -> payload(now, done, allRead));
+        Optional<CrewCubesPayload> answer = batch.flatMap(done -> payload(shown, done));
         batch = Optional.empty();
-        if (wait > 0) {
-            wait--;
-        } else if (isOwing() || !changed.isEmpty()) {
-            List<CrewMerge.Cube> cubes = take(now, own);
-            if (!cubes.isEmpty()) {
-                CrewMerge into = merge;
-                batch = Optional.of(
-                        new Batch(CompletableFuture.supplyAsync(() -> into.merge(cubes), worker), isOwing()));
-                wait = toldFilled ? GATHER_TICKS : 0;
-            }
-        } else if (answer.isEmpty() && allRead && !toldFilled) {
+        wait = Math.max(0, wait - 1);
+        boolean gathers = wait > 0 && !isOwing() && changed.size() < COPIED;
+        if (!leavers.isEmpty() || (showing && !gathers && (isOwing() || !changed.isEmpty()))) {
+            boolean takesBack = !leavers.isEmpty();
+            List<CrewMerge.Cube> cubes = take(shown, own, showing);
+            CrewMerge into = merge;
+            batch = Optional.of(
+                    new Batch(CompletableFuture.supplyAsync(() -> into.merge(cubes), worker), isOwing(), takesBack));
+            wait = GATHER_TICKS;
+        } else if (showing && answer.isEmpty() && allRead && !toldFilled && !isOwing()) {
             // The first answer goes out with nothing in it too: until then the client shows its map as loading.
-            return Optional.of(answer(now, new CrewMerge.Merged(List.of(), List.of()), false));
+            return Optional.of(answer(shown, CrewMerge.Merged.NOTHING, false));
         }
         return answer;
     }
@@ -149,10 +197,10 @@ final class CrewFeed {
         return !owed.isDone() || taken < owed.join().length;
     }
 
-    /** Watches each map that has been read since, and owes the client its cubes. Answers whether all have been. */
-    private boolean lay(ResourceKey<Level> now, BlockPos at, Map<UUID, CompletableFuture<Optional<ExploredMap>>> crew) {
+    /** Watches each map that has been read since, and owes the client its cubes. */
+    private void lay(ResourceKey<Level> now, BlockPos at, Map<UUID, CompletableFuture<Optional<ExploredMap>>> crew) {
         List<long[]> laid = new ArrayList<>();
-        boolean allRead = true;
+        allRead = true;
         for (Map.Entry<UUID, CompletableFuture<Optional<ExploredMap>>> mate : crew.entrySet()) {
             allRead &= mate.getValue().isDone();
             if (!watched.containsKey(mate.getKey())) {
@@ -179,11 +227,13 @@ final class CrewFeed {
                     },
                     worker);
         }
-        return allRead;
     }
 
-    /** The next cubes the client lacks, as they are now: as many as one batch takes. */
-    private List<CrewMerge.Cube> take(ResourceKey<Level> now, ExploredMap own) {
+    /**
+     * The next cubes the client lacks, as they are now: as many as one batch takes, those of who left first, and unless
+     * it is {@code showing} the crew's ground no others. One that no mate knows any more is among them, with nothing.
+     */
+    private List<CrewMerge.Cube> take(ResourceKey<Level> now, ExploredMap own, boolean showing) {
         List<Reading> ownReadings = own.readingsFrom(1);
         Map<UUID, List<Reading>> readings = new HashMap<>();
         watched.forEach((id, map) -> readings.put(id, map.readingsFrom(1)));
@@ -191,8 +241,17 @@ final class CrewFeed {
         int bytes = 0;
         int copied = 0;
         long[] first = owed.getNow(new long[0]);
-        while ((taken < first.length || !changed.isEmpty()) && bytes < READ_BYTES && copied < COPIED) {
-            long section = taken < first.length ? first[taken++] : changed.removeFirstLong();
+        while (cubes.size() < CUBES && bytes < READ_BYTES && copied < COPIED) {
+            long section;
+            if (!leavers.isEmpty()) {
+                section = leavers.removeFirstLong();
+            } else if (showing && taken < first.length) {
+                section = first[taken++];
+            } else if (showing && !changed.isEmpty()) {
+                section = changed.removeFirstLong();
+            } else {
+                break;
+            }
             List<CrewMerge.Source> crew = new ArrayList<>();
             for (Map.Entry<UUID, ExploredMap> mate : watched.entrySet()) {
                 ExploredMap map = mate.getValue();
@@ -203,23 +262,23 @@ final class CrewFeed {
                     bytes += map.isOpen(now, section) ? 0 : cube.get().packed().get().length;
                 }
             }
-            if (!crew.isEmpty()) {
-                copied += own.isOpen(now, section) ? 1 : 0;
-                cubes.add(new CrewMerge.Cube(
-                        section,
-                        own.snapshot(now, section).map(cube -> new CrewMerge.Source(ownReadings, cube)),
-                        crew));
-            }
+            copied += !crew.isEmpty() && own.isOpen(now, section) ? 1 : 0;
+            cubes.add(new CrewMerge.Cube(
+                    section,
+                    crew.isEmpty()
+                            ? Optional.empty()
+                            : own.snapshot(now, section).map(cube -> new CrewMerge.Source(ownReadings, cube)),
+                    crew));
         }
         return cubes;
     }
 
-    private Optional<CrewCubesPayload> payload(ResourceKey<Level> now, Batch done, boolean allRead) {
+    private Optional<CrewCubesPayload> payload(ResourceKey<Level> now, Batch done) {
         boolean more = done.more() || !allRead;
         try {
             CrewMerge.Merged merged = done.merged().join();
-            return merged.cubes().isEmpty() && (more || toldFilled)
-                    // What was gathered added nothing. Its numbers, if any, went with an earlier cube.
+            return merged.isNothing() && (more || toldFilled)
+                    // What was gathered added nothing and took nothing back.
                     ? Optional.empty()
                     : Optional.of(answer(now, merged, more));
         } catch (CompletionException e) {
@@ -232,6 +291,6 @@ final class CrewFeed {
         boolean first = afresh;
         afresh = false;
         toldFilled |= !more;
-        return new CrewCubesPayload(now, first, merged.readings(), merged.cubes(), more);
+        return new CrewCubesPayload(now, first, merged.readings(), merged.cubes(), merged.gone(), more);
     }
 }

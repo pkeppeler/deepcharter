@@ -18,12 +18,14 @@ import net.minecraft.world.level.Level;
  * nothing of whose memory a block is.
  *
  * @param afresh the client first forgets all it was sent before, and the numbers start again
+ * @param gone cubes it was sent that it is to forget: the player knows all of it now, or who knew it has left
  */
 public record CrewCubesPayload(
         ResourceKey<Level> level,
         boolean afresh,
         List<Reading> readings,
         List<ExploredCubesPayload.Cube> cubes,
+        List<Long> gone,
         boolean more)
         implements CustomPacketPayload {
     public static final Type<CrewCubesPayload> TYPE =
@@ -38,6 +40,8 @@ public record CrewCubesPayload(
             CrewCubesPayload::readings,
             ExploredCubesPayload.Cube.CODEC.apply(ByteBufCodecs.list()),
             CrewCubesPayload::cubes,
+            ByteBufCodecs.LONG.apply(ByteBufCodecs.list()),
+            CrewCubesPayload::gone,
             ByteBufCodecs.BOOL,
             CrewCubesPayload::more,
             CrewCubesPayload::new);

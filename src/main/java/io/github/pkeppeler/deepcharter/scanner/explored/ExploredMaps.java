@@ -139,27 +139,23 @@ public final class ExploredMaps {
 
     /** Sends the player's client what the rest of their charter explored and where they are, while it shows that. */
     private void sendCrew(ServerPlayer player, Viewer viewer, ExploredMap own) {
-        boolean opened = viewer.sender.isOpen() && player.getVehicle() instanceof PodEntity;
-        boolean shows = opened
+        boolean shows = viewer.sender.isOpen()
                 && player.getVehicle() instanceof PodEntity pod
                 && MapFeatures.of(pod).crew();
-        if ((!shows && viewer.crew.wanted().isEmpty())
+        if ((!shows && viewer.crew.wanted().isEmpty() && !viewer.crew.isTakingBack())
                 || !ServerPlayNetworking.canSend(player, CrewCubesPayload.TYPE)
                 || !ServerPlayNetworking.canSend(player, CrewPlacesPayload.TYPE)) {
             return;
         }
         MinecraftServer server = player.level().getServer();
         Set<UUID> mates = crewmates(server, player.getUUID());
-        // Who left the charter takes their map with them at once, and a pod without the part shows none.
-        if ((opened && !shows) || viewer.crew.holdsOther(mates)) {
-            viewer.crew.stop();
-            viewer.places = Optional.empty();
+        if (!mates.containsAll(viewer.crew.wanted())) {
+            // Who left the charter takes their map with them at once, whatever the player is doing.
+            viewer.crew.keepOnly(mates);
             release();
-            ServerPlayNetworking.send(
-                    player, new CrewCubesPayload(player.level().dimension(), true, List.of(), List.of(), true));
-            ServerPlayNetworking.send(player, new CrewPlacesPayload(List.of()));
         }
         if (!shows) {
+            viewer.crew.takeBack(own).ifPresent(payload -> ServerPlayNetworking.send(player, payload));
             return;
         }
         if (viewer.places.isEmpty() || server.getTickCount() % PLACES_TICKS == 0) {

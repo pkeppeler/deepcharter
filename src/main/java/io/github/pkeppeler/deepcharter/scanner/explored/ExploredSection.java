@@ -65,20 +65,25 @@ public final class ExploredSection {
         return open;
     }
 
-    /**
-     * Unpacks a packed cube, and answers the size it was packed to. Damaged bytes, which only a damaged file leaves,
-     * are logged and read as a cube never seen: this runs on the server's tick.
-     */
+    /** Unpacks a packed cube, and answers the size it was packed to. */
     int unpack() {
         byte[] bytes = bytes();
-        try {
-            open = unpack(bytes);
-        } catch (IllegalArgumentException e) {
-            DeepCharter.LOGGER.error("A damaged piece of an explored map is dropped", e);
-            open = new short[BLOCKS];
-        }
+        open = readable(bytes);
         packed = null;
         return bytes.length;
+    }
+
+    /**
+     * The cells of {@code bytes}. Damaged bytes, which only a damaged file leaves, are logged and read as a cube never
+     * seen: this runs on the server's tick.
+     */
+    static short[] readable(byte[] bytes) {
+        try {
+            return unpack(bytes);
+        } catch (IllegalArgumentException e) {
+            DeepCharter.LOGGER.error("A damaged piece of an explored map is dropped", e);
+            return new short[BLOCKS];
+        }
     }
 
     /** Packs an unpacked cube, and answers its packed size. */

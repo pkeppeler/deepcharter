@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -20,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -38,6 +40,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Client GameTest for the crew map (#2290) with a second player: whose ground is whose under the pointer, where the
@@ -76,6 +79,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
             withThePart(context, singleplayer, ground, crews, both, spot);
             // Off the ground they dug, so its icon does not lie over it.
             aMatesWaypointIsKept(context, singleplayer, mate, crews.offset(0, 10, 0));
+            aPodWithoutThePartShowsNone(context, singleplayer, ground, crews, both);
             theirOwnIsShared(context, singleplayer);
             whoIsRemovedTakesTheirGround(context, singleplayer, mate, crews, both);
         }
@@ -168,9 +172,48 @@ public class CrewMapClientTest implements FabricClientGameTest {
                 client -> names(ClientWaypoints.rows(client)).contains("Gold vein")
                         && ClientWaypoints.rows(client).stream()
                                 .anyMatch(row -> row.keep().isPresent() && !row.shown()));
+        context.waitTicks(2);
+        context.runOnClient(client -> require(
+                !ClientChecks.button(ClientSession.screen(client, Screen.class), "KEPT").active,
+                "with a copy made there is nothing more to press"));
+        context.takeScreenshot("crew-map-kept");
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         ClientWait.screen(context, ExploredViewScreen.class);
         closeMap(context);
+    }
+
+    /** In a pod without the part none of the crew's ground is drawn, and back in one with it it is there at once. */
+    private static void aPodWithoutThePartShowsNone(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            BlockPos ground,
+            BlockPos crews,
+            BlockPos both) {
+        for (boolean crewMap : new boolean[] {false, true}) {
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = WreckMarkerScene.player(server);
+                PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+                player.stopRiding();
+                pod.discard();
+            });
+            ClientWait.until(
+                    context,
+                    "the player on foot",
+                    client -> ClientSession.player(client).getVehicle() == null);
+            WreckMarkerScene.seat(context, singleplayer);
+            CrewMapScene.PARTS.stream()
+                    .filter(part -> crewMap || part != ComponentTrack.MAP_CREW)
+                    .forEach(part -> WaypointScene.fit(singleplayer, part));
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, crewMap));
+            ExploredViewScreen map = openMap(context, ground);
+            require(!hover(context, map, both).equals("nothing"), "the player's own ground in either pod");
+            boolean shown = !hover(context, map, crews).equals("nothing");
+            require(shown == crewMap, "the crew's ground with the part alone: " + crewMap + ", shown " + shown);
+            context.runOnClient(client -> map.enlarge(3));
+            context.waitTicks(3);
+            context.takeScreenshot("crew-map-above-" + (crewMap ? "with" : "without"));
+            closeMap(context);
+        }
     }
 
     /** The switch on the waypoint's own screen shares it, and takes it back. */

@@ -215,7 +215,10 @@
   "item.deepcharter.part_map_outlines": "Map outlines part",
   "screen.deepcharter.upgrade.about.map_outlines": "OUTLINES TUNNELS UP TO 32 M IN FRONT OR BEHIND, WITH DISTANCE. NEEDS MAP ABOVE.",
   "deepcharter.upgrade.track.map_crew": "CREW MAP",
+  "screen.deepcharter.upgrade.alone": "NO CREWMATES YET. BUY IT ANYWAY FOR $%s?",
+  "screen.deepcharter.upgrade.alone_short": "NO CREW: $%s ANYWAY?",
+  "screen.deepcharter.upgrade.alone.tip": "You are alone on this charter, so it would show nothing new. Press again to buy it for when somebody joins.",
   "item.deepcharter.part_map_crew": "Crew map part",
-  "screen.deepcharter.upgrade.about.map_crew": "ADDS WHAT YOUR CREW EXPLORED, WHERE THEY ARE AND WAYPOINTS THEY SHARE. NEEDS MAP OUTLINES.",
+  "screen.deepcharter.upgrade.about.map_crew": "SHOWS WHAT CREWMATES EXPLORED, WHERE THEY ARE AND WAYPOINTS THEY SHARE. THEY NEED NO PART, ONLY THIS POD DOES. NEEDS MAP OUTLINES.",
   "screen.deepcharter.upgrade.stat.return_warning": "CHIMES AHEAD OF THE MARK BY"
 }
