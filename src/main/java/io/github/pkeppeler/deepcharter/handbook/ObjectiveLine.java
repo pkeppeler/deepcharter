@@ -368,7 +368,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     // Once there is ore aboard, the two figures: the dig has counted, and is not yet enough.
                     Component words = carried > 0
                             ? Component.translatable(
-                                    "deepcharter.objective." + withDebt("road.dig_more"),
+                                    inDebt()
+                                            ? "deepcharter.objective.road.dig_more_debt"
+                                            : "deepcharter.objective.road.dig_more",
                                     Money.format(carried),
                                     Money.format(carried + more),
                                     bound("key.sprint"))
@@ -696,8 +698,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (!down && carried() > 0) {
                 return Optional.of(sell());
             }
-            return Optional.of(plain(
-                    Component.translatable("deepcharter.objective." + withDebt("scanner.earn"), Money.format(more))));
+            return Optional.of(plain(Component.translatable(
+                    inDebt() ? "deepcharter.objective.scanner.earn_debt" : "deepcharter.objective.scanner.earn",
+                    Money.format(more))));
         }
 
         /**
@@ -1124,7 +1127,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return Optional.of(shortOf(
                     price,
                     more -> Component.translatable(
-                            "deepcharter.objective." + withDebt("hopper.earn"), Money.format(more))));
+                            inDebt() ? "deepcharter.objective.hopper.earn_debt" : "deepcharter.objective.hopper.earn",
+                            Money.format(more))));
         }
 
         /** The way to {@code price} the account is short of: sell what is carried when that pays it, else dig. */
@@ -1143,7 +1147,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     return Optional.of(shortOf(
                             building.fusePrice(),
                             more -> Component.translatable(
-                                    "deepcharter.objective." + withDebt("wake.earn"),
+                                    inDebt()
+                                            ? "deepcharter.objective.wake.earn_debt"
+                                            : "deepcharter.objective.wake.earn",
                                     Money.format(more),
                                     building.title())));
                 }
@@ -1320,12 +1326,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         private Component earn(long more) {
-            return Component.translatable("deepcharter.objective." + withDebt("earn"), Money.format(more));
+            return Component.translatable(
+                    inDebt() ? "deepcharter.objective.earn_debt" : "deepcharter.objective.earn", Money.format(more));
         }
 
-        /** The words for a sum still to earn: in debt they also say why it is more than the price. */
-        private String withDebt(String name) {
-            return charter.filter(crew -> crew.debt() > 0).isPresent() ? name + "_debt" : name;
+        /** A sum still to earn is more than the price in debt, and its line says why. */
+        private boolean inDebt() {
+            return charter.filter(crew -> crew.debt() > 0).isPresent();
         }
 
         /** What the ore in the pack and in the hold they drive or own would sell for at the colony. */
