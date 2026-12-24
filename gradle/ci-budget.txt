@@ -78,8 +78,8 @@ build-checks-overhead-seconds 81
 build-checks-measured-kloc 360
 build-checks-tasks-seconds 97
 build-health-tasks-seconds 62
-# Seconds of evidence scenarios (tools/evidence-weekly-weights.txt) one job of the weekly run holds (#2394): under a client shard's, so a
-# job has time to restart the client after a failed scenario.
-evidence-shard-seconds 110
+# Seconds of evidence scenarios (tools/evidence-weekly-weights.txt) one job of the weekly run holds (#2394). What it cuts off runs again
+# alone, so it needs no room for a restart: (82 + 125) * 1.3 = 269 s.
+evidence-shard-seconds 125
 # The longest scenario that runs in that run at all, in a job to itself; a longer one is in tools/evidence-weekly-skip.txt.
 evidence-alone-seconds 150
