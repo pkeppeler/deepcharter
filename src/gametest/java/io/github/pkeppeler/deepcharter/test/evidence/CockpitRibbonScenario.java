@@ -351,8 +351,7 @@ public class CockpitRibbonScenario extends EvidenceScenario {
             client.gui.toastManager().clear();
             TransmissionOverlay.reset();
         });
-        ClientWait.until(
-                context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+        ClientWait.worldDrawn(context);
         context.waitTicks(
                 SETTLE_TICKS); // tick-wait: the scanner rescans, the gauges ease and the pod settles over client ticks
         if (asFrame) {

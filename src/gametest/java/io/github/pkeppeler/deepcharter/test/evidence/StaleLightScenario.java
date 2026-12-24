@@ -114,11 +114,7 @@ public class StaleLightScenario extends EvidenceScenario {
                         client -> ClientLight.clientLevel(client).dimension().equals(layer)
                                 && ClientLight.chunksPresent(ClientLight.clientLevel(client), box),
                         ClientWait::describe);
-                ClientWait.until(
-                        context,
-                        "the client's chunks to render",
-                        client -> client.levelRenderer.hasRenderedAllSections(),
-                        ClientWait::describe);
+                ClientWait.worldDrawn(context);
                 Optional<String> mismatch = ClientLight.settledMismatch(context, server, layer, box);
                 boolean last = cell == first + count - 1;
                 if (mismatch.isPresent() || last) {
@@ -141,11 +137,7 @@ public class StaleLightScenario extends EvidenceScenario {
                             "the resent light to reach the client",
                             () -> ClientLight.matches(context, server, layer, box),
                             () -> "light differs");
-                    ClientWait.until(
-                            context,
-                            "the client's chunks to render again",
-                            client -> client.levelRenderer.hasRenderedAllSections(),
-                            ClientWait::describe);
+                    ClientWait.worldDrawn(context);
                     context.waitTicks(20);
                     screenshot(context, "gallery-light-resent");
                     frame(context);
