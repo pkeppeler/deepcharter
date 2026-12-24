@@ -105,7 +105,7 @@ public enum Consumable {
 
     /** A single item. */
     Consumable(String path, long price, Kind kind, Use use) {
-        this(path, price, kind, use, 1, Cost.Kind.CHOICE);
+        this(path, price, kind, use, 1, kind == Kind.TOOL ? Cost.Kind.LASTING : Cost.Kind.CHOICE);
     }
 
     Consumable(String path, long price, Kind kind, Use use, int perPurchase, Cost.Kind buys) {

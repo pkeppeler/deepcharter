@@ -97,7 +97,7 @@
   "screen.deepcharter.hangar.about.catalyst.fermium": "Fermium for a Badger restore; her shrine in the Quiet holds one free.",
   "screen.deepcharter.hangar.about.move_parts": "Moves better parts to your bigger parked pod; old ones swap back.",
   "screen.deepcharter.hangar.about.paint_pod": "Paints your parked pod so the crew can tell it apart. First coat free.",
-  "screen.deepcharter.hangar.about.restore_badger": "This one is a Badger: %s seats, pilot, navigator and operator, parts up to tier %s, a %s-wide bore, and a drill that bores each slab in %s%% less time. The Company has not yet issued the operator's tools.",
+  "screen.deepcharter.hangar.about.restore_badger": "This one is a Badger: %s seats, pilot, navigator and operator, parts up to tier %s, a %s-wide bore that goes on through an outpost's floor, and a drill that bores each slab in %s%% less time. The Company has not yet issued the operator's tools.",
   "screen.deepcharter.hangar.about.restore_wreck": "Restores the nearest wreck. A Mole restore can go on debt.",
   "screen.deepcharter.hangar.about.scrap_wreck": "Scraps your nearest wreck: parts drop, the hold goes to your pack.",
   "screen.deepcharter.hangar.about.take_job": "About five minutes. Nothing is lost by taking it.",

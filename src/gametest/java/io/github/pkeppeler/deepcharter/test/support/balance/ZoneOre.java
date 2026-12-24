@@ -16,6 +16,8 @@ import org.jspecify.annotations.Nullable;
  * @param rockShare  the share of rows on the way down that are rock to bore; the rest is open cave to drop through
  * @param wallPerRow ores on cave walls that a pilot passes for each row they go down
  * @param flownPerOre blocks flown from one of those to the next
+ * @param slabsPerOre slabs drilled for each of those: less than one where a slab holds several
+ * @param danger     what hurts a pod here, as often as the survey met it
  * @param inRock     each ware in the rock, by its chance for one block
  * @param onWalls    each ware on cave walls, by its share of what is passed there
  * @param finds      the finds of {@code onWalls}
@@ -25,10 +27,52 @@ record ZoneOre(
         double rockShare,
         double wallPerRow,
         double flownPerOre,
+        double slabsPerOre,
+        Danger danger,
         List<Ware> inRock,
         List<Ware> onWalls,
         List<Ware> finds,
         boolean companyRock) {
+    /**
+     * How often a pod is struck.
+     *
+     * @param gasPerRow   gas pockets set off for each row gone down
+     * @param gasPerOre   the same for each ore taken off a wall
+     * @param lavaPerRow  openings of lava for each row gone down
+     * @param lavaPerOre  the same for each ore taken off a wall
+     * @param blocksPerRow lava blocks to quench for each row gone down
+     * @param blocksPerOre the same for each ore taken off a wall
+     * @param fallsPerRow drops into a cave that hurt with no rotor on, for each row gone down
+     * @param fallBlocks  the blocks of one of those, on average
+     */
+    record Danger(
+            double gasPerRow,
+            double gasPerOre,
+            double lavaPerRow,
+            double lavaPerOre,
+            double blocksPerRow,
+            double blocksPerOre,
+            double fallsPerRow,
+            double fallBlocks) {
+        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0);
+
+        private static Danger of(CaveOre caves) {
+            CaveOre.Danger met = caves.danger();
+            double ores = Math.max(1, caves.total());
+            // A zone can hold more rock than rows (see rockShare), and each row is gone down once.
+            double rows = Math.max(caves.rows(), caves.bored());
+            return new Danger(
+                    met.gasBored() / rows,
+                    met.gasTaking() / ores,
+                    met.lavaBored() / rows,
+                    met.lavaTaking() / ores,
+                    met.blocksBored() / rows,
+                    met.blocksTaking() / ores,
+                    met.falls() / rows,
+                    met.falls() == 0 ? 0 : met.fallen() / (double) met.falls());
+        }
+    }
+
     /**
      * Something the hold takes: an ore or a find, with what it sells for at the colony, its mass and how common
      * it is.
@@ -73,6 +117,8 @@ record ZoneOre(
                 Math.min(1, caves.bored() / rows),
                 caves.total() / rows,
                 caves.flown() / (double) passed,
+                caves.danger().slabsTaking() / (double) passed,
+                Danger.of(caves),
                 List.copyOf(rock),
                 List.copyOf(walls),
                 List.copyOf(finds),
@@ -83,6 +129,26 @@ record ZoneOre(
         return new Ware(prices.of(type.sale()), type.mass(), type, type.sale(), share);
     }
 
+    /** The chance that one block of the rock is an ore or a find. */
+    double chanceInRock() {
+        return inRock.stream().mapToDouble(Ware::share).sum();
+    }
+
+    /** This zone where nothing hurts a pod. */
+    ZoneOre withoutDanger() {
+        return new ZoneOre(
+                name,
+                rockShare,
+                wallPerRow,
+                flownPerOre,
+                slabsPerOre,
+                Danger.NONE,
+                inRock,
+                onWalls,
+                finds,
+                companyRock);
+    }
+
     /** This zone with no Goldium and no Platinium on its cave walls; what is in the rock stays. */
     ZoneOre withoutWallGold() {
         List<Ware> left = onWalls.stream()
@@ -90,7 +156,17 @@ record ZoneOre(
                 .toList();
         double kept = left.stream().mapToDouble(Ware::share).sum()
                 / onWalls.stream().mapToDouble(Ware::share).sum();
-        return new ZoneOre(name, rockShare, wallPerRow * kept, flownPerOre / kept, inRock, left, finds, companyRock);
+        return new ZoneOre(
+                name,
+                rockShare,
+                wallPerRow * kept,
+                flownPerOre / kept,
+                slabsPerOre,
+                danger,
+                inRock,
+                left,
+                finds,
+                companyRock);
     }
 
     /** What a pilot who takes one in {@code seenPerTaken} of the walls' ores takes: the dearest, shares adding to 1. */

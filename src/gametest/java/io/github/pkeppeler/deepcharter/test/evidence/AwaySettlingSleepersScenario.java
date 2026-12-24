@@ -167,7 +167,8 @@ public class AwaySettlingSleepersScenario extends EvidenceScenario {
                 .limit(IncidentReportPayload.MAX_LINES)
                 .map(entry -> new Line(entry.getKey(), entry.getValue(), Kind.BROKEN))
                 .toList();
-        return new IncidentReportPayload(3, report.visits(), lines, report.heaps(), report.sortedCauses());
+        int more = report.broken().size() - lines.size();
+        return new IncidentReportPayload(3, report.visits(), lines, more, report.heaps(), report.sortedCauses());
     }
 
     /** The open hall: stalk planks on walls and ceiling over rock, a shaft up from the ceiling past a room's span. */
