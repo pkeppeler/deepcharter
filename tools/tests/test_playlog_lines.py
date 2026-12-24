@@ -49,8 +49,15 @@ def kinds(java: str) -> tuple[dict, dict]:
 class TheTool(unittest.TestCase):
     def test_it_reads_every_kind_and_key_that_is_written_and_no_other(self):
         required, optional = kinds(LINE_JAVA.read_text(encoding="utf-8"))
-        self.assertEqual(required, playlog.FIELDS)
+        self.assertEqual(required, {kind: keys | playlog.ADDED.get(kind, {}) for kind, keys in playlog.FIELDS.items()})
         self.assertEqual({kind: keys for kind, keys in optional.items() if keys}, playlog.OPTIONAL)
+
+
+    def test_it_reads_every_key_of_a_part_of_a_payment(self):
+        found = re.search(r"\brecord Item\(([^{}]*?)\)", strip_comments(LINE_JAVA.read_text(encoding="utf-8")))
+        written = {name: TYPES[declared] for declared, name in (part.rsplit(None, 1) for part in components(found[1]))}
+        read = {name: int if kind is int else kind for name, kind in playlog.PART.items()}
+        self.assertEqual(written, read)
 
 
 class TheScan(unittest.TestCase):

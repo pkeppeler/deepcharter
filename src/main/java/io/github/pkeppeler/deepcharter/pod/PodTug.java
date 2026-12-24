@@ -113,7 +113,7 @@ public final class PodTug {
      * left alone, as the cargo's own load refused it.
      */
     private static void spill(PodEntity tug) {
-        List<ItemStack> spilled = PodStores.takeAll(tug);
+        List<ItemStack> spilled = PodStores.takeAll(tug, HoldReason.SPILLED);
         for (ItemStack stack : spilled) {
             tug.level().addFreshEntity(new ItemEntity(tug.level(), tug.getX(), tug.getY() + 0.5, tug.getZ(), stack));
         }

@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.ore.LooseOre;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodDump;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -104,7 +105,7 @@ public class PodLooseOreTest {
         try {
             float factor = LooseOreTuning.DEFAULT.weightFactor();
             expect(helper, factor == 2f, "loose ore weighs double, the factor is %s", factor);
-            rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.GOLDIUM));
+            rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
             rig.giveOre(OreType.IRONIUM, 3);
             rig.pilot.player().getInventory().add(new ItemStack(Items.COAL, 8));
             float coal = 8 * FuelTuning.DEFAULT.weight().coal();
@@ -315,7 +316,7 @@ public class PodLooseOreTest {
         float bayMass = bay * OreType.IRONIUM.mass();
         try {
             for (int i = 0; i < bay; i++) {
-                rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.IRONIUM));
+                rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             }
             near(
                     helper,
@@ -323,7 +324,7 @@ public class PodLooseOreTest {
                     bayMass,
                     PodLoad.of(rig.pod).load());
             ServerPlayer player = rig.pilot.player();
-            List<ItemStack> dumped = rig.pod.cargo().takeAll(rig.pod);
+            List<ItemStack> dumped = rig.pod.cargo().takeAll(rig.pod, HoldReason.DUMPED);
             player.stopRiding();
             for (ItemStack stack : dumped) {
                 ItemEntity item =
@@ -342,9 +343,9 @@ public class PodLooseOreTest {
                     LooseOre.inPack(player));
             expect(helper, player.startRiding(rig.pod), "boarding with pack ore is not refused");
             for (int i = 0; i < bay; i++) {
-                rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.IRONIUM));
+                rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             }
-            rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.IRONIUM));
+            rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             expect(
                     helper,
                     rig.pod.cargo().occupied() == bay,

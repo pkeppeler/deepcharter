@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -214,7 +215,7 @@ public final class TowJob {
     }
 
     private static boolean takeCableFromHold(PodEntity tug) {
-        return tug.cargo().isReadable() && tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+        return tug.cargo().isReadable() && tug.cargo().takeOne(tug, HoldReason.GEAR, PodRegistry.TOW_CABLE);
     }
 
     private static boolean takeCableFromRider(List<Entity> riders) {
@@ -580,7 +581,7 @@ public final class TowJob {
             PodTowing.detach(wreck);
         }
         // Anything a player stowed in her on the way is theirs, not the Company's.
-        for (ItemStack stowed : PodStores.takeAll(wreck)) {
+        for (ItemStack stowed : PodStores.takeAll(wreck, HoldReason.TAKEN_BACK)) {
             wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
         }
         Pods.remove(wreck, PodReason.TAKEN_BACK);

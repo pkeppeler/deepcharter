@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogData;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogFile;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -54,7 +55,9 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.io.IOException;
@@ -79,12 +82,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -205,7 +210,7 @@ public class PlayLogTest {
 
     private static void load(PodEntity pod, OreType ore, int count) {
         for (int i = 0; i < count; i++) {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
         }
     }
 
@@ -277,9 +282,9 @@ public class PlayLogTest {
             out(stage, pod);
             HullLosses.take(pod, HullCause.LAVA, 7f);
             HullLosses.take(pod, HullCause.LAVA, 5f);
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.BRONZIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.BRONZIUM));
             pod.setFuel(pod.fuel() - 10f);
             playedFor(miner.player(), START + 90 * SECOND);
             PlayLog.poll(server);
@@ -366,7 +371,7 @@ public class PlayLogTest {
             first.setPos(stage.away());
             playedFor(miner.player(), START + 60 * SECOND);
             PlayLog.poll(server);
-            first.cargo().tryAdd(first, OreRegistry.stack(OreType.IRONIUM));
+            first.cargo().tryAdd(first, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             playedFor(miner.player(), START + 100 * SECOND);
             PlayLog.poll(server);
             // The pilot is out of the pod when it goes, so this test's player lives to dive again.
@@ -450,7 +455,7 @@ public class PlayLogTest {
             load(theirs, OreType.IRONIUM, 1);
             back(stage, theirs);
             // Dumped, and somebody else sells before the log looks again.
-            theirs.cargo().takeAll(theirs);
+            theirs.cargo().takeAll(theirs, HoldReason.DUMPED);
             from = size(stage);
             sell(stage, miner, terminal(stage, 0, TerminalTypes.ORE_PROCESSOR));
             long old = 2 * OutpostRates.outpostOrePrice(OreType.IRONIUM);
@@ -828,6 +833,152 @@ public class PlayLogTest {
                     "{\"account_change\":-25,\"parts\":[{\"entry\":\"test/made_up_charge\",\"units\":1.0,"
                             + "\"dollars\":25,\"list\":25}]}");
         });
+    }
+
+    /** What came in less what went out is what the hold holds, whatever way it left (#2350). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDivesLineSaysEverythingThatWentIntoAndOutOfTheHold(GameTestHelper helper) {
+        staged(helper, X + 704, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            MockPlayer miner = pilot(stage, "LogSorter");
+            TestCharters.join(helper, server, charter, founder, miner.player());
+            PodEntity pod = boarded(stage, miner);
+            long from = size(stage);
+            out(stage, pod);
+            load(pod, OreType.IRONIUM, 4);
+            load(pod, OreType.BRONZIUM, 1);
+            pod.cargo().removeAt(pod, HoldReason.DUMPED, 0, 1);
+            pod.cargo().removeAt(pod, HoldReason.BY_HAND, 1, 1);
+            // A stack moved within the hold is nothing.
+            ItemStack moved = pod.cargo().removeAt(pod, HoldReason.BY_HAND, 2, 1);
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, moved);
+            back(stage, pod);
+            BlockPos processor = terminal(stage, 0, TerminalTypes.ORE_PROCESSOR);
+            sell(stage, miner, processor);
+            has(stage, one(stage, from, "dive"), """
+                    {"in":{"mined/bronzium":1,"mined/ironium":4},
+                     "out":{"by_hand/ironium":1,"dumped/ironium":1,"sold/bronzium":1,"sold/ironium":2},
+                     "result":"sale"}""");
+            if (pod.cargo().occupied() != 0
+                    || !PlayLogLines.after(server, from, "moved").isEmpty()) {
+                throw failure(helper, "all of it should be on the dive's line: %s", linesAfter(stage, from));
+            }
+
+            // What moves in town is told as its own line when the pod next goes out.
+            load(pod, OreType.IRONIUM, 2);
+            pod.cargo().dump(pod, HoldReason.DUMPED);
+            load(pod, OreType.BRONZIUM, 1);
+            from = size(stage);
+            out(stage, pod);
+            has(
+                    stage,
+                    one(stage, from, "moved"),
+                    "{\"in\":{\"mined/bronzium\":1,\"mined/ironium\":2},\"out\":{\"dumped/ironium\":2}}");
+            pod.discard();
+            miner.leave();
+        });
+    }
+
+    /** A pod that a command or the void takes is in the log, and one the mod places as a wreck is only found. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodTakenByACommandOrTheVoidIsLogged(GameTestHelper helper) {
+        staged(helper, X + 768, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            long from = size(stage);
+            PodEntity found = Pods.spawn(
+                            stage.level(), PodRegistry.POD, EntitySpawnReason.STRUCTURE, PodReason.FOUND, made -> {
+                                made.setPos(stage.away());
+                                made.setHull(0f);
+                            })
+                    .orElseThrow();
+            has(stage, one(stage, from, "pod"), "{\"why\":\"found\"}");
+
+            from = size(stage);
+            server.getCommands()
+                    .performPrefixedCommand(server.createCommandSourceStack(), "kill " + found.getStringUUID());
+            has(stage, one(stage, from, "pod"), "{\"why\":\"destroyed\"}");
+
+            PodEntity falling = pod(stage, PodRegistry.POD, stage.away());
+            from = size(stage);
+            // level-height: below the whole level, whatever its layer, is the void
+            falling.setPos(stage.away().x, stage.level().getMinY() - 200, stage.away().z);
+            falling.tick();
+            if (!falling.isRemoved()) {
+                throw failure(helper, "the void should take the pod");
+            }
+            has(stage, one(stage, from, "pod"), "{\"why\":\"destroyed\"}");
+        });
+    }
+
+    /** Money is the payer's only inside their own action, and a part fitted by hand is told. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void moneyNamesNobodyOutsideItsPayersAction(GameTestHelper helper) {
+        staged(helper, X + 832, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            MockPlayer miner = pilot(stage, "LogPayer");
+            TestCharters.join(helper, server, charter, founder, miner.player());
+            try {
+                PlayLog.acting(miner.player(), () -> {
+                    throw new IllegalStateException("an action that fails");
+                });
+            } catch (IllegalStateException expected) {
+                // The payer must not outlive it.
+            }
+            long from = size(stage);
+            TestMoney.deposit(server, charter, 5);
+            nobody(stage, from);
+
+            from = size(stage);
+            PlayLog.acting(miner.player(), () -> TestMoney.deposit(server, charter, 5));
+            has(stage, one(stage, from, "money"), "{\"player\":1}");
+            from = size(stage);
+            TestMoney.deposit(server, charter, 5);
+            nobody(stage, from);
+
+            // A message's bonus that an action sets off is nobody's.
+            from = size(stage);
+            PlayLog.acting(miner.player(), () -> {
+                Transmissions.fire(server, charter, Identifier.fromNamespaceAndPath("deepcharter", "t07"));
+                return 0;
+            });
+            nobody(stage, from);
+
+            PodEntity pod = pod(stage, PodRegistry.POD, stage.home());
+            PodComponents.register(pod, charter);
+            from = size(stage);
+            PartFitting.fit(miner.player(), pod, ComponentTrack.SCANNER, 1);
+            has(stage, one(stage, from, "pod"), "{\"why\":\"fitted\"}");
+            pod.discard();
+            miner.leave();
+        });
+    }
+
+    private static void nobody(Stage stage, long from) {
+        JsonObject line = one(stage, from, "money");
+        if (line.has("player") || line.has("minutes")) {
+            throw failure(stage.helper(), "nobody moved this money: %s", line);
+        }
+    }
+
+    /** A part of a payment is written with the keys of its record, which is what the tool is held to. */
+    @GameTest
+    public void aPartOfAPaymentIsWrittenWithTheKeysOfItsRecord(GameTestHelper helper) {
+        Line money = new Line.Money(
+                Optional.empty(), Optional.empty(), List.of(new Line.Item("x", 1.0, 1L, 1L)), 1L, 0L, 1L, 0L);
+        Set<String> written = new TreeSet<>(JsonParser.parseString(Line.write(money))
+                .getAsJsonObject()
+                .getAsJsonArray("parts")
+                .get(0)
+                .getAsJsonObject()
+                .keySet());
+        Set<String> expected = new TreeSet<>();
+        for (RecordComponent component : Line.Item.class.getRecordComponents()) {
+            expected.add(component.getName());
+        }
+        if (!written.equals(expected)) {
+            throw failure(helper, "a part should write %s, writes %s", expected, written);
+        }
+        helper.succeed();
     }
 
     /** The writer gives each kind of line exactly the keys of its record, which is what the tool is held to. */

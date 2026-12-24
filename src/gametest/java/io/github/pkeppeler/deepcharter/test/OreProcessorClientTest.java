@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
@@ -230,7 +231,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             singleplayer.getServer().runOnServer(server -> {
                 PodEntity pod = parkedPod(server);
                 for (int i = 0; i < 4; i++) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.BRONZIUM));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.BRONZIUM));
                 }
             });
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
@@ -716,8 +717,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
         pod.setPos(player.position().add(0, 0, 4));
         server.overworld().addFreshEntity(pod);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.PLATINIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.PLATINIUM));
         return processor;
     }
 

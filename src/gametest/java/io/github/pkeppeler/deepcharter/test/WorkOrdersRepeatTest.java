@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -445,7 +446,7 @@ public class WorkOrdersRepeatTest {
                     throw failure(helper, "the unreadable cargo must stay unreadable");
                 }
                 try {
-                    pod.cargo().take(pod, OreType.SILVERIUM, 1);
+                    pod.cargo().take(pod, HoldReason.DUMPED, OreType.SILVERIUM, 1);
                     throw failure(helper, "taking from unreadable cargo should throw: it is an explicit call");
                 } catch (IllegalStateException expected) {
                     // refused, and the cargo is kept as it was read
@@ -581,7 +582,7 @@ public class WorkOrdersRepeatTest {
                 OreType.SILVERIUM,
                 OreType.IRONIUM);
         try {
-            if (pod.cargo().take(pod, OreType.IRONIUM, 2) != 2
+            if (pod.cargo().take(pod, HoldReason.DUMPED, OreType.IRONIUM, 2) != 2
                     || pod.cargoUsed() != 3
                     || pod.cargo().entries().size() != 3) {
                 throw failure(
@@ -589,10 +590,10 @@ public class WorkOrdersRepeatTest {
                         "two Ironium should leave and three ore stay: %s",
                         pod.cargo().entries());
             }
-            if (pod.cargo().take(pod, OreType.IRONIUM, 5) != 1 || pod.cargoUsed() != 2) {
+            if (pod.cargo().take(pod, HoldReason.DUMPED, OreType.IRONIUM, 5) != 1 || pod.cargoUsed() != 2) {
                 throw failure(helper, "asking for more than the hold has takes what is there, and reports it");
             }
-            if (pod.cargo().take(pod, OreType.GOLDIUM, 1) != 0 || pod.cargoUsed() != 2) {
+            if (pod.cargo().take(pod, HoldReason.DUMPED, OreType.GOLDIUM, 1) != 0 || pod.cargoUsed() != 2) {
                 throw failure(helper, "an ore the hold does not have takes nothing");
             }
             if (pod.cargo().entries().stream()
@@ -606,7 +607,7 @@ public class WorkOrdersRepeatTest {
             }
             boolean threw = false;
             try {
-                pod.cargo().take(pod, OreType.SILVERIUM, 0);
+                pod.cargo().take(pod, HoldReason.DUMPED, OreType.SILVERIUM, 0);
             } catch (IllegalArgumentException refused) {
                 threw = true;
             }

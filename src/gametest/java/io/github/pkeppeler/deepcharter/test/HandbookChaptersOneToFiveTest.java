@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -745,7 +746,7 @@ public class HandbookChaptersOneToFiveTest {
                         pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
                         expectCompleted(helper, server, "ten blocks down with an empty bay", both, flown);
-                        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
                         pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
                         expectCompleted(

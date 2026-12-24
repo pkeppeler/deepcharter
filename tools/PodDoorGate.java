@@ -29,13 +29,14 @@ import java.util.stream.Stream;
  * <p>It reads compiled classes, so a receiver's type is what javac resolved. Outside {@code Pods} it fails on:
  * <ul>
  * <li>{@code discard}, {@code kill}, {@code remove} or {@code setRemoved} on a {@code PodEntity}, called or referenced;
- * <li>{@code EntityType.create} or {@code spawn} whose result is cast to {@code PodEntity}, or in a method that reads a pod type of
- * {@code PodRegistry};
+ * <li>{@code EntityType.create} or {@code spawn} whose result is cast to {@code PodEntity}, or in a method that reads or asks for a pod
+ * type of {@code PodRegistry};
  * <li>{@code new PodEntity}, but for the factory in {@code PodRegistry}.
  * </ul>
  *
- * <p>Known limits: a pod held as an {@code Entity} is not seen being removed, and a type passed in from another method and created
- * without a cast is not seen being made.
+ * <p>Known limits: a pod held as an {@code Entity} is not seen being removed (the play log still writes it as destroyed), a type passed
+ * in from another method and created without a cast is not seen being made, and neither is one made from a command ({@code /summon}), from
+ * NBT, or added with a bare {@code addFreshEntity}.
  *
  * <p>A deliberate exception ends its line, or has in the comment lines just above it, {@code // pod-door: <reason>}.
  *
@@ -102,8 +103,11 @@ public final class PodDoorGate {
         String name = model.thisClass().asInternalName();
         boolean readsPodType = code.stream()
                 .anyMatch(element -> element instanceof FieldInstruction field
-                        && field.owner().asInternalName().equals(REGISTRY)
-                        && field.type().stringValue().equals("L" + ENTITY_TYPE + ";"));
+                                && field.owner().asInternalName().equals(REGISTRY)
+                                && field.type().stringValue().equals("L" + ENTITY_TYPE + ";")
+                        || element instanceof InvokeInstruction lookup
+                                && lookup.owner().asInternalName().equals(REGISTRY)
+                                && lookup.type().stringValue().endsWith(")L" + ENTITY_TYPE + ";"));
         int line = 0;
         for (int i = 0; i < code.size(); i++) {
             CodeElement element = code.get(i);

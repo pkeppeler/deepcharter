@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -91,7 +92,8 @@ public final class Wrecks {
             return;
         }
         PodCargo cargo = pod.cargo();
-        List<ItemStack> held = new ArrayList<>(cargo.isReadable() ? cargo.takeAll(pod) : List.of());
+        List<ItemStack> held =
+                new ArrayList<>(cargo.isReadable() ? cargo.takeAll(pod, HoldReason.SALVAGED) : List.of());
         held.addAll(PodLining.takeStores(pod));
         List<ItemStack> own = takePack(pod, pilot -> pilot.equals(player.getUUID())).stream()
                 .map(WreckPack.Entry::stack)

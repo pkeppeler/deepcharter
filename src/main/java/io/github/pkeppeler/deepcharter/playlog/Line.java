@@ -33,6 +33,8 @@ public sealed interface Line {
             Map<String, Integer> ores,
             long dollars,
             long carried,
+            Map<String, Integer> in,
+            Map<String, Integer> out,
             Optional<String> ended,
             String result)
             implements Line {}
@@ -97,6 +99,12 @@ public sealed interface Line {
             Optional<Double> afterMinutes)
             implements Line {}
 
+    /**
+     * What went into and out of one pod's hold outside any dive's line, such as ore salvaged from a wreck. Keys are
+     * {@code <HoldReason>/<ore or finds>}, as on a dive line.
+     */
+    record Moved(Map<String, Integer> in, Map<String, Integer> out) implements Line {}
+
     /** A pod made, removed, wrecked, restored or towed home. {@code why} is a {@code PodReason}. */
     record Pod(String why, String chassis) implements Line {}
 
@@ -124,6 +132,8 @@ public sealed interface Line {
                 json.add("ores", object(dive.ores()));
                 json.addProperty("dollars", dive.dollars());
                 json.addProperty("carried", dive.carried());
+                json.add("in", object(dive.in()));
+                json.add("out", object(dive.out()));
                 dive.ended().ifPresent(why -> json.addProperty("ended", why));
                 json.addProperty("result", dive.result());
             }
@@ -179,6 +189,10 @@ public sealed interface Line {
                 json.add("parts", object(session.parts()));
                 json.addProperty("last", session.last());
                 session.afterMinutes().ifPresent(minutes -> json.addProperty("after_minutes", minutes));
+            }
+            case Moved moved -> {
+                json.add("in", object(moved.in()));
+                json.add("out", object(moved.out()));
             }
             case Pod pod -> {
                 json.addProperty("why", pod.why());

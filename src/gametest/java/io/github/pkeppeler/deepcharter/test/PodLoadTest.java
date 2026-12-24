@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCues;
 import io.github.pkeppeler.deepcharter.pod.PodCuesTuning;
@@ -143,8 +144,8 @@ public class PodLoadTest {
         Rig rig = Rig.build(helper, "pack-ore pilot");
         float ironium = OreType.IRONIUM.mass();
         float goldium = OreType.GOLDIUM.mass();
-        rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.GOLDIUM));
-        rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.GOLDIUM));
+        rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         rig.pilot.player().getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
         near(helper, "the bay's mass with two goldium", 2 * goldium, rig.pod.cargoMass());
         near(
@@ -208,7 +209,7 @@ public class PodLoadTest {
         MockPlayer rider = seat(helper, towed, "towed rider");
         int bricks = 4;
         try {
-            towed.cargo().tryAdd(towed, OreRegistry.stack(OreType.GOLDIUM));
+            towed.cargo().tryAdd(towed, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
             rider.player().getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), 2));
             PodLining.modify(towed, state -> state.fused(0, bricks));
             PodTowing.attach(rig.pod, towed);
@@ -238,7 +239,7 @@ public class PodLoadTest {
         Rig rig = Rig.build(helper, "lining pilot");
         try {
             for (int i = 0; i < 3; i++) {
-                rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.EINSTEINIUM));
+                rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
             }
             PodLining.modify(
                     rig.pod,
@@ -268,9 +269,9 @@ public class PodLoadTest {
         Rig rig = Rig.build(helper, "load pilot");
         PodEntity towed = helper.spawn(PodRegistry.POD, new Vec3(FLOOR_RADIUS + 0.5, FLOOR_Y + 1, FLOOR_RADIUS + 2.4));
         int bricks = 10;
-        rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.GOLDIUM));
-        rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.GOLDIUM));
-        towed.cargo().tryAdd(towed, OreRegistry.stack(OreType.IRONIUM));
+        rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        towed.cargo().tryAdd(towed, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         rig.pilot.player().getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), 1));
         rig.pilot.player().getInventory().add(new ItemStack(Items.COAL, 8));
         PodTowing.attach(rig.pod, towed);
@@ -318,7 +319,7 @@ public class PodLoadTest {
         float limit = PodStats.of(rig.pod).enginePower();
         int einsteinium = 4;
         for (int i = 0; i < einsteinium; i++) {
-            rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.EINSTEINIUM));
+            rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
         }
         int under = (int) ((limit - rig.pod.cargoMass()) / (OreType.IRONIUM.mass() * LOOSE)) - 1;
         rig.pilot.player().getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), under));
@@ -340,7 +341,7 @@ public class PodLoadTest {
                             at,
                             rig.pod.flying());
                 }
-                rig.pod.cargo().take(rig.pod, OreType.EINSTEINIUM, 1);
+                rig.pod.cargo().take(rig.pod, HoldReason.DUMPED, OreType.EINSTEINIUM, 1);
                 try {
                     expect(
                             helper,
@@ -362,8 +363,8 @@ public class PodLoadTest {
      */
     private static void climbs(GameTestHelper helper, int packIronium, boolean expected) {
         Rig rig = Rig.build(helper, "climb pilot " + packIronium);
-        rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.EINSTEINIUM));
-        rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.PLATINIUM));
+        rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
+        rig.pod.cargo().tryAdd(rig.pod, HoldReason.MINED, OreRegistry.stack(OreType.PLATINIUM));
         rig.pilot.player().getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), packIronium));
         PodLoad load = PodLoad.of(rig.pod);
         double startY = rig.pod.getY();

@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -133,7 +134,8 @@ public class RescueTugHangarTest {
                             charterOf(helper, buyer));
                     expect(
                             helper,
-                            tug.cargo().takeAll(tug).stream().anyMatch(stack -> stack.is(PodRegistry.TOW_CABLE)),
+                            tug.cargo().takeAll(tug, HoldReason.DUMPED).stream()
+                                    .anyMatch(stack -> stack.is(PodRegistry.TOW_CABLE)),
                             "the tug comes with a tow cable aboard");
                     HangarData data = HangarData.readable(server(helper))
                             .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));

@@ -33,7 +33,10 @@ FIELDS = {
     "session": {"player": int, "start_minutes": NUMBER, "minutes": NUMBER, "layer": int, "zone": str, "account": int,
                 "debt": int, "chassis": str, "parts": dict, "last": str},
     "pod": {"why": str, "chassis": str},
+    "moved": {"in": dict, "out": dict},
 }
+# Keys a kind has gained since it was first written, which an old log's lines lack.
+ADDED = {"dive": {"in": dict, "out": dict}}
 # A charge no terminal action claimed names no player and no time.
 OPTIONAL = {
     "dive": {"ended": str},
@@ -87,7 +90,7 @@ def parse(text: str) -> dict | None:
     if fields is None or any(not isinstance(line.get(name), kind) for name, kind in fields.items()):
         return None
     if any(name in line and not isinstance(line[name], kind)
-           for name, kind in OPTIONAL.get(line["type"], {}).items()):
+           for name, kind in (OPTIONAL.get(line["type"], {}) | ADDED.get(line["type"], {})).items()):
         return None
     return line
 
@@ -284,6 +287,33 @@ def pod_lines(lines: list[dict]) -> list[str]:
     return ["## Pods", *(each or ["no pod line"])]
 
 
+def ore_lines(lines: list[dict]) -> list[str]:
+    """Ore mined, sold, dumped and lost to a wreck in each layer's dives, and every other way it left a hold."""
+    layers: dict[int, Counter] = defaultdict(Counter)
+    outside: Counter = Counter()
+    for line in lines:
+        if line["type"] == "moved":
+            outside.update({key.split("/")[0]: number for key, number in line["out"].items()})
+        elif line["type"] == "dive" and "in" in line:
+            found = layers[line["layer"]]
+            for key, number in line["in"].items():
+                if key.startswith("mined/"):
+                    found["mined"] += number
+            for key, number in line["out"].items():
+                found[key.split("/")[0]] += number
+            if line["result"] == "wreck":
+                found["lost"] += sum(line["ores"].values())
+    out = ["## Ore, by layer"]
+    for layer, found in sorted(layers.items()):
+        others = Counter({why: n for why, n in found.items() if why not in ("mined", "sold", "dumped", "lost")})
+        also = f"; also out: {tally(others)}" if others else ""
+        out.append(f"layer {layer}: mined {found['mined']}, sold {found['sold']}, dumped {found['dumped']}, "
+                   f"lost {found['lost']}{also}")
+    if outside:
+        out.append(f"out of a hold outside dives: {tally(outside)}")
+    return out if len(out) > 1 else [*out, "no dive says what moved"]
+
+
 def cannot_buy(session: dict, prices: dict[tuple[str, int], int]) -> bool:
     fitted = session["parts"]
     tracks = {track for track, _ in prices}
@@ -299,7 +329,8 @@ def came_before(session: dict) -> str:
 
 def session_lines(lines: list[dict], prices: dict[tuple[str, int], int]) -> list[str]:
     out = ["## Sessions, and what came before each player left"]
-    sessions = [line for line in lines if line["type"] == "session"]
+    # A crash can have a stay written twice: the last says it.
+    sessions = list({(s["player"], s["start_minutes"]): s for s in lines if s["type"] == "session"}.values())
     players = {line["player"] for line in lines if "player" in line}
     out.append(f"{count(len(players), 'player')}: a hint, not proof")
     if not sessions:
@@ -328,7 +359,7 @@ def report(log: Path, snapshot: Path) -> str:
     newer = f", and {unknown} of a kind it does not know" if unknown else ""
     out = [f"{count(len(lines), 'line')} read, skipped {count(skipped, 'line')}{newer}"]
     for part in (upgrade_lines(bought, upgrades), between_lines(bought), dive_lines(dives, zones), hull_lines(dives),
-                 loss_lines(lines, dives), money_lines(lines), pod_lines(lines),
+                 loss_lines(lines, dives), money_lines(lines), ore_lines(lines), pod_lines(lines),
                  session_lines(lines, part_prices(snapshot))):
         out += ["", *part]
     return "\n".join(out)

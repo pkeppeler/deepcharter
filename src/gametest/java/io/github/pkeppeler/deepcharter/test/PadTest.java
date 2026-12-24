@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.DrillProof;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -416,9 +417,9 @@ public class PadTest {
             Vec3 at = pod.position();
             long before = stage.account();
 
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             expectRefusal(helper, home(stage), "cargo", "ore in the hold");
-            pod.cargo().takeAll(pod);
+            pod.cargo().takeAll(pod, HoldReason.DUMPED);
 
             stage.player().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
             expectRefusal(helper, home(stage), "carries", "ore in the pack");

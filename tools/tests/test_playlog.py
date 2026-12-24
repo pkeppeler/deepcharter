@@ -209,6 +209,21 @@ class PlayLog(unittest.TestCase):
         self.write([self.money([]) | {"parts": [{"entry": "x"}]}])
         self.assertIn("skipped 1 line", self.report())
 
+    def test_ore_is_given_by_layer_as_mined_sold_dumped_and_lost(self) -> None:
+        sold = dive(1, 8.0, 180, **{"in": {"mined/ironium": 4}, "out": {"sold/ironium": 2, "dumped/ironium": 1,
+                                                                         "tally/ironium": 1}})
+        wrecked = dive(1, 14.0, 180, ores={"ironium": 3}, result="wreck", **{"in": {"mined/ironium": 3}, "out": {}})
+        self.write([sold, wrecked, {"v": 1, "type": "moved", "in": {}, "out": {"salvaged/ironium": 3}}])
+        text = self.report()
+        self.assertIn("layer 1: mined 7, sold 2, dumped 1, lost 3; also out: tally 1\n", text)
+        self.assertIn("out of a hold outside dives: salvaged 3", text)
+
+    def test_a_stay_written_twice_is_counted_once(self) -> None:
+        self.write([session(1, 0.0, 9.0, "dive"), session(1, 0.0, 12.0, "loss")])
+        text = self.report()
+        self.assertIn("player 1: 1 session, 12.0 min", text)
+        self.assertIn("left after a loss: 1 of 1 session", text)
+
     def test_pods_are_counted_by_chassis_and_why(self) -> None:
         def pod(why: str, chassis: str = "mole") -> dict:
             return {"v": 1, "type": "pod", "why": why, "chassis": chassis}

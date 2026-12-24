@@ -3,11 +3,11 @@ package io.github.pkeppeler.deepcharter.playlog;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -63,6 +63,8 @@ final class Dives {
             PlayLogData.Result result = held.arrived() ? PlayLogData.Result.KEPT : PlayLogData.Result.LEFT_POD;
             end(server, state, held, result, 0, 0);
         }
+        // What moved in town is told before this dive's own.
+        Holds.write(server, state, pod.getUUID());
         long now = PlayLog.playTime(player);
         PlayLogData.Hold aboard = hold(pod, PlayLogData.Hold.NOTHING);
         PlayLogData.Dive dive = new PlayLogData.Dive(
@@ -178,8 +180,15 @@ final class Dives {
         }
     }
 
-    /** The hold of each of {@code pods} is being sold: ends the dive of each. */
+    /** What one sale gives its dive's line. */
+    private record Sale(long dollars, long carried) {}
+
+    /** The sales now being paid, by pilot: from before the holds are emptied until after. */
+    private static final Map<UUID, Sale> SELLING = new HashMap<>();
+
+    /** The hold of each of {@code pods} is being sold: works out what each one's dive is given for it. */
     static void selling(MinecraftServer server, List<PodEntity> pods) {
+        SELLING.clear();
         PlayLog.state(server).ifPresent(state -> {
             for (PodEntity pod : pods) {
                 of(state, pod).filter(dive -> !dive.arrived()).ifPresent(dive -> look(server, state, dive));
@@ -190,26 +199,38 @@ final class Dives {
                     long dollars = sold.dollars(atDepth);
                     if (dollars > 0) {
                         long carried = Math.min(home.before().dollars(atDepth), dollars);
-                        end(server, state, home, PlayLogData.Result.SALE, dollars, carried);
+                        keep(server, state, home);
+                        SELLING.put(home.pilot(), new Sale(dollars, carried));
                     }
                 });
             }
         });
     }
 
-    /** Ore has been taken from {@code pods}: a dive whose hold that emptied, at home, ends with where it went. */
-    static void taken(MinecraftServer server, List<PodEntity> pods, MarketEvents.Way way, long paid) {
+    /**
+     * Ore has been taken from {@code pods}: ends the dive of each that was sold, and that of each whose hold this
+     * emptied at home, with where the ore went.
+     */
+    static void taken(MinecraftServer server, List<PodEntity> pods, HoldReason why, long paid) {
         PlayLog.state(server).ifPresent(state -> {
-            PlayLogData.Result result = switch (way) {
-                case WITHDRAWN -> PlayLogData.Result.WITHDRAWN;
-                case ORDER -> PlayLogData.Result.ORDER;
-            };
             long left = paid;
             for (PodEntity pod : pods) {
                 Optional<PlayLogData.Dive> dive = of(state, pod);
-                if (dive.isEmpty() || !empty(pod) || !PlayLog.home(server, pod)) {
+                if (dive.isEmpty()) {
                     continue;
                 }
+                Sale sale = SELLING.remove(dive.get().pilot());
+                if (why == HoldReason.SOLD) {
+                    if (sale != null) {
+                        end(server, state, dive.get(), PlayLogData.Result.SALE, sale.dollars(), sale.carried());
+                    }
+                    continue;
+                }
+                if (!empty(pod) || !PlayLog.home(server, pod)) {
+                    continue;
+                }
+                PlayLogData.Result result =
+                        why == HoldReason.ORDERED ? PlayLogData.Result.ORDER : PlayLogData.Result.WITHDRAWN;
                 end(server, state, cameHome(dive.get(), pod.fuel()), result, left, 0);
                 left = 0;
             }
@@ -267,6 +288,7 @@ final class Dives {
         if (dive.reach().layer() == 0) {
             return;
         }
+        Holds.Moves moves = Holds.take(server, state, dive.pod());
         Map<String, Double> hull = new TreeMap<>();
         dive.hull().forEach((cause, amount) -> hull.put(PlayLogData.word(cause), PlayLog.tenths(amount)));
         Map<String, Integer> ores = new TreeMap<>();
@@ -295,6 +317,8 @@ final class Dives {
                 ores,
                 dollars,
                 carried,
+                moves.in(),
+                moves.out(),
                 dive.ended().map(PlayLogData::word),
                 PlayLogData.word(result));
         PlayLog.write(line);

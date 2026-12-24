@@ -44,6 +44,7 @@ import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -1295,7 +1296,10 @@ public class TowJobTest {
             });
             // The cable in the pilot's pack, as the line tells them to take it, goes with the tug as well.
             PodEntity packed = tugOf(helper, before, presser);
-            expect(helper, packed.cargo().takeOne(packed, PodRegistry.TOW_CABLE), "its cable is taken out");
+            expect(
+                    helper,
+                    packed.cargo().takeOne(packed, HoldReason.GEAR, PodRegistry.TOW_CABLE),
+                    "its cable is taken out");
             presser.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
             dockEmpty(helper, steps, presser, packed, () -> {
                 freeAgain(helper, presser, console);
@@ -1329,7 +1333,10 @@ public class TowJobTest {
             });
             {
                 PodEntity bare = tugOf(helper, before, presser);
-                expect(helper, bare.cargo().takeOne(bare, PodRegistry.TOW_CABLE), "its cable is taken out");
+                expect(
+                        helper,
+                        bare.cargo().takeOne(bare, HoldReason.GEAR, PodRegistry.TOW_CABLE),
+                        "its cable is taken out");
                 dockEmpty(helper, steps, presser, bare, () -> {
                     long funded = balance(helper, presser);
                     FoundingMoleHangarTest.stand(helper, presser, console);

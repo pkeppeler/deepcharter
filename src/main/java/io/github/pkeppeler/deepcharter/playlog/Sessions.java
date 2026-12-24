@@ -33,8 +33,6 @@ final class Sessions {
             PlayLogData.Person person = person(state, player.getUUID());
             write(server, state, person);
             keep(server, state, person.gone());
-            // Saved now, so that a crash after this does not write the line again.
-            var _ = server.getDataStorage().scheduleSave();
         });
     }
 

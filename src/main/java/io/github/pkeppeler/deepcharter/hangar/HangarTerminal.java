@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.market.DebtNotices;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -290,7 +291,7 @@ public final class HangarTerminal {
             return refuse("pod_failed");
         }
         PodEntity tug = made.get();
-        if (!tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE))) {
+        if (!tug.cargo().stow(tug, HoldReason.GEAR, new ItemStack(PodRegistry.TOW_CABLE))) {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
         if (free) {
@@ -501,7 +502,7 @@ public final class HangarTerminal {
         Wrecks.salvage(context.player(), wreck);
         // The salvage took the hold, hopper and rack. What is left goes to the scrapper too: the fuel slot, and what a
         // strongbox kept (its pod had no owner when it went down, #1878).
-        for (ItemStack kept : PodStores.takeAll(wreck)) {
+        for (ItemStack kept : PodStores.takeAll(wreck, HoldReason.SCRAPPED)) {
             if (!context.player().getInventory().add(kept)) {
                 context.player().spawnAtLocation(context.player().level(), kept);
             }

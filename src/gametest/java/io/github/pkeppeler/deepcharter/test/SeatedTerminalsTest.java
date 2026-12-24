@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -390,7 +391,7 @@ public class SeatedTerminalsTest {
                 expect(helper, TestMoney.deposit(server, charter, 50).isEmpty(), "the deposit should succeed");
                 PodComponents.register(pod, charter);
                 pod.setFuel(0f);
-                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
                 board(helper, pilot, pod);
                 for (BlockPos pos : List.of(pump, processor)) {
                     expect(

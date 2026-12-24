@@ -12,15 +12,18 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.repair.RepairEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -95,6 +98,9 @@ public final class PlayLog {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 Sessions.leave(server, player);
             }
+            state(server)
+                    .ifPresent(
+                            state -> List.copyOf(state.holds.keySet()).forEach(pod -> Holds.write(server, state, pod)));
         });
     }
 
@@ -102,7 +108,7 @@ public final class PlayLog {
         PodEvents.HULL_LOST.register((pod, cause, amount) -> guard("hull", () -> Dives.hullLost(pod, cause, amount)));
         MarketEvents.SELLING.register((server, pods) -> guard("sale", () -> Dives.selling(server, pods)));
         MarketEvents.TAKEN.register(
-                (server, pods, way, paid) -> guard("taken", () -> Dives.taken(server, pods, way, paid)));
+                (server, pods, why, paid) -> guard("taken", () -> Dives.taken(server, pods, why, paid)));
         RepairEvents.TELEPORTED.register((server, pod) -> guard("teleport", () -> Dives.teleported(server, pod)));
     }
 
@@ -115,7 +121,16 @@ public final class PlayLog {
         }));
         WreckEvents.WRECKED.register(pod -> guard("wreck", () -> Losses.lost(pod)));
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> guard("unload", () -> {
-            if (entity instanceof PodEntity pod && pod.getRemovalReason() == Entity.RemovalReason.DISCARDED) {
+            if (!(entity instanceof PodEntity pod)) {
+                return;
+            }
+            Entity.RemovalReason reason = pod.getRemovalReason();
+            // A command or the void, not the pod door: a chunk that unloads destroys nothing.
+            if (reason != null && reason.shouldDestroy() && !Pods.writes(pod)) {
+                pod(PodReason.DESTROYED, pod.chassis());
+                state(level.getServer()).ifPresent(state -> Holds.write(level.getServer(), state, pod.getUUID()));
+            }
+            if (reason == Entity.RemovalReason.DISCARDED) {
                 Losses.scrapped(level.getServer(), pod.getUUID());
             }
         }));
@@ -134,8 +149,11 @@ public final class PlayLog {
         }));
     }
 
-    /** Runs {@code deed} as {@code player}'s: money that moves inside it is theirs in the log. */
-    public static <T> T acting(ServerPlayer player, Supplier<T> deed) {
+    /**
+     * Runs {@code deed} as {@code player}'s: money that moves inside it is theirs in the log. Null for money that nobody
+     * moved, such as a message's bonus, even inside another player's action.
+     */
+    public static <T> T acting(@Nullable ServerPlayer player, Supplier<T> deed) {
         ServerPlayer before = actor;
         actor = player;
         try {
@@ -225,6 +243,26 @@ public final class PlayLog {
     /** A pod was made, removed or changed: only {@code Pods}, the door for pods, says so. */
     public static void pod(PodReason why, Chassis chassis) {
         guard("pod", () -> write(new Line.Pod(PlayLogData.word(why), chassis.id())));
+    }
+
+    /** A hold has gained or lost ore or finds: only {@code PodCargo}, where it happens, says so. */
+    public static void holdMoved(PodEntity pod, HoldReason why, Map<String, Integer> change) {
+        guard("hold", () -> {
+            if (pod.level() instanceof ServerLevel level) {
+                state(level.getServer())
+                        .ifPresent(state ->
+                                Holds.count(level.getServer(), state, pod.getUUID(), PlayLogData.word(why), change));
+            }
+        });
+    }
+
+    /** The pod of {@code id} has left the world: what its hold counted is told now. */
+    public static void podGone(PodEntity pod) {
+        guard("hold", () -> {
+            if (pod.level() instanceof ServerLevel level) {
+                state(level.getServer()).ifPresent(state -> Holds.write(level.getServer(), state, pod.getUUID()));
+            }
+        });
     }
 
     static void write(Line line) {

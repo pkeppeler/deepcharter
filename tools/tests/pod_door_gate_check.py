@@ -27,6 +27,7 @@ import net.minecraft.world.entity.EntityType;
 public class PodRegistry {
     public static final EntityType<PodEntity> POD = new EntityType<>();
     public static final java.util.function.Supplier<PodEntity> FACTORY = PodEntity::new;
+    public static EntityType<PodEntity> typeOf(int chassis) { return POD; }
 }
 """,
     POD + "Pods.java": """package io.github.pkeppeler.deepcharter.pod;
@@ -76,6 +77,9 @@ class PodDoorGate(unittest.TestCase):
 
     def test_a_create_handed_straight_on_as_an_entity_fails(self):
         self.fails("void f(Entity e) { e.add(PodRegistry.POD.create(null)); }", "makes a pod")
+
+    def test_a_create_of_a_type_asked_for_fails_without_a_cast(self):
+        self.fails("void f(java.util.List<Object> list) { list.add(PodRegistry.typeOf(0).create(null)); }", "makes a pod")
 
     def test_a_create_of_a_type_passed_in_fails_at_its_cast(self):
         self.fails("void f(EntityType<PodEntity> type) { PodEntity pod = type.create(null); }", "makes a pod")

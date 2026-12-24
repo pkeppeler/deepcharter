@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodDump;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -102,7 +103,11 @@ public class PodDumpTest {
     /** Puts one ironium in the hold that weighs as much as the pod can climb with, so a held jump no longer climbs. */
     private static void overload(PodEntity pod) {
         pod.cargo()
-                .tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), PodLoad.of(pod).climbLimit());
+                .tryAdd(
+                        pod,
+                        HoldReason.MINED,
+                        OreRegistry.stack(OreType.IRONIUM),
+                        PodLoad.of(pod).climbLimit());
     }
 
     private static PodMenu open(GameTestHelper helper, ServerPlayer player, PodEntity pod) {
@@ -199,7 +204,7 @@ public class PodDumpTest {
         Scene scene = seated(helper);
         PodEntity pod = scene.pod();
         overload(pod);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         // Where the pod rests once it has settled, under the held jump: index 0 at tick 10, 1 at tick 20.
         double[] rest = new double[2];
         scene.mock().setInput(JUMP);
@@ -242,7 +247,7 @@ public class PodDumpTest {
         Scene scene = seated(helper);
         PodEntity pod = scene.pod();
         overload(pod);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         // An overloaded pod sits on the ground: dump once it has settled there.
         helper.runAfterDelay(10, () -> dumpHold(helper, scene));
         helper.runAfterDelay(15, () -> {
@@ -280,8 +285,8 @@ public class PodDumpTest {
     public void dumpedOreNeverReachesASeatedPackButAPlayerOnFootPicksItUp(GameTestHelper helper) {
         Scene scene = seated(helper);
         PodEntity pod = scene.pod();
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         PodMenu menu = open(helper, scene.pilot(), pod);
         throwFromHold(menu, scene.pilot(), 0);
         scene.pilot().closeContainer();
@@ -326,7 +331,7 @@ public class PodDumpTest {
     public void dumpedCoalNeverReachesASeatedPackButAPlayerOnFootPicksItUp(GameTestHelper helper) {
         Scene scene = seated(helper);
         PodEntity pod = scene.pod();
-        pod.cargo().setAt(pod, 0, new ItemStack(Items.COAL, 16));
+        pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, new ItemStack(Items.COAL, 16));
         // Dump on the ground, where the stack lands inside the seated rider's pickup box.
         helper.runAfterDelay(10, () -> dumpHold(helper, scene));
         helper.runAfterDelay(10 + PICKUP_WAIT, () -> {
@@ -358,7 +363,7 @@ public class PodDumpTest {
     public void aDumpedItemWhoseMarkCannotBeReadStillStaysOutOfASeatedPack(GameTestHelper helper) {
         Scene scene = seated(helper);
         PodEntity pod = scene.pod();
-        pod.cargo().setAt(pod, 0, new ItemStack(Items.COAL, 4));
+        pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, new ItemStack(Items.COAL, 4));
         helper.runAfterDelay(10, () -> dumpHold(helper, scene));
         helper.runAfterDelay(
                 12, () -> itemsUnder(pod).forEach(item -> UnreadableChecks.makeUnreadable(item, PodDump.DUMPED)));
@@ -379,7 +384,7 @@ public class PodDumpTest {
     public void aSeatedStrangerCannotOpenTheScreenToDump(GameTestHelper helper) {
         Scene scene = seated(helper);
         PodEntity pod = scene.pod();
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         scene.pilot().stopRiding();
         MockPlayer stranger = join(helper);
         TestCharters.found(helper, helper.getLevel().getServer(), stranger.player());
@@ -403,7 +408,7 @@ public class PodDumpTest {
     public void qDumpsOneItemAndCtrlQTheWholeStack(GameTestHelper helper) {
         Scene scene = seated(helper);
         PodEntity pod = scene.pod();
-        pod.cargo().setAt(pod, 0, new ItemStack(Items.DIRT, 5));
+        pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, new ItemStack(Items.DIRT, 5));
         PodMenu menu = open(helper, scene.pilot(), pod);
         menu.clicked(menu.holdSlot(0).index, 0, ContainerInput.THROW, scene.pilot());
         expect(
@@ -467,7 +472,7 @@ public class PodDumpTest {
     public void aScreenOpenedFromTheSeatDumpsNothingOnceThePlayerLeavesIt(GameTestHelper helper) {
         Scene scene = seated(helper);
         PodEntity pod = scene.pod();
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         PodMenu menu = open(helper, scene.pilot(), pod);
         scene.pilot().stopRiding();
         expect(helper, !menu.stillValid(scene.pilot()), "leaving the seat invalidates a screen opened from it");
@@ -489,7 +494,7 @@ public class PodDumpTest {
     public void theFirstOverloadTellsThePilotOnceHowToDump(GameTestHelper helper) {
         Scene scene = seated(helper);
         PodEntity pod = scene.pod();
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         helper.runAfterDelay(5, () -> {
             expect(helper, hints(scene.mock()) == 0, "a pod with lift to spare says nothing");
             overload(pod);
@@ -519,7 +524,7 @@ public class PodDumpTest {
     @GameTest(maxTicks = 60)
     public void aPodHeldDownByItsTowAloneGivesNoHint(GameTestHelper helper) {
         Scene light = seated(helper);
-        light.pod().cargo().tryAdd(light.pod(), OreRegistry.stack(OreType.GOLDIUM));
+        light.pod().cargo().tryAdd(light.pod(), HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         Scene empty = seated(helper, 6);
         for (Scene scene : List.of(light, empty)) {
             TOWING.put(scene.pod().getUUID(), PodLoad.of(scene.pod()).climbLimit());

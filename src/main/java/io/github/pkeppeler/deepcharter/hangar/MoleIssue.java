@@ -269,8 +269,8 @@ public final class MoleIssue {
         if (derelict.isPresent()) {
             pod = derelict.get();
             PodComponents.register(pod, charter.id());
-            Wrecks.restore(pod, pod.maxHull());
-            Pods.became(pod, PodReason.ISSUED);
+            PodEntity issued = pod;
+            Pods.as(issued, PodReason.ISSUED, () -> Wrecks.restore(issued, issued.maxHull()));
         } else {
             Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.MOLE);
             if (slot.isEmpty()) {

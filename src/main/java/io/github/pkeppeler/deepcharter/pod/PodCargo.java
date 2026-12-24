@@ -13,8 +13,11 @@ import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import net.minecraft.commands.CommandSourceStack;
@@ -118,13 +121,17 @@ public final class PodCargo {
     private @Nullable Unreadable unreadable;
 
     private boolean discardLogged;
+    /** The ore and finds the hold had after its last change, or as it was loaded. */
+    private Map<String, Integer> counted = Map.of();
 
     /**
      * Server only: puts one ore at its real mass in a free slot, if the hold has one. Anything but ore throws.
      */
-    public void tryAdd(PodEntity pod, ItemStack ore) {
+    // const-param: every verb that changes a hold names why, so that none changes one unsaid (#2350)
+    public void tryAdd(PodEntity pod, HoldReason why, ItemStack ore) {
         tryAdd(
                 pod,
+                why,
                 ore,
                 OreRegistry.typeOf(ore)
                         .map(type -> type.mass() * ore.getCount())
@@ -135,7 +142,7 @@ public final class PodCargo {
      * Server only: puts one ore at the given mass (not negative) in a free slot, if the hold has one. A mass other
      * than the ore's own goes on the stack ({@link DrilledMass}).
      */
-    public void tryAdd(PodEntity pod, ItemStack ore, float mass) {
+    public void tryAdd(PodEntity pod, HoldReason why, ItemStack ore, float mass) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         Entry entry = new Entry(ore, mass);
@@ -143,7 +150,7 @@ public final class PodCargo {
             return;
         }
         put(firstFree(), DrilledMass.at(entry.stack(), mass));
-        sync(pod);
+        moved(pod, why);
     }
 
     /**
@@ -151,7 +158,8 @@ public final class PodCargo {
      * and returns whether it went in. It weighs its {@link io.github.pkeppeler.deepcharter.ore.CargoWeight}. Anything
      * but a find throws.
      */
-    public boolean tryAddFind(PodEntity pod, ItemStack find) {
+    // const-param: every verb that changes a hold names why, so that none changes one unsaid (#2350)
+    public boolean tryAddFind(PodEntity pod, HoldReason why, ItemStack find) {
         if (FindRegistry.findOf(find).isEmpty()) {
             throw new IllegalArgumentException("only a find goes in by this way, not " + find);
         }
@@ -161,7 +169,7 @@ public final class PodCargo {
             return false;
         }
         put(firstFree(), find.copy());
-        sync(pod);
+        moved(pod, why);
         return true;
     }
 
@@ -171,7 +179,8 @@ public final class PodCargo {
      * and returns what did not fit: empty when all of it went in. So a run's scrap takes a slot of each kind, not one
      * an item as ore does. Anything but scrap throws.
      */
-    public ItemStack tryAddScrap(PodEntity pod, ItemStack scrap) {
+    // const-param: every verb that changes a hold names why, so that none changes one unsaid (#2350)
+    public ItemStack tryAddScrap(PodEntity pod, HoldReason why, ItemStack scrap) {
         if (!BuriedScrap.isScrap(scrap)) {
             throw new IllegalArgumentException("only scrap goes in by this way, not " + scrap);
         }
@@ -191,31 +200,32 @@ public final class PodCargo {
         while (!left.isEmpty() && occupied() < PodStats.of(pod).cargoSlots()) {
             put(firstFree(), left.split(left.getMaxStackSize()));
         }
-        sync(pod);
+        moved(pod, why);
         return left;
     }
 
     /** Server only: puts {@code gear} in a free slot, whole, and returns whether there was one. */
-    public boolean stow(PodEntity pod, ItemStack gear) {
+    // const-param: every verb that changes a hold names why, so that none changes one unsaid (#2350)
+    public boolean stow(PodEntity pod, HoldReason why, ItemStack gear) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         if (occupied() >= PodStats.of(pod).cargoSlots()) {
             return false;
         }
         put(firstFree(), gear.copy());
-        sync(pod);
+        moved(pod, why);
         return true;
     }
 
     /** Server only: takes one {@code gear} out of the hold, and returns whether it held one. */
     // const-param: the hangar takes a docking free tug's tow cable; other gear has no taker yet
-    public boolean takeOne(PodEntity pod, Item gear) {
+    public boolean takeOne(PodEntity pod, HoldReason why, Item gear) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         for (ItemStack stack : slots) {
             if (stack.is(gear)) {
                 stack.shrink(1);
-                changed(pod);
+                changed(pod, why);
                 return true;
             }
         }
@@ -232,7 +242,8 @@ public final class PodCargo {
     /**
      * Server only: takes every find out of the hold, leaving what else it holds, and returns how many slots it emptied.
      */
-    public int dumpFinds(PodEntity pod) {
+    // const-param: every verb that changes a hold names why, so that none changes one unsaid (#2350)
+    public int dumpFinds(PodEntity pod, HoldReason why) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         int dumped = 0;
@@ -243,7 +254,7 @@ public final class PodCargo {
             }
         }
         trim();
-        sync(pod);
+        moved(pod, why);
         return dumped;
     }
 
@@ -258,7 +269,7 @@ public final class PodCargo {
      * Server only: removes up to {@code amount} (at least 1) of {@code ore}, in slot order, and returns how many it
      * removed: fewer than asked when the hold has fewer.
      */
-    public int take(PodEntity pod, OreType ore, int amount) {
+    public int take(PodEntity pod, HoldReason why, OreType ore, int amount) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         if (amount < 1) {
@@ -275,7 +286,7 @@ public final class PodCargo {
             left -= taken;
         }
         if (left < amount) {
-            changed(pod);
+            changed(pod, why);
         }
         return amount - left;
     }
@@ -284,7 +295,7 @@ public final class PodCargo {
      * Server only: takes every ore out of the hold, leaving what else it holds, and returns how many slots of ore it
      * emptied.
      */
-    public int dump(PodEntity pod) {
+    public int dump(PodEntity pod, HoldReason why) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         int dumped = 0;
@@ -295,17 +306,17 @@ public final class PodCargo {
             }
         }
         trim();
-        sync(pod);
+        moved(pod, why);
         return dumped;
     }
 
     /** Server only: empties every slot of the hold and returns what they held, in slot order. */
-    public List<ItemStack> takeAll(PodEntity pod) {
+    public List<ItemStack> takeAll(PodEntity pod, HoldReason why) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         List<ItemStack> taken = held().toList();
         slots.clear();
-        sync(pod);
+        moved(pod, why);
         return taken;
     }
 
@@ -358,7 +369,8 @@ public final class PodCargo {
      * Server only: puts {@code stack} itself in slot {@code index}, over what was there, or empties it. Whoever calls
      * this has checked the slot may take it.
      */
-    public void setAt(PodEntity pod, int index, ItemStack stack) {
+    // const-param: every verb that changes a hold names why, so that none changes one unsaid (#2350)
+    public void setAt(PodEntity pod, HoldReason why, int index, ItemStack stack) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         if (index < 0 || index >= MOST_SLOTS) {
@@ -366,20 +378,20 @@ public final class PodCargo {
         }
         put(index, stack);
         trim();
-        sync(pod);
+        moved(pod, why);
     }
 
     /**
      * Server only: splits up to {@code amount} off the stack in slot {@code index} and returns it; empty for an empty
      * slot.
      */
-    public ItemStack removeAt(PodEntity pod, int index, int amount) {
+    public ItemStack removeAt(PodEntity pod, HoldReason why, int index, int amount) {
         ItemStack there = stackAt(index);
         if (there.isEmpty() || amount <= 0) {
             return ItemStack.EMPTY;
         }
         ItemStack split = there.split(amount);
-        changed(pod);
+        changed(pod, why);
         return split;
     }
 
@@ -387,7 +399,7 @@ public final class PodCargo {
      * Server only: a stack the hold holds was changed in place (grown, shrunk, emptied or filled): empties the slots
      * left with nothing, and updates the synced counts and mass from the stacks.
      */
-    public void changed(PodEntity pod) {
+    public void changed(PodEntity pod, HoldReason why) {
         requireOwnServerPod(pod);
         if (unreadable != null) {
             return;
@@ -398,7 +410,7 @@ public final class PodCargo {
             }
         }
         trim();
-        sync(pod);
+        moved(pod, why);
     }
 
     private Stream<ItemStack> held() {
@@ -429,6 +441,32 @@ public final class PodCargo {
         while (!slots.isEmpty() && slots.getLast().isEmpty()) {
             slots.removeLast();
         }
+    }
+
+    /**
+     * Ends every change to the hold: mirrors it, and tells the play log what ore and finds went in or out since the last
+     * one, so that a move inside the hold is nothing.
+     */
+    private void moved(PodEntity pod, HoldReason why) {
+        sync(pod);
+        Map<String, Integer> now = wares();
+        Map<String, Integer> change = new HashMap<>(now);
+        counted.forEach((ware, count) -> change.merge(ware, -count, Integer::sum));
+        change.values().removeIf(count -> count == 0);
+        counted = now;
+        if (!change.isEmpty()) {
+            PlayLog.holdMoved(pod, why, change);
+        }
+    }
+
+    /** The ore and finds in the hold, by the name the play log gives them. */
+    private Map<String, Integer> wares() {
+        Map<String, Integer> wares = new HashMap<>();
+        held().forEach(stack -> OreRegistry.typeOf(stack)
+                .map(type -> type.itemId().getPath())
+                .or(() -> FindRegistry.findOf(stack).map(find -> "finds"))
+                .ifPresent(ware -> wares.merge(ware, stack.getCount(), Integer::sum)));
+        return wares;
     }
 
     private void sync(PodEntity pod) {
@@ -500,6 +538,7 @@ public final class PodCargo {
                         raw.size());
             }
             sync(pod);
+            counted = wares();
             return;
         }
         // Not checked against the slots: the hold's size is a stat that other features change, and a pod whose hold
@@ -520,6 +559,7 @@ public final class PodCargo {
                     raw.size());
         }
         sync(pod);
+        counted = wares();
     }
 
     /** Reads the ore bay of version 1 into the first slots; false if an entry does not decode. */
@@ -563,7 +603,7 @@ public final class PodCargo {
             source.sendFailure(Component.translatable("deepcharter.pod.dump.no_pod"));
             return 0;
         }
-        int dumped = pod.cargo().dump(pod);
+        int dumped = pod.cargo().dump(pod, HoldReason.DUMPED);
         source.sendSuccess(() -> Component.translatable("deepcharter.pod.dump.success", dumped), true);
         return dumped;
     }

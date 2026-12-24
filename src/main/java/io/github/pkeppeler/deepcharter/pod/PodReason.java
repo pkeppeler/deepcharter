@@ -19,5 +19,9 @@ public enum PodReason {
     GIVEN_UP,
     SCRAPPED,
     /** The Company took it: a tug back in its bay, or a wreck delivered to it. */
-    TAKEN_BACK
+    TAKEN_BACK,
+    /** A part was fitted outside the upgrade terminal. */
+    FITTED,
+    /** A command or the void took it, not the mod. */
+    DESTROYED
 }

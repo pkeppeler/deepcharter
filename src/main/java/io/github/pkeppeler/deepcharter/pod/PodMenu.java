@@ -1034,14 +1034,16 @@ public final class PodMenu extends SlottedMenu {
 
         @Override
         public ItemStack removeItem(int window, int count) {
-            return gone() ? ItemStack.EMPTY : owner.cargo().removeAt(owner, holdIndex(window), count);
+            return gone()
+                    ? ItemStack.EMPTY
+                    : owner.cargo().removeAt(owner, HoldReason.BY_HAND, holdIndex(window), count);
         }
 
         @Override
         public ItemStack removeItemNoUpdate(int window) {
             ItemStack there = getItem(window);
             if (!there.isEmpty()) {
-                owner.cargo().setAt(owner, holdIndex(window), ItemStack.EMPTY);
+                owner.cargo().setAt(owner, HoldReason.BY_HAND, holdIndex(window), ItemStack.EMPTY);
             }
             return there;
         }
@@ -1049,14 +1051,14 @@ public final class PodMenu extends SlottedMenu {
         @Override
         public void setItem(int window, ItemStack stack) {
             if (!gone() && owner.cargo().isReadable()) {
-                owner.cargo().setAt(owner, holdIndex(window), stack);
+                owner.cargo().setAt(owner, HoldReason.BY_HAND, holdIndex(window), stack);
             }
         }
 
         @Override
         public void setChanged() {
             if (!gone()) {
-                owner.cargo().changed(owner);
+                owner.cargo().changed(owner, HoldReason.BY_HAND);
             }
         }
 

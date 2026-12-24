@@ -68,6 +68,7 @@ public final class PodCommands {
         PodComponents.register(pod, charter.get());
         PodComponents.install(
                 pod, ComponentItems.mint(source.getServer(), ComponentTrack.SCANNER, DEV_SCANNER_TIER, charter.get()));
+        Pods.became(pod, PodReason.FITTED);
         return true;
     }
 }

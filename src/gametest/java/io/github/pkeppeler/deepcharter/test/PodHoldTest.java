@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.ore.DrilledMass;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -58,8 +59,8 @@ public class PodHoldTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         PodEntity copy = helper.spawn(PodRegistry.POD, 4, 2, 2);
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-            pod.cargo().setAt(pod, 3, new ItemStack(Items.CHARCOAL, 20));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 3, new ItemStack(Items.CHARCOAL, 20));
             float mass = pod.cargoMass();
             load(level, copy, savedPod(level, pod));
             expect(
@@ -93,8 +94,8 @@ public class PodHoldTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         PodEntity copy = helper.spawn(PodRegistry.POD, 4, 2, 2);
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-            pod.cargo().setAt(pod, 1, new ItemStack(Items.DIRT, 5));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 1, new ItemStack(Items.DIRT, 5));
             CompoundTag tag = savedPod(level, pod);
             ListTag entries = tag.getListOrEmpty("cargo");
             ((CompoundTag) entries.get(1)).putInt("slot", 0);
@@ -122,10 +123,10 @@ public class PodHoldTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         try {
             pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-            pod.cargo().setAt(pod, 2, new ItemStack(Items.COBBLESTONE, 12));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 2, new ItemStack(Items.COBBLESTONE, 12));
             PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 3));
-            List<ItemStack> taken = pod.cargo().takeAll(pod);
+            List<ItemStack> taken = pod.cargo().takeAll(pod, HoldReason.DUMPED);
             expect(
                     helper,
                     taken.size() == 2
@@ -153,7 +154,7 @@ public class PodHoldTest {
         try {
             float drilled = 3f;
             expect(helper, OreType.GOLDIUM.mass() != drilled, "the test needs a mass other than goldium's own");
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM), drilled);
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM), drilled);
             float inHold = OreEncumbrance.massOf(pod.cargo().stackAt(0));
             RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
             CompoundTag saved = (CompoundTag)
@@ -167,7 +168,7 @@ public class PodHoldTest {
                     "the drilled mass should save as deepcharter:drilled_mass, version 1, mass %s: %s",
                     drilled,
                     saved);
-            List<ItemStack> taken = pod.cargo().takeAll(pod);
+            List<ItemStack> taken = pod.cargo().takeAll(pod, HoldReason.DUMPED);
             float spilled = taken.isEmpty() ? -1f : OreEncumbrance.massOf(taken.getFirst());
             ItemStack plain = OreRegistry.stack(OreType.GOLDIUM);
             expect(
@@ -210,8 +211,8 @@ public class PodHoldTest {
     public void scrapTopsUpAStackOfItsKind(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         try {
-            pod.cargo().setAt(pod, 0, new ItemStack(scrap("scrap_iron"), 1));
-            ItemStack left = pod.cargo().tryAddScrap(pod, new ItemStack(scrap("scrap_iron"), 2));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, new ItemStack(scrap("scrap_iron"), 1));
+            ItemStack left = pod.cargo().tryAddScrap(pod, HoldReason.MINED, new ItemStack(scrap("scrap_iron"), 2));
             expect(
                     helper,
                     left.isEmpty() && pod.cargo().stackAt(0).getCount() == 3 && pod.cargoUsed() == 1,
@@ -230,8 +231,8 @@ public class PodHoldTest {
     public void scrapOfANewKindTakesAFreeSlotAFullStackAtMost(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         try {
-            pod.cargo().setAt(pod, 0, new ItemStack(scrap("scrap_iron"), 1));
-            ItemStack left = pod.cargo().tryAddScrap(pod, new ItemStack(scrap("scrap_copper"), 70));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, new ItemStack(scrap("scrap_iron"), 1));
+            ItemStack left = pod.cargo().tryAddScrap(pod, HoldReason.MINED, new ItemStack(scrap("scrap_copper"), 70));
             expect(
                     helper,
                     left.isEmpty()
@@ -255,12 +256,12 @@ public class PodHoldTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         try {
             int slots = PodTuning.DEFAULT.cargo().slots();
-            pod.cargo().setAt(pod, 0, new ItemStack(scrap("scrap_copper"), 63));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, new ItemStack(scrap("scrap_copper"), 63));
             for (int slot = 1; slot < slots; slot++) {
-                pod.cargo().setAt(pod, slot, new ItemStack(Items.TORCH));
+                pod.cargo().setAt(pod, HoldReason.BY_HAND, slot, new ItemStack(Items.TORCH));
             }
-            ItemStack back = pod.cargo().tryAddScrap(pod, new ItemStack(scrap("scrap_copper"), 2));
-            ItemStack iron = pod.cargo().tryAddScrap(pod, new ItemStack(scrap("scrap_iron"), 1));
+            ItemStack back = pod.cargo().tryAddScrap(pod, HoldReason.MINED, new ItemStack(scrap("scrap_copper"), 2));
+            ItemStack iron = pod.cargo().tryAddScrap(pod, HoldReason.MINED, new ItemStack(scrap("scrap_iron"), 1));
             expect(
                     helper,
                     back.getCount() == 1
@@ -285,7 +286,7 @@ public class PodHoldTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         try {
             try {
-                pod.cargo().tryAddScrap(pod, OreRegistry.stack(OreType.IRONIUM));
+                pod.cargo().tryAddScrap(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
                 throw helper.assertionException("tryAddScrap took Ironium");
             } catch (IllegalArgumentException expected) {
                 expect(helper, pod.cargoUsed() == 0, "a refused stack changed the hold: %s used", pod.cargoUsed());

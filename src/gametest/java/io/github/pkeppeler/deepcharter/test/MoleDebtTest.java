@@ -44,6 +44,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -243,7 +244,8 @@ public class MoleDebtTest {
                             .orElseThrow();
                     expect(
                             helper,
-                            tug.cargo().takeAll(tug).stream().anyMatch(stack -> stack.is(PodRegistry.TOW_CABLE)),
+                            tug.cargo().takeAll(tug, HoldReason.DUMPED).stream()
+                                    .anyMatch(stack -> stack.is(PodRegistry.TOW_CABLE)),
                             "the tug carries its tow cable");
                     expect(helper, debt(helper, pilot) == tugPrice, "the tug is owed: %s", debt(helper, pilot));
 
@@ -478,7 +480,7 @@ public class MoleDebtTest {
                             helper,
                             Charters.leave(server, stranger.player().getUUID()).isEmpty(),
                             "a stranger in no charter");
-                    mole.cargo().tryAdd(mole, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
+                    mole.cargo().tryAdd(mole, HoldReason.MINED, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
                     expect(helper, pilot.player().startRiding(mole), "boarding as crew");
 
                     UUID id = pilot.player().getUUID();
@@ -638,7 +640,7 @@ public class MoleDebtTest {
                     CharterId first = charterOf(helper, pilot).id();
                     PodComponents.install(
                             mole, ComponentItems.stackOf(ComponentTrack.DRILL, new PartLabel(1, first, "DR-1")));
-                    mole.cargo().tryAdd(mole, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
+                    mole.cargo().tryAdd(mole, HoldReason.MINED, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
 
                     expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
                     expect(helper, owner(mole).equals(first), "leaving alone moves nothing");

@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -426,9 +427,21 @@ public final class PlayLogData extends SavedData {
         final Map<UUID, Dive> dives = new LinkedHashMap<>();
         final Map<UUID, Loss> losses = new LinkedHashMap<>();
         final Map<UUID, Person> people = new LinkedHashMap<>();
+        /** For each pod, what its hold has gained and lost, by reason and ware, since a line last said. */
+        final Map<UUID, Map<String, Integer>> holds = new LinkedHashMap<>();
     }
 
-    private record Body(List<UUID> players, List<Dive> dives, List<Loss> losses, List<Person> people) {
+    private record PodMoves(UUID pod, Map<String, Integer> counts) {
+        static final Codec<PodMoves> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.STRING_CODEC.fieldOf("pod").forGetter(PodMoves::pod),
+                        Codec.unboundedMap(Codec.STRING, Codec.INT)
+                                .fieldOf("counts")
+                                .forGetter(PodMoves::counts))
+                .apply(instance, PodMoves::new));
+    }
+
+    private record Body(
+            List<UUID> players, List<Dive> dives, List<Loss> losses, List<Person> people, List<PodMoves> holds) {
         static final Codec<Body> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.STRING_CODEC.listOf().fieldOf("players").forGetter(Body::players),
                         Dive.CODEC.listOf().fieldOf("dives").forGetter(Body::dives),
@@ -436,7 +449,11 @@ public final class PlayLogData extends SavedData {
                         Person.CODEC
                                 .listOf()
                                 .optionalFieldOf("people", List.of())
-                                .forGetter(Body::people))
+                                .forGetter(Body::people),
+                        PodMoves.CODEC
+                                .listOf()
+                                .optionalFieldOf("holds", List.of())
+                                .forGetter(Body::holds))
                 .apply(instance, Body::new));
 
         State state() {
@@ -445,6 +462,7 @@ public final class PlayLogData extends SavedData {
             dives.forEach(dive -> state.dives.put(dive.pilot(), dive));
             losses.forEach(loss -> state.losses.put(loss.pod(), loss));
             people.forEach(person -> state.people.put(person.player(), person));
+            holds.forEach(moves -> state.holds.put(moves.pod(), new HashMap<>(moves.counts())));
             return state;
         }
     }
@@ -487,6 +505,9 @@ public final class PlayLogData extends SavedData {
                 List.copyOf(live.players),
                 List.copyOf(live.dives.values()),
                 List.copyOf(live.losses.values()),
-                List.copyOf(live.people.values())));
+                List.copyOf(live.people.values()),
+                live.holds.entrySet().stream()
+                        .map(entry -> new PodMoves(entry.getKey(), Map.copyOf(entry.getValue())))
+                        .toList()));
     }
 }
