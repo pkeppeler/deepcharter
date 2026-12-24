@@ -3,6 +3,9 @@ package io.github.pkeppeler.deepcharter.transmission;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.pkeppeler.deepcharter.economy.Economy;
+import io.github.pkeppeler.deepcharter.economy.Gain;
+import io.github.pkeppeler.deepcharter.economy.Often;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import java.util.Objects;
@@ -134,16 +137,18 @@ public record Transmission(
 
     /** The employer bonuses. A bonus is credited once, when its transmission first fires for a charter. */
     public enum Bonus implements StringRepresentable {
-        B1("b1"),
-        B2("b2"),
-        B3("b3");
+        B1("b1", TransmissionTuning.DEFAULT.bonusB1()),
+        B2("b2", TransmissionTuning.DEFAULT.bonusB2()),
+        B3("b3", TransmissionTuning.DEFAULT.bonusB3());
 
         public static final Codec<Bonus> CODEC = StringRepresentable.fromEnum(Bonus::values);
 
         private final String serializedName;
+        private final Gain.Payout pay;
 
-        Bonus(String serializedName) {
+        Bonus(String serializedName, long dollars) {
             this.serializedName = serializedName;
+            this.pay = Economy.payout("bonus/" + serializedName, Often.ONCE_A_CHARTER, dollars);
         }
 
         @Override
@@ -153,12 +158,12 @@ public record Transmission(
 
         /** The amount, in dollars, from {@link TransmissionTuning}. */
         public long amount() {
-            TransmissionTuning tuning = TransmissionTuning.DEFAULT;
-            return switch (this) {
-                case B1 -> tuning.bonusB1();
-                case B2 -> tuning.bonusB2();
-                case B3 -> tuning.bonusB3();
-            };
+            return pay.dollars();
+        }
+
+        /** What the bonus pays a charter, once for each transmission that carries it. */
+        public Gain.Payout pay() {
+            return pay;
         }
     }
 

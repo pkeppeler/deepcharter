@@ -3,7 +3,10 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.economy.Cost;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
@@ -14,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.test.support.balance.HullChance;
+import io.github.pkeppeler.deepcharter.test.support.balance.Prices;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
@@ -22,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Questions;
 import io.github.pkeppeler.deepcharter.test.support.balance.RealPods;
 import io.github.pkeppeler.deepcharter.test.support.balance.Snapshot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -57,23 +62,23 @@ public class BalanceModelTest {
      * What those parts cost and layer 1's ores sold for on the day of the playtest, over the part traded in: $3,350 in
      * all with the scanner. Literals on purpose: a new price does not change what was played.
      */
-    private static final Map<String, Long> THAT_DAYS_DOLLARS = Map.ofEntries(
-            Map.entry("scanner 1", 100L),
-            Map.entry("cargo_bay 1", 200L),
-            Map.entry("drill 1", 200L),
-            Map.entry("fuel_tank 1", 200L),
-            Map.entry("hull 1", 200L),
-            Map.entry("engine 1", 200L),
-            Map.entry("cargo_bay 2", 450L),
-            Map.entry("drill 2", 450L),
-            Map.entry("fuel_tank 2", 450L),
-            Map.entry("hull 2", 450L),
-            Map.entry("engine 2", 450L),
-            Map.entry("ironium", 30L),
-            Map.entry("bronzium", 60L),
-            Map.entry("silverium", 100L),
-            Map.entry("goldium", 250L),
-            Map.entry("platinium", 750L));
+    private static final Prices THAT_DAYS_DOLLARS = new Prices(Map.ofEntries(
+            Map.entry(UpgradePrices.part(ComponentTrack.SCANNER, 1), 100.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.CARGO_BAY, 1), 200.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.DRILL, 1), 200.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.FUEL_TANK, 1), 200.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.HULL, 1), 200.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.ENGINE, 1), 200.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.CARGO_BAY, 2), 450.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.DRILL, 2), 450.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.FUEL_TANK, 2), 450.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.HULL, 2), 450.0),
+            Map.entry(UpgradePrices.part(ComponentTrack.ENGINE, 2), 450.0),
+            Map.entry(OreType.IRONIUM.sale(), 30.0),
+            Map.entry(OreType.BRONZIUM.sale(), 60.0),
+            Map.entry(OreType.SILVERIUM.sale(), 100.0),
+            Map.entry(OreType.GOLDIUM.sale(), 250.0),
+            Map.entry(OreType.PLATINIUM.sale(), 750.0)));
 
     /**
      * What today's game misses of the hard questions: #2267 mends each and takes it off. Never answer a miss with a
@@ -97,12 +102,12 @@ public class BalanceModelTest {
             "payoff liner 2",
             "payoff coolant 3",
             "payoff heat_shield 3",
-            "stakes layer 2 given up",
+            "stakes layer 2, a wreck given up",
             // Restoring a bigger pod is priced as finding it, never on debt, and it cannot be given up.
-            "stakes layer 3 towed home",
-            "stakes layer 3 way back",
-            "stakes layer 4 towed home",
-            "stakes layer 4 way back");
+            "stakes layer 3, a wreck towed home",
+            "stakes layer 3, way back",
+            "stakes layer 4, a wreck towed home",
+            "stakes layer 4, way back");
 
     @GameTest
     public void theBalanceIsWhatTheCommittedSnapshotSays(GameTestHelper helper) {
@@ -322,7 +327,7 @@ public class BalanceModelTest {
                     1,
                     pilot,
                     Shopper.EVERYTHING,
-                    new WhatIf(1, false, true, CampaignBands.lastLayer(), null, Map.of()));
+                    new WhatIf(1, false, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE));
             double with = gold.moleFinished(0);
             double without = none.moleFinished(0);
             LOGGER.info(
@@ -348,7 +353,7 @@ public class BalanceModelTest {
     /** Pace, payoff and stakes (#2316) hold, but for what #2267 mends. */
     @GameTest
     public void theHardQuestionsHoldButForWhatTheReworkMends(GameTestHelper helper) {
-        Map<String, String> misses = new Questions(WhatIf.AS_IT_IS, 1).misses();
+        Map<String, String> misses = new Questions(WhatIf.AS_IT_IS).misses();
         List<String> wrong = new ArrayList<>();
         misses.forEach((what, why) -> {
             LOGGER.info("[balance] missed, {}: {}", what, why);
@@ -367,31 +372,45 @@ public class BalanceModelTest {
     /** Pace broken on purpose, both ways: layer 1's parts far too dear, and nothing down there to be ready for. */
     @GameTest
     public void aPaceOutsideItsRangeNamesTheLayer(GameTestHelper helper) {
-        expectMiss(helper, new Questions(WhatIf.layerOnePricesTimes(40), 1), "pace layer 2", "too much");
-        expectMiss(helper, new Questions(WhatIf.withoutDanger(), 1), "pace layer 2", "too little");
+        expectMiss(helper, new Questions(WhatIf.layerOnePricesTimes(40)), "pace layer 2", "too much");
+        expectMiss(helper, new Questions(WhatIf.withoutDanger()), "pace layer 2", "too little");
         helper.succeed();
     }
 
     /** Payoff broken on purpose: with no danger, what only guards against it does nothing. */
     @GameTest
     public void anUpgradeThatDoesNothingIsNamed(GameTestHelper helper) {
-        Questions harmless = new Questions(WhatIf.withoutDanger(), 1);
+        Questions harmless = new Questions(WhatIf.withoutDanger());
         for (String part : List.of("hull 1", "radiator 1", "heat_shield 1", "liner 1", "sounder 1", "coolant 1")) {
             expectMiss(helper, harmless, "payoff " + part, "Make it do more");
         }
         helper.succeed();
     }
 
-    /** Stakes broken on purpose: every loss at ten times its cost, and at a tenth. */
+    /** Stakes broken on purpose: every loss at ten times its price, and at a tenth. */
     @GameTest
     public void aLossThatCostsTooMuchOrTooLittleIsNamed(GameTestHelper helper) {
         for (double times : new double[] {10, 0.1}) {
-            Questions broken = new Questions(WhatIf.AS_IT_IS, times);
+            Prices prices = Prices.AS_THEY_ARE;
+            for (Cost.Charge loss :
+                    List.of(HangarPrices.TUG, HangarPrices.WRITE_OFF, HangarPrices.restore(Chassis.MOLE))) {
+                prices = prices.with(loss, loss.dollars() * times);
+            }
+            Questions broken = new Questions(WhatIf.at(prices));
             for (int layer = 1; layer <= 2; layer++) {
-                expectMiss(helper, broken, "stakes layer %d towed home".formatted(layer), "the restore's price");
-                expectMiss(helper, broken, "stakes layer %d given up".formatted(layer), "write-off");
+                for (String loss : List.of("a wreck towed home", "a wreck given up")) {
+                    expectMiss(helper, broken, "stakes layer %d, %s".formatted(layer, loss), "Change its price");
+                }
             }
         }
+        helper.succeed();
+    }
+
+    /** One upgrade broken on purpose (#2315): a first cargo bay so dear that it holds layer 2 back past its range. */
+    @GameTest
+    public void anUpgradeThatHoldsTheNextLayerBackIsNamed(GameTestHelper helper) {
+        Prices dear = Prices.AS_THEY_ARE.with(UpgradePrices.part(ComponentTrack.CARGO_BAY, 1), 50_000);
+        expectMiss(helper, new Questions(WhatIf.at(dear)), "pace layer 2", "too much");
         helper.succeed();
     }
 
@@ -403,8 +422,8 @@ public class BalanceModelTest {
     /** Three parts that looked worthless while nothing hurt a pod: each pays in layer 2, and only for its danger. */
     @GameTest
     public void hullRadiatorAndHeatShieldPayOnlyWhereThereIsDanger(GameTestHelper helper) {
-        Questions game = new Questions(WhatIf.AS_IT_IS, 1);
-        Questions harmless = new Questions(WhatIf.withoutDanger(), 1);
+        Questions game = new Questions(WhatIf.AS_IT_IS);
+        Questions harmless = new Questions(WhatIf.withoutDanger());
         for (ComponentTrack track : List.of(ComponentTrack.HULL, ComponentTrack.RADIATOR, ComponentTrack.HEAT_SHIELD)) {
             double pays = game.haulInLayerTwo(track);
             double without = harmless.haulInLayerTwo(track);

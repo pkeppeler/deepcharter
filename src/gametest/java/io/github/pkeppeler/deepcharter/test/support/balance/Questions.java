@@ -21,20 +21,6 @@ import java.util.stream.Collectors;
  * #misses}); choice and crew warn in the report; extras is only reported.
  */
 public final class Questions {
-    /** Minutes of digging until one player is ready for layer 2: the user's (2026-12-23). */
-    static final double PACE_LEAST = 45;
-
-    static final double PACE_MOST = 75;
-    /** (A) An upgrade changes haul, reach or survive by at least this share. */
-    static final double PAYOFF_LEAST = 0.05;
-    /** (A) Minutes of digging that giving up a wreck costs: about 13 is what #2267 aims at. */
-    static final double GIVEN_UP_LEAST = 9;
-
-    static final double GIVEN_UP_MOST = 18;
-    /** (A) The same for a wreck towed home: about a tenth of the other. */
-    static final double TOWED_LEAST = 0.5;
-
-    static final double TOWED_MOST = 3;
     /** (A) Builds that are ready this many times as late as the quickest are not a choice. */
     private static final double CHOICE_MOST = 1.5;
     /** (A) The last of a crew is ready at most this many times as late as the first. */
@@ -46,7 +32,6 @@ public final class Questions {
     private static final List<Shopper> BUILDS = List.of(Shopper.HAUL_FIRST, Shopper.REACH_FIRST, Shopper.SURVIVE_FIRST);
 
     private final WhatIf whatIf;
-    private final double losses;
     private final Climb solo;
     /** What each upgrade that the model measures does, in the layer where a build gets the most from it. */
     private final Map<Buy, Payoff> effects = new LinkedHashMap<>();
@@ -55,10 +40,9 @@ public final class Questions {
 
     private record Payoff(int layer, Effect effect) {}
 
-    /** The game as {@code whatIf} has it, with every loss at {@code losses} times its cost. */
-    public Questions(WhatIf whatIf, double losses) {
+    /** The game as {@code whatIf} has it. */
+    public Questions(WhatIf whatIf) {
         this.whatIf = whatIf;
-        this.losses = losses;
         this.solo = climb(1, Shopper.EVERYTHING);
         payoffs();
     }
@@ -132,25 +116,28 @@ public final class Questions {
     public Map<String, String> misses() {
         Map<String, String> misses = new LinkedHashMap<>();
         Optional<Double> ready = solo.readyFor(2, 0);
-        if (ready.isEmpty() || ready.get() < PACE_LEAST || ready.get() > PACE_MOST) {
+        double least = Limits.value("ready_for_layer_2_least");
+        double most = Limits.value("ready_for_layer_2_most");
+        double payoffLeast = Limits.value("payoff_least");
+        if (ready.isEmpty() || ready.get() < least || ready.get() > most) {
             misses.put(
                     "pace layer 2",
                     "one player is ready for layer 2 %s, and it should take %.0f to %.0f minutes of digging. %s"
                             .formatted(
                                     ready.map("after %.0f minutes"::formatted).orElse("never, whatever they buy"),
-                                    PACE_LEAST,
-                                    PACE_MOST,
-                                    ready.isPresent() && ready.get() < PACE_LEAST
+                                    least,
+                                    most,
+                                    ready.isPresent() && ready.get() < least
                                             ? "Layer 1 pays too much, its parts cost too little or layer 2 hurts too little."
                                             : "Layer 1 pays too little, its parts cost too much or layer 2 hurts too much."));
         }
         effects.forEach((buy, payoff) -> {
             Effect effect = payoff.effect();
-            if (effect.most() < PAYOFF_LEAST) {
+            if (effect.most() < payoffLeast) {
                 misses.put(
                         "payoff " + buy.id(),
                         "%s does nothing a player notices in layer %d (%s): each upgrade changes one of these by %.0f in"
-                                        .formatted(buy.id(), payoff.layer(), effect.words(), PAYOFF_LEAST * 100)
+                                        .formatted(buy.id(), payoff.layer(), effect.words(), payoffLeast * 100)
                                 + " 100. Make it do more, or do not sell it.");
             }
         });
@@ -161,26 +148,24 @@ public final class Questions {
     }
 
     private void stakes(int layer, Map<String, String> misses) {
-        Stakes stakes = Stakes.of(ground(layer), losses);
-        if (stakes.towed() < TOWED_LEAST || stakes.towed() > TOWED_MOST) {
-            misses.put(
-                    "stakes layer %d towed home".formatted(layer),
-                    "a wreck towed home from layer %d costs %.1f minutes of digging there, and it should cost %.1f to %.1f. Change the tug's or the restore's price."
-                            .formatted(layer, stakes.towed(), TOWED_LEAST, TOWED_MOST));
+        for (Stakes.Loss loss : Stakes.in(ground(layer))) {
+            if (!loss.isInRange()) {
+                misses.put(
+                        "stakes layer %d, %s".formatted(layer, loss.what()),
+                        "%s costs %.1f minutes of digging in layer %d, and it should cost %s to %s. Change its price there."
+                                .formatted(
+                                        loss.what(),
+                                        loss.minutes(),
+                                        layer,
+                                        Limits.value(loss.range() + "_least"),
+                                        Limits.value(loss.range() + "_most")));
+            }
         }
-        if (stakes.givenUp().isEmpty()) {
+        if (!Stakes.canBeGivenUp(CaveSurvey.podOf(layer))) {
             misses.put(
-                    "stakes layer %d way back".formatted(layer),
+                    "stakes layer %d, way back".formatted(layer),
                     "a %s lost in layer %d cannot be given up, nor restored on debt: a crew with no money has no way back to it."
                             .formatted(CaveSurvey.podOf(layer).id(), layer));
-            return;
-        }
-        double givenUp = stakes.givenUp().get();
-        if (givenUp < GIVEN_UP_LEAST || givenUp > GIVEN_UP_MOST) {
-            misses.put(
-                    "stakes layer %d given up".formatted(layer),
-                    "giving up a wreck in layer %d costs %.1f minutes of digging there, and it should cost %.0f to %.0f. Change what a write-off costs at that depth."
-                            .formatted(layer, givenUp, GIVEN_UP_LEAST, GIVEN_UP_MOST));
         }
     }
 
@@ -194,21 +179,15 @@ public final class Questions {
         stated.forEach((buy, layer) -> lines.add("answer payoff %s: in layer %d, %s, stated and not measured"
                 .formatted(buy.id(), layer, Effect.stated(buy))));
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
-            Stakes stakes = Stakes.of(ground(layer), losses);
+            List<Stakes.Loss> losses = Stakes.in(ground(layer));
             for (int pods : new int[] {1, CREW}) {
-                lines.add(
-                        "answer stakes layer %d, %s: a wreck towed home %s, given up %s, a dry tank %s, a lost hold %s, a gas pocket %s, lava %s minutes of digging"
-                                .formatted(
-                                        layer,
-                                        pods == 1 ? "one player" : "a crew of " + pods,
-                                        tenths(stakes.towed() / pods),
-                                        stakes.givenUp()
-                                                .map(minutes -> tenths(minutes / pods))
-                                                .orElse("(it cannot be)"),
-                                        tenths(stakes.dry() / pods),
-                                        tenths(stakes.hold() / pods),
-                                        tenths(stakes.gas() / pods),
-                                        tenths(stakes.lava() / pods)));
+                lines.add("answer stakes layer %d, %s: minutes of digging for %s"
+                        .formatted(
+                                layer,
+                                pods == 1 ? "one player" : "a crew of " + pods,
+                                losses.stream()
+                                        .map(loss -> loss.what() + " " + tenths(loss.minutes() / pods))
+                                        .collect(Collectors.joining(", "))));
             }
         }
         choice(lines, 1);
@@ -278,7 +257,7 @@ public final class Questions {
     /** Upgrades with a cheaper or equal one in the same layer that does more of everything. */
     private void worse(List<String> lines) {
         effects.forEach((buy, payoff) -> effects.entrySet().stream()
-                .filter(other -> payoff.effect().most() >= PAYOFF_LEAST
+                .filter(other -> payoff.effect().most() >= Limits.value("payoff_least")
                         && other.getValue().layer() == payoff.layer()
                         && track(other.getKey()) != track(buy)
                         && other.getKey().price() <= buy.price()

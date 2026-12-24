@@ -64,7 +64,7 @@ public final class Snapshot {
         dives(lines);
         upgrades(lines);
         pace(lines);
-        lines.addAll(new Questions(ProgressionModel.WhatIf.AS_IT_IS, 1).lines());
+        lines.addAll(new Questions(ProgressionModel.WhatIf.AS_IT_IS).lines());
         assumptions(lines);
         return lines;
     }

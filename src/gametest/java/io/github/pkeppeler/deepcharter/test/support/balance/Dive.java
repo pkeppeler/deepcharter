@@ -2,7 +2,8 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
-import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -16,7 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
-import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
@@ -128,6 +129,7 @@ public record Dive(
      * @param rowsLeft   rows of the zone still to go down
      * @param walls      ores in sight that the last dive left
      * @param luck       what each ore taken off a wall is; null for the average of the walls
+     * @param prices     what everything costs and pays
      */
     static Dive run(
             Pilot pilot,
@@ -137,7 +139,8 @@ public record Dive(
             double rowsBefore,
             double rowsLeft,
             double walls,
-            @Nullable Luck luck) {
+            @Nullable Luck luck,
+            Prices prices) {
         Chassis chassis = fit.chassis();
         PodStats stats = fit.stats();
         double shaft = rowsAbove(layer) + rowsBefore;
@@ -146,7 +149,7 @@ public record Dive(
         double pickedValue = 0;
         double pickedMass = 0;
         for (Ware ware : picked) {
-            pickedValue += ware.share() * price(ware, layer, sale);
+            pickedValue += ware.share() * price(ware, layer, sale, prices);
             pickedMass += ware.share() * ware.mass();
         }
         double boredPerRow = 0;
@@ -155,7 +158,7 @@ public record Dive(
         double yield = pilot.get(Assumption.BORE_YIELD) * zone.rockShare() * chassis.slabCells();
         for (Ware ware : zone.inRock()) {
             boredPerRow += yield * ware.share();
-            boredValue += yield * ware.share() * price(ware, layer, sale);
+            boredValue += yield * ware.share() * price(ware, layer, sale, prices);
             boredMass += yield * ware.share() * ware.mass();
         }
         double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft));
@@ -171,7 +174,7 @@ public record Dive(
         double leastClimb = pilot.get(Assumption.LEAST_CLIMB) * EarlyRunModel.climbSpeed(stats, 0f);
         Hazards hazards = new Hazards(pilot, fit);
         double turnBack = pilot.get(Assumption.TURN_BACK);
-        Sum sum = new Sum(layer, zone.companyRock() ? pilot.get(Assumption.CHARGES) : 0);
+        Sum sum = new Sum(prices, layer, zone.companyRock() ? pilot.get(Assumption.CHARGES) : 0);
         double cutShort = 0;
         double wreck = 0;
         End end;
@@ -197,8 +200,8 @@ public record Dive(
                     moreValue = pickedValue;
                     moreMass = pickedMass;
                 } else {
-                    Ware next = luck.next(zone);
-                    moreValue = price(next, layer, sale);
+                    Ware next = luck.next(zone, prices);
+                    moreValue = price(next, layer, sale, prices);
                     moreMass = next.mass();
                 }
             } else if (rows >= rowsLeft) {
@@ -249,7 +252,7 @@ public record Dive(
                 sum.home(hurt.share(), work + up, litres + up * moving, hurt.hullLost(), load);
                 // The pilot rides back, and the tow takes the place of the climb.
                 sum.home(lost, work + pilot.get(Assumption.TOW_SECONDS), litres, 0, load);
-                sum.costs += lost * towedHome(chassis);
+                sum.costs += lost * towedHome(chassis, prices);
                 cutShort += hurt.share();
                 wreck += lost;
             }
@@ -284,7 +287,8 @@ public record Dive(
 
     /** The average over the ways one dive can go: each adds what it brought, times its share. */
     private static final class Sum {
-        private final long litrePrice;
+        private final Prices prices;
+        private final double litrePrice;
         private final double charges;
         private double seconds;
         private double ores;
@@ -294,9 +298,10 @@ public record Dive(
         private double rows;
         private double wallsLeft;
 
-        private Sum(int layer, double charges) {
-            this.litrePrice = FuelTuning.DEFAULT.pricePerLitre()
-                    * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
+        private Sum(Prices prices, int layer, double charges) {
+            this.prices = prices;
+            this.litrePrice =
+                    prices.of(FuelPrices.LITRE) * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
             this.charges = charges;
         }
 
@@ -309,23 +314,24 @@ public record Dive(
             rows += share * load.rows();
             wallsLeft += share * load.wallsLeft();
             costs += share * litres * litrePrice
-                    + hullLost * RepairTuning.DEFAULT.repairCostPerHp()
-                    + share * charges * Consumable.BLASTING_CHARGE.price()
+                    + hullLost * prices.of(RepairPrices.HULL_POINT)
+                    + share * charges * prices.of(Consumable.BLASTING_CHARGE.sale())
                     + share
                             * load.quenched()
-                            * PodCoolantTuning.DEFAULT.canisterPrice()
+                            * prices.of(FuelPrices.COOLANT_CANISTER)
                             / PodCoolantTuning.DEFAULT.quenchesPerCanister();
         }
     }
 
     /** Dollars to bring a wreck of {@code chassis} back to work: the tug that tows it, the restore and its catalyst. */
-    static long towedHome(Chassis chassis) {
-        HangarTuning.RestoreCost restore = HangarTuning.DEFAULT.restoreCost(chassis);
-        return HangarTuning.DEFAULT.tugPrice()
-                + restore.money()
-                + restore.catalyst()
-                        .map(catalyst -> catalyst.count() * catalyst.price())
-                        .orElse(0L);
+    static double towedHome(Chassis chassis, Prices prices) {
+        return prices.of(HangarPrices.TUG)
+                + prices.of(HangarPrices.restore(chassis))
+                + HangarTuning.DEFAULT
+                        .restoreCost(chassis)
+                        .catalyst()
+                        .map(catalyst -> catalyst.count() * prices.of(HangarPrices.catalyst(catalyst.ore())))
+                        .orElse(0.0);
     }
 
     private static float oreHardness() {
@@ -351,14 +357,14 @@ public record Dive(
      * The Personnel Office, which posts them, is awake from a crew's first dive into the layer where its fuse turns
      * up.
      */
-    private static double price(Ware ware, int layer, double sale) {
+    private static double price(Ware ware, int layer, double sale, Prices prices) {
         double best = ware.value() * sale;
         int posted = FuseFinds.where(Building.PERSONNEL_OFFICE)
                 .map(FuseFinds.Where::layer)
                 .orElse(1);
         for (WorkOrder order : WorkOrder.values()) {
             if (order.repeatable() && order.ore() == ware.ore() && layer >= posted) {
-                best = Math.max(best, order.reward() / (double) order.quantity());
+                best = Math.max(best, prices.of(order.pay()) / order.quantity());
             }
         }
         return best;

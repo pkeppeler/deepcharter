@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.ore;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.economy.Economy;
+import io.github.pkeppeler.deepcharter.economy.Gain;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -36,11 +38,13 @@ public enum OreType {
     private final String name;
     private final int value;
     private final int referenceMass;
+    private final Gain.Ware sale;
 
     OreType(String name, int value, int referenceMass) {
         this.name = name;
         this.value = value;
         this.referenceMass = referenceMass;
+        this.sale = Economy.ware("ore/" + name, value);
     }
 
     /** Every ore by {@link #value()}, dearest first. */
@@ -51,6 +55,11 @@ public enum OreType {
     /** What a terminal pays for one, in dollars. */
     public int value() {
         return value;
+    }
+
+    /** What selling it pays a charter. */
+    public Gain.Ware sale() {
+        return sale;
     }
 
     /** Mass of one in pod units, the unit of engine power: what it adds to a pod's cargo mass and to a carrier's load. */

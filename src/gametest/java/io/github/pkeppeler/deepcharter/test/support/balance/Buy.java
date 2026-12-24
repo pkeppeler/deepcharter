@@ -1,10 +1,11 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.economy.Cost;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +16,12 @@ sealed interface Buy {
     String id();
 
     /** The dollars it takes, over what it trades in. */
-    long price();
+    default long price() {
+        return entry().dollars();
+    }
+
+    /** Its price in the game. */
+    Cost.Charge entry();
 
     /** (A) The layer a pilot first wants it in. */
     int fromLayer();
@@ -37,8 +43,8 @@ sealed interface Buy {
         }
 
         @Override
-        public long price() {
-            return UpgradeTuning.DEFAULT.priceOver(track, tier, tier - 1);
+        public Cost.Charge entry() {
+            return UpgradePrices.part(track, tier);
         }
 
         @Override
@@ -54,8 +60,8 @@ sealed interface Buy {
         }
 
         @Override
-        public long price() {
-            return track.price(tier);
+        public Cost.Charge entry() {
+            return track.sale(tier);
         }
 
         @Override
@@ -71,8 +77,8 @@ sealed interface Buy {
         }
 
         @Override
-        public long price() {
-            return HangarTuning.DEFAULT.restoreCost(chassis).money();
+        public Cost.Charge entry() {
+            return HangarPrices.restore(chassis);
         }
 
         /** Where its wreck lies (SPEC section 7). */
@@ -83,7 +89,7 @@ sealed interface Buy {
     }
 
     /**
-     * (A) The layer where a part starts to matter, as {@link UpgradeTuning} says beside its price. A track not here is
+     * (A) The layer where a part starts to matter, as {@code UpgradeTuning} says beside its price. A track not here is
      * wanted from the first dive, so a new one is in the model the day it is sold.
      */
     Map<ComponentTrack, Integer> PART_FROM_LAYER = Map.of(

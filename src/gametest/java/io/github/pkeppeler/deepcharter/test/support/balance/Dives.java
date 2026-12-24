@@ -57,6 +57,15 @@ public final class Dives {
     private static Dive typical(RealPods.Fit fit, int layer, int index, List<String> survey) {
         List<String> zones = EarlyRunModel.zoneNames(layer);
         double rows = CampaignBands.layer(layer).height() / (double) zones.size();
-        return Dive.run(Pilot.TYPICAL, fit, layer, ZoneOre.load(zones.get(index), survey), index * rows, rows, 0, null);
+        return Dive.run(
+                Pilot.TYPICAL,
+                fit,
+                layer,
+                ZoneOre.load(zones.get(index), survey, Prices.AS_THEY_ARE),
+                index * rows,
+                rows,
+                0,
+                null,
+                Prices.AS_THEY_ARE);
     }
 }

@@ -6,8 +6,6 @@ import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -70,13 +68,13 @@ record ZoneOre(
      * Something the hold takes: an ore or a find, with what it sells for at the colony, its mass and how common
      * it is.
      */
-    record Ware(long value, float mass, @Nullable OreType ore, double share) {
+    record Ware(double value, float mass, @Nullable OreType ore, double share) {
         Ware times(double factor) {
             return new Ware(value, mass, ore, share * factor);
         }
     }
 
-    static ZoneOre load(String name, List<String> survey) {
+    static ZoneOre load(String name, List<String> survey, Prices prices) {
         CaveOre caves = CaveOre.parse(name, survey);
         EarlyRunModel.Zone fill = EarlyRunModel.Zone.load(name);
         List<Ware> rock = new ArrayList<>();
@@ -86,19 +84,19 @@ record ZoneOre(
                     ? fill.cicatriumChance()
                     : fill.chances().getOrDefault(type, 0.0);
             if (chance > 0) {
-                rock.add(ware(type, chance));
+                rock.add(ware(type, chance, prices));
                 oreChance += chance;
             }
         }
         List<Ware> walls = new ArrayList<>();
         List<Ware> finds = new ArrayList<>();
         long passed = Math.max(1, caves.total());
-        caves.ores().forEach((type, count) -> walls.add(ware(type, count / (double) passed)));
+        caves.ores().forEach((type, count) -> walls.add(ware(type, count / (double) passed, prices)));
         // The survey counts ores only: a find is as common beside them on a wall as it is in the rock.
         for (FindKind kind : FindKind.values()) {
             double chance = EarlyRunModel.placedChance(name, kind.blockId().toString());
             if (chance > 0) {
-                Ware find = new Ware(kind.value(), kind.mass(), null, chance);
+                Ware find = new Ware(prices.of(kind.sale()), kind.mass(), null, chance);
                 rock.add(find);
                 finds.add(find.times(1 / oreChance));
             }
@@ -117,31 +115,8 @@ record ZoneOre(
                 EarlyRunModel.companyRockChance(name) > 0);
     }
 
-    static Ware ware(OreType type, double share) {
-        return new Ware(type.value(), type.mass(), type, share);
-    }
-
-    /** This zone where the ores that {@code dollars} names, by their item's path, sell for that. */
-    ZoneOre sellingFor(Map<String, Long> dollars) {
-        UnaryOperator<List<Ware>> priced = wares -> wares.stream()
-                .map(ware -> ware.ore() == null
-                        ? ware
-                        : new Ware(
-                                dollars.getOrDefault(ware.ore().itemId().getPath(), ware.value()),
-                                ware.mass(),
-                                ware.ore(),
-                                ware.share()))
-                .toList();
-        return new ZoneOre(
-                name,
-                rockShare,
-                wallPerRow,
-                flownPerOre,
-                danger,
-                priced.apply(inRock),
-                priced.apply(onWalls),
-                finds,
-                companyRock);
+    static Ware ware(OreType type, double share, Prices prices) {
+        return new Ware(prices.of(type.sale()), type.mass(), type, share);
     }
 
     /** This zone where nothing hurts a pod. */
@@ -163,7 +138,7 @@ record ZoneOre(
     /** What a pilot who takes one in {@code seenPerTaken} of the walls' ores takes: the dearest, shares adding to 1. */
     List<Ware> picked(double seenPerTaken) {
         List<Ware> dearest = new ArrayList<>(onWalls);
-        dearest.sort(Comparator.comparingLong(Ware::value).reversed().thenComparingDouble(Ware::mass));
+        dearest.sort(Comparator.comparingDouble(Ware::value).reversed().thenComparingDouble(Ware::mass));
         double left = onWalls.stream().mapToDouble(Ware::share).sum() / seenPerTaken;
         double all = left;
         List<Ware> picked = new ArrayList<>();

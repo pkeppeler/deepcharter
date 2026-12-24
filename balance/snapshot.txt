@@ -256,14 +256,14 @@ answer payoff suit_air 3: in layer 3, time on foot, stated and not measured
 answer payoff badger restore: in layer 3, the next layer, stated and not measured
 answer payoff lights 4: in layer 4, sight, stated and not measured
 answer payoff scanner 4: in layer 4, sight, stated and not measured
-answer stakes layer 1, one player: a wreck towed home 1.1, given up 10.9, a dry tank 0.5, a lost hold 3.2, a gas pocket 0.2, lava 0.1 minutes of digging
-answer stakes layer 1, a crew of 4: a wreck towed home 0.3, given up 2.7, a dry tank 0.1, a lost hold 0.8, a gas pocket 0.0, lava 0.0 minutes of digging
-answer stakes layer 2, one player: a wreck towed home 0.8, given up 8.0, a dry tank 0.4, a lost hold 2.5, a gas pocket 0.3, lava 0.1 minutes of digging
-answer stakes layer 2, a crew of 4: a wreck towed home 0.2, given up 2.0, a dry tank 0.1, a lost hold 0.6, a gas pocket 0.1, lava 0.0 minutes of digging
-answer stakes layer 3, one player: a wreck towed home 8.9, given up (it cannot be), a dry tank 0.2, a lost hold 3.4, a gas pocket 0.2, lava 0.0 minutes of digging
-answer stakes layer 3, a crew of 4: a wreck towed home 2.2, given up (it cannot be), a dry tank 0.0, a lost hold 0.8, a gas pocket 0.0, lava 0.0 minutes of digging
-answer stakes layer 4, one player: a wreck towed home 5.5, given up (it cannot be), a dry tank 0.0, a lost hold 2.0, a gas pocket 0.1, lava 0.0 minutes of digging
-answer stakes layer 4, a crew of 4: a wreck towed home 1.4, given up (it cannot be), a dry tank 0.0, a lost hold 0.5, a gas pocket 0.0, lava 0.0 minutes of digging
+answer stakes layer 1, one player: minutes of digging for a wreck towed home 1.1, a wreck given up 10.9, a dry tank 0.5, a lost hold 3.2, a gas pocket 0.2, lava 0.1
+answer stakes layer 1, a crew of 4: minutes of digging for a wreck towed home 0.3, a wreck given up 2.7, a dry tank 0.1, a lost hold 0.8, a gas pocket 0.0, lava 0.0
+answer stakes layer 2, one player: minutes of digging for a wreck towed home 0.8, a wreck given up 8.0, a dry tank 0.4, a lost hold 2.5, a gas pocket 0.3, lava 0.1
+answer stakes layer 2, a crew of 4: minutes of digging for a wreck towed home 0.2, a wreck given up 2.0, a dry tank 0.1, a lost hold 0.6, a gas pocket 0.1, lava 0.0
+answer stakes layer 3, one player: minutes of digging for a wreck towed home 8.9, a dry tank 0.2, a lost hold 3.4, a gas pocket 0.2, lava 0.0
+answer stakes layer 3, a crew of 4: minutes of digging for a wreck towed home 2.2, a dry tank 0.0, a lost hold 0.8, a gas pocket 0.0, lava 0.0
+answer stakes layer 4, one player: minutes of digging for a wreck towed home 5.5, a dry tank 0.0, a lost hold 2.0, a gas pocket 0.1, lava 0.0
+answer stakes layer 4, a crew of 4: minutes of digging for a wreck towed home 1.4, a dry tank 0.0, a lost hold 0.5, a gas pocket 0.0, lava 0.0
 answer choice layer 2, one player: ready after haul first 20, reach first 22, survive first 13 min, WARNING: over half as long again
 answer choice layer 3, one player: ready after haul first 28, reach first 30, survive first 70 min, WARNING: over half as long again
 answer choice layer 4, one player: ready after haul first 58, reach first 60, survive first 120 min, WARNING: over half as long again

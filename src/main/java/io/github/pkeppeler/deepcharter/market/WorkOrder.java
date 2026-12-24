@@ -2,6 +2,9 @@ package io.github.pkeppeler.deepcharter.market;
 
 import com.mojang.serialization.Codec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.economy.Economy;
+import io.github.pkeppeler.deepcharter.economy.Gain;
+import io.github.pkeppeler.deepcharter.economy.Often;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.netty.buffer.ByteBuf;
@@ -34,14 +37,15 @@ public enum WorkOrder implements StringRepresentable {
 
     private final OreType ore;
     private final int quantity;
-    private final long reward;
+    private final Gain.Payout pay;
     private final boolean repeatable;
 
     // const-param: quantity is each order's own design value in this table; both orders ask for 10 as placeholders
     WorkOrder(OreType ore, int quantity, long reward, boolean repeatable) {
         this.ore = ore;
         this.quantity = quantity;
-        this.reward = reward;
+        this.pay = Economy.payout(
+                "order/" + getSerializedName(), repeatable ? Often.NO_LIMIT : Often.ONCE_A_CHARTER, reward);
         this.repeatable = repeatable;
     }
 
@@ -67,7 +71,12 @@ public enum WorkOrder implements StringRepresentable {
 
     /** Dollars paid to the charter each time it completes the order (each round, for a repeatable one). */
     public long reward() {
-        return reward;
+        return pay.dollars();
+    }
+
+    /** What completing the order, or a round of it, pays a charter. */
+    public Gain.Payout pay() {
+        return pay;
     }
 
     /** The lang key of the order's title. */

@@ -1,0 +1,13 @@
+# What the balance has to stay inside (ADR 0230): a name and a number a line. BalanceModelTest holds the game to these.
+# A PR that changes a line needs the user's decision.
+#
+# Minutes of digging until one player is ready for layer 2 (user, 2026-12-23).
+ready_for_layer_2_least 45
+ready_for_layer_2_most 75
+# The share by which each upgrade changes haul, reach or survive, at least. A placeholder: the user has not seen it.
+payoff_least 0.05
+# Minutes of digging that giving up a wreck costs, and towing one home. Placeholders: the user has not seen them.
+given_up_least 9
+given_up_most 18
+towed_home_least 0.5
+towed_home_most 3

@@ -1,42 +1,56 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
-import io.github.pkeppeler.deepcharter.repair.RepairTuning;
-import java.util.Optional;
+import io.github.pkeppeler.deepcharter.repair.RepairPrices;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * What each kind of loss costs in a layer, in minutes of digging there with the layer's own pod and its best main parts
- * (#2316). It counts dollars only: the time a tow takes is not in it.
- *
- * @param towed   a wreck towed home: the tug, the restore and its catalyst
- * @param givenUp a wreck given up; empty for a chassis that cannot be
- * @param dry     a dry tank: a reserve tank brought down to it
- * @param hold    a lost hold
- * @param gas     one gas pocket, mended
- * @param lava    one contact with lava, mended
+ * What a mistake costs, in minutes of digging in the layer where it happens, with the layer's own pod and its best main
+ * parts (#2316). It counts dollars only: the time a tow takes is not in it.
  */
-record Stakes(double towed, Optional<Double> givenUp, double dry, double hold, double gas, double lava) {
-    /** @param times how many times what they cost today losses cost: 1 but for a test that breaks the rule */
-    static Stakes of(Digging.Ground ground, double times) {
+final class Stakes {
+    private Stakes() {}
+
+    /**
+     * One kind of loss.
+     *
+     * @param what    in words, as the report has it
+     * @param minutes of digging to earn it back
+     * @param range   the name of its range in {@code balance/limits.txt}; empty for one that is only reported
+     */
+    record Loss(String what, double minutes, String range) {
+        boolean isInRange() {
+            return range.isEmpty()
+                    || (minutes >= Limits.value(range + "_least") && minutes <= Limits.value(range + "_most"));
+        }
+    }
+
+    /** Every loss that can happen in {@code ground}. A new kind is a new line here. */
+    static List<Loss> in(Digging.Ground ground) {
+        Prices prices = ground.prices();
         RealPods.Fit pod = Dives.bestPod(ground.layer());
         Digging.Work work = Digging.wholeLayer(pod, ground);
-        double minute = work.dollarsAMinute() / times;
+        double minute = work.dollarsAMinute();
         CampaignBands.Band band = CampaignBands.layer(ground.layer());
         int middle = LayerTuning.DEFAULT.seaLevel() - (band.minY() + band.height() / 2);
-        long point = RepairTuning.DEFAULT.repairCostPerHp();
-        return new Stakes(
-                Dive.towedHome(pod.chassis()) / minute,
-                canBeGivenUp(pod.chassis())
-                        ? Optional.of(HangarTuning.DEFAULT.writeOffCost() / minute)
-                        : Optional.empty(),
-                Consumable.RESERVE_FUEL_TANK.price() / minute,
-                work.dollarsADive() / minute,
-                Hazards.gasHit(pod, middle, 1) * point / minute,
-                Hazards.lavaHit(pod, ground.pilot().get(Assumption.LAVA_SECONDS)) * point / minute);
+        double point = prices.of(RepairPrices.HULL_POINT);
+        double inLava = ground.pilot().get(Assumption.LAVA_SECONDS);
+        List<Loss> losses = new ArrayList<>();
+        losses.add(new Loss("a wreck towed home", Dive.towedHome(pod.chassis(), prices) / minute, "towed_home"));
+        if (canBeGivenUp(pod.chassis())) {
+            losses.add(new Loss("a wreck given up", prices.of(HangarPrices.WRITE_OFF) / minute, "given_up"));
+        }
+        // A reserve tank brought down to the pod.
+        losses.add(new Loss("a dry tank", prices.of(Consumable.RESERVE_FUEL_TANK.sale()) / minute, ""));
+        losses.add(new Loss("a lost hold", work.dollarsADive() / minute, ""));
+        losses.add(new Loss("a gas pocket", Hazards.gasHit(pod, middle, 1) * point / minute, ""));
+        losses.add(new Loss("lava", Hazards.lavaHit(pod, inLava) * point / minute, ""));
+        return losses;
     }
 
     /**

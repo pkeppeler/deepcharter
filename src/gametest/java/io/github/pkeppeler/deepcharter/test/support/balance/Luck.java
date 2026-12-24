@@ -33,22 +33,22 @@ public final class Luck {
     }
 
     /** The next ore the pilot takes off a wall of {@code zone}. */
-    Ware next(ZoneOre zone) {
+    Ware next(ZoneOre zone, Prices prices) {
         Deque<Ware> takes = chosen.computeIfAbsent(zone.name(), name -> new ArrayDeque<>());
         if (takes.isEmpty()) {
             List<Ware> look = new ArrayList<>();
             while (look.size() < LOOK * seenPerTaken) {
-                look.add(nextInSight(zone));
+                look.add(nextInSight(zone, prices));
             }
             look.stream()
-                    .sorted(Comparator.comparingLong(Ware::value).reversed())
+                    .sorted(Comparator.comparingDouble(Ware::value).reversed())
                     .limit(LOOK)
                     .forEach(takes::add);
         }
         return takes.remove();
     }
 
-    private Ware nextInSight(ZoneOre zone) {
+    private Ware nextInSight(ZoneOre zone, Prices prices) {
         for (Ware find : zone.finds()) {
             if (random.nextDouble() < find.share()) {
                 return find;
@@ -61,7 +61,7 @@ public final class Luck {
                 throw new IllegalStateException("the survey flew no cave of " + zone.name());
             }
             for (byte type : all.get(random.nextInt(all.size())).ores) {
-                cave.add(ZoneOre.ware(OreType.values()[type], 1));
+                cave.add(ZoneOre.ware(OreType.values()[type], 1, prices));
             }
         }
         return cave.remove();

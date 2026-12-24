@@ -11,20 +11,18 @@ final class Digging {
     /** A layer that takes more dives than this is one that the pod cannot dig. */
     private static final int MOST_DIVES = 400;
 
-    private final int layer;
-    private final List<ZoneOre> zones;
+    private final Ground ground;
     private int zone;
     private double rowsInZone;
     private double walls;
     private boolean done;
 
-    Digging(int layer, List<ZoneOre> zones) {
-        this.layer = layer;
-        this.zones = zones;
+    Digging(Ground ground) {
+        this.ground = ground;
     }
 
     int layer() {
-        return layer;
+        return ground.layer();
     }
 
     int zone() {
@@ -32,10 +30,19 @@ final class Digging {
     }
 
     /** The next dive, from where the last one stopped. */
-    Dive dive(Pilot pilot, RealPods.Fit fit, @Nullable Luck luck) {
-        double zoneRows = CampaignBands.layer(layer).height() / (double) zones.size();
+    Dive dive(RealPods.Fit fit, @Nullable Luck luck) {
+        List<ZoneOre> zones = ground.zones();
+        double zoneRows = CampaignBands.layer(ground.layer()).height() / (double) zones.size();
         Dive dive = Dive.run(
-                pilot, fit, layer, zones.get(zone), zone * zoneRows + rowsInZone, zoneRows - rowsInZone, walls, luck);
+                ground.pilot(),
+                fit,
+                ground.layer(),
+                zones.get(zone),
+                zone * zoneRows + rowsInZone,
+                zoneRows - rowsInZone,
+                walls,
+                luck,
+                ground.prices());
         rowsInZone += dive.rows();
         walls = dive.wallsLeft();
         if (rowsInZone >= zoneRows && walls < 1) {
@@ -68,10 +75,10 @@ final class Digging {
     }
 
     /** A layer as one kind of pilot finds it: what a pod's {@link Work} there depends on. */
-    record Ground(Pilot pilot, int layer, List<ZoneOre> zones) {
+    record Ground(Pilot pilot, int layer, List<ZoneOre> zones, Prices prices) {
         Ground withoutDanger() {
             return new Ground(
-                    pilot, layer, zones.stream().map(ZoneOre::withoutDanger).toList());
+                    pilot, layer, zones.stream().map(ZoneOre::withoutDanger).toList(), prices);
         }
     }
 
@@ -81,10 +88,10 @@ final class Digging {
     }
 
     private static Work work(RealPods.Fit fit, Ground ground) {
-        Digging digging = new Digging(ground.layer(), ground.zones());
+        Digging digging = new Digging(ground);
         List<Dive> dives = new ArrayList<>();
         while (!digging.done && dives.size() < MOST_DIVES) {
-            dives.add(digging.dive(ground.pilot(), fit, null));
+            dives.add(digging.dive(fit, null));
         }
         return new Work(
                 dives.size(),
