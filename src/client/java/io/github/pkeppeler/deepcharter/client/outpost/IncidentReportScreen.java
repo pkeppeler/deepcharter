@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,7 +42,7 @@ public final class IncidentReportScreen extends CrtScreen {
     /** What the report says, one line each: the visits, why they came, what was taken or lost, and the heaps, or that nothing was lost. */
     private static Component bodyOf(IncidentReportPayload report) {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("screen.deepcharter.incident_report.visits", report.visits()));
+        lines.add(counted("visits", report.visits()));
         for (VisitCause cause : report.causes()) {
             lines.add(Component.translatable("screen.deepcharter.incident_report." + cause.getSerializedName()));
         }
@@ -50,6 +51,9 @@ public final class IncidentReportScreen extends CrtScreen {
                     "screen.deepcharter.incident_report." + line.kind().name().toLowerCase(Locale.ROOT),
                     line.count(),
                     nameOf(line)));
+        }
+        if (report.more() > 0) {
+            lines.add(counted("more", report.more()));
         }
         if (report.heaps() > 0) {
             lines.add(Component.translatable("screen.deepcharter.incident_report.heap", report.heaps()));
@@ -66,10 +70,18 @@ public final class IncidentReportScreen extends CrtScreen {
         return joined;
     }
 
+    /** The report's line {@code name} for {@code count} of them, in its own words for one. */
+    private static Component counted(String name, int count) {
+        String key = "screen.deepcharter.incident_report." + name;
+        return count == 1 ? Component.translatable(key + ".one") : Component.translatable(key, count);
+    }
+
     private static Component nameOf(Line line) {
         return BuiltInRegistries.ITEM
                 .getOptional(line.item())
-                .map(item -> new ItemStack(item).getHoverName())
+                .<Component>map(item -> new ItemStack(item).getHoverName())
+                // A block with no item of its own (fire) is counted by the block.
+                .or(() -> BuiltInRegistries.BLOCK.getOptional(line.item()).map(Block::getName))
                 .orElseGet(() -> Component.literal(line.item().toString()));
     }
 

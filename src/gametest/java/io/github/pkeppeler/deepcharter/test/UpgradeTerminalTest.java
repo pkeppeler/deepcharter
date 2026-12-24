@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.DriveAway;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -1138,23 +1139,31 @@ public class UpgradeTerminalTest {
         });
     }
 
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void theParkedRadiusIsHonouredAtItsEdge(GameTestHelper helper) {
-        withRepairedTerminal(helper, () -> {
-            Scene scene = scene(helper, 10_000);
-            try {
-                fitUnit(helper, scene, ComponentTrack.DRILL);
-                double radius = TerminalTuning.DEFAULT.parkedRadius();
-                Vec3 centre = Vec3.atCenterOf(scene.terminal());
-                scene.pod().setPos(centre.x + radius + 0.1, centre.y, centre.z);
-                expectParked(helper, scene, false, "just outside");
-                scene.pod().setPos(centre.x + radius - 0.1, centre.y, centre.z);
-                expectParked(helper, scene, true, "just inside");
-                helper.succeed();
-            } finally {
-                clean(helper, scene);
-            }
-        });
+        // The radius reaches past the structure, into a chunk that may not take entities yet: a pod there is not found.
+        double radius = TerminalTuning.DEFAULT.parkedRadius();
+        Vec3 centre = Vec3.atCenterOf(helper.absolutePos(TERMINAL));
+        List<BlockPos> edges = List.of(
+                BlockPos.containing(centre.add(radius - 0.1, 0, 0)),
+                BlockPos.containing(centre.add(radius + 0.1, 0, 0)));
+        FarChunks.awaitAllEntityTicking(
+                helper,
+                helper.getLevel(),
+                edges,
+                () -> withRepairedTerminal(helper, () -> {
+                    Scene scene = scene(helper, 10_000);
+                    try {
+                        fitUnit(helper, scene, ComponentTrack.DRILL);
+                        scene.pod().setPos(centre.x + radius + 0.1, centre.y, centre.z);
+                        expectParked(helper, scene, false, "just outside");
+                        scene.pod().setPos(centre.x + radius - 0.1, centre.y, centre.z);
+                        expectParked(helper, scene, true, "just inside");
+                        helper.succeed();
+                    } finally {
+                        clean(helper, scene);
+                    }
+                }));
     }
 
     /** Checks that the scene's pod, where it is now, is or is not parked at the terminal; failures name the distance, the radius and the other pods. */

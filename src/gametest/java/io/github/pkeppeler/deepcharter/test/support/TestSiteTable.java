@@ -46,6 +46,16 @@ final class TestSiteTable {
         // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.
         claim("BadgerChassisTest", 3, -208, 207, -208, 207);
 
+        claim("PadLandingTest", 1, 8251, 8269, 9491, 9509);
+        // The halls at the floors of layers 1, 3 and the last, and the rock a Badger bores on into.
+        row("BadgerOutpostTest", 1, 7591, 7609, 60, 8, 9491, 9509);
+        row("BadgerOutpostTest", 1, 8079, 8097, 64, 2, 9491, 9509);
+        row("BadgerOutpostTest", 2, 7591, 7609, 60, 8, 9491, 9509);
+        row("BadgerOutpostTest", 2, 8079, 8097, 64, 2, 9491, 9509);
+        claim("BadgerOutpostTest", 3, 7591, 7609, 9491, 9509);
+        claim("BadgerOutpostTest", LAST, 7591, 7609, 9491, 9509);
+        claim("BadgerOutpostTest", UNBUILT, 7591, 7609, 9491, 9509);
+
         claim("BandFiguresTest", 0, 24059, 24069, 23995, 24005);
         claim("BandFiguresTest", 0, 24255, 24257, 23999, 24001);
         row("BandFiguresTest", 1, 23995, 24005, 128, 3, 23995, 24005);
@@ -135,8 +145,8 @@ final class TestSiteTable {
         claim("DimensionCrossingTest", 0, 31998, 32002, 31998, 32002);
         claim("DimensionCrossingTest", 0, 32192, 32207, 32192, 32207);
 
-        // SettlingRooms slots 50 to 59 in layer 3: the four chunks of each zone, which it forces.
-        row("DrifterOutpostTest", 3, 12784, 12815, 64, 10, 9584, 9615);
+        // SettlingRooms slots 50 to 69 in layer 3: the four chunks of each zone, which it forces.
+        row("DrifterOutpostTest", 3, 12784, 12815, 64, 20, 9584, 9615);
 
         claim("DrifterSpawnTest", 1, 25007, 25057, 25008, 25024);
         claim("DrifterSpawnTest", 1, 25888, 25908, 25888, 25908);
@@ -771,6 +781,11 @@ final class TestSiteTable {
         row("LightTowerTest", 1, 150000, 150127, 160, 9, 150000, 150127);
         // The tower by unloaded chunks: the forced chunk (9500, 9375) and three rings round it.
         claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
+        // Wherever the suite puts the test's own structure: they wait on the columns just past it, and change nothing.
+        String pastStructure = "waits for the columns just past its own GameTest structure to take entities";
+        exempt("OreProcessorTest", pastStructure);
+        exempt("TerminalFrameworkTest", pastStructure);
+        exempt("UpgradeTerminalTest", pastStructure);
         exempt("FoundingMoleHangarTest", spawn);
         exempt("GateBreakerTest", spawn);
         exempt("HangarHatchTest", spawn);

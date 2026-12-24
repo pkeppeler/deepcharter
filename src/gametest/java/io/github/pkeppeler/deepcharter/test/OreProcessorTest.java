@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Brickworks;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -66,6 +67,7 @@ import net.minecraft.world.phys.Vec3;
  * inside its first tick, as the terminal framework tests do.
  */
 public class OreProcessorTest {
+    private static final BlockPos PROCESSOR = new BlockPos(2, 1, 2);
     private static final String UNREADABLE_CARGO = "deepcharter.market.refusal.unreadable_cargo";
     private static final String NO_POD = "deepcharter.market.refusal.no_pod";
     private static final String NOTHING_TO_SELL = "deepcharter.market.refusal.nothing_to_sell";
@@ -75,6 +77,16 @@ public class OreProcessorTest {
                 .with(TownPower.TYPE, TownPowers.on())
                 .with(BuildingPower.TYPE, Brickworks.awakeRecord())
                 .run(body);
+    }
+
+    /**
+     * Runs {@code body} once the columns of every {@link #beside} pod take entities. Some stand past the structure,
+     * where a chunk that does not take them yet hides a pod from the processor.
+     */
+    private static void withPodColumnsTicking(GameTestHelper helper, Runnable body) {
+        BlockPos processor = helper.absolutePos(PROCESSOR);
+        FarChunks.awaitAllEntityTicking(
+                helper, helper.getLevel(), List.of(processor.north(5), processor.south(11)), body);
     }
 
     private static MockPlayer player(GameTestHelper helper, String name, boolean onCharter) {
@@ -94,7 +106,7 @@ public class OreProcessorTest {
 
     /** The processor at a fixed place in the test, and the player standing two blocks from it. */
     private static BlockPos processorFor(GameTestHelper helper, MockPlayer mock) {
-        BlockPos relative = new BlockPos(2, 1, 2);
+        BlockPos relative = PROCESSOR;
         TerminalBlock.place(
                 helper.getLevel(),
                 helper.absolutePos(relative),
@@ -184,64 +196,67 @@ public class OreProcessorTest {
                 new CompoundTag());
     }
 
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void sellAllCreditsTheExactValueFromCargoAndInventory(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        withProcessorOnline(server, () -> {
-            MockPlayer mock = player(helper, "Seller", true);
-            ServerPlayer player = mock.player();
-            BlockPos processor = processorFor(helper, mock);
-            PodEntity near = podAt(helper, beside(processor, 4), OreType.IRONIUM, OreType.GOLDIUM, OreType.EINSTEINIUM);
-            PodEntity far =
-                    podAt(helper, beside(processor, TerminalTuning.DEFAULT.parkedRadius() + 3), OreType.PLATINIUM);
-            carry(player, OreType.BRONZIUM, OreType.CICATRIUM, OreType.SILVERIUM);
-            try {
-                long before = balance(server, player);
+        withPodColumnsTicking(helper, () -> {
+            withProcessorOnline(server, () -> {
+                MockPlayer mock = player(helper, "Seller", true);
+                ServerPlayer player = mock.player();
+                BlockPos processor = processorFor(helper, mock);
+                PodEntity near =
+                        podAt(helper, beside(processor, 4), OreType.IRONIUM, OreType.GOLDIUM, OreType.EINSTEINIUM);
+                PodEntity far =
+                        podAt(helper, beside(processor, TerminalTuning.DEFAULT.parkedRadius() + 3), OreType.PLATINIUM);
+                carry(player, OreType.BRONZIUM, OreType.CICATRIUM, OreType.SILVERIUM);
+                try {
+                    long before = balance(server, player);
 
-                expectDone(
-                        helper,
-                        Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
-                        "selling the cargo");
-                long cargo = worth(OreType.IRONIUM, OreType.GOLDIUM, OreType.EINSTEINIUM);
-                if (balance(server, player) != before + cargo
-                        || near.cargoUsed() != 0
-                        || !near.cargo().entries().isEmpty()) {
-                    throw failure(
+                    expectDone(
                             helper,
-                            "selling the cargo should credit %s and empty the bay: balance %s -> %s, bay %s",
-                            cargo,
-                            before,
-                            balance(server, player),
-                            near.cargo().entries());
-                }
-                if (far.cargoUsed() != 1 || ores(player) != 3) {
-                    throw failure(
-                            helper, "a pod out of the radius and the inventory must be left alone by a cargo sale");
-                }
+                            Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
+                            "selling the cargo");
+                    long cargo = worth(OreType.IRONIUM, OreType.GOLDIUM, OreType.EINSTEINIUM);
+                    if (balance(server, player) != before + cargo
+                            || near.cargoUsed() != 0
+                            || !near.cargo().entries().isEmpty()) {
+                        throw failure(
+                                helper,
+                                "selling the cargo should credit %s and empty the bay: balance %s -> %s, bay %s",
+                                cargo,
+                                before,
+                                balance(server, player),
+                                near.cargo().entries());
+                    }
+                    if (far.cargoUsed() != 1 || ores(player) != 3) {
+                        throw failure(
+                                helper, "a pod out of the radius and the inventory must be left alone by a cargo sale");
+                    }
 
-                expectDone(
-                        helper,
-                        Terminals.act(player, processor, OreProcessor.SELL_INVENTORY, new CompoundTag()),
-                        "selling the inventory");
-                long inventory = worth(OreType.BRONZIUM, OreType.CICATRIUM, OreType.SILVERIUM);
-                if (balance(server, player) != before + cargo + inventory || ores(player) != 0) {
-                    throw failure(
+                    expectDone(
                             helper,
-                            "selling the inventory should credit %s and take every ore: balance %s -> %s, %s ore left",
-                            inventory,
-                            before + cargo,
-                            balance(server, player),
-                            ores(player));
+                            Terminals.act(player, processor, OreProcessor.SELL_INVENTORY, new CompoundTag()),
+                            "selling the inventory");
+                    long inventory = worth(OreType.BRONZIUM, OreType.CICATRIUM, OreType.SILVERIUM);
+                    if (balance(server, player) != before + cargo + inventory || ores(player) != 0) {
+                        throw failure(
+                                helper,
+                                "selling the inventory should credit %s and take every ore: balance %s -> %s, %s ore left",
+                                inventory,
+                                before + cargo,
+                                balance(server, player),
+                                ores(player));
+                    }
+                    if (far.cargoUsed() != 1) {
+                        throw failure(helper, "a pod out of the radius must keep its cargo");
+                    }
+                } finally {
+                    near.discard();
+                    far.discard();
                 }
-                if (far.cargoUsed() != 1) {
-                    throw failure(helper, "a pod out of the radius must keep its cargo");
-                }
-            } finally {
-                near.discard();
-                far.discard();
-            }
+            });
+            helper.succeed();
         });
-        helper.succeed();
     }
 
     /**
@@ -508,88 +523,92 @@ public class OreProcessorTest {
                 Charters.charterOfOrThrow(server, owner.getUUID()).orElseThrow().id());
     }
 
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void anotherChartersPodIsNeitherSoldNorDumped(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        withProcessorOnline(server, () -> {
-            MockPlayer mock = player(helper, "Thief", true);
-            MockPlayer rival = player(helper, "Rival", true);
-            ServerPlayer player = mock.player();
-            BlockPos processor = processorFor(helper, mock);
-            PodEntity theirs = podAt(helper, beside(processor, 4), OreType.EINSTEINIUM);
-            register(server, theirs, rival.player());
-            try {
-                long before = balance(server, player);
-                expectKey(
-                        helper,
-                        NO_POD,
-                        OreProcessor.sellCargo(context(server, player, processor)),
-                        "selling the cargo of another charter's pod");
-                PodEntity mine = podAt(helper, beside(processor, -4), OreType.IRONIUM);
-                register(server, mine, player);
+        withPodColumnsTicking(helper, () -> {
+            withProcessorOnline(server, () -> {
+                MockPlayer mock = player(helper, "Thief", true);
+                MockPlayer rival = player(helper, "Rival", true);
+                ServerPlayer player = mock.player();
+                BlockPos processor = processorFor(helper, mock);
+                PodEntity theirs = podAt(helper, beside(processor, 4), OreType.EINSTEINIUM);
+                register(server, theirs, rival.player());
                 try {
+                    long before = balance(server, player);
+                    expectKey(
+                            helper,
+                            NO_POD,
+                            OreProcessor.sellCargo(context(server, player, processor)),
+                            "selling the cargo of another charter's pod");
+                    PodEntity mine = podAt(helper, beside(processor, -4), OreType.IRONIUM);
+                    register(server, mine, player);
+                    try {
+                        expectDone(
+                                helper,
+                                Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
+                                "selling beside a rival's pod");
+                        if (balance(server, player) != before + OreType.IRONIUM.value()
+                                || mine.cargoUsed() != 0
+                                || theirs.cargoUsed() != 1
+                                || theirs.cargo().entries().size() != 1) {
+                            throw failure(
+                                    helper,
+                                    "only the own pod may be sold and dumped: balance %s -> %s, rival cargo %s",
+                                    before,
+                                    balance(server, player),
+                                    theirs.cargo().entries());
+                        }
+                    } finally {
+                        mine.discard();
+                    }
+                } finally {
+                    theirs.discard();
+                }
+            });
+            helper.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void anUnownedPodAndADormantOwnersPodAreSold(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withPodColumnsTicking(helper, () -> {
+            withProcessorOnline(server, () -> {
+                MockPlayer mock = player(helper, "Salvager", true);
+                MockPlayer lapsed = player(helper, "Lapsed", true);
+                ServerPlayer player = mock.player();
+                BlockPos processor = processorFor(helper, mock);
+                PodEntity unowned = podAt(helper, beside(processor, 4), OreType.IRONIUM);
+                PodEntity dormant = podAt(helper, beside(processor, -4), OreType.GOLDIUM);
+                register(server, dormant, lapsed.player());
+                try {
+                    Optional<CharterRefusal> left =
+                            Charters.leave(server, lapsed.player().getUUID());
+                    if (left.isPresent()) {
+                        throw failure(helper, "leaving should succeed, was refused: %s", left.get());
+                    }
+                    long before = balance(server, player);
                     expectDone(
                             helper,
                             Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
-                            "selling beside a rival's pod");
-                    if (balance(server, player) != before + OreType.IRONIUM.value()
-                            || mine.cargoUsed() != 0
-                            || theirs.cargoUsed() != 1
-                            || theirs.cargo().entries().size() != 1) {
+                            "selling unowned and dormant pods");
+                    if (balance(server, player) != before + worth(OreType.IRONIUM, OreType.GOLDIUM)
+                            || unowned.cargoUsed() != 0
+                            || dormant.cargoUsed() != 0) {
                         throw failure(
                                 helper,
-                                "only the own pod may be sold and dumped: balance %s -> %s, rival cargo %s",
+                                "an unowned pod and a dormant owner's pod are anyone's: balance %s -> %s",
                                 before,
-                                balance(server, player),
-                                theirs.cargo().entries());
+                                balance(server, player));
                     }
                 } finally {
-                    mine.discard();
+                    unowned.discard();
+                    dormant.discard();
                 }
-            } finally {
-                theirs.discard();
-            }
+            });
+            helper.succeed();
         });
-        helper.succeed();
-    }
-
-    @GameTest
-    public void anUnownedPodAndADormantOwnersPodAreSold(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        withProcessorOnline(server, () -> {
-            MockPlayer mock = player(helper, "Salvager", true);
-            MockPlayer lapsed = player(helper, "Lapsed", true);
-            ServerPlayer player = mock.player();
-            BlockPos processor = processorFor(helper, mock);
-            PodEntity unowned = podAt(helper, beside(processor, 4), OreType.IRONIUM);
-            PodEntity dormant = podAt(helper, beside(processor, -4), OreType.GOLDIUM);
-            register(server, dormant, lapsed.player());
-            try {
-                Optional<CharterRefusal> left =
-                        Charters.leave(server, lapsed.player().getUUID());
-                if (left.isPresent()) {
-                    throw failure(helper, "leaving should succeed, was refused: %s", left.get());
-                }
-                long before = balance(server, player);
-                expectDone(
-                        helper,
-                        Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
-                        "selling unowned and dormant pods");
-                if (balance(server, player) != before + worth(OreType.IRONIUM, OreType.GOLDIUM)
-                        || unowned.cargoUsed() != 0
-                        || dormant.cargoUsed() != 0) {
-                    throw failure(
-                            helper,
-                            "an unowned pod and a dormant owner's pod are anyone's: balance %s -> %s",
-                            before,
-                            balance(server, player));
-                }
-            } finally {
-                unowned.discard();
-                dormant.discard();
-            }
-        });
-        helper.succeed();
     }
 
     @GameTest
@@ -617,59 +636,62 @@ public class OreProcessorTest {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void anUnreadableCargoIsSkippedAndTheOtherPodsAreSold(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = helper.getLevel();
-        withProcessorOnline(server, () -> {
-            MockPlayer mock = player(helper, "Sorter", true);
-            ServerPlayer player = mock.player();
-            BlockPos processor = processorFor(helper, mock);
-            PodEntity good = podAt(helper, beside(processor, 4), OreType.SILVERIUM);
-            PodEntity bad = podAt(helper, beside(processor, -4), OreType.GOLDIUM);
-            LogCapture log = LogCapture.start(bad.getUUID().toString());
-            try {
-                TagValueOutput output =
-                        TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-                bad.saveWithoutId(output);
-                CompoundTag tag = output.buildResult();
-                tag.putInt("cargo_version", 99);
-                bad.cargo().load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag), bad);
-                long before = balance(server, player);
-                expectDone(
-                        helper,
-                        Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
-                        "selling beside an unreadable pod");
-                expectKey(
-                        helper,
-                        NOTHING_TO_SELL,
-                        OreProcessor.sellCargo(context(server, player, processor)),
-                        "selling again");
-                String once = "Pod " + bad.getUUID() + ": cargo unreadable, not sold";
-                long logged = log.errors().stream().filter(once::equals).count();
-                if (balance(server, player) != before + OreType.SILVERIUM.value()
-                        || good.cargoUsed() != 0
-                        || bad.cargo().isReadable()) {
-                    throw failure(
+        withPodColumnsTicking(helper, () -> {
+            withProcessorOnline(server, () -> {
+                MockPlayer mock = player(helper, "Sorter", true);
+                ServerPlayer player = mock.player();
+                BlockPos processor = processorFor(helper, mock);
+                PodEntity good = podAt(helper, beside(processor, 4), OreType.SILVERIUM);
+                PodEntity bad = podAt(helper, beside(processor, -4), OreType.GOLDIUM);
+                LogCapture log = LogCapture.start(bad.getUUID().toString());
+                try {
+                    TagValueOutput output =
+                            TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+                    bad.saveWithoutId(output);
+                    CompoundTag tag = output.buildResult();
+                    tag.putInt("cargo_version", 99);
+                    bad.cargo()
+                            .load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag), bad);
+                    long before = balance(server, player);
+                    expectDone(
                             helper,
-                            "the readable pod is sold and the unreadable one is left: balance %s -> %s",
-                            before,
-                            balance(server, player));
-                }
-                if (logged != 1) {
-                    throw failure(
+                            Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
+                            "selling beside an unreadable pod");
+                    expectKey(
                             helper,
-                            "the skipped pod is logged once, \"%s\" appeared %s times in %s",
-                            once,
-                            logged,
-                            log.errors());
+                            NOTHING_TO_SELL,
+                            OreProcessor.sellCargo(context(server, player, processor)),
+                            "selling again");
+                    String once = "Pod " + bad.getUUID() + ": cargo unreadable, not sold";
+                    long logged = log.errors().stream().filter(once::equals).count();
+                    if (balance(server, player) != before + OreType.SILVERIUM.value()
+                            || good.cargoUsed() != 0
+                            || bad.cargo().isReadable()) {
+                        throw failure(
+                                helper,
+                                "the readable pod is sold and the unreadable one is left: balance %s -> %s",
+                                before,
+                                balance(server, player));
+                    }
+                    if (logged != 1) {
+                        throw failure(
+                                helper,
+                                "the skipped pod is logged once, \"%s\" appeared %s times in %s",
+                                once,
+                                logged,
+                                log.errors());
+                    }
+                } finally {
+                    good.discard();
+                    bad.discard();
                 }
-            } finally {
-                good.discard();
-                bad.discard();
-            }
+            });
+            helper.succeed();
         });
-        helper.succeed();
     }
 
     // ---- slag brick (#313) ----
@@ -926,50 +948,52 @@ public class OreProcessorTest {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void fusingTouchesOnlyThePodsTheCharterMayAccess(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        withProcessorOnline(server, () -> {
-            MockPlayer mock = player(helper, "Honest", true);
-            MockPlayer rival = player(helper, "Dishonest", true);
-            ServerPlayer player = mock.player();
-            BlockPos processor = processorFor(helper, mock);
-            PodEntity theirs = podAt(helper, beside(processor, 4));
-            register(server, theirs, rival.player());
-            withSpoil(theirs, 10, 0);
-            try {
-                fund(server, player, 1000);
-                expectKey(
-                        helper,
-                        NO_POD,
-                        OreProcessor.fuseSpoil(context(server, player, processor)),
-                        "fusing the spoil of another charter's pod");
-                PodEntity mine = podAt(helper, beside(processor, -4));
-                register(server, mine, player);
-                withSpoil(mine, 4, 0);
+        withPodColumnsTicking(helper, () -> {
+            withProcessorOnline(server, () -> {
+                MockPlayer mock = player(helper, "Honest", true);
+                MockPlayer rival = player(helper, "Dishonest", true);
+                ServerPlayer player = mock.player();
+                BlockPos processor = processorFor(helper, mock);
+                PodEntity theirs = podAt(helper, beside(processor, 4));
+                register(server, theirs, rival.player());
+                withSpoil(theirs, 10, 0);
                 try {
-                    expectDone(
+                    fund(server, player, 1000);
+                    expectKey(
                             helper,
-                            Terminals.act(player, processor, OreProcessor.FUSE_SPOIL, new CompoundTag()),
-                            "fusing beside a rival's pod");
-                    if (PodLining.of(mine).bricks() != 2
-                            || PodLining.of(theirs).spoil() != 10
-                            || PodLining.of(theirs).bricks() != 0) {
-                        throw failure(
+                            NO_POD,
+                            OreProcessor.fuseSpoil(context(server, player, processor)),
+                            "fusing the spoil of another charter's pod");
+                    PodEntity mine = podAt(helper, beside(processor, -4));
+                    register(server, mine, player);
+                    withSpoil(mine, 4, 0);
+                    try {
+                        expectDone(
                                 helper,
-                                "only the own pod is fused: own rack %s, rival spoil %s and rack %s",
-                                PodLining.of(mine).bricks(),
-                                PodLining.of(theirs).spoil(),
-                                PodLining.of(theirs).bricks());
+                                Terminals.act(player, processor, OreProcessor.FUSE_SPOIL, new CompoundTag()),
+                                "fusing beside a rival's pod");
+                        if (PodLining.of(mine).bricks() != 2
+                                || PodLining.of(theirs).spoil() != 10
+                                || PodLining.of(theirs).bricks() != 0) {
+                            throw failure(
+                                    helper,
+                                    "only the own pod is fused: own rack %s, rival spoil %s and rack %s",
+                                    PodLining.of(mine).bricks(),
+                                    PodLining.of(theirs).spoil(),
+                                    PodLining.of(theirs).bricks());
+                        }
+                    } finally {
+                        mine.discard();
                     }
                 } finally {
-                    mine.discard();
+                    theirs.discard();
                 }
-            } finally {
-                theirs.discard();
-            }
+            });
+            helper.succeed();
         });
-        helper.succeed();
     }
 
     @GameTest
@@ -1177,48 +1201,50 @@ public class OreProcessorTest {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void pressingTakesFromEveryPodOfTheCharterAndOnlyThose(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        withProcessorOnline(server, () -> {
-            MockPlayer mock = player(helper, "Fleet", true);
-            MockPlayer rival = player(helper, "Rival", true);
-            ServerPlayer player = mock.player();
-            BlockPos processor = processorFor(helper, mock);
-            PodEntity theirs = podAt(helper, beside(processor, 4));
-            register(server, theirs, rival.player());
-            withSpoil(theirs, 64, 0);
-            PodEntity first = podAt(helper, beside(processor, -4));
-            PodEntity second = podAt(helper, beside(processor, -5));
-            register(server, first, player);
-            register(server, second, player);
-            withSpoil(first, 40, 0);
-            withSpoil(second, 40, 0);
-            try {
-                expectDone(
-                        helper,
-                        Terminals.act(player, processor, OreProcessor.PRESS_CRATES, new CompoundTag()),
-                        "pressing the spoil of two pods");
-                // 40 and 40 spoil: one crate from each (16 left over in each), and the rival's pod is not touched.
-                if (cratesCarried(player) != 2
-                        || PodLining.of(first).spoil() != 16
-                        || PodLining.of(second).spoil() != 16
-                        || PodLining.of(theirs).spoil() != 64) {
-                    throw failure(
+        withPodColumnsTicking(helper, () -> {
+            withProcessorOnline(server, () -> {
+                MockPlayer mock = player(helper, "Fleet", true);
+                MockPlayer rival = player(helper, "Rival", true);
+                ServerPlayer player = mock.player();
+                BlockPos processor = processorFor(helper, mock);
+                PodEntity theirs = podAt(helper, beside(processor, 4));
+                register(server, theirs, rival.player());
+                withSpoil(theirs, 64, 0);
+                PodEntity first = podAt(helper, beside(processor, -4));
+                PodEntity second = podAt(helper, beside(processor, -5));
+                register(server, first, player);
+                register(server, second, player);
+                withSpoil(first, 40, 0);
+                withSpoil(second, 40, 0);
+                try {
+                    expectDone(
                             helper,
-                            "one crate from each own pod and none from the rival's: crates %s, spoil %s and %s, rival %s",
-                            cratesCarried(player),
-                            PodLining.of(first).spoil(),
-                            PodLining.of(second).spoil(),
-                            PodLining.of(theirs).spoil());
+                            Terminals.act(player, processor, OreProcessor.PRESS_CRATES, new CompoundTag()),
+                            "pressing the spoil of two pods");
+                    // 40 and 40 spoil: one crate from each (16 left over in each), and the rival's pod is not touched.
+                    if (cratesCarried(player) != 2
+                            || PodLining.of(first).spoil() != 16
+                            || PodLining.of(second).spoil() != 16
+                            || PodLining.of(theirs).spoil() != 64) {
+                        throw failure(
+                                helper,
+                                "one crate from each own pod and none from the rival's: crates %s, spoil %s and %s, rival %s",
+                                cratesCarried(player),
+                                PodLining.of(first).spoil(),
+                                PodLining.of(second).spoil(),
+                                PodLining.of(theirs).spoil());
+                    }
+                } finally {
+                    first.discard();
+                    second.discard();
+                    theirs.discard();
                 }
-            } finally {
-                first.discard();
-                second.discard();
-                theirs.discard();
-            }
+            });
+            helper.succeed();
         });
-        helper.succeed();
     }
 
     @GameTest
@@ -1277,144 +1303,150 @@ public class OreProcessorTest {
      * Withdrawing moves ore from the cargo of the pods parked here into the pack and nothing else: the account is not paid, the other ores stay, and a
      * request for more than the cargo holds takes what it holds.
      */
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void withdrawingMovesCargoOreToThePackAndPaysNothing(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        withProcessorOnline(server, () -> {
-            MockPlayer mock = player(helper, "Withdrawer", true);
-            ServerPlayer player = mock.player();
-            BlockPos processor = processorFor(helper, mock);
-            PodEntity pod = podAt(
-                    helper,
-                    beside(processor, 4),
-                    OreType.BRONZIUM,
-                    OreType.BRONZIUM,
-                    OreType.BRONZIUM,
-                    OreType.IRONIUM);
-            PodEntity second = podAt(helper, beside(processor, -4), OreType.BRONZIUM);
-            try {
-                fund(server, player, 500);
-                long before = balance(server, player);
-                expectDone(
+        withPodColumnsTicking(helper, () -> {
+            withProcessorOnline(server, () -> {
+                MockPlayer mock = player(helper, "Withdrawer", true);
+                ServerPlayer player = mock.player();
+                BlockPos processor = processorFor(helper, mock);
+                PodEntity pod = podAt(
                         helper,
-                        Terminals.act(player, processor, OreProcessor.WITHDRAW_ORE, withdrawalArgs("bronzium", 2)),
-                        "withdrawing 2 Bronzium");
-                if (carried(player, OreType.BRONZIUM) != 2
-                        || pod.cargo().count(OreType.BRONZIUM) + second.cargo().count(OreType.BRONZIUM) != 2
-                        || pod.cargo().count(OreType.IRONIUM) != 1
-                        || balance(server, player) != before) {
-                    throw failure(
+                        beside(processor, 4),
+                        OreType.BRONZIUM,
+                        OreType.BRONZIUM,
+                        OreType.BRONZIUM,
+                        OreType.IRONIUM);
+                PodEntity second = podAt(helper, beside(processor, -4), OreType.BRONZIUM);
+                try {
+                    fund(server, player, 500);
+                    long before = balance(server, player);
+                    expectDone(
                             helper,
-                            "2 Bronzium move to the pack and pay nothing: packed %s, cargo %s and %s, iron %s, balance %s -> %s",
-                            carried(player, OreType.BRONZIUM),
-                            pod.cargo().count(OreType.BRONZIUM),
-                            second.cargo().count(OreType.BRONZIUM),
-                            pod.cargo().count(OreType.IRONIUM),
-                            before,
-                            balance(server, player));
-                }
-                if (pod.cargoUsed() != pod.cargo().entries().size()) {
-                    throw failure(
+                            Terminals.act(player, processor, OreProcessor.WITHDRAW_ORE, withdrawalArgs("bronzium", 2)),
+                            "withdrawing 2 Bronzium");
+                    if (carried(player, OreType.BRONZIUM) != 2
+                            || pod.cargo().count(OreType.BRONZIUM)
+                                            + second.cargo().count(OreType.BRONZIUM)
+                                    != 2
+                            || pod.cargo().count(OreType.IRONIUM) != 1
+                            || balance(server, player) != before) {
+                        throw failure(
+                                helper,
+                                "2 Bronzium move to the pack and pay nothing: packed %s, cargo %s and %s, iron %s, balance %s -> %s",
+                                carried(player, OreType.BRONZIUM),
+                                pod.cargo().count(OreType.BRONZIUM),
+                                second.cargo().count(OreType.BRONZIUM),
+                                pod.cargo().count(OreType.IRONIUM),
+                                before,
+                                balance(server, player));
+                    }
+                    if (pod.cargoUsed() != pod.cargo().entries().size()) {
+                        throw failure(
+                                helper,
+                                "the pod's synced cargo count must follow its cargo: %s of %s",
+                                pod.cargoUsed(),
+                                pod.cargo().entries().size());
+                    }
+                    expectDone(
                             helper,
-                            "the pod's synced cargo count must follow its cargo: %s of %s",
-                            pod.cargoUsed(),
-                            pod.cargo().entries().size());
-                }
-                expectDone(
-                        helper,
-                        Terminals.act(player, processor, OreProcessor.WITHDRAW_ORE, withdrawalArgs("bronzium", 50)),
-                        "withdrawing more Bronzium than the pods hold");
-                if (carried(player, OreType.BRONZIUM) != 4
-                        || pod.cargo().count(OreType.BRONZIUM) != 0
-                        || second.cargo().count(OreType.BRONZIUM) != 0
-                        || pod.cargo().count(OreType.IRONIUM) != 1
-                        || balance(server, player) != before) {
-                    throw failure(
+                            Terminals.act(player, processor, OreProcessor.WITHDRAW_ORE, withdrawalArgs("bronzium", 50)),
+                            "withdrawing more Bronzium than the pods hold");
+                    if (carried(player, OreType.BRONZIUM) != 4
+                            || pod.cargo().count(OreType.BRONZIUM) != 0
+                            || second.cargo().count(OreType.BRONZIUM) != 0
+                            || pod.cargo().count(OreType.IRONIUM) != 1
+                            || balance(server, player) != before) {
+                        throw failure(
+                                helper,
+                                "asking for more takes what the pods hold, from both: packed %s, cargo %s and %s",
+                                carried(player, OreType.BRONZIUM),
+                                pod.cargo().count(OreType.BRONZIUM),
+                                second.cargo().count(OreType.BRONZIUM));
+                    }
+                    expectKey(
                             helper,
-                            "asking for more takes what the pods hold, from both: packed %s, cargo %s and %s",
-                            carried(player, OreType.BRONZIUM),
-                            pod.cargo().count(OreType.BRONZIUM),
-                            second.cargo().count(OreType.BRONZIUM));
+                            NO_ORE_IN_CARGO,
+                            OreProcessor.withdrawOre(withdrawal(server, player, processor, "bronzium", 1)),
+                            "withdrawing an ore the pods no longer hold");
+                } finally {
+                    pod.discard();
+                    second.discard();
                 }
-                expectKey(
-                        helper,
-                        NO_ORE_IN_CARGO,
-                        OreProcessor.withdrawOre(withdrawal(server, player, processor, "bronzium", 1)),
-                        "withdrawing an ore the pods no longer hold");
-            } finally {
-                pod.discard();
-                second.discard();
-            }
+            });
+            helper.succeed();
         });
-        helper.succeed();
     }
 
     /** A request the client could not make honestly, an empty hold, no pod and a pod of another charter are refused, and each leaves the cargo and the pack as they were. */
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void withdrawingRefusesBadRequestsAndAnotherChartersPod(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        withProcessorOnline(server, () -> {
-            MockPlayer mock = player(helper, "Asker", true);
-            MockPlayer rival = player(helper, "Neighbour", true);
-            ServerPlayer player = mock.player();
-            BlockPos processor = processorFor(helper, mock);
-            expectKey(
-                    helper,
-                    NO_POD,
-                    OreProcessor.withdrawOre(withdrawal(server, player, processor, "bronzium", 1)),
-                    "withdrawing with no pod parked");
-            PodEntity theirs = podAt(helper, beside(processor, 4), OreType.BRONZIUM);
-            register(server, theirs, rival.player());
-            PodEntity mine = podAt(helper, beside(processor, -4), OreType.IRONIUM);
-            register(server, mine, player);
-            try {
+        withPodColumnsTicking(helper, () -> {
+            withProcessorOnline(server, () -> {
+                MockPlayer mock = player(helper, "Asker", true);
+                MockPlayer rival = player(helper, "Neighbour", true);
+                ServerPlayer player = mock.player();
+                BlockPos processor = processorFor(helper, mock);
                 expectKey(
                         helper,
-                        NO_ORE_IN_CARGO,
+                        NO_POD,
                         OreProcessor.withdrawOre(withdrawal(server, player, processor, "bronzium", 1)),
-                        "withdrawing the Bronzium of another charter's pod");
-                expectKey(
-                        helper,
-                        NO_ORE_IN_CARGO,
-                        OreProcessor.withdrawOre(withdrawal(server, player, processor, "goldium", 1)),
-                        "withdrawing an ore no pod holds");
-                expectKey(
-                        helper,
-                        BAD_WITHDRAWAL,
-                        OreProcessor.withdrawOre(withdrawal(server, player, processor, "stone", 1)),
-                        "withdrawing a thing that is no ore");
-                expectKey(
-                        helper,
-                        BAD_WITHDRAWAL,
-                        OreProcessor.withdrawOre(withdrawal(server, player, processor, "ironium", 0)),
-                        "withdrawing none");
-                expectKey(
-                        helper,
-                        BAD_WITHDRAWAL,
-                        OreProcessor.withdrawOre(withdrawal(server, player, processor, "ironium", -3)),
-                        "withdrawing a negative count");
-                expectKey(
-                        helper,
-                        BAD_WITHDRAWAL,
-                        OreProcessor.withdrawOre(new TerminalAction.Context(
-                                server,
-                                player,
-                                Charters.charterOfOrThrow(server, player.getUUID()),
-                                TerminalTypes.ORE_PROCESSOR,
-                                processor,
-                                new CompoundTag())),
-                        "withdrawing with no arguments");
-                if (carried(player, OreType.IRONIUM) + carried(player, OreType.BRONZIUM) != 0
-                        || theirs.cargo().count(OreType.BRONZIUM) != 1
-                        || mine.cargo().count(OreType.IRONIUM) != 1) {
-                    throw failure(helper, "a refused withdrawal changes nothing");
+                        "withdrawing with no pod parked");
+                PodEntity theirs = podAt(helper, beside(processor, 4), OreType.BRONZIUM);
+                register(server, theirs, rival.player());
+                PodEntity mine = podAt(helper, beside(processor, -4), OreType.IRONIUM);
+                register(server, mine, player);
+                try {
+                    expectKey(
+                            helper,
+                            NO_ORE_IN_CARGO,
+                            OreProcessor.withdrawOre(withdrawal(server, player, processor, "bronzium", 1)),
+                            "withdrawing the Bronzium of another charter's pod");
+                    expectKey(
+                            helper,
+                            NO_ORE_IN_CARGO,
+                            OreProcessor.withdrawOre(withdrawal(server, player, processor, "goldium", 1)),
+                            "withdrawing an ore no pod holds");
+                    expectKey(
+                            helper,
+                            BAD_WITHDRAWAL,
+                            OreProcessor.withdrawOre(withdrawal(server, player, processor, "stone", 1)),
+                            "withdrawing a thing that is no ore");
+                    expectKey(
+                            helper,
+                            BAD_WITHDRAWAL,
+                            OreProcessor.withdrawOre(withdrawal(server, player, processor, "ironium", 0)),
+                            "withdrawing none");
+                    expectKey(
+                            helper,
+                            BAD_WITHDRAWAL,
+                            OreProcessor.withdrawOre(withdrawal(server, player, processor, "ironium", -3)),
+                            "withdrawing a negative count");
+                    expectKey(
+                            helper,
+                            BAD_WITHDRAWAL,
+                            OreProcessor.withdrawOre(new TerminalAction.Context(
+                                    server,
+                                    player,
+                                    Charters.charterOfOrThrow(server, player.getUUID()),
+                                    TerminalTypes.ORE_PROCESSOR,
+                                    processor,
+                                    new CompoundTag())),
+                            "withdrawing with no arguments");
+                    if (carried(player, OreType.IRONIUM) + carried(player, OreType.BRONZIUM) != 0
+                            || theirs.cargo().count(OreType.BRONZIUM) != 1
+                            || mine.cargo().count(OreType.IRONIUM) != 1) {
+                        throw failure(helper, "a refused withdrawal changes nothing");
+                    }
+                } finally {
+                    theirs.discard();
+                    mine.discard();
                 }
-            } finally {
-                theirs.discard();
-                mine.discard();
-            }
+            });
+            helper.succeed();
         });
-        helper.succeed();
     }
 
     /** A player on no charter is refused by the terminal, and a pack with room for one takes one and a full pack none; the rest stays in the cargo. */
@@ -1489,67 +1521,70 @@ public class OreProcessorTest {
      * Cargo the build cannot read is refused and kept, and the processor's view skips it instead of throwing; the view
      * counts the ores of the readable pods by ore, dearest first (#1445).
      */
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void withdrawingLeavesUnreadableCargoAloneAndTheViewListsTheRest(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = helper.getLevel();
-        withProcessorOnline(server, () -> {
-            MockPlayer mock = player(helper, "Lister", true);
-            ServerPlayer player = mock.player();
-            BlockPos processor = processorFor(helper, mock);
-            PodEntity good =
-                    podAt(helper, beside(processor, -4), OreType.SILVERIUM, OreType.BRONZIUM, OreType.BRONZIUM);
-            PodEntity bad = podAt(helper, beside(processor, 4), OreType.BRONZIUM);
-            try {
-                var charter = Charters.charterOfOrThrow(server, player.getUUID());
-                ProcessorView view = OreProcessor.view(server, player, charter, processor);
-                if (!view.cargo()
-                        .equals(List.of(
-                                new ProcessorView.Hold(OreType.SILVERIUM, 1),
-                                new ProcessorView.Hold(OreType.BRONZIUM, 3)))) {
-                    throw failure(
-                            helper, "the view lists the ore of the pods, dearest first (#1445): %s", view.cargo());
-                }
-                TagValueOutput output =
-                        TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-                bad.saveWithoutId(output);
-                CompoundTag tag = output.buildResult();
-                tag.putInt("cargo_version", 99);
-                bad.cargo().load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag), bad);
-                ProcessorView skipped = OreProcessor.view(server, player, charter, processor);
-                if (!skipped.cargo()
-                        .equals(List.of(
-                                new ProcessorView.Hold(OreType.SILVERIUM, 1),
-                                new ProcessorView.Hold(OreType.BRONZIUM, 2)))) {
-                    throw failure(
+        withPodColumnsTicking(helper, () -> {
+            withProcessorOnline(server, () -> {
+                MockPlayer mock = player(helper, "Lister", true);
+                ServerPlayer player = mock.player();
+                BlockPos processor = processorFor(helper, mock);
+                PodEntity good =
+                        podAt(helper, beside(processor, -4), OreType.SILVERIUM, OreType.BRONZIUM, OreType.BRONZIUM);
+                PodEntity bad = podAt(helper, beside(processor, 4), OreType.BRONZIUM);
+                try {
+                    var charter = Charters.charterOfOrThrow(server, player.getUUID());
+                    ProcessorView view = OreProcessor.view(server, player, charter, processor);
+                    if (!view.cargo()
+                            .equals(List.of(
+                                    new ProcessorView.Hold(OreType.SILVERIUM, 1),
+                                    new ProcessorView.Hold(OreType.BRONZIUM, 3)))) {
+                        throw failure(
+                                helper, "the view lists the ore of the pods, dearest first (#1445): %s", view.cargo());
+                    }
+                    TagValueOutput output =
+                            TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+                    bad.saveWithoutId(output);
+                    CompoundTag tag = output.buildResult();
+                    tag.putInt("cargo_version", 99);
+                    bad.cargo()
+                            .load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag), bad);
+                    ProcessorView skipped = OreProcessor.view(server, player, charter, processor);
+                    if (!skipped.cargo()
+                            .equals(List.of(
+                                    new ProcessorView.Hold(OreType.SILVERIUM, 1),
+                                    new ProcessorView.Hold(OreType.BRONZIUM, 2)))) {
+                        throw failure(
+                                helper,
+                                "the view skips a pod whose cargo it cannot read and lists the other: %s",
+                                skipped.cargo());
+                    }
+                    expectDone(
                             helper,
-                            "the view skips a pod whose cargo it cannot read and lists the other: %s",
-                            skipped.cargo());
-                }
-                expectDone(
-                        helper,
-                        Terminals.act(player, processor, OreProcessor.WITHDRAW_ORE, withdrawalArgs("bronzium", 5)),
-                        "withdrawing beside a pod with unreadable cargo");
-                if (carried(player, OreType.BRONZIUM) != 2 || good.cargo().count(OreType.BRONZIUM) != 0) {
-                    throw failure(
+                            Terminals.act(player, processor, OreProcessor.WITHDRAW_ORE, withdrawalArgs("bronzium", 5)),
+                            "withdrawing beside a pod with unreadable cargo");
+                    if (carried(player, OreType.BRONZIUM) != 2 || good.cargo().count(OreType.BRONZIUM) != 0) {
+                        throw failure(
+                                helper,
+                                "the readable pod gives its 2 Bronzium: packed %s",
+                                carried(player, OreType.BRONZIUM));
+                    }
+                    good.discard();
+                    expectKey(
                             helper,
-                            "the readable pod gives its 2 Bronzium: packed %s",
-                            carried(player, OreType.BRONZIUM));
+                            UNREADABLE_CARGO,
+                            OreProcessor.withdrawOre(withdrawal(server, player, processor, "bronzium", 1)),
+                            "withdrawing when only unreadable cargo is parked");
+                    if (bad.cargo().isReadable()) {
+                        throw failure(helper, "the unreadable cargo must be left as it was read");
+                    }
+                } finally {
+                    good.discard();
+                    bad.discard();
                 }
-                good.discard();
-                expectKey(
-                        helper,
-                        UNREADABLE_CARGO,
-                        OreProcessor.withdrawOre(withdrawal(server, player, processor, "bronzium", 1)),
-                        "withdrawing when only unreadable cargo is parked");
-                if (bad.cargo().isReadable()) {
-                    throw failure(helper, "the unreadable cargo must be left as it was read");
-                }
-            } finally {
-                good.discard();
-                bad.discard();
-            }
+            });
+            helper.succeed();
         });
-        helper.succeed();
     }
 }
