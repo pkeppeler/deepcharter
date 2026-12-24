@@ -5,6 +5,8 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import java.util.Locale;
 import java.util.Optional;
@@ -173,6 +175,7 @@ public final class PartFitting {
             PodComponents.install(pod, part);
         }
         UpgradeTerminal.refill(pod, track);
+        Pods.became(pod, PodReason.FITTED);
         UpgradeEvents.FITTED.invoker().onFitted(server, player, pod, track, tier);
     }
 }

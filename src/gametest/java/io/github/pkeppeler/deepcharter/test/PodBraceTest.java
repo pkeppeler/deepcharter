@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -269,7 +270,7 @@ public class PodBraceTest {
     public void aHoldOfGearAndNoOreSaysThereIsNoOre(GameTestHelper helper) {
         ServerLevel one = TestLayers.level(helper, 1);
         PodEntity pod = pod(helper, one, 1, 10, 5f, true);
-        pod.cargo().setAt(pod, 0, new ItemStack(Items.TORCH, 8));
+        pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, new ItemStack(Items.TORCH, 8));
         tick(pod, 1);
         expectPatching(helper, pod, PodBrace.Patching.NO_ORE, "for a hold of torches and no ore");
         ore(helper, pod, OreType.GOLDIUM);

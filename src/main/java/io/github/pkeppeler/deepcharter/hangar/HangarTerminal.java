@@ -12,14 +12,17 @@ import io.github.pkeppeler.deepcharter.market.DebtNotices;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStores;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -278,22 +281,22 @@ public final class HangarTerminal {
         if (place.isEmpty()) {
             return refuse("bay_full_tug");
         }
-        PodEntity tug = PodRegistry.TUG.create(level, EntitySpawnReason.TRIGGERED);
-        if (tug == null) {
-            return refuse("pod_failed");
-        }
-        tug.setPos(place.get().at());
         if (!Serials.get(server).isReadable()) {
             return refuse("serials_unreadable");
         }
-        PodComponents.register(tug, charter.id());
         // The tug enters the world before the money leaves the account, so a world that refuses it takes nothing.
-        if (!level.addFreshEntity(tug)) {
+        Optional<PodEntity> made =
+                Pods.spawn(level, PodRegistry.TUG, EntitySpawnReason.TRIGGERED, PodReason.BOUGHT, pod -> {
+                    pod.setPos(place.get().at());
+                    PodComponents.register(pod, charter.id());
+                });
+        if (made.isEmpty()) {
             return refuse("pod_failed");
         }
+        PodEntity tug = made.get();
         // Only now, so that a refusal above costs nobody their tug; before the charge, so that its price covers it.
         place.get().makesRoom().ifPresent(parked -> Hangar.takeBack(server, data.get(), parked));
-        if (!tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE))) {
+        if (!tug.cargo().stow(tug, HoldReason.GEAR, new ItemStack(PodRegistry.TOW_CABLE))) {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
         if (free) {
@@ -504,13 +507,13 @@ public final class HangarTerminal {
         Wrecks.salvage(context.player(), wreck);
         // The salvage took the hold, hopper and rack. What is left goes to the scrapper too: the fuel slot, and what a
         // strongbox kept (its pod had no owner when it went down, #1878).
-        for (ItemStack kept : PodStores.takeAll(wreck)) {
+        for (ItemStack kept : PodStores.takeAll(wreck, HoldReason.SCRAPPED)) {
             if (!context.player().getInventory().add(kept)) {
                 context.player().spawnAtLocation(context.player().level(), kept);
             }
         }
         data.get().release(wreck.getUUID());
-        wreck.discard();
+        Pods.remove(wreck, PodReason.SCRAPPED);
         Records.salvaged(server, charter.id());
         context.player().sendOverlayMessage(Component.translatable("deepcharter.hangar.scrapped"));
         return Optional.empty();

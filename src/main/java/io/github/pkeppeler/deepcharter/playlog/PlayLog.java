@@ -1,28 +1,36 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
-import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.economy.Cost;
+import io.github.pkeppeler.deepcharter.economy.Income;
+import io.github.pkeppeler.deepcharter.economy.Payment;
+import io.github.pkeppeler.deepcharter.economy.Price;
+import io.github.pkeppeler.deepcharter.economy.Refund;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
-import io.github.pkeppeler.deepcharter.pad.PadEvents;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.repair.RepairEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -39,15 +47,13 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Writes the play log (#2317, ADR 0231). This class hears the events of the features that own each deed and hands each
- * to {@link Dives}, {@link Losses} or {@link Purchases}, and once each {@link PlayLogTuning#pollTicks} it has the
- * first two look again. Nothing runs for a block or for an entity on a tick.
+ * to {@link Dives}, {@link Losses}, {@code CharterData} or {@link Sessions}, and once each {@link
+ * PlayLogTuning#pollTicks} it has the dives, the losses and the sessions looked at again. Nothing runs for a block
+ * or for an entity on a tick.
  *
  * <p>Every callback is on a gameplay path, so none of them throws.
  */
 public final class PlayLog {
-    /** The version each line carries. */
-    public static final int LINE_VERSION = 1;
-
     static final String FILE_NAME = "deepcharter-playlog.jsonl";
 
     /** After every other end-of-tick listener, so that what one of them charges is written before anything else is. */
@@ -56,43 +62,54 @@ public final class PlayLog {
     private static final Set<String> FAILED = new HashSet<>();
 
     private static @Nullable PlayLogFile file;
+    private static @Nullable ServerPlayer actor;
 
     private PlayLog() {}
 
     static void init() {
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            Purchases.forget();
+        // Before the server has started, so that what is made as the world comes up is logged too.
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             FAILED.clear();
             file = new PlayLogFile(path(server), PlayLogTuning.DEFAULT.maxBytes());
         });
+        ServerLifecycleEvents.SERVER_STOPPING.register(PlayLog::stopping);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            Purchases.forget();
             file = null;
         });
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> guard(
-                "join",
-                () -> state(server)
-                        .ifPresent(state ->
-                                number(server, state, handler.getPlayer().getUUID()))));
+        ServerPlayConnectionEvents.JOIN.register(
+                (handler, sender, server) -> guard("join", () -> Sessions.join(server, handler.getPlayer())));
+        // Fabric does not promise the server thread here.
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                server.execute(() -> guard("leave", () -> Sessions.leave(server, handler.getPlayer()))));
         ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, LAST);
         ServerTickEvents.END_SERVER_TICK.register(
                 LAST,
                 server -> guard("tick", () -> {
-                    Purchases.unclaimed(server);
                     if (server.getTickCount() % PlayLogTuning.DEFAULT.pollTicks() == 0) {
                         poll(server);
                     }
                 }));
         dives();
         losses();
-        purchases();
+        writeOffs();
+    }
+
+    /** The server is stopping: writes the line of each session still running. The server does this itself. */
+    // test-seam: a test cannot stop the server it runs on
+    public static void stopping(MinecraftServer server) {
+        guard("stop", () -> {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                Sessions.leave(server, player);
+            }
+            state(server).ifPresent(state -> Holds.writeOutsideDives(server, state));
+        });
     }
 
     private static void dives() {
         PodEvents.HULL_LOST.register((pod, cause, amount) -> guard("hull", () -> Dives.hullLost(pod, cause, amount)));
         MarketEvents.SELLING.register((server, pods) -> guard("sale", () -> Dives.selling(server, pods)));
         MarketEvents.TAKEN.register(
-                (server, pods, way, paid) -> guard("taken", () -> Dives.taken(server, pods, way, paid)));
+                (server, pods, why, paid) -> guard("taken", () -> Dives.taken(server, pods, why, paid)));
         RepairEvents.TELEPORTED.register((server, pod) -> guard("teleport", () -> Dives.teleported(server, pod)));
     }
 
@@ -105,7 +122,16 @@ public final class PlayLog {
         }));
         WreckEvents.WRECKED.register(pod -> guard("wreck", () -> Losses.lost(pod)));
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> guard("unload", () -> {
-            if (entity instanceof PodEntity pod && pod.getRemovalReason() == Entity.RemovalReason.DISCARDED) {
+            if (!(entity instanceof PodEntity pod)) {
+                return;
+            }
+            Entity.RemovalReason reason = pod.getRemovalReason();
+            // A command or the void, not the pod door: a chunk that unloads destroys nothing.
+            if (reason != null && reason.shouldDestroy() && !Pods.writes(pod)) {
+                pod(PodReason.DESTROYED, pod.chassis());
+                podGone(pod);
+            }
+            if (reason == Entity.RemovalReason.DISCARDED) {
                 Losses.scrapped(level.getServer(), pod.getUUID());
             }
         }));
@@ -115,15 +141,73 @@ public final class PlayLog {
                         server, pod.getUUID(), PlayLogData.Outcome.RESTORED, HangarPrices.restoring(pod.chassis()))));
     }
 
-    private static void purchases() {
-        CharterEvents.ACCOUNT_CHANGED.register((server, charter, change) ->
-                guard("account", () -> Purchases.accountChanged(change.account(), charter.account())));
-        UpgradeEvents.BOUGHT.register(
-                (server, player, pod, track, tier) -> guard("part", () -> Purchases.part(track, tier)));
-        PadEvents.BILLED.register((server, presser, charter, fare) ->
-                guard("fare", () -> Purchases.padFare(server, presser, charter, fare)));
-        TerminalEvents.ACTED.register(
-                (server, type, player, action) -> guard("action", () -> Purchases.acted(server, type, player, action)));
+    /** A write-off gives up the wreck, whose chunk may not be loaded to be seen go. */
+    private static void writeOffs() {
+        TerminalEvents.ACTED.register((server, type, player, action) -> guard("write-off", () -> {
+            if (action.equals(HangarTerminal.WRITE_OFF) || action.equals(HangarTerminal.CONFIRM_WRITE_OFF)) {
+                Losses.writtenOff(server, player.getUUID());
+            }
+        }));
+    }
+
+    /**
+     * Runs {@code deed} as {@code player}'s: money that moves inside it is theirs in the log. Null for money that
+     * nobody
+     * moved, such as a message's bonus, even inside another player's action.
+     */
+    public static <T> T acting(@Nullable ServerPlayer player, Supplier<T> deed) {
+        ServerPlayer before = actor;
+        actor = player;
+        try {
+            return deed.get();
+        } finally {
+            actor = before;
+        }
+    }
+
+    /** Money has moved: only {@code CharterData}, where it moves, says so. */
+    public static void accountMoved(Payment payment, long account, long debt, long accountChange, long debtChange) {
+        guard("money", () -> {
+            List<Line.Item> parts = payment.parts().stream()
+                    .map(part -> new Line.Item(
+                            part.entry().id().getPath(),
+                            part.units(),
+                            part.dollars(),
+                            part.entry().dollars()))
+                    .toList();
+            // A refund can come inside another player's purchase, which is not theirs to be given.
+            String way = switch (payment) {
+                case Income income -> "in";
+                case Price price -> "out";
+                case Refund refund -> "refund";
+            };
+            ServerPlayer payer = payment instanceof Refund ? null : actor;
+            Optional<PlayLogData.State> state =
+                    payer == null ? Optional.empty() : state(payer.level().getServer());
+            if (payer == null || state.isEmpty()) {
+                write(new Line.Money(
+                        Optional.empty(), Optional.empty(), way, parts, accountChange, debtChange, account, debt));
+                return;
+            }
+            MinecraftServer server = payer.level().getServer();
+            write(new Line.Money(
+                    Optional.of(number(server, state.get(), payer.getUUID())),
+                    Optional.of(minutesOf(playTime(payer))),
+                    way,
+                    parts,
+                    accountChange,
+                    debtChange,
+                    account,
+                    debt));
+            // Bought, when a price was paid: what a loss costs is told by the loss and the way back.
+            boolean bought = payment instanceof Price
+                    && payment.parts().stream()
+                            .noneMatch(
+                                    part -> part.entry() instanceof Cost cost && cost.kind() == Cost.Kind.AFTER_LOSS);
+            if (bought && payer.gameMode.isSurvival()) {
+                Sessions.did(server, state.get(), payer.getUUID(), PlayLogData.Thing.PURCHASE, playTime(payer));
+            }
+        });
     }
 
     /** The log of the running world. */
@@ -148,6 +232,7 @@ public final class PlayLog {
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             guard("start", () -> Dives.start(server, state, player));
+            guard("session", () -> Sessions.look(server, state, player));
         }
     }
 
@@ -164,25 +249,34 @@ public final class PlayLog {
         return state.players.indexOf(player) + 1;
     }
 
-    /** The start of every line. */
-    static JsonObject line(String type) {
-        JsonObject line = new JsonObject();
-        line.addProperty("v", LINE_VERSION);
-        line.addProperty("type", type);
-        return line;
+    /** A pod was made, removed or changed: only {@code Pods}, the door for pods, says so. */
+    public static void pod(PodReason why, Chassis chassis) {
+        guard("pod", () -> write(new Line.Pod(PlayLogData.word(why), chassis.id())));
     }
 
-    /** The start of a line about one player: {@code played} is their play time when what it tells of happened. */
-    static JsonObject line(String type, int player, long played) {
-        JsonObject line = line(type);
-        line.addProperty("player", player);
-        line.addProperty("minutes", minutesOf(played));
-        return line;
+    /** A hold has gained or lost ore or finds: only {@code PodCargo}, where it happens, says so. */
+    public static void holdMoved(PodEntity pod, HoldReason why, Map<String, Integer> change) {
+        guard("hold", () -> {
+            if (pod.level() instanceof ServerLevel level) {
+                state(level.getServer())
+                        .ifPresent(state ->
+                                Holds.count(level.getServer(), state, pod.getUUID(), PlayLogData.word(why), change));
+            }
+        });
     }
 
-    static void write(JsonObject line) {
+    /** The pod of {@code id} has left the world: what its hold counted is told now. */
+    public static void podGone(PodEntity pod) {
+        guard("hold", () -> {
+            if (pod.level() instanceof ServerLevel level) {
+                state(level.getServer()).ifPresent(state -> Holds.write(level.getServer(), state, pod.getUUID()));
+            }
+        });
+    }
+
+    static void write(Line line) {
         if (file != null) {
-            file.append(line.toString());
+            file.append(Line.write(line));
         }
     }
 
@@ -211,9 +305,9 @@ public final class PlayLog {
                                 && outpost.contains(pod.blockPosition()));
     }
 
-    /** The zone the pod is in, empty outside every zone. */
-    static String zone(PodEntity pod) {
-        return Zones.of(pod.level(), pod.getBlockY())
+    /** The zone {@code entity} is in, empty outside every zone. */
+    static String zone(Entity entity) {
+        return Zones.of(entity.level(), entity.getBlockY())
                 .map(found -> found.id().getPath())
                 .orElse("");
     }

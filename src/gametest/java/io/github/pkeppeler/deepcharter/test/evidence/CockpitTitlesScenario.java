@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -121,7 +122,7 @@ public class CockpitTitlesScenario extends EvidenceScenario {
                 pod.setFuel(64f);
                 pod.setHull(pod.maxHull() * 0.87f);
                 for (int i = 0; i < 2; i++) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.EINSTEINIUM));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
                 }
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the pod");
@@ -166,7 +167,7 @@ public class CockpitTitlesScenario extends EvidenceScenario {
         singleplayer.getServer().runOnServer(server -> {
             pod.setFuel(12f);
             pod.setHull(pod.maxHull() * 0.25f);
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.EINSTEINIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
         });
         ClientWait.until(
                 context,

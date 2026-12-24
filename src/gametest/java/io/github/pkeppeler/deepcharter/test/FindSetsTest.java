@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -853,9 +854,9 @@ public class FindSetsTest {
             pod.setAttached(PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(0, ore)));
             pilot.startRiding(pod);
             expect(helper, !Tally.draws(pod), "a pod whose only ore is in its strongbox draws a Tally");
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             expect(helper, Tally.draws(pod), "the control: ore in the hold draws a Tally");
-            pod.cargo().takeAll(pod);
+            pod.cargo().takeAll(pod, HoldReason.DUMPED);
             float mass = PodEvents.extraMass(pod);
             expect(
                     helper,
