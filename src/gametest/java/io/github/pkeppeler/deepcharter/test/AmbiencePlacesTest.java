@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.sound.ambience.PunchClock;
 import io.github.pkeppeler.deepcharter.sound.ambience.SpotPicker;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.SplittableRandom;
@@ -236,7 +237,7 @@ public class AmbiencePlacesTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    @GameTest(maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aPlaceBehindRockIsPreferredAndSoIsADarkOne(GameTestHelper helper) {
         BlockPos centre = new BlockPos(42_008, Y, 42_008);
         ServerLevel level = helper.getLevel();
@@ -257,13 +258,28 @@ public class AmbiencePlacesTest {
         Vec3 behind = eyes.add(15, 0, 0);
         Vec3 open = eyes.add(0, 0, 15);
         Vec3 lit = eyes.add(-14, 0, 0);
-        helper.succeedWhen(() -> {
-            expect(helper, built[0], "the arena is not built yet");
+        // Waits for the light engine to store the lamp's light, under a deadline that starts once the arena is built.
+        FarChunks.Deadline[] light = {null};
+        TestTicks.each(helper, () -> {
+            if (!built[0]) {
+                return;
+            }
+            if (light[0] == null) {
+                light[0] = FarChunks.deadline();
+            }
             int behindScore = SpotPicker.score(level, eyes, behind);
             int openScore = SpotPicker.score(level, eyes, open);
             int litScore = SpotPicker.score(level, eyes, lit);
-            expect(helper, behindScore > openScore, "behind rock scores %s, in the open %s", behindScore, openScore);
-            expect(helper, openScore > litScore, "dark scores %s, by a lamp %s", openScore, litScore);
+            boolean scored = behindScore > openScore && openScore > litScore;
+            light[0].await(
+                    helper,
+                    level,
+                    scored,
+                    () -> "behind rock scores " + behindScore + ", in the open " + openScore + ", by a lamp "
+                            + litScore);
+            if (scored) {
+                helper.succeed();
+            }
         });
     }
 }
