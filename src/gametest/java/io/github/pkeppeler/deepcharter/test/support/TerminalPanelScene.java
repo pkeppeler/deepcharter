@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -74,8 +75,8 @@ public final class TerminalPanelScene {
         // A tier 1 hull, so the upgrade terminal has a tier 2 to sell over it (#1610).
         PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter.id()));
         pod.setHull(pod.maxHull() - 35);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.PLATINIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.PLATINIUM));
         player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
         player.getInventory().add(OreRegistry.stack(OreType.SILVERIUM));
         return new Scene(hangar, processor, upgrade, repair, pump);

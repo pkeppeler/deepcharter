@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -80,7 +81,7 @@ public class PodBraceScenario extends EvidenceScenario {
                 pod.setFuel(100f);
                 pod.setHull(HULL);
                 for (int i = 0; i < ORE; i++) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
                 }
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the pod");

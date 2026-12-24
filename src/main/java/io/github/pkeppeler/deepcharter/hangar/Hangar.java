@@ -18,10 +18,12 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodHolder;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -430,7 +432,7 @@ public final class Hangar {
         }
         keepStrongbox(pod);
         // A write-off destroys what the wreck holds, the player's own choice on the second press, so nothing is taken.
-        pod.discard();
+        Pods.remove(pod, PodReason.GIVEN_UP);
         data.forgetCondemned(pod.getUUID());
     }
 
@@ -492,19 +494,19 @@ public final class Hangar {
         if (data.isEmpty() || data.get().state().derelict().isPresent()) {
             return;
         }
-        PodEntity pod = PodRegistry.POD.create(level, EntitySpawnReason.STRUCTURE);
-        if (pod == null) {
-            DeepCharter.LOGGER.error("Could not make the derelict Mole for the hangar: the pod was not created");
-            return;
-        }
-        // Beside the hatch, not under it, so a tow comes down on a clear floor (#2279).
-        pod.setPos(freeSlot(level, anchor, Chassis.MOLE).orElseGet(() -> Vec3.atBottomCenterOf(anchor)));
-        pod.setHull(0f);
-        if (!level.addFreshEntity(pod)) {
+        Optional<PodEntity> placed =
+                Pods.spawn(level, PodRegistry.POD, EntitySpawnReason.STRUCTURE, PodReason.FOUND, made -> {
+                    // Beside the hatch, not under it, so a tow comes down on a clear floor (#2279).
+                    made.setPos(freeSlot(level, anchor, Chassis.MOLE).orElseGet(() -> Vec3.atBottomCenterOf(anchor)));
+                    made.setHull(0f);
+                });
+        if (placed.isEmpty()) {
             DeepCharter.LOGGER.error(
-                    "Could not place the derelict Mole at {}: the world refused the entity", anchor.toShortString());
+                    "Could not place the derelict Mole at {}: it was not made, or the world refused it",
+                    anchor.toShortString());
             return;
         }
+        PodEntity pod = placed.get();
         data.get().placeDerelict(pod.getUUID());
         DeepCharter.LOGGER.info(
                 "Placed the derelict Mole {} in the hangar at {}", pod.getUUID(), anchor.toShortString());
@@ -605,7 +607,7 @@ public final class Hangar {
         // Before it retires: retiring drops the hold in the bay.
         boolean givenBack = !towing && TowJob.returnTug(server, pod, crew);
         pod.ejectPassengers();
-        PodTug.retire(pod);
+        PodTug.retire(pod, PodReason.TAKEN_BACK);
         TowJob.tugDocked(server);
         // A wreck stays where it fell, in the console's reach.
         List<PodEntity> working =

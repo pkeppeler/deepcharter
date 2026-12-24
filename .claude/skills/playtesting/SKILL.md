@@ -59,7 +59,7 @@ Filing feedback:
 
 ## Play log
 
-The server writes `~/deepcharter-server/world/deepcharter-playlog.jsonl`, and a world played alone writes `saves/<world>/deepcharter-playlog.jsonl` in the instance: one line for each dive, purchase and loss, players numbered and never named ([ADR 0231](../../../docs/adr/0231-the-server-keeps-a-play-log-that-names-no-one.md)). After a session, or when asked, read it with `tools/py tools/playlog.py <file>` and report where it differs from the model. The numbers stay within one world.
+The server writes `~/deepcharter-server/world/deepcharter-playlog.jsonl`, and a world played alone writes `saves/<world>/deepcharter-playlog.jsonl` in the instance: one line for each dive, payment, loss, pod made or removed and stay in the world, players numbered and never named ([ADR 0231](../../../docs/adr/0231-the-server-keeps-a-play-log-that-names-no-one.md)). After a session, or when asked, read it with `tools/py tools/playlog.py <file>` and report where it differs from the model, with what came before each player left. Say how few players it has. The numbers stay within one world.
 
 ## Starting later in the game
 

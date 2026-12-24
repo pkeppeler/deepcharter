@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -182,7 +183,7 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
         PodComponents.register(pod, charter);
         pod.setFuel(20f);
         for (OreType ore : List.of(OreType.IRONIUM, OreType.BRONZIUM, OreType.GOLDIUM)) {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
         }
         return new Scene(pump, processor, charter);
     }

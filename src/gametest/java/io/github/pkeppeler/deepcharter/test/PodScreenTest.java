@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
@@ -553,7 +554,7 @@ public class PodScreenTest {
         try {
             ServerPlayer player = scene.player();
             PodEntity pod = scene.pod();
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
             player.getInventory().add(new ItemStack(Items.DIRT, 32));
             player.getInventory().add(new ItemStack(Items.TORCH, 5));
             PodMenu menu = open(helper, player, pod);
@@ -711,8 +712,8 @@ public class PodScreenTest {
     public void aVersionOneOreBayLoadsIntoTheFirstHoldSlots(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         pod.saveWithoutId(output);
         pod.discard();
@@ -784,7 +785,7 @@ public class PodScreenTest {
             for (int i = 0; i < 4; i++) {
                 expect(
                         helper,
-                        menu.strongboxSlot(i).x == 275 + 18 * i && menu.strongboxSlot(i).y == 71,
+                        menu.strongboxSlot(i).x == 275 + 18 * i && menu.strongboxSlot(i).y == 72,
                         "strongbox slot %s is at %s, %s",
                         i,
                         menu.strongboxSlot(i).x,
@@ -1249,7 +1250,7 @@ public class PodScreenTest {
             PodEntity pod = scene.pod();
             PodMenu menu = open(helper, player, pod);
 
-            pod.cargo().setAt(pod, 0, new ItemStack(Items.TORCH, 4));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, new ItemStack(Items.TORCH, 4));
             click(menu, player, menu.holdSlot(0).index, ContainerInput.QUICK_MOVE);
             expect(
                     helper,
@@ -1260,7 +1261,7 @@ public class PodScreenTest {
 
             player.getInventory().clearContent();
             player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TORCH, 1));
-            pod.cargo().setAt(pod, 0, new ItemStack(Items.TORCH, 4));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, new ItemStack(Items.TORCH, 4));
             click(menu, player, menu.holdSlot(0).index, ContainerInput.QUICK_MOVE);
             expect(
                     helper,

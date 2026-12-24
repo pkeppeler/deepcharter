@@ -33,7 +33,9 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.rampup.RampUp;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -414,18 +416,19 @@ public final class LaterStart {
             }
             return;
         }
-        PodEntity pod = PodRegistry.typeOf(rig.chassis()).create(level, EntitySpawnReason.TRIGGERED);
-        if (pod == null) {
-            throw new IllegalStateException("no " + rig.chassis().id() + " could be made");
-        }
         // Whole before it is in the world: a failure on the way leaves no pod behind, and the next try makes one.
-        pod.setPos(slot.get());
-        PodComponents.register(pod, charter);
-        fit(server, pod, rig, charter);
-        if (!level.addFreshEntity(pod)) {
-            throw new IllegalStateException(
-                    "the world refused a " + rig.chassis().id());
-        }
+        PodEntity pod = Pods.spawn(
+                        level,
+                        PodRegistry.typeOf(rig.chassis()),
+                        EntitySpawnReason.TRIGGERED,
+                        PodReason.SPAWNED,
+                        made -> {
+                            made.setPos(slot.get());
+                            PodComponents.register(made, charter);
+                            fit(server, made, rig, charter);
+                        })
+                .orElseThrow(() -> new IllegalStateException(
+                        "the world refused a " + rig.chassis().id()));
         ObjectiveMemory.practised(player, Optional.of(mole.get().getUUID()));
         data.fitted(id);
         if (rig.chassis().equals(Chassis.BADGER)) {

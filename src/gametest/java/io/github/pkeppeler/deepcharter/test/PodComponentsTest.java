@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -825,7 +826,7 @@ public class PodComponentsTest {
             }
             install(helper, pod, ComponentTrack.CARGO_BAY, 2, charter);
             for (int i = 0; i < 12; i++) {
-                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             }
             stock.broadcastChanges();
             long shown = IntStream.range(0, PodMenu.HOLD_WINDOW)
