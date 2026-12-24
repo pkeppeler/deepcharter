@@ -674,8 +674,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         /**
-         * Their dry Mole. In the bay it cannot drive to the pump, so it is filled by hand where it stands; anywhere else
-         * it needs fuel brought, or a tow.
+         * Their dry Mole. In the bay it cannot drive to the pump, so it is filled by hand where it stands; anywhere
+         * else it needs fuel brought, or a tow.
          */
         private ObjectiveLine dry(PodEntity pod) {
             GlobalPos at = GlobalPos.of(pod.level().dimension(), pod.blockPosition());
