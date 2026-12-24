@@ -247,6 +247,8 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
             }
             tug.setPos(out.add(ON_THE_CABLE, 0, 0));
             server.overworld().addFreshEntity(tug);
+            // As a bought tug comes: with a cable aboard.
+            tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE));
             player.startRiding(tug);
         });
         stage.shot("26b-beside-the-dry-pod");
