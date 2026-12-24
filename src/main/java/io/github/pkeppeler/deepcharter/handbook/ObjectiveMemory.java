@@ -81,8 +81,8 @@ public record ObjectiveMemory(
     }
 
     /**
-     * Records that {@code player} can walk, fly and drill, and that {@code mole}, theirs, is bare on purpose: they start
-     * late (#2345). Throws on data it cannot read, as every explicit change does.
+     * Records that {@code player} can walk, fly and drill, and that {@code mole}, theirs, is bare on purpose: they
+     * start late (#2345). Throws on data it cannot read, as every explicit change does.
      */
     public static void practised(ServerPlayer player, Optional<UUID> mole) {
         Versioned.modifyOrThrow(

@@ -323,7 +323,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         }
     }
 
-    /** Open air from the dig ground to {@link #foot}, with the outposts of {@link #outposts} and no fluid in the way. */
+    /** Open air from the dig ground to {@link #foot}, with the outposts of {@link #outposts}. */
     private void theShaftIsDug(MinecraftServer server) {
         ServerLevel level = server.overworld();
         BlockPos mouth = started(server).shaft().orElseThrow();

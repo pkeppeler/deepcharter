@@ -27,8 +27,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * world that stops half way goes on where it was.
  *
  * <p>A crew's first shaft is as wide as its Prospector and runs through the hall on layer 1's floor. A Badger is wider
- * than the pit in a hall's floor, so its shaft goes down beside that hall, drops into the one on layer 3's floor, and goes on
- * round it.
+ * than the pit in a hall's floor, so its shaft goes down beside that hall, drops into the one on layer 3's floor, and
+ * goes on round it.
  */
 final class StageShaft {
     /** Blocks from the first shaft's middle to the Badger's, clear of the hall round the first. */
@@ -153,7 +153,7 @@ final class StageShaft {
         steps.add(passage(end, site.origin().relative(along, SCAR_FLOOR), width));
     }
 
-    /** The lowest row of air a crew has been to: over the crust into the stage's layer, or the top of its bottom zone. */
+    /** The lowest row of air of the way down: over the crust into the stage's layer, or in its bottom zone. */
     static int foot(ServerLevel level, Stage stage) {
         if (stage == Stage.WRECK_FOUND) {
             return LayerStructures.prospector(level)
