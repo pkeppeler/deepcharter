@@ -798,7 +798,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         /** In the tug's seat, which cannot work the cable: fly to the wreck, then get out and hook it. */
         private ObjectiveLine tow() {
             if (mole.filter(PodTowing::isTowed).isPresent()) {
-                return at(key("wreck.towing"), ObjectivePlace.HANGAR);
+                return at(
+                        key(Hangar.colonyHasHatch(server) ? "wreck.towing_hatch" : "wreck.towing"),
+                        ObjectivePlace.HANGAR);
             }
             if (!moleInReach()) {
                 return at(key("wreck.fly"), molePosition());

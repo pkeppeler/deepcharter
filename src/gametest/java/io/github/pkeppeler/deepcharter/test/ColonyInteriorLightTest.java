@@ -8,12 +8,14 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.io.IOException;
 import java.io.Reader;
@@ -51,6 +53,8 @@ public class ColonyInteriorLightTest {
     // fixed-pos: a block-light level (tools/colony/parts.py GLOW_LEVEL, not in layout.json), not a world Y; the gate
     // matches "CEILING" by name
     private static final int DIM_CEILING = 5;
+    /** The hatch's cells each way from the hangar's anchor, as tools/colony/town.py builds it. */
+    private static final int HATCH_HALF = 2;
 
     @GameTest(environment = "deepcharter-test:colony_power", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void withThePowerOnNoCellInsideAColonyBuildingIsAtBlockLightZero(GameTestHelper helper) {
@@ -78,7 +82,7 @@ public class ColonyInteriorLightTest {
             int dark = 0;
             for (JsonElement element : rooms) {
                 JsonObject room = element.getAsJsonObject();
-                cells += check(level, colony.center(), room, problems);
+                cells += check(level, colony.center(), TestColony.anchor(colony, ColonyAnchor.HANGAR), room, problems);
                 if (room.get("dark").getAsBoolean()) {
                     dark++;
                 }
@@ -103,7 +107,7 @@ public class ColonyInteriorLightTest {
     }
 
     /** Checks one room and returns how many of its cells hold no full block. */
-    private static int check(ServerLevel level, BlockPos centre, JsonObject room, List<String> problems) {
+    private static int check(ServerLevel level, BlockPos centre, BlockPos bay, JsonObject room, List<String> problems) {
         String name = room.get("piece").getAsString();
         BlockPos from = centre.offset(corner(room.getAsJsonArray("from")));
         BlockPos to = centre.offset(corner(room.getAsJsonArray("to")));
@@ -117,7 +121,7 @@ public class ColonyInteriorLightTest {
                 if (level.getBlockState(new BlockPos(x, from.getY() - 1, z)).isAir()) {
                     problems.add(name + ": no floor under the room's column at " + x + " " + z);
                 }
-                if (level.getBlockState(new BlockPos(x, to.getY() + 1, z)).isAir()) {
+                if (level.getBlockState(new BlockPos(x, to.getY() + 1, z)).isAir() && !underHatch(bay, x, z)) {
                     problems.add(name + ": no roof over the room's column at " + x + " " + z);
                 }
                 for (int y = from.getY(); y <= to.getY(); y++) {
@@ -149,6 +153,11 @@ public class ColonyInteriorLightTest {
                     name + ": a dark room holds a light of " + brightest + ", over its dim glow of " + DIM_CEILING);
         }
         return open;
+    }
+
+    /** Whether the column is under the hangar's hatch (#2279), which is open to the sky: within 2 of its anchor. */
+    private static boolean underHatch(BlockPos bay, int x, int z) {
+        return Math.abs(x - bay.getX()) <= HATCH_HALF && Math.abs(z - bay.getZ()) <= HATCH_HALF;
     }
 
     private static BlockPos corner(JsonArray array) {

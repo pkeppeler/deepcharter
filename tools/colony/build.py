@@ -105,6 +105,8 @@ def outputs() -> dict[Path, bytes]:
                                                           "lights": [{"at": list(pos), "block": name,
                                                                       **({"building": building} if building else {})}
                                                                      for pos, name, building in town.lights(built)],
+                                                          "retired_lights": [{"at": list(pos), "block": name}
+                                                                             for pos, name in town.RETIRED_LAMPS],
                                                           "buildings": {
                                                               name: {"breaker": list(site["breaker"]), "facing": site["facing"],
                                                                      "door": [list(at) for at in site["door"]],
