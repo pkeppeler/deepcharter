@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -51,6 +52,9 @@ public final class IncidentReportScreen extends CrtScreen {
                     line.count(),
                     nameOf(line)));
         }
+        if (report.more() > 0) {
+            lines.add(Component.translatable("screen.deepcharter.incident_report.more", report.more()));
+        }
         if (report.heaps() > 0) {
             lines.add(Component.translatable("screen.deepcharter.incident_report.heap", report.heaps()));
         }
@@ -69,7 +73,9 @@ public final class IncidentReportScreen extends CrtScreen {
     private static Component nameOf(Line line) {
         return BuiltInRegistries.ITEM
                 .getOptional(line.item())
-                .map(item -> new ItemStack(item).getHoverName())
+                .<Component>map(item -> new ItemStack(item).getHoverName())
+                // A block with no item of its own (fire) is counted by the block.
+                .or(() -> BuiltInRegistries.BLOCK.getOptional(line.item()).map(Block::getName))
                 .orElseGet(() -> Component.literal(line.item().toString()));
     }
 

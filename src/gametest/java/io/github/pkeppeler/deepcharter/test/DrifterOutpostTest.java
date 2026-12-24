@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.SettlingRooms.Room;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,15 +47,20 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -463,9 +469,8 @@ public class DrifterOutpostTest {
                         new Fixed(new BlockPos(0, 1, 0), Blocks.TORCH.defaultBlockState()),
                         new Fixed(
                                 new BlockPos(1, 0, 0),
-                                Blocks.WALL_TORCH
-                                        .defaultBlockState()
-                                        .setValue(WallTorchBlock.FACING, Direction.EAST))));
+                                Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, Direction.EAST))),
+                Map.of("Torch", 2));
     }
 
     /** #2305: a wall sign on the eaten block goes with it and drops nothing. */
@@ -476,7 +481,8 @@ public class DrifterOutpostTest {
                 61,
                 List.of(new Fixed(
                         new BlockPos(1, 0, 0),
-                        Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.EAST))));
+                        Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.EAST))),
+                Map.of("Oak Sign", 1));
     }
 
     /** #2305: a door standing on the eaten block goes whole with it and drops nothing. */
@@ -490,7 +496,8 @@ public class DrifterOutpostTest {
                         new Fixed(new BlockPos(0, 1, 0), door),
                         new Fixed(
                                 new BlockPos(0, 2, 0),
-                                door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER))));
+                                door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER))),
+                Map.of("Oak Door", 1));
     }
 
     /** #2305: what stands on what was fixed goes too: a carpet on a torch on the eaten block. */
@@ -501,7 +508,82 @@ public class DrifterOutpostTest {
                 63,
                 List.of(
                         new Fixed(new BlockPos(0, 1, 0), Blocks.TORCH.defaultBlockState()),
-                        new Fixed(new BlockPos(0, 2, 0), Blocks.CARPET.white().defaultBlockState())));
+                        new Fixed(new BlockPos(0, 2, 0), Blocks.CARPET.white().defaultBlockState())),
+                Map.of("Torch", 1, "White Carpet", 1));
+    }
+
+    /**
+     * #2305: two blocks vanilla breaks some other way than in its shape update go too: a rail that climbs onto the
+     * eaten block (it looks when its neighbour changes) and scaffolding on it (it breaks in a tick).
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aRailAndScaffoldingOnAnEatenBlockGoWithItAndDropNothing(GameTestHelper helper) {
+        eatenSupport(
+                helper,
+                65,
+                List.of(
+                        new Fixed(
+                                new BlockPos(-1, 0, 0),
+                                Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.ASCENDING_EAST)),
+                        new Fixed(new BlockPos(0, 1, 0), Blocks.SCAFFOLDING.defaultBlockState())),
+                Map.of("Rail", 1, "Scaffolding", 1));
+    }
+
+    /** #2305: what vanilla leaves standing stays: a pad plate over an eaten block, and a lichen's other face. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void whatStandsWithoutTheEatenBlockStays(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 66, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos plank = room.floor().offset(-2, 1, 0);
+        BlockState plate = block("deepcharter:pad_plate").defaultBlockState();
+        BlockState lichen = Blocks.GLOW_LICHEN
+                .defaultBlockState()
+                .setValue(MultifaceBlock.getFaceProperty(Direction.WEST), true)
+                .setValue(MultifaceBlock.getFaceProperty(Direction.DOWN), true);
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            for (boolean visit : List.of(false, true)) {
+                level.setBlock(plank, planks().defaultBlockState(), UNSHAPED);
+                level.setBlock(plank.above(), plate, UNSHAPED);
+                level.setBlock(plank.east(), lichen, UNSHAPED);
+                Eaten eaten = eat(helper, room, plank, visit);
+                expect(helper, level.getBlockState(plank.above()) == plate, "the plate stays, visit %s", visit);
+                BlockState left = level.getBlockState(plank.east());
+                expect(
+                        helper,
+                        left == lichen.setValue(MultifaceBlock.getFaceProperty(Direction.WEST), false),
+                        "the lichen keeps the face on the floor: %s",
+                        left);
+                expect(helper, eaten.lost().size() == (visit ? 1 : 0), "only the plank is lost: %s", eaten.lost());
+                expectNoItems(helper, room);
+            }
+            helper.succeed();
+        });
+    }
+
+    /** #2305: one break takes at most 64 fixed blocks: of a stack of 66 carpets, the top two fall as vanilla drops them. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aBreakTakesNoMoreThanItsBoundOfFixedBlocks(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 67, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos plank = room.floor().offset(-2, 1, 0);
+        int stack = 66;
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(plank, planks().defaultBlockState(), UNSHAPED);
+            for (int up = 1; up <= stack; up++) {
+                level.setBlock(plank.above(up), Blocks.CARPET.white().defaultBlockState(), UNSHAPED);
+            }
+            Eaten eaten = eat(helper, room, plank, true);
+            int counted = eaten.lost().getOrDefault(Identifier.parse("minecraft:white_carpet"), 0);
+            expect(helper, counted == 64, "the break takes 64 carpets, took %s", counted);
+            AABB column = new AABB(plank).expandTowards(0, stack + 1, 0).inflate(1);
+            // entity-query: not applicable, this is src/gametest: the room's chunks are entity-ticking
+            List<ItemEntity> dropped = level.getEntitiesOfClass(ItemEntity.class, column);
+            expect(helper, dropped.size() == stack - 64, "the rest fall: %s", dropped);
+            dropped.forEach(ItemEntity::discard);
+            helper.succeed();
+        });
     }
 
     /** #2305: a painting hung on the eaten block goes with it: it would otherwise drop itself a little later. */
@@ -517,8 +599,13 @@ public class DrifterOutpostTest {
                 Painting painting = Painting.create(level, plank.east(), Direction.EAST)
                         .orElseThrow(() -> failure(helper, "no painting fits the plank"));
                 level.addFreshEntity(painting);
-                eat(helper, room, plank, visit);
+                Eaten eaten = eat(helper, room, plank, visit);
                 expect(helper, painting.isRemoved(), "the painting goes with its wall, visit %s", visit);
+                expect(
+                        helper,
+                        !visit || names(eaten.lost()).equals(Map.of("Painting", 1)),
+                        "a visit counts the painting: %s",
+                        eaten.lost());
                 expectNoItems(helper, room);
             }
             helper.succeed();
@@ -530,9 +617,10 @@ public class DrifterOutpostTest {
 
     /**
      * Stands a stalk plank in the hall with {@code fixed} on it, has a burst and then a visit eat the plank, and
-     * expects every fixed block gone, nothing dropped, and the visit's loss and shell to hold them.
+     * expects every fixed block gone, nothing dropped, the visit's shell to know them and its loss to count them as
+     * {@code counted}, by the names a player reads.
      */
-    private static void eatenSupport(GameTestHelper helper, int slot, List<Fixed> fixed) {
+    private static void eatenSupport(GameTestHelper helper, int slot, List<Fixed> fixed, Map<String, Integer> counted) {
         Room room = SettlingRooms.stage(helper, slot, SettlingRooms.nobody(), 3);
         ServerLevel level = room.level();
         BlockPos plank = room.floor().offset(-2, 1, 0);
@@ -550,15 +638,28 @@ public class DrifterOutpostTest {
                     expect(helper, level.getBlockState(at).isAir(), "%s leaves %s", by, level.getBlockState(at));
                     if (eaten.shell() != null) {
                         expect(helper, eaten.shell().isOutside(at), "the shell knows %s is open", at);
-                        Identifier id =
-                                BuiltInRegistries.BLOCK.getKey(block.state().getBlock());
-                        expect(helper, eaten.lost().containsKey(id), "a visit counts %s: %s", id, eaten.lost());
                     }
+                }
+                if (visit) {
+                    Map<String, Integer> named = names(eaten.lost());
+                    expect(helper, named.equals(counted), "the report should count %s, counts %s", counted, named);
                 }
                 expectNoItems(helper, room);
             }
             helper.succeed();
         });
+    }
+
+    /** {@code lost} but for the eaten plank, by the name the report shows: a key with no item fails. */
+    private static Map<String, Integer> names(Map<Identifier, Integer> lost) {
+        Map<String, Integer> named = new HashMap<>();
+        lost.forEach((id, count) -> {
+            if (!id.equals(Identifier.parse("deepcharter:stalk_planks"))) {
+                Item item = BuiltInRegistries.ITEM.getOptional(id).orElseThrow();
+                named.put(new ItemStack(item).getHoverName().getString(), count);
+            }
+        });
+        return named;
     }
 
     /** What a visit knows after it ate: a burst has no shell and counts nothing. */
