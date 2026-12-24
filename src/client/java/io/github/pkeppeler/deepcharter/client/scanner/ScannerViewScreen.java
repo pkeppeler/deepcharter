@@ -444,14 +444,26 @@ public final class ScannerViewScreen extends Screen {
         return false;
     }
 
-    /** Opens the view over the game, when there is a scan to show. */
+    /**
+     * Whether the full view key opens a map: aboard a pod with Map memory, with or without a scanner, or with a scan to
+     * show. Where it does not, the key opens the waypoint list (#2262).
+     */
+    public static boolean opens(Minecraft client) {
+        return remembering(client).isPresent() || ScannerHud.hasMap();
+    }
+
+    /** Opens the explored map (#2264) aboard a pod with Map memory, else the scan. Only while {@link #opens}. */
     static void open(Minecraft client) {
-        if (client.player != null
-                && client.player.getVehicle() instanceof PodEntity pod
-                && MapFeatures.of(pod).memory()) {
-            client.gui.setScreen(new ExploredViewScreen(pod));
-        } else if (ScannerHud.slice() != null) {
-            client.gui.setScreen(new ScannerViewScreen());
-        }
+        client.gui.setScreen(
+                remembering(client).<Screen>map(ExploredViewScreen::new).orElseGet(ScannerViewScreen::new));
+    }
+
+    /** The ridden pod, when it has Map memory. */
+    private static Optional<PodEntity> remembering(Minecraft client) {
+        return client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && MapFeatures.of(pod).memory()
+                ? Optional.of(pod)
+                : Optional.empty();
     }
 }

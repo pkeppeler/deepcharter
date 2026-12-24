@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.BoreBot.Side;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -322,7 +323,7 @@ public class KellsShaftBoreTest {
             run.startBricks = CARRIED_BRICKS;
         } else if (run.column.lines) {
             int bricks = PodLiningTuning.DEFAULT.brickCapacity();
-            PodLining.modify(pod, state -> new PodLining.State(0, bricks, 0, false, false));
+            PodLining.modify(pod, state -> LiningStocks.state(0, bricks, 0, false, false));
             run.startBricks = bricks;
         }
         run.lastHull = pod.hull();

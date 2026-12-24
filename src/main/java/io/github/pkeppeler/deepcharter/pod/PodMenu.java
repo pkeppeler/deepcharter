@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.menu.MirrorContainer;
 import io.github.pkeppeler.deepcharter.menu.SlotRule;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
@@ -13,6 +14,7 @@ import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.netty.buffer.ByteBuf;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -44,9 +46,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * The pod screen (ADR 0102): one slot for each part track, the fuel slot, and a page of the hold, over the player's
- * inventory and the offhand beside it. It opens for who may use the pod ({@link PodComponents#mayUse}): by sneak and
- * use from outside, or by the inventory key from a seat ({@link PodEntity#openCustomInventoryScreen}).
+ * The pod screen (ADR 0102): one slot for each part track, the fuel slot, the spoil hopper's and the slag rack's
+ * slots, and a page of the hold, over the player's inventory and the offhand beside it. It opens for who may use the
+ * pod ({@link PodComponents#mayUse}): by sneak and use from outside, or by the inventory key from a seat
+ * ({@link PodEntity#openCustomInventoryScreen}).
  *
  * <ul>
  *   <li><b>Parts.</b> Each track's slot shows the part fitted on it, or a faded stock or empty ghost. A
@@ -54,6 +57,10 @@ import net.minecraft.world.item.Items;
  *       rules, and a fitted part stays: the slots mirror the pod's parts and lock.</li>
  *   <li><b>Fuel.</b> The fuel slot holds one stack of pod fuel ({@link PodFuelSlot}), which feeds the tank as it has
  *       room. The gauge reads the tank.</li>
+ *   <li><b>Hopper and rack.</b> The blocks the drill mined, which take only {@code deepcharter:waste_rock} up to the
+ *       hopper's limit, and slag brick up to the rack's (#2274). Both are the {@link PodLining} state itself, so the
+ *       drill, the processor and two open screens act on the same stacks. A shift-click from the pack tries them before
+ *       the hold, and Q dumps under the pod.</li>
  *   <li><b>Hold.</b> {@link PodCargo}'s slots, a page at a time; anything moves in and out as with a chest, as far as
  *       the cargo bay's size. The slots are the hold itself, not a copy, so two open screens share them. Q on a stack
  *       dumps it under the pod ({@link PodDump}). Ore moves as any item does; in the pack it is loose ore, which costs
@@ -70,8 +77,8 @@ public final class PodMenu extends SlottedMenu {
     public static final int HOLD_COLUMNS = 9;
     /** Part slots in each row. */
     public static final int PART_COLUMNS = 7;
-    /** Where the first part slot sits in the screen's image: under the title and two lines of intro. */
-    public static final int PARTS_Y = 46;
+    /** Where the first part slot sits in the screen's image: under the title and the line of intro. */
+    public static final int PARTS_Y = 35;
 
     public static final int FUEL_X = 145;
     /** Where the inventory and the hold start, at the bottom of the screen. */
@@ -90,6 +97,18 @@ public final class PodMenu extends SlottedMenu {
     public static final int STRONGBOX_X = HOLD_X + (HOLD_COLUMNS - PodStrongbox.SLOTS) * SLOT_SIZE;
 
     public static final int STRONGBOX_Y = PARTS_Y + 2 * SLOT_SIZE;
+
+    /** The spoil hopper's slots sit right of the parts, in rows of this many. */
+    public static final int HOPPER_COLUMNS = 6;
+
+    public static final int HOPPER_X = FRAME + PART_COLUMNS * SLOT_SIZE + 6;
+    public static final int HOPPER_Y = PARTS_Y + SLOT_SIZE;
+
+    /**
+     * Where the first rack slot sits, on the strongbox's row, under the SLAG RACK readout and a gap short of the
+     * strongbox. A rack of more than one stack needs a new layout (#2311).
+     */
+    public static final int RACK_X = STRONGBOX_X - 8 - PodLining.rackSlots() * SLOT_SIZE;
 
     /** The offhand slot, between the inventory and the hold on the hotbar's row, as the vanilla inventory has it. */
     public static final int OFFHAND_X = 165;
@@ -151,6 +170,11 @@ public final class PodMenu extends SlottedMenu {
     private final RuleSlot[] holdSlots = new RuleSlot[HOLD_WINDOW];
     private final Container strongbox;
     private final RuleSlot[] strongboxSlots = new RuleSlot[PodStrongbox.SLOTS];
+    private final Container hopper;
+    private final Container rack;
+    private final RuleSlot[] hopperSlots = new RuleSlot[PodLining.HOPPER_SLOTS];
+    private final RuleSlot[] rackSlots = new RuleSlot[PodLining.rackSlots()];
+    private final Inventory pack;
     private final Slot offhandSlot;
 
     /** The client's menu. */
@@ -171,6 +195,7 @@ public final class PodMenu extends SlottedMenu {
             int containerId, Inventory inventory, Opening opening, Optional<PodEntity> pod, Optional<Server> server) {
         super(TYPE, containerId);
         this.opening = opening;
+        this.pack = inventory;
         this.pod = pod;
         this.server = server;
         ComponentTrack[] tracks = ComponentTrack.values();
@@ -180,11 +205,15 @@ public final class PodMenu extends SlottedMenu {
             this.fuel = PodFuelSlot.container(own);
             this.hold = new HoldView(own);
             this.strongbox = new StrongboxView(own);
+            this.hopper = new StoreView(own, false, PodLining.HOPPER_SLOTS);
+            this.rack = new StoreView(own, true, PodLining.rackSlots());
             this.data = new ServerData(own);
         } else {
             this.fuel = new SimpleContainer(1);
             this.hold = new SimpleContainer(HOLD_WINDOW);
             this.strongbox = new SimpleContainer(PodStrongbox.SLOTS);
+            this.hopper = new SimpleContainer(PodLining.HOPPER_SLOTS);
+            this.rack = new SimpleContainer(PodLining.rackSlots());
             this.data = new SimpleContainerData(DATA);
         }
         addDataSlots(data);
@@ -196,6 +225,18 @@ public final class PodMenu extends SlottedMenu {
             partSlots.put(track, addRuleSlot(parts, i, x, y, partRule(track)));
         }
         this.fuelSlot = addRuleSlot(fuel, 0, FUEL_X, PARTS_Y, fuelRule());
+        // Before the hold's slots, so a shift-click from the pack puts mined rock and slag brick here first.
+        for (int i = 0; i < hopperSlots.length; i++) {
+            hopperSlots[i] = addRuleSlot(
+                    hopper,
+                    i,
+                    HOPPER_X + i % HOPPER_COLUMNS * SLOT_SIZE,
+                    HOPPER_Y + i / HOPPER_COLUMNS * SLOT_SIZE,
+                    hopperRule(i));
+        }
+        for (int i = 0; i < rackSlots.length; i++) {
+            rackSlots[i] = addRuleSlot(rack, i, RACK_X + i * SLOT_SIZE, STRONGBOX_Y, rackRule(i));
+        }
         for (int i = 0; i < HOLD_WINDOW; i++) {
             int x = HOLD_X + i % HOLD_COLUMNS * SLOT_SIZE;
             int y = INVENTORY_Y + i / HOLD_COLUMNS * SLOT_SIZE;
@@ -328,6 +369,59 @@ public final class PodMenu extends SlottedMenu {
         return false;
     }
 
+    /** Hopper slot {@code index}, counted from the left. */
+    public RuleSlot hopperSlot(int index) { // test-seam: the tests click the slots the screen draws from slots
+        return hopperSlots[index];
+    }
+
+    /** Rack slot {@code index}, counted from the left. */
+    public RuleSlot rackSlot(int index) { // test-seam: the tests click the slots the screen draws from slots
+        return rackSlots[index];
+    }
+
+    /**
+     * Whether the hopper's slots show: while the pod has a working spoil hopper, or they still hold something. The
+     * client reads the pod's synced parts and the slots' synced stacks.
+     */
+    public boolean hopperShown() {
+        return pod.map(PodLining::hasHopper).orElse(false) || !hopper.isEmpty();
+    }
+
+    /**
+     * Whether the rack's slots show: while the pod has a working hopper, liner or heat shield, the rack holds brick, or
+     * the player carries slag brick to put in it. A stock pod early in the game shows no rack (#2206).
+     */
+    public boolean rackShown() {
+        return pod.map(PodLining::usesBrick).orElse(false)
+                || !rack.isEmpty()
+                || getCarried().is(SlagBrick.item())
+                || pack.hasAnyMatching(stack -> stack.is(SlagBrick.item()));
+    }
+
+    private static int count(Container container) {
+        int count = 0;
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            count += container.getItem(i).getCount();
+        }
+        return count;
+    }
+
+    private static int countOf(Container container, ItemStack like) {
+        int count = 0;
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack stack = container.getItem(i);
+            if (!like.isEmpty() && ItemStack.isSameItemSameComponents(stack, like)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    /** How many blocks the hopper holds, as the screen's slots show them. */
+    public int hopperCount() {
+        return count(hopper);
+    }
+
     /** The hold's size: the cargo bay's slots. */
     public int capacity() {
         return data.get(CAPACITY);
@@ -363,7 +457,7 @@ public final class PodMenu extends SlottedMenu {
         return data.get(TANK_TENTHS);
     }
 
-    /** The hold's mass, in tenths of a pod unit. */
+    /** The mass of the hold, the strongbox, the hopper and the rack, in tenths of a pod unit. */
     public int massTenths() {
         return data.get(MASS_TENTHS);
     }
@@ -510,6 +604,90 @@ public final class PodMenu extends SlottedMenu {
                 : Optional.of(Component.translatable("deepcharter.pod.screen.refusal.not_fuel"));
     }
 
+    private SlotRule hopperRule(int index) {
+        SlotRule rule = SlotRule.of(
+                        SlagBrick::isWasteRock,
+                        stack -> Component.translatable("deepcharter.pod.screen.refusal.not_spoil"))
+                .checked(stack -> hopperRefusal(index, stack));
+        // One ghost block says what the row is for. The screen writes the tooltip itself, with the count, so the ghost
+        // has no label.
+        ItemStack icon = index == 0 ? new ItemStack(Items.STONE) : ItemStack.EMPTY;
+        return rule.ghost(icon, Component.empty());
+    }
+
+    private SlotRule rackRule(int index) {
+        return SlotRule.of(
+                        stack -> stack.is(SlagBrick.item()),
+                        stack -> Component.translatable("deepcharter.pod.screen.refusal.not_brick"))
+                .checked(stack -> rackRefusal(index, stack))
+                .ghost(
+                        new ItemStack(SlagBrick.item()),
+                        Component.translatable(
+                                "screen.deepcharter.pod.rack_slot", PodLiningTuning.DEFAULT.brickCapacity()));
+    }
+
+    /**
+     * Why the pod's lining stores take nothing now: the pod is gone, or its lining state cannot be read, which
+     * {@code unreadable} says of the store clicked.
+     */
+    private Optional<Component> storeRefusal(String unreadable) {
+        if (server.isPresent()) {
+            PodEntity own = server.get().pod();
+            if (own.isRemoved()) {
+                return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
+            }
+            if (PodLining.readable(own).isEmpty()) {
+                return Optional.of(Component.translatable(unreadable));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Component> hopperRefusal(int index, ItemStack stack) {
+        Optional<Component> store = storeRefusal("deepcharter.pod.screen.refusal.hopper_unreadable");
+        if (store.isPresent()) {
+            return store;
+        }
+        if (pod.isPresent() && !PodLining.hasHopper(pod.get())) {
+            return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.no_hopper"));
+        }
+        int limit = PodLiningTuning.DEFAULT.spoilCapacity();
+        return full(hopper, index, stack, limit)
+                ? Optional.of(Component.translatable("deepcharter.pod.screen.refusal.hopper_full", limit))
+                : Optional.empty();
+    }
+
+    private Optional<Component> rackRefusal(int index, ItemStack stack) {
+        Optional<Component> store = storeRefusal("deepcharter.pod.screen.refusal.rack_unreadable");
+        if (store.isPresent()) {
+            return store;
+        }
+        int limit = PodLiningTuning.DEFAULT.brickCapacity();
+        return full(rack, index, stack, limit)
+                ? Optional.of(Component.translatable("deepcharter.pod.screen.refusal.rack_full", limit))
+                : Optional.empty();
+    }
+
+    /**
+     * Whether slot {@code index} of a store at its {@code limit} takes no more of {@code stack}: it is empty or holds
+     * the same item. A different item in it can still be swapped for one of no more blocks.
+     */
+    private static boolean full(Container store, int index, ItemStack stack, int limit) {
+        ItemStack there = store.getItem(index);
+        return count(store) >= limit && (there.isEmpty() || ItemStack.isSameItemSameComponents(there, stack));
+    }
+
+    /** A store's limit is shared by its slots: a slot holds what the others leave of it. */
+    @Override
+    protected int maxStack(RuleSlot slot) {
+        if (!isStore(slot)) {
+            return super.maxStack(slot);
+        }
+        int limit = isHopper(slot) ? PodLiningTuning.DEFAULT.spoilCapacity() : PodLiningTuning.DEFAULT.brickCapacity();
+        int others = count(slot.container) - slot.getItem().getCount();
+        return Math.max(0, limit - others);
+    }
+
     private SlotRule strongboxRule() {
         return SlotRule.of(stack -> true, stack -> Component.empty())
                 .checked(stack -> strongboxRefusal())
@@ -577,6 +755,16 @@ public final class PodMenu extends SlottedMenu {
         return slot.container == hold;
     }
 
+    /** Whether {@code slot} is one of the spoil hopper's. */
+    public boolean isHopper(Slot slot) {
+        return slot.container == hopper;
+    }
+
+    /** Whether {@code slot} is one of the spoil hopper's or the slag rack's. */
+    public boolean isStore(Slot slot) {
+        return slot.container == hopper || slot.container == rack;
+    }
+
     /** A shift-click on the offhand sends it to the pack, as in the vanilla inventory, not into the hold. */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
@@ -611,6 +799,11 @@ public final class PodMenu extends SlottedMenu {
             // to them when the hold is full.
             return false;
         }
+        // Vanilla's merge does not ask a slot whether it takes the stack, so a store that takes nothing now (its part
+        // gone, or full) must not be routed to at all.
+        if (isStore(slot) && (!active(slot) || slot.rule().refusal(stack).isPresent())) {
+            return false;
+        }
         return super.routes(slot, stack);
     }
 
@@ -628,6 +821,12 @@ public final class PodMenu extends SlottedMenu {
     /** A hold slot past what the hold shows is not there, nor is the strongbox while it does not show. */
     @Override
     protected boolean active(RuleSlot slot) {
+        if (slot.container == hopper) {
+            return hopperShown();
+        }
+        if (slot.container == rack) {
+            return rackShown();
+        }
         if (isStrongbox(slot)) {
             return strongboxShown();
         }
@@ -648,9 +847,9 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /**
-     * Q on a hold or strongbox stack dumps one of it under the pod ({@link PodDump}), Ctrl+Q the whole stack, as
-     * vanilla drops them, but never into the world at the player. The client takes it from the slot at once; the
-     * server drops it, checking {@link #stillValid} again though the click packet already has.
+     * Q on a hold, hopper, rack or strongbox stack dumps one of it under the pod ({@link PodDump}), Ctrl+Q the whole
+     * stack, as vanilla drops them, but never into the world at the player. The client takes it from the slot at once;
+     * the server drops it, checking {@link #stillValid} again though the click packet already has.
      */
     @Override
     public void clicked(int index, int button, ContainerInput input, Player player) {
@@ -658,14 +857,30 @@ public final class PodMenu extends SlottedMenu {
                 && index >= 0
                 && index < slots.size()
                 && slots.get(index) instanceof RuleSlot slot
-                && (isHold(slot) || isStrongbox(slot))
+                && (isHold(slot) || isStrongbox(slot) || isStore(slot))
                 && slot.isActive()
                 && slot.hasItem()
                 && getCarried().isEmpty()) {
             dump(slot, button == 0 ? 1 : slot.getItem().getCount(), player);
             return;
         }
+        ItemStack sent = input == ContainerInput.QUICK_MOVE
+                        && index >= 0
+                        && index < slots.size()
+                        && !(slots.get(index) instanceof RuleSlot)
+                ? slots.get(index).getItem().copy()
+                : ItemStack.EMPTY;
+        int held = countOf(hold, sent);
         super.clicked(index, button, input, player);
+        // A shift-click past a store's limit goes on to the hold: say so, on the server, which tells the client.
+        if (server.isEmpty() || countOf(hold, sent) <= held) {
+            return;
+        }
+        if (SlagBrick.isWasteRock(sent) && hopperShown() && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()) {
+            tell(player, Component.translatable("deepcharter.pod.screen.refusal.overflow"));
+        } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= PodLiningTuning.DEFAULT.brickCapacity()) {
+            tell(player, Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
+        }
     }
 
     private void dump(RuleSlot slot, int count, Player player) {
@@ -677,7 +892,11 @@ public final class PodMenu extends SlottedMenu {
         if (!stillValid(player) || own.isRemoved()) {
             return;
         }
-        if (isStrongbox(slot)) {
+        if (isStore(slot)) {
+            if (PodLining.readable(own).isPresent()) {
+                PodDump.dumpStoreSlot(own, slot.container == rack, slot.getContainerSlot(), count);
+            }
+        } else if (isStrongbox(slot)) {
             if (PodStrongbox.readable(own).isPresent()) {
                 PodDump.dumpStrongboxSlot(own, slot.getContainerSlot(), count);
             }
@@ -753,8 +972,10 @@ public final class PodMenu extends SlottedMenu {
                             * PodStats.of(pod).tankLitres()
                             * 10f);
                 case TANK_TENTHS -> Math.round(PodStats.of(pod).tankLitres() * 10f);
-                // The strongbox's locked slots weigh as the hold does (#1878), so the readout counts both.
-                case MASS_TENTHS -> OreEncumbrance.tenths(pod.cargoMass() + PodStrongbox.mass(pod));
+                // The strongbox's locked slots (#1878), the hopper and the rack (#2274) weigh on the pod as the hold
+                // does, so the readout counts them all.
+                case MASS_TENTHS ->
+                    OreEncumbrance.tenths(pod.cargoMass() + PodStrongbox.mass(pod) + PodLining.mass(pod));
                 case SPOIL ->
                     PodLining.readable(pod).map(PodLining.State::spoil).orElse(0);
                 case BRICKS ->
@@ -847,6 +1068,116 @@ public final class PodMenu extends SlottedMenu {
         @Override
         public void clearContent() {
             throw new UnsupportedOperationException("the pod screen never empties the hold wholesale");
+        }
+    }
+
+    /**
+     * The spoil hopper's or the slag rack's slots on the server's menu, read from and written to the pod's {@link
+     * PodLining} state, which the drill, the processor and the lining change too. The attached stacks are never changed
+     * in place: each slot hands out its own copy, taken again when the state's stack changes, and {@link #setChanged}
+     * writes back only the copies a click changed, so a stale copy never undoes a change made elsewhere.
+     */
+    private static final class StoreView implements Container {
+        private final PodEntity owner;
+        private final boolean rack;
+        private final ItemStack[] shown;
+        private final ItemStack[] read;
+
+        StoreView(PodEntity owner, boolean rack, int size) {
+            this.owner = owner;
+            this.rack = rack;
+            this.shown = new ItemStack[size];
+            this.read = new ItemStack[size];
+            Arrays.fill(shown, ItemStack.EMPTY);
+            Arrays.fill(read, ItemStack.EMPTY);
+        }
+
+        private Optional<PodLining.State> state() {
+            return owner.isRemoved() ? Optional.empty() : PodLining.readable(owner);
+        }
+
+        @Override
+        public int getContainerSize() {
+            return shown.length;
+        }
+
+        @Override
+        public boolean isEmpty() {
+            for (int i = 0; i < shown.length; i++) {
+                if (!getItem(i).isEmpty()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public ItemStack getItem(int index) {
+            Optional<PodLining.State> state = state();
+            if (state.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack there = state.get().store(rack).get(index);
+            if (!ItemStack.matches(there, read[index])) {
+                read[index] = there.copy();
+                shown[index] = there.copy();
+            }
+            return shown[index];
+        }
+
+        @Override
+        public ItemStack removeItem(int index, int count) {
+            if (state().isEmpty() || count <= 0) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack there = getItem(index).copy();
+            ItemStack split = there.split(count);
+            setItem(index, there);
+            return split;
+        }
+
+        @Override
+        public ItemStack removeItemNoUpdate(int index) {
+            ItemStack there = getItem(index).copy();
+            setItem(index, ItemStack.EMPTY);
+            return there;
+        }
+
+        @Override
+        public void setItem(int index, ItemStack stack) {
+            state().ifPresent(state -> {
+                write(state.withStore(rack, index, stack));
+                read[index] = stack.copy();
+                shown[index] = stack;
+            });
+        }
+
+        @Override
+        public void setChanged() {
+            state().ifPresent(state -> {
+                PodLining.State next = state;
+                for (int index = 0; index < shown.length; index++) {
+                    if (!ItemStack.matches(shown[index], read[index])) {
+                        next = next.withStore(rack, index, shown[index]);
+                        read[index] = shown[index].copy();
+                    }
+                }
+                write(next);
+            });
+        }
+
+        private void write(PodLining.State state) {
+            owner.setAttached(PodLining.STATE, Versioned.of(state));
+        }
+
+        @Override
+        public boolean stillValid(Player viewer) {
+            return !owner.isRemoved();
+        }
+
+        @Override
+        public void clearContent() {
+            throw new UnsupportedOperationException("the pod screen never empties a store wholesale");
         }
     }
 

@@ -335,7 +335,7 @@ public final class PodDrill {
                         keepScrap(pod, pos, state);
                     }
                     if (state.is(SlagBrick.WASTE_ROCK)) {
-                        PodLining.keepSpoil(pod);
+                        PodLining.keepSpoil(pod, state.getBlock());
                     }
                     // A fuse box (#2206) goes with the slab, like any rock in it.
                     if (state.is(FuseBox.BLOCK) && pod.getControllingPassenger() instanceof ServerPlayer pilot) {

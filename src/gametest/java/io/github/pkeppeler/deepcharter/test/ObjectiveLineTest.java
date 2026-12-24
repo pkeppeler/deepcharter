@@ -56,6 +56,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
@@ -625,7 +626,20 @@ public class ObjectiveLineTest {
             PodTowing.attach(tug, scene.mole());
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "hooked, and still on foot");
             scene.player().startRiding(tug);
-            scene.expect(ObjectiveState.TUG, "wreck.towing", "hooked, in the seat");
+            scene.expect(ObjectiveState.TUG, "wreck.towing_hatch", "hooked, in the seat");
+            // A colony built before the hatch has no frame in its roof: its line says nothing of one (#2279).
+            ServerLevel overworld = helper.getLevel().getServer().overworld();
+            BlockPos frame = Colony.anchor(helper.getLevel().getServer(), ColonyAnchor.HANGAR)
+                    .orElseThrow()
+                    .offset(3, 8, 0);
+            BlockState hatched = overworld.getBlockState(frame);
+            try {
+                overworld.setBlockAndUpdate(frame, Blocks.STONE.defaultBlockState());
+                scene.expect(ObjectiveState.TUG, "wreck.towing", "hooked, with a solid roof at home");
+            } finally {
+                // The roof is the shared colony's: put back however this ends.
+                overworld.setBlockAndUpdate(frame, hatched);
+            }
             scene.player().stopRiding();
             PodTowing.detach(scene.mole());
             tug.discard();
@@ -1169,7 +1183,7 @@ public class ObjectiveLineTest {
             Charters.spend(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "up, with no money or spoil");
             int brick = PodLiningTuning.DEFAULT.spoilPerBrick();
-            PodLining.modify(scene.mole(), lining -> lining.withSpoil(brick));
+            PodLining.modify(scene.mole(), lining -> LiningStocks.withSpoil(lining, brick));
             WorldData.with(
                     scene.server(),
                     BuildingPower.TYPE,
@@ -1221,10 +1235,10 @@ public class ObjectiveLineTest {
                     level.setBlock(under, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
                     try {
                         scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "lava, no brick, shut");
-                        PodLining.modify(scene.mole(), lining -> new PodLining.State(0, 1, 0, false, false));
+                        PodLining.modify(scene.mole(), lining -> LiningStocks.state(0, 1, 0, false, false));
                         scene.expect(
                                 ObjectiveState.OPEN_STEP, "staying_safe.line_slab", "lava and a brick in the rack");
-                        PodLining.modify(scene.mole(), lining -> new PodLining.State(0, 0, 0, false, false));
+                        PodLining.modify(scene.mole(), lining -> LiningStocks.state(0, 0, 0, false, false));
                         WorldData.with(
                                 scene.server(),
                                 BuildingPower.TYPE,

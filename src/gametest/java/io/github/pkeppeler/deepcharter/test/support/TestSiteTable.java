@@ -512,7 +512,7 @@ final class TestSiteTable {
 
         row("PodLinerTest", 1, 5199, 5210, 48, 23, 3411, 3421);
 
-        row("PodLiningDrillTest", 1, 3695, 3706, 64, 4, 3295, 3305);
+        row("PodLiningDrillTest", 1, 3695, 3706, 64, 5, 3295, 3305);
 
         row("PodNearLethalLandingTest", 1, 22000, 22014, 64, 6, 22000, 22008);
 
@@ -763,6 +763,9 @@ final class TestSiteTable {
         // The tower by unloaded chunks: the forced chunk (9500, 9375) and three rings round it.
         claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
         exempt("FoundingMoleHangarTest", spawn);
+        exempt("GateBreakerTest", spawn);
+        exempt("HangarHatchTest", spawn);
+        claim("HangarHatchTest", 0, 170000, 170031, 170000, 170015);
         exempt("HaulRoadLampReachTest", spawn);
         exempt("HaulRoadSalvageTest", "sets a pad in campaign_sample's yard and restores it within the one tick");
         exempt("HaulRoadToolboxTest", spawn);
