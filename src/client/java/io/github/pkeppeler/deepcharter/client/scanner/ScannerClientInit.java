@@ -19,6 +19,7 @@ public final class ScannerClientInit {
         ScannerViewKeys.register();
         ClientExplored.init();
         XrayView.init();
+        ClientCrew.init();
         // What a survey slip does when read (#1653), after its spec line.
         ItemTooltipCallback.EVENT.register(
                 (stack, context, flag, lines) -> SurveySlipItem.tooltip(stack).ifPresent(lines::add));

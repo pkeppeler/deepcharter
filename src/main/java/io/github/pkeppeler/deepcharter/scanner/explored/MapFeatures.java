@@ -10,8 +10,9 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
  * @param memory    the large view shows everything explored, in the side view along the way the pod faces
  * @param fromAbove the view from above, and all three views linked
  * @param outlines  explored space near a side view's cut is outlined, with its distance
+ * @param crew      what the rest of the player's charter explored, where they are, and the waypoints they share
  */
-public record MapFeatures(boolean memory, boolean fromAbove, boolean outlines) {
+public record MapFeatures(boolean memory, boolean fromAbove, boolean outlines, boolean crew) {
     /**
      * What {@code pod} shows, by its map parts. Both sides ask it: the server sends nothing that the pod does not show.
      * Each part works over the one before it, so one whose part below is gone shows nothing.
@@ -19,7 +20,8 @@ public record MapFeatures(boolean memory, boolean fromAbove, boolean outlines) {
     public static MapFeatures of(PodEntity pod) {
         boolean memory = PodComponents.effectiveTier(pod, ComponentTrack.MAP_MEMORY) > 0;
         boolean fromAbove = memory && PodComponents.effectiveTier(pod, ComponentTrack.MAP_ABOVE) > 0;
+        boolean outlines = fromAbove && PodComponents.effectiveTier(pod, ComponentTrack.MAP_OUTLINES) > 0;
         return new MapFeatures(
-                memory, fromAbove, fromAbove && PodComponents.effectiveTier(pod, ComponentTrack.MAP_OUTLINES) > 0);
+                memory, fromAbove, outlines, outlines && PodComponents.effectiveTier(pod, ComponentTrack.MAP_CREW) > 0);
     }
 }

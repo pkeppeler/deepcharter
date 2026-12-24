@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.stream.Stream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -38,6 +39,8 @@ public final class WaypointScreen extends CrtScreen {
     private static final int MARK_HEIGHT = 18;
     private static final int MARK_GAP = 3;
 
+    private static final String SHARED = "shared";
+
     private final OptionalInt id;
     private final Waypoint.Spot spot;
     private final Screen back;
@@ -49,7 +52,7 @@ public final class WaypointScreen extends CrtScreen {
     private @Nullable CrtButton save;
     /** Whether the screen has been laid out once. */
     private boolean opened;
-    /** The labels of the two switches as they were laid out. */
+    /** The labels of the switches as they were laid out. */
     private List<String> switches = List.of();
 
     private WaypointScreen(
@@ -178,18 +181,29 @@ public final class WaypointScreen extends CrtScreen {
         id.ifPresent(own -> {
             addSwitch(0, () -> ClientWaypoints.toggle(minecraft, own));
             addSwitch(1, () -> ClientWaypoints.follow(minecraft, own));
+            addSwitch(2, () -> ClientWaypoints.share(own));
         });
         refresh();
     }
 
-    /** What the two switches of the list say for this waypoint now: hide or show, and track; none for a new one. */
+    /**
+     * What the switches say for this waypoint now: the list's two, hide or show and track, and on a charter whether it
+     * is shared with the crew; none for a new one.
+     */
     private List<String> switches() {
         return id.isEmpty()
                 ? List.of()
                 : ClientWaypoints.find(minecraft, id.getAsInt())
-                        .map(now -> List.of(
-                                now.shown() ? "hide" : "show",
-                                ClientWaypoints.isFollowed(minecraft, now.id()) ? "followed" : "follow"))
+                        .map(now -> Stream.of(
+                                        Stream.of(now.shown() ? "hide" : "show"),
+                                        Stream.of(
+                                                ClientWaypoints.isFollowed(minecraft, now.id())
+                                                        ? "followed"
+                                                        : "follow"),
+                                        Stream.of(ClientCrewWaypoints.isShared(now.id()) ? SHARED : "share")
+                                                .filter(any -> ClientWaypoints.hasCrew()))
+                                .flatMap(label -> label)
+                                .toList())
                         .orElse(List.of());
     }
 
@@ -202,7 +216,7 @@ public final class WaypointScreen extends CrtScreen {
                             BUTTON_HEIGHT,
                             Component.translatable("screen.deepcharter.waypoints." + switches.get(index)),
                             pressed -> press.run())
-                    .selected(switches.get(index).equals("followed")));
+                    .selected(List.of("followed", SHARED).contains(switches.get(index))));
         }
     }
 
@@ -287,6 +301,15 @@ public final class WaypointScreen extends CrtScreen {
         for (String line : why) {
             CrtDraw.glowText(graphics, font, line, left, y, tuning.refusalColor());
             y += font.lineHeight;
+        }
+        if (why.isEmpty() && switches.contains(SHARED)) {
+            // Only while it is: that is when a player asks who sees it.
+            String who = Component.translatable("screen.deepcharter.waypoint.shared_note")
+                    .getString();
+            for (String line : CrtText.wrap(font, who, contentWidth(MARGIN))) {
+                CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
+                y += font.lineHeight;
+            }
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         // Over the buttons' faces, which the class before drew.
