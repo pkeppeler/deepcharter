@@ -19,6 +19,7 @@ Usage: tools/py tools/lang_repeat_gate.py [--base origin/main] [--head <commit>]
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import re
 import subprocess
@@ -67,12 +68,13 @@ class Repeat:
     key: str
     words: str
     raws: frozenset[str]
+    removed: bool = False  # the key is gone, so reading it would show the raw key
 
     def message(self) -> str:
-        return (
-            f"{self.path}:{self.line}: repeats \"{self.words}\", which {self.key} no longer says: read the line with "
-            f"Component.translatable(\"{self.key}\") or write its new words"
-        )
+        said = f"{self.path}:{self.line}: repeats \"{self.words}\", which "
+        if self.removed:
+            return said + f"{self.key} said before it was removed: drop or rewrite the assertion"
+        return said + f"{self.key} no longer says: read the line with Component.translatable(\"{self.key}\") or write its new words"
 
 
 def _unescape(body: str) -> str:
@@ -261,7 +263,8 @@ def violations(root: Path, base: str, head: str | None) -> list[Repeat]:
         )
     new = lang(read(root, head, LANG, ".json"))
     words = gone(reworded(lang(read(root, merge_base, LANG, ".json")), new), new)
-    return repeats(read(root, head, TESTS, ".java"), words) if words else []
+    hits = repeats(read(root, head, TESTS, ".java"), words) if words else []
+    return [dataclasses.replace(r, removed=r.key not in new) for r in hits]
 
 
 def main(argv: list[str]) -> int:

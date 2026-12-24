@@ -140,6 +140,8 @@ class LangRepeatGateTest(unittest.TestCase):
     def test_a_removed_key_fails_the_test_that_repeats_it(self):
         code, output = self.run_gate(OLD, {}, f'expect("{OLD}");')
         self.assertEqual(1, code, output)
+        self.assertIn(f"which {KEY} said before it was removed: drop or rewrite the assertion", output)
+        self.assertNotIn("Component.translatable", output)
 
     def test_a_key_moved_to_another_fragment_did_not_change(self):
         self.commit({LANG: json.dumps({KEY: OLD}), TEST: java(f'expect("{OLD}");')})
