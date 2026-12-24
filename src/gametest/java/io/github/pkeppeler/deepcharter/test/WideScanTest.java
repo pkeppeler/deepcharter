@@ -51,7 +51,16 @@ public class WideScanTest {
 
     private static final int PODS = 5;
 
-    /** The most ticks a box waits for its next cubes, with every pod of this class scanning at once. */
+    /**
+     * The most ticks that a box alone takes: 10 by 10 by 9 cubes, all loaded and all written at a cost of 5, at 30 a
+     * tick. Boxes at once take that many times as long.
+     */
+    private static final int BOX_TICKS = 10 * 10 * 9 * 5 / 30;
+
+    /** The ticks from the start of one box to the next, for a pod that stands still. */
+    private static final int RESCAN_TICKS = 100;
+
+    /** The most ticks a box waits for its next cubes, with {@link #MANY_PODS} scanning at once. */
     private static final int LONGEST_WAIT = 10;
 
     /** More pods than a budget of single cubes shares out evenly. */
@@ -149,7 +158,12 @@ public class WideScanTest {
                 .thenSucceed();
     }
 
-    /** Tier 5 reads what lies in no sheet, and tells gas, finds and lava apart there. */
+    /**
+     * Tier 5 reads what lies in no sheet, and tells gas, finds and lava apart there. All of it lies in the first cubes
+     * of the pilot's first box, so this never waits for a box to end: how long one takes depends on how many share the
+     * budget. What a later look shows is held by {@link #aBlockPutBackShowsWithTheNextBox}, and that one follows by the
+     * tests of many pods.
+     */
     @GameTest(maxTicks = 1200)
     public void tierFiveReadsAllRoundThePod(GameTestHelper helper) {
         BlockPos find = new BlockPos(2, 2, 6);
@@ -169,9 +183,6 @@ public class WideScanTest {
                     remembers(helper, player, lava, Kind.LAVA);
                     remembers(helper, player, lava.north(), Kind.ROCK);
                 })
-                // What is dug out of the pilot's sight goes from the map with a later scan.
-                .thenExecute(() -> helper.setBlock(CORNER, Blocks.STONE))
-                .thenWaitUntil(() -> remembers(helper, player, CORNER, Kind.ROCK))
                 .thenSucceed();
     }
 
@@ -267,14 +278,12 @@ public class WideScanTest {
     /** A scan ends with the ride: what changes round the pod after the pilot has left does not reach their map. */
     @GameTest(maxTicks = 1200)
     public void aScanEndsWhenThePilotLeaves(GameTestHelper helper) {
-        bury(helper, CORNER, Blocks.GOLD_ORE);
         ServerPlayer player = pilot(helper, "LeavesEarly", POD, 5);
         helper.startSequence()
-                .thenWaitUntil(() -> remembers(helper, player, CORNER, Kind.ORE))
-                .thenExecute(() -> {
-                    expect(helper, ExploredProbe.isScanning(player), "the first box should still be under way");
-                    player.stopRiding();
-                })
+                // Seen in the tick after it began, before any of it is read.
+                .thenWaitUntil(
+                        () -> expect(helper, ExploredProbe.isScanningAllRound(player), "a box should be under way"))
+                .thenExecute(player::stopRiding)
                 .thenIdle(2)
                 .thenExecute(
                         () -> expect(helper, !ExploredProbe.isScanning(player), "the box should end with the ride"))
@@ -329,15 +338,17 @@ public class WideScanTest {
 
     /**
      * The worst case: five pilots with tier 5 at once. However many scan, no tick costs the server more than the
-     * limit, and each pilot still gets box after box.
+     * limit, and each pilot still gets box after box. It waits for whole boxes, so it is a batch of its own.
      */
-    @GameTest(maxTicks = 2400)
+    @GameTest(environment = "deepcharter-test:wide_scan_five_pods", maxTicks = 3 * (PODS * BOX_TICKS + RESCAN_TICKS))
     public void fivePodsWithTheBestScannerKeepToTheLimit(GameTestHelper helper) {
         keepsToTheLimit(helper, PODS);
     }
 
-    /** The limit is the server's: with more pods each waits longer, and none is left out. */
-    @GameTest(maxTicks = 4800)
+    /** The limit is the server's: with more pods each waits longer, and none is left out. A batch of its own too. */
+    @GameTest(
+            environment = "deepcharter-test:wide_scan_many_pods",
+            maxTicks = 3 * (MANY_PODS * BOX_TICKS + RESCAN_TICKS))
     public void manyPodsWithTheBestScannerKeepToTheSameLimit(GameTestHelper helper) {
         keepsToTheLimit(helper, MANY_PODS);
     }
