@@ -27,6 +27,7 @@ src/main/java/io/github/pkeppeler/deepcharter/layer/StructurePlan.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/StructureSite.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/Zones.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/gen/*
+src/main/java/io/github/pkeppeler/deepcharter/layer/mixin/MaterialSystemMixin.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/mixin/NoiseBasedChunkGeneratorMixin.java
 src/main/java/io/github/pkeppeler/deepcharter/ore/FindClearance.java
 src/main/java/io/github/pkeppeler/deepcharter/ore/ZoneFillFeature.java

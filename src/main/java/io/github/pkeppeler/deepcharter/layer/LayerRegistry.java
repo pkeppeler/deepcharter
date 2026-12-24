@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.layer.gen.GrainedCrustPass;
 import io.github.pkeppeler.deepcharter.layer.gen.InChunkOffsetPlacement;
 import io.github.pkeppeler.deepcharter.layer.gen.LayerRowsPlacement;
 import io.github.pkeppeler.deepcharter.layer.gen.NarrowCaveFunction;
+import io.github.pkeppeler.deepcharter.layer.gen.SpansRule;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.layer.gen.YBandFunction;
 import io.github.pkeppeler.deepcharter.layer.gen.ZoneBiomeSource;
@@ -52,6 +53,7 @@ public final class LayerRegistry {
         CrateCaveFeature.register();
         BadgerShrineFeature.register();
         StrataRule.register();
+        SpansRule.register();
         NarrowCaveFunction.register();
         YBandFunction.register();
     }

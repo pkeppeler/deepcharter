@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.test.support.LayerConceptScenes;
 import io.github.pkeppeler.deepcharter.test.support.LayerConceptScenes.Scene;
 import io.github.pkeppeler.deepcharter.test.support.LayerConceptScenes.Size;
 import io.github.pkeppeler.deepcharter.test.support.LayerConceptScenes.View;
+import io.github.pkeppeler.deepcharter.test.support.Strays;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +29,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -224,12 +223,7 @@ final class LayerConceptsWorld {
         long deadline = System.nanoTime() + SETTLE_LIMIT_NANOS;
         int stable = 0;
         while (stable < SETTLE_STABLE_POLLS) {
-            serverDo(server -> server.getAllLevels()
-                    .forEach(level -> level.getAllEntities().forEach(entity -> {
-                        if (stray(entity)) {
-                            entity.discard();
-                        }
-                    })));
+            serverDo(Strays::discard);
             ctx.runOnClient(client -> client.particleEngine.clearParticles());
             ctx.waitTicks(SETTLE_POLL_TICKS);
             boolean lit = serverGet(server -> {
@@ -257,7 +251,7 @@ final class LayerConceptsWorld {
 
     private static boolean rendered(Minecraft client) {
         for (Entity entity : ClientLight.clientLevel(client).entitiesForRendering()) {
-            if (stray(entity)) {
+            if (Strays.isStray(entity)) {
                 return false;
             }
         }
@@ -272,10 +266,6 @@ final class LayerConceptsWorld {
             }
         }
         return ClientWait.isWorldDrawn(client);
-    }
-
-    private static boolean stray(Entity entity) {
-        return entity instanceof Mob || entity instanceof ItemEntity;
     }
 
     private static ServerPlayer player(MinecraftServer server) {

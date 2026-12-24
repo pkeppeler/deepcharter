@@ -50,11 +50,12 @@ object GametestScan {
 	private const val TICK_WAIT_MARKER = "// tick-wait:"
 	private val tickWaitCall = Regex("""\bwaitFor(?:Screen)?\s*\(""")
 	// LevelRenderer.hasRenderedAllSections is true before anything is queued, so a wait on it alone lets a client test look at the world
-	// before it is drawn (#2341). A call or method reference anywhere in src/gametest, outside support/ClientWait.java, is flagged: wait with
+	// before it is drawn (#2341). Fabric's waitForChunksRender ends in that same bare check (#2380). A call or method reference to either,
+	// anywhere in src/gametest outside support/ClientWait.java, is flagged: wait with
 	// ClientWait.worldDrawn, or put ClientWait.isWorldDrawn in a poll that waits for more. One that another check in the same condition
 	// covers carries the comment below, with a reason, on its statement or the comment line above it. The scan does not judge the reason.
 	private const val DRAWN_MARKER = "// drawn-ok:"
-	private val bareDrawnCheck = Regex("""\bhasRenderedAllSections\b""")
+	private val bareDrawnCheck = Regex("""\b(?:hasRenderedAllSections|waitForChunksRender)\b""")
 	// A server GameTest shares its world with every test beside it, so a clock write moves the sky or gameplay time under them, and a game-time or
 	// day-time write moves every arming window, due time and cooldown (#2120). It goes through TestClocks.paused or TestClocks.atGameTime (each restores
 	// in a finally on the same tick) or carries the marker below, with a reason, on its statement or the comment line above it.
@@ -1038,7 +1039,8 @@ object GametestScan {
 				for (bare in bareDrawnCheck.findAll(text)) {
 					val line = lineOf(text, bare.range.first)
 					if (!marked(markedNear, rawLines, line, DRAWN_MARKER)) {
-						problems.add("$className:${line + 1} asks hasRenderedAllSections, which is true before anything is queued (#2341); wait with ClientWait.worldDrawn(context), or put ClientWait.isWorldDrawn(client) in a poll that waits for more, or mark a call that another check in the same condition covers with '$DRAWN_MARKER <reason>'")
+						val asks = if (bare.value == "waitForChunksRender") "waits with waitForChunksRender, whose last check is hasRenderedAllSections" else "asks hasRenderedAllSections"
+						problems.add("$className:${line + 1} $asks, which is true before anything is queued (#2341); wait with ClientWait.worldDrawn(context) (worldDrawn does not wait for the chunks in render distance: a picture of distant terrain calls waitForChunksDownload() first), or put ClientWait.isWorldDrawn(client) in a poll that waits for more, or mark a call that another check in the same condition covers with '$DRAWN_MARKER <reason>'")
 					}
 				}
 			}
