@@ -33,8 +33,10 @@ the change and the test), and:
     tests that read the language wholesale; a key that is still in the file and that no Java file names runs both suites whole;
   - a change under src/main or balance/ always runs BalanceModelTest, EconomyBalanceTest and EconomyTest, which hold the game's balance (ADR 0222,
     ADR 0229), the last from the class files;
+  - a test that repeats words of a changed or removed lang value runs too (tools/lang_repeat_gate.py, #2374);
   - a sound event (sounds.json), a sound file (through the events that play it) and any other asset run the tests that reach the Java
-    members naming it, plus the server classes that name an asset path; one no Java file names runs the whole client suite.
+    members naming it, plus the server classes that name an asset path; one no Java file names runs the whole client suite, and one whose
+    naming files reach no client test (a GUI sprite drawn through a hub, #2376) runs the client tests of their packages, as below.
 
 A changed Java file whose change reaches no test (a hub's override body or header, a member nothing names) runs the tests of its package, and
 if it has none those of the packages above, the ones that name it most first; `why-full` names the file, and the log the tests left out
@@ -48,6 +50,7 @@ the shard weights and the budget file affect no GameTest. A class with no @GameT
 import argparse
 import fnmatch
 import functools
+import itertools
 import json
 import re
 import subprocess
@@ -58,6 +61,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_reach as reach  # noqa: E402
 import ci_shards as shards  # noqa: E402
+import lang_repeat_gate as lang_repeats  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 # The affected classes outweighing this share of a suite run it whole: the partial run would save little and trust the mapping more.
@@ -182,6 +186,7 @@ class Selection:
         self.seeds_changed: set[str] = set()
         self.reasons: list[str] = []
         self.by_file: dict[str, "Selection"] = {}
+        self.by_asset: dict[str, "Selection"] = {}
 
     def seed(self, path: str, names: frozenset[str] | None) -> None:
         held = self.seeds.get(path, frozenset())
@@ -288,18 +293,35 @@ def _silent(
     return found
 
 
+def _unseen_assets(graph: reach.Graph, out: Selection, client_leaves: frozenset[str]) -> list[tuple[str, list[str]]]:
+    """The changed assets whose naming files reach no client test (#2376), each with the client tests of their packages, the files taking
+    turns, best first."""
+    found = []
+    for relative, one in sorted(out.by_asset.items()):
+        if graph.reach(one.seeds) & client_leaves:
+            continue
+        ranked = [graph.nearby_tests(p, client_leaves) for p in sorted(one.seeds)]
+        turns = (t for group in itertools.zip_longest(*ranked) for t in group if t is not None)
+        found.append((relative, list(dict.fromkeys(turns))))
+    return found
+
+
 def _seed_literals(graph: reach.Graph, naming: dict[str, set[str]], out: Selection) -> None:
     for path, literals in naming.items():
         out.seed(path, graph.literal_names(path, literals))
 
 
 def _select_lang(graph: reach.Graph, root: Path, paths: list[str], texts: Texts, out: Selection) -> None:
+    before: dict[str, str] = {}
+    after: dict[str, str] = {}
     for path in paths:
         old, new = texts(path)
         keys = reach.changed_keys(old, new)
         if keys is None:
             out.widen({"server", "client"}, f"{path}: not a JSON object on both sides")
             return
+        before.update(json.loads(old) if old is not None else {})
+        after.update(json.loads(new) if new is not None else {})
         present = set(json.loads(new)) if new is not None else set()
         for key in sorted(keys):
             naming = graph.files_naming(reach.names_lang_key(key))
@@ -310,6 +332,10 @@ def _select_lang(graph: reach.Graph, root: Path, paths: list[str], texts: Texts,
             _seed_literals(graph, naming, out)
     if paths:
         out.extra_tests |= {p for p in graph.sources if p.startswith("src/gametest/") and _READS_LANGUAGE.search((root / p).read_text())}
+    # Every old part, not only those no value has: a value with a sentence added still holds the old one, and an equality check fails.
+    tests = ((p, s.text) for p, s in graph.sources.items() if p.startswith("src/gametest/"))
+    for repeat in lang_repeats.repeats(tests, lang_repeats.reworded(before, after)):
+        _seed_literals(graph, {repeat.path: set(repeat.raws)}, out)
 
 
 def _select_assets(graph: reach.Graph, paths: list[str], texts: Texts, out: Selection) -> None:
@@ -328,8 +354,11 @@ def _select_assets(graph: reach.Graph, paths: list[str], texts: Texts, out: Sele
         if matchers is None or not all(naming):
             out.widen({"client"}, f"{relative}: no Java file names it")
             continue
+        one = Selection()
         for found in naming:
-            _seed_literals(graph, found, out)
+            _seed_literals(graph, found, one)
+        out.merge(one)
+        out.by_asset[relative] = one
 
 
 def _select(graph: reach.Graph, root: Path, changed: list[str], texts: Texts, out: Selection, base_known: bool) -> None:
@@ -413,6 +442,16 @@ def plan(
                 reason = "its change reaches no test, and no test refers to its packages"
             selection.reasons.append(f"{Path(path).name}: {reason}")
             log(f"{Path(path).name}: {reason}")
+        for relative, tests in _unseen_assets(graph, selection, client_leaves):
+            named = ", ".join(sorted(Path(p).stem for p in selection.by_asset[relative].seeds))
+            reason = f"the files that name it ({named}) reach no client test"
+            if tests:
+                silent.append(([Path(t).stem for t in tests], {"client"}))
+                reason += f", so it runs tests of their packages ({len(tests)} to choose from)"
+                selection.reasons.append(f"{relative}: {reason}")
+            else:
+                selection.widen({"client"}, f"{relative}: {reason}, and no client test refers to their packages")
+            log(f"{relative}: {reason}")
         via: dict[str, str] = {}
         reached = graph.reach(selection.seeds, via, tests_only=selection.tests_only - selection.seeds_changed) | selection.extra_tests
         for path in sorted(reached & graph.leaves):

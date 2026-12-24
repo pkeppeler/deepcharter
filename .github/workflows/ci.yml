@@ -428,6 +428,9 @@ jobs:
       - name: comment lines added over 120 columns
         if: matrix.part == 1
         run: tools/py tools/comment_length_gate.py --head HEAD
+      - name: tests that repeat reworded lang lines
+        if: matrix.part == 1
+        run: tools/py tools/lang_repeat_gate.py --head HEAD
       - name: shellcheck (pinned in tools/shellcheck.sh)
         if: matrix.part == 1
         run: |
