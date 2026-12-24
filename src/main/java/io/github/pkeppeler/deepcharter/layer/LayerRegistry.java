@@ -25,11 +25,10 @@ import net.minecraft.server.level.TicketType;
  * placement and feature register in code. */
 public final class LayerRegistry {
     /**
-     * The ticket that holds the arrival area of the next dimension (#1159, ADR 0089): it loads and simulates the
-     * chunks, keeps the dimension active, and is not saved ({@code FLAG_PERSIST} unset), so a restart finds no ticket
-     * and the approach starts again. It lapses {@link LayerTuning#seamTicketTimeout()} ticks after its last refresh.
-     * Vanilla's own types do not fit: {@code PORTAL} and {@code ENDER_PEARL} time out at 300 and 40 ticks and are
-     * shared with portals and pearls.
+     * The ticket that holds the arrival area of the next dimension (#1159, ADR 0089): it loads and simulates the chunks, keeps the
+     * dimension active, and is not saved ({@code FLAG_PERSIST} unset), so a restart finds no ticket and the approach starts again. It lapses
+     * {@link LayerTuning#seamTicketTimeout()} ticks after its last refresh. Vanilla's own types do not fit: {@code PORTAL} and
+     * {@code ENDER_PEARL} time out at 300 and 40 ticks and are shared with portals and pearls.
      */
     public static final TicketType SEAM_ARRIVAL = Registry.register(
             BuiltInRegistries.TICKET_TYPE,
