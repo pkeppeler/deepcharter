@@ -732,7 +732,8 @@ public final class PodMenu extends SlottedMenu {
 
     /**
      * Why hold slot {@code window} of the page takes nothing now: past the bay's size, a full bay, or no hold to put it
-     * in.
+     * in. A hold with more in it than its bay takes (a smaller bay, or a bay whose tier got smaller, #2267) takes
+     * nothing more, not even onto a stack, until it fits.
      */
     private Optional<Component> holdRefusal(int window) {
         if (server.isPresent()) {
@@ -747,7 +748,7 @@ public final class PodMenu extends SlottedMenu {
         if (holdIndex(window) >= capacity()) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.past_the_bay", capacity()));
         }
-        if (hold.getItem(window).isEmpty() && occupied() >= capacity()) {
+        if (occupied() > capacity() || (hold.getItem(window).isEmpty() && occupied() >= capacity())) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.hold_full", capacity()));
         }
         return Optional.empty();

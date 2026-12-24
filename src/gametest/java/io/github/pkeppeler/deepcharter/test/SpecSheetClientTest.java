@@ -291,7 +291,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                 textsOf(item("scanner_unit")).contains(tierOne),
                 "the scanner unit fits as tier 1, " + tierOne + ", it draws " + textsOf(item("scanner_unit")));
         require(
-                textsOf(item("part_hull")).containsAll(List.of("100 HP", "300 HP")),
+                textsOf(item("part_hull")).containsAll(List.of("100 HP", "350 HP")),
                 "a stock hull is 100 HP and tier 2 is 300, it draws " + textsOf(item("part_hull")));
         require(textsOf(item("part_radiator")).contains("HEAT 75%"), "the radiator's tier 2 lowers the heat to 75%");
         require(

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.IntFunction;
+import java.util.stream.Stream;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -50,6 +51,8 @@ public enum UpgradeStat {
     SPEED(ComponentTrack.ENGINE, Shown.RISE, Unit.PLAIN, axis(ComponentTrack.ENGINE, PartAxis.HORIZONTAL_SPEED)),
     TANK(ComponentTrack.FUEL_TANK, Shown.CHANGE, Unit.LITRES, axis(ComponentTrack.FUEL_TANK, PartAxis.TANK_LITRES)),
     CARGO(ComponentTrack.CARGO_BAY, Shown.CHANGE, Unit.SLOTS, axis(ComponentTrack.CARGO_BAY, PartAxis.CARGO_SLOTS)),
+    /** The share of its weight that ore in the bay puts on the rotor (#2267): the frame of a big bay bears the rest. */
+    ORE_WEIGHT(ComponentTrack.CARGO_BAY, Shown.CHANGE, Unit.SHARE, tier -> UpgradeTuning.DEFAULT.oreWeightShare(tier)),
     HEAT_DAMAGE(
             ComponentTrack.RADIATOR,
             Shown.CHANGE,
@@ -77,6 +80,12 @@ public enum UpgradeStat {
             Shown.CHANGE,
             Unit.HP,
             tier -> PodHeatShieldTuning.DEFAULT.tier(tier).hullPerBrick()),
+    /** The share of a gas blast that the shield soaks with its bricks (#2267). */
+    GAS_SOAKED(
+            ComponentTrack.HEAT_SHIELD,
+            Shown.CHANGE,
+            Unit.SHARE,
+            tier -> PodHeatShieldTuning.DEFAULT.tier(tier).gasShare()),
     /** The canisters the coolant system's rack holds (#1666): the pump fills it. */
     COOLANT_CANISTERS(ComponentTrack.COOLANT, Shown.CHANGE, Unit.CANISTERS, tier ->
             (float) PodCoolantTuning.DEFAULT.tier(tier).canisters()),
@@ -177,13 +186,26 @@ public enum UpgradeStat {
         };
     }
 
-    /** The figures of {@code track}, one for each axis it moves or else its own: the first is its spec sheet's. */
+    /**
+     * The figures of {@code track}, one for each axis it moves and then those of its own tuning: the first is its spec
+     * sheet's.
+     */
     public static List<UpgradeStat> of(ComponentTrack track) {
-        List<PartAxis> axes = PodComponents.axes(track);
-        if (!axes.isEmpty()) {
-            return axes.stream().map(UpgradeStat::of).toList();
-        }
-        return Arrays.stream(values()).filter(stat -> stat.track == track).toList();
+        return Stream.concat(
+                        PodComponents.axes(track).stream().map(UpgradeStat::of),
+                        Arrays.stream(values()).filter(stat -> stat.track == track))
+                .distinct()
+                .toList();
+    }
+
+    /** False for a figure that only some tiers of its track change, between two that do not: a gain leaves it out. */
+    private boolean moves(int from, int to) {
+        return switch (this) {
+            case ORE_WEIGHT, GAS_SOAKED ->
+                !value(to).orElseThrow().equals(value(from).orElse(0f));
+            // enum-default: every other figure is one that each tier of its track changes, or the one it is rated by
+            default -> true;
+        };
     }
 
     /** The lang key of the figure's phrase, such as "LIFT". */
@@ -255,6 +277,9 @@ public enum UpgradeStat {
         List<UpgradeStat> stats = of(track);
         for (int i = 0; i < stats.size(); i++) {
             UpgradeStat stat = stats.get(i);
+            if (!stat.moves(from, to)) {
+                continue;
+            }
             line.append(i == 0 ? "" : ", ").append(stat.gain(from, to, stat == TANK ? tankScale : 1f));
         }
         return line;

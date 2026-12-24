@@ -4,6 +4,33 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 **"Runs" in this log.** Until #2294 prices were counted in "runs": a short bore worth $123 net in layer 1 and $452 in layer 2. A run was never a whole dive. In the model that holds the balance now ([balance.md](balance.md), [ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) a layer 1 run is about a quarter of a dive and a layer 2 run a little under half. The sections below keep the figures of their time, and the tests they name now count in dives or minutes.
 
+**Prices and part sizes in this log are of their time too.** [What upgrades do and cost](#what-upgrades-do-and-cost-2267) has the ones since #2267, and `balance/snapshot.txt` always has today's.
+
+## What upgrades do and cost (#2267)
+
+**Problem.** The balance model found four parts that did nothing and five too weak to feel. Weight was the cause: a stock engine cannot climb with more than about 10 light ores, so a 25-slot bay stayed over half empty, and each engine tier lifted only 7% more. The user agreed to the values below (2026-12-24), from a page of before and after.
+
+| Part | Tier 0 to 4 | Price, tier 1 to 4 |
+|---|---|---|
+| Cargo bay | 7, 10, 14, 20, 28 slots | $200, $1,600, $3,500, $12,000 |
+| Engine, lift against stock | 1, 1.3, 1.8, 2.4, 3.2 | $600, $1,400, $4,500, $15,000 |
+| Drill, speed against stock | 1, 1.4, 2, 2.65, 3.7 | $400, $1,300, $4,000, $13,000 |
+| Fuel tank | 10, 13, 17, 25, 36 L | $500, $1,100, $3,800, $12,000 |
+| Hull | 100, 180, 350, 750, 1,400 | $500, $1,000, $4,200, $14,000 |
+| Radiator | as before | $1,000, $2,500, $6,000, $24,000 |
+
+- **The bay and the engine take turns.** With the engine of its own tier a bay just fills in layers 1 and 2, so each one bought makes the other worth buying. A bay bought before its engine adds almost nothing.
+- **From tier 3 the bay's frame bears part of the ore's weight:** 15% at tier 3, 30% at tier 4. Deep ore weighs three to six times as much as Ironium, so no pod fills a big bay with it, and more slots alone gave nothing. Only what is in the hold counts, not packs, spoil or a towed pod.
+- **An engine's speed has a table of its own,** as before: 7% faster a tier. One table for both would drive a tier 4 pod three times as fast.
+- **The top heat shield soaks half of a gas blast** with the same bricks, since a tier 2 rack already outlasts the lava of a dive in layer 3.
+- **Drills 3 and 4 dig 6% faster** than before (user, 2026-12-24). The stock drill and tiers 1 and 2 are as they were.
+- **Finds follow the dives:** relics $800 and the first colony's payroll $3,400. Fossils stay at $2,300 (A), still two fifths of a dive: they are so common in layer 3's walls that a dearer one lifts the layer's whole income, and giving up a wreck there would get too cheap. The items a dive uses up follow too, held to a share of a dive by `EconomyAffordabilityTest`.
+- **A pod from before keeps all it has.** A hold with more in it than its bay now takes shows all of it, sells it and hands it out, and takes nothing, not even onto a stack, until it fits. Hull points and the fuel gauge stay as saved. No tank or hull got smaller (`PartRetuneTest`).
+
+**Trade-off.** Fuller pods stay down longer, so with only the main parts more deep dives turn back for the hull's sake. That is what radiators, sounders and shields are for, and `balance/snapshot.txt` shows it on each `dive` line.
+
+**Knobs.** `UpgradeTuning` (tiers, `engineSpeeds`, `oreWeightShares`), `PodHeatShieldTuning.Tier.gasShare`, `FindKind`, `FindSetTuning.vaultPayroll`.
+
 ## Cicatrium pacing (issue 209)
 
 **Superseded by [Restore costs](#restore-costs-1609-1679-user-decisions) (#1679).** The Prospector restore cost $1,390 and 3 Cicatrium. Cicatrium sits only in Shift Change (0.02% per block) and Prospector's Run (0.06%), so 3 took about 50 runs of the deepest zone, and the Company advanced each charter the first 3 against its contract: spent once per charter, never put in a pack, shown as one line under the console's restore prices. At the friends playtest the advance was missed and the crew read Cicatrium as an impossible prerequisite. #1679 took Cicatrium and the advance out of the restore. The rejected alternatives still hold for any later catalyst: a rate that pays out in a few runs makes the ore the best sale (3 in 4 runs needed 13 times the deepest zone's rate), and a cheaper restore makes the catalyst a trinket.
@@ -123,7 +150,7 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 | Layer | Kind | Finds | Colony price | Outpost price | Mass |
 |---|---|---|---|---|---|
 | 1 | Claim-era tools | Rig Tripod Legs, Rig Crank Wheel, Rig Drill Rod, Star Drill Bit, Claim Lantern, Claim Stake | $125 | $100 | 3 (Platinium's) |
-| 2 | First-colony relics | Headframe Leg, Headframe Brace, Winding Wheel, Cable Drum, Pit Bell, Colony Nameplate | $560 | $448 | 4 (Einsteinium's) |
+| 2 | First-colony relics | Headframe Leg, Headframe Brace, Winding Wheel, Cable Drum, Pit Bell, Colony Nameplate | $800 | $640 | 4 (Einsteinium's) |
 | 3 | Fossils | Fossil Skull, Neck, Ribcage, Forelimbs, Hind Limbs, Tail | $2,300 | $1,840 | 5 (Mendelevium's) |
 
 **A find is cargo with mass.** It sells at a terminal (the ore processor at the colony, or an outpost's sell terminal at the outpost's share, 80%) for about one run's net income at its layer, priced at the terminal where that layer's runs end (A, #1883 review): layer 1's runs start and sell at the colony, layer 2's and 3's at the outpost on the layer 1 floor. `FindsTest` holds each to a share of a dive now (0.22 to 0.35 of one in layer 1, 0.34 to 0.53 in layer 2, 0.66 to 1.04 in layer 3). That is the old band of 0.8 to 1.25 of the run that prices were set by: a stock Mole in layer 1 from the colony ($123 net; a find $125 there), a Mole with tier 2 parts in layer 2 from the outpost ($452; a relic $448 there), a Prospector with tier 3 parts in layer 3 from the outpost ($1,829; a fossil $1,840 there). The colony pays more, as it does for ore. A detour to one pays like an extra run. It weighs what its layer's dearest ore does, so it costs that much hold space and lift. The processor's SELL ALL POD CARGO and SELL ALL CARRIED CARGO sell finds with the ore, and say how many. Its price list shows ore only: a find's prices are on its tooltip and on the tier 3 scanner. WITHDRAW ORE moves ore only; a find stays in the hold until it is sold, or taken out on the pod screen. A Tally takes ore only, so it leaves finds alone, and a wreck's salvage hands a find over with the rest of the hold.

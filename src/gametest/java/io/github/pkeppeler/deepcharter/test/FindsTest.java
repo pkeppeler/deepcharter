@@ -56,7 +56,7 @@ public class FindsTest {
      * runs (ADR 0222).
      */
     private static final Map<Integer, List<Double>> DIVE_SHARES =
-            Map.of(1, List.of(0.22, 0.35), 2, List.of(0.34, 0.53), 3, List.of(0.66, 1.04));
+            Map.of(1, List.of(0.22, 0.35), 2, List.of(0.34, 0.53), 3, List.of(0.34, 0.53));
 
     /**
      * The bore whose scanner reach should hold one find, as {@code OrePlacementTest} counts it: a stock Mole in layer

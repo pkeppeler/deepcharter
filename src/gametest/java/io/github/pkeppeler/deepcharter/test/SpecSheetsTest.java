@@ -444,8 +444,8 @@ public class SpecSheetsTest {
                 "tier 1 drills at x1.4 (2.8 over the stock 2)");
         expect(
                 helper,
-                argsOf(tiers.get(2).label()).equals(List.of("2", "500")),
-                "tier 2 is bought at $500, got %s",
+                argsOf(tiers.get(2).label()).equals(List.of("2", "1,300")),
+                "tier 2 is bought at $1,300, got %s",
                 argsOf(tiers.get(2).label()));
         SpecSheet radiator = SpecSheets.of(ComponentItems.item(ComponentTrack.RADIATOR));
         expect(
@@ -472,8 +472,8 @@ public class SpecSheetsTest {
         expect(
                 helper,
                 argsOf(hull.ratings().get(0).value()).equals(List.of("100"))
-                        && argsOf(hull.ratings().get(2).value()).equals(List.of("300")),
-                "a stock hull is 100 HP and tier 2 is three times that (30 over the stock 10), got %s",
+                        && argsOf(hull.ratings().get(2).value()).equals(List.of("350")),
+                "a stock hull is 100 HP and tier 2 is three and a half times that (35 over the stock 10), got %s",
                 hull.ratings());
         SpecSheet liner = SpecSheets.of(ComponentItems.item(ComponentTrack.LINER));
         expect(
@@ -546,8 +546,8 @@ public class SpecSheetsTest {
                 helper,
                 keyOf(adds.value()).equals("deepcharter.spec.unit.seconds")
                         && argsOf(adds.value()).equals(List.of("60"))
-                        && argsOf(row(helper, canister, "rating.price").value()).equals(List.of("150")),
-                "the air canister adds 60 S and costs $150, got %s",
+                        && argsOf(row(helper, canister, "rating.price").value()).equals(List.of("190")),
+                "the air canister adds 60 S and costs $190, got %s",
                 canister.ratings());
         SpecSheet ore = SpecSheets.of(item(OreType.GOLDIUM.itemId().getPath()));
         expect(

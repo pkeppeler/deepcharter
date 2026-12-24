@@ -186,6 +186,7 @@ OvergrowthTest 25
 OvergrowthVeneerTest 26
 PartFittingTest 4
 PartLiftTooltipTest 1
+PartRetuneTest 1
 PencilPathsTest 3
 PhonographTest 4
 PodAttachmentTest 5
