@@ -201,6 +201,8 @@ LIGHT_READS = {
     "getLightLevelDependentMagicValue": "float light = entity.getLightLevelDependentMagicValue();",
     "getPathfindingCostFromLightLevels": "float cost = level.getPathfindingCostFromLightLevels(pos);",
     "getLightValue": "int light = listener.getLightValue(pos);",
+    "getDataLayerData": "DataLayer data = listener.getDataLayerData(section);",
+    "getLightCoords": "int coords = LightCoordsUtil.getLightCoords(level, pos);",
     "getLightEngine": "var engine = level.getLightEngine();",
 }
 for read, statement in LIGHT_READS.items():

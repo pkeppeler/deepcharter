@@ -138,11 +138,12 @@ object GametestScan {
 	// a call from a helper the method's deadline covers) carries the comment below, with a reason, on its statement or the comment line above it.
 	// Heuristic: a read in a helper method outside every @GameTest method is only flagged inside a poll call of its own; an await on a Deadline anywhere in the method counts,
 	// even one that guards another wait.
-	// lightRead names every 26.3 method that answers from the light engine: BlockAndLightGetter's getBrightness, getRawBrightness and canSeeSky,
-	// LevelReader's and Entity's methods built on them, and getLightEngine with its listeners' getLightValue (#2379). A light read behind a
-	// method of the mod's own (ExploredSight reads getMaxLocalRawBrightness inside a scanner look) is not seen.
+	// lightRead names every direct read of light in 26.3: BlockAndLightGetter's getBrightness, getRawBrightness and canSeeSky, LevelReader's
+	// and Entity's methods built on them, LightCoordsUtil's getLightCoords, and getLightEngine with its listeners' getLightValue and
+	// getDataLayerData (#2379). Not seen: vanilla methods built on light (checkSpawnRules, Monster.isDarkEnoughToSpawn, Biome.shouldSnow and
+	// shouldFreeze, Level.precipitationAt) and the mod's own readers (ExploredSight, what the player's eyes see, behind ExploredProbe.look).
 	private const val LIGHT_WAIT_MARKER = "// light-wait-ok:"
-	private val lightRead = Regex("""\b(?:getBrightness|getRawBrightness|getMaxLocalRawBrightness|getEffectiveSkyBrightness|canSeeSky|canSeeSkyFromBelowWater|getLightLevelDependentMagicValue|getPathfindingCostFromLightLevels|getLightValue|getLightEngine)\b""")
+	private val lightRead = Regex("""\b(?:getBrightness|getRawBrightness|getMaxLocalRawBrightness|getEffectiveSkyBrightness|canSeeSky|canSeeSkyFromBelowWater|getLightLevelDependentMagicValue|getPathfindingCostFromLightLevels|getLightValue|getDataLayerData|getLightCoords|getLightEngine)\b""")
 	private val deadlineName = Regex("""\bDeadline\s*(?:\[\s*]\s*)*(\w+)""")
 	private val inlineDeadlineAwait = Regex("""\bFarChunks\s*\.\s*deadline\s*\([^)]*\)\s*\.\s*await\s*\(""")
 
