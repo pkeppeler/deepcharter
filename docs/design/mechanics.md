@@ -1629,7 +1629,7 @@ The runs are `EarlyRunModel`'s: a Mole with tier 2 parts nets $452 a layer 2 run
 **Hooked on foot (#1605, A).** The cable used to be fitted from the seat, and in the friends playtest it never hooked: a seated player's crosshair meets their own hull, so the click only ever picked the pod they sat in ("a pod cannot tow itself"). The user's call: the player gets out and connects the two pods on foot ([ADR 0119](../adr/0119-the-tow-cable-is-hooked-on-foot-by-right-clicking-one-pod-then-the-other.md)). With the cable in hand, a right-click picks the **tower** (a chain is drawn from it to the person, and the action bar says what to click next) and a second right-click on another pod hooks it as the towed pod, a wreck too; a wreck cannot be picked first. A click on empty ground, the cable leaving the hands, boarding a pod or 30 seconds (`TowTuning.pickTicks`) ends the pick, and a refused second click says why and keeps it. Right-clicking a towed pod frees it, as before. The cable does nothing from a seat, and says so. Pins: `TowCableOnFootTest`, `TowCableOnFootClientTest` (real right-clicks on the crosshair, a crewmate seated in the tow).
 
 
-**Taught at the moment it matters (#1600, A).** Nothing pointed at the cable when a pod was stuck, and with one crafted Mole a player (#1595, #1634) a crewmate's tow is the way back. Three cues, no new mechanic. `PodRescueHint` watches each pod: stranded in a layer, or left there by its pilot low on fuel (`PodFuel.isLow`), the owner charter's online members get one line with the pod's name, the layer and the place (`deepcharter.pod.rescue.*`); a deep wreck's report adds `deepcharter.wreck.tow_hint`. It speaks once per stay in a layer and resets on the surface or on a cable (a pod refuelled and stranded again in one stay is not told twice), says nothing on the surface (a walk), nothing for a healthy pod whose pilot steps out, and nothing for an unowned pod. The handbook's Fuel Is Life chapter has a page on the recipe and the procedure (hold the cable, 30 s, the reach), and a controls page covers hooking it. The recipe book is unchanged: the lead from holding string, the cable from the Prospector step; a quest card names only what its step asks for (SPEC). The charter line rescues no one (ADR 0104): it only says what the game already allows.
+**Taught at the moment it matters (#1600, A).** Nothing pointed at the cable when a pod was stuck, and with one crafted Mole a player (#1595, #1634) a crewmate's tow is the way back. Three cues, no new mechanic. `PodRescueHint` watches each pod: stranded in a layer, or left there by its pilot low on fuel (`PodFuel.isLow`), the owner charter's online members get one line with the pod's name, the layer and the place (`deepcharter.pod.rescue.*`); a deep wreck's report adds `deepcharter.wreck.tow_hint`. It speaks once per stay in a layer and resets on the surface or on a cable (a pod refuelled and stranded again in one stay is not told twice), says nothing on the surface (a walk), nothing for a healthy pod whose pilot steps out, and nothing for an unowned pod. The handbook's Fuel Is Life chapter has a page on the recipe and the procedure (hold the cable, 30 s, the reach), and a controls page covers hooking it. The cable and lead recipes are known from the start, with the rest of the rescue gear (#2261); a quest card names only what its step asks for (SPEC). The charter line rescues no one (ADR 0104): it only says what the game already allows.
 
 **Open questions.**
 - The towed pod does not turn to face its tower. A wreck hanging from a Mole could pitch and yaw with the line.
@@ -3866,6 +3866,20 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 - Should a wreck a charter-mate owns be scrappable by another member? Today the charter owns the wreck, so any member at the console can scrap it.
 - A Mole removed any way but a wreck holds its place for good. Nothing removes one today.
 - Should the hangar show where a wrecked Mole went down? The charter is told in chat when it happens (#67).
+
+## The hangar hatch (#2279, A)
+
+**Problem.** The bay had a solid roof, and its door is 4 wide and 4 high. A tower with a wreck behind it had to come down outside, line up and drag the wreck through the door: the game teaches a pod to come home from above, so the last ten blocks were the hardest.
+
+**The hatch.** A 5 x 5 opening in the roof over the middle of the bay, in a frame of luminous hazard paint with a Company lamp on each corner. The widest chassis (3.9) passes it with 0.55 blocks to spare each side. A tower comes down through it with what it tows hanging under, sets it on the floor, and the console restores it. A tug docks as before when it rests on the floor. Pods pass through each other, so a tower that comes straight down lands in its tow's space without harm: a Mole pilot who wants to see the floor flies aside once the line goes slack, then lands.
+
+**The bay's places** ring the hatch, 4.5 blocks from the middle, so nothing is parked where a tow comes down (`Hangar.freeSlot`). The places in the doorway on the east side fill last. The derelict Mole stands in one of them too.
+
+**What it lets in.** Daylight. No rain (no surface biome has any) and no creatures (none spawns in a surface biome and nothing climbs the roof). A person who walks in from the roof falls nine blocks and is hurt, not killed; a pod that drops through takes a hard landing as anywhere.
+
+**Older worlds** keep the solid roof and the old grid of places: the bay tells by the frame in its roof.
+
+**Open questions.** Roof doors that open for a pod above (#2279, option 2), as art later.
 
 ## The rescue tug (#1627, A)
 

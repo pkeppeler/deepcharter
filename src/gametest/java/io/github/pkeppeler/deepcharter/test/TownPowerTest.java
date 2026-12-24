@@ -47,11 +47,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
@@ -129,6 +131,8 @@ public class TownPowerTest {
     private static final BlockPos RACK = new BlockPos(3, 1, 1);
     /** The office's emergency lamp from the pad's centre, as tools/colony/town.py places it. */
     private static final BlockPos EMERGENCY_LAMP = new BlockPos(15, 4, -2);
+    /** The gate's battery lamp over its breaker (#2253), from the pad's centre, as tools/colony/town.py places it. */
+    private static final BlockPos GATE_LAMP = new BlockPos(-40, 3, -2);
 
     @GameTest
     public void theFuseFromTheBoxPowersTheTownOnce(GameTestHelper helper) {
@@ -235,6 +239,13 @@ public class TownPowerTest {
                 !rack.equals(wanted) && !rack.west().equals(wanted),
                 "the box keeps clear of the breaker and of the place to stand at it, got %s",
                 rack.toShortString());
+        // A colony built before #2253 stood its breaker one row north of the layout's, east of the gate.
+        BlockPos before = wanted.east(4).north(1);
+        expect(
+                helper,
+                TownLights.standingPlace(wanted, null, before::equals, pos -> true)
+                        .equals(before),
+                "a breaker that stood before the move is found, and no second one is stood");
         BlockPos stood = wanted.east(5).north(7);
         expect(
                 helper,
@@ -638,19 +649,23 @@ public class TownPowerTest {
                 expect(helper, state.getLightEmission() == 0, "%s", pos.toShortString() + " should give no light");
             }
             BlockPos lamp = colony.center().offset(EMERGENCY_LAMP);
-            List<BlockPos> burning = burning(level, colony);
+            Set<BlockPos> batteries = Set.of(lamp, colony.center().offset(GATE_LAMP));
+            Set<BlockPos> burning = new HashSet<>(burning(level, colony));
             expect(
                     helper,
-                    burning.equals(List.of(lamp)),
-                    "with no power only the office lamp at %s is lit, got %s",
-                    lamp.toShortString(),
+                    burning.equals(batteries),
+                    "with no power only the battery lamps at %s are lit, got %s",
+                    batteries,
                     burning);
             ChunkPos chunk = ChunkPos.containing(lamp);
             TownLights.drawChunk(level.getServer(), chunk, TownPowers.on());
             boolean throughTheFuse = burning(level, colony).contains(lamp);
             TownLights.drawChunk(level.getServer(), chunk, new TownPower());
             expect(helper, throughTheFuse, "the office lamp stays lit when the power goes on");
-            expect(helper, burning(level, colony).equals(List.of(lamp)), "and when the chunk is drawn dark again");
+            expect(
+                    helper,
+                    new HashSet<>(burning(level, colony)).equals(batteries),
+                    "and when the chunk is drawn dark again");
             BlockState candle = level.getBlockState(TestColony.anchor(colony, ColonyAnchor.CHAPEL_CANDLE));
             expect(helper, candle.getLightEmission() > 0, "%s", "the chapel candle burns with no power, got " + candle);
             BlockPos plinth = TestColony.anchor(colony, ColonyAnchor.CONTRACT_TERMINAL);
