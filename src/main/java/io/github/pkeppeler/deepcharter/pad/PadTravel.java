@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.repair.Teleports;
@@ -414,14 +415,15 @@ public final class PadTravel {
         if (arrived.isEmpty()) {
             return Optional.of(line("blocked"));
         }
-        Optional<CharterRefusal> unpaid = trip.onDebt()
-                ? Charters.spendOnDebt(server, trip.viewer(), price)
-                : Charters.spend(server, trip.viewer(), price);
+        Optional<CharterRefusal> unpaid = PlayLog.acting(
+                presser,
+                () -> trip.onDebt()
+                        ? Charters.spendOnDebt(server, trip.viewer(), price)
+                        : Charters.spend(server, trip.viewer(), price));
         unpaid.ifPresentOrElse(
                 refusal -> LOGGER.error(
                         "A pad trip went unbilled: {} of {} was refused: {}", fare, trip.viewer(), refusal),
                 () -> {
-                    PadEvents.BILLED.invoker().onBilled(server, presser, trip.viewer(), fare);
                     DebtNotices.tellBorrowed(server, presser, before.get(), "pad");
                 });
         Teleports.sound(from, departure);

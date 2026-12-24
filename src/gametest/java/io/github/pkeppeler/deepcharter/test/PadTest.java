@@ -896,21 +896,23 @@ public class PadTest {
                     .orElseThrow()
                     .debt();
             List<JsonObject> fares = linesSince(stage.server(), from).stream()
-                    .filter(line -> line.get("type").getAsString().equals("purchase"))
+                    .filter(line -> line.get("type").getAsString().equals("money")
+                            && line.toString().contains("\"entry\":\"pad/trip\""))
                     .toList();
             if (fares.size() != 2
-                    || !fares.stream()
-                            .allMatch(line -> line.get("what").getAsString().equals("pad_fare") && line.has("player"))
+                    || !fares.stream().allMatch(line -> line.has("player"))
                     || fares.getFirst().get("player").equals(fares.getLast().get("player"))
-                    || fares.stream()
-                                    .mapToLong(line -> line.get("price").getAsLong())
-                                    .sum()
-                            != debt + 1
-                    || fares.stream().anyMatch(line -> line.get("price").getAsLong() <= 1)) {
+                    || fares.stream().mapToLong(PadTest::paid).sum() != debt + 1
+                    || fares.stream().anyMatch(line -> paid(line) <= 1)) {
                 throw failure(helper, "two whole fares, one for each, of $%d in all: %s", debt + 1, fares);
             }
             mate.leave();
         });
+    }
+
+    /** What a {@code money} line says was paid, from the account and on the debt together. */
+    private static long paid(JsonObject line) {
+        return line.get("debt_change").getAsLong() - line.get("account_change").getAsLong();
     }
 
     private static long logged(MinecraftServer server) {

@@ -17,7 +17,7 @@ import playlog  # noqa: E402
 LINE_JAVA = ROOT / "src/main/java/io/github/pkeppeler/deepcharter/playlog/Line.java"
 TYPES = {"int": int, "long": int, "Integer": int, "double": playlog.NUMBER, "Double": playlog.NUMBER, "boolean": bool,
          "String": str, "List": list, "Map": dict}
-RECORD = re.compile(r"\brecord (\w+)\((.*?)\)\s*implements Line\b", re.DOTALL)
+RECORD = re.compile(r"\brecord (\w+)\(([^{}]*?)\)\s*implements Line\b")
 
 
 def components(declaration: str) -> list[str]:
@@ -56,6 +56,7 @@ class TheTool(unittest.TestCase):
 class TheScan(unittest.TestCase):
     JAVA = """
         /** record Not(int a) implements Line */
+        record Item(int a) {}
         record Dive(int player, List<Integer> crew, Map<String, Double> hullLost,
                 Optional<String> ended) implements Line {}
     """

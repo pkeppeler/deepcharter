@@ -1,22 +1,22 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.economy.Cost;
+import io.github.pkeppeler.deepcharter.economy.Payment;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
-import io.github.pkeppeler.deepcharter.pad.PadEvents;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.repair.RepairEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -40,7 +41,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Writes the play log (#2317, ADR 0231). This class hears the events of the features that own each deed and hands each
- * to {@link Dives}, {@link Losses}, {@link Purchases} or {@link Sessions}, and once each {@link
+ * to {@link Dives}, {@link Losses}, {@code CharterData} or {@link Sessions}, and once each {@link
  * PlayLogTuning#pollTicks} it has the dives, the losses and the sessions looked at again. Nothing runs for a block
  * or for an entity on a tick.
  *
@@ -55,19 +56,18 @@ public final class PlayLog {
     private static final Set<String> FAILED = new HashSet<>();
 
     private static @Nullable PlayLogFile file;
+    private static @Nullable ServerPlayer actor;
 
     private PlayLog() {}
 
     static void init() {
         // Before the server has started, so that what is made as the world comes up is logged too.
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
-            Purchases.forget();
             FAILED.clear();
             file = new PlayLogFile(path(server), PlayLogTuning.DEFAULT.maxBytes());
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(PlayLog::stopping);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            Purchases.forget();
             file = null;
         });
         ServerPlayConnectionEvents.JOIN.register(
@@ -79,14 +79,13 @@ public final class PlayLog {
         ServerTickEvents.END_SERVER_TICK.register(
                 LAST,
                 server -> guard("tick", () -> {
-                    Purchases.unclaimed(server);
                     if (server.getTickCount() % PlayLogTuning.DEFAULT.pollTicks() == 0) {
                         poll(server);
                     }
                 }));
         dives();
         losses();
-        purchases();
+        writeOffs();
     }
 
     /** The server is stopping: writes the line of each session still running. The server does this itself. */
@@ -126,15 +125,61 @@ public final class PlayLog {
                         server, pod.getUUID(), PlayLogData.Outcome.RESTORED, HangarPrices.restoring(pod.chassis()))));
     }
 
-    private static void purchases() {
-        CharterEvents.ACCOUNT_CHANGED.register((server, charter, change) ->
-                guard("account", () -> Purchases.accountChanged(change.account(), charter.account())));
-        UpgradeEvents.BOUGHT.register(
-                (server, player, pod, track, tier) -> guard("part", () -> Purchases.part(track, tier)));
-        PadEvents.BILLED.register((server, presser, charter, fare) ->
-                guard("fare", () -> Purchases.padFare(server, presser, charter, fare)));
-        TerminalEvents.ACTED.register((server, type, player, action) -> {
-            guard("action", () -> Purchases.acted(server, type, player, action));
+    /** A write-off gives up the wreck, whose chunk may not be loaded to be seen go. */
+    private static void writeOffs() {
+        TerminalEvents.ACTED.register((server, type, player, action) -> guard("write-off", () -> {
+            if (action.equals(HangarTerminal.WRITE_OFF) || action.equals(HangarTerminal.CONFIRM_WRITE_OFF)) {
+                Losses.writtenOff(server, player.getUUID());
+            }
+        }));
+    }
+
+    /** Runs {@code deed} as {@code player}'s: money that moves inside it is theirs in the log. */
+    public static <T> T acting(ServerPlayer player, Supplier<T> deed) {
+        ServerPlayer before = actor;
+        actor = player;
+        try {
+            return deed.get();
+        } finally {
+            actor = before;
+        }
+    }
+
+    /** Money has moved: only {@code CharterData}, where it moves, says so. */
+    public static void accountMoved(Payment payment, long account, long debt, long accountChange, long debtChange) {
+        guard("money", () -> {
+            List<Line.Item> parts = payment.parts().stream()
+                    .map(part -> new Line.Item(
+                            part.entry().id().getPath(),
+                            part.units(),
+                            part.dollars(),
+                            part.entry().dollars()))
+                    .toList();
+            ServerPlayer payer = actor;
+            Optional<PlayLogData.State> state =
+                    payer == null ? Optional.empty() : state(payer.level().getServer());
+            if (payer == null || state.isEmpty()) {
+                write(new Line.Money(
+                        Optional.empty(), Optional.empty(), parts, accountChange, debtChange, account, debt));
+                return;
+            }
+            MinecraftServer server = payer.level().getServer();
+            write(new Line.Money(
+                    Optional.of(number(server, state.get(), payer.getUUID())),
+                    Optional.of(minutesOf(playTime(payer))),
+                    parts,
+                    accountChange,
+                    debtChange,
+                    account,
+                    debt));
+            // Bought, when a price was paid: what a loss costs is told by the loss and the way back.
+            boolean bought = accountChange - debtChange < 0
+                    && payment.parts().stream()
+                            .noneMatch(
+                                    part -> part.entry() instanceof Cost cost && cost.kind() == Cost.Kind.AFTER_LOSS);
+            if (bought && payer.gameMode.isSurvival()) {
+                Sessions.did(server, state.get(), payer.getUUID(), PlayLogData.Thing.PURCHASE, playTime(payer));
+            }
         });
     }
 

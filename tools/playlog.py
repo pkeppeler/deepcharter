@@ -25,7 +25,7 @@ FIELDS = {
     "dive": {"player": int, "crew": list, "minutes": NUMBER, "start_minutes": NUMBER, "seconds": int, "chassis": str,
              "parts": dict, "layer": int, "zone": str, "depth": int, "litres": NUMBER, "hull": dict, "ores": dict,
              "dollars": int, "carried": int, "result": str},
-    "purchase": {"kind": str, "what": str, "price": int, "account": int},
+    "money": {"parts": list, "account_change": int, "debt_change": int, "account": int, "debt": int},
     "loss": {"player": int, "minutes": NUMBER, "chassis": str, "parts": dict, "layer": int, "zone": str, "depth": int,
              "at_home": bool, "dollars_lost": int},
     "back": {"player": int, "minutes": NUMBER, "chassis": str, "layer": int, "zone": str, "at_home": bool,
@@ -37,9 +37,12 @@ FIELDS = {
 # A charge no terminal action claimed names no player and no time.
 OPTIONAL = {
     "dive": {"ended": str},
-    "purchase": {"player": int, "minutes": NUMBER},
+    "money": {"player": int, "minutes": NUMBER},
     "session": {"after_minutes": NUMBER},
 }
+# Kinds the game wrote once and writes no longer: an old log still reads.
+RETIRED = {"purchase": {"kind": str, "what": str}}
+PART = {"entry": str, "units": NUMBER, "dollars": int, "list": int}
 UPGRADE = re.compile(r"^upgrade (\S+) (\d+): \$[\d,]+, (.*)$")
 DIVE = re.compile(r"^dive (\S+): ([\d.]+) minutes, \d+ ores for (\$[\d,]*\d)")
 PRICE = re.compile(r"^upgrade (\S+) (\d+): \$([\d,]+),")
@@ -75,7 +78,12 @@ def parse(text: str) -> dict | None:
     line = decode(text)
     if line is None:
         return None
-    fields = FIELDS.get(str(line.get("type")))
+    kind = str(line.get("type"))
+    fields = FIELDS.get(kind, RETIRED.get(kind))
+    if kind == "money" and not all(
+            isinstance(part, dict) and all(isinstance(part.get(name), want) for name, want in PART.items())
+            for part in line.get("parts") or []):
+        return None
     if fields is None or any(not isinstance(line.get(name), kind) for name, kind in fields.items()):
         return None
     if any(name in line and not isinstance(line[name], kind)
@@ -86,7 +94,7 @@ def parse(text: str) -> dict | None:
 
 def of_a_newer_kind(text: str) -> bool:
     line = decode(text)
-    return line is not None and isinstance(line.get("type"), str) and line["type"] not in FIELDS
+    return line is not None and isinstance(line.get("type"), str) and line["type"] not in FIELDS.keys() | RETIRED.keys()
 
 
 def model(snapshot: Path) -> tuple[dict[str, str], dict[str, str]]:
@@ -121,6 +129,43 @@ def by_player(lines: list[dict]) -> list[tuple[str, list[dict]]]:
 def by_zone(dives: list[dict]) -> list[tuple[str, list[dict]]]:
     zones = sorted({d["zone"] for d in dives})
     return [(zone, [d for d in dives if d["zone"] == zone]) for zone in zones]
+
+
+def purchases(lines: list[dict]) -> list[dict]:
+    """The lines with each part a player bought as a `purchase` line, which is how an old log says it."""
+    found: list[dict] = []
+    for line in lines:
+        found.append(line)
+        if line["type"] == "money" and "player" in line:
+            found += [{"type": "purchase", "kind": "part", "what": part["entry"].removeprefix("part/"),
+                       "player": line["player"], "minutes": line["minutes"]}
+                      for part in line["parts"] if part["entry"].startswith("part/")]
+    return found
+
+
+def money_lines(lines: list[dict]) -> list[str]:
+    """Money in and out by entry of the economy, beside what the entry is registered at, which the model reads."""
+    totals: dict[tuple[str, str], list] = {}
+    for line in lines:
+        if line["type"] != "money":
+            continue
+        way = "in" if line["account_change"] - line["debt_change"] > 0 else "out"
+        for part in line["parts"]:
+            total = totals.setdefault((way, part["entry"]), [0, 0.0, 0, part["list"]])
+            total[0] += 1
+            total[1] += part["units"]
+            total[2] += part["dollars"]
+            total[3] = part["list"]
+    out = ["## Money, by entry"]
+    if not totals:
+        return [*out, "no money line"]
+    for (way, entry), (times, units, paid, listed) in sorted(totals.items()):
+        # An operator's amount is its own list price, which says nothing.
+        figure = ", put in by hand" if entry.startswith("operator/") else f" | model: ${listed:,} each"
+        out.append(f"{way} {entry}: {count(times, 'time')}, {units:g} units, ${paid:,}{figure}")
+    for way in ("in", "out"):
+        out.append(f"{way}: ${sum(total[2] for (of, _), total in totals.items() if of == way):,}")
+    return out
 
 
 def upgrade_lines(lines: list[dict], figures: dict[str, str]) -> list[str]:
@@ -278,11 +323,12 @@ def session_lines(lines: list[dict], prices: dict[tuple[str, int], int]) -> list
 def report(log: Path, snapshot: Path) -> str:
     lines, skipped, unknown = read(log)
     upgrades, zones = model(snapshot)
+    bought = purchases(lines)
     dives = [line for line in lines if line["type"] == "dive"]
     newer = f", and {unknown} of a kind it does not know" if unknown else ""
     out = [f"{count(len(lines), 'line')} read, skipped {count(skipped, 'line')}{newer}"]
-    for part in (upgrade_lines(lines, upgrades), between_lines(lines), dive_lines(dives, zones), hull_lines(dives),
-                 loss_lines(lines, dives), pod_lines(lines),
+    for part in (upgrade_lines(bought, upgrades), between_lines(bought), dive_lines(dives, zones), hull_lines(dives),
+                 loss_lines(lines, dives), money_lines(lines), pod_lines(lines),
                  session_lines(lines, part_prices(snapshot))):
         out += ["", *part]
     return "\n".join(out)

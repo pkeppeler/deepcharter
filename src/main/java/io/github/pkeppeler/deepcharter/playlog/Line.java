@@ -37,10 +37,27 @@ public sealed interface Line {
             String result)
             implements Line {}
 
-    /** A charge that no action claimed names no player and no time. */
-    record Purchase(
-            Optional<Integer> player, Optional<Double> minutes, String kind, String what, long price, long account)
+    /**
+     * Money in or out of a charter's account or debt. {@code player} and {@code minutes} are who did it and when, and
+     * are left out for what nobody did, such as a message's bonus. An income is {@code accountChange - debtChange}, a
+     * price the other way about.
+     */
+    record Money(
+            Optional<Integer> player,
+            Optional<Double> minutes,
+            List<Item> parts,
+            long accountChange,
+            long debtChange,
+            long account,
+            long debt)
             implements Line {}
+
+    /**
+     * What one entry of the economy has in a payment.
+     *
+     * @param list what the entry is registered at, which is the figure the progression model reads
+     */
+    record Item(String entry, double units, long dollars, long list) {}
 
     record Loss(
             int player,
@@ -110,13 +127,23 @@ public sealed interface Line {
                 dive.ended().ifPresent(why -> json.addProperty("ended", why));
                 json.addProperty("result", dive.result());
             }
-            case Purchase purchase -> {
-                purchase.player().ifPresent(player -> json.addProperty("player", player));
-                purchase.minutes().ifPresent(minutes -> json.addProperty("minutes", minutes));
-                json.addProperty("kind", purchase.kind());
-                json.addProperty("what", purchase.what());
-                json.addProperty("price", purchase.price());
-                json.addProperty("account", purchase.account());
+            case Money money -> {
+                money.player().ifPresent(player -> json.addProperty("player", player));
+                money.minutes().ifPresent(minutes -> json.addProperty("minutes", minutes));
+                JsonArray parts = new JsonArray();
+                money.parts().forEach(item -> {
+                    JsonObject part = new JsonObject();
+                    part.addProperty("entry", item.entry());
+                    part.addProperty("units", item.units());
+                    part.addProperty("dollars", item.dollars());
+                    part.addProperty("list", item.list());
+                    parts.add(part);
+                });
+                json.add("parts", parts);
+                json.addProperty("account_change", money.accountChange());
+                json.addProperty("debt_change", money.debtChange());
+                json.addProperty("account", money.account());
+                json.addProperty("debt", money.debt());
             }
             case Loss loss -> {
                 json.addProperty("player", loss.player());

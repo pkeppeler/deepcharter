@@ -7,7 +7,9 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.SavedState;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.economy.Income;
+import io.github.pkeppeler.deepcharter.economy.Payment;
 import io.github.pkeppeler.deepcharter.economy.Price;
+import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -335,7 +337,7 @@ public final class CharterData extends SavedData {
         if (charter.isPresent() && charter.get().account() > Long.MAX_VALUE - amount) {
             return Optional.of(CharterRefusal.ACCOUNT_FULL);
         }
-        return change(id, found -> found.withAccount(found.account() + amount));
+        return move(id, income, found -> found.withAccount(found.account() + amount));
     }
 
     /**
@@ -351,7 +353,7 @@ public final class CharterData extends SavedData {
         if (charter.isPresent() && charter.get().account() < amount) {
             return Optional.of(CharterRefusal.INSUFFICIENT_FUNDS);
         }
-        return change(id, found -> found.withAccount(found.account() - amount));
+        return move(id, price, found -> found.withAccount(found.account() - amount));
     }
 
     /**
@@ -363,7 +365,7 @@ public final class CharterData extends SavedData {
         if (amount <= 0) {
             return Optional.of(CharterRefusal.INVALID_AMOUNT);
         }
-        return change(id, found -> {
+        return move(id, price, found -> {
             long paid = Math.min(found.account(), amount);
             return found.withAccount(found.account() - paid).withDebt(Math.addExact(found.debt(), amount - paid));
         });
@@ -375,7 +377,7 @@ public final class CharterData extends SavedData {
         if (amount <= 0) {
             return Optional.of(CharterRefusal.INVALID_AMOUNT);
         }
-        return change(id, found -> found.withDebt(Math.addExact(found.debt(), amount)));
+        return move(id, price, found -> found.withDebt(Math.addExact(found.debt(), amount)));
     }
 
     /**
@@ -395,10 +397,26 @@ public final class CharterData extends SavedData {
                 return Optional.of(CharterRefusal.ACCOUNT_FULL);
             }
         }
-        return change(id, found -> {
+        return move(id, income, found -> {
             long toDebt = Math.min(found.debt(), half);
             return found.withAccount(found.account() + amount - toDebt).withDebt(found.debt() - toDebt);
         });
+    }
+
+    /**
+     * Every verb changes the account or the debt through here, which writes the play log's line (#2350): no listener has
+     * to hear of it, and none can be left out.
+     */
+    private Optional<CharterRefusal> move(CharterId id, Payment payment, UnaryOperator<Charter> change) {
+        Optional<Charter> before = find(id);
+        Optional<CharterRefusal> refusal = change(id, change);
+        if (refusal.isEmpty()) {
+            Charter was = before.orElseThrow();
+            Charter is = find(id).orElseThrow();
+            PlayLog.accountMoved(
+                    payment, is.account(), is.debt(), is.account() - was.account(), is.debt() - was.debt());
+        }
+        return refusal;
     }
 
     /** Raises the deepest point to {@code depth} if that is deeper than the record. A shallower depth changes nothing. */

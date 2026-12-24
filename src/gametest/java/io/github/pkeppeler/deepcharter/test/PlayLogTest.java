@@ -6,6 +6,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.Cost;
+import io.github.pkeppeler.deepcharter.economy.Income;
+import io.github.pkeppeler.deepcharter.economy.LooseEntries;
+import io.github.pkeppeler.deepcharter.economy.Often;
+import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
@@ -321,14 +326,17 @@ public class PlayLogTest {
                     - Charters.readableFind(server, charter).orElseThrow().account();
             has(
                     stage,
-                    one(stage, before, "purchase"),
-                    "{\"v\":1,\"player\":1,\"kind\":\"part\",\"what\":\"scanner_1\"," + "\"price\":" + price
-                            + ",\"account\":" + (account - price) + ",\"minutes\":6.5}");
+                    one(stage, before, "money"),
+                    "{\"v\":1,\"player\":1,\"account_change\":" + -price + ",\"account\":" + (account - price)
+                            + ",\"minutes\":6.5,\"parts\":[{\"entry\":\"part/scanner_1\",\"units\":1.0,\"dollars\":"
+                            + price + ",\"list\":" + price + "}]}");
             pod.setFuel(1f);
             BlockPos pump = terminal(stage, -3, TerminalTypes.FUEL_PUMP);
             before = size(stage);
             expectDone(stage, miner, Terminals.act(miner.player(), pump, FuelPump.FILL, new CompoundTag()));
-            has(stage, one(stage, before, "purchase"), "{\"kind\":\"other\",\"what\":\"fuel_pump/fill_fuel\"}");
+            if (!one(stage, before, "money").toString().contains("\"entry\":\"fuel/litre\"")) {
+                throw failure(helper, "a fill should be logged as litres of fuel: %s", linesAfter(stage, before));
+            }
             String everything = linesAfter(stage, from).toString();
             for (ServerPlayer named : List.of(miner.player(), mate.player())) {
                 if (everything.contains(named.getScoreboardName())
@@ -631,7 +639,7 @@ public class PlayLogTest {
             long from = size(stage);
             MockPlayer miner = pilot(stage, "LogSitter");
             TestCharters.join(helper, server, charter, founder, miner.player());
-            if (Charters.deposit(server, charter, 500).isPresent()) {
+            if (TestMoney.deposit(server, charter, 500).isPresent()) {
                 throw failure(helper, "funding the account should succeed");
             }
             miner.teleportTo(stage.level(), stage.away(), 0f, 0f);
@@ -679,7 +687,7 @@ public class PlayLogTest {
             pod = boarded(stage, miner);
             out(stage, pod);
             playedFor(miner.player(), START + 180 * SECOND);
-            if (Charters.deposit(server, charter, 10_000).isPresent()) {
+            if (TestMoney.deposit(server, charter, 10_000).isPresent()) {
                 throw failure(helper, "funding the account should succeed");
             }
             BlockPos pump = terminal(stage, -3, TerminalTypes.FUEL_PUMP);
@@ -787,6 +795,39 @@ public class PlayLogTest {
             throw failure(helper, "a version 1 record should be read and kept, wrote %s", again);
         }
         helper.succeed();
+    }
+
+    /**
+     * A thing with a price that the game has never had, paid out and then bought, is logged both ways: the money verbs
+     * write the line, so no log code knows of it.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void anEntryNobodyWroteLogCodeForIsLoggedInAndOut(GameTestHelper helper) {
+        staged(helper, X + 640, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            long from = size(stage);
+            Income paid = LooseEntries.ware("test/made_up_ware", 40).income(3);
+            if (Charters.sell(server, charter, paid).isPresent()) {
+                throw failure(helper, "the made-up sale should be paid");
+            }
+            long account = Charters.readableFind(server, charter).orElseThrow().account();
+            has(
+                    stage,
+                    one(stage, from, "money"),
+                    "{\"v\":1,\"account_change\":120,\"debt_change\":0,\"account\":" + account
+                            + ",\"parts\":[{\"entry\":\"test/made_up_ware\",\"units\":3.0,\"dollars\":120,\"list\":40}]}");
+            Price price = LooseEntries.charge("test/made_up_charge", Cost.Kind.CHOICE, Often.NO_LIMIT, 25)
+                    .price();
+            from = size(stage);
+            if (Charters.spend(server, charter, price).isPresent()) {
+                throw failure(helper, "the made-up charge should be paid");
+            }
+            has(
+                    stage,
+                    one(stage, from, "money"),
+                    "{\"account_change\":-25,\"parts\":[{\"entry\":\"test/made_up_charge\",\"units\":1.0,"
+                            + "\"dollars\":25,\"list\":25}]}");
+        });
     }
 
     /** The writer gives each kind of line exactly the keys of its record, which is what the tool is held to. */
