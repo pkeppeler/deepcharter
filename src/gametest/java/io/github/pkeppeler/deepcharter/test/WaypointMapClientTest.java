@@ -18,7 +18,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
-import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene.Place;
@@ -99,7 +98,7 @@ public class WaypointMapClientTest implements FabricClientGameTest {
 
     private static void theScanHasTheButton(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         WreckMarkerScene.seat(context, singleplayer);
-        fit(singleplayer, ComponentTrack.SCANNER);
+        WaypointScene.fit(singleplayer, ComponentTrack.SCANNER);
         ClientWait.until(context, "a scan", ScannerViewScreen::opens);
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.screen(context, ScannerViewScreen.class);
@@ -113,7 +112,7 @@ public class WaypointMapClientTest implements FabricClientGameTest {
 
     private static void aRightClickPlacesOne(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos ground) {
-        fit(singleplayer, ComponentTrack.MAP_MEMORY);
+        WaypointScene.fit(singleplayer, ComponentTrack.MAP_MEMORY);
         ClientWait.until(
                 context,
                 "Map memory",
@@ -149,7 +148,7 @@ public class WaypointMapClientTest implements FabricClientGameTest {
 
     private static void everyViewShowsIt(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos ground) {
-        fit(singleplayer, ComponentTrack.MAP_ABOVE);
+        WaypointScene.fit(singleplayer, ComponentTrack.MAP_ABOVE);
         BlockPos place = ground.offset(10, -20, OFF_THE_CUT);
         WaypointScene.give(context, singleplayer, List.of(new Place("Gold", WaypointMark.RING, place)));
         context.waitTicks(5);
@@ -362,13 +361,6 @@ public class WaypointMapClientTest implements FabricClientGameTest {
                     "a name with no room is cut to it, got " + cut);
         });
         WreckMarkerScene.closeList(context);
-    }
-
-    private static void fit(TestSingleplayerContext singleplayer, ComponentTrack track) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = WreckMarkerScene.player(server);
-            ScannerPods.fit(server, player, TestEntities.vehicle(player, PodEntity.class), track, 1);
-        });
     }
 
     private static void openMap(ClientGameTestContext context) {

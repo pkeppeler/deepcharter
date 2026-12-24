@@ -48,14 +48,23 @@ import net.minecraft.world.phys.Vec3;
 public class WaypointTest {
     private static final Waypoint.Spot SPOT = new Waypoint.Spot(12, 40, -7);
 
+    /** The state of a player who may place waypoints and has none. */
+    private static final WaypointState OPENED =
+            new WaypointState(true, 1, List.of(), Optional.empty(), Optional.empty(), Optional.empty());
+
     /** A player who may place waypoints. */
     private static ServerPlayer opened(GameTestHelper helper, String name) {
         ServerPlayer player = MockPlayers.join(helper, name).player();
-        player.setAttached(
-                WaypointState.TYPE,
-                Versioned.of(
-                        new WaypointState(true, 1, List.of(), Optional.empty(), Optional.empty(), Optional.empty())));
+        player.setAttached(WaypointState.TYPE, Versioned.of(OPENED));
         return player;
+    }
+
+    /** Seats {@code player} in a new pod with Map memory. */
+    private static PodEntity board(GameTestHelper helper, ServerPlayer player) {
+        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
+        ScannerPods.fit(helper.getLevel().getServer(), player, pod, ComponentTrack.MAP_MEMORY, 1);
+        expect(helper, player.startRiding(pod), "the player boards");
+        return pod;
     }
 
     private static List<String> names(ServerPlayer player) {
@@ -72,9 +81,7 @@ public class WaypointTest {
         ServerPlayer player = mock.player();
         add(player, "Too early");
         expect(helper, names(player).isEmpty(), "none before Map memory, got %s", names(player));
-        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
-        ScannerPods.fit(helper.getLevel().getServer(), player, pod, ComponentTrack.MAP_MEMORY, 1);
-        expect(helper, player.startRiding(pod), "the player boards");
+        PodEntity pod = board(helper, player);
         // The server's own tick finds them aboard.
         helper.startSequence()
                 .thenWaitUntil(() -> expect(helper, Waypoints.of(player).unlocked(), "opened aboard the pod"))
@@ -312,9 +319,7 @@ public class WaypointTest {
     @GameTest
     public void oneAskedForAsSoonAsThePlayerIsAboardIsPlaced(GameTestHelper helper) {
         ServerPlayer player = MockPlayers.join(helper, "waypoint-at-once").player();
-        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
-        ScannerPods.fit(helper.getLevel().getServer(), player, pod, ComponentTrack.MAP_MEMORY, 1);
-        expect(helper, player.startRiding(pod), "the player boards");
+        PodEntity pod = board(helper, player);
         add(player, "At once");
         pod.discard();
         expect(helper, names(player).equals(List.of("At once")), "placed in the same tick, got %s", names(player));
@@ -327,11 +332,7 @@ public class WaypointTest {
         ServerLevel nether = Optional.ofNullable(server.getLevel(Level.NETHER)).orElseThrow();
         MockPlayer mock = MockPlayers.join(server, "waypoint-nether", nether, new Vec3(0.5, 100, 0.5));
         try {
-            mock.player()
-                    .setAttached(
-                            WaypointState.TYPE,
-                            Versioned.of(new WaypointState(
-                                    true, 1, List.of(), Optional.empty(), Optional.empty(), Optional.empty())));
+            mock.player().setAttached(WaypointState.TYPE, Versioned.of(OPENED));
             add(mock.player(), "Not here");
             expect(helper, names(mock.player()).isEmpty(), "none in the Nether, got %s", names(mock.player()));
         } finally {
@@ -353,9 +354,7 @@ public class WaypointTest {
                         "add", () -> add(player, "Lost"),
                         "follow", () -> Waypoints.handle(player, new Follow(Optional.of(1))),
                         "wreck", () -> Waypoints.seeWreck(player, Optional.of(new UUID(1, 2)), true)));
-        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
-        ScannerPods.fit(helper.getLevel().getServer(), player, pod, ComponentTrack.MAP_MEMORY, 1);
-        player.startRiding(pod);
+        PodEntity pod = board(helper, player);
         // Aboard, the server's tick would open them.
         helper.runAfterDelay(25, () -> {
             expect(

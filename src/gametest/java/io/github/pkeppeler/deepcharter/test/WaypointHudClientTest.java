@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.WaypointScene.Place;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Show;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -299,7 +300,7 @@ public class WaypointHudClientTest implements FabricClientGameTest {
             ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos ground) {
         List<Place> places = new ArrayList<>();
         WaypointMark[] marks = WaypointMark.values();
-        for (int i = 0; i < 32; i++) {
+        for (int i = 0; i < WaypointState.MOST; i++) {
             double way = Math.toRadians(i * 53);
             int across = 6 + i * 9;
             places.add(new Place(
@@ -381,8 +382,6 @@ public class WaypointHudClientTest implements FabricClientGameTest {
                 if (!marker.under()) {
                     // An icon alone is drawn under vanilla's lines, not over them.
                     requireClear(part, vanillaLines(size), at);
-                }
-                if (!marker.under()) {
                     requireClear(part, mine, at);
                 }
                 require(
@@ -401,15 +400,14 @@ public class WaypointHudClientTest implements FabricClientGameTest {
         for (List<PlaceColumn.Line> lines :
                 WaypointHud.columns(client, size[0], size[1]).values()) {
             for (PlaceColumn.Line line : lines) {
-                HudKeepClear.Rect dot = new HudKeepClear.Rect(
+                // The middle of each piece: its ends touch what it was cut at.
+                HudKeepClear.Rect middle = new HudKeepClear.Rect(
                         "column", (int) ((line.x0() + line.x1()) / 2), (int) ((line.y0() + line.y1()) / 2), 1, 1);
                 WaypointHud.markers(client, size[0], size[1]).stream()
                         .flatMap(marker -> marker.placed().label().stream())
                         .forEach(label -> require(
-                                !label.grow(-1).overlaps(dot), at + ": the column " + line + " runs through " + label));
-                // The middle of each piece: its ends touch what it was cut at.
-                HudKeepClear.Rect middle = new HudKeepClear.Rect(
-                        "column", (int) ((line.x0() + line.x1()) / 2), (int) ((line.y0() + line.y1()) / 2), 1, 1);
+                                !label.grow(-1).overlaps(middle),
+                                at + ": the column " + line + " runs through " + label));
                 gauges.forEach(gauge -> require(
                         !gauge.grow(-1).overlaps(middle), at + ": the column " + line + " runs through " + gauge));
             }

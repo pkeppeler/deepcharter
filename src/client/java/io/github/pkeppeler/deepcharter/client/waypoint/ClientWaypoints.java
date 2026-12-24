@@ -7,8 +7,6 @@ import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.market.Money;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
@@ -47,7 +45,9 @@ public final class ClientWaypoints {
         WreckMarkerHud.row(client, state.followed().isEmpty(), ClientWaypoints::followTheWreck)
                 .ifPresent(rows::add);
         for (Waypoint waypoint : state.waypoints()) {
-            rows.add(row(client, waypoint, state.followed().filter(id -> id == waypoint.id())));
+            boolean followed =
+                    state.followed().filter(id -> id == waypoint.id()).isPresent();
+            rows.add(row(client, waypoint, followed));
         }
         return rows;
     }
@@ -60,7 +60,7 @@ public final class ClientWaypoints {
         }
     }
 
-    private static WaypointRow row(Minecraft client, Waypoint waypoint, Optional<Integer> followed) {
+    private static WaypointRow row(Minecraft client, Waypoint waypoint, boolean followed) {
         Component name = Component.literal(waypoint.name());
         int colour = WaypointLook.current().color(waypoint.mark());
         PlaceMarker.Shape shape = MarkShapes.of(waypoint.mark());
@@ -71,7 +71,7 @@ public final class ClientWaypoints {
                 shape,
                 PlaceMarker.toward(client, name, colour, shape, spot.x(), spot.depth(), spot.z()),
                 waypoint.shown(),
-                followed.isPresent(),
+                followed,
                 () -> toggle(client, waypoint.id()),
                 () -> follow(client, waypoint.id()),
                 Optional.of(back -> edit(client, waypoint.id(), back)));
@@ -105,9 +105,7 @@ public final class ClientWaypoints {
     static Optional<Component> refusal(Minecraft client) {
         LocalPlayer player = client.player;
         WaypointState state = state(client);
-        boolean aboard = player != null
-                && player.getVehicle() instanceof PodEntity pod
-                && MapFeatures.of(pod).memory();
+        boolean aboard = player != null && Waypoints.isAboardWithMapMemory(player);
         if (!state.unlocked() && !aboard) {
             return Optional.of(Component.translatable(
                     "screen.deepcharter.waypoints.locked",

@@ -2138,7 +2138,7 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 - **The followed one has the line under the objective line,** as the wreck had, while it is out of view. A new wreck takes it once and gives it back when it is home, hidden, restored or given up. Two arrows never point at one place. There is no pointer at the screen's edge.
 - **The same on foot and in every seat.** Nothing is drawn with the HUD hidden or a screen open.
 
-**Told apart by more than colour (A).** A player picks one of eight marks, each a shape with a colour of its own: diamond, square, circle, plus, hourglass, ring, frame, bars. The cross stays the wreck's.
+**Told apart by more than colour (A).** A player picks a mark, each a shape with a colour of its own: diamond, square, circle, plus, hourglass, ring, frame, bars. The cross stays the wreck's.
 
 **On the map.** A right click marks the place under the pointer, and on a mark opens it, as map mods do. From above at all depths that is the highest open space there, which the line under the map names. Every view shows every mark that is not hidden, the wreck included. One off the level or cut shown is hollow and says how far off it is, as the pod does.
 

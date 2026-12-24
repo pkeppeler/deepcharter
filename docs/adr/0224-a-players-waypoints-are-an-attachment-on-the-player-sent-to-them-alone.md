@@ -8,13 +8,13 @@ status: accepted
 
 ## Decision
 
-- **They are one versioned attachment on the player** (`WaypointState.TYPE`): whether they may place more, the waypoints, and the followed one. It is saved with the player, so a logout or another pod does not touch it, and it is copied on a death. It is never on a pod.
+- **They are one versioned attachment on the player** (`WaypointState.TYPE`): whether they may place more, the waypoints, and the followed one. It is saved with the player, so a logout or another pod does not touch it, and it is copied on a death.
 - **A place is x, depth below sea level and z,** as the wreck's marker has it ([ADR 0225](0225-the-marker-to-a-players-wreck-is-sent-to-them-alone-and-steps-round-the-hud.md)). Depth counts across layers, so one in another layer reads right from anywhere. Outside the surface and the layers (the Nether, the End) none can be placed, and the list says of each "Not in this world".
 - **They are synced to their owner's client and no other** (`AttachmentSyncPredicate.targetOnly`). The play log holds nothing of them, and no log line holds a name.
 - **The client asks, the server decides** (`WaypointRequestPayload`). A request names no player, so nobody can reach another's. The server cleans the name (24 characters, no formatting codes or control characters), holds the count to 32 and keeps the place inside the world. It does not check that the place is explored: a mark shows only what the player put there.
 - **Being aboard a pod with Map memory once opens them for good.** It is recorded on the player. A crewmate who rides in such a pod gets them too.
 - **With no Map memory any more, nothing changes:** the waypoints stay in the world and in the list, and new ones can be placed. The map itself does need the part.
-- **The wreck is followed while no waypoint is.** A waypoint the player follows takes the line. A new wreck takes the line once. When it is home, hidden, restored or given up, the waypoint it took the line from has it again, unless the player chose otherwise meanwhile. Each wreck has an id of its own on its sighting (`WreckSightings` version 3), so a tow makes no new wreck, and a Mole restored and wrecked again while its owner was away does. Hiding or removing the followed waypoint gives the line back to the wreck.
+- **The wreck is followed while no waypoint is.** A new wreck takes the line once. When it is home, hidden, restored or given up, the waypoint it took the line from has it again, unless the player chose otherwise meanwhile. Each wreck has an id of its own on its sighting (`WreckSightings` version 3), so a tow makes no new wreck, and a Mole restored and wrecked again while its owner was away does. Hiding or removing the followed waypoint gives the line back to the wreck.
 - **One HUD part draws them all, the wreck among them** (`client/waypoint/WaypointHud`), so they step round each other. The wreck's own state stays where it was (`WreckSightings`, `WreckMarkers`).
 
 ## Considered options
