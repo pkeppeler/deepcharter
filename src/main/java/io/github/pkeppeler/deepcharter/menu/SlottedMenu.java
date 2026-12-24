@@ -277,8 +277,8 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
 
     /**
      * Moves what it can of {@code stack} into the typed slots it fits: onto those that hold the same item first, then
-     * into empty ones, each in {@link #shiftClickOrder}. A slot not {@link #reached} or that refuses the stack gains nothing:
-     * vanilla's merge pass asks neither. True when anything moved.
+     * into empty ones, each in {@link #shiftClickOrder}. A slot not {@link #reached} or that refuses the stack gains
+     * nothing: vanilla's merge pass asks neither. True when anything moved.
      */
     private boolean toRuleSlots(ItemStack stack) {
         boolean moved = false;

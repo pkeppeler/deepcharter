@@ -81,9 +81,9 @@ public final class PodMenu extends SlottedMenu {
 
     public static final int HOLD_COLUMNS = 9;
     /**
-     * The hold slots the menu has, a page of them on show (#2412): every one is in the menu, so the client has the whole
-     * hold and predicts a shift-click as the server makes it. More than the largest cargo bay, and than what a bay that
-     * shrank can still hold.
+     * The hold slots the menu has, a page of them on show (#2412): every one is in the menu, so the client has the
+     * whole hold and predicts a shift-click as the server makes it. More than the largest cargo bay, and than what a
+     * bay that shrank can still hold.
      */
     public static final int HOLD_SLOTS = 4 * HOLD_WINDOW;
     /** Part slots in each row. */
