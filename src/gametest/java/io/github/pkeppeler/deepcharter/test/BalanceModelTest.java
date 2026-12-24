@@ -6,11 +6,14 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
+import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
@@ -212,7 +215,7 @@ public class BalanceModelTest {
     }
 
     /**
-     * What dearer parts would do, for docs/design/balance.md: layer 1's at 1, 1.4, 2 and 4 times their price. It logs
+     * What dearer parts would do: layer 1's at 1, 1.4, 2 and 4 times their price. It logs
      * each. None of it is a target. It holds only that dearer parts never finish the Mole sooner, but for the one dive
      * that purchases can shift by when they fall on other landings.
      */
@@ -407,6 +410,55 @@ public class BalanceModelTest {
                 regretted.isEmpty(),
                 "the model buys what no player would. Say in Buy.java when it is wanted:\n%s",
                 String.join("\n", regretted));
+        helper.succeed();
+    }
+
+    /** The case that rule was made for, and cannot see: a hopper with nothing to feed is emptied, so it does no harm. */
+    @GameTest
+    public void aHopperComesWithWhatItFeeds(GameTestHelper helper) {
+        Questions game = new Questions(WhatIf.AS_IT_IS);
+        List<String> found = game.hoppersWithNothingToFeed();
+        expect(helper, found.isEmpty(), "a spoil hopper is bought with no liner and no shield to feed: %s", found);
+        double changes = game.loneHopper();
+        expect(helper, changes == 0, "a hopper with nothing to feed changes a dive by %s: dump its spoil", changes);
+        helper.succeed();
+    }
+
+    /** A suit tier is bought before the first layer that asks for it, and one that none asks for is an extra. */
+    @GameTest
+    public void aSuitTierIsBoughtForTheLayerThatAsksForIt(GameTestHelper helper) {
+        Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING);
+        int asked = 0;
+        for (SuitTrack track : SuitTrack.values()) {
+            RatingAxis axis = switch (track) {
+                case HEAT -> RatingAxis.HEAT;
+                case PRESSURE -> RatingAxis.PRESSURE;
+                case AIR -> RatingAxis.FLOODING;
+            };
+            for (int tier = 1; tier <= track.maxTier(); tier++) {
+                String id = "suit_" + track.id() + " " + tier;
+                double bought = solo.first(id).orElseThrow() * 60;
+                int layer = 1;
+                while (layer <= CampaignBands.lastLayer()
+                        && DepthRatings.forLayer(layer).orElseThrow().of(axis) < tier) {
+                    layer++;
+                }
+                if (layer > CampaignBands.lastLayer()) {
+                    expect(helper, bought > solo.upgraded(), "no built layer asks for %s, and it is no extra", id);
+                } else {
+                    asked++;
+                    double from = solo.wentTo().getOrDefault(layer, 0.0);
+                    expect(
+                            helper,
+                            bought <= from,
+                            "layer %s asks for %s, bought %s s too late",
+                            layer,
+                            id,
+                            bought - from);
+                }
+            }
+        }
+        expect(helper, asked > 0, "no layer asks for a suit, so this checks nothing");
         helper.succeed();
     }
 

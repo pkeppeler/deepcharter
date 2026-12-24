@@ -162,6 +162,31 @@ public final class Questions {
         return regretted;
     }
 
+    /** Each hopper that a pilot of any build, alone or in a crew, bought with no liner and no shield on the pod. */
+    public List<String> hoppersWithNothingToFeed() {
+        List<String> found = new ArrayList<>();
+        for (int crew : new int[] {1, 4}) {
+            for (Shopper shopper : Shopper.values()) {
+                climb(crew, shopper).buys().stream()
+                        .filter(bought -> bought.buy() instanceof Buy.Part part
+                                && part.track() == ComponentTrack.SPOIL_HOPPER
+                                && Buy.USE_BRICK.stream()
+                                        .noneMatch(
+                                                use -> bought.before().tiers().containsKey(use)))
+                        .forEach(bought ->
+                                found.add("%s, a crew of %d, layer %d".formatted(shopper, crew, bought.layer())));
+            }
+        }
+        return found;
+    }
+
+    /** What a hopper with nothing to feed changes about a layer 1 pod, as a share: nothing, for it is dumped empty. */
+    public double loneHopper() {
+        RealPods.Fit pod = Dives.bestPod(1);
+        Effect effect = Effect.of(pod, pod.with(ComponentTrack.SPOIL_HOPPER, 1), ground(1));
+        return Math.max(effect.most(), -effect.least());
+    }
+
     /**
      * What the best tier of {@code track} that a Mole takes adds to the dollars a minute of a Mole with every other
      * main part at its best, in layer 2, as a share.

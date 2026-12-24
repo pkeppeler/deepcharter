@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory;
 public class CaveOreSurveyTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(CaveOreSurveyTest.class);
     private static final String CAMPAIGN = "deepcharter:campaign_sample";
-    /** Seeded charters whose spread the test logs for docs/design/balance.md. */
+    /** Seeded charters whose spread the test logs. */
     private static final int LUCKY_CHARTERS = 200;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2000;

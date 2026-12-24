@@ -42,6 +42,8 @@ public final class ProgressionModel {
     public enum Shopper {
         /** Everything their pod can use, the cheapest first. */
         EVERYTHING,
+        /** As {@link #EVERYTHING}, but for suits: it tells what those cost. */
+        NO_SUITS,
         /** Only a scanner and what takes them a layer deeper: the parts of {@link Buy#CORE} and the next chassis. */
         STRAIGHT_DOWN,
         /** As {@link #STRAIGHT_DOWN}, but what a dive brings home comes first. */
@@ -70,7 +72,10 @@ public final class ProgressionModel {
         }
 
         private boolean wants(Buy buy) {
-            return this == EVERYTHING || buy.takesDeeper() || leads(buy);
+            return this == EVERYTHING
+                    || (this == NO_SUITS && !(buy instanceof Buy.Suit))
+                    || buy.takesDeeper()
+                    || leads(buy);
         }
     }
 

@@ -76,6 +76,11 @@ final class Report {
                                     minutes(crew.readyFor(layer, 0)),
                                     minutes(crew.readyFor(layer, CREW - 1))));
         }
+        Climb noSuits = questions.climb(1, Shopper.NO_SUITS);
+        for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
+            lines.add("answer pace layer %d, with no suits bought: one player is ready after %s min"
+                    .formatted(layer, minutes(noSuits.readyFor(layer, 0))));
+        }
         for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
             Optional<Double> first = crew.readyFor(layer, 0);
             Optional<Double> last = crew.readyFor(layer, CREW - 1);

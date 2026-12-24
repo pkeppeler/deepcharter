@@ -89,22 +89,16 @@ sealed interface Buy {
             return askedBy().orElse(CampaignBands.lastLayer() + 1) - 1;
         }
 
-        /**
-         * The first built layer that asks for this tier. The air track holds against flooding, and more air is worth
-         * having anywhere on foot: (A) a tier past what flooding asks is for the next layer down, from layer 2 on.
-         */
+        /** The first built layer that asks for this tier. The air track holds against flooding. */
         OptionalInt askedBy() {
             RatingAxis axis = switch (track) {
                 case HEAT -> RatingAxis.HEAT;
                 case PRESSURE -> RatingAxis.PRESSURE;
                 case AIR -> RatingAxis.FLOODING;
             };
-            OptionalInt asked = IntStream.rangeClosed(2, CampaignBands.lastLayer())
+            return IntStream.rangeClosed(2, CampaignBands.lastLayer())
                     .filter(layer -> DepthRatings.forLayer(layer).orElseThrow().of(axis) >= tier)
                     .findFirst();
-            return asked.isEmpty() && track == SuitTrack.AIR && tier < CampaignBands.lastLayer()
-                    ? OptionalInt.of(tier + 1)
-                    : asked;
         }
     }
 
