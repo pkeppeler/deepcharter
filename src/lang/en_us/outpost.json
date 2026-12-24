@@ -21,6 +21,8 @@
   "message.deepcharter.outpost.disturbance": "Disturbance reported at Outpost %s.",
   "message.deepcharter.outpost.has_one": "Your charter has an outpost in this layer already",
   "message.deepcharter.outpost.no_room_above": "No room above for the hall: the world ends too soon here",
+  "message.deepcharter.outpost.drill_floor": "Outpost floor: drill the middle, inside the band",
+  "message.deepcharter.outpost.drill_plating": "Can't drill outpost plating: go down in the hall's middle",
   "message.deepcharter.outpost.not_floor": "This is not the floor: set the kit within %s m of the breach crust",
   "message.deepcharter.outpost.not_here": "The kit works only at the floor of layer 1 or layer %s",
   "message.deepcharter.outpost.part.ceiling_hatch": "the ceiling hatch",

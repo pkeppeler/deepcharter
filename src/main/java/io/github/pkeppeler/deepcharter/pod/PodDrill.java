@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.outpost.OutpostFloor;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.List;
@@ -113,14 +115,8 @@ public final class PodDrill {
             return;
         }
         if (!slab.hasWork() || !slab.allowed(pod)) {
-            if (slab.hasCompanyRock()
-                    && pod.getControllingPassenger() instanceof ServerPlayer pilot
-                    && pod.tickCount % 40 == 0) {
-                // action-bar: deepcharter.ore.company_rock_cutter_hot deepcharter.ore.company_rock_refused
-                pilot.sendOverlayMessage(Component.translatable(
-                        PodRockBite.canBite(pod) && PodRockBite.tooHot(pod)
-                                ? "deepcharter.ore.company_rock_cutter_hot"
-                                : "deepcharter.ore.company_rock_refused"));
+            if (slab.hasWork()) {
+                DrillRefusals.tell(pod, slab.level(), slab.cells());
             }
             stop(pod);
             return;
@@ -247,6 +243,10 @@ public final class PodDrill {
                     && cells.stream().anyMatch(pos -> state(pos).is(LayerBlocks.GRAINED_CRUST));
         }
 
+        private boolean hasBand() {
+            return cells.stream().anyMatch(pos -> state(pos).is(ColonyKit.HAZARD_BAND));
+        }
+
         boolean hasGasPocket() {
             return cells.stream().anyMatch(pos -> state(pos).is(HazardBlocks.GAS_POCKET));
         }
@@ -260,9 +260,14 @@ public final class PodDrill {
          * a cell that cannot change without loading a chunk (breaking a block tells its four sides, so a bore at the edge of the
          * loaded chunks waits until the next one is loaded; a pilot's view keeps the chunks around a bore loaded).
          * Also a {@link DrillProof} block that holds something: a plinth with a find on it (#1878).
+         * The one unbreakable block a drill takes is an outpost's hazard band, where {@link OutpostFloor#opensFor} says
+         * (#2355), and not where a pad plate lies on it: a plate has no collision, so the pod stands on the floor and
+         * would cut it from under the plate.
          */
         boolean allowed(PodEntity pod) {
             LoadedBlocks blocks = blocks();
+            boolean bandOpens =
+                    hasBand() && OutpostFloor.opensFor(level, cells) && !DrillRefusals.plateOver(blocks, cells);
             for (BlockPos pos : cells) {
                 BlockState state = blocks.getBlockState(pos);
                 if (level.isOutsideBuildHeight(pos) || pos.getY() >= level.getMaxY() || !blocks.canChange(pos)) {
@@ -275,8 +280,12 @@ public final class PodDrill {
                     if (!PodRockBite.canBite(pod) || PodRockBite.tooHot(pod)) {
                         return false;
                     }
+                } else if (state.is(ColonyKit.HAZARD_BAND)) {
+                    if (!bandOpens) {
+                        return false;
+                    }
                 } else if (breakable(state)
-                        && (state.getDestroySpeed(level, pos) < 0 || (isCrust(state) && !crustLeadsOn(pos)))) {
+                        && (state.getDestroySpeed(level, pos) < 0 || (isCrust(state) && isLastCrust(level, pos)))) {
                     return false;
                 }
             }
@@ -291,6 +300,10 @@ public final class PodDrill {
                 BlockState state = state(pos);
                 if (state.is(HazardBlocks.UNDIGGABLE)) {
                     ticks = Math.max(ticks, PodRockBite.drillTicks(stats, depth));
+                } else if (state.is(ColonyKit.HAZARD_BAND)) {
+                    // Unbreakable to a hand, so it has no hardness of its own: it cuts as the crust it frames does.
+                    ticks = Math.max(
+                            ticks, PodDrill.drillTicks(stats, LayerBlocks.BREACH_CRUST.defaultDestroyTime(), depth));
                 } else if (breakable(state)) {
                     ticks = Math.max(ticks, PodDrill.drillTicks(stats, state.getDestroySpeed(level, pos), depth));
                 }
@@ -300,6 +313,7 @@ public final class PodDrill {
 
         /** A full bay, or cargo that cannot be read, loses the ore: a drill that refused would trap the pod in its own tunnel (SPEC: only ore is kept). */
         void bore(PodEntity pod, PodStats stats) {
+            boolean band = hasBand();
             boolean crust = false;
             for (BlockPos pos : cells) {
                 BlockState state = state(pos);
@@ -349,6 +363,9 @@ public final class PodDrill {
                         Overgrowth.markBore(level, pos);
                     }
                 }
+            }
+            if (band) {
+                OutpostFloor.repaintBand(level, cells);
             }
             if (crust) {
                 HullLosses.take(pod, HullCause.CRUST_BORE, stats.crustHullDamage());
@@ -401,15 +418,16 @@ public final class PodDrill {
         private static boolean breakable(BlockState state) {
             return !state.isAir() && !(state.getBlock() instanceof LiquidBlock) && !state.is(POD_PASSES);
         }
+    }
 
-        /**
-         * The last layer's crust, grained or not, has nothing under it: a hole would only drop the pod into the void,
-         * so the last floor's layer data never decides it. The layer is the band at the crust's Y, so the floor crust
-         * of the last built layer in the campaign world is refused, with unbuilt depth below it.
-         */
-        private boolean crustLeadsOn(BlockPos crust) {
-            Optional<Band> band = LayerChain.layerAt(level, crust.getY());
-            return band.isEmpty() || band.get().layer() < LayerChain.layerCount(level);
-        }
+    /**
+     * True for a crust block at {@code crust} in the last layer. That crust, grained or not, has nothing under it: a
+     * hole would only drop the pod into the void, so the last floor's layer data never decides it. The layer is the
+     * band at the crust's Y, so the floor crust of the last built layer in the campaign world is refused, with unbuilt
+     * depth below it.
+     */
+    static boolean isLastCrust(ServerLevel level, BlockPos crust) {
+        Optional<Band> band = LayerChain.layerAt(level, crust.getY());
+        return band.isPresent() && band.get().layer() >= LayerChain.layerCount(level);
     }
 }
