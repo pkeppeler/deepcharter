@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.playlog;
 
 import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -151,7 +151,7 @@ final class Losses {
                 if (unpaid(loss)
                         && loss.owner().filter(player::equals).isPresent()
                         && loss.chassis().equals(Chassis.MOLE.id())) {
-                    recovered(server, loss.pod(), PlayLogData.Outcome.GIVEN_UP, HangarTuning.DEFAULT.writeOffCost());
+                    recovered(server, loss.pod(), PlayLogData.Outcome.GIVEN_UP, HangarPrices.WRITE_OFF.dollars());
                 }
             }
         });

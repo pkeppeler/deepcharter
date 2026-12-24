@@ -193,7 +193,7 @@ It also assumes that a player:
 
 **What it cannot know:** skill, getting lost, building, crafting, talking, dying, and time spent looking around. Of danger it has gas, lava and falls and no more. All of these make real play slower. Read a figure as "about this, for someone who only digs", and the brackets as a pilot a third quicker or slower.
 
-**Left out, with the reason:**
+**Left out, with the reason.** The rule of each is in `test/support/balance/Rules.java`, and `balance/limits.txt` says how much may be left out ([ADR 0229](../adr/0229-every-price-is-a-registered-entry-and-the-balance-model-has-to-place-it.md)):
 
 - The First Colony vault's $2,250: it needs six different relics, and few crews finish the set before they leave layer 2.
 - Items bought by choice (nanobots, explosives, teleporters, drills for the hand), a repaint and a tug. Their prices are in the snapshot.

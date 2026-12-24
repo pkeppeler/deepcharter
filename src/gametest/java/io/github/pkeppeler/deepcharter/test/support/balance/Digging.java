@@ -20,6 +20,13 @@ final class Digging {
     /** True once a zone has been dug to its floor. */
     private boolean done;
 
+    private boolean toured;
+
+    /** True once every zone has been dug to its floor. */
+    boolean toured() {
+        return toured;
+    }
+
     Digging(Ground ground) {
         this(ground, 0, 0);
     }
@@ -58,6 +65,7 @@ final class Digging {
         if (rowsInZone >= zoneRows && walls < 1) {
             zone = (zone + 1) % zones.size();
             done = true;
+            toured |= zone == 0;
             rowsInZone = 0;
             walls = 0;
         }

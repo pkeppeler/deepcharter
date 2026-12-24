@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.records.RecordsScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
 import io.github.pkeppeler.deepcharter.records.RecordsView;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
@@ -62,7 +63,7 @@ public class RecordsClientTest implements FabricClientGameTest {
             }
             CharterId id =
                     Charters.charterOfOrThrow(server, player).orElseThrow().id();
-            if (Charters.borrow(server, id, 500).isPresent()) {
+            if (TestMoney.borrow(server, id, 500).isPresent()) {
                 throw new AssertionError("the loan should be made");
             }
             return id;
@@ -82,7 +83,7 @@ public class RecordsClientTest implements FabricClientGameTest {
                 client -> String.join(" ", screen.footLines()).contains("$500"),
                 client -> "foot " + screen.footLines());
         singleplayer.getServer().runOnServer(server -> {
-            if (Charters.borrow(server, charter, 250).isPresent()) {
+            if (TestMoney.borrow(server, charter, 250).isPresent()) {
                 throw new AssertionError("the second loan should be made");
             }
         });

@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
@@ -299,7 +300,7 @@ public class PlayLogTest {
                 throw failure(helper, "the dive should give its fuel and zone: %s", dive);
             }
 
-            if (Charters.deposit(server, charter, 10_000).isPresent()) {
+            if (TestMoney.deposit(server, charter, 10_000).isPresent()) {
                 throw failure(helper, "funding the account should succeed");
             }
             long account = Charters.readableFind(server, charter).orElseThrow().account();

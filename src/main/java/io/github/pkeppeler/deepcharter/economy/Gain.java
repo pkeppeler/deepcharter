@@ -26,12 +26,13 @@ public sealed interface Gain extends EconomyEntry {
             return dollars;
         }
 
+        // test-seam: the balance model, which is a test, reads every entry
         public Often often() {
             return often;
         }
 
         public Income income() {
-            return new Income(dollars);
+            return new Income(this, 1, dollars);
         }
 
         @Override
@@ -67,13 +68,12 @@ public sealed interface Gain extends EconomyEntry {
         }
 
         /** What {@code count} bring where one sells for {@code percent} of its price, rounded down for each. */
-        // const-param: the outpost pump and the ore processor vary it in the next commits of #2315
         public Income income(int count, int percent) {
             if (count < 0 || percent < 1 || percent > WHOLE) {
                 throw new IllegalArgumentException(
                         this + ": no sale of " + count + " at " + percent + "% of the price");
             }
-            return new Income(dollars * percent / WHOLE * count);
+            return new Income(this, count, dollars * percent / WHOLE * count);
         }
 
         @Override

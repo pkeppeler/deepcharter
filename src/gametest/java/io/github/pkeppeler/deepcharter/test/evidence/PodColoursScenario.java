@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodCoat;
@@ -316,7 +317,7 @@ public class PodColoursScenario extends EvidenceScenario {
             CharterId charter = Charters.charterOfOrThrow(server, camera.getUUID())
                     .orElseThrow()
                     .id();
-            if (Charters.deposit(server, charter, 100).isPresent()) {
+            if (TestMoney.deposit(server, charter, 100).isPresent()) {
                 throw new AssertionError("the deposit should succeed");
             }
             BlockPos console = pad.offset(0, 0, -1);

@@ -1,11 +1,21 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
-/** What the balance has to stay inside, from {@code balance/limits.txt}: only the user moves a line of it. */
-final class Limits {
-    private static final String FILE = "limits.txt";
+/**
+ * How much the model may leave out, from {@code balance/limits.txt}. The merge gate refuses a change to that file with
+ * no link to the user's decision.
+ *
+ * @param onceIncomeDives   dives that all one-time payments it leaves out are worth together
+ * @param choiceShareOfDive share of a dive's net that a thing used up may cost
+ * @param keptChoiceDives   dives that a thing kept may cost
+ */
+public record Limits(double onceIncomeDives, double choiceShareOfDive, double keptChoiceDives) {
+    static final String FILE = "limits.txt";
 
-    private Limits() {}
+    public static Limits read() {
+        return new Limits(value("once_income_dives"), value("choice_share_of_a_dive"), value("kept_choice_dives"));
+    }
 
+    /** The number on the line {@code name}. */
     static double value(String name) {
         return BalanceFiles.read(FILE).stream()
                 .filter(line -> line.startsWith(name + " "))

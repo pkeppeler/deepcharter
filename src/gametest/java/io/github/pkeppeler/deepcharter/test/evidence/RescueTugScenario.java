@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -440,7 +441,7 @@ public class RescueTugScenario extends EvidenceScenario {
         if (Charters.found(server, player.getUUID(), "Tug Charter").isPresent()) {
             throw new AssertionError("founding should succeed");
         }
-        if (Charters.deposit(
+        if (TestMoney.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()
@@ -500,7 +501,7 @@ public class RescueTugScenario extends EvidenceScenario {
     /** Enough more for the tier 3 tank of a tug with a tier 2 one. */
     private static void topUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-        if (Charters.deposit(
+        if (TestMoney.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()

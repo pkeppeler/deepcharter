@@ -149,7 +149,7 @@ public class FuelTripEconomyTest {
                     minutes += tuning.soot().scrapeTicks() / 20.0 / 60;
                     EngineSoot.scrape(pod);
                 } else {
-                    cash += EngineSoot.serviceCost(pod);
+                    cash += EngineSoot.serviceCost(pod).dollars();
                     EngineSoot.service(pod);
                 }
                 services++;

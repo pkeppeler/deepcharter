@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -221,7 +222,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             singleplayer
                     .getServer()
                     .runOnServer(server2 -> require(
-                            Charters.spend(server2, charterOf(server2), account(server2))
+                            TestMoney.spend(server2, charterOf(server2), account(server2))
                                     .isEmpty(),
                             "emptying the account should succeed"));
             ClientWait.until(
@@ -284,7 +285,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();
-        require(Charters.deposit(server, charter, ACCOUNT).isEmpty(), "funding should succeed");
+        require(TestMoney.deposit(server, charter, ACCOUNT).isEmpty(), "funding should succeed");
         TownPowers.switchOn(server);
         BlockPos here = player.blockPosition();
         BlockPos terminal = here.relative(Direction.EAST, 2);

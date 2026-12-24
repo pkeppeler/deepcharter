@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -200,7 +201,7 @@ public class FoundingMoleHangarTest {
     }
 
     static void deposit(GameTestHelper helper, MockPlayer mock, long amount) {
-        if (Charters.deposit(server(helper), charterOf(helper, mock).id(), amount)
+        if (TestMoney.deposit(server(helper), charterOf(helper, mock).id(), amount)
                 .isPresent()) {
             throw failure(helper, "depositing %s should succeed", amount);
         }
@@ -482,7 +483,7 @@ public class FoundingMoleHangarTest {
                     // one leaves there is anyone's (PodComponents.mayAccess), so with money it would be restored.
                     expect(
                             helper,
-                            Charters.spend(
+                            TestMoney.spend(
                                             server(helper),
                                             charterOf(helper, owner).id(),
                                             balance(helper, owner))

@@ -156,12 +156,7 @@ public record Transmission(
             return serializedName;
         }
 
-        /** The amount, in dollars, from {@link TransmissionTuning}. */
-        public long amount() {
-            return pay.dollars();
-        }
-
-        /** What the bonus pays a charter, once for each transmission that carries it. */
+        /** What the bonus pays a charter, once for each transmission that carries it: {@link TransmissionTuning}. */
         public Gain.Payout pay() {
             return pay;
         }

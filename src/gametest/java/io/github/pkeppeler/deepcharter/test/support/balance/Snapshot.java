@@ -1,20 +1,22 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
-import io.github.pkeppeler.deepcharter.colony.plinth.FindSetTuning;
-import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
-import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.colony.plinth.FindSetPrices;
+import io.github.pkeppeler.deepcharter.economy.Economy;
+import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
+import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
+import io.github.pkeppeler.deepcharter.pad.PadPrices;
 import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
-import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
@@ -25,11 +27,13 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * What the progression model says of the game as it is, as the lines of {@code balance/snapshot.txt}: one fact a line,
@@ -40,6 +44,9 @@ public final class Snapshot {
     private static final int CREW = 4;
     /** Where a climb is measured: what ends a stage of it. */
     private static final List<String> MARKS = List.of("engine 2", "prospector restore", "badger restore", "engine 4");
+
+    /** What has a line so far. */
+    private final Set<EconomyEntry> said = new HashSet<>();
 
     private final Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING);
     private final Climb quick = ProgressionModel.climb(1, Pilot.QUICK, Shopper.EVERYTHING);
@@ -52,10 +59,10 @@ public final class Snapshot {
         List<String> lines = new ArrayList<>();
         for (OreType ore : OreType.values()) {
             lines.add("ore %s: sells for %s, weighs %.0f"
-                    .formatted(ore.itemId().getPath(), dollars(ore.value()), ore.mass()));
+                    .formatted(ore.itemId().getPath(), price(ore.sale()), ore.mass()));
         }
         for (FindKind find : FindKind.values()) {
-            lines.add("find %s: sells for %s, weighs %.0f".formatted(find.id(), dollars(find.value()), find.mass()));
+            lines.add("find %s: sells for %s, weighs %.0f".formatted(find.id(), price(find.sale()), find.mass()));
         }
         parts(lines);
         chances(lines);
@@ -66,6 +73,7 @@ public final class Snapshot {
         pace(lines);
         lines.addAll(new Questions(ProgressionModel.WhatIf.AS_IT_IS).lines());
         assumptions(lines);
+        others(lines);
         return lines;
     }
 
@@ -113,61 +121,71 @@ public final class Snapshot {
         }
     }
 
-    private static void income(List<String> lines) {
+    private void income(List<String> lines) {
         OutpostTuning outpost = OutpostTuning.DEFAULT;
         lines.add("income outpost: pays %d%% of the colony's price".formatted(outpost.sellPercent()));
         for (Transmission message : TransmissionCatalog.all()) {
             message.bonus()
                     .ifPresent(bonus -> lines.add(
-                            "income message %s: %s once".formatted(message.id().getPath(), dollars(bonus.amount()))));
+                            "income message %s: %s once".formatted(message.id().getPath(), price(bonus.pay()))));
         }
         for (WorkOrder order : WorkOrder.values()) {
             lines.add("income order %s: %s for %d %s, %s"
                     .formatted(
                             order.id().getPath(),
-                            dollars(order.reward()),
+                            price(order.pay()),
                             order.quantity(),
                             order.ore().itemId().getPath(),
                             order.repeatable() ? "again and again" : "once"));
         }
-        lines.add("income tow job: %s once".formatted(dollars(HangarTuning.DEFAULT.jobBounty())));
-        lines.add("income vault payroll: %s once".formatted(dollars(FindSetTuning.DEFAULT.vaultPayroll())));
+        lines.add("income tow job: %s once".formatted(price(HangarPrices.TOW_JOB)));
+        lines.add("income vault payroll: %s once".formatted(price(FindSetPrices.VAULT)));
     }
 
-    private static void prices(List<String> lines) {
-        HangarTuning hangar = HangarTuning.DEFAULT;
-        long litre = FuelTuning.DEFAULT.pricePerLitre();
+    private void prices(List<String> lines) {
         lines.add("price fuel: %s a litre, %s at an outpost"
-                .formatted(dollars(litre), dollars(litre * OutpostTuning.DEFAULT.fuelPriceFactor())));
-        lines.add("price coolant canister: "
-                + dollars(CoolantPump.price(PodCoolantTuning.DEFAULT.quenchesPerCanister())));
-        lines.add("price hull repair: %s a point".formatted(dollars(RepairTuning.DEFAULT.repairCostPerHp())));
-        lines.add("price soot service: %s a litre"
-                .formatted(dollars(FuelTuning.DEFAULT.soot().servicePerLitre())));
-        lines.add("price new mole: " + dollars(hangar.newMolePrice()));
-        lines.add("price mole restore: "
-                + dollars(hangar.restoreCost(Chassis.MOLE).money()));
-        lines.add("price rescue tug: " + dollars(hangar.tugPrice()));
-        lines.add("price repaint: " + dollars(hangar.repaintPrice()));
-        lines.add("price write-off: %s of debt".formatted(dollars(hangar.writeOffCost())));
+                .formatted(
+                        price(FuelPrices.LITRE),
+                        dollars(FuelPrices.LITRE
+                                .price(1, OutpostTuning.DEFAULT.fuelPriceFactor())
+                                .dollars())));
+        lines.add("price coolant canister: " + price(FuelPrices.COOLANT_CANISTER));
+        lines.add("price hull repair: %s a point".formatted(price(RepairPrices.HULL_POINT)));
+        lines.add("price soot service: %s a litre".formatted(price(FuelPrices.SOOT_LITRE)));
+        lines.add("price new mole: " + price(HangarPrices.NEW_MOLE));
+        lines.add("price mole restore: " + price(HangarPrices.restore(Chassis.MOLE)));
+        lines.add("price rescue tug: " + price(HangarPrices.TUG));
+        lines.add("price repaint: " + price(HangarPrices.REPAINT));
+        lines.add("price write-off: %s of debt".formatted(price(HangarPrices.WRITE_OFF)));
         for (OreType ore : OreType.values()) {
-            hangar.catalysts().stream()
+            HangarTuning.DEFAULT.catalysts().stream()
                     .filter(catalyst -> catalyst.ore() == ore)
-                    .forEach(catalyst -> lines.add(
-                            "price catalyst %s: %s".formatted(ore.itemId().getPath(), dollars(catalyst.price()))));
+                    .forEach(catalyst -> lines.add("price catalyst %s: %s"
+                            .formatted(ore.itemId().getPath(), price(HangarPrices.catalyst(ore)))));
         }
-        lines.add("price pad plate: " + dollars(PadTuning.DEFAULT.platePrice()));
+        lines.add("price pad plate: " + price(PadPrices.PLATE));
         lines.add("price pad trip: %s for each unit of mass and each %d blocks of depth"
-                .formatted(dollars(PadTuning.DEFAULT.pricePerUnit()), PadTuning.DEFAULT.depthStep()));
+                .formatted(price(PadPrices.TRIP), PadTuning.DEFAULT.depthStep()));
         for (Building building : Building.values()) {
-            lines.add("price fuse %s: %s".formatted(building.id(), dollars(building.fusePrice())));
+            lines.add("price fuse %s: %s".formatted(building.id(), price(building.fuseSale())));
         }
         for (Consumable item : Consumable.values()) {
             lines.add("price %s: %s%s"
                     .formatted(
                             item.itemId().getPath(),
-                            dollars(item.price()),
+                            price(item.sale()),
                             item.perPurchase() > 1 ? " for " + item.perPurchase() : ""));
+        }
+    }
+
+    /** What the lines above have no words for: a new price is in the snapshot whether or not anyone thinks of it. */
+    private void others(List<String> lines) {
+        for (EconomyEntry entry : Economy.entries()) {
+            // A restore's ore is worth what its own line says it sells for.
+            boolean paidInOre = entry.id().getPath().matches("restore/\\w+_ore");
+            if (!paidInOre && !said.contains(entry)) {
+                lines.add("price %s: %s".formatted(entry.id().getPath(), price(entry)));
+            }
         }
     }
 
@@ -191,7 +209,7 @@ public final class Snapshot {
 
     private void upgrades(List<String> lines) {
         for (Buy buy : Buy.all()) {
-            String line = "upgrade %s: %s, ".formatted(buy.id(), dollars(buy.price()));
+            String line = "upgrade %s: %s, ".formatted(buy.id(), price(buy.entry()));
             Optional<Double> typical = solo.first(buy.id());
             if (typical.isEmpty()) {
                 lines.add(line + "no built pod takes it");
@@ -290,6 +308,11 @@ public final class Snapshot {
             step *= 10;
         }
         return Math.round(dollars / step) * step;
+    }
+
+    private String price(EconomyEntry entry) {
+        said.add(entry);
+        return dollars(entry.dollars());
     }
 
     private static String dollars(long amount) {

@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.economy.Gain;
+import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -105,22 +107,21 @@ public final class OreProcessor {
         if (readable.isEmpty()) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.unreadable_cargo"));
         }
-        long total = 0;
+        List<Income> sold = new ArrayList<>();
         int count = 0;
         int finds = 0;
         for (PodEntity pod : readable) {
             for (PodCargo.Entry entry : pod.cargo().entries()) {
-                total += value(level, context.pos().getY(), entry.stack())
-                        * entry.stack().getCount();
+                sold.add(sale(level, context.pos().getY(), entry.stack()));
                 count += entry.stack().getCount();
             }
             // A find in the hold (#1659) sells with the ore.
             for (ItemStack find : pod.cargo().finds()) {
-                total += value(level, context.pos().getY(), find) * find.getCount();
+                sold.add(sale(level, context.pos().getY(), find));
                 finds += find.getCount();
             }
         }
-        Optional<Component> refusal = credit(context, charter, total, count, finds, skipped);
+        Optional<Component> refusal = credit(context, charter, Income.sum(sold), count, finds, skipped);
         if (refusal.isEmpty()) {
             MarketEvents.SELLING.invoker().onSelling(context.server(), readable);
             readable.forEach(pod -> {
@@ -135,20 +136,20 @@ public final class OreProcessor {
         Charter charter = context.charter().orElseThrow();
         Level level = context.player().level();
         Inventory inventory = context.player().getInventory();
-        long total = 0;
+        List<Income> sold = new ArrayList<>();
         int count = 0;
         int finds = 0;
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (OreRegistry.typeOf(stack).isPresent()) {
-                total += value(level, context.pos().getY(), stack) * stack.getCount();
+                sold.add(sale(level, context.pos().getY(), stack));
                 count += stack.getCount();
             } else if (FindRegistry.findOf(stack).isPresent()) {
-                total += value(level, context.pos().getY(), stack) * stack.getCount();
+                sold.add(sale(level, context.pos().getY(), stack));
                 finds += stack.getCount();
             }
         }
-        Optional<Component> refusal = credit(context, charter, total, count, finds, 0);
+        Optional<Component> refusal = credit(context, charter, Income.sum(sold), count, finds, 0);
         if (refusal.isEmpty()) {
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
                 ItemStack stack = inventory.getItem(slot);
@@ -395,19 +396,20 @@ public final class OreProcessor {
     }
 
     /**
-     * Credits {@code total} dollars for {@code count} ore and {@code finds} finds and tells the player, or returns why
+     * Credits {@code income} for {@code count} ore and {@code finds} finds and tells the player, or returns why
      * not.
      */
     private static Optional<Component> credit(
-            TerminalAction.Context context, Charter charter, long total, int count, int finds, int skipped) {
+            TerminalAction.Context context, Charter charter, Income income, int count, int finds, int skipped) {
         if (count + finds == 0) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.nothing_to_sell"));
         }
         Optional<Component> refusal =
-                Charters.sell(context.server(), charter.id(), total).map(CharterRefusal::message);
+                Charters.sell(context.server(), charter.id(), income).map(CharterRefusal::message);
         if (refusal.isPresent()) {
             return refusal;
         }
+        long total = income.dollars();
         Records.hauled(context.server(), charter.id(), total);
         ServerPlayer player = context.player();
         DebtNotices.tellRepaid(context.server(), player, charter);
@@ -428,12 +430,12 @@ public final class OreProcessor {
         return Optional.empty();
     }
 
-    /** What one of {@code stack} sells for here: an ore's price, or a find's (#1659). */
-    private static long value(Level level, int y, ItemStack stack) {
-        return OreRegistry.typeOf(stack)
-                .map(ore -> OutpostRates.orePrice(level, y, ore))
-                .orElseGet(() -> OutpostRates.findPrice(
-                        level, y, FindRegistry.findOf(stack).orElseThrow().kind()));
+    /** What {@code stack}, of an ore or a find (#1659), sells for here. */
+    private static Income sale(Level level, int y, ItemStack stack) {
+        Gain.Ware ware = OreRegistry.typeOf(stack)
+                .map(OreType::sale)
+                .orElseGet(() -> FindRegistry.findOf(stack).orElseThrow().kind().sale());
+        return OutpostRates.sale(level, y, ware, stack.getCount());
     }
 
     /**

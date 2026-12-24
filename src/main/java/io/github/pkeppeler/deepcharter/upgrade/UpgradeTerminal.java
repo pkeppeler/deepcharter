@@ -127,8 +127,8 @@ public final class UpgradeTerminal {
             return Optional.of(UpgradeRefusal.SERIALS_UNREADABLE.message());
         }
         ItemStack part = ComponentItems.mint(server, track, tier, charter.id());
-        Optional<CharterRefusal> unpaid =
-                Charters.spend(server, charter.id(), UpgradeTuning.DEFAULT.priceOver(track, tier, held));
+        Optional<CharterRefusal> unpaid = Charters.spend(
+                server, charter.id(), UpgradePrices.part(track, tier).price());
         if (unpaid.isPresent()) {
             return Optional.of(unpaid.get().message());
         }

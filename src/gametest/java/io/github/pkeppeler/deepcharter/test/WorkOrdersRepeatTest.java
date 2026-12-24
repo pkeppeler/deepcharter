@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrderData;
 import io.github.pkeppeler.deepcharter.market.WorkOrders;
@@ -530,7 +531,7 @@ public class WorkOrdersRepeatTest {
                 expectHoldsUntouched(helper, pod, second, server, player, "the locked order");
                 openPersonnel(server);
                 long before = balance(server, player);
-                Charters.deposit(server, WorkOrdersTest.charter(server, player).id(), Long.MAX_VALUE - 10 - before);
+                TestMoney.deposit(server, WorkOrdersTest.charter(server, player).id(), Long.MAX_VALUE - 10 - before);
                 if (WorkOrders.deliver(WorkOrdersTest.context(server, player, processor), MORALE)
                         .filter(CharterRefusal.ACCOUNT_FULL.message()::equals)
                         .isEmpty()) {

@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -318,7 +319,7 @@ public class UpgradeTerminalTest {
                         "the scanner is fitted",
                         1,
                         PodComponents.effectiveTier(scene.pod(), ComponentTrack.SCANNER));
-                if (Charters.deposit(helper.getLevel().getServer(), scene.charter(), (long) (0.84 * haul) - third)
+                if (TestMoney.deposit(helper.getLevel().getServer(), scene.charter(), (long) (0.84 * haul) - third)
                         .isPresent()) {
                     throw failure(helper, "depositing the rest of the haul should succeed");
                 }
@@ -577,7 +578,7 @@ public class UpgradeTerminalTest {
                                 scene.terminal(),
                                 ComponentTrack.HULL,
                                 2),
-                        Optional.of(Charters.spend(helper.getLevel().getServer(), scene.charter(), 750)
+                        Optional.of(TestMoney.spend(helper.getLevel().getServer(), scene.charter(), 750)
                                 .orElseThrow()
                                 .message()),
                         "the reason");
@@ -1353,7 +1354,7 @@ public class UpgradeTerminalTest {
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();
-        if (Charters.deposit(server, charter, account).isPresent()) {
+        if (TestMoney.deposit(server, charter, account).isPresent()) {
             throw failure(helper, "funding the account should succeed");
         }
         TerminalBlock.place(

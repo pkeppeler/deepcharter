@@ -231,6 +231,19 @@ check_balance_change() {
   done <<<"$pr_files"
 }
 
+# A PR that changes what the balance has to keep to links the user's decision (#2315, ADR 0229): balance/limits.txt is the
+# user's, and an agent whose price does not fit changes the price. Adding the file is no change to a limit. Needs $repo,
+# $pr_files and $body.
+check_balance_limits() {
+  local state path previous
+  while IFS=$'\t' read -r state path previous; do
+    if [[ $state != added && ( $path == balance/limits.txt || $previous == balance/limits.txt ) ]]; then
+      grep -qE "^User decision: https://github\.com/$repo/(issues|pull)/[0-9]+#issuecomment-[0-9]+" <<<"$body" \
+        || refuse "changes a limit of the balance (balance/limits.txt) but its body has no 'User decision: <link to the user's comment>' line: the limits are the user's, so change the price, its effect or its place instead, or ask the user"
+    fi
+  done <<<"$pr_files"
+}
+
 # All the body and label checks, for a caller that does not need them interleaved with others
 # (tools/mark-review-passed.sh). Needs $sha.
 check_pr_body_and_labels() {
@@ -245,4 +258,5 @@ check_pr_body_and_labels() {
   check_gate_sweep
   check_cost_pair
   check_balance_change
+  check_balance_limits
 }

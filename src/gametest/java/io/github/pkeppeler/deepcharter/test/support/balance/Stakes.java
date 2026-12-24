@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -9,12 +10,14 @@ import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * What a mistake costs, in minutes of digging in the layer where it happens, with the layer's own pod and its best main
  * parts (#2316). It counts dollars only: the time a tow takes is not in it.
  */
-final class Stakes {
+public final class Stakes {
     private Stakes() {}
 
     /**
@@ -71,5 +74,20 @@ final class Stakes {
      */
     static boolean canBeGivenUp(Chassis chassis) {
         return chassis.equals(Chassis.MOLE);
+    }
+
+    /**
+     * The minutes that {@code entry} takes to earn back, by layer, from the first where it happens. The range is held
+     * on the losses of {@link #in}, which add up what one takes.
+     */
+    public static Map<Integer, Double> minutes(EconomyEntry entry, Rule.Loss loss) {
+        Map<Integer, Double> minutes = new TreeMap<>();
+        for (int layer = loss.layer(); layer <= CampaignBands.lastLayer(); layer++) {
+            Digging.Ground ground =
+                    ProgressionModel.ground(Assumption.Pilot.TYPICAL, layer, ProgressionModel.WhatIf.AS_IT_IS);
+            Digging.Work work = Digging.wholeLayer(Dives.bestPod(layer), ground);
+            minutes.put(layer, entry.dollars() / work.dollarsAMinute());
+        }
+        return minutes;
     }
 }

@@ -171,13 +171,17 @@ public final class ProgressionModel {
      *               were; a layer that nobody was ready for is not in it
      * @param wentTo seconds at which the first pilot started on each layer, by the layer
      * @param buys   what the first pilot bought, with their pod as it was before
+     * @param left   dollars on the account at the end
+     * @param spent  dollars that went on what was bought
      */
     public record Climb(
             Map<String, List<Double>> bought,
             List<Logged> dives,
             Map<Integer, List<Double>> ready,
             Map<Integer, Double> wentTo,
-            List<Bought> buys) {
+            List<Bought> buys,
+            double left,
+            double spent) {
         /** The minutes at which the first pilot has it, empty when no built chassis takes it. */
         public Optional<Double> first(String id) {
             return Optional.ofNullable(bought.get(id)).map(times -> times.getFirst() / 60);
@@ -240,6 +244,8 @@ public final class ProgressionModel {
         private Digging digging;
         /** The deepest layer the pod has been ready for. */
         private int readyFor = 1;
+        /** Set when the pilot has to work every zone of their layer before they stop. */
+        private boolean tours;
 
         private Pod(int number, Digging digging) {
             this.number = number;
@@ -272,15 +278,46 @@ public final class ProgressionModel {
         return new ProgressionModel(pilot, shopper, whatIf).run(crew);
     }
 
+    /**
+     * A short stretch of a climb, for {@link Probe}: one pilot in {@code layer}, in its pod with the main parts of the
+     * layer above, saves for {@code goal} and nothing else. With no goal they work the layer once from top to bottom.
+     */
+    static Climb stretch(int layer, Optional<Buy> goal, Prices prices) {
+        ProgressionModel model = new ProgressionModel(
+                Pilot.TYPICAL, Shopper.EVERYTHING, new WhatIf(1, true, layer == 1, layer, null, prices));
+        Pod pod = new Pod(0, new Digging(model.layers.get(layer - 1)));
+        pod.chassis = CaveSurvey.podOf(layer);
+        int cap = layer == 1 ? 0 : CaveSurvey.podOf(layer - 1).tierCap();
+        Buy.CORE.forEach(track -> pod.tiers.put(track, Math.min(track.maxTier(), cap)));
+        goal.ifPresent(buy -> {
+            switch (buy) {
+                case Buy.Part part -> pod.tiers.put(part.track(), part.tier() - 1);
+                case Buy.Suit suit -> {
+                    if (suit.tier() > 1) {
+                        pod.owned.add(new Buy.Suit(suit.track(), suit.tier() - 1).id());
+                    }
+                }
+                case Buy.Restore restore -> {}
+            }
+        });
+        pod.tours = goal.isEmpty();
+        return model.run(List.of(pod), goal.stream().toList());
+    }
+
     private Climb run(int crew) {
         List<Pod> pods = new ArrayList<>();
         for (int number = 0; number < crew; number++) {
             pods.add(new Pod(number, new Digging(layers.getFirst())));
         }
-        List<Buy> wares = Buy.all().stream()
-                .filter(shopper::wants)
-                .filter(buy -> !(buy instanceof Buy.Part part && part.track() == whatIf.unsold()))
-                .toList();
+        return run(
+                pods,
+                Buy.all().stream()
+                        .filter(shopper::wants)
+                        .filter(buy -> !(buy instanceof Buy.Part part && part.track() == whatIf.unsold()))
+                        .toList());
+    }
+
+    private Climb run(List<Pod> pods, List<Buy> wares) {
         Pod lead = pods.getFirst();
         Map<String, List<Double>> bought = new LinkedHashMap<>();
         List<Logged> log = new ArrayList<>();
@@ -289,15 +326,17 @@ public final class ProgressionModel {
         List<Bought> buys = new ArrayList<>();
         Set<Transmission> heard = new HashSet<>();
         double account = 0;
+        double spent = 0;
         while (true) {
             Pod pod = pods.stream()
-                    .filter(each -> next(each, lead, wares).isPresent()
+                    .filter(each -> (each.tours && !each.digging.toured())
+                            || next(each, lead, wares).isPresent()
                             || deeper(each, wares)
                             || (each != lead && next(lead, lead, wares).isPresent()))
                     .min(Comparator.comparingDouble((Pod each) -> each.clock).thenComparingInt(each -> each.number))
                     .orElse(null);
             if (pod == null) {
-                return new Climb(bought, log, ready, wentTo, buys);
+                return new Climb(bought, log, ready, wentTo, buys, account, spent);
             }
             if (pod.clock > MOST_SECONDS) {
                 throw new IllegalStateException("after " + pod.clock / 3600 + " hours a pilot still wants "
@@ -341,6 +380,7 @@ public final class ProgressionModel {
                     buys.add(new Bought(buy, pod.fit(), layer));
                 }
                 account -= whatIf.price(buy);
+                spent += whatIf.price(buy);
                 account += take(pod, buy, heard);
                 bought.computeIfAbsent(buy.id(), id -> new ArrayList<>()).add(pod.clock);
                 basket.add(buy.id());

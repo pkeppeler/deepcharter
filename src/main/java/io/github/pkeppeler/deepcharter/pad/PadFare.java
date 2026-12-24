@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.pad;
 
+import io.github.pkeppeler.deepcharter.economy.Price;
+
 /** What a trip costs in power (SPEC section 11): it grows with the depth of the outpost end and the mass sent. */
 public final class PadFare {
     private PadFare() {}
@@ -14,10 +16,12 @@ public final class PadFare {
         return seats * PadTuning.DEFAULT.podMassPerSeat() + riders * PadTuning.DEFAULT.personMass();
     }
 
-    /** The dollars it takes to send {@code mass} to or from a plate {@code depth} blocks down, either way. */
-    public static long of(int depth, int mass) {
-        PadTuning tuning = PadTuning.DEFAULT;
-        int steps = Math.max(1, Math.ceilDiv(depth, tuning.depthStep()));
-        return tuning.pricePerUnit() * steps * mass;
+    /** What it costs to send {@code mass} to or from a plate {@code depth} blocks down, either way. */
+    public static Price of(int depth, int mass) {
+        return PadPrices.TRIP.price((long) steps(depth) * mass);
+    }
+
+    private static int steps(int depth) {
+        return Math.max(1, Math.ceilDiv(depth, PadTuning.DEFAULT.depthStep()));
     }
 }

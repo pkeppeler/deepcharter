@@ -1476,6 +1476,21 @@ for who in mark merge preflight; do
 done
 gs_run mark 7 "" "$ba_snapshot"
 not_logged "mark refuses a balance PR with no line before writing anything" "^gh api -X POST"
+# The limits of the balance (#2315): a PR that changes balance/limits.txt links the user's decision.
+bl_limits="STUB_FILES=$(files modified:balance/limits.txt)"
+bl_link="https://github.com/pkeppeler/deepcharter/issues/2267#issuecomment-123"
+for who in mark merge preflight; do
+  gs_run "$who" 7 "" "$bl_limits"
+  gs_refused "$who: a PR that changes a limit with no decision is refused" "no 'User decision:"
+  gs_run "$who" 7 "User decision: they said it is fine" "$bl_limits"
+  gs_refused "$who: a decision with no link is refused" "no 'User decision:"
+  gs_run "$who" 7 "User decision: $bl_link" "$bl_limits"
+  if [[ $out == *"User decision"* ]]; then fail "$who: a linked decision passes (out: $out)"; else pass "$who: a linked decision passes"; fi
+  gs_run "$who" 7 "" "STUB_FILES=$(files removed:balance/limits.txt)"
+  gs_refused "$who: taking the limits away is a change to them" "no 'User decision:"
+  gs_run "$who" 7 "" "STUB_FILES=$(files added:balance/limits.txt)"
+  if [[ $out == *"User decision"* ]]; then fail "$who: the first limits need no decision (out: $out)"; else pass "$who: the first limits need no decision"; fi
+done
 # The user's sign-off (#2258): a PR whose closing issue carries needs-signoff is refused. The labels are the ISSUE's
 # (#12, from the branch), not the PR's. gs_run serves: it runs mark, the merge or the preflight.
 so_refused() { # <name> <message part>

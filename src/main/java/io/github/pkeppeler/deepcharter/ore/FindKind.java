@@ -22,14 +22,12 @@ public enum FindKind {
 
     private final String name;
     private final int layer;
-    private final int value;
     private final int referenceMass;
     private final Gain.Ware sale;
 
     FindKind(String name, int layer, int value, int referenceMass) {
         this.name = name;
         this.layer = layer;
-        this.value = value;
         this.referenceMass = referenceMass;
         this.sale = Economy.ware("find/" + name, value);
     }
@@ -54,7 +52,7 @@ public enum FindKind {
 
     /** What a terminal at the colony pays for one find of this kind, in dollars. */
     public int value() {
-        return value;
+        return (int) sale.dollars();
     }
 
     /** What selling one pays a charter. */

@@ -1,5 +1,9 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
+import io.github.pkeppeler.deepcharter.economy.Gain;
+import io.github.pkeppeler.deepcharter.economy.Income;
+import io.github.pkeppeler.deepcharter.economy.Price;
+import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
@@ -35,8 +39,22 @@ public final class OutpostRates {
 
     /** Dollars one litre costs at a fuel pump at height {@code y} in {@code level}. */
     public static long fuelPricePerLitre(Level level, int y) {
-        long colony = FuelTuning.DEFAULT.pricePerLitre();
-        return atDepth(level, y) ? colony * OutpostTuning.DEFAULT.fuelPriceFactor() : colony;
+        return fuel(level, y, 1).dollars();
+    }
+
+    /** What {@code litres} cost a charter at a fuel pump at height {@code y} in {@code level}. */
+    public static Price fuel(Level level, int y, int litres) {
+        return FuelPrices.LITRE.price(litres, atDepth(level, y) ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
+    }
+
+    /** What {@code count} of {@code ware} pay a charter at a sell terminal at height {@code y} in {@code level}. */
+    public static Income sale(Level level, int y, Gain.Ware ware, int count) {
+        return atDepth(level, y) ? outpostSale(ware, count) : ware.income(count);
+    }
+
+    /** A sale at a sell terminal in a layer: each at an outpost's share of its price, rounded down. */
+    private static Income outpostSale(Gain.Ware ware, int count) {
+        return ware.income(count, OutpostTuning.DEFAULT.sellPercent());
     }
 
     /**
@@ -44,7 +62,7 @@ public final class OutpostRates {
      * rounded down.
      */
     public static long orePrice(Level level, int y, OreType ore) {
-        return atDepth(level, y) ? outpostOrePrice(ore) : colonyOrePrice(ore);
+        return sale(level, y, ore.sale(), 1).dollars();
     }
 
     /** Dollars one {@code ore} sells for at the colony's ore processor. */
@@ -54,7 +72,7 @@ public final class OutpostRates {
 
     /** Dollars one {@code ore} sells for at a sell terminal in a layer, an outpost's: a whole number, rounded down. */
     public static long outpostOrePrice(OreType ore) {
-        return colonyOrePrice(ore) * OutpostTuning.DEFAULT.sellPercent() / 100;
+        return outpostSale(ore.sale(), 1).dollars();
     }
 
     /**
@@ -62,7 +80,7 @@ public final class OutpostRates {
      * (#1659).
      */
     public static long findPrice(Level level, int y, FindKind kind) {
-        return atDepth(level, y) ? outpostFindPrice(kind) : colonyFindPrice(kind);
+        return sale(level, y, kind.sale(), 1).dollars();
     }
 
     /** Dollars one find of {@code kind} sells for at the colony's ore processor. */
@@ -72,6 +90,6 @@ public final class OutpostRates {
 
     /** Dollars one find of {@code kind} sells for at an outpost's sell terminal: a whole number, rounded down. */
     public static long outpostFindPrice(FindKind kind) {
-        return colonyFindPrice(kind) * OutpostTuning.DEFAULT.sellPercent() / 100;
+        return outpostSale(kind.sale(), 1).dollars();
     }
 }

@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -333,7 +334,7 @@ public class RepairStationClientTest implements FabricClientGameTest {
         server.overworld().addFreshEntity(pod);
         PodComponents.register(pod, charter.id());
         pod.setHull(pod.maxHull() - DAMAGE);
-        require(Charters.deposit(server, charter.id(), START_BALANCE).isEmpty(), "funding should succeed");
+        require(TestMoney.deposit(server, charter.id(), START_BALANCE).isEmpty(), "funding should succeed");
         return new Scene(station, pod, charter);
     }
 

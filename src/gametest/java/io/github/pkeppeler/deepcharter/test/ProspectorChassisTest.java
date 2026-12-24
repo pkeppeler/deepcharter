@@ -478,7 +478,8 @@ public class ProspectorChassisTest {
                     expect(
                             helper,
                             !Wrecks.isWreck(wreck)
-                                    && FoundingMoleHangarTest.balance(helper, owner) == Transmission.Bonus.B3.amount()
+                                    && FoundingMoleHangarTest.balance(helper, owner)
+                                            == Transmission.Bonus.B3.pay().dollars()
                                     && FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM) == 0
                                     && FoundingMoleHangarTest.count(owner.player(), CICATRIUM) == 3,
                             "the Prospector is restored for $2,500 and 1 Einsteinium (T17 pays B3), and the Cicatrium stays:"
@@ -565,7 +566,7 @@ public class ProspectorChassisTest {
                             Wrecks.isWreck(two),
                             FoundingMoleHangarTest.balance(helper, owner),
                             account);
-                    long price = HangarTuning.DEFAULT.prospectorCatalyst().price();
+                    long price = HangarTuning.DEFAULT.prospectorCatalyst().shopPrice();
                     FoundingMoleHangarTest.deposit(helper, owner, price);
                     CompoundTag einsteinium = new CompoundTag();
                     einsteinium.putString(
@@ -628,7 +629,9 @@ public class ProspectorChassisTest {
                     expect(
                             helper,
                             FoundingMoleHangarTest.balance(helper, owner)
-                                    == FoundingMoleHangarTest.RICH - PRICE + Transmission.Bonus.B3.amount(),
+                                    == FoundingMoleHangarTest.RICH
+                                            - PRICE
+                                            + Transmission.Bonus.B3.pay().dollars(),
                             "restoring a Prospector costs $2,500 and T17 pays B3, the account holds %s",
                             FoundingMoleHangarTest.balance(helper, owner));
                     expect(

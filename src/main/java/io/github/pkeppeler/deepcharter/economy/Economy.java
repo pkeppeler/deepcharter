@@ -57,11 +57,12 @@ public final class Economy {
     }
 
     /** Closes the registry. Called once, after the last feature's init. */
-    public static void freeze() {
+    static void freeze() {
         frozen = true;
     }
 
     /** Every entry, in the order registered. */
+    // test-seam: the balance model, which is a test, reads every entry
     public static List<EconomyEntry> entries() {
         if (!frozen) {
             throw new IllegalStateException("the economy is read before every feature has registered its prices");
@@ -70,11 +71,12 @@ public final class Economy {
     }
 
     /** The classes that registered an entry. */
+    // test-seam: EconomyTest compares them with the classes that could register one
     public static Set<Class<?>> registrars() {
         return Set.copyOf(REGISTRARS);
     }
 
-    private static Identifier id(String path) {
+    static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
     }
 

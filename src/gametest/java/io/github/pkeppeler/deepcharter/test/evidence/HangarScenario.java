@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -188,7 +189,10 @@ public class HangarScenario extends EvidenceScenario {
             await(
                     context,
                     singleplayer,
-                    server -> balance(server) == before - restorePrice + Transmission.Bonus.B3.amount());
+                    server -> balance(server)
+                            == before
+                                    - restorePrice
+                                    + Transmission.Bonus.B3.pay().dollars());
             // The server's answer is a new view, which the screen takes in place: close it after that. T17's
             // transmission would stand over the confirmation on the action bar, so it is put away.
             context.waitTicks(5);
@@ -255,12 +259,12 @@ public class HangarScenario extends EvidenceScenario {
         BlockPos station = singleplayer.getServer().computeOnServer(server -> {
             TownPowers.switchOn(server);
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            Charters.deposit(
+            TestMoney.deposit(
                     server,
                     Charters.charterOfOrThrow(server, player.getUUID())
                             .orElseThrow()
                             .id(),
-                    catalyst.price());
+                    catalyst.shopPrice());
             return Colony.anchor(server, ColonyAnchor.REPAIR_STATION)
                     .orElseThrow(() -> new AssertionError("the colony has no repair station"));
         });
@@ -284,8 +288,8 @@ public class HangarScenario extends EvidenceScenario {
         String name =
                 OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT);
         long before = singleplayer.getServer().computeOnServer(HangarScenario::balance);
-        context.clickScreenButton("BUY " + name + " $" + Money.format(catalyst.price()));
-        await(context, singleplayer, server -> balance(server) == before - catalyst.price());
+        context.clickScreenButton("BUY " + name + " $" + Money.format(catalyst.shopPrice()));
+        await(context, singleplayer, server -> balance(server) == before - catalyst.shopPrice());
         context.setScreen(() -> null);
         // The first ore in the pack brings the "Ore is heavy" line to chat, over where the restore's confirmation
         // shows: let it fade first.
@@ -327,7 +331,7 @@ public class HangarScenario extends EvidenceScenario {
         if (Charters.found(server, player.getUUID(), "Founding Charter").isPresent()) {
             throw new AssertionError("founding should succeed");
         }
-        if (Charters.deposit(
+        if (TestMoney.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()

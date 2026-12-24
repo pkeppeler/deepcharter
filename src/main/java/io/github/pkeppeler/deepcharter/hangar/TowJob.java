@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.DoorLines;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -450,7 +451,7 @@ public final class TowJob {
                         server,
                         charter.get(),
                         Component.translatable(
-                                "deepcharter.hangar.job.offer", Money.format(HangarTuning.DEFAULT.jobBounty())));
+                                "deepcharter.hangar.job.offer", Money.format(HangarPrices.TOW_JOB.dollars())));
             }
         }
     }
@@ -562,7 +563,7 @@ public final class TowJob {
         if (data.isEmpty()) {
             return;
         }
-        long bounty = HangarTuning.DEFAULT.jobBounty();
+        Income bounty = HangarPrices.TOW_JOB.income();
         Optional<CharterRefusal> refused = Charters.sell(server, charter.id(), bounty);
         if (refused.isPresent()) {
             DeepCharter.LOGGER.error("The tow job's pay for charter {} was refused: {}", charter.id(), refused.get());
@@ -581,7 +582,8 @@ public final class TowJob {
             }
         }
         wreck.discard();
-        tellCharter(server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty)));
+        tellCharter(
+                server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty.dollars())));
         online(server, charter).forEach(member -> SoundPackets.playTo(member, DeepSound.UI_SALE));
         if (finished.fuseOwed()) {
             handOwedFuse(server, data.get(), finished);

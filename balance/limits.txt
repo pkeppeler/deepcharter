@@ -1,5 +1,16 @@
-# What the balance has to stay inside (ADR 0230): a name and a number a line. BalanceModelTest holds the game to these.
-# A PR that changes a line needs the user's decision.
+# What the balance has to stay inside. A PR that changes a line needs `User decision: <link>` in its body.
+# A new thing with a price that stays inside needs none.
+#
+# What the model may leave out of its count (ADR 0229, EconomyBalanceTest).
+#
+# One-time payments and finds that are left out, all of them together, in dives of the layer where each is paid.
+once_income_dives 5
+# What one consumable, repaint, trip or fill takes at most of what a dive in its layer nets, the most of it in a dive counted.
+choice_share_of_a_dive 1
+# What is kept or bought once and left out, in dives of its layer.
+kept_choice_dives 6
+
+# The hard questions (ADR 0230, BalanceModelTest).
 #
 # Minutes of digging until one player is ready for layer 2 (user, 2026-12-23).
 ready_for_layer_2_least 45

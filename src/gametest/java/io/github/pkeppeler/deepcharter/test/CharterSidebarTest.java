@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterSidebar;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -237,7 +238,7 @@ public class CharterSidebarTest {
     }
 
     private static void deposit(GameTestHelper helper, MinecraftServer server, Charter charter, long amount) {
-        if (Charters.deposit(server, charter.id(), amount).isPresent()) {
+        if (TestMoney.deposit(server, charter.id(), amount).isPresent()) {
             throw failure(helper, "depositing %s into %s should succeed", amount, charter.name());
         }
     }
@@ -267,7 +268,7 @@ public class CharterSidebarTest {
         Charter charter = Charters.findByName(server, name).orElseThrow();
         Scoreboard scoreboard = server.getScoreboard();
         Objective objective = CharterSidebar.objective(scoreboard);
-        if (Charters.borrow(server, charter.id(), 2_000).isPresent()) {
+        if (TestMoney.borrow(server, charter.id(), 2_000).isPresent()) {
             throw failure(helper, "borrowing should succeed");
         }
         ReadOnlyScoreInfo owed = scoreboard.getPlayerScoreInfo(CharterSidebar.debtHolder(charter), objective);
@@ -275,7 +276,7 @@ public class CharterSidebarTest {
         if (owed == null || format == null || !format.format(owed.value()).equals(CharterSidebar.debt(2_000))) {
             throw failure(helper, "the debt should have a row of its own, got %s", owed);
         }
-        if (Charters.sell(server, charter.id(), 4_000).isPresent()) {
+        if (TestMoney.sell(server, charter.id(), 4_000).isPresent()) {
             throw failure(helper, "selling should succeed");
         }
         if (scoreboard.getPlayerScoreInfo(CharterSidebar.debtHolder(charter), objective) != null) {
