@@ -51,6 +51,9 @@ public class WideScanTest {
 
     private static final int PODS = 5;
 
+    /** The most ticks a box waits for its next cubes, with every pod of this class scanning at once. */
+    private static final int LONGEST_WAIT = 10;
+
     /** More pods than a budget of single cubes shares out evenly. */
     private static final int MANY_PODS = 12;
 
@@ -278,6 +281,36 @@ public class WideScanTest {
                 .thenSucceed();
     }
 
+    /** A box ends when another scanner is fitted: the lesser one starts its own sheets. */
+    @GameTest(maxTicks = 1200)
+    public void aBoxEndsWhenTheScannerIsChanged(GameTestHelper helper) {
+        ServerPlayer player = pilot(helper, "ChangesScanner", POD, 5);
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> expect(helper, ExploredProbe.isScanningAllRound(player), "a box should be under way"))
+                .thenExecute(() -> {
+                    if (player.getVehicle() instanceof PodEntity pod) {
+                        ScannerPods.fit(helper.getLevel().getServer(), player, pod, 4);
+                    }
+                })
+                .thenIdle(2)
+                .thenExecute(() -> expect(
+                        helper, !ExploredProbe.isScanningAllRound(player), "the box should end with its scanner"))
+                .thenSucceed();
+    }
+
+    /** Sheets end with the ride too. */
+    @GameTest(maxTicks = 400)
+    public void sheetsEndWhenThePilotLeaves(GameTestHelper helper) {
+        ServerPlayer player = pilot(helper, "LeavesASheet", POD, 4);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, ExploredProbe.isScanning(player), "a sheet should be under way"))
+                .thenExecute(player::stopRiding)
+                .thenIdle(2)
+                .thenExecute(() -> expect(helper, !ExploredProbe.isScanning(player), "it should end with the ride"))
+                .thenSucceed();
+    }
+
     /** A Tally's echo off the cockpit's sheet is left out too, or the map would tell that the ore it shows is false. */
     @GameTest
     public void anEchoIsLeftOutOfTheBox(GameTestHelper helper) {
@@ -316,6 +349,8 @@ public class WideScanTest {
             pilots.add(pilot(helper, "Box" + pods + "Pilot" + i, POD, 5));
         }
         int[] most = {0};
+        long[] turns = new long[pods];
+        int[] waited = new int[pods];
         TestTicks.each(helper, () -> {
             most[0] = Math.max(most[0], ExploredProbe.boxCost());
             expect(
@@ -324,6 +359,13 @@ public class WideScanTest {
                     "a tick's scans all round cost %d, at most %d is allowed",
                     ExploredProbe.boxCost(),
                     MOST_BOX_COST);
+            for (int i = 0; i < pods; i++) {
+                long turn = ExploredProbe.boxTurn(pilots.get(i));
+                boolean waits = turn == turns[i] && ExploredProbe.isScanningAllRound(pilots.get(i));
+                waited[i] = waits ? waited[i] + 1 : 0;
+                turns[i] = turn;
+                expect(helper, waited[i] <= LONGEST_WAIT, "a pod's box has waited %d ticks for its turn", waited[i]);
+            }
         });
         helper.startSequence()
                 .thenWaitUntil(() -> pilots.forEach(pilot -> remembers(helper, pilot, CORNER, Kind.ORE)))
