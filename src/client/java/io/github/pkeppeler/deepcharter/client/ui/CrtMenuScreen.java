@@ -68,7 +68,8 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
         return PanelLook.drawn() ? PanelLook.current().content().top() : MARGIN;
     }
 
-    private int contentRight() {
+    /** The x where content ends. */
+    protected final int contentRight() {
         return width - (PanelLook.drawn() ? PanelLook.current().content().right() : MARGIN);
     }
 
@@ -122,10 +123,7 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
         CrtDraw.header(graphics, font, title.getString().toUpperCase(Locale.ROOT), leftPos, topPos, contentRight());
         if (introShown()) {
             int lineY = topPos + introTop();
-            for (String line : CrtText.wrap(font, intro.visible(), contentRight() - leftPos)) {
-                CrtDraw.glowText(graphics, font, line, leftPos, lineY, tuning.phosphorColor());
-                lineY += font.lineHeight + tuning.lineSpacing();
-            }
+            wrappedText(graphics, intro.visible(), lineY, tuning.phosphorColor());
         }
         int below = 0;
         for (SlottedMenu.RuleSlot slot : menu.ruleSlots()) {
@@ -141,17 +139,18 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
         int refusalY = topPos + refusalTop(below);
         Optional<Component> refusal = menu.refusal();
         if (refusal.isPresent()) {
-            CrtDraw.glowText(
-                    graphics,
-                    font,
-                    refusal.get().getString().toUpperCase(Locale.ROOT),
-                    leftPos,
-                    refusalY,
-                    tuning.refusalColor());
+            String said = refusal.get().getString().toUpperCase(Locale.ROOT);
+            wrappedText(graphics, said, refusalY, tuning.refusalColor());
         } else {
-            idleLine()
-                    .ifPresent(line ->
-                            CrtDraw.glowText(graphics, font, line.getString(), leftPos, refusalY, tuning.dimColor()));
+            idleLine().ifPresent(line -> wrappedText(graphics, line.getString(), refusalY, tuning.dimColor()));
+        }
+    }
+
+    /** Draws {@code text} from the content's left edge at the screen's {@code y}, wrapped at the content's right. */
+    protected final void wrappedText(GuiGraphicsExtractor graphics, String text, int y, int color) {
+        for (String line : CrtText.wrap(font, text, contentRight() - leftPos)) {
+            CrtDraw.glowText(graphics, font, line, leftPos, y, color);
+            y += font.lineHeight + CrtTuning.current().lineSpacing();
         }
     }
 

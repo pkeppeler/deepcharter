@@ -108,7 +108,8 @@ PodMovementClientTest 28
 PodRotorPaintClientTest 23
 PodScreenClientTest 20
 PodScreenKeyClientTest 14
-PodScreenLayoutClientTest 17
+PodScreenLayoutClientTest 30
+PodScreenNarrowClientTest 20
 PodSealsClientTest 27
 PodSeatsClientTest 23
 PodShellClientTest 30
