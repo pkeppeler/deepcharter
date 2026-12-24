@@ -246,10 +246,10 @@ public final class LayerStructures {
     }
 
     /**
-     * The places within {@code range} blocks of {@code from} where a Prospector wreck will lie once its site's chunk is
-     * first generated: they are drawn from the world's seed, so none is loaded to find them. A site whose chunk has been
-     * finished is left out, as its pod, if it still lies there, is the server's to know; so is PROSPECTOR-0002's. A site
-     * whose chunk has not been read yet is left out too, until it has ({@link SiteChunks}).
+     * The places within {@code range} blocks of {@code from} where a Prospector wreck will lie once its site's chunk
+     * is first generated: they are drawn from the world's seed, so none is loaded to find them. A site whose chunk has
+     * been finished is left out, as its pod, if it still lies there, is the server's to know; so is PROSPECTOR-0002's.
+     * A site whose chunk has not been read yet is left out too, until it has ({@link SiteChunks}).
      */
     public static List<BlockPos> unvisitedWrecks(ServerLevel level, BlockPos from, int range) {
         StructureKind kind = StructureKind.WRECK;
