@@ -31,6 +31,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
@@ -134,6 +136,14 @@ public class FuelCanScenario extends EvidenceScenario {
         ClientWait.until(context, "fuel in the can", client -> FuelCan.carriesFuel(ClientSession.player(client)));
         still(context, "pump-can-filled");
         context.setScreen(() -> null);
+        singleplayer.getServer().runOnServer(server -> {
+            ItemStack can = player(server).getInventory().getNonEquipmentItems().stream()
+                    .filter(stack -> FuelCan.litres(stack) > 0f)
+                    .findFirst()
+                    .orElseThrow();
+            player(server).setItemInHand(InteractionHand.MAIN_HAND, can.copy());
+            can.setCount(0);
+        });
         quiet(context);
         screenshot(context, "can-in-the-hand");
     }
@@ -171,7 +181,7 @@ public class FuelCanScenario extends EvidenceScenario {
                     new BlockPos(X + 3, FLOOR_Y + 4, Z - 5),
                     new BlockPos(X - 5, FLOOR_Y + 4, Z),
                     new BlockPos(X + 5, FLOOR_Y + 4, Z));
-            player(server).teleportTo(one, X + 0.5, FLOOR_Y, Z + 4.5, Set.of(), NORTH, 0f, true);
+            player(server).teleportTo(one, X + 0.5, FLOOR_Y, Z + 3.5, Set.of(), NORTH, 0f, true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
         int id = singleplayer.getServer().computeOnServer(server -> {
@@ -210,7 +220,7 @@ public class FuelCanScenario extends EvidenceScenario {
         singleplayer.getServer().runOnServer(server -> {
             player(server).stopRiding();
             player(server)
-                    .teleportTo(TestLayers.level(server, 1), X + 0.5, FLOOR_Y, Z + 4.5, Set.of(), NORTH, 0f, true);
+                    .teleportTo(TestLayers.level(server, 1), X + 0.5, FLOOR_Y, Z + 3.5, Set.of(), NORTH, 0f, true);
             player(server).getInventory().setSelectedSlot(0);
         });
         ClientWait.until(

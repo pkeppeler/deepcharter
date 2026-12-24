@@ -283,6 +283,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                                 .orElse(""))
                         .equals("The fuel can is full"),
                 "a full can greys FILL CAN and says so");
+        rowFits(context, screen, "CAN FULL");
         long paid = before
                 - context.computeOnClient(client -> ClientCharter.view().get().balance());
         long due = price + FuelTuning.DEFAULT.can().shownLitres() * FuelTuning.DEFAULT.pricePerLitre();
