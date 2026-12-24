@@ -518,7 +518,7 @@ public class ObjectiveLineTest {
             // The station serves a parked pod, and a dry one cannot drive there.
             scene.mole().setStranded(true);
             scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
-            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "damaged and dry");
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.pump", "damaged and dry, in the bay");
             scene.mole().setStranded(false);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "fuelled again");
             scene.mole().cargo().takeAll(scene.mole());
@@ -531,7 +531,11 @@ public class ObjectiveLineTest {
     public void aWreckADryMoleAndNoMoleComeBeforeTheStep(GameTestHelper helper) {
         scene(helper, scene -> {
             scene.mole().setStranded(true);
-            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "a dry Mole, on foot");
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.pump", "a dry Mole in the bay, on foot");
+            Vec3 parked = scene.mole().position();
+            scene.mole().setPos(parked.add(0, 30, 0));
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "a dry Mole away from the bay");
+            scene.mole().setPos(parked);
             scene.mole().setStranded(false);
             scene.mole().damageHull(scene.mole().maxHull());
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.restore", "a wreck in the bay");
@@ -595,6 +599,9 @@ public class ObjectiveLineTest {
                     "the way to the tug");
             tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.take_from_hold", "both at hand, no cable taken");
+            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.no_cable", "the tug's cable gone, none in the pack");
+            tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE));
             scene.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "both at hand, cable in the pack");
             scene.player().startRiding(tug);
@@ -1063,6 +1070,7 @@ public class ObjectiveLineTest {
             respawn(player);
             expectTold(helper, player, false, "a tug is out");
             tug.setStranded(true);
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.tug_dry", "the only tug dry");
             respawn(player);
             expectTold(helper, player, true, "the only tug is dry");
             ObjectiveMemory.change(player, memory -> memory.withToldOfTug(false));
@@ -1082,7 +1090,7 @@ public class ObjectiveLineTest {
                             scene.server(),
                             player,
                             ObjectiveState.FOOT_WRECK,
-                            "wreck.board",
+                            "wreck.board_fuelled",
                             "the newer tug dry, the older not loaded"),
                     null,
                     "no arrow to the dry tug");

@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
@@ -242,12 +243,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     riding.isEmpty() && moleWrecked() ? verdict(state, Optional.of(wreck())) : Optional.empty();
                 case FOOT_DRY ->
                     riding.isEmpty()
-                            ? mole.filter(PodEntity::stranded)
-                                    .flatMap(pod -> verdict(
-                                            state,
-                                            Optional.of(at(
-                                                    key("dry.away"),
-                                                    GlobalPos.of(pod.level().dimension(), pod.blockPosition())))))
+                            ? mole.filter(PodEntity::stranded).flatMap(pod -> verdict(state, Optional.of(dry(pod))))
                             : Optional.empty();
                 case FOOT_NO_MOLE ->
                     riding.isEmpty()
@@ -584,7 +580,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             BlockPos pos = where.get().pos();
             if (level != null && below(level, pos.getY())) {
                 if (Hangar.allTugsDry(server, player)) {
-                    return at(key("mole.tug_dry", Math.max(1, depthUnderGround(level, pos))), ObjectivePlace.HANGAR);
+                    return at(key("mole.tug_dry"), ObjectivePlace.HANGAR);
                 }
                 String words = tugOut().isPresent() ? "mole.down_tug" : "mole.down";
                 return plain(key(words, Math.max(1, depthUnderGround(level, pos))));
@@ -677,6 +673,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     "deepcharter.objective.scanner.earn", Money.format(price - account - carried))));
         }
 
+        /** Their dry Mole: the pump is beside one in the bay; anywhere else it needs fuel brought, or a tow. */
+        private ObjectiveLine dry(PodEntity pod) {
+            return Hangar.inBay(server, pod)
+                    ? at(key("dry.pump"), ObjectivePlace.FUEL_PUMP)
+                    : at(key("dry.away"), GlobalPos.of(pod.level().dimension(), pod.blockPosition()));
+        }
+
         private ObjectiveLine noMole() {
             return at(key("mole.get"), ObjectivePlace.HANGAR);
         }
@@ -756,11 +759,17 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                             .isPresent();
             Optional<GlobalPos> tugAt = rig.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition()));
             if (!atHand) {
-                return at(key("wreck.board", use()), tugAt);
+                // With none to point to, one of theirs that is loaded is dry: the one to board is another.
+                boolean dryBeside = Hangar.usefulTug(server, player).isEmpty()
+                        && Hangar.nearestTug(server, player).isPresent();
+                return at(key(dryBeside ? "wreck.board_fuelled" : "wreck.board", use()), tugAt);
             }
-            return hasCable()
-                    ? at(key("wreck.hook_tug", use()), wreck)
-                    : at(key("wreck.take_from_hold", bound("key.sneak"), use()), tugAt);
+            if (hasCable()) {
+                return at(key("wreck.hook_tug", use()), wreck);
+            }
+            return rig.filter(PodTug::hasCable).isPresent()
+                    ? at(key("wreck.take_from_hold", bound("key.sneak"), use()), tugAt)
+                    : plain(key("wreck.no_cable"));
         }
 
         private boolean hasCable() {
@@ -817,7 +826,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (!moleInReach()) {
                 return at(key("wreck.fly"), molePosition());
             }
-            return hasCable() ? getOutToHook() : plain(key("wreck.take_cable", bound("key.inventory")));
+            if (hasCable()) {
+                return getOutToHook();
+            }
+            return plain(
+                    riding.filter(PodTug::hasCable).isPresent()
+                            ? key("wreck.take_cable", bound("key.inventory"))
+                            : key("wreck.no_cable"));
         }
 
         private Optional<ObjectiveLine> openStep() {

@@ -381,7 +381,7 @@ public final class Hangar {
     }
 
     /** The nearest loaded tug of {@code player}, dry or not: the one to fill when every one is dry. */
-    static Optional<PodEntity> nearestTug(MinecraftServer server, ServerPlayer player) {
+    public static Optional<PodEntity> nearestTug(MinecraftServer server, ServerPlayer player) {
         return nearest(player, loadedTugs(server, player).stream());
     }
 
@@ -652,7 +652,7 @@ public final class Hangar {
     }
 
     /** As the docking's test: false before the colony is built. */
-    static boolean inBay(MinecraftServer server, PodEntity pod) {
+    public static boolean inBay(MinecraftServer server, PodEntity pod) {
         return pod.level() instanceof ServerLevel level
                 && Colony.anchor(server, ColonyAnchor.HANGAR)
                         .filter(anchor -> inBay(level, server, anchor, pod))
