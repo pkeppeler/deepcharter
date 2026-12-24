@@ -18,7 +18,7 @@ A price was a bare `long`, and any class could move any number in or out of an a
 - An `Income` and a `Price` carry what they are made of: each entry, how many of it, and what those come to there (an outpost's share, a rounded part of a unit). The dollars are the sum of the parts. `CharterEvents.ACCOUNT_CHANGED` hands that on with what went to the account and what to the debt, so whoever listens there hears of all money and what it was for (user, 2026-12-24, [#2350](https://github.com/pkeppeler/deepcharter/issues/2350)).
 - The one free amount is the operator's `/deepcharter charter account` command, so that command lives in `economy`. It names an entry of its own, `operator/deposit` or `operator/spend`, which is not in the registry.
 - **An entry is its feature's own.** Its field is private to the package, and other features read its dollars and cannot charge them. What more than one feature sells (an ore, a find) stays open.
-- **Every method where money moves is listed** in `balance/money-moves.txt`, with the entries it names. `EconomyTest` reads that from the class files, so no way of writing a call hides it. Otherwise 700 litres of fuel could be a new fee: an entry's price says what the money is for only while nothing else is sold at it.
+- **Every method where money moves is listed** in `balance/money-moves.txt`, with the entries it names and any number written into the call. `EconomyTest` reads that from the class files, so no way of writing a call hides it. Otherwise 700 litres of fuel could be a new fee: an entry's price says what the money is for only while nothing else is sold at it.
 - The amounts stay in the tuning records. A feature's `XPrices`, or an enum whose constants have a price, reads them into entries.
 - The registry closes at the end of start-up. `EconomyTest` finds every class that registers in the mod's own class files and fails on one that was not loaded by then, so none can throw in play.
 - What a player reads is the entry's `dollars()`. `tools/tests/test_shown_prices.py` fails a class that reads the tuning's number instead.
@@ -28,7 +28,7 @@ A price was a bare `long`, and any class could move any number in or out of an a
 **A rule has to be true.**
 
 - **Counted:** the test halves and doubles the price. More income has to be sooner, a higher price later. An entry wired to nothing moves nothing and fails. A whole climb is too noisy for this, because a purchase that falls on another landing moves it by more than most prices do. So a lasting thing is probed on the way to it alone, and anything else on one pass through a layer. All of them take about a second.
-- **Even:** a payment for something a player gives up, itself an entry (a work order's ore), is worth nothing extra as long as the two really are even.
+- **Even:** a payment for something a player gives up (a work order's ore, the catalyst a restore takes) is worth nothing extra as long as the two really are even. What is given up comes from the game's data and cannot be stated.
 - **Left out:** the most it can be worth, in dives of its layer, stays under `balance/limits.txt`. Income that repeats is always counted.
 - **A loss** is priced in minutes of digging for each layer. The range those minutes have to stay in comes with [#2316](https://github.com/pkeppeler/deepcharter/issues/2316).
 - **Out of reach** (a tier that no built pod takes) is worked out from the pods. No rule can state it.
@@ -45,6 +45,7 @@ A price was a bare `long`, and any class could move any number in or out of an a
 ## Consequences
 
 - A thing with a price costs one registration and, for a choice or a loss, one line in `Rules`.
+- The list of places cannot see the amount in a call that is listed already, when it is worked out and not a number in the call: ten units where it was one. Nor can it see that a line was added without a thought.
 - It cannot judge a wrong kind: an upgrade registered as a choice is caught only when it passes the limit. The layer and the most-in-a-dive of a rule are stated by whoever adds it, so read them in review.
 - An ore that a structure places by hand is missed when the rock around it holds the same ore: the walk reads structures off the ground and cannot tell them apart.
 - A cost paid in ore, a restore's catalyst, is an entry worth what the ore sells for. Nobody can pay it in money.

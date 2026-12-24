@@ -146,7 +146,8 @@ public class EconomyTest {
                 helper,
                 changes.isEmpty(),
                 "a new place where money moves: register an entry of its own for it. Only if it is the same sale of the"
-                        + " same thing, add this line. balance/%s (- listed, + in the code):\n%s",
+                        + " same thing, add this line. After a rename, put the + line in the place of the - line. balance/%s (- listed,"
+                        + " + in the code):\n%s",
                 BalanceFiles.MONEY_MOVES,
                 String.join("\n", changes));
         helper.succeed();
@@ -185,9 +186,9 @@ public class EconomyTest {
         }
         List<String> expected = List.of(
                 "test.EconomyTest.NewFee.again: Gain.Payout.income",
-                "test.EconomyTest.NewFee.fine: Gain.Ware.income of ore.OreType.sale",
+                "test.EconomyTest.NewFee.fine: Gain.Ware.income(700) of ore.OreType.sale",
                 "test.EconomyTest.NewFee.later: EconomyTest.NewFee.fine x2, Income.sum",
-                "test.EconomyTest.NewFee.taken: Gain.Ware.income of a cast to Gain.Ware");
+                "test.EconomyTest.NewFee.taken: Gain.Ware.income(1) of a cast to Gain.Ware");
         expect(helper, lines.equals(expected), "the scan reads %s", lines);
         expect(
                 helper,

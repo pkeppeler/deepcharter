@@ -411,7 +411,8 @@ public class ObtainableItemsTest {
                             where.sold() ? "sold" : "layer " + where.layer(), ignored -> new TreeSet<>())
                     .add(id(item)));
             LOGGER.info("[obtainable] every source of what sells: {}", derivation.sources());
-            List<String> uncounted = Sources.problems(derivation.sources());
+            List<String> uncounted = new ArrayList<>(Sources.problems(derivation.sources()));
+            uncounted.addAll(Sources.unseen(derivation.sources().keySet()));
             expect(helper, uncounted.isEmpty(), "%s", String.join("\n", uncounted));
             LOGGER.info("[obtainable] each item by the band it is first found in: {}", byBand);
             Set<Item> derived = found.keySet();
@@ -1458,7 +1459,7 @@ public class ObtainableItemsTest {
         private final Map<Item, List<Recipe<?>>> madeAt;
 
         private final Map<Item, Found> found = new LinkedHashMap<>();
-        private final Map<Gain.Ware, Set<String>> sources = new LinkedHashMap<>();
+        private final Map<Gain.Ware, Map<String, Integer>> sources = new LinkedHashMap<>();
         /** What places each block, by the block's id. */
         private final Map<String, Set<String>> placers;
 
@@ -1536,8 +1537,7 @@ public class ObtainableItemsTest {
                     .withOptionalParameter(LootContextParams.THIS_ENTITY, player)
                     .create(LootContextParamSets.CHEST);
             for (long seed = 1; seed <= SEEDS; seed++) {
-                table.getRandomItems(params, seed)
-                        .forEach(stack -> obtain(stack, "the loot table " + key.identifier()));
+                obtainAll(table.getRandomItems(params, seed), "the loot table " + key.identifier());
             }
         }
 
@@ -1564,29 +1564,48 @@ public class ObtainableItemsTest {
                     .create(LootContextParamSets.ENTITY);
             LootTable table = server.reloadableRegistries().getLootTable(key.get());
             for (long seed = 1; seed <= SEEDS; seed++) {
-                table.getRandomItems(params, seed)
-                        .forEach(stack -> obtain(stack, "killing " + EntityType.getKey(type)));
+                obtainAll(table.getRandomItems(params, seed), "killing " + EntityType.getKey(type));
             }
             creature.discard();
         }
 
+        /** What one roll of a loot table gives: of what sells, all of a kind counts as one stack. */
+        private void obtainAll(List<ItemStack> roll, String how) {
+            Map<Item, ItemStack> joined = new LinkedHashMap<>();
+            for (ItemStack stack : roll) {
+                obtain(stack, how);
+                ItemStack all = joined.get(stack.getItem());
+                if (all == null) {
+                    joined.put(stack.getItem(), stack.copy());
+                } else {
+                    all.grow(stack.getCount());
+                }
+            }
+            joined.values().forEach(all -> obtain(all, how));
+        }
+
         private void obtain(ItemStack stack, String how) {
-            if (!stack.isEmpty()) {
-                found.putIfAbsent(stack.getItem(), new Found(layer, sold, how));
-                OreRegistry.typeOf(stack)
-                        .map(OreType::sale)
-                        .or(() -> FindRegistry.findOf(stack)
-                                .map(find -> find.kind().sale()))
-                        .ifPresent(ware -> sources.computeIfAbsent(ware, ignored -> new TreeSet<>())
-                                .addAll(
-                                        how.startsWith(BREAKING)
-                                                ? placers.getOrDefault(how.substring(BREAKING.length()), Set.of(how))
-                                                : Set.of(how)));
+            if (stack.isEmpty()) {
+                return;
+            }
+            found.putIfAbsent(stack.getItem(), new Found(layer, sold, how));
+            Optional<Gain.Ware> sells = OreRegistry.typeOf(stack)
+                    .map(OreType::sale)
+                    .or(() -> FindRegistry.findOf(stack).map(find -> find.kind().sale()));
+            if (sells.isPresent()) {
+                Set<String> from = how.startsWith(BREAKING)
+                        ? placers.getOrDefault(how.substring(BREAKING.length()), Set.of(how))
+                        : Set.of(how);
+                Map<String, Integer> most = sources.computeIfAbsent(sells.get(), ignored -> new TreeMap<>());
+                from.forEach(source -> most.merge(source, stack.getCount(), Math::max));
             }
         }
 
-        /** Every way found so far to get each thing that sells: for a block in the world, what places it. */
-        Map<Gain.Ware, Set<String>> sources() {
+        /**
+         * Every way found so far to get each thing that sells, and the most of it that came at once. For a block in the
+         * world the way is what places it.
+         */
+        Map<Gain.Ware, Map<String, Integer>> sources() {
             return sources;
         }
 
@@ -1650,8 +1669,7 @@ public class ObtainableItemsTest {
                             .withOptionalParameter(LootContextParams.THIS_ENTITY, player)
                             .create(LootContextParamSets.BLOCK);
                     for (long seed = 1; seed <= seeds; seed++) {
-                        table.getRandomItems(params, seed)
-                                .forEach(stack -> obtain(stack, BREAKING + BuiltInRegistries.BLOCK.getKey(block)));
+                        obtainAll(table.getRandomItems(params, seed), BREAKING + BuiltInRegistries.BLOCK.getKey(block));
                     }
                 }
             }
