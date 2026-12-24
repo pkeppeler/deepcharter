@@ -710,6 +710,14 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine dry(PodEntity pod) {
             GlobalPos at = GlobalPos.of(pod.level().dimension(), pod.blockPosition());
             if (!Hangar.inBay(server, pod)) {
+                // The cable's own rule: a tug takes no dry pod too heavy to climb, nor one with a pod on its cable.
+                if (PodLoad.of(pod).cannotClimb()) {
+                    return at(key("dry.heavy"), at);
+                }
+                // The hangar is dead until the town has power.
+                if (townDark() || !PodTowing.towed(pod).isEmpty()) {
+                    return at(key("dry.fuel"), at);
+                }
                 if (tugOut().isPresent() && !Hangar.allTugsDry(server, player)) {
                     return at(key("dry.away_tug"), at);
                 }

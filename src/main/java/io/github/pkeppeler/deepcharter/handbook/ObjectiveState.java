@@ -42,6 +42,8 @@ public enum ObjectiveState {
     DRIVING_HOLD_FULL,
     /** Driving a pod with another on its cable, away from home. */
     TOWING,
+    /** In a tug with nothing on its cable while a pod of the charter needs a tow: fetch it (#2339). */
+    TUG_RESCUE,
     /** Driving a tug while their Mole, no wreck, is below or away. */
     TUG_TO_MOLE,
     DRIVING_NEVER_FLOWN,
@@ -50,8 +52,6 @@ public enum ObjectiveState {
     REPAIR_IN_TOWN,
     /** In town, below half a tank. */
     LOW_IN_TOWN,
-    /** In a tug with nothing on its cable while a pod of the charter needs a tow: fetch it (#2339). */
-    TUG_RESCUE,
     FOOT_WRECK,
     /** Out of the tug at a pod to fetch: hook it up, then get back in (#2339). */
     FOOT_RESCUE,
