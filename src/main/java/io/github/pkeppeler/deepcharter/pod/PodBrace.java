@@ -194,7 +194,7 @@ public final class PodBrace {
             return;
         }
         Optional<OreType> ore = cheapest(pod);
-        if (ore.isEmpty() || pod.cargo().take(pod, ore.get(), 1) == 0) {
+        if (ore.isEmpty() || pod.cargo().take(pod, HoldReason.BRACE, ore.get(), 1) == 0) {
             return;
         }
         pod.setHull(Math.min(pod.maxHull(), pod.hull() + tuning.hullPerOre()));

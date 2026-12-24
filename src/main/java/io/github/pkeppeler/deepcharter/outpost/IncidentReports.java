@@ -60,17 +60,16 @@ final class IncidentReports {
         visits.put(ledger.get().withUnread(Report.NONE));
     }
 
-    /** The report as the client is sent it: the biggest lines, fuel then ore then losses, each by item id. */
+    /** The report as the client is sent it: the biggest lines, of equal ones fuel then ore then losses by item id. */
     private static IncidentReportPayload payload(int layer, Report report) {
         List<Line> lines = new ArrayList<>();
         sorted(report.taken())
                 .forEach(entry -> lines.add(new Line(entry.getKey(), entry.getValue(), kindOfTaken(entry.getKey()))));
         sorted(report.broken()).forEach(entry -> lines.add(new Line(entry.getKey(), entry.getValue(), Kind.BROKEN)));
-        // The biggest losses make the cut; the lines then read fuel, ore, losses.
         lines.sort(Comparator.comparingInt(Line::count).reversed());
-        List<Line> shown = new ArrayList<>(lines.subList(0, Math.min(lines.size(), IncidentReportPayload.MAX_LINES)));
-        shown.sort(Comparator.comparing(Line::kind));
-        return new IncidentReportPayload(layer, report.visits(), shown, report.heaps(), report.sortedCauses());
+        List<Line> shown = lines.subList(0, Math.min(lines.size(), IncidentReportPayload.MAX_LINES));
+        return new IncidentReportPayload(
+                layer, report.visits(), shown, lines.size() - shown.size(), report.heaps(), report.sortedCauses());
     }
 
     private static List<Map.Entry<Identifier, Integer>> sorted(Map<Identifier, Integer> counts) {

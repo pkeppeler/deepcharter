@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -185,7 +186,11 @@ public class CreatureSoundsScenario extends EvidenceScenario {
                 pod.setYRot(DOWN_THE_CHAMBER);
                 level.addFreshEntity(pod);
                 for (int i = 0; i < ORES; i++) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(i == 0 ? OreType.GOLDIUM : OreType.IRONIUM));
+                    pod.cargo()
+                            .tryAdd(
+                                    pod,
+                                    HoldReason.MINED,
+                                    OreRegistry.stack(i == 0 ? OreType.GOLDIUM : OreType.IRONIUM));
                 }
                 podId = pod.getId();
                 // arrived-ok: onto the pod, two blocks under where enterLayer stood the player, in the chunk it holds

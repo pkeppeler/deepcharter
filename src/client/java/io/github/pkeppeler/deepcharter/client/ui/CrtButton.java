@@ -168,7 +168,8 @@ public final class CrtButton extends Button implements PanelButton {
                 getX(), getY(), getRight(), getBottom(), lit ? tuning.hoverFillColor() : tuning.backgroundColor());
         CrtDraw.border(
                 graphics, getX(), getY(), getRight(), getBottom(), lit ? tuning.phosphorColor() : tuning.dimColor());
-        String label = getMessage().getString();
+        // As it is styled: a map that writes in the terminal font off the panel has its button in it too.
+        Component label = getMessage();
         int x = getX() + (getWidth() - font.width(label) - swatchWidth(font)) / 2;
         int y = getY() + (getHeight() - font.lineHeight) / 2 + tuning.buttonLabelOffset();
         drawSwatch(font, x, y);

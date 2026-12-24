@@ -968,6 +968,7 @@ public class OutpostSettlingTest {
                 3,
                 4,
                 List.of(new IncidentReportPayload.Line(Identifier.parse("minecraft:stone"), 6, Kind.BROKEN)),
+                2,
                 1,
                 List.of(VisitCause.values()));
         RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess());

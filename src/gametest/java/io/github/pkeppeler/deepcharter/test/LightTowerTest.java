@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerBlockEntity;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import io.github.pkeppeler.deepcharter.outpost.tower.TowerLattice;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
@@ -562,7 +563,7 @@ public class LightTowerTest {
                     if (!pilot[0].player().startRiding(pod[0])) {
                         throw failure(helper, "the pilot could not mount the pod");
                     }
-                    pod[0].cargo().tryAdd(pod[0], OreRegistry.stack(OreType.GOLDIUM));
+                    pod[0].cargo().tryAdd(pod[0], HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
                     expect(helper, Tally.draws(pod[0]), "a dark pod holding ore draws a Tally in the dark");
                     placeAndLight(helper, room);
                     expect(

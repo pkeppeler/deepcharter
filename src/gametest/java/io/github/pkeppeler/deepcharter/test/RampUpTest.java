@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -274,7 +275,7 @@ public class RampUpTest {
             MockPlayer hauler = shopper(helper, "RampHauler");
             MockPlayer giver = shopper(helper, "RampGiver");
             PodEntity pod = ownPod(helper, hauler);
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             playedFor(hauler.player(), START);
             BlockPos processor = visit(helper, hauler, PROCESSOR, TerminalTypes.ORE_PROCESSOR);
             expectDone(helper, Terminals.act(hauler.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));

@@ -1,12 +1,13 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
-import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
@@ -63,14 +64,19 @@ final class Losses {
                     .map(LayerChain.Band::layer)
                     .orElse(0);
             String zone = PlayLog.zone(pod);
-            JsonObject line = PlayLog.line("loss", PlayLog.number(server, state, pilot), now);
-            Dives.build(line, Dives.build(pod));
-            line.addProperty("layer", layer);
-            line.addProperty("zone", zone);
-            line.addProperty("depth", Math.max(0, Depth.of(pod.level(), pod.getBlockY())));
-            line.addProperty("at_home", atHome);
-            line.addProperty("dollars_lost", hold.colonyDollars());
+            PlayLogData.Build build = Dives.build(pod);
+            Line line = new Line.Loss(
+                    PlayLog.number(server, state, pilot),
+                    PlayLog.minutesOf(now),
+                    build.chassis(),
+                    build.parts(),
+                    layer,
+                    zone,
+                    Math.max(0, Depth.of(pod.level(), pod.getBlockY())),
+                    atHome,
+                    hold.colonyDollars());
             PlayLog.write(line);
+            Sessions.did(server, state, pilot, PlayLogData.Thing.LOSS, now);
             keep(
                     server,
                     state,
@@ -95,13 +101,15 @@ final class Losses {
 
     /** Records that a wreck has been brought home, which is seen now or not at all: its chunk may unload again. */
     static void towedHome(MinecraftServer server, PlayLogData.State state, PlayLogData.Loss loss) {
-        if (!loss.atHome()
-                && loss.outcome().isEmpty()
-                && PlayLog.find(server, loss.pod())
-                        .filter(pod -> Wrecks.isWreck(pod) && PlayLog.home(server, pod))
-                        .isPresent()) {
-            keep(server, state, loss.became(PlayLogData.Outcome.TOWED_HOME, 0));
+        if (loss.atHome() || loss.outcome().isPresent()) {
+            return;
         }
+        PlayLog.find(server, loss.pod())
+                .filter(pod -> Wrecks.isWreck(pod) && PlayLog.home(server, pod))
+                .ifPresent(pod -> {
+                    Pods.became(pod, PodReason.TOWED_HOME);
+                    keep(server, state, loss.became(PlayLogData.Outcome.TOWED_HOME, 0));
+                });
     }
 
     /** The pilot of {@code dive} is down again: says what became of each pod they lost before it. */
@@ -110,14 +118,16 @@ final class Losses {
             if (!loss.pilot().equals(dive.pilot()) || loss.at() > dive.start()) {
                 continue;
             }
-            JsonObject line = PlayLog.line("back", PlayLog.number(server, state, loss.pilot()), dive.start());
-            line.addProperty("chassis", loss.chassis());
-            line.addProperty("layer", loss.layer());
-            line.addProperty("zone", loss.zone());
-            line.addProperty("at_home", loss.atHome());
-            line.addProperty("outcome", PlayLogData.word(loss.outcome().orElse(PlayLogData.Outcome.LEFT)));
-            line.addProperty("dollars", loss.cost());
-            line.addProperty("after_minutes", PlayLog.minutesOf(dive.start() - loss.at()));
+            Line line = new Line.Back(
+                    PlayLog.number(server, state, loss.pilot()),
+                    PlayLog.minutesOf(dive.start()),
+                    loss.chassis(),
+                    loss.layer(),
+                    loss.zone(),
+                    loss.atHome(),
+                    PlayLogData.word(loss.outcome().orElse(PlayLogData.Outcome.LEFT)),
+                    loss.cost(),
+                    PlayLog.minutesOf(dive.start() - loss.at()));
             PlayLog.write(line);
             state.losses.remove(loss.pod());
             PlayLogData.get(server).changed();

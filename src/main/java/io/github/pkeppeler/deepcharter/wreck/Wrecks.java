@@ -8,13 +8,16 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,6 +73,7 @@ public final class Wrecks {
         }
         Versioned.modifyOrThrow(pod, WreckRegistry.STATE, state -> WreckState.INTACT);
         pod.setHull(hull);
+        Pods.became(pod, PodReason.RESTORED);
         WreckEvents.RESTORED.invoker().onRestored(pod);
     }
 
@@ -88,7 +92,8 @@ public final class Wrecks {
             return;
         }
         PodCargo cargo = pod.cargo();
-        List<ItemStack> held = new ArrayList<>(cargo.isReadable() ? cargo.takeAll(pod) : List.of());
+        List<ItemStack> held =
+                new ArrayList<>(cargo.isReadable() ? cargo.takeAll(pod, HoldReason.SALVAGED) : List.of());
         held.addAll(PodLining.takeStores(pod));
         List<ItemStack> own = takePack(pod, pilot -> pilot.equals(player.getUUID())).stream()
                 .map(WreckPack.Entry::stack)
@@ -237,6 +242,7 @@ public final class Wrecks {
             return;
         }
         Versioned.modifyOrThrow(pod, WreckRegistry.STATE, state -> WreckState.WRECKED);
+        Pods.became(pod, PodReason.WRECKED);
         WreckEvents.WRECKED.invoker().onWrecked(pod);
         ServerLevel level = (ServerLevel) pod.level();
         List<Entity> crew = List.copyOf(pod.getPassengers());
@@ -272,7 +278,7 @@ public final class Wrecks {
             }
         }
         crew.forEach(member -> CrewFate.die(member, level));
-        PodTug.retire(tug);
+        PodTug.retire(tug, PodReason.LOST);
     }
 
     /**
@@ -284,7 +290,7 @@ public final class Wrecks {
             return;
         }
         if (pod.chassis().isTug()) {
-            PodTug.retire(pod);
+            PodTug.retire(pod, PodReason.LOST);
             return;
         }
         if (!isReadable(pod)) {

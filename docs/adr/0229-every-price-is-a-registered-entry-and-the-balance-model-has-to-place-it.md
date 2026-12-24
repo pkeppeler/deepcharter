@@ -35,7 +35,7 @@ A price was a bare `long`, and any class could move any number in or out of an a
 
 **More of what already sells counts too.** A new vein, chest, drop or recipe raises income with no new price. `ObtainableItemsTest` walks every source of every item, and each pair of a thing that sells and a place it comes from needs a rule as well.
 
-**A new upgrade needs no user decision** while it keeps the pace (user, 2026-12-23). Only a changed line in `balance/limits.txt` does: the merge gate wants a link to a comment of this repo that starts with `**User decision`. It cannot prove that the user wrote it, because every session posts as them. A change to a rule or to the list of places wants a `Balance rules: <why>` line, for a reviewer to read.
+**A new upgrade needs no user decision** while it keeps the pace (user, 2026-12-23). Only a changed line in `balance/limits.txt` does: the merge gate wants a link to a comment of this repo that starts with `**User decision`. It cannot prove that the user wrote it, because every session posts as them. A change to a file of the model or to the list of places wants a `Balance rules: <why>` line, for a reviewer to read.
 
 ## Considered
 

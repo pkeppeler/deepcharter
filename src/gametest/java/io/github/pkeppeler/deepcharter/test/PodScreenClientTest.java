@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -133,8 +134,8 @@ public class PodScreenClientTest implements FabricClientGameTest {
         pod.setPos(player.position().add(2, 0, 0));
         player.level().addFreshEntity(pod);
         PodComponents.register(pod, charter);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.EINSTEINIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
         pod.setFuel(0f);
         player.getInventory().add(new ItemStack(DRILL_UNIT));
         player.getInventory().add(new ItemStack(HULL_UNIT));

@@ -6,10 +6,13 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -308,23 +311,19 @@ final class ProspectorWrecks {
         if (!ChunkPos.containing(site.origin()).equals(chunk)) {
             return;
         }
-        PodEntity pod = PodRegistry.PROSPECTOR.create(level, EntitySpawnReason.STRUCTURE);
-        if (pod == null) {
+        Optional<PodEntity> placed =
+                Pods.spawn(level, PodRegistry.PROSPECTOR, EntitySpawnReason.STRUCTURE, PodReason.FOUND, pod -> {
+                    pod.setPos(Vec3.atBottomCenterOf(site.origin()));
+                    pod.setHull(0f);
+                    if (famous) {
+                        pod.setCustomName(Component.literal(FAMOUS_NAME));
+                        pod.setCustomNameVisible(true);
+                        PodComponents.markFamousProspector(pod);
+                    }
+                });
+        if (placed.isEmpty()) {
             DeepCharter.LOGGER.error(
-                    "Could not make the Prospector for the wreck site at {}: the pod was not created",
-                    site.origin().toShortString());
-            return;
-        }
-        pod.setPos(Vec3.atBottomCenterOf(site.origin()));
-        pod.setHull(0f);
-        if (famous) {
-            pod.setCustomName(Component.literal(FAMOUS_NAME));
-            pod.setCustomNameVisible(true);
-            PodComponents.markFamousProspector(pod);
-        }
-        if (!level.addFreshEntity(pod)) {
-            DeepCharter.LOGGER.error(
-                    "Could not place the Prospector at {}: the world refused the entity",
+                    "Could not place the Prospector at {}: it was not made, or the world refused it",
                     site.origin().toShortString());
         }
     }

@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SNEAK;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodData;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -163,7 +164,7 @@ public class PodShellTest {
         pod.setFuel(0f);
         pod.setStranded(true);
         for (int i = 0; i < 7; i++) {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), 5.5f);
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM), 5.5f);
         }
         pod.setFlying(true);
         pod.setStraining(true);

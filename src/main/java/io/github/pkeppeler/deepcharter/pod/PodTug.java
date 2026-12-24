@@ -5,8 +5,9 @@ import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -51,18 +52,21 @@ public final class PodTug {
     private PodTug() {}
 
     /** Tugs to remove at the end of this server tick. Weak, so a tug that goes another way holds nothing. */
-    private static final Set<PodEntity> RETIRING =
-            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    private static final Map<PodEntity, PodReason> RETIRING = Collections.synchronizedMap(new WeakHashMap<>());
 
     static void init() {
         PodStats.MODIFY.register(PodStats.BASE, (pod, stats) -> pod.chassis().isTug() ? withTank(stats) : stats);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            List<PodEntity> due;
+            Map<PodEntity, PodReason> due;
             synchronized (RETIRING) {
-                due = List.copyOf(RETIRING);
+                due = new HashMap<>(RETIRING);
                 RETIRING.clear();
             }
-            due.stream().filter(tug -> !tug.isRemoved()).forEach(PodEntity::discard);
+            due.forEach((tug, why) -> {
+                if (!tug.isRemoved()) {
+                    Pods.remove(tug, why);
+                }
+            });
         });
     }
 
@@ -71,13 +75,13 @@ public final class PodTug {
      * ({@link #spill}), the pods it tows come off the cable, and it is removed at the end of this server tick, so the
      * listeners still running on it this tick see it whole. Its riders are the caller's.
      */
-    public static void retire(PodEntity tug) {
+    public static void retire(PodEntity tug, PodReason why) {
         if (!tug.chassis().isTug() || tug.level().isClientSide()) {
             throw new IllegalArgumentException("only a server's rescue tug retires: " + tug);
         }
         spill(tug);
         PodTowing.releaseTowed(tug);
-        RETIRING.add(tug);
+        RETIRING.putIfAbsent(tug, why);
     }
 
     /** Whether the tug's tow cable is still in its hold: without it the tug is not paid back (#2271). */
@@ -87,7 +91,7 @@ public final class PodTug {
 
     /** Whether the tug leaves the world at the end of this tick: it has docked or been lost. */
     public static boolean retiring(PodEntity tug) {
-        return RETIRING.contains(tug);
+        return RETIRING.containsKey(tug);
     }
 
     /**
@@ -100,10 +104,10 @@ public final class PodTug {
             throw new IllegalArgumentException("only a server's rescue tug is taken back: " + tug);
         }
         if (tug.cargo().isReadable()) {
-            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+            tug.cargo().takeOne(tug, HoldReason.GEAR, PodRegistry.TOW_CABLE);
         }
         spill(tug);
-        tug.discard();
+        Pods.remove(tug, PodReason.TAKEN_BACK);
     }
 
     /**
@@ -135,7 +139,7 @@ public final class PodTug {
      * left alone, as the cargo's own load refused it.
      */
     private static void spill(PodEntity tug) {
-        List<ItemStack> spilled = PodStores.takeAll(tug);
+        List<ItemStack> spilled = PodStores.takeAll(tug, HoldReason.SPILLED);
         for (ItemStack stack : spilled) {
             tug.level().addFreshEntity(new ItemEntity(tug.level(), tug.getX(), tug.getY() + 0.5, tug.getZ(), stack));
         }

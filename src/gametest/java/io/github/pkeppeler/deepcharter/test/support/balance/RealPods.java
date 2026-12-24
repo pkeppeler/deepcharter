@@ -22,26 +22,67 @@ import net.minecraft.server.MinecraftServer;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The numbers of a pod with parts fitted, read from a real pod: every listener of {@link PodStats#MODIFY} has its say,
+ * A real pod with parts fitted, and its numbers: every listener of {@link PodStats#MODIFY} has its say,
  * so a part or a chassis that changes a dive counts in the model the day it does (a liner's slower drill, a Badger's
  * faster one). The pod is never put in a world, and its parts are set on it directly, so no serial is used up.
  */
 public final class RealPods implements ModInitializer {
     private record Fitted(Chassis chassis, Map<ComponentTrack, Integer> tiers) {}
 
+    /**
+     * A pod as the model asks after it: {@code stats} for what the parts give a number, and {@code pod} itself for what
+     * the game asks of the pod, such as what its radiator leaves of a blast. It is in no world. {@code works} keeps
+     * what it made of each layer it was asked about.
+     */
+    record Fit(
+            Chassis chassis,
+            Map<ComponentTrack, Integer> tiers,
+            PodEntity pod,
+            PodStats stats,
+            Map<Digging.Ground, Digging.Work> works) {
+        /** There is one for each chassis and set of parts, so it is only ever itself. */
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return this == other;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(this);
+        }
+
+        /** This pod with {@code track} at {@code tier}, 0 for none. */
+        Fit with(ComponentTrack track, int tier) {
+            Map<ComponentTrack, Integer> changed = new EnumMap<>(ComponentTrack.class);
+            changed.putAll(tiers);
+            changed.put(track, tier);
+            return fit(chassis, changed);
+        }
+    }
+
     /** One answer for each chassis and set of parts: a climb asks for the same pod dive after dive. */
-    private static final Map<Fitted, PodStats> KNOWN = new HashMap<>();
+    private static final Map<Fitted, Fit> KNOWN = new HashMap<>();
 
     private static @Nullable MinecraftServer running;
 
     /** Server thread only, as the tests run. */
     public static PodStats stats(Chassis chassis, Map<ComponentTrack, Integer> tiers) {
+        return fit(chassis, tiers).stats();
+    }
+
+    /** As {@link #stats}, with the pod. */
+    static Fit fit(Chassis chassis, Map<ComponentTrack, Integer> tiers) {
         Map<ComponentTrack, Integer> parts = new EnumMap<>(ComponentTrack.class);
-        parts.putAll(tiers);
+        // No part and no entry are one pod.
+        tiers.forEach((track, tier) -> {
+            if (tier > 0) {
+                parts.put(track, tier);
+            }
+        });
         return KNOWN.computeIfAbsent(new Fitted(chassis, parts), RealPods::read);
     }
 
-    private static PodStats read(Fitted fitted) {
+    private static Fit read(Fitted fitted) {
         CharterId charter = new CharterId(new UUID(0, 2294));
         Map<ComponentTrack, PartLabel> parts = new EnumMap<>(ComponentTrack.class);
         fitted.tiers().forEach((track, tier) -> {
@@ -56,7 +97,7 @@ public final class RealPods implements ModInitializer {
                         new PodComponents.State(Optional.of(new PodComponents.Registration(charter, "MODEL")), parts)));
         PodStats stats = PodStats.of(pod);
         pod.discard();
-        return stats;
+        return new Fit(fitted.chassis(), Map.copyOf(fitted.tiers()), pod, stats, new HashMap<>());
     }
 
     private static MinecraftServer server() {

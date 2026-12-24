@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -79,7 +80,7 @@ public class PodComponentsClientTest implements FabricClientGameTest {
                 PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.CARGO_BAY, 1, charter));
                 pod.setHull(HULL_NOW);
                 for (OreType type : LOAD) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(type));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(type));
                 }
                 require(player.startRiding(pod), "the charter's founder could not mount the pod");
             });

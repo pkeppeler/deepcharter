@@ -797,8 +797,11 @@ public class BuildingTest {
                             TerminalTypes.REPAIR_STATION, TerminalTypes.COMPANY_STORE, TerminalTypes.FUEL_PUMP)) {
                         TerminalBlock.place(
                                 helper.getLevel(), station, counter.block().defaultBlockState(), 3);
-                        for (Consumable ware :
-                                List.of(Consumable.DYNAMITE, Consumable.TOW_CABLE, Consumable.RESERVE_FUEL_TANK)) {
+                        for (Consumable ware : List.of(
+                                Consumable.DYNAMITE,
+                                Consumable.TOW_CABLE,
+                                Consumable.RESERVE_FUEL_TANK,
+                                Consumable.FUEL_CAN)) {
                             buyer.player().getInventory().clearContent();
                             long before = account(server, charter);
                             CompoundTag args = new CompoundTag();
@@ -837,7 +840,7 @@ public class BuildingTest {
                         Consumable.HULL_NANOBOTS_MK3,
                         Consumable.TOW_CABLE),
                 TerminalTypes.FUEL_PUMP,
-                EnumSet.of(Consumable.RESERVE_FUEL_TANK),
+                EnumSet.of(Consumable.RESERVE_FUEL_TANK, Consumable.FUEL_CAN),
                 TerminalTypes.REPAIR_STATION,
                 EnumSet.of(
                         Consumable.QUANTUM_TELEPORTER,

@@ -4,7 +4,9 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -70,34 +72,32 @@ public final class BadgerWreck {
                         level.dimension().identifier());
                 return;
             }
-            PodEntity pod = PodRegistry.BADGER.create(level, EntitySpawnReason.STRUCTURE);
-            if (pod == null) {
-                DeepCharter.LOGGER.error("Could not make the Badger for its shrine in chunk {}", chunk.getPos());
-                return;
-            }
             ChunkPos at = chunk.getPos();
-            // Into the chunk itself: it is not full yet, so a write through the level would wait on its own load.
-            chunk.setBlockState(
-                    BadgerShrine.at(at, 2, floor.getAsInt(), 2),
-                    NoteBlock.stateOf(RESIGNATION),
-                    Block.UPDATE_SKIP_ON_PLACE);
-            chunk.setBlockState(
-                    BadgerShrine.at(at, -3, floor.getAsInt(), 3),
-                    NoteBlock.stateOf(LAST_NOTE),
-                    Block.UPDATE_SKIP_ON_PLACE);
-            // The chunk may be sent at once, before the light round the Notes is worked out.
-            LightSync.holdSendUntilLit(level, at);
-            pod.setPos(Vec3.atLowerCornerOf(BadgerShrine.at(at, 0, floor.getAsInt(), 0)));
-            pod.setHull(0f);
-            if (level.addFreshEntity(pod)) {
-                DeepCharter.LOGGER.info(
-                        "Set the Badger's wreck {} on its shrine at {} in {}",
-                        pod.getUUID(),
-                        pod.blockPosition().toShortString(),
-                        level.dimension().identifier());
-            } else {
-                DeepCharter.LOGGER.error("Could not place the Badger at its shrine: the world refused the entity");
-            }
+            Optional<PodEntity> placed =
+                    Pods.spawn(level, PodRegistry.BADGER, EntitySpawnReason.STRUCTURE, PodReason.FOUND, pod -> {
+                        // Into the chunk itself: it is not full yet, so a write through the level would wait on its
+                        // own load.
+                        chunk.setBlockState(
+                                BadgerShrine.at(at, 2, floor.getAsInt(), 2),
+                                NoteBlock.stateOf(RESIGNATION),
+                                Block.UPDATE_SKIP_ON_PLACE);
+                        chunk.setBlockState(
+                                BadgerShrine.at(at, -3, floor.getAsInt(), 3),
+                                NoteBlock.stateOf(LAST_NOTE),
+                                Block.UPDATE_SKIP_ON_PLACE);
+                        // The chunk may be sent at once, before the light round the Notes is worked out.
+                        LightSync.holdSendUntilLit(level, at);
+                        pod.setPos(Vec3.atLowerCornerOf(BadgerShrine.at(at, 0, floor.getAsInt(), 0)));
+                        pod.setHull(0f);
+                    });
+            placed.ifPresentOrElse(
+                    pod -> DeepCharter.LOGGER.info(
+                            "Set the Badger's wreck {} on its shrine at {} in {}",
+                            pod.getUUID(),
+                            pod.blockPosition().toShortString(),
+                            level.dimension().identifier()),
+                    () -> DeepCharter.LOGGER.error(
+                            "Could not place the Badger in chunk {}: it was not made, or the world refused it", at));
         } catch (RuntimeException e) {
             DeepCharter.LOGGER.error(
                     "The Badger's wreck in chunk {} of {} failed; the shrine stays without a pod",

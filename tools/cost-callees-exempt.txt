@@ -26,6 +26,8 @@ src/main/java/io/github/pkeppeler/deepcharter/ore/SlagBrick.java  holds the slag
 src/main/java/io/github/pkeppeler/deepcharter/pod/PodComponents.java  ProspectorWrecks marks the famous wreck's lore, once a world; the rest is play time
 src/main/java/io/github/pkeppeler/deepcharter/pod/PodEntity.java  the pod a wreck site spawns, one a site; its code runs at play time
 src/main/java/io/github/pkeppeler/deepcharter/pod/PodRegistry.java  an entity holder: ProspectorWrecks reads the Prospector's type
+src/main/java/io/github/pkeppeler/deepcharter/pod/PodReason.java  an enum of why a pod was made, read as a key
+src/main/java/io/github/pkeppeler/deepcharter/pod/Pods.java  the pod door: the same create and add for a wreck site, plus one log line
 src/main/java/io/github/pkeppeler/deepcharter/pod/Serials.java  ProspectorWrecks reads the famous wreck's serial, a string constant
 src/main/java/io/github/pkeppeler/deepcharter/sound/ambience/AmbienceRegistry.java  a block holder: the plan sets the horn and clock blocks
 src/main/java/io/github/pkeppeler/deepcharter/sound/phonograph/PhonographRegistry.java  a block holder: ProspectorWrecks sets the wreck's phonograph

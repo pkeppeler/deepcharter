@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetData;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
@@ -53,7 +54,7 @@ public class RetiredPartsTest {
         ItemStack ingot = new ItemStack(Items.IRON_INGOT, 2);
 
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 1.5));
-        pod.cargo().stow(pod, ingot.copy());
+        pod.cargo().stow(pod, HoldReason.GEAR, ingot.copy());
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         pod.saveWithoutId(output);
         pod.discard();
@@ -67,7 +68,8 @@ public class RetiredPartsTest {
         expect(
                 helper,
                 copy.cargo().isReadable()
-                        && copy.cargo().takeAll(copy).stream().anyMatch(stack -> stack.is(Items.IRON_INGOT)),
+                        && copy.cargo().takeAll(copy, HoldReason.DUMPED).stream()
+                                .anyMatch(stack -> stack.is(Items.IRON_INGOT)),
                 "the hold reads");
 
         List<ItemStack> slots = new ArrayList<>(Collections.nCopies(PodStrongbox.SLOTS, ItemStack.EMPTY));

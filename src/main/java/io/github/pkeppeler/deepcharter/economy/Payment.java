@@ -14,7 +14,6 @@ public sealed interface Payment permits Income, Price, Refund {
     record Part(EconomyEntry entry, double units, long dollars) {}
 
     /** Everything it is made of, each entry once. */
-    // test-seam: the log of what moves the economy (#2350) reads it; until then only the tests do
     List<Part> parts();
 
     /** What the parts come to. */

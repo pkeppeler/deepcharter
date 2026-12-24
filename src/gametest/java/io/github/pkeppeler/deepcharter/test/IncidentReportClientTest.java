@@ -17,6 +17,8 @@ import io.github.pkeppeler.deepcharter.test.support.OutpostScene.Scene;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -40,7 +42,19 @@ public class IncidentReportClientTest implements FabricClientGameTest {
                 Report report = new Report(
                         3,
                         Map.of(BuiltInRegistries.ITEM.getKey(Items.COAL), 37),
-                        Map.of(BuiltInRegistries.ITEM.getKey(Items.BARREL), 1),
+                        // Ten lines with the coal: two more than the report holds.
+                        Stream.of(
+                                        Items.BARREL,
+                                        Items.TORCH,
+                                        Items.OAK_SIGN,
+                                        Items.OAK_DOOR,
+                                        Items.PAINTING,
+                                        Items.LADDER,
+                                        Items.LANTERN,
+                                        Items.CHEST,
+                                        Items.GLASS)
+                                .collect(Collectors.toMap(
+                                        BuiltInRegistries.ITEM::getKey, item -> item == Items.BARREL ? 20 : 1)),
                         1,
                         Set.of(VisitCause.DARK));
                 OutpostVisits.get(server)
@@ -58,7 +72,8 @@ public class IncidentReportClientTest implements FabricClientGameTest {
                 "3 visits while unattended",
                 "The hall was dark.",
                 "37 x Coal",
-                "1 x Barrel",
+                "20 x Barrel",
+                "and 2 more kinds",
                 "1 salvage heap"
             }) {
                 require(

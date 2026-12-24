@@ -70,11 +70,16 @@ final class MapLabels {
      * scan's, and answers whether it was.
      */
     boolean place(Component text, int left, int top) {
+        return place(text, left, top, look.rulerLabelColor());
+    }
+
+    /** As {@link #place(Component, int, int)}, in {@code colour}. */
+    boolean place(Component text, int left, int top, int colour) {
         ScreenRectangle box = box(text, left, top);
         if (!isClear(box) || hidden.apply(box) == Hidden.WARNING) {
             return false;
         }
-        write(text, box);
+        write(text, box, colour);
         return true;
     }
 

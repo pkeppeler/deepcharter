@@ -35,7 +35,10 @@ import java.util.Set;
  * order, item, part or chassis is in it without a change here.
  */
 public final class Snapshot {
-    private static final int CREW = 4;
+    /** (A) A judgment is worth measuring when a third off moves the climb by this share. */
+    private static final double WORTH_MEASURING = 0.125;
+
+    static final int CREW = 4;
     /** Where a climb is measured: what ends a stage of it. */
     private static final List<String> MARKS = List.of("engine 2", "prospector restore", "badger restore", "engine 4");
 
@@ -65,6 +68,7 @@ public final class Snapshot {
         dives(lines);
         upgrades(lines);
         pace(lines);
+        lines.addAll(new Report(new Questions(ProgressionModel.WhatIf.AS_IT_IS)).lines());
         assumptions(lines);
         others(lines);
         return lines;
@@ -187,20 +191,27 @@ public final class Snapshot {
     private static void dives(List<String> lines) {
         for (Map.Entry<String, Dive> entry : Dives.byZone().entrySet()) {
             Dive dive = entry.getValue();
-            lines.add("dive %s: %.1f minutes, %.0f ores for %s, %s spent, home on %s"
-                    .formatted(
-                            entry.getKey(),
-                            dive.seconds() / 60,
-                            dive.ores(),
-                            dollars(coarse(dive.gross())),
-                            dollars(coarse(dive.costs())),
-                            dive.end().words()));
+            lines.add(
+                    "dive %s: %.1f minutes, %.0f ores for %s, %s spent, home on %s, %.0f in 100 cut short and %.1f wrecked"
+                            .formatted(
+                                    entry.getKey(),
+                                    dive.seconds() / 60,
+                                    dive.ores(),
+                                    dollars(coarse(dive.gross())),
+                                    dollars(coarse(dive.costs())),
+                                    dive.end().words(),
+                                    dive.cutShort() * 100,
+                                    dive.wreck() * 100));
         }
     }
 
     private void upgrades(List<String> lines) {
         for (Buy buy : Buy.all()) {
             String line = "upgrade %s: %s, ".formatted(buy.id(), price(buy.entry()));
+            if (buy.isExtra()) {
+                lines.add(line + "an extra, bought once nothing else is left");
+                continue;
+            }
             Optional<Double> typical = solo.first(buy.id());
             if (typical.isEmpty()) {
                 lines.add(line + "no built pod takes it");
@@ -229,7 +240,7 @@ public final class Snapshot {
 
     private void pace(List<String> lines) {
         lines.add(
-                "pace solo: the Mole is finished after %d dives with %d upgrades, at most %d in a row with nothing bought"
+                "pace solo: they leave layer 1 after %d dives with %d upgrades, at most %d in a row with nothing bought"
                         .formatted(
                                 solo.moleDives(0).size(),
                                 solo.moleDives(0).stream()
@@ -243,7 +254,10 @@ public final class Snapshot {
         lines.add("pace crew of %d: their Moles are finished at %s min".formatted(CREW, String.join(", ", finished)));
     }
 
-    /** Each judgment of the model, and how far the climb hangs on it: a twentieth is as fine as that can be told. */
+    /**
+     * Each judgment of the model, and whether the climb hangs on it enough to be worth measuring in play. How much is
+     * left out: a purchase that falls on another landing can move it as much.
+     */
     private void assumptions(List<String> lines) {
         for (Assumption assumption : Assumption.values()) {
             double most = 0;
@@ -254,14 +268,13 @@ public final class Snapshot {
                     most = Math.max(most, Math.abs(moved.first(mark).orElseThrow() / before - 1));
                 }
             }
-            long twentieths = Math.round(most * 20);
-            lines.add("assumption %s: %s, a third off moves the climb by %s"
+            lines.add("assumption %s: %s%s"
                     .formatted(
                             assumption.name().toLowerCase(Locale.ROOT),
                             BigDecimal.valueOf(assumption.value())
                                     .stripTrailingZeros()
                                     .toPlainString(),
-                            twentieths == 0 ? "next to nothing" : "up to about " + 5 * twentieths + "%"));
+                            most >= WORTH_MEASURING ? ", worth measuring" : ""));
         }
     }
 

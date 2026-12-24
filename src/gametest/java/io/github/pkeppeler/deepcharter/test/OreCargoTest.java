@@ -8,6 +8,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreTuning;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -250,7 +251,7 @@ public class OreCargoTest {
         MockPlayer pilot = MockPlayers.join(helper, "ore-light");
         pilot.teleportTo(helper.getLevel(), pod.position(), 0f, 0f);
         pilot.player().startRiding(pod);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         pilot.setInput(JUMP);
         double startY = pod.getY();
         TestTicks.each(helper, () -> {
@@ -270,7 +271,7 @@ public class OreCargoTest {
                     new ItemStack(Items.IRON_ORE), new ItemStack(Items.RAW_IRON), new ItemStack(Items.DIAMOND))) {
                 boolean refused = false;
                 try {
-                    pod.cargo().tryAdd(pod, vanilla);
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, vanilla);
                 } catch (IllegalArgumentException expected) {
                     refused = true;
                 }
@@ -291,8 +292,8 @@ public class OreCargoTest {
     public void cargoStacksSurviveSaveAndLoad(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.CICATRIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.CICATRIUM));
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         pod.saveWithoutId(output);
         pod.discard();
@@ -330,8 +331,8 @@ public class OreCargoTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         MockPlayer player = MockPlayers.join(helper, "ore-sneaker");
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.SILVERIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.PLATINIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.SILVERIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.PLATINIUM));
             player.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
             player.setInput(SNEAK);
             InteractionResult result = UseEntity.on(player.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
@@ -409,7 +410,7 @@ public class OreCargoTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         PodEntity copy = helper.spawn(PodRegistry.POD, 4, 2, 2);
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
             CompoundTag tag = savedPod(level, pod);
             tag.putInt("cargo_version", 99);
             ListTag future = tag.getListOrEmpty("cargo");
@@ -427,8 +428,11 @@ public class OreCargoTest {
                         resaved.get("cargo"),
                         resaved.get("cargo_version"));
             }
-            expectNamesPod(helper, copy, () -> copy.cargo().tryAdd(copy, OreRegistry.stack(OreType.IRONIUM)));
-            expectNamesPod(helper, copy, () -> copy.cargo().dump(copy));
+            expectNamesPod(
+                    helper,
+                    copy,
+                    () -> copy.cargo().tryAdd(copy, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM)));
+            expectNamesPod(helper, copy, () -> copy.cargo().dump(copy, HoldReason.DUMPED));
             helper.succeed();
         } finally {
             pod.discard();
@@ -450,7 +454,7 @@ public class OreCargoTest {
                 new BlockPos(x, floor - 1, Z), OreBlocks.of(OreType.GOLDIUM).defaultBlockState(), 3);
         MockPlayer pilot = MockPlayers.join(helper, "ore-unreadable");
         PodEntity pod = pod(level, pilot, new Vec3(x, floor, Z));
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.SILVERIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.SILVERIUM));
         CompoundTag tag = savedPod(level, pod);
         tag.putInt("cargo_version", 99);
         pod.cargo().load(inputOf(level, tag), pod);
@@ -494,7 +498,7 @@ public class OreCargoTest {
     public void aNonOreStackInTheSaveKeepsTheCargoAndDoesNotCrashTheLoad(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         CompoundTag tag = savedPod(level, pod);
         pod.discard();
         CompoundTag vanilla = new CompoundTag();
@@ -516,7 +520,10 @@ public class OreCargoTest {
                         "the cargo with an unreadable entry must be saved back unchanged, got %s",
                         resaved.get("cargo"));
             }
-            expectNamesPod(helper, loaded, () -> loaded.cargo().tryAdd(loaded, OreRegistry.stack(OreType.IRONIUM)));
+            expectNamesPod(
+                    helper,
+                    loaded,
+                    () -> loaded.cargo().tryAdd(loaded, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM)));
             helper.succeed();
         } finally {
             loaded.discard();
@@ -615,7 +622,7 @@ public class OreCargoTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         MockPlayer player = MockPlayers.join(helper, "ore-clicker");
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.SILVERIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.SILVERIUM));
             player.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
             player.setInput(SNEAK);
             UseEntity.on(player.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
@@ -686,7 +693,7 @@ public class OreCargoTest {
 
     private static void fillBay(PodEntity pod, OreType type, int count) {
         for (int i = 0; i < count; i++) {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(type));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(type));
         }
     }
 

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -101,7 +102,7 @@ public class PodBraceClientTest implements FabricClientGameTest {
                 PodEntity pod =
                         TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
                 for (int i = 0; i < ORE; i++) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
                 }
             });
             // One ore of 12 hull takes 20 to 32, over the crust's 24 and the reserve of 4: the brace burns one

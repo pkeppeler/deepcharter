@@ -4,7 +4,10 @@ import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
+import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
@@ -12,9 +15,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
-/** One lasting thing a pilot saves for: a part, a suit tier or a chassis. */
+/** One lasting thing a pilot saves for: a part, a suit tier, a tool or a chassis. */
 sealed interface Buy {
     /** The name its line of the snapshot starts with. */
     String id();
@@ -31,8 +35,15 @@ sealed interface Buy {
             case Part part ->
                 CORE.contains(part.track()) || (part.track() == ComponentTrack.SCANNER && part.tier() == 1);
             case Suit suit -> false;
+            case Tool tool -> false;
             case Restore restore -> true;
         };
+    }
+
+    /** True for what no pilot needs: they buy it once nothing else is left, so it holds no layer back. */
+    default boolean isExtra() {
+        return this instanceof Tool
+                || (this instanceof Suit suit && suit.askedBy().isEmpty());
     }
 
     record Part(ComponentTrack track, int tier) implements Buy {
@@ -48,7 +59,13 @@ sealed interface Buy {
 
         @Override
         public int fromLayer() {
-            return PART_FROM_LAYER.getOrDefault(track, 1);
+            // A hopper's bricks are for a liner or a shield.
+            return track == ComponentTrack.SPOIL_HOPPER
+                    ? USE_BRICK.stream()
+                            .mapToInt(part -> PART_FROM_LAYER.getOrDefault(part, 1))
+                            .min()
+                            .orElseThrow()
+                    : PART_FROM_LAYER.getOrDefault(track, 1);
         }
     }
 
@@ -63,9 +80,49 @@ sealed interface Buy {
             return Entries.of("suit/" + track.id() + "_" + tier);
         }
 
+        /**
+         * (A) A tier is bought on the way to the first layer whose row asks for it ({@link DepthRatings}), in the layer
+         * above; one that no built layer asks for is an extra, for the end.
+         */
         @Override
         public int fromLayer() {
-            return 2;
+            return askedBy().orElse(CampaignBands.lastLayer() + 1) - 1;
+        }
+
+        /** The first built layer that asks for this tier. The air track holds against flooding. */
+        OptionalInt askedBy() {
+            RatingAxis axis = switch (track) {
+                case HEAT -> RatingAxis.HEAT;
+                case PRESSURE -> RatingAxis.PRESSURE;
+                case AIR -> RatingAxis.FLOODING;
+            };
+            return IntStream.rangeClosed(2, CampaignBands.lastLayer())
+                    .filter(layer -> DepthRatings.forLayer(layer).orElseThrow().of(axis) >= tier)
+                    .findFirst();
+        }
+    }
+
+    /** (A) A tool the pilot carries and keeps: an extra, bought once there is no part, suit or chassis left to buy. */
+    record Tool(Consumable item) implements Buy {
+        @Override
+        public String id() {
+            return item.itemId().getPath();
+        }
+
+        @Override
+        public EconomyEntry entry() {
+            return Entries.of("item/" + id());
+        }
+
+        @Override
+        public int fromLayer() {
+            return switch (item) {
+                case TETHER, TOW_CABLE, FUEL_CAN -> 1;
+                case BOLT_DRIVER, HAND_DRILL -> 2;
+                case ROCK_DRILL -> 3;
+                // enum-default: refuses a new tool, and no other item is a Buy.Tool.
+                default -> throw new IllegalStateException(id() + " is a new tool: say here what layer it is for");
+            };
         }
     }
 
@@ -104,6 +161,9 @@ sealed interface Buy {
             Map.entry(ComponentTrack.MAP_OUTLINES, 2),
             Map.entry(ComponentTrack.LISTENER, 3));
 
+    /** The parts that do nothing without slag brick, which only a pod with a spoil hopper has. */
+    List<ComponentTrack> USE_BRICK = List.of(ComponentTrack.LINER, ComponentTrack.HEAT_SHIELD);
+
     /** (A) Of two parts at one price, the pilot buys the one that is earlier here: what digs and hauls comes first. */
     List<ComponentTrack> FIRST = List.of(
             ComponentTrack.CARGO_BAY,
@@ -112,7 +172,7 @@ sealed interface Buy {
             ComponentTrack.HULL,
             ComponentTrack.ENGINE);
 
-    /** The parts a pod needs at a chassis' best tier before its pilot goes a layer deeper. */
+    /** The main parts: a layer's best pod has each at the best tier that its chassis takes. */
     List<ComponentTrack> CORE = FIRST;
 
     /** True when a pilot who works {@code layer} in its own pod can want it. */
@@ -122,6 +182,7 @@ sealed interface Buy {
                 && switch (this) {
                     case Part part -> pod.takes(part.track()) && pod.tierCap() >= part.tier();
                     case Suit suit -> true;
+                    case Tool tool -> true;
                     case Restore restore -> restore.chassis().tierCap() == pod.tierCap() + 1;
                 };
     }
@@ -142,6 +203,11 @@ sealed interface Buy {
         for (SuitTrack track : SuitTrack.values()) {
             for (int tier = 1; tier <= track.maxTier(); tier++) {
                 known.add(new Suit(track, tier));
+            }
+        }
+        for (Consumable item : Consumable.values()) {
+            if (item.kind() == Consumable.Kind.TOOL) {
+                known.add(new Tool(item));
             }
         }
         // A Mole's restore is no purchase: it is what losing one costs.
@@ -166,7 +232,8 @@ sealed interface Buy {
                 FIRST.contains(part.track())
                         ? FIRST.indexOf(part.track()) - FIRST.size()
                         : part.track().ordinal();
-            case Suit suit -> Integer.MAX_VALUE - 1;
+            case Suit suit -> Integer.MAX_VALUE - 2;
+            case Tool tool -> Integer.MAX_VALUE - 1;
             case Restore restore -> Integer.MAX_VALUE;
         };
     }

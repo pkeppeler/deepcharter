@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.colony.FounderStatue;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
@@ -146,7 +147,7 @@ public final class WorkOrders {
             OreProcessor.noteSale(context.player(), order.reward(), charter.debt(), true);
             DebtNotices.tellRepaid(server, context.player(), charter);
         }
-        MarketEvents.TAKEN.invoker().onTaken(server, holds, MarketEvents.Way.ORDER, completes ? order.reward() : 0);
+        MarketEvents.TAKEN.invoker().onTaken(server, holds, HoldReason.ORDERED, completes ? order.reward() : 0);
         context.player()
                 .sendOverlayMessage(
                         completes
@@ -190,7 +191,7 @@ public final class WorkOrders {
         }
         for (int hold = 0; hold < holds.size() && left > 0; hold++) {
             PodEntity pod = holds.get(hold);
-            left -= pod.cargo().take(pod, order.ore(), left);
+            left -= pod.cargo().take(pod, HoldReason.ORDERED, order.ore(), left);
         }
         if (left != 0) {
             throw new IllegalStateException(

@@ -67,6 +67,14 @@ public final class OutpostData extends SavedData {
                     && dy < OutpostBuilder.HEIGHT + 1;
         }
 
+        /**
+         * True when {@code pos} is over, in or under what a pod may drill of the floor: the pit in its middle and the
+         * hazard band round it, which a pod wider than the pit takes too.
+         */
+        public boolean overWayDown(BlockPos pos) {
+            return OutpostBuilder.out(centre, pos) <= OutpostBuilder.HATCH;
+        }
+
         /** The middle of the top row inside the hall, just under its ceiling. */
         public BlockPos insideTop() {
             return centre.above(OutpostBuilder.HEIGHT);
@@ -134,6 +142,13 @@ public final class OutpostData extends SavedData {
     public Optional<Outpost> containing(int layer, BlockPos pos) {
         return state.orThrow().stream()
                 .filter(outpost -> outpost.layer() == layer && outpost.contains(pos))
+                .findFirst();
+    }
+
+    /** As {@link #containing(int, BlockPos)}, for a place in {@code dimension}. */
+    public Optional<Outpost> containing(ResourceKey<Level> dimension, BlockPos pos) {
+        return state.orThrow().stream()
+                .filter(outpost -> outpost.dimension().equals(dimension) && outpost.contains(pos))
                 .findFirst();
     }
 

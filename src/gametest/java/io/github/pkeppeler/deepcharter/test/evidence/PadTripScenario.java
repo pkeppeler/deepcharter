@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -123,7 +124,7 @@ public class PadTripScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 if (player.getVehicle() instanceof PodEntity pod) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
                 }
             });
             PadScene.openPads(context, scene.pump());
@@ -135,7 +136,7 @@ public class PadTripScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 if (player.getVehicle() instanceof PodEntity pod) {
-                    pod.cargo().takeAll(pod);
+                    pod.cargo().takeAll(pod, HoldReason.DUMPED);
                 }
                 player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
             });

@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.TowJobData;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -215,14 +216,14 @@ public class ObjectiveLineScenario extends EvidenceScenario {
             PodEntity mole = mole(server);
             mole.setFuel(PodTuning.DEFAULT.shell().fullFuel());
             for (int ore = 0; ore < PodStats.of(mole).cargoSlots(); ore++) {
-                mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
+                mole.cargo().tryAdd(mole, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             }
         });
         shot(context, "12-hold-full");
         singleplayer.getServer().runOnServer(server -> {
             PodEntity mole = mole(server);
-            mole.cargo().takeAll(mole);
-            mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
+            mole.cargo().takeAll(mole, HoldReason.DUMPED);
+            mole.cargo().tryAdd(mole, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         });
         shot(context, "13-the-way-up");
 
@@ -230,7 +231,7 @@ public class ObjectiveLineScenario extends EvidenceScenario {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.stopRiding();
             PodEntity mole = mole(server);
-            mole.cargo().takeAll(mole);
+            mole.cargo().takeAll(mole, HoldReason.DUMPED);
             mole.setPos(Vec3.atBottomCenterOf(
                     Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow()));
             player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));

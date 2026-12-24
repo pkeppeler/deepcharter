@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -689,8 +690,8 @@ public class DesignTourScenario extends EvidenceScenario {
                 serverDo(server -> {
                     pod.setFuel(34f);
                     pod.damageHull(pod.maxHull() * 0.45f);
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.PLATINIUM));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.PLATINIUM));
                 });
                 openTerminal(TestColony.anchor(colony, anchorOf[i]), online[i]);
                 still("screen-" + order.get(i).id().getPath().replace('_', '-') + "-online");
@@ -946,7 +947,7 @@ public class DesignTourScenario extends EvidenceScenario {
             PodEntity pod = spawnPod(PodRegistry.POD, 0, stage.add(2, 0, -3), 0f, false);
             serverDo(server -> {
                 for (OreType type : OreType.values()) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(type));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(type));
                 }
                 ServerPlayer player = player(server);
                 player.setShiftKeyDown(true);
@@ -1007,8 +1008,8 @@ public class DesignTourScenario extends EvidenceScenario {
                 PodEntity pod = TestEntities.vehicle(player(server), PodEntity.class);
                 pod.setFuel(62f);
                 pod.damageHull(pod.maxHull() * 0.3f);
-                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             });
         }
 

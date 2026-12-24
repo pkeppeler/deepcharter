@@ -107,6 +107,7 @@ PodMovementClientTest 28
 PodRotorPaintClientTest 23
 PodScreenClientTest 20
 PodScreenKeyClientTest 14
+PodScreenLayoutClientTest 17
 PodSealsClientTest 27
 PodSeatsClientTest 23
 PodShellClientTest 30
@@ -188,5 +189,7 @@ UpgradeScreenLayoutClientTest 17
 UpgradeTerminalClientTest 24
 VoidBelowClientTest 23
 WatchdogHangClientTest 1
+WaypointHudClientTest 58
+WaypointMapClientTest 48
 WorldLoadWaitClientTest 14
 WreckLocatorClientTest 18

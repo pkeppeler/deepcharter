@@ -112,7 +112,7 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Knobs.** `OreType` values and masses; the fill JSONs (`fill_<zone>.json`), whose new-ore chances follow the rule above; `OrePlacementTest.WINDOW_MAX` and `WINDOW_MIN`. A jump in a zone's income shows on its `dive` line in `balance/snapshot.txt`.
 
-**Open.** The layers 5 to 7 ores ship with their layers, each with the same rule. Layer 4's shipped with it (#2162); its income is in `balance/snapshot.txt` too, with no bound yet (#2316). Catalysts are out of this bundle.
+**Open.** The layers 5 to 7 ores ship with their layers, each with the same rule. Layer 4's shipped with it (#2162); its income is in `balance/snapshot.txt` too. Catalysts are out of this bundle.
 
 ## Finds (#1659)
 
@@ -798,7 +798,7 @@ So a broke pilot scrapes once, makes one slow trip, and pays for a near-full ser
 **What it does.** A charter crafts an **outpost kit** (four Bronzium, two Ironium, a pump motor, an ore feeder and redstone: $300 of ore, under one layer 2 run) and uses it on the top of a block at the layer 1 floor (and, since #1063, at layer 3's: [Outposts at the deeper floors](#outposts-at-the-deeper-floors-1063-a)), within 8 blocks of the top of the breach crust (`OutpostTuning.floorBand`). It unfolds a lit steel hall cut into the rock round that block, in the colony kit:
 - 9 by 9 inside and 5 high, plated walls and ceiling, a concrete floor, corner posts, six wall lamps (the same sodium lamps as the colony).
 - The colony's own **fuel pump** and **ore processor** (the sell terminal) stand against the north wall. They are the same blocks, so they work once the town has power (the power is world-wide) and a pod parked in the hall is served as it is at the colony.
-- The middle 3 by 3 of the floor is left as it was, ringed with a hazard band: a pod drills down to layer 2 from the hall. It is the breach crust when the kit is used on the crust top, and plain rock when it is used higher (up to the floor band), which the drill still bores. The middle 5 by 5 of the ceiling is left as it was too, so a shaft that ends over the hall stays open and a pod drops in. A pod that climbs out of layer 2 arrives in the hall (the crossing keeps the column).
+- The middle 3 by 3 of the floor is left as it was, ringed with a hazard band: a pod drills down to layer 2 from the hall. It is the breach crust when the kit is used on the crust top, and plain rock when it is used higher (up to the floor band), which the drill still bores. A pod wider than the pit takes the band too: [A Badger through an outpost](#a-badger-through-an-outpost-2355-a). The middle 5 by 5 of the ceiling is left as it was too, so a shaft that ends over the hall stays open and a pod drops in. A pod that climbs out of layer 2 arrives in the hall (the crossing keeps the column).
 - A charter has one outpost a layer. The kit is refused off a floor that takes it (layer 1's, and layer 3's and deeper since #1063), on a side face, without a charter, with a block entity (a terminal) in the way, with anything but a loose item or orb (and the builder) in the hall (`occupied`, which names the first: a mob, another player, a pod; `occupied_items` names the player whose items they are, see below), within 10 blocks of another outpost's middle (`overlaps`: the halls would cut into each other), and a second time. A refusal is made before the first block and keeps the kit, so the cut never deletes a build or buries an entity. A refused kit stays in the hand. The hall's blocks are Company property, unbreakable in survival like the colony's, so an outpost is never destroyed (SPEC section 11).
 - **Loose items and XP orbs are swept, not refused (#1055, A).** A dropped stack or an orb in the hall's volume does not block the kit: once every check has passed and before the cut, each item goes into the builder's inventory and each orb pays all the experience it holds (a merged orb is touched once for each orb it merged, as vanilla pickup does, so mending repairs gear as it does at a pickup; an orb loaded holding none is discarded unpaid), and the entity is discarded as its contents move, so nothing is duplicated, lost or entombed. A refused kit sweeps nothing. A dropped stack is hard to see once the outline is up, and a mob or a crewmate is a fair reason to wait.
 - **Overflow lies outside the shell (#1055, A).** What does not fit the inventory lies at the builder when the builder stands outside the shell. Else, after the cut, it lies on the first of: the cell just outside the wall on the builder's side if that is air; an air cell with a sturdy top under it, up to 4 cells further out on that line and in no other outpost's hall; a cell inside the new hall that the cut leaves as air (not entombed, and not lootable, as the hall is sealed). No block is ever set, so a neighbour's wall, a placed block or a fluid is never carved.
@@ -863,6 +863,21 @@ Every band holds after the change. The matter transmitter is the one price that 
 **Open questions.**
 - A layer 3 floor outpost is the bottom of the campaign: below its pit lies the unbuilt depth. It serves a pod that bores to the floor (sell and refuel before the climb), not the start of a run.
 - A layer 2 floor outpost, if wanted, comes with a re-measure of layer 3's pacing.
+
+## A Badger through an outpost (#2355, A)
+
+**Problem.** The Badger bores 4 x 4 and a hall's pit is 3 x 3. A slab is refused whole, so a Badger that came down its shaft through the 5 x 5 hatch stood on the hazard band and could not go on, and nothing said why.
+
+**What it does.** The drill takes the hazard band as well as the pit when the pod's slab covers the whole pit and stays inside the band's outer edge (`OutpostFloor.opensFor`). The pit and its band are 5 x 5, right under the hatch, so a pod wider than the pit that fits the hatch is always over them: no steering. A slab 4 wide has no middle block, so the hole reaches 1 block from the middle to the north and west and 2 to the south and east (or the other way for a shaft that came down on the other side). A Mole's or a Prospector's slab never covers the pit and any of the band at once, so both pass as before. The halls that stand need no change: the rule reads the outpost's record and the blocks that are there.
+
+- **The hole is marked on foot.** Nothing stops a person who walks in, as with the pit a Mole leaves. The band is painted again on the footing that the hole now borders, so black and yellow still marks every edge. The terminals, posts, lamps and walls stand 4 blocks out and lose nothing.
+- **A pad plate is never cut loose.** No new plate goes on the band. One laid there before keeps its floor: the drill refuses while the plate lies under it, and the bar says to move it.
+- **The pace is the crust's.** The band has no hardness of its own (it is unbreakable by hand), so it cuts as breach crust does, which is what the pit is when the kit stands on the crust top.
+- **Every refusal that stays says why**, every 2 seconds while the pilot holds on (`DrillRefusals`): the floor outside the band, the hall's walls and roof, a pad plate, and the last layer's crust.
+
+**Pads beside the hole.** The hole stays open, because the pod climbs home through it. It is 4 x 4 after one Badger, which leaves a strip of floor 3 wide on two sides and 2 wide on the others, and 5 x 5 once a second Badger comes down at the other offset, which leaves 2 all round. A pad arrival therefore looks over the whole of its hall's floor, in half blocks, nearest the plate first (`PadLanding.inHall`). If no spot has floor under all of the pod, a pod may reach over the way down with floor under at least half of its cells, and it rests there. That is also how a Badger, which never fitted beside an open pit, now arrives. What is still refused (a hall full of furniture or people) says to clear the floor.
+
+**A limit.** A kit used at the edge of a shaft 4 wide, not on one of its 4 middle blocks, still plates over one column of the shaft; the roof line tells the pilot who lands on it.
 
 ## Hard landings (#319, A)
 
@@ -1529,7 +1544,7 @@ A full rack of 24 buys about 10 s of lava at tier 1, 14 s at tier 2 and 19 s at 
 **The mechanic.**
 - **At the hull.** Once lava has touched the pod for the tier's prime, the nozzles fire: lava in the pod's own cells boils off to air, and lava in the cells round its box (one block out on every side, above and below too, so a flood from the shaft above is capped) sets to the layer's own rock (`PodCoolant.rockAt`: packed shale in layer 1, green shale in layer 2, basalt in layer 3 and below), which the drill bores like any. Never a deeper layer's rock: basalt is rated for layer 3 outpost shells, so quenching layer 1 lava must not mint it. A quenched cell is waste rock like the rest, so a pod with a hopper keeps a spoil from it. Each lava cell quenched spends one quench; a canister holds 8 (`quenchesPerCanister`). The nozzles fire as far as the rack goes; with the rack dry the lava burns as before. The prime is the tier's cost in hull: a contact costs 5 hull at tier 1 against the 100 of a stock Mole that keeps boring. It is shown, not hidden: the upgrade terminal lists it (`PRIME 0.5 -> 0.25 S`), the pump's tip and the handbook name it, and while the hull burns with coolant in the rack the HUD says `COOLANT PRIMING: NOZZLES FIRE SOON`.
 - **Ahead of the drill (tiers 2 and 3).** While the pod drills, every 10 ticks (`aheadEveryTicks`) it looks at the tier's slabs of the bore ahead, the one it bores first, each with the ring of cells round it across the bore, and sets their lava to the layer's rock before the drill opens it. A cell ahead costs `aheadCost` quenches (1). It reads only loaded cells, nearest slab first.
-- **Canisters at the pump.** The fuel pump has a LOAD COOLANT button beside CLOSE and a COOLANT line under the tank. It fills the rack of the pod parked there, at $30 a canister; a part-used canister is topped up for its share (the quenches loaded times $30 / 8, rounded up to the dollar), and an account that cannot pay for a full rack loads what it pays for. A pod with no coolant system is refused. A greyed LOAD COOLANT says why in its tip: no coolant system, a full rack, or an account that cannot pay for a quench. The $30 is tuned, not derived: a canister is held to a quarter of a stock layer 1 run, within the band of 0.15 to 0.35 runs that `EconomyAffordabilityTest` pins. The price is flat at every pump (A): the depth rates are fuel's, and a second price ladder would be one more number to explain for little.
+- **Canisters at the pump.** The fuel pump has a COOLANT button beside CLOSE and a COOLANT line under the tank. It fills the rack of the pod parked there, at $30 a canister; a part-used canister is topped up for its share (the quenches loaded times $30 / 8, rounded up to the dollar), and an account that cannot pay for a full rack loads what it pays for. A pod with no coolant system is refused. A greyed COOLANT says why in its tip: no coolant system, a full rack, or an account that cannot pay for a quench. The $30 is tuned, not derived: a canister is held to a quarter of a stock layer 1 run, within the band of 0.15 to 0.35 runs that `EconomyAffordabilityTest` pins. The price is flat at every pump (A): the depth rates are fuel's, and a second price ladder would be one more number to explain for little.
 - **Readout.** The status HUD shows `COOLANT 1.5 / 2 CANISTERS` while the part is fitted; under one canister left it reads `COOLANT LOW 0.5 / 2 CANISTERS`, an alert in the burning colour that lights the fourth lamp, before lava touches. While lava touches it shows `COOLANT PRIMING` (coolant in the rack, the nozzles waiting out the prime) or `COOLANT DRY: REFILL AT THE PUMP` (an empty rack). The upgrade terminal's note says a canister quenches 8 lava cells, and the pump's tip says the same. Each firing plays a sound of its own (`pod.coolant_quench`, the recipe `pod/coolant_quench` in `tools/sounds`: a valve, a cold spray dying and the new rock ticking, higher and shorter than the lava's roar it counters). The rack is a synced pod attachment (`pod_coolant`, version 1), whose disk and wire codecs refuse a count outside 0 to the biggest rack, so a bad save is unreadable, not a rack bigger than any part.
 - **An unreadable rack** (a save from another version) quenches nothing, and the pump refuses to load it ("This pod has data from another version of the mod"); the HUD then shows no coolant line at all, so it never says DRY over a rack the pump will not fill. The pilot gets a pod with no coolant until the rack reads again.
 - **Exposure (accepted).** A pod quenches any lava within its footprint plus one cell, and ahead of the drill by tier, as the liner and hand lining change blocks, with no check of who owns the ground: it only turns lava to the layer's rock or to air in the pod's own cells, never removes a block that is not lava.
@@ -2120,6 +2135,33 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 **A pod that is elsewhere (A).** When the pod is not in the level or cut shown, its mark is hollow and dim and says how far off it is: `POD 48 M UP`, `POD 24 M SOUTH`. Outlines are named the same way, by compass.
 
 **The look (A).** A terminal's glass (`theme/crt.json`: backdrop, scanlines, frames, type), with the scanlines stopped at the views, as they would dim every other row of single-block ore. The large view has the bright frame. The crosshair, the scan's frame and the depth colours of the view from above are `map…` keys in `theme/scanner.json`. A label is written only where it is whole and clear of the crosshair, the pod and other labels, so a small view with no room beside its shaft shows the zones' lines and not their names. A quest popup waits until the map closes, as it does for the scanner's full view.
+
+## Waypoints (#2289, user decisions and A)
+
+**Problem.** A player who finds a vein they cannot carry, a cave to come back to or the foot of a good shaft had no way to mark it. Map mods draw a column the height of the world, which says where to stand but not how deep. In a mine 2,000 blocks deep that is half an answer.
+
+**The ladder.**
+1. **By hand.** The player's own wreck, which the game marks for everyone (#2262), and whatever they remember.
+2. **Map memory, $250** (user decision, 2026-12-23: no part of its own). Being aboard a pod that has it once opens waypoints for good ([ADR 0224](../adr/0224-a-players-waypoints-are-an-attachment-on-the-player-sent-to-them-alone.md)).
+3. **Later:** sharing one with the crew, with the crew map (#2290).
+
+**In the world.**
+- **An icon at the true place,** seen through rock, always 9 pixels. It fades from 64 blocks to 1,000 and never goes under 160 of 255. A wedge over it says that the place lies above the player, one under it below. The followed one does not fade and has brackets round it. An icon that steps aside from the crosshair keeps its shape.
+- **A column from the player's own depth to the place** and no farther. Its near end has a flat cap: that is where to start digging. It shortens as they come level and is gone within 2 blocks. The followed one always has it. The others lose it between 48 and 160 blocks across. It is cut out behind the crosshair, every part of the HUD and every name.
+- **A name only where it is asked for:** on the followed one, on the one nearest the crosshair, and on up to 3 within 24 blocks. A name covers no other icon while there is another place beside its own.
+- **Several at one spot show as one,** `Camp +2`. The followed one is on top, then the one looked at, then the nearest.
+- **The followed one has the line under the objective line,** as the wreck had, while it is out of view. A new wreck takes it once and gives it back when it is home, hidden, restored or given up. Two arrows never point at one place. There is no pointer at the screen's edge.
+- **The same on foot and in every seat.** Nothing is drawn with the HUD hidden or a screen open.
+
+**Told apart by more than colour (A).** A player picks a mark, each a shape with a colour of its own: diamond, square, circle, plus, hourglass, ring, frame, bars. The cross stays the wreck's.
+
+**On the map.** A right click marks the place under the pointer, and on a mark opens it, as map mods do. From above at all depths that is the highest open space there, which the line under the map names. Every view shows every mark that is not hidden, the wreck included. One off the level or cut shown is hollow and says how far off it is, as the pod does.
+
+**The list.** M where no map opens, and a `WAYPOINTS` button on the scan and on the explored map. The wreck is the first row. Each row has SHOW or HIDE and TRACK, which follows it, and an underlined name opens its screen, to rename or remove it. `NEW HERE` marks where the player stands. Where it cannot, the list says why. A quest popup waits until it closes, as it does for the maps.
+
+**Trade-offs.** 32 for each player. The marks are private, so a crew has to say a place aloud until #2290. No teleport and nothing about creatures: pads and the listener do those.
+
+**Knobs.** `WaypointState.MOST`, `Waypoint.MAX_NAME`, `theme/waypoint.json` (colours, the column, how near one is named), `theme/marker.json` (size and fade, shared with the wreck). Guards: `WaypointTest`, `WaypointHudClientTest`, `WaypointMapClientTest`, `WreckMarkerClientTest`, `ScreenLayoutClientTest`.
 
 ## Crafted first-tier parts (#536, A)
 
@@ -4263,7 +4305,7 @@ A count that began late carries a mark, and the foot of the board says that earl
 1. **A level road** runs 800 blocks west from the pad at the pad's height, cut through rises and built over dips, so a pod drives it with no rotor. It is broken plates on a packed bed, with a lamp post every 18 blocks.
 2. **Three stops,** walked in this order (blocks past the pad's edge): the road head (780), with the contract terminal, a shift shelter with lunches laid out and eight spawn spots; a broken-down hauler (560), with a lamp lit in its empty cab and a toolbox; a dead dig site (330), with eight painted motor pool bays, a table still set and the old shaft.
 3. **Lamps light ahead** of a signed-on player, one every 0.4 s, up to 34 blocks toward town, and stay lit.
-4. **The toolbox** gives each player a fuel can and a lantern once, and the gate fuse to anyone who carries none while the town has no power, as the box by the breaker does. The can, used on a pod, fills the tank to the stock 10 L and is used up: no soot, no fuel slot.
+4. **The toolbox** gives each player a fuel can and a lantern once, and the gate fuse to anyone who carries none while the town has no power, as the box by the breaker does. The can holds 10 L of pump fuel and is kept once poured ([The fuel can](#the-fuel-can-2275-a)).
 5. **The old shaft** is a pit 4 blocks square and 3 deep over 64 ironium ore. A pod falls into it with no hull damage. The first time each signed-on player comes within 24 blocks, the ore is made whole.
 6. **The town on the horizon.** The road head is far past the chunks a client holds, so the client draws the town's silhouette, projected from its own blocks, against a low rust glow, behind everything it has loaded, larger than life far off and life size near.
 
@@ -4272,6 +4314,31 @@ A count that began late carries a mark, and the foot of the board says that earl
 **Knobs.** `tools/colony/road.py` (distances, stops, lamp spacing), `HaulRoadTuning` (lamp pace and reach, vein reach), `ColonyTuning.haulRoadBank`, the horizon's colours and scale in `tools/colony/horizon.py`.
 
 **Arrival (#2201, ADR 0213).** New players start at the road head, their Moles stand in the bays, and the town's own contract terminal is dark until the gate fuse.
+
+## The fuel can (#2275, A)
+
+**Problem.** A pod with an empty tank far down is stuck, its crew did not know what helps, and pump fuel could not leave the pump. A Mole towed home dry stood 18 blocks from a pump that serves 8.
+
+**What it does.** The user signed it off on 2026-12-23. Why it is built this way is in [ADR 0226](../adr/0226-the-fuel-can-is-filled-at-the-pump-and-emptied-by-hand-and-no-slot-takes-it.md).
+
+- **The can.** Each new player has one from the hauler; a lost one is $50 at the FUEL PUMP, empty. The pump's CAN button sells one to a player with none and fills the one they carry, at the pump's price a litre. Right-click any pod to pour: it takes what fits, and the rest stays in the can. The tooltip gives the litres and the mass, and a bar under the icon shows a part-used one.
+- **Said where it is needed.** A stranded pod's readout says NEEDS FUEL CAN, COAL OR TOW, or how to use the can to a rider who has one. The line its charter gets names a filled Fuel Can and coal before the tow cable. The objective line and the hangar's line for a dry Mole in the bay name the can and the pump.
+
+**Ladder.** By hand: coal, charcoal and biofuel, found or made, sooty. Then the can: clean, ten litres, somebody has to bring it. The Reserve Fuel Tank is the pilot's own way out, from the seat. A tow brings home a pod that no fuel would.
+
+**Trade-offs.**
+
+| | Litres | Price | Mass | Used from the seat |
+|---|---|---|---|---|
+| Fuel Can | 10 | $50 once, $10 a fill | 8 full, 1 empty | no |
+| Reserve Fuel Tank | 25 | $100 each | 0 | yes |
+| 5 coal | 10 | found; soot | 3 | yes, in the fuel slot |
+
+A spare can in a pilot's pack costs the lift of more than one ore on every trip.
+
+**Knobs.** `FuelTuning.Can` (`litres` 10, `emptyMass` 1, `massPerLitre` 0.7) and the price in `Consumable.FUEL_CAN`.
+
+**Open.** A hose, or fuel along the tow cable, from a pod with fuel to spare (option 3 of the issue) is not built.
 
 ## Spoil and brick as items (#2274, A)
 
@@ -4287,4 +4354,4 @@ A count that began late carries a mark, and the foot of the board says that earl
 
 **Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `brickCapacity` and `spoilMass`.
 
-**Open.** The larger rack is #2311. A rack of more than one stack needs a new layout: its slot sits between the hopper and the strongbox.
+**Open.** The larger rack is #2311. The screen has room for a rack of five stacks (`PodMenu.RACK_ROOM`), which grows to the right from its one slot.

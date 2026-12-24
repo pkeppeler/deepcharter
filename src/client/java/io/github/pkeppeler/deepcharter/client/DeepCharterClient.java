@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.client.theme.ThemeClientInit;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionClientInit;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeClientInit;
+import io.github.pkeppeler.deepcharter.client.waypoint.WaypointClientInit;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckClientInit;
 import net.fabricmc.api.ClientModInitializer;
 
@@ -60,6 +61,7 @@ public class DeepCharterClient implements ClientModInitializer {
         ThemeClientInit.init();
         TransmissionClientInit.init();
         UpgradeClientInit.init();
+        WaypointClientInit.init();
         WreckClientInit.init();
     }
 }

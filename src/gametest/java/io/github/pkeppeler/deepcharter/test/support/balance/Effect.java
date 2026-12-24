@@ -1,0 +1,111 @@
+package io.github.pkeppeler.deepcharter.test.support.balance;
+
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
+import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Locale;
+import java.util.Optional;
+
+/**
+ * What one upgrade changes about what a pod can do (#2316), over a whole layer.
+ *
+ * @param haul    the change in dollars a minute, as a share
+ * @param reach   the change in how deep the pod gets and comes back on its tank, as a share
+ * @param survive the change in how many dives' harm the hull takes, as a share; 0 where nothing harms it
+ */
+record Effect(double haul, double reach, double survive) {
+    /** What {@code ground} becomes when a pod goes from {@code before} to {@code after}. */
+    static Effect of(RealPods.Fit before, RealPods.Fit after, Digging.Ground ground) {
+        Digging.Work was = Digging.wholeLayer(before, ground);
+        Digging.Work is = Digging.wholeLayer(after, ground);
+        return new Effect(
+                (is.dollarsAMinute() - was.dollarsAMinute()) / Math.abs(was.dollarsAMinute()),
+                reachBlocks(after.stats(), ground.pilot()) / reachBlocks(before.stats(), ground.pilot()) - 1,
+                was.harm() == 0 || is.harm() == 0
+                        ? 0
+                        : after.stats().maxHull() / is.harm() / (before.stats().maxHull() / was.harm()) - 1);
+    }
+
+    /** Blocks of open shaft that the pod drives down and climbs again, with a stock bay of the commonest ore aboard. */
+    static double reachBlocks(PodStats stats, Pilot pilot) {
+        float load = PodStats.base().cargoSlots() * OreType.IRONIUM.mass();
+        double down = EarlyRunModel.driveDownLitres(stats, 1000) / 1000;
+        double up = Dive.upSeconds(stats, 1, load) * (stats.movingLitresPerSecond() + stats.idleLitresPerSecond());
+        return (1 - pilot.get(Assumption.SPARE_TANK)) * stats.tankLitres() / (down + up);
+    }
+
+    /** The largest of the three. */
+    double most() {
+        return Math.max(haul, Math.max(reach, survive));
+    }
+
+    /** The smallest of the three. */
+    double least() {
+        return Math.min(haul, Math.min(reach, survive));
+    }
+
+    /** Each ability at the better of the two. */
+    Effect orBetter(Effect other) {
+        return new Effect(Math.max(haul, other.haul), Math.max(reach, other.reach), Math.max(survive, other.survive));
+    }
+
+    /** True when {@code other} gives at least as much of everything and more of something. */
+    boolean isUnder(Effect other) {
+        return haul <= other.haul
+                && reach <= other.reach
+                && survive <= other.survive
+                && haul + reach + survive < other.haul + other.reach + other.survive;
+    }
+
+    /** Whole percents, and a tenth more finely near the line that an upgrade has to reach. */
+    static String percent(double share) {
+        double percent = share * 100;
+        if (Math.abs(percent) < 0.05) {
+            return "0%";
+        }
+        return String.format(Locale.ROOT, Math.abs(percent) < 10 ? "%+.1f%%" : "%+.0f%%", percent);
+    }
+
+    String words() {
+        return "haul %s, reach %s, survive %s".formatted(percent(haul), percent(reach), percent(survive));
+    }
+
+    /**
+     * What a track gives that the model cannot put a number on, in words; empty for one that it measures. A better
+     * tier of these counts as a payoff because its own number is better, and the report says that it is not measured.
+     */
+    static Optional<String> stated(Buy buy) {
+        return switch (buy) {
+            case Buy.Part part
+            when part.track() == ComponentTrack.COOLANT && part.tier() == 3 ->
+                // A tier 2 rack quenches all the lava that a dive here opens. In the bore bot some got past it, and
+                // almost none past tier 3, which looks two slabs further.
+                Optional.of("lava past the next slab");
+            case Buy.Part part ->
+                switch (part.track()) {
+                    case MAP_MEMORY,
+                            MAP_ABOVE,
+                            MAP_OUTLINES,
+                            SCANNER,
+                            LIGHTS,
+                            CONSOLE,
+                            LOCATOR,
+                            LISTENER,
+                            RETURN_GAUGE,
+                            FOSSIL_SENSOR -> Optional.of("sight");
+                    case STRONGBOX -> Optional.of("keeping");
+                    // It feeds a liner and a shield here, and the pilot's own lining and building, which are not.
+                    case SPOIL_HOPPER -> Optional.of("slag brick");
+                    // It patches a hull for the crust, and no dive here crosses one.
+                    case BRACE -> Optional.of("the breach crust");
+                    case DRILL, HULL, ENGINE, FUEL_TANK, RADIATOR, CARGO_BAY, LINER, SOUNDER, HEAT_SHIELD, COOLANT ->
+                        Optional.empty();
+                };
+            case Buy.Suit suit -> Optional.of("time on foot");
+            case Buy.Tool tool -> Optional.of("a use of its own");
+            case Buy.Restore restore -> Optional.of("the next layer");
+        };
+    }
+}

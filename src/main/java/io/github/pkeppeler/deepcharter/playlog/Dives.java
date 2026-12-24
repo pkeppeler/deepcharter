@@ -1,15 +1,13 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -65,6 +63,8 @@ final class Dives {
             PlayLogData.Result result = held.arrived() ? PlayLogData.Result.KEPT : PlayLogData.Result.LEFT_POD;
             end(server, state, held, result, 0, 0);
         }
+        // What moved in town is told before this dive's own.
+        Holds.write(server, state, pod.getUUID());
         long now = PlayLog.playTime(player);
         PlayLogData.Hold aboard = hold(pod, PlayLogData.Hold.NOTHING);
         PlayLogData.Dive dive = new PlayLogData.Dive(
@@ -180,8 +180,15 @@ final class Dives {
         }
     }
 
-    /** The hold of each of {@code pods} is being sold: ends the dive of each. */
+    /** What one sale gives its dive's line. */
+    private record Sale(long dollars, long carried) {}
+
+    /** The sales now being paid, by pilot: from before the holds are emptied until after. */
+    private static final Map<UUID, Sale> SELLING = new HashMap<>();
+
+    /** The hold of each of {@code pods} is being sold: works out what each one's dive is given for it. */
     static void selling(MinecraftServer server, List<PodEntity> pods) {
+        SELLING.clear();
         PlayLog.state(server).ifPresent(state -> {
             for (PodEntity pod : pods) {
                 of(state, pod).filter(dive -> !dive.arrived()).ifPresent(dive -> look(server, state, dive));
@@ -192,26 +199,38 @@ final class Dives {
                     long dollars = sold.dollars(atDepth);
                     if (dollars > 0) {
                         long carried = Math.min(home.before().dollars(atDepth), dollars);
-                        end(server, state, home, PlayLogData.Result.SALE, dollars, carried);
+                        keep(server, state, home);
+                        SELLING.put(home.pilot(), new Sale(dollars, carried));
                     }
                 });
             }
         });
     }
 
-    /** Ore has been taken from {@code pods}: a dive whose hold that emptied, at home, ends with where it went. */
-    static void taken(MinecraftServer server, List<PodEntity> pods, MarketEvents.Way way, long paid) {
+    /**
+     * Ore has been taken from {@code pods}: ends the dive of each that was sold, and that of each whose hold this
+     * emptied at home, with where the ore went.
+     */
+    static void taken(MinecraftServer server, List<PodEntity> pods, HoldReason why, long paid) {
         PlayLog.state(server).ifPresent(state -> {
-            PlayLogData.Result result = switch (way) {
-                case WITHDRAWN -> PlayLogData.Result.WITHDRAWN;
-                case ORDER -> PlayLogData.Result.ORDER;
-            };
             long left = paid;
             for (PodEntity pod : pods) {
                 Optional<PlayLogData.Dive> dive = of(state, pod);
-                if (dive.isEmpty() || !empty(pod) || !PlayLog.home(server, pod)) {
+                if (dive.isEmpty()) {
                     continue;
                 }
+                Sale sale = SELLING.remove(dive.get().pilot());
+                if (why == HoldReason.SOLD) {
+                    if (sale != null) {
+                        end(server, state, dive.get(), PlayLogData.Result.SALE, sale.dollars(), sale.carried());
+                    }
+                    continue;
+                }
+                if (!empty(pod) || !PlayLog.home(server, pod)) {
+                    continue;
+                }
+                PlayLogData.Result result =
+                        why == HoldReason.ORDERED ? PlayLogData.Result.ORDER : PlayLogData.Result.WITHDRAWN;
                 end(server, state, cameHome(dive.get(), pod.fuel()), result, left, 0);
                 left = 0;
             }
@@ -269,34 +288,54 @@ final class Dives {
         if (dive.reach().layer() == 0) {
             return;
         }
-        JsonObject line = PlayLog.line("dive", PlayLog.number(server, state, dive.pilot()), dive.seen());
-        JsonArray crew = new JsonArray();
-        dive.crew().forEach(member -> crew.add(PlayLog.number(server, state, member)));
-        line.add("crew", crew);
-        line.addProperty("start_minutes", PlayLog.minutesOf(dive.start()));
-        line.addProperty("seconds", dive.aboard() / 20);
-        build(line, dive.build());
-        line.addProperty("layer", dive.reach().layer());
-        line.addProperty("zone", dive.reach().zone());
-        line.addProperty("depth", dive.reach().depth());
-        line.addProperty("litres", PlayLog.tenths(dive.burn().litres()));
-        JsonObject hull = new JsonObject();
-        new TreeMap<>(dive.hull())
-                .forEach((cause, amount) -> hull.addProperty(PlayLogData.word(cause), PlayLog.tenths(amount)));
-        line.add("hull", hull);
-        JsonObject ores = new JsonObject();
-        new TreeMap<>(dive.hold().ores()).forEach((ore, held) -> {
+        Holds.Moves moves = Holds.take(server, state, dive.pod());
+        Map<String, Double> hull = new TreeMap<>();
+        dive.hull().forEach((cause, amount) -> hull.put(PlayLogData.word(cause), PlayLog.tenths(amount)));
+        Map<String, Integer> ores = new TreeMap<>();
+        dive.hold().ores().forEach((ore, held) -> {
             int gained = held - dive.before().ores().getOrDefault(ore, 0);
             if (gained > 0) {
-                ores.addProperty(ore, gained);
+                ores.put(ore, gained);
             }
         });
-        line.add("ores", ores);
-        line.addProperty("dollars", dollars);
-        line.addProperty("carried", carried);
-        dive.ended().ifPresent(why -> line.addProperty("ended", PlayLogData.word(why)));
-        line.addProperty("result", PlayLogData.word(result));
+        List<Integer> crew = dive.crew().stream()
+                .map(member -> PlayLog.number(server, state, member))
+                .toList();
+        Line line = new Line.Dive(
+                PlayLog.number(server, state, dive.pilot()),
+                crew,
+                PlayLog.minutesOf(dive.seen()),
+                PlayLog.minutesOf(dive.start()),
+                dive.aboard() / 20,
+                dive.build().chassis(),
+                dive.build().parts(),
+                dive.reach().layer(),
+                dive.reach().zone(),
+                dive.reach().depth(),
+                PlayLog.tenths(dive.burn().litres()),
+                hull,
+                ores,
+                dollars,
+                carried,
+                moves.in(),
+                moves.out(),
+                dive.ended().map(PlayLogData::word),
+                PlayLogData.word(result));
         PlayLog.write(line);
+        if (result != PlayLogData.Result.WRECK && result != PlayLogData.Result.LEFT_POD) {
+            cameHomeToAll(server, state, dive);
+        }
+    }
+
+    /** A dive home is the last thing for its pilot, and for each of its crew who is still on. */
+    private static void cameHomeToAll(MinecraftServer server, PlayLogData.State state, PlayLogData.Dive dive) {
+        Sessions.did(server, state, dive.pilot(), PlayLogData.Thing.DIVE, dive.seen());
+        for (UUID member : dive.crew()) {
+            ServerPlayer player = server.getPlayerList().getPlayer(member);
+            if (player != null) {
+                Sessions.did(server, state, member, PlayLogData.Thing.DIVE, PlayLog.playTime(player));
+            }
+        }
     }
 
     static PlayLogData.Build build(PodEntity pod) {
@@ -310,20 +349,14 @@ final class Dives {
         return new PlayLogData.Build(pod.chassis().id(), parts);
     }
 
-    static void build(JsonObject line, PlayLogData.Build build) {
-        line.addProperty("chassis", build.chassis());
-        JsonObject parts = new JsonObject();
-        new TreeMap<>(build.parts()).forEach(parts::addProperty);
-        line.add("parts", parts);
-    }
-
-    private static PlayLogData.Reach deeper(PlayLogData.Reach reach, PodEntity pod) {
-        Optional<LayerChain.Band> band = LayerChain.layerAt(pod.level(), pod.getBlockY());
-        int depth = Depth.of(pod.level(), pod.getBlockY());
+    /** {@code reach}, or where {@code entity} is when that is deeper. */
+    static PlayLogData.Reach deeper(PlayLogData.Reach reach, Entity entity) {
+        Optional<LayerChain.Band> band = LayerChain.layerAt(entity.level(), entity.getBlockY());
+        int depth = Depth.of(entity.level(), entity.getBlockY());
         if (band.isEmpty() || (reach.layer() > 0 && depth <= reach.depth())) {
             return reach;
         }
-        return new PlayLogData.Reach(band.get().layer(), PlayLog.zone(pod), depth);
+        return new PlayLogData.Reach(band.get().layer(), PlayLog.zone(entity), depth);
     }
 
     private static boolean empty(PodEntity pod) {
@@ -337,14 +370,12 @@ final class Dives {
         if (!cargo.isReadable()) {
             return otherwise;
         }
-        Map<String, Integer> ores = new HashMap<>();
         long colony = 0;
         long outpost = 0;
         for (PodCargo.Entry entry : cargo.entries()) {
             Optional<OreType> ore = OreRegistry.typeOf(entry.stack());
             if (ore.isPresent()) {
                 int count = entry.stack().getCount();
-                ores.merge(ore.get().itemId().getPath(), count, Integer::sum);
                 colony += OutpostRates.colonyOrePrice(ore.get()) * count;
                 outpost += OutpostRates.outpostOrePrice(ore.get()) * count;
             }
@@ -353,10 +384,9 @@ final class Dives {
             var kind = FindRegistry.findOf(find).orElseThrow().kind();
             colony += OutpostRates.colonyFindPrice(kind) * find.getCount();
             outpost += OutpostRates.outpostFindPrice(kind) * find.getCount();
-            ores.merge("finds", find.getCount(), Integer::sum);
         }
         return new PlayLogData.Hold(
-                ores,
+                cargo.wares(),
                 colony,
                 outpost,
                 cargo.occupied() >= PodStats.of(pod).cargoSlots(),

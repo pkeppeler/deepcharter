@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -658,7 +659,7 @@ public class PodDrillTest {
         Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-scrap-full", SPRINT, pod -> {
             // Weightless gear fills every slot, so the pod still drills.
             for (int slot = 0; slot < PodStats.of(pod).cargoSlots(); slot++) {
-                pod.cargo().setAt(pod, slot, new ItemStack(Items.TORCH));
+                pod.cargo().setAt(pod, HoldReason.BY_HAND, slot, new ItemStack(Items.TORCH));
             }
         });
         long[] boredAt = {-1};
@@ -774,7 +775,7 @@ public class PodDrillTest {
         Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-find-full", SPRINT, pod -> {
             // Weightless gear fills every slot, so the pod still drills.
             for (int slot = 0; slot < PodStats.of(pod).cargoSlots(); slot++) {
-                pod.cargo().setAt(pod, slot, new ItemStack(Items.TORCH));
+                pod.cargo().setAt(pod, HoldReason.BY_HAND, slot, new ItemStack(Items.TORCH));
             }
         });
         long[] boredAt = {-1};

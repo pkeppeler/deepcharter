@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.PlayLogLines;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -397,7 +398,12 @@ public class FoundingMoleHangarTest {
                     PodEntity derelict = HangarPods.derelict(server).orElseThrow();
                     MockPlayer first = member(helper, "First Hired");
                     stand(helper, first, hangarAnchor(helper));
+                    long logged = PlayLogLines.end(server);
                     expect(helper, MoleIssue.issue(server, first.player()), "a new hire in town is issued a Mole");
+                    List<String> whys = PlayLogLines.after(server, logged, "pod").stream()
+                            .map(line -> line.get("why").getAsString())
+                            .toList();
+                    expect(helper, whys.equals(List.of("issued")), "the play log says issued and no more: %s", whys);
 
                     PodComponents.Registration registration = PodComponents.registration(derelict)
                             .orElseThrow(() -> failure(helper, "the issued Mole should be registered"));

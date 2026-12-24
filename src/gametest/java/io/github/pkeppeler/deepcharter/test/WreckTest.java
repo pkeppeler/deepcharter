@@ -12,12 +12,14 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -222,8 +224,8 @@ public class WreckTest {
     @GameTest(maxTicks = IDLE_TICKS + 20)
     public void aWreckNeverDespawnsAndKeepsItsCargo(GameTestHelper helper) {
         PodEntity pod = spawnOnFloor(helper);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         float fuel = pod.fuel();
         wreck(pod);
         helper.runAfterDelay(IDLE_TICKS, () -> {
@@ -253,8 +255,8 @@ public class WreckTest {
         PodEntity pod = spawnOnFloor(helper);
         MockPlayer mock = MockPlayers.join(helper, "wreck-salvager");
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             InteractionResult working = UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
             if (working.consumesAction()
                     || oreInInventory(mock) != 0
@@ -274,6 +276,49 @@ public class WreckTest {
                         helper,
                         "the wreck's bay should be empty, holds %s",
                         pod.cargo().entries());
+            }
+            helper.succeed();
+        } finally {
+            mock.leave();
+            pod.discard();
+            clearFloor(helper);
+        }
+    }
+
+    @GameTest
+    public void aFuelCanInTheHandSalvagesAWreckAndIsNotPoured(GameTestHelper helper) {
+        fuelInTheHandSalvages(helper, FuelCan.full());
+    }
+
+    @GameTest
+    public void coalInTheHandSalvagesAWreckAndIsNotBurned(GameTestHelper helper) {
+        fuelInTheHandSalvages(helper, new ItemStack(Items.COAL, 3));
+    }
+
+    /** #2275: a click on a wreck with {@code fuel} in hand salvages, and moves no fuel. */
+    private static void fuelInTheHandSalvages(GameTestHelper helper, ItemStack fuel) {
+        PodEntity pod = spawnOnFloor(helper);
+        MockPlayer mock = MockPlayers.join(helper, "wreck-fueller");
+        try {
+            mock.player().setGameMode(GameType.SURVIVAL);
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            pod.setFuel(5f);
+            wreck(pod);
+            float before = pod.fuel();
+            mock.player().setItemInHand(InteractionHand.MAIN_HAND, fuel.copy());
+            UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+            if (oreInInventory(mock) != 1 || !pod.cargo().entries().isEmpty()) {
+                throw failure(helper, "the click should salvage the ore, %d held", oreInInventory(mock));
+            }
+            if (pod.fuel() != before) {
+                throw failure(helper, "the wreck's fuel went from %s to %s", before, pod.fuel());
+            }
+            if (!ItemStack.matches(mock.player().getMainHandItem(), fuel)) {
+                throw failure(
+                        helper,
+                        "the hand held %s and now holds %s",
+                        fuel,
+                        mock.player().getMainHandItem());
             }
             helper.succeed();
         } finally {
@@ -663,7 +708,7 @@ public class WreckTest {
     @GameTest
     public void aWreckStaysAWreckAcrossSaveAndLoad(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.SILVERIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.SILVERIUM));
         wreck(pod);
         PodEntity loaded = reload(helper, pod, null);
         try {
@@ -872,8 +917,8 @@ public class WreckTest {
         PodEntity pod = spawnOnFloor(helper);
         MockPlayer mock = joinLoaded(helper, "wreck-full", pod.position().add(2, 0, 0));
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             for (int slot = 0; slot < 36; slot++) {
                 mock.player().getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
             }
@@ -903,10 +948,10 @@ public class WreckTest {
         PodEntity pod = spawnOnFloor(helper);
         MockPlayer mock = joinLoaded(helper, "wreck-gear", pod.position().add(2, 0, 0));
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-            pod.cargo().setAt(pod, 1, new ItemStack(Items.TORCH, 10));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 1, new ItemStack(Items.TORCH, 10));
             // A find (#1659) is cargo too: salvage hands it over with the rest.
-            pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.PIT_BELL));
+            pod.cargo().tryAddFind(pod, HoldReason.MINED, FindRegistry.stack(Find.PIT_BELL));
             wreck(pod);
             Wrecks.salvage(mock.player(), pod);
             int torches = mock.player().getInventory().countItem(Items.TORCH);
@@ -961,7 +1006,7 @@ public class WreckTest {
     @GameTest
     public void salvageOfUnreadableCargoReportsAndKeepsTheCargo(GameTestHelper helper) {
         PodEntity original = helper.spawn(PodRegistry.POD, 2, 2, 2);
-        original.cargo().tryAdd(original, OreRegistry.stack(OreType.GOLDIUM));
+        original.cargo().tryAdd(original, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         PodEntity pod = reload(helper, original, null, tag -> tag.putInt("cargo_version", 99));
         helper.getLevel().addFreshEntity(pod);
         MockPlayer mock = joinLoaded(helper, "wreck-unreadable", pod.position().add(2, 0, 0));
@@ -990,8 +1035,8 @@ public class WreckTest {
         PodEntity pod = spawnOnFloor(helper);
         MockPlayer mock = joinLoaded(helper, "wreck-sneak", pod.position().add(2, 0, 0));
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             wreck(pod);
             mock.setInput(SNEAK);
             InteractionResult result = UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);

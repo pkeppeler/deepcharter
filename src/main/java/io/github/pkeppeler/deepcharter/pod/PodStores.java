@@ -16,10 +16,10 @@ public final class PodStores {
      * Server only: empties every store of {@code pod} and returns what they held. A store whose saved data cannot be
      * read is left as it is; {@code Wrecks.holdsUnreadable} holds back whoever must not destroy one.
      */
-    public static List<ItemStack> takeAll(PodEntity pod) {
+    public static List<ItemStack> takeAll(PodEntity pod, HoldReason why) {
         List<ItemStack> held = new ArrayList<>();
         if (pod.cargo().isReadable()) {
-            held.addAll(pod.cargo().takeAll(pod));
+            held.addAll(pod.cargo().takeAll(pod, why));
         }
         if (PodFuelSlot.isReadable(pod)) {
             Container slot = PodFuelSlot.container(pod);

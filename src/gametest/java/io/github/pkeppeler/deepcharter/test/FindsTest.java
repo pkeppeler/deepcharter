@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -240,8 +241,8 @@ public class FindsTest {
     public void aHoldWithAFindSurvivesASaveAndALoad(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-        pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.FOSSIL_SKULL));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAddFind(pod, HoldReason.MINED, FindRegistry.stack(Find.FOSSIL_SKULL));
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         pod.saveWithoutId(output);
         PodEntity loaded = TestEntities.create(PodRegistry.POD, level);

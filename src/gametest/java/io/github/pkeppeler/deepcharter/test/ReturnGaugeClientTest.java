@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -115,7 +116,7 @@ public class ReturnGaugeClientTest implements FabricClientGameTest {
                 PodEntity pod =
                         TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
                 for (int i = 0; i < 5; i++) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.EINSTEINIUM));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
                 }
             });
             ClientWait.until(

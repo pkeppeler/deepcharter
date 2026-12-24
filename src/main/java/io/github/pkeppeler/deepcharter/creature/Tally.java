@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -372,7 +373,7 @@ public final class Tally extends PathfinderMob {
             }
         }
         Component name = cheapest.getHoverName();
-        cargo.take(pod, OreRegistry.typeOf(cheapest).orElseThrow(), 1);
+        cargo.take(pod, HoldReason.TALLY, OreRegistry.typeOf(cheapest).orElseThrow(), 1);
         return name;
     }
 

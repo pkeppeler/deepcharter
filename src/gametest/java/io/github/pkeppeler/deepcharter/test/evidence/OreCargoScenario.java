@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -38,7 +39,7 @@ public class OreCargoScenario extends EvidenceScenario {
                 pod.setPos(player.position().add(2, 0, 0));
                 player.level().addFreshEntity(pod);
                 for (OreType type : LOAD) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(type));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(type));
                 }
                 player.setShiftKeyDown(true);
                 UseEntity.on(player, player.level(), InteractionHand.MAIN_HAND, pod);

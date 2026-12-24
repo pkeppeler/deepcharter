@@ -50,17 +50,27 @@ SAMPLE = [
     purchase(1, 9.5, "fuel_pump/fill_fuel", 27, kind="other"),
     dive(1, 14.0, 240, hull={"lava": 5.0, "gas_blast": 40.0}, dollars=0, ended="wreck", result="wreck"),
     {"v": 1, "type": "loss", "player": 1, "minutes": 14.0, "chassis": "mole", "parts": {}, "layer": 1,
-     "zone": "stone_benches", "depth": 90, "dollars_lost": 60},
+     "zone": "stone_benches", "depth": 90, "at_home": False, "dollars_lost": 60},
     {"v": 1, "type": "back", "player": 1, "minutes": 20.0, "chassis": "mole", "layer": 1, "zone": "stone_benches",
-     "outcome": "restored", "dollars": 100, "after_minutes": 6.0},
+     "at_home": False, "outcome": "restored", "dollars": 100, "after_minutes": 6.0},
     dive(1, 25.0, 300),
     purchase(2, 30.0, "drill_1", 200),
     purchase(1, 40.0, "cargo_bay_1", 200),
     {"v": 1, "type": "purchase", "kind": "other", "what": "other", "price": 8, "account": 1},
 ]
 
+def session(player: int, start: float, end: float, last: str, account: int = 900, **more: object) -> dict:
+    line = {"v": 1, "type": "session", "player": player, "start_minutes": start, "minutes": end, "layer": 1,
+            "zone": "stone_benches", "account": account, "debt": 0, "chassis": "mole", "parts": {}, "last": last}
+    if last != "none":
+        line["after_minutes"] = 2.0
+    line.update(more)
+    return line
+
+
 SNAPSHOT = """\
 # a comment
+upgrade drill 2: $900, solo 9 min
 upgrade drill 1: $200, solo 6 min (5 to 7), straight down 3, crew of 4 first 6, all 6, straight down 3
 upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 6, straight down 3
 dive stone_benches: 3.8 minutes, 10 ores for $660, $90 spent, home on weight
@@ -143,6 +153,101 @@ class PlayLog(unittest.TestCase):
         text = self.report()
         self.assertIn("player 1: 2 dives;", text)
         self.assertIn("drill_1: player 1 at 4.0 min", text)
+
+    def test_each_player_has_their_sessions_and_what_came_before_each_leave(self) -> None:
+        self.write([session(1, 0.0, 30.0, "dive"), session(1, 30.0, 45.0, "loss", account=50),
+                    session(2, 0.0, 12.0, "none", account=10), session(2, 12.0, 20.0, "purchase")])
+        text = self.report()
+        self.assertIn("2 players: a hint, not proof\n", text)
+        self.assertIn("player 1: session of 30.0 min, left 2.0 min after a dive\n", text)
+        self.assertIn("player 1: session of 15.0 min, left 2.0 min after a loss; nothing they could buy\n", text)
+        self.assertIn("player 2: session of 12.0 min, left with nothing before; nothing they could buy\n", text)
+        self.assertIn("player 2: session of 8.0 min, left 2.0 min after a purchase\n", text)
+        self.assertIn("player 1: 2 sessions, 45.0 min\n", text)
+        self.assertIn("left after a loss: 1 of 4 sessions\n", text)
+        self.assertIn("left with nothing they could buy: 2 of 4 sessions", text)
+
+    def test_what_they_could_buy_is_the_next_tier_of_each_part(self) -> None:
+        # Drill 1 is fitted, so the next drill is $900, and the cargo bay at $200 is still the cheapest.
+        self.write([session(1, 0.0, 9.0, "dive", account=199, parts={"drill": 1}),
+                    session(1, 9.0, 19.0, "dive", account=200, parts={"drill": 1}),
+                    session(1, 19.0, 29.0, "dive", account=899, parts={"drill": 1, "cargo_bay": 1})])
+        text = self.report()
+        self.assertIn("left with nothing they could buy: 2 of 3 sessions", text)
+
+    def test_without_a_snapshot_what_they_could_buy_is_not_said(self) -> None:
+        self.write([session(1, 0.0, 9.0, "dive", account=0)])
+        text = self.report(self.folder / "absent.txt")
+        self.assertNotIn("could buy", text)
+        self.assertIn("1 player: a hint, not proof", text)
+
+    def money(self, parts: list, way: str = "in", **more: object) -> dict:
+        dollars = sum(part[2] for part in parts)
+        sign = -1 if way == "out" else 1
+        line = {"v": 1, "type": "money", "way": way, "account_change": sign * dollars, "debt_change": 0, "account": 500, "debt": 0,
+                "parts": [dict(zip(("entry", "units", "dollars", "list"), part)) for part in parts]}
+        line.update(more)
+        return line
+
+    def test_money_is_given_in_and_out_by_entry_beside_its_list_price(self) -> None:
+        self.write([self.money([("ore/ironium", 3.0, 90, 30), ("ore/bronzium", 1.0, 60, 60)]),
+                    self.money([("ore/ironium", 2.0, 48, 30)]),
+                    self.money([("bonus/b1", 1.0, 100, 100)]),
+                    self.money([("part/drill_1", 1.0, 200, 200)], way="out", player=1, minutes=9.0),
+                    self.money([("operator/deposit", 1.0, 500, 500)]),
+                    self.money([("hangar/tug", 1.0, 100, 100)], way="refund")])
+        text = self.report()
+        self.assertIn("in ore/ironium: 2 times, 5 units, $138 | model: $30 each\n", text)
+        self.assertIn("in bonus/b1: 1 time, 1 units, $100 | model: $100 each\n", text)
+        self.assertIn("in operator/deposit: 1 time, 1 units, $500, put in by hand\n", text)
+        self.assertIn("out part/drill_1: 1 time, 1 units, $200 | model: $200 each\n", text)
+        self.assertIn("refund hangar/tug: 1 time, 1 units, $100 | model: $100 each\n", text)
+        self.assertIn("in: $798\nout: $200\nrefund: $100\n", text)
+
+    def test_a_part_on_a_money_line_counts_toward_the_minutes_to_each_upgrade(self) -> None:
+        self.write([dive(1, 8.0, 180), self.money([("part/drill_1", 1.0, 200, 200)], way="out", player=1, minutes=9.0)])
+        self.assertIn("drill_1: player 1 at 4.0 min", self.report())
+
+    def test_a_money_line_with_a_broken_part_is_skipped(self) -> None:
+        self.write([self.money([]) | {"parts": [{"entry": "x"}]}])
+        self.assertIn("skipped 1 line", self.report())
+
+    def test_ore_is_given_by_layer_as_mined_sold_dumped_and_lost(self) -> None:
+        sold = dive(1, 8.0, 180, **{"in": {"mined/ironium": 4}, "out": {"sold/ironium": 2, "dumped/ironium": 1,
+                                                                         "tally/ironium": 1}})
+        wrecked = dive(1, 14.0, 180, ores={"ironium": 3}, result="wreck", **{"in": {"mined/ironium": 3}, "out": {}})
+        self.write([sold, wrecked, {"v": 1, "type": "moved", "in": {"mined/ironium": 2},
+                                   "out": {"salvaged/ironium": 3}}])
+        text = self.report()
+        self.assertIn("layer 1: mined 7, sold 2, dumped 1, lost 3; also out: tally 1\n", text)
+        self.assertIn("into a hold outside dives: mined 2\n", text)
+        self.assertIn("out of a hold outside dives: salvaged 3\n", text)
+        self.assertIn("a strongbox is not counted", text)
+
+    def test_a_stay_written_twice_is_counted_once(self) -> None:
+        self.write([session(1, 0.0, 9.0, "dive"), session(1, 0.0, 12.0, "loss")])
+        text = self.report()
+        self.assertIn("player 1: 1 session, 12.0 min", text)
+        self.assertIn("left after a loss: 1 of 1 session", text)
+
+    def test_pods_are_counted_by_chassis_and_why(self) -> None:
+        def pod(why: str, chassis: str = "mole") -> dict:
+            return {"v": 1, "type": "pod", "why": why, "chassis": chassis}
+
+        self.write([pod("issued"), pod("wrecked"), pod("wrecked"), pod("bought", "tug")])
+        text = self.report()
+        self.assertIn("mole: issued 1, wrecked 2\n", text)
+        self.assertIn("tug: bought 1", text)
+
+    def test_a_log_from_before_session_lines_still_reads(self) -> None:
+        self.write(SAMPLE)
+        text = self.report()
+        self.assertIn("skipped 0 lines", text)
+        self.assertIn("no session line", text)
+
+    def test_a_kind_of_line_it_does_not_know_is_counted_apart_from_a_broken_one(self) -> None:
+        self.write([dive(1, 8.0, 180), {"v": 1, "type": "weather"}, "{"])
+        self.assertIn("1 line read, skipped 1 line, and 1 of a kind it does not know", self.report())
 
     def test_without_a_snapshot_the_models_figures_are_left_out(self) -> None:
         self.write(SAMPLE)

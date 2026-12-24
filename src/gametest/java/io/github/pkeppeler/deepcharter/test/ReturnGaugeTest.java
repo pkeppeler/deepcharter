@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -146,7 +147,7 @@ public class ReturnGaugeTest {
                 }
                 ScannerPods.fit(helper.getLevel().getServer(), pilot.player(), pod, ComponentTrack.RETURN_GAUGE, 1);
                 for (OreType ore : ores) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+                    pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
                 }
                 climb.set(new Climb(depth, pod, pilot));
             });

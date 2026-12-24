@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.repair.Teleports;
@@ -310,14 +311,10 @@ public final class PadTravel {
         if (!traveller.canUsePortal(true) || !traveller.canTeleport(from, to)) {
             return refused("blocked");
         }
-        Optional<Vec3> spot = PadLanding.near(
-                to,
-                traveller,
-                feet.get(),
-                cell -> home
-                        || outposts.containing(plate.get().layer(), feet.get())
-                                .map(hall -> hall.encloses(cell))
-                                .orElse(false));
+        Optional<Vec3> spot = home
+                ? PadLanding.inTown(to, traveller, feet.get())
+                : outposts.containing(plate.get().layer(), feet.get())
+                        .flatMap(hall -> PadLanding.inHall(to, traveller, feet.get(), hall));
         if (spot.isEmpty()) {
             return refused(home ? "apron_full" : "no_room");
         }
@@ -414,16 +411,15 @@ public final class PadTravel {
         if (arrived.isEmpty()) {
             return Optional.of(line("blocked"));
         }
-        Optional<CharterRefusal> unpaid = trip.onDebt()
-                ? Charters.spendOnDebt(server, trip.viewer(), price)
-                : Charters.spend(server, trip.viewer(), price);
+        Optional<CharterRefusal> unpaid = PlayLog.acting(
+                presser,
+                () -> trip.onDebt()
+                        ? Charters.spendOnDebt(server, trip.viewer(), price)
+                        : Charters.spend(server, trip.viewer(), price));
         unpaid.ifPresentOrElse(
                 refusal -> LOGGER.error(
                         "A pad trip went unbilled: {} of {} was refused: {}", fare, trip.viewer(), refusal),
-                () -> {
-                    PadEvents.BILLED.invoker().onBilled(server, presser, trip.viewer(), fare);
-                    DebtNotices.tellBorrowed(server, presser, before.get(), "pad");
-                });
+                () -> DebtNotices.tellBorrowed(server, presser, before.get(), "pad"));
         Teleports.sound(from, departure);
         Teleports.sound(to, spot);
         long billed = unpaid.isPresent() ? 0 : fare;

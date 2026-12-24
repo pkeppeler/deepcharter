@@ -17,7 +17,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 
 /**
- * Client GameTest for the cells a coolant canister quenches (#1888). The fuel pump's tip for LOAD COOLANT and the
+ * Client GameTest for the cells a coolant canister quenches (#1888). The fuel pump's tip for COOLANT and the
  * handbook's page on the hull's defences quote {@link PodCoolantTuning#quenchesPerCanister}, as the upgrade note does:
  * each is a line whose argument is the tuned number and whose lang text holds a slot for it, never a number typed in,
  * so a retune cannot leave the text behind.

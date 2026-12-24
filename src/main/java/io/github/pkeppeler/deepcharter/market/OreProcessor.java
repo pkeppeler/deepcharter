@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -117,9 +118,10 @@ public final class OreProcessor {
         if (refusal.isEmpty()) {
             MarketEvents.SELLING.invoker().onSelling(context.server(), readable);
             readable.forEach(pod -> {
-                pod.cargo().dump(pod);
-                pod.cargo().dumpFinds(pod);
+                pod.cargo().dump(pod, HoldReason.SOLD);
+                pod.cargo().dumpFinds(pod, HoldReason.SOLD);
             });
+            MarketEvents.TAKEN.invoker().onTaken(context.server(), readable, HoldReason.SOLD, 0);
         }
         return refusal;
     }
@@ -231,10 +233,10 @@ public final class OreProcessor {
         int left = amount;
         for (PodEntity pod : readable) {
             if (left > 0) {
-                left -= pod.cargo().take(pod, kind, left);
+                left -= pod.cargo().take(pod, HoldReason.WITHDRAWN, kind, left);
             }
         }
-        MarketEvents.TAKEN.invoker().onTaken(context.server(), readable, MarketEvents.Way.WITHDRAWN, 0);
+        MarketEvents.TAKEN.invoker().onTaken(context.server(), readable, HoldReason.WITHDRAWN, 0);
         giveToPack(context.player(), OreRegistry.item(kind), amount);
         context.player().sendOverlayMessage(Component.translatable("deepcharter.market.withdrawn", amount, name));
         return Optional.empty();

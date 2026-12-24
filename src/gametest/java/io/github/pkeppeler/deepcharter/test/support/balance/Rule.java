@@ -102,8 +102,8 @@ public sealed interface Rule {
     }
 
     /**
-     * What a mistake costs, from {@code layer} down: {@link Stakes} prices it in minutes of digging. What those minutes
-     * may be is a question of #2316.
+     * What a mistake costs, from {@code layer} down: {@link Stakes} prices it in minutes of digging. The range
+     * for those is in {@code balance/limits.txt}, and {@link Questions} holds the game to it.
      */
     record Loss(int layer) implements Rule {
         public Loss {
