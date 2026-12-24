@@ -4263,7 +4263,7 @@ A count that began late carries a mark, and the foot of the board says that earl
 1. **A level road** runs 800 blocks west from the pad at the pad's height, cut through rises and built over dips, so a pod drives it with no rotor. It is broken plates on a packed bed, with a lamp post every 18 blocks.
 2. **Three stops,** walked in this order (blocks past the pad's edge): the road head (780), with the contract terminal, a shift shelter with lunches laid out and eight spawn spots; a broken-down hauler (560), with a lamp lit in its empty cab and a toolbox; a dead dig site (330), with eight painted motor pool bays, a table still set and the old shaft.
 3. **Lamps light ahead** of a signed-on player, one every 0.4 s, up to 34 blocks toward town, and stay lit.
-4. **The toolbox** gives each player a fuel can and a lantern once, and the gate fuse to anyone who carries none while the town has no power, as the box by the breaker does. The can, used on a pod, fills the tank to the stock 10 L and is used up: no soot, no fuel slot.
+4. **The toolbox** gives each player a fuel can and a lantern once, and the gate fuse to anyone who carries none while the town has no power, as the box by the breaker does. The can holds 10 L of pump fuel and is kept once poured ([The fuel can](#the-fuel-can-2275-a)).
 5. **The old shaft** is a pit 4 blocks square and 3 deep over 64 ironium ore. A pod falls into it with no hull damage. The first time each signed-on player comes within 24 blocks, the ore is made whole.
 6. **The town on the horizon.** The road head is far past the chunks a client holds, so the client draws the town's silhouette, projected from its own blocks, against a low rust glow, behind everything it has loaded, larger than life far off and life size near.
 
@@ -4272,6 +4272,31 @@ A count that began late carries a mark, and the foot of the board says that earl
 **Knobs.** `tools/colony/road.py` (distances, stops, lamp spacing), `HaulRoadTuning` (lamp pace and reach, vein reach), `ColonyTuning.haulRoadBank`, the horizon's colours and scale in `tools/colony/horizon.py`.
 
 **Arrival (#2201, ADR 0213).** New players start at the road head, their Moles stand in the bays, and the town's own contract terminal is dark until the gate fuse.
+
+## The fuel can (#2275, A)
+
+**Problem.** A pod with an empty tank far down is stuck, its crew did not know what helps, and pump fuel could not leave the pump. A Mole towed home dry stood 18 blocks from a pump that serves 8.
+
+**What it does.** The user signed it off on 2026-12-23. Why it is built this way is in [ADR 0226](../adr/0226-the-fuel-can-is-filled-at-the-pump-and-emptied-by-hand-and-no-slot-takes-it.md).
+
+- **The can.** Each new player has one from the hauler; a lost one is $50 at the FUEL PUMP, empty. The pump's CAN button sells one to a player with none and fills the one they carry, at the pump's price a litre. Right-click any pod to pour: it takes what fits, and the rest stays in the can. The tooltip gives the litres and the mass, and a bar under the icon shows a part-used one.
+- **Said where it is needed.** A stranded pod's readout says NEEDS FUEL CAN, COAL OR TOW, or how to use the can to a rider who has one. The line its charter gets names a filled Fuel Can and coal before the tow cable. The objective line and the hangar's line for a dry Mole in the bay name the can and the pump.
+
+**Ladder.** By hand: coal, charcoal and biofuel, found or made, sooty. Then the can: clean, ten litres, somebody has to bring it. The Reserve Fuel Tank is the pilot's own way out, from the seat. A tow brings home a pod that no fuel would.
+
+**Trade-offs.**
+
+| | Litres | Price | Mass | Used from the seat |
+|---|---|---|---|---|
+| Fuel Can | 10 | $50 once, $10 a fill | 8 full, 1 empty | no |
+| Reserve Fuel Tank | 25 | $100 each | 0 | yes |
+| 5 coal | 10 | found; soot | 3 | yes, in the fuel slot |
+
+A spare can in a pilot's pack costs the lift of more than one ore on every trip.
+
+**Knobs.** `FuelTuning.Can` (`litres` 10, `emptyMass` 1, `massPerLitre` 0.7) and the price in `Consumable.FUEL_CAN`.
+
+**Open.** A hose, or fuel along the tow cable, from a pod with fuel to spare (option 3 of the issue) is not built.
 
 ## Spoil and brick as items (#2274, A)
 
