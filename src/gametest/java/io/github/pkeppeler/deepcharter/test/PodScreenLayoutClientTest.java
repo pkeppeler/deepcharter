@@ -38,6 +38,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -210,6 +211,9 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                         found.add(where + ": the screen does not say '" + says + "'");
                     }
                     found.addAll(misplaced(screen, where, all));
+                    if (screen.narrow()) {
+                        found.addAll(wrongForTheView(screen, where, view));
+                    }
                 }
                 screen.show(PodScreen.View.PARTS);
                 for (Slot slot : screen.getMenu().slots) {
@@ -221,6 +225,33 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             screen.resize(WIDTHS[0], HEIGHT);
             return found;
         });
+    }
+
+    /** What the narrow layout shows in {@code view} that it should not, or does not show and should. */
+    private static List<String> wrongForTheView(PodScreen screen, String where, PodScreen.View view) {
+        boolean cargo = view == PodScreen.View.CARGO;
+        boolean paged = cargo && screen.getMenu().pages() > 1;
+        List<String> buttons = ClientChecks.visibleWidgets(screen).stream()
+                .filter(widget -> widget instanceof Button)
+                .map(widget -> widget.getMessage().getString())
+                .toList();
+        String said = said(screen);
+        List<String> found = new ArrayList<>();
+        if (!buttons.contains("PARTS") || !buttons.contains("CARGO")) {
+            found.add(where + ": both tabs should show, the buttons are " + buttons);
+        }
+        if (buttons.contains("<") != paged || buttons.contains(">") != paged) {
+            found.add(where + ": the page buttons should show " + paged + ", the buttons are " + buttons);
+        }
+        if (said.contains("PAGE ") != paged) {
+            found.add(where + ": the page should be said " + paged);
+        }
+        if (cargo
+                && said.contains(upper(
+                        Component.translatable("screen.deepcharter.pod.intro").getString()))) {
+            found.add(where + ": the intro is about the parts, and shows over the cargo");
+        }
+        return found;
     }
 
     /** Each pair of {@code all} that overlap, and each of them that leaves the content. */

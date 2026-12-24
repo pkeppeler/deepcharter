@@ -511,7 +511,7 @@ Opened by sneaking and using a pod, or with the inventory key from a seat (#1270
 
 It has room for four rows of seven parts and five rack slots (#2361); one line under the parts says a refusal, what loose ore costs, or the intro. `PodScreenLayoutClientTest` fails when a part track or a rack slot has no room left, or when any two things on the screen overlap or leave the content.
 
-A window with less content than that (a 320 x 240 GUI) gets a narrow layout (#2365): the pack stays at the bottom, and a button beside it turns what is over it between PARTS (parts, fuel, readouts, rack) and CARGO (the same hold page, hopper, strongbox). The hold count moves to the title's line. It moves only the client's slots (`client/pod/mixin/SlotPositionAccess`), so the menu, its page and every click are the same in both. `PodScreenNarrowClientTest` holds that.
+A window with less content than that (a 320 x 240 GUI) gets a narrow layout (#2365): the pack stays at the bottom, and the tabs beside it turn what is over it between PARTS (parts, fuel, readouts, rack) and CARGO (the same hold page, hopper, strongbox). The hold count moves to the title's line. It moves only the client's slots (`client/pod/mixin/SlotPositionAccess`), so the menu, its page and every click are the same in both. A shift-click that the server took into a slot of the view not shown is said on the message line (`PodMovedPayload`). `PodScreenNarrowClientTest` holds that.
 
 Swap **(a)** the CRT theme, as for the terminals, **(c)** the layout, `pod/PodMenu.java` and `client/pod/PodScreen.java`.
 

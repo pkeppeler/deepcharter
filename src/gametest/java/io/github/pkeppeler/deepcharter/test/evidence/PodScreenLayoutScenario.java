@@ -17,8 +17,8 @@ import net.minecraft.world.entity.EntityType;
 
 /**
  * Evidence scenario "pod-screen-layout" for #2361: the pod screen of a Mole, a Prospector, a Badger and a tug, each
- * with every part it takes, at the default window and at the 320 x 240 GUI, the latter in each view (#2365). A still of
- * each, and
+ * with every part it takes, at the default window and at the 320 x 240 GUI, the latter in each view (#2365), and the
+ * Badger's also at 400 x 240. A still of each, and
  * of the Mole's with a refusal and with the loose-ore line, which its pilot sees from the seat.
  */
 public class PodScreenLayoutScenario extends EvidenceScenario {
@@ -44,6 +44,9 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                 still(context, pod);
 
                 narrowStill(context, pod);
+                if (type == PodRegistry.BADGER) {
+                    panelStills(context, pod);
+                }
                 if (type == PodRegistry.POD) {
                     messageLine(context, singleplayer, screen, id);
                 }
@@ -62,6 +65,18 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
         resizedStill(context, name + "-320x240");
         context.clickScreenButton("CARGO");
         resizedStill(context, name + "-320x240-cargo");
+        context.clickScreenButton("PARTS");
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(10);
+    }
+
+    /** Stills at a 400 x 240 GUI, narrow with the panel on, one in each view, and back to the default window. */
+    private void panelStills(ClientGameTestContext context, String name) {
+        context.getInput().resizeWindow(800, 480);
+        context.waitTicks(20);
+        resizedStill(context, name + "-400x240");
+        context.clickScreenButton("CARGO");
+        resizedStill(context, name + "-400x240-cargo");
         context.clickScreenButton("PARTS");
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(10);

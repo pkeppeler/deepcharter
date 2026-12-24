@@ -24,6 +24,7 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -262,6 +263,7 @@ public final class PodMenu extends SlottedMenu {
      * a tow cable in either hand the sneak-click is the cable's: it switches the pick between overlapping pods (#1961).
      */
     public static void init() {
+        PodMovedPayload.register();
         UseEntityCallback.EVENT.register((user, level, hand, entity, hit) -> {
             if (!(entity instanceof PodEntity target)
                     || !user.isSecondaryUseActive()
@@ -878,6 +880,9 @@ public final class PodMenu extends SlottedMenu {
                 : ItemStack.EMPTY;
         int held = countOf(hold, sent);
         super.clicked(index, button, input, player);
+        if (server.isPresent() && !sent.isEmpty()) {
+            tellMoved(index, sent, countOf(hold, sent) - held);
+        }
         // A shift-click past a store's limit goes on to the hold: say so, on the server, which tells the client.
         if (server.isEmpty() || countOf(hold, sent) <= held) {
             return;
@@ -886,6 +891,41 @@ public final class PodMenu extends SlottedMenu {
             tell(player, Component.translatable("deepcharter.pod.screen.refusal.overflow"));
         } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= PodLiningTuning.DEFAULT.brickCapacity()) {
             tell(player, Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
+        }
+    }
+
+    /**
+     * Tells the client where a shift-click from pack slot {@code index} put {@code sent}, when that is a part slot, the
+     * fuel slot or the rack: {@code toHold} of it went to the hold instead. Server only, after the click.
+     */
+    private void tellMoved(int index, ItemStack sent, int toHold) {
+        Server own = server.orElseThrow();
+        ItemStack left = slots.get(index).getItem();
+        int stayed = ItemStack.isSameItemSameComponents(left, sent) ? left.getCount() : 0;
+        if (sent.getCount() - stayed <= toHold) {
+            return;
+        }
+        Optional<ComponentTrack> unit = PartUnits.trackOf(sent);
+        if (unit.isPresent()) {
+            ComponentTrack track = unit.get();
+            int tier = PartUnits.tierOf(sent);
+            if (PodComponents.partOf(own.pod(), track).map(PartLabel::tier).equals(Optional.of(tier))) {
+                Component name = Component.translatable("item.deepcharter.part_" + track.id());
+                sendMoved(
+                        own.player(),
+                        partSlot(track),
+                        Component.translatable("message.deepcharter.upgrade.fitting.fitted", name, tier));
+            }
+        } else if (sent.is(PodFuelItems.TAG)) {
+            sendMoved(own.player(), fuelSlot, Component.translatable("screen.deepcharter.pod.to_fuel_slot"));
+        } else if (sent.is(SlagBrick.item())) {
+            sendMoved(own.player(), rackSlots[0], Component.translatable("screen.deepcharter.pod.to_rack"));
+        }
+    }
+
+    private void sendMoved(ServerPlayer player, Slot to, Component line) {
+        if (ServerPlayNetworking.canSend(player, PodMovedPayload.TYPE)) {
+            ServerPlayNetworking.send(player, new PodMovedPayload(containerId, to.index, line));
         }
     }
 
