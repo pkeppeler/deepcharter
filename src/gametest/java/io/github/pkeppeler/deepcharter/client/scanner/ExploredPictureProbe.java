@@ -79,9 +79,31 @@ public final class ExploredPictureProbe {
         for (int i = 0; i < VARIANTS; i++) {
             variants.add(cube(i));
         }
+        receive(variants, ALONG, UP);
+    }
+
+    /**
+     * Takes in what a scanner that reads all round leaves: the cubes in the middle of the map, {@code across} of them
+     * along, up and deep as far as the map goes, known through and through.
+     */
+    public void fillAllRound(int across) {
+        List<byte[]> variants = new ArrayList<>();
+        for (int variant = 0; variant < VARIANTS; variant++) {
+            RandomSource random = RandomSource.create(variant);
+            short[] cells = new short[ExploredSection.BLOCKS];
+            for (int i = 0; i < cells.length; i++) {
+                cells[i] = (short) (firstNumber + (random.nextInt(20) == 0 ? 2 : 1));
+            }
+            variants.add(ExploredProbe.packed(cells));
+        }
+        receive(variants, across, across);
+    }
+
+    /** Takes in the middle {@code along} by {@code up} cubes of the map, as deep as it goes, from {@code variants}. */
+    private void receive(List<byte[]> variants, int along, int up) {
         List<ExploredCubesPayload.Cube> cubes = new ArrayList<>();
-        for (int x = 0; x < ALONG; x++) {
-            for (int y = 0; y < UP; y++) {
+        for (int x = (ALONG - along) / 2; x < (ALONG + along) / 2; x++) {
+            for (int y = (UP - up) / 2; y < (UP + up) / 2; y++) {
                 for (int z = 0; z < DEEP; z++) {
                     cubes.add(new ExploredCubesPayload.Cube(
                             SectionPos.asLong(x, y - UP, z), variants.get((x + 3 * y + 5 * z) % VARIANTS)));

@@ -37,6 +37,7 @@ import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
+import io.github.pkeppeler.deepcharter.layer.gen.SpansRule;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
@@ -1339,8 +1340,9 @@ public class ObtainableItemsTest {
      * Where each block of a material rule may stand, as the Ys its conditions allow: a Y condition and a vertical
      * gradient bound the rows, a {@code not} swaps where its condition may and may not hold, a sequence tries its rules
      * in turn on the rows the ones before may leave bare, and any other condition (noise, stone depth, a Y condition
-     * moved by the surface depth) may hold or not on any row. A strata rule may lay any of its rocks over all its rows.
-     * A rule of a kind not taught here fails, naming it.
+     * moved by the surface depth) may hold or not on any row. A strata rule may lay any of its rocks over all its
+     * rows, and a spans rule walks each span's rule over the span's own rows. A rule of a kind not taught here fails,
+     * naming it.
      */
     private static final class RuleRegions {
         private final GameTestHelper helper;
@@ -1390,6 +1392,17 @@ public class ObtainableItemsTest {
                     strata.contacts().forEach(contact -> place(contact.upper().getBlock(), ys));
                     place(strata.bottom().getBlock(), ys);
                     yield TreeRangeSet.create();
+                }
+                case SpansRule spans -> {
+                    RangeSet<Integer> left = TreeRangeSet.create(ys);
+                    RangeSet<Integer> bare = TreeRangeSet.create();
+                    for (SpansRule.Span span : spans.spans()) {
+                        RangeSet<Integer> own = within(left, rows(Range.atLeast(span.minY())));
+                        left.removeAll(own);
+                        bare.addAll(span.thenRun().map(each -> walk(each, own)).orElse(own));
+                    }
+                    bare.addAll(left);
+                    yield bare;
                 }
                 default -> throw failure(helper, "the material rule %s is not taught to this walk", rule);
             };
