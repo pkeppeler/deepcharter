@@ -11,6 +11,11 @@
 #   3. Wait for a `CI` run on the head with a job that is running or finished other than skipped or cancelled. If every
 #      `CI` run on the head has finished with none such MARK_READY_SKIP_GRACE seconds after the ready call, convert the PR to
 #      a draft and mark it ready once more (the fix by hand on #1914); a second such outcome fails.
+# Before step 1, for each head, it warns of what the merge gate would refuse on the body, labels and files (#2219,
+# preview_body_checks in tools/lib/pr-body-checks.sh), so a two-hour cost-pair run is known before the last review cycle.
+# A warning, never a refusal: a Cost pair is measured at the last head that changes worldgen, which review fixes may still
+# move, and a Gate sweep line may still be missing, so a refusal would block the review that comes first.
+#
 # If the head moves during any wait, it starts again on the new head (at most MARK_READY_RESTARTS times). Every wait is
 # bounded, and a timeout exits 1 naming the head and what it waited for. A conflicting PR gets no CI run at all, so it
 # times out in step 1: resolve the conflict and push.
@@ -40,6 +45,9 @@ if [[ $# -ne 1 || ! $1 =~ ^[0-9]+$ ]]; then
   exit 2
 fi
 pr=$1
+# The gate's checks read git in the repo this tool is in.
+tools=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+cd "$tools/.."
 for value in "$poll" "$register_max" "$live_max" "$skip_grace" "$restarts_max"; do
   [[ $value =~ ^(0|[1-9][0-9]*)$ ]] || { echo "mark-ready: the MARK_READY_* settings must be whole numbers" >&2; exit 2; }
 done
@@ -135,6 +143,28 @@ set_draft() {
   fi
 }
 
+# warn_gate: print what the merge gate would refuse on $sha. Never fails: this is advice.
+warn_gate() {
+  local report rc=0 line refusals=0
+  report=$(
+    # shellcheck source=lib/pr-body-checks.sh
+    source "$tools/lib/pr-body-checks.sh"
+    preview_body_checks 2>&1
+  ) || rc=$?
+  while IFS= read -r line; do
+    [[ $line == "REFUSED: PR #$pr "* ]] || continue
+    refusals=$((refusals + 1))
+    say "WARNING: the merge will refuse: it ${line#"REFUSED: PR #$pr "}"
+  done <<<"$report"
+  if ((rc != 0)); then
+    say "WARNING: could not run the merge gate's body checks: $report"
+  elif ((refusals)); then
+    say "going on: fix each before the merge. A cost pair takes about two hours: start it at the last head that changes worldgen"
+  else
+    say "the merge gate's body, label and file checks pass on ${sha:0:9}"
+  fi
+}
+
 # wait_registered: 0 once the branch tip is $sha and a CI run lists it; 2 when the head moved; fails on timeout.
 wait_registered() {
   local i polls tip runs="" seen="no CI run"
@@ -189,6 +219,7 @@ read_pr
 while true; do
   sha=$head
   rc=0
+  warn_gate
   if [[ $draft == true ]]; then
     say "waiting for GitHub to register the push of ${sha:0:9}"
     wait_registered || rc=$?
