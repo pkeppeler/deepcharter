@@ -117,7 +117,8 @@ public class RepairStationTest {
             Map.entry(Consumable.AIR_CANISTER, 150L),
             Map.entry(Consumable.HAND_DRILL, 2_500L),
             Map.entry(Consumable.ROCK_DRILL, 12_500L),
-            Map.entry(Consumable.TOW_CABLE, 90L));
+            Map.entry(Consumable.TOW_CABLE, 90L),
+            Map.entry(Consumable.FUEL_CAN, 50L));
 
     private static final long PER_HP = 1L;
     private static final int ARENA = 4;

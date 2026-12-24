@@ -321,6 +321,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "air_left",
                         "low_fuel_carried",
                         "no_fuel_carried",
+                        "low_fuel_can",
+                        "no_fuel_can",
+                        "no_fuel_bring",
                         "drowning")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .collect(Collectors.toSet());
@@ -1674,7 +1677,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("drowning"),
                 // A rebound inventory key with a long name.
                 line("low_fuel_carried", "Right Shift"),
-                line("no_fuel_carried", "Right Shift"));
+                line("no_fuel_carried", "Right Shift"),
+                line("low_fuel_can", "Right Shift"),
+                line("no_fuel_can", "Right Shift"),
+                line("no_fuel_bring"));
         List<PodStatusHud.Line> notes = List.of(
                 line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
                 line("liner", 3),

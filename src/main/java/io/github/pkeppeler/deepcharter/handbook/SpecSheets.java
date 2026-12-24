@@ -136,6 +136,12 @@ public final class SpecSheets {
         RepairTuning tuning = RepairTuning.DEFAULT;
         ratings.add(dollars("price", consumable.price()));
         switch (consumable) {
+            case FUEL_CAN -> {
+                FuelTuning.Can can = FuelTuning.DEFAULT.can();
+                ratings.add(rating("holds", "litres", number(can.litres())));
+                ratings.add(rating("mass_empty", "count", number(can.emptyMass())));
+                ratings.add(rating("mass_full", "count", number(can.fullMass())));
+            }
             case RESERVE_FUEL_TANK -> ratings.add(rating("adds", "litres", number(tuning.reserveLitres())));
             case HULL_NANOBOTS -> ratings.add(rating("repairs", "hull", number(tuning.nanobotHp())));
             case HULL_NANOBOTS_MK2 -> ratings.add(rating("repairs", "hull", number(tuning.nanobotMk2Hp())));

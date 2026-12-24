@@ -115,7 +115,7 @@ public final class Rules {
     /** (A) How many of an item a pilot uses up on a dive, and the layer where it starts to matter. */
     private static Rule item(Consumable item) {
         return switch (item) {
-            case RESERVE_FUEL_TANK, DYNAMITE, TETHER, TOW_CABLE -> new Rule.Aside(1, 1);
+            case RESERVE_FUEL_TANK, DYNAMITE, TETHER, TOW_CABLE, FUEL_CAN -> new Rule.Aside(1, 1);
             case THROWN_FLARE, THROWN_DECOY, THROWN_CHARGE -> new Rule.Aside(1, 4);
             case HULL_NANOBOTS, PLASTIC_EXPLOSIVES, QUANTUM_TELEPORTER, BOLT_DRIVER, HAND_DRILL -> new Rule.Aside(2, 1);
             case SHAPED_CHARGE, BOLT -> new Rule.Aside(2, 2);

@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
@@ -159,7 +160,7 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
     private static Optional<TowObjective> dryTug(
             ServerPlayer player, TowJobData.Job job, PodEntity tug, boolean towing) {
         MinecraftServer server = player.level().getServer();
-        if (player.getInventory().contains(stack -> stack.is(PodFuelItems.TAG))) {
+        if (FuelCan.carriesFuel(player) || player.getInventory().contains(stack -> stack.is(PodFuelItems.TAG))) {
             return line(at(tug), "fill_tug", key("key.use"));
         }
         if (towing) {

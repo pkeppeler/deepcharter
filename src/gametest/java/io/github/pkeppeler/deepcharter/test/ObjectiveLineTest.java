@@ -24,6 +24,8 @@ import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
@@ -469,6 +471,15 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.DRIVING_LOW_CARRYING, "low_fuel_carried", "the tone, with coal in the pack");
             scene.player().getInventory().clearContent();
             scene.expect(ObjectiveState.DRIVING_LOW, "low_fuel", "the tone, with an empty pack");
+            scene.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
+            scene.expect(ObjectiveState.DRIVING_LOW, "low_fuel", "the tone, with an empty can");
+            scene.player().getInventory().clearContent();
+            scene.player().getInventory().add(FuelCan.full());
+            scene.expect(ObjectiveState.DRIVING_LOW_CARRYING, "low_fuel_can", "the tone, with a full can");
+            scene.mole().setStranded(true);
+            scene.expect(ObjectiveState.DRIVING_DRY, "out_of_fuel_can", "dry, with a full can");
+            scene.mole().setStranded(false);
+            scene.player().getInventory().clearContent();
             scene.player().getInventory().add(new ItemStack(Items.COAL));
             scene.mole().setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent() + 1);
             scene.expect(ObjectiveState.OPEN_STEP, "fuel_is_life.fly_mole", "over the low mark");
@@ -519,7 +530,7 @@ public class ObjectiveLineTest {
             // The station serves a parked pod, and a dry one cannot drive there.
             scene.mole().setStranded(true);
             scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
-            scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "damaged and dry in the bay, no fuel carried");
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.can", "damaged and dry in the bay, money for a can");
             scene.mole().setStranded(false);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "fuelled again");
             scene.mole().cargo().takeAll(scene.mole());
@@ -546,6 +557,15 @@ public class ObjectiveLineTest {
                     "the arrow is on the Mole");
             scene.player().getInventory().add(new ItemStack(Items.COAL));
             scene.expect(ObjectiveState.FOOT_DRY, "dry.hand", "a dry Mole in the bay, fuel in the pack");
+            scene.player().getInventory().clearContent();
+            // The pump's can (#2275): offered only to one who can pay for it, or for a litre in the one they have.
+            TestMoney.deposit(scene.server(), scene.charter().id(), 1);
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "$1 buys no can");
+            scene.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.can", "$1 puts a litre in the empty can in the pack");
+            scene.player().getInventory().clearContent();
+            scene.player().getInventory().add(FuelCan.full());
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.hand", "a filled can in the pack");
             scene.player().getInventory().clearContent();
             Vec3 parked = scene.mole().position();
             scene.mole().setPos(parked.add(0, 30, 0));

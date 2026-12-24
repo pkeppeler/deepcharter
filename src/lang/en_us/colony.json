@@ -135,6 +135,8 @@
   "message.deepcharter.haul_road.supplied": "Hauler: a fuel can for your Mole, a lantern, the gate fuse.",
   "message.deepcharter.haul_road.supplied_no_fuse": "Hauler: a fuel can for your Mole and a lantern.",
   "message.deepcharter.haul_road.took_fuse": "Hauler: the gate fuse.",
+  "message.deepcharter.haul_road.topped_up": "Hauler: your fuel can is full again.",
+  "message.deepcharter.haul_road.topped_up_fuse": "Hauler: your can is full again, and the gate fuse.",
   "message.deepcharter.power.building_on": "This breaker already has its fuse",
   "message.deepcharter.power.carrying": "You already carry a fuse",
   "message.deepcharter.power.no_fuse": "No fuse in the breaker. There is one in the box beside it",

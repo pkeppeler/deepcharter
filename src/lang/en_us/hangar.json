@@ -80,7 +80,7 @@
   "deepcharter.hangar.towed_left": "Your pod %1$s has no clear place in the bay. It is by the HANGAR at x %2$s, y %3$s, z %4$s.",
   "deepcharter.hangar.towed_before_bay": "Your pod %s was towed to the HANGAR: the bay is full, so it is before its door.",
   "deepcharter.hangar.towed_home_unnamed": "Your pod was towed to the HANGAR.",
-  "deepcharter.hangar.towed_home.fill": " It is short of fuel: use coal or biofuel on it, or, from its seat, a Reserve Fuel Tank from the FUEL PUMP.",
+  "deepcharter.hangar.towed_home.fill": " It is short of fuel: use a Fuel Can filled at the FUEL PUMP on it, or coal or biofuel, or, from its seat, a Reserve Fuel Tank.",
   "deepcharter.hangar.tug_mark": "The line on a tug's FUEL bar is the fuel the way home takes.",
   "deepcharter.hangar.tug_short": "FUEL %1$sL, home takes %2$sL: add coal [%3$s]",
   "deepcharter.hangar.tug_way_home": "FUEL %1$sL, way home %2$sL: go now, or coal [%3$s]",

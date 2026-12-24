@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
@@ -138,13 +139,23 @@ public final class PodStatusHud {
     }
 
     /**
-     * The warning line shown, in the burning colour, while the tank is low or the pod is stranded and {@code player}
-     * carries pod fuel (#2254): the key that opens the pod screen, and the slot to put it in.
+     * The warning line shown, in the burning colour, while the tank is low or the pod is stranded. To a {@code player}
+     * who carries pod fuel (#2254) it names the key that opens the pod screen, and the slot; to one with fuel in a can
+     * (#2275), getting out to pour it; and in a stranded pod with neither, what a crewmate can bring.
      */
     public static Optional<Component> refuelLine(LocalPlayer player, PodEntity pod) {
-        if (!(PodFuel.isLow(pod.fuel()) || pod.stranded())
-                || !player.getInventory().contains(PodFuelItems.TAG)) {
+        if (!PodFuel.isLow(pod.fuel()) && !pod.stranded()) {
             return Optional.empty();
+        }
+        if (!player.getInventory().contains(PodFuelItems.TAG)) {
+            if (FuelCan.carriesFuel(player)) {
+                return Optional.of(Component.translatable(
+                        pod.stranded() ? "hud.deepcharter.pod.no_fuel_can" : "hud.deepcharter.pod.low_fuel_can",
+                        Component.keybind("key.sneak")));
+            }
+            return pod.stranded()
+                    ? Optional.of(Component.translatable("hud.deepcharter.pod.no_fuel_bring"))
+                    : Optional.empty();
         }
         return Optional.of(Component.translatable(
                 pod.stranded() ? "hud.deepcharter.pod.no_fuel_carried" : "hud.deepcharter.pod.low_fuel_carried",
@@ -465,6 +476,9 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.burning", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.low_fuel_carried", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.no_fuel_carried", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.low_fuel_can", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.no_fuel_can", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.no_fuel_bring", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.overloaded", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.overloaded_falls", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.loose", Kind.ALERT),

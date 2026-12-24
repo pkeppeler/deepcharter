@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
@@ -21,6 +22,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreTuning;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -237,7 +239,9 @@ public class ArrivalPathTest {
         BlockPos bay = road.stalls().getFirst().pos();
         if (path.ticks == 0) {
             path.mock().teleportTo(level, Vec3.atBottomCenterOf(bay.relative(Direction.SOUTH, 5)), 180f, 0f);
-            path.seconds += walk(road.hauler().pos(), bay);
+            // With the hauler's full can, which slows the walker (#2275).
+            path.seconds += walk(road.hauler().pos(), bay)
+                    / (1 - OreTuning.DEFAULT.slowdown(FuelTuning.DEFAULT.can().fullMass()));
         }
         Optional<PodEntity> pod = HangarData.get(server(helper))
                 .slotOf(player.getUUID())
@@ -268,7 +272,8 @@ public class ArrivalPathTest {
         UseEntityCallback.EVENT
                 .invoker()
                 .interact(player, level, InteractionHand.MAIN_HAND, pod, new EntityHitResult(pod));
-        expect(helper, player.getMainHandItem().isEmpty(), "one press pours the hauler's can");
+        float left = FuelCan.litres(player.getMainHandItem());
+        expect(helper, left < 2, "one press pours the hauler's can, %s L stay in it", left);
         expect(helper, litres(pod) >= 9, "the Mole holds %s L after the hauler's can", litres(pod));
         expectLine(helper, player, ObjectiveState.ROAD_BOARD, "meet_the_mole.board_mole");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);

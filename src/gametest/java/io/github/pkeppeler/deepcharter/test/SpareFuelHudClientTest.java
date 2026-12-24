@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -27,12 +28,15 @@ import net.minecraft.world.level.GameType;
 
 /**
  * Client GameTest for the readout's refuel line (#2254): shown while the tank is low or the pod stranded and the rider
- * carries pod fuel, and only then, and it fits the narrowest GUI. It also holds what the issue line rests on: the pod
+ * carries pod fuel or a filled can (#2275), or the pod is stranded with neither aboard, and it fits the narrowest GUI. It also holds what the issue line rests on: the pod
  * screen releases the rotor key, so a pod in flight stops flying when it opens.
  */
 public class SpareFuelHudClientTest implements FabricClientGameTest {
     private static final String LOW = "hud.deepcharter.pod.low_fuel_carried";
     private static final String STRANDED = "hud.deepcharter.pod.no_fuel_carried";
+    private static final String LOW_CAN = "hud.deepcharter.pod.low_fuel_can";
+    private static final String STRANDED_CAN = "hud.deepcharter.pod.no_fuel_can";
+    private static final String STRANDED_BRING = "hud.deepcharter.pod.no_fuel_bring";
     private static final int NARROW_WIDTH = 320;
     private static final int NARROW_HEIGHT = 240;
 
@@ -66,6 +70,18 @@ public class SpareFuelHudClientTest implements FabricClientGameTest {
             context.runOnClient(client -> bindInventory(client, InputConstants.KEY_E));
             server(singleplayer, player -> player.getInventory().clearContent());
             expectLines(context, "no fuel in the pack, no line", List.of());
+            // The fuel can (#2275): poured from outside, so the line says to get out; and dry with nothing, what to
+            // bring.
+            server(singleplayer, player -> player.getInventory().add(FuelCan.full()));
+            expectLines(context, "a low tank with a full can in the pack", List.of(LOW_CAN));
+            problems.addAll(context.computeOnClient(SpareFuelHudClientTest::fitProblems));
+            tank(singleplayer, 0f);
+            expectLines(context, "a stranded pod with a full can in the pack", List.of(STRANDED_CAN));
+            problems.addAll(context.computeOnClient(SpareFuelHudClientTest::fitProblems));
+            server(singleplayer, player -> player.getInventory().clearContent());
+            expectLines(context, "a stranded pod with nothing in the pack", List.of(STRANDED_BRING));
+            context.takeScreenshot("refuel-line-bring");
+            problems.addAll(context.computeOnClient(SpareFuelHudClientTest::fitProblems));
             server(singleplayer, player -> player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, 4)));
             tank(singleplayer, 0f);
             expectLines(context, "a stranded pod with fuel in the pack", List.of(STRANDED));
@@ -124,7 +140,7 @@ public class SpareFuelHudClientTest implements FabricClientGameTest {
     private static List<String> refuelKeys(Minecraft client) {
         return PodStatusHud.readout(ClientSession.player(client), pod(client)).stream()
                 .map(line -> CueLines.keyOf(line.text()))
-                .filter(key -> key.equals(LOW) || key.equals(STRANDED))
+                .filter(List.of(LOW, STRANDED, LOW_CAN, STRANDED_CAN, STRANDED_BRING)::contains)
                 .toList();
     }
 

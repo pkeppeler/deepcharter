@@ -13,6 +13,7 @@ import java.util.List;
  * (#1280)
  * @param weight        what a solid fuel weighs, in pod units, so a pack of it slows a person and cuts a pod's lift as
  * ore does
+ * @param can           what a fuel can holds and weighs (#2275)
  * @param soot          the fouling of the engine by solid fuel
  * @param returnGauge   when the return gauge's tier 2 chimes (#1275)
  */
@@ -22,6 +23,7 @@ public record FuelTuning(
         float reserveLitres,
         int solidStack,
         Weight weight,
+        Can can,
         Soot soot,
         Return returnGauge) {
     public static final FuelTuning DEFAULT = new FuelTuning(
@@ -30,6 +32,7 @@ public record FuelTuning(
             25f,
             16,
             new Weight(0.6f, 0.4f, 0.5f),
+            new Can(10f, 1f, 0.7f),
             new Soot(3f, 12f, 0.5f, 0.5f, 0.3f, 2f, 10, 1200, 11f),
             new Return(0.25f, 0.5f));
 
@@ -49,6 +52,33 @@ public record FuelTuning(
                         "the chime must sound over the mark and re-arm above where it sounds, got " + chimeHeadroom
                                 + ", " + rearmHeadroom);
             }
+        }
+    }
+
+    /**
+     * The fuel can. It holds one stock tank. Full it weighs 8, more than the lightest ore (5) and about twice what coal
+     * weighs a litre: a spare one in the pack costs a pilot ore on every trip, so it is what a person brings down and
+     * not a cheap second tank. Empty it is too light to slow anyone.
+     *
+     * @param litres       what it holds, whole litres so that a fill is a whole price
+     * @param emptyMass    its own mass, in pod units
+     * @param massPerLitre the mass of each litre in it
+     */
+    public record Can(float litres, float emptyMass, float massPerLitre) {
+        public Can {
+            if (!(litres >= 1 && litres == Math.rint(litres) && emptyMass > 0 && massPerLitre > 0)) {
+                throw new IllegalArgumentException("a can holds whole litres and weighs something, got " + litres
+                        + " L, " + emptyMass + " and " + massPerLitre + " a litre");
+            }
+        }
+
+        /** What it holds, as a player reads it. */
+        public int shownLitres() {
+            return (int) litres;
+        }
+
+        public float fullMass() {
+            return emptyMass + litres * massPerLitre;
         }
     }
 

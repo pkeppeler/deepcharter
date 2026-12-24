@@ -75,7 +75,10 @@ public enum Consumable {
     ROCK_DRILL("rock_drill", 12_500, Kind.TOOL, Use.OWN),
     // The tow feature's cable (PodRegistry.TOW_CABLE), sold ready made at the Company Store (#2205) as well as
     // crafted. Priced as the tether is. The rescue tug comes with its own, so a lost pod never waits for this one.
-    TOW_CABLE("tow_cable", 90, Kind.TOOL, Use.OWN);
+    TOW_CABLE("tow_cable", 90, Kind.TOOL, Use.OWN),
+    // The fuel feature's can (#2275), sold empty; the fuel in it is the pump's, by the litre. Every new player has one
+    // from the hauler, so this is what a lost one costs: half a Reserve Fuel Tank, once.
+    FUEL_CAN("fuel_can", 50, Kind.TOOL, Use.OWN);
 
     /** What using the item does to it. */
     public enum Kind {
@@ -93,7 +96,7 @@ public enum Consumable {
         THROWN,
         /** On foot, on the user's suit ({@code SuitReserve}), wherever they are. */
         SUIT,
-        /** By the item itself, never through {@code Consumables.use}: the tether, the bolt driver and its bolts. */
+        /** By the item itself, never through {@code Consumables.use}: the tether, the bolt driver and its bolts, the tow cable, the fuel can. */
         OWN
     }
 
@@ -119,7 +122,7 @@ public enum Consumable {
 
     /**
      * The terminal that sells it: the Company Store has the explosives, the hull patches and the tow cable (#2205);
-     * the fuel pump the reserve tank, which a pilot needs to get home; the repair station, never shut, the rest.
+     * the fuel pump the reserve tank, which a pilot needs to get home, and the fuel can; the repair station, never shut, the rest.
      */
     public TerminalType counter() {
         return switch (this) {
@@ -131,7 +134,7 @@ public enum Consumable {
                     HULL_NANOBOTS_MK2,
                     HULL_NANOBOTS_MK3,
                     TOW_CABLE -> TerminalTypes.COMPANY_STORE;
-            case RESERVE_FUEL_TANK -> TerminalTypes.FUEL_PUMP;
+            case RESERVE_FUEL_TANK, FUEL_CAN -> TerminalTypes.FUEL_PUMP;
             case QUANTUM_TELEPORTER,
                     MATTER_TRANSMITTER,
                     THROWN_FLARE,
