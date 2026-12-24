@@ -273,8 +273,57 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     "the upgrade screen back from the unit's page",
                     client -> client.gui.screen() == broke,
                     client -> "screen " + client.gui.screen());
+            aPilotAloneIsAskedTwiceForTheCrewMap(context, singleplayer, scene);
             context.setScreen(() -> null);
         }
+    }
+
+    /** #2290: with nobody else on the charter the crew map shows nothing new, so the first press only says so. */
+    private static void aPilotAloneIsAskedTwiceForTheCrewMap(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, Scene scene) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = pod(server, scene);
+            CharterId charter = PodComponents.registration(pod).orElseThrow().owner();
+            for (ComponentTrack track :
+                    List.of(ComponentTrack.MAP_MEMORY, ComponentTrack.MAP_ABOVE, ComponentTrack.MAP_OUTLINES)) {
+                PodComponents.install(pod, ComponentItems.mint(server, track, 1, charter));
+            }
+            require(TestMoney.deposit(server, charter, 5000).isEmpty(), "funding should succeed");
+        });
+        long funded = singleplayer.getServer().computeOnServer(UpgradeTerminalClientTest::account);
+        ClientWait.until(
+                context,
+                "the account funded",
+                client -> ClientCharter.view().orElseThrow().balance() == funded);
+        UpgradeScreen screen = reopen(context, scene);
+        context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.MAP_CREW));
+        context.clickScreenButton("CREW MAP  T0");
+        ClientWait.until(
+                context, "the crew map's track lit", client -> UpgradeShown.isChosen(screen, ComponentTrack.MAP_CREW));
+        context.clickScreenButton("BUY TIER 1  $2,500");
+        ClientWait.until(
+                context,
+                "the question",
+                client -> labels(screen).stream().anyMatch(label -> label.startsWith("NO CREW")),
+                client -> "labels " + labels(screen));
+        context.waitTicks(10); // tick-wait: long enough for a purchase to be answered, if one went out
+        require(
+                singleplayer.getServer().computeOnServer(UpgradeTerminalClientTest::account) == funded,
+                "the first press buys nothing");
+        context.takeScreenshot("upgrade-crew-map-alone");
+        String asks = labels(context, screen).stream()
+                .filter(label -> label.startsWith("NO CREW"))
+                .findFirst()
+                .orElseThrow();
+        context.clickScreenButton(asks);
+        ClientWait.until(
+                context,
+                "the crew map fitted",
+                client -> labels(screen).contains("CREW MAP  T1"),
+                client -> "labels " + labels(screen));
+        require(
+                singleplayer.getServer().computeOnServer(UpgradeTerminalClientTest::account) == funded - 2500,
+                "the second press buys it once");
     }
 
     /**

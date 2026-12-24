@@ -234,6 +234,62 @@ class BreachSoundTest(unittest.TestCase):
         self.assertLess(self.rms(left, len(left) / recipes.RATE - 0.3, 0.25), self.rms(left, 0.0, 0.3) / 100)
 
 
+class CabSoundTest(unittest.TestCase):
+    """#2171: the cab's leak is water heard over the pod and the deep drone, and the air cue is a quieter, other thing."""
+
+    @staticmethod
+    def as_played(event):
+        """The samples of an event's one file, times its volume in sounds.json."""
+        entry = json.loads((soundgen.OUT.parent / "sounds.json").read_text())[event]["sounds"][0]
+        name = entry["name"].removeprefix("deepcharter:")
+        return [v * entry.get("volume", 1.0) for v in recipes.render(name).left]
+
+    @staticmethod
+    def loudest_window(signal):
+        """The RMS of the loudest 0.4 s."""
+        window = round(0.4 * recipes.RATE)
+        starts = range(0, max(1, len(signal) - window), round(0.05 * recipes.RATE))
+        return max(math.sqrt(sum(v * v for v in signal[at : at + window]) / window) for at in starts)
+
+    @classmethod
+    def loudest(cls, event):
+        """The loudest 0.4 s, as RMS behind a 120 Hz high-pass: the drones' sub-bass is not heard as loudness."""
+        signal = dsp.filt(cls.as_played(event), "hp", 120, 0.7)
+        return cls.loudest_window(signal)
+
+    def test_the_leak_is_louder_than_every_pod_loop_and_the_drone(self):
+        leak = self.loudest("pod.cab_leak")
+        for loop in ("pod.engine_idle", "pod.engine_drive", "pod.engine_drill_side", "pod.engine_drill_down", "pod.rotor"):
+            self.assertGreater(leak, self.loudest(loop), loop)
+        self.assertGreater(leak, 3 * self.loudest("ambient.layer_2_loop"))
+
+    def test_the_leak_is_no_louder_than_a_warning_needs(self):
+        # Well under the alarms: it says what happened, and does not startle.
+        self.assertLess(self.loudest("pod.cab_leak"), 0.7 * self.loudest("alarm.hull_critical"))
+
+    def test_the_air_cue_is_quieter_than_the_leak(self):
+        self.assertLess(self.loudest("pod.air_low"), 0.8 * self.loudest("pod.cab_leak"))
+
+    @classmethod
+    def bottle_band(cls, event):
+        """The loudest 0.4 s of an event between about 450 and 650 Hz, where the air cue's taps ring."""
+        signal = cls.as_played(event)
+        for _ in range(2):
+            signal = dsp.filt(signal, "bp", 540, 2.7)
+        return cls.loudest_window(signal)
+
+    def test_the_air_cue_rings_clear_of_the_drill(self):
+        air = self.bottle_band("pod.air_low")
+        for loop in ("pod.engine_drill_side", "pod.engine_drill_down"):
+            over = 20 * math.log10(air / self.bottle_band(loop))
+            self.assertGreater(over, 6.0, loop)
+
+    def test_the_leak_is_no_hiss(self):
+        leak = recipes.render("pod/cab_leak").left
+        bright = dsp.filt(leak, "hp", 4000, 0.7)
+        self.assertLess(sum(v * v for v in bright), 0.02 * sum(v * v for v in leak))
+
+
 class ChannelTest(unittest.TestCase):
     def channels(self, name):
         return first_sounds.ogg_channels(soundgen.OUT / f"{name}.ogg")

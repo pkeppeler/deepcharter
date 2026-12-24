@@ -8,11 +8,15 @@ import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.outpost.RatingTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.UUID;
 import java.util.WeakHashMap;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,8 +50,10 @@ public final class PodSeals {
     /** Ticks between two looks at where a pod is, for the warning. */
     private static final int WARN_TICKS = 20;
 
-    /** The pods whose cab leaked on a submerged rider last tick, so the hiss plays once per leak. Server only. */
-    private static final Map<PodEntity, Boolean> LEAKING = new WeakHashMap<>();
+    /** The game time each pod's cab last leaked on a submerged rider. Server only. */
+    private static final Map<PodEntity, Long> LEAKED_AT = new WeakHashMap<>();
+    /** The game time each rider's air line was last red, by player, until they leave. Server only. */
+    private static final Map<UUID, Long> AIR_RED_AT = new HashMap<>();
 
     private PodSeals() {}
 
@@ -62,6 +68,8 @@ public final class PodSeals {
 
     public static void init() {
         PodEvents.AFTER_TICK.register(PodSeals::afterTick);
+        ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, server) -> AIR_RED_AT.remove(handler.getPlayer().getUUID()));
     }
 
     /** The pressure the pod's seals hold: its hull tier's. */
@@ -108,6 +116,35 @@ public final class PodSeals {
         return false;
     }
 
+    /** The seconds of air {@code rider} has left at a leaking cab's rate, rounded up, as the HUD's air line counts. */
+    public static int airSecondsLeft(LivingEntity rider) {
+        return (int) Math.ceil(rider.getAirSupply() / PodWaterTuning.DEFAULT.leakAirShare() / 20.0);
+    }
+
+    /** Whether so little air is left that the HUD's air line is red. */
+    public static boolean airUrgent(LivingEntity rider) {
+        return airSecondsLeft(rider) <= PodWaterTuning.DEFAULT.urgentAirSeconds();
+    }
+
+    /**
+     * Stamps that {@code key}'s cause holds at {@code now}, so call it on every tick it does. True when its cue is due:
+     * the first time, and again only after {@link PodWaterTuning#cueQuietSeconds} without it, so a pod that bobs at the
+     * surface cues once.
+     */
+    private static <K> boolean stampAndCheckDue(Map<K, Long> lastHeld, K key, long now) {
+        Long before = lastHeld.put(key, now);
+        return before == null || now - before > PodWaterTuning.DEFAULT.cueQuietSeconds() * 20L;
+    }
+
+    /** Heard in the cab only: each rider's own client plays it at their ears, and no one outside is sent it. */
+    private static void playLeak(PodEntity pod) {
+        for (Entity passenger : pod.getPassengers()) {
+            if (passenger instanceof ServerPlayer player) {
+                SoundPackets.playTo(player, DeepSound.POD_CAB_LEAK, SoundSource.UI);
+            }
+        }
+    }
+
     /** The pod ticks before its riders, whose tick then takes a breath: top up, or give back the unleaked share. */
     private static void afterTick(PodEntity pod) {
         if (pod.tickCount % WARN_TICKS == 0) {
@@ -115,17 +152,10 @@ public final class PodSeals {
         }
         Leak leak = riderUnderWater(pod) ? leak(pod) : Leak.SEALED;
         boolean leaking = leak != Leak.SEALED;
-        if (leaking && !LEAKING.getOrDefault(pod, false)) {
-            pod.level()
-                    .playSound(
-                            null,
-                            pod.getX(),
-                            pod.getY(),
-                            pod.getZ(),
-                            DeepSound.POD_SEEP_HISS.event(),
-                            SoundSource.NEUTRAL);
+        long now = pod.level().getGameTime();
+        if (leaking && stampAndCheckDue(LEAKED_AT, pod, now)) {
+            playLeak(pod);
         }
-        LEAKING.put(pod, leaking);
         for (Entity passenger : pod.getPassengers()) {
             if (!(passenger instanceof LivingEntity rider) || !rider.isUnderWater()) {
                 continue;
@@ -134,10 +164,13 @@ public final class PodSeals {
                 rider.setAirSupply(rider.getMaxAirSupply());
                 continue;
             }
-            if (rider.getAirSupply() > 0 && givesBack(pod.level().getGameTime())) {
+            if (rider.getAirSupply() > 0 && givesBack(now)) {
                 rider.setAirSupply(Math.min(rider.getMaxAirSupply(), rider.getAirSupply() + 1));
             }
             if (rider instanceof ServerPlayer player) {
+                if (airUrgent(player) && stampAndCheckDue(AIR_RED_AT, player.getUUID(), now)) {
+                    SoundPackets.playTo(player, DeepSound.POD_AIR_LOW, SoundSource.UI);
+                }
                 explainFirstLeak(player, leak);
             }
         }

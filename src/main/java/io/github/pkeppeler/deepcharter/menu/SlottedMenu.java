@@ -191,27 +191,36 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Why no typed slot takes {@code stack} by shift-click: the refusal of the first slot it fits, or the first slot's
-     * reason it fits none. Empty when a slot takes it, or when every slot it fits is merely full.
+     * Why no typed slot takes {@code stack} by shift-click: the refusal of the first active slot it fits that refuses
+     * it, or, when it fits none, the first slot's reason. Empty when a slot takes it and has room, or when every slot
+     * it fits is merely full.
      */
     private Optional<Component> quickMoveRefusal(ItemStack stack) {
-        Optional<Component> fitting = Optional.empty();
+        Optional<Component> refused = Optional.empty();
+        boolean fits = false;
         for (RuleSlot slot : ruleSlots) {
-            if (!routes(slot, stack)) {
+            if (!routes(slot, stack) || !slot.isActive()) {
                 continue;
             }
+            fits = true;
             Optional<Component> why = slot.rule().check().apply(stack);
-            if (why.isEmpty()) {
+            if (why.isEmpty() && hasRoom(slot, stack)) {
                 return Optional.empty();
             }
-            if (fitting.isEmpty()) {
-                fitting = why;
+            if (refused.isEmpty()) {
+                refused = why;
             }
         }
-        if (fitting.isPresent() || ruleSlots.isEmpty()) {
-            return fitting;
+        if (fits || ruleSlots.isEmpty()) {
+            return refused;
         }
         return Optional.of(ruleSlots.getFirst().rule().unfit().apply(stack));
+    }
+
+    private static boolean hasRoom(RuleSlot slot, ItemStack stack) {
+        ItemStack there = slot.getItem();
+        return there.isEmpty()
+                || (ItemStack.isSameItemSameComponents(there, stack) && there.getCount() < slot.getMaxStackSize(stack));
     }
 
     private boolean isInventory(int index) {
@@ -244,7 +253,8 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
 
     /**
      * Moves what it can of {@code stack} into the typed slots it fits: onto those that hold the same item first, then
-     * into empty ones, each in order. True when anything moved.
+     * into empty ones, each in order. A slot that is not {@link #active} or refuses the stack gains nothing:
+     * vanilla's merge pass asks neither. True when anything moved.
      */
     private boolean toRuleSlots(ItemStack stack) {
         boolean moved = false;
@@ -253,7 +263,10 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
                 if (stack.isEmpty()) {
                     break;
                 }
-                if (routes(slot, stack) && (!merging || ItemStack.isSameItemSameComponents(slot.getItem(), stack))) {
+                if (routes(slot, stack)
+                        && slot.isActive()
+                        && slot.mayPlace(stack)
+                        && (!merging || ItemStack.isSameItemSameComponents(slot.getItem(), stack))) {
                     moved |= moveItemStackTo(stack, slot.index, slot.index + 1, false);
                 }
             }

@@ -893,7 +893,51 @@ def light_out():
     return _world(out, 0.3, 0.15)
 
 
+def _bubble(freq, tau, climb):
+    """One bubble in water: a sine that climbs from `freq` by `climb` times as it dies, which is what makes it sound wet."""
+    count = dsp.seconds(5 * tau)
+    pitch = dsp.ramp(count, freq, freq * climb)
+    return _hit([math.sin(p) for p in dsp.phase_of(pitch)], tau, 0.003)
+
+
+def cab_leak():
+    """The cab starting to flood (#2171): a seal gives with a wet knock, water gushes in and gurgles, and the gush settles into a
+    run of bubbles. All of it low and wet, in a space as small as the cab: no hiss, no lone drop and no cave."""
+    rng = random.Random(2171)
+    out = [0.0] * dsp.seconds(1.8)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.2), 170, 0.04), 0.8)
+    _place(out, 0.0, _tick(rng, 0.05, 900, 0.01), 0.8)
+    # The gush: a band of water noise whose strength jumps some twenty times a second.
+    count = dsp.seconds(1.3)
+    steps = [0.25 + 0.75 * rng.random() for _ in range(32)]
+    chop = dsp.filt([steps[i * 24 // dsp.RATE] for i in range(count)], "lp", 40, 0.7)
+    water = dsp.filt(dsp.filt(dsp.noise(rng, count), "bp", 650, 0.8), "lp", 1800, 0.7)
+    _place(out, 0.03, _hit(dsp.times(water, chop), 0.55, 0.05), 2.2)
+    # The bubbles, thick at first and thinning out.
+    at = 0.04
+    while at < 1.55:
+        level = 1.0 - at / 1.7
+        _place(out, at, _bubble(rng.uniform(260, 950), rng.uniform(0.012, 0.028), rng.uniform(1.3, 1.9)), 0.4 * level * rng.uniform(0.4, 1.0))
+        at += rng.uniform(0.008, 0.03) * (1 + 2.5 * (at / 1.55) ** 2)
+    cab = dsp.fade(dsp.reverb(out, 0.15, 0.12), 0.0, 0.3)
+    return dsp.normalize(dsp.widen(cab, 6), 0.7)
+
+
+def air_low():
+    """The cab's air running out (#2171), as the HUD's air line turns red: three quick dry taps on a hollow air bottle, each
+    weaker. Metal and a rhythm, where the leak is water, so it is never heard as the leak again."""
+    out = [0.0] * dsp.seconds(0.6)
+    ring = dsp.seconds(0.2)
+    bottle = ((1.0, 1.0, 0.045), (2.32, 0.35, 0.025), (3.9, 0.12, 0.012))
+    tap = dsp.times(_brass(ring, 540, bottle), _soft(ring, 0.003))
+    for at, level in ((0.0, 1.0), (0.13, 0.8), (0.26, 0.6)):
+        _place(out, at, tap, level)
+    return dsp.normalize(dsp.widen(dsp.fade(out, 0.0, 0.1), 4), 0.6)
+
+
 RECIPES = {
+    "pod/cab_leak": cab_leak,
+    "pod/air_low": air_low,
     "pod/coolant_quench": coolant_quench,
     "ambient/surface_loop": surface_loop,
     "ambient/surface_groan": surface_groan,
