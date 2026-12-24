@@ -45,7 +45,7 @@ public class SuitTracksScenario extends EvidenceScenario {
     private static final int SETTLE_RADIUS = 16;
     /** The top of the Store's one list, which opens with the three suit tracks (#2205). */
     private static final int FIRST_LIST_ROW = 0;
-    /** How many times a still waits for the gauge to read its target second before it takes it as it is. */
+    /** How many seconds of the gauge a still tries to catch: the first can pass while the world draws. */
     private static final int ATTEMPTS = 6;
 
     @Override
@@ -122,6 +122,7 @@ public class SuitTracksScenario extends EvidenceScenario {
     /**
      * Takes {@code still} on the second the gauge reads {@code label}: the reserve is set a little over what the label needs so that the
      * next real second brings it to the label, and the still waits for it. A second later the label moves on, so the wait is retried.
+     * Fails rather than take a still that reads anything else.
      */
     private void stillReading(
             ClientGameTestContext context,
@@ -133,19 +134,23 @@ public class SuitTracksScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> SuitScenes.setReserve(first(server), reserve, true));
             ClientWait.until(
                     context,
-                    "the gauge reading " + label,
-                    client -> SuitGaugeHud.gauge(client)
-                            .filter(gauge -> gauge.label().getString().equals(label))
-                            .isPresent());
+                    "the gauge reading " + label + " for the still " + still,
+                    client -> shown(client).equals(label),
+                    client -> "the gauge showing " + shown(client));
             settle(context);
-            boolean stillReads = context.computeOnClient(client -> SuitGaugeHud.gauge(client)
-                    .filter(gauge -> gauge.label().getString().equals(label))
-                    .isPresent());
-            if (stillReads || attempt == ATTEMPTS - 1) {
+            if (context.computeOnClient(SuitTracksScenario::shown).equals(label)) {
                 screenshot(context, still);
                 return;
             }
         }
+        throw new AssertionError("still " + still + " wants the gauge reading " + label + ", it shows "
+                + context.computeOnClient(SuitTracksScenario::shown));
+    }
+
+    private static String shown(Minecraft client) {
+        return SuitGaugeHud.gauge(client)
+                .map(gauge -> gauge.label().getString())
+                .orElse("no gauge");
     }
 
     private static long balance() {
