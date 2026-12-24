@@ -374,7 +374,7 @@ public class PodUnderWaterTest {
             if (since[0] < 0) {
                 since[0] = helper.getTick();
             }
-            if (helper.getTick() - since[0] < (step[0] == 4 ? rearm : settle)) {
+            if (helper.getTick() - since[0] < (step[0] == 5 ? rearm : settle)) {
                 return;
             }
             since[0] = helper.getTick();
@@ -386,14 +386,19 @@ public class PodUnderWaterTest {
                 case 1 -> flood(pod);
                 case 2 -> {
                     expectCues(helper, riders, leak, 1, low, 0, "after a bob");
-                    riders.forEach(rider -> rider.player().setAirSupply(red));
+                    pilot.player().setAirSupply(red);
                 }
                 case 3 -> {
-                    expectCues(helper, riders, leak, 1, low, 1, "once the air line is red");
+                    expectCues(helper, List.of(pilot), leak, 1, low, 1, "once the pilot's air line is red");
+                    expectCues(helper, List.of(crew), leak, 1, low, 0, "while only the pilot's air line is red");
+                    crew.player().setAirSupply(red);
+                }
+                case 4 -> {
+                    expectCues(helper, riders, leak, 1, low, 1, "once both air lines are red");
                     // Sealed: the cab fills the riders' air, and both cues' quiet time runs.
                     pod.setHull(pod.maxHull());
                 }
-                case 4 -> {
+                case 5 -> {
                     flood(pod);
                     riders.forEach(rider -> rider.player().setAirSupply(red));
                 }
@@ -402,9 +407,12 @@ public class PodUnderWaterTest {
                     expect(
                             helper,
                             !outsider.soundsHeard().contains(leak)
-                                    && !outsider.soundsHeard().contains(low),
-                            "no one outside the cab is sent its cues, the outsider heard %s",
-                            outsider.soundsHeard());
+                                    && !outsider.soundsHeard().contains(low)
+                                    && !outsider.soundsInTheWorld().contains(leak)
+                                    && !outsider.soundsInTheWorld().contains(low),
+                            "no one outside the cab is sent its cues, the outsider heard %s and %s in the world",
+                            outsider.soundsHeard(),
+                            outsider.soundsInTheWorld());
                     riders.forEach(MockPlayer::leave);
                     outsider.leave();
                     pod.discard();

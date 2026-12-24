@@ -10,10 +10,13 @@ import io.github.pkeppeler.deepcharter.outpost.RatingTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.UUID;
 import java.util.WeakHashMap;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,8 +52,8 @@ public final class PodSeals {
 
     /** The game time each pod's cab last leaked on a submerged rider. Server only. */
     private static final Map<PodEntity, Long> LEAKED_AT = new WeakHashMap<>();
-    /** The game time each rider's air line was last red. Server only. */
-    private static final Map<ServerPlayer, Long> AIR_RED_AT = new WeakHashMap<>();
+    /** The game time each rider's air line was last red, by player, until they leave. Server only. */
+    private static final Map<UUID, Long> AIR_RED_AT = new HashMap<>();
 
     private PodSeals() {}
 
@@ -65,6 +68,8 @@ public final class PodSeals {
 
     public static void init() {
         PodEvents.AFTER_TICK.register(PodSeals::afterTick);
+        ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, server) -> AIR_RED_AT.remove(handler.getPlayer().getUUID()));
     }
 
     /** The pressure the pod's seals hold: its hull tier's. */
@@ -122,11 +127,12 @@ public final class PodSeals {
     }
 
     /**
-     * Notes that {@code key}'s condition holds at {@code now}, and says whether its cue plays: the first time, and
-     * again only after {@link PodWaterTuning#cueQuietSeconds} without it, so a pod that bobs at the surface cues once.
+     * Stamps that {@code key}'s cause holds at {@code now}, so call it on every tick it does. True when its cue is due:
+     * the first time, and again only after {@link PodWaterTuning#cueQuietSeconds} without it, so a pod that bobs at the
+     * surface cues once.
      */
-    private static <K> boolean newlyTrue(Map<K, Long> lastTrue, K key, long now) {
-        Long before = lastTrue.put(key, now);
+    private static <K> boolean stampAndCheckDue(Map<K, Long> lastHeld, K key, long now) {
+        Long before = lastHeld.put(key, now);
         return before == null || now - before > PodWaterTuning.DEFAULT.cueQuietSeconds() * 20L;
     }
 
@@ -134,7 +140,7 @@ public final class PodSeals {
     private static void playLeak(PodEntity pod) {
         for (Entity passenger : pod.getPassengers()) {
             if (passenger instanceof ServerPlayer player) {
-                SoundPackets.playTo(player, DeepSound.POD_CAB_LEAK, SoundSource.NEUTRAL);
+                SoundPackets.playTo(player, DeepSound.POD_CAB_LEAK, SoundSource.UI);
             }
         }
     }
@@ -147,7 +153,7 @@ public final class PodSeals {
         Leak leak = riderUnderWater(pod) ? leak(pod) : Leak.SEALED;
         boolean leaking = leak != Leak.SEALED;
         long now = pod.level().getGameTime();
-        if (leaking && newlyTrue(LEAKED_AT, pod, now)) {
+        if (leaking && stampAndCheckDue(LEAKED_AT, pod, now)) {
             playLeak(pod);
         }
         for (Entity passenger : pod.getPassengers()) {
@@ -162,8 +168,8 @@ public final class PodSeals {
                 rider.setAirSupply(Math.min(rider.getMaxAirSupply(), rider.getAirSupply() + 1));
             }
             if (rider instanceof ServerPlayer player) {
-                if (airUrgent(player) && newlyTrue(AIR_RED_AT, player, now)) {
-                    SoundPackets.playTo(player, DeepSound.POD_AIR_LOW, SoundSource.NEUTRAL);
+                if (airUrgent(player) && stampAndCheckDue(AIR_RED_AT, player.getUUID(), now)) {
+                    SoundPackets.playTo(player, DeepSound.POD_AIR_LOW, SoundSource.UI);
                 }
                 explainFirstLeak(player, leak);
             }

@@ -28,8 +28,8 @@ public record PodWaterTuning(
      * Hull tier 3, a Prospector's best, seals to 3, one step above layer 3 as each layer's rock has been one above the
      * last; tier 5 seals to 4 and tier 6, the top, to the highest level a depth can ask. Under a quarter of its hull a
      * pod leaks anywhere. A leaking cab floods at half open water's rate: 30 s of air, not 15, and the last 10 of them
-     * are urgent. In water a pod drives at 60%. A pod that
-     * bobs at the surface is out of the water for a second or two at a time, so a cue waits 10 s before it plays again.
+     * are urgent. In water a pod drives at 60%. A pod that bobs at the surface is out of the water for a second or two
+     * at a time, so a cue waits 10 s before it plays again.
      */
     public static final PodWaterTuning DEFAULT =
             new PodWaterTuning(List.of(2, 2, 2, 3, 3, 4, 5), 0.25f, 0.5f, 0.6f, 10, 10);

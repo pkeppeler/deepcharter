@@ -3683,7 +3683,7 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 - Whether a pod should sink slowly in water (a `PodEvents` hook would be needed), and whether it should be buoyant when its bay is empty.
 - Whether a leaking cab should also cost the hull, as CREATURES' limpets do ("leaks first, then pressure damage").
 
-**Cues (#2171).** The leak has a sound of its own, `pod.cab_leak`: water gushing into a small space, so it is never taken for the sounder's seep hiss. As the air line turns red, `pod.air_low` taps three times on a hollow air bottle. Both go to the pod's riders only, at their ears: the water is coming into the cab, and a player outside has nothing to act on. Each plays again only once its cause has been gone for `cueQuietSeconds` (10 s), so a pod bobbing at the surface cues once.
+**Cues (#2171).** The leak has a sound of its own, `pod.cab_leak`: water gushing into a small space, so it is never taken for the sounder's seep hiss. As the air line turns red, `pod.air_low` taps three times on a hollow air bottle. Both go to the pod's riders only, at their ears: the water is coming into the cab, and a player outside has nothing to act on. They sit on the UI slider with the pod's other warnings (the hull and fuel alarms), so turning creatures or the engine loops down does not lose them. Each plays again only once its cause has been gone for `cueQuietSeconds` (10 s), so a pod bobbing at the surface cues once.
 
 ## The breach and the cave-in sound like rock, not blasts (#1293, A)
 

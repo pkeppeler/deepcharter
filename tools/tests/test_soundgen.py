@@ -265,6 +265,22 @@ class CabSoundTest(unittest.TestCase):
     def test_the_air_cue_is_quieter_than_the_leak(self):
         self.assertLess(self.loudest("pod.air_low"), 0.8 * self.loudest("pod.cab_leak"))
 
+    @classmethod
+    def bottle_band(cls, event):
+        """The loudest 0.4 s of an event between about 450 and 650 Hz, where the air cue's taps ring."""
+        signal = cls.as_played(event)
+        for _ in range(2):
+            signal = dsp.filt(signal, "bp", 540, 2.7)
+        window = round(0.4 * recipes.RATE)
+        starts = range(0, max(1, len(signal) - window), round(0.05 * recipes.RATE))
+        return max(math.sqrt(sum(v * v for v in signal[at : at + window]) / window) for at in starts)
+
+    def test_the_air_cue_rings_clear_of_the_drill(self):
+        air = self.bottle_band("pod.air_low")
+        for loop in ("pod.engine_drill_side", "pod.engine_drill_down"):
+            over = 20 * math.log10(air / self.bottle_band(loop))
+            self.assertGreater(over, 6.0, loop)
+
     def test_the_leak_is_no_hiss(self):
         leak = recipes.render("pod/cab_leak").left
         bright = dsp.filt(leak, "hp", 4000, 0.7)
