@@ -70,9 +70,9 @@ public final class PadPlates {
         if (hall.isEmpty()) {
             return line("not_your_hall");
         }
-        // The hall's floor is left open in the middle for the next dive, and a plate there would go down with it.
+        // The middle of the hall's floor is the way down for the next dive, and no drill takes a plate on it.
         BlockPos middle = hall.get().centre();
-        if (Math.abs(pos.getX() - middle.getX()) <= 1 && Math.abs(pos.getZ() - middle.getZ()) <= 1) {
+        if (hall.get().overWayDown(pos)) {
             return line("pit");
         }
         // The kit stands the pump here (OutpostBuilder): a plate out of its reach could not be pressed from.

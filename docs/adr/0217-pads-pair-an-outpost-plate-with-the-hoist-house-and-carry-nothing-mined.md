@@ -8,7 +8,7 @@ Issue #2208, part of #2193. Amends SPEC section 11 (Pads).
 
 ## Decision
 
-- **The charter builds one end.** A pad plate, bought at the Hoist House, lies on the floor of one of the charter's outpost halls: one to a hall, not over the open drill pit, and within 5 blocks of the hall's pump so that whoever stands on it can press. The town end is the Hoist House, which every charter shares once its fuse is in.
+- **The charter builds one end.** A pad plate, bought at the Hoist House, lies on the floor of one of the charter's outpost halls: one to a hall, not over the drill pit or the hazard band round it (the band since [ADR 0234](0234-a-pod-wider-than-an-outposts-pit-drills-its-hazard-band-too.md)), and within 5 blocks of the hall's pump so that whoever stands on it can press. The town end is the Hoist House, which every charter shares once its fuse is in.
 - **The plate is not lost.** No drill takes it, water and lava do not wash it away, it stays when the floor under it is dug, and only its own charter lifts it.
 - **Hub and spoke.** A plate pairs with Prosperity only.
 - **The fuse** is in the first layer 3 deep crate opened while the Hoist House is shut, by the one rule for all buildings (`colony/FuseFinds`).
