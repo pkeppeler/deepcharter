@@ -23,7 +23,8 @@ import net.minecraft.world.entity.player.Player;
  * @param walked     this player has walked, so is no longer told which keys do
  * @param walkFrom   where they stood when first looked at, until they have walked
  * @param toldOfTug  this player has been told the hangar sells a tug, for the wreck they have now
- * @param scannedMole the Mole of theirs that was last seen with a working scanner
+ * @param scannedMole the Mole of theirs that was last seen with a working scanner, or bare in a charter with one on a
+ *     bigger pod
  */
 public record ObjectiveMemory(
         boolean hidden,
