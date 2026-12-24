@@ -15,7 +15,8 @@ A price was a bare `long`, and any class could move any number in or out of an a
 **No entry, no money.** The `economy` package holds one registry. What pays a charter is a `Gain` (a `Payout` paid whole, or a `Ware` sold by the item), what costs one is a `Cost` (a `Charge` bought whole, or a `Rate` sold by the unit).
 
 - A gain makes an `Income` and a cost makes a `Price`, and nothing else can. `Charters.deposit` and `sell` take an `Income`; `spend`, `spendOnDebt` and `borrow` take a `Price`. So a bare number does not compile, nor does paying a price in. The same verbs of `CharterData` are private to their package.
-- The one free amount is the operator's `/deepcharter charter account` command, so that command lives in `economy`.
+- An `Income` and a `Price` carry what they are made of: each entry, how many of it, and what those come to there (an outpost's share, a rounded part of a unit). The dollars are the sum of the parts. `CharterEvents.ACCOUNT_CHANGED` hands that on with what went to the account and what to the debt, so whoever listens there hears of all money and what it was for (user, 2026-12-24, [#2350](https://github.com/pkeppeler/deepcharter/issues/2350)).
+- The one free amount is the operator's `/deepcharter charter account` command, so that command lives in `economy`. It names an entry of its own, `operator/deposit` or `operator/spend`, which is not in the registry.
 - The amounts stay in the tuning records. A feature's `XPrices`, or an enum whose constants have a price, reads them into entries.
 - The registry closes at the end of start-up. `EconomyTest` finds every class that registers in the mod's own class files and fails on one that was not loaded by then, so none can throw in play.
 - What a player reads is the entry's `dollars()`. `tools/tests/test_shown_prices.py` fails a class that reads the tuning's number instead.

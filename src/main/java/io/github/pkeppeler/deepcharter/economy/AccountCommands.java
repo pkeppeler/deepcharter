@@ -17,10 +17,13 @@ import net.minecraft.server.MinecraftServer;
 
 /**
  * The operator's {@code /deepcharter charter account deposit|spend <name> <amount>}, for tests and repairs. It is here
- * because an operator's amount is no entry's: only this package can make an {@link Income} or a {@link Price} of a bare
- * number.
+ * because an operator's amount is no thing with a price: only this package can make money of a bare number. It names an
+ * entry of its own, {@link #DEPOSIT} or {@link #SPEND}, which is not in the registry since no player can reach it.
  */
 final class AccountCommands {
+    static final String DEPOSIT = "operator/deposit";
+    static final String SPEND = "operator/spend";
+
     private static final String NAME = "name";
     private static final String AMOUNT = "amount";
 
@@ -33,10 +36,17 @@ final class AccountCommands {
                         .then(Commands.literal("account")
                                 .then(verb(
                                         "deposit",
-                                        (server, id, amount) -> Charters.deposit(server, id, new Income(amount))))
+                                        (server, id, amount) -> Charters.deposit(server, id, income(amount))))
                                 .then(verb(
-                                        "spend",
-                                        (server, id, amount) -> Charters.spend(server, id, new Price(amount))))));
+                                        "spend", (server, id, amount) -> Charters.spend(server, id, price(amount))))));
+    }
+
+    static Income income(long dollars) {
+        return new Gain.Payout(Economy.id(DEPOSIT), Often.NO_LIMIT, dollars).income();
+    }
+
+    static Price price(long dollars) {
+        return new Cost.Charge(Economy.id(SPEND), Cost.Kind.CHOICE, Often.NO_LIMIT, dollars).price();
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> verb(String verb, AccountChange change) {

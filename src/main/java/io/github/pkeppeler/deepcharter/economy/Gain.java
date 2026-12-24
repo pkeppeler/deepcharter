@@ -32,7 +32,7 @@ public sealed interface Gain extends EconomyEntry {
         }
 
         public Income income() {
-            return new Income(dollars);
+            return new Income(this, 1, dollars);
         }
 
         @Override
@@ -73,7 +73,7 @@ public sealed interface Gain extends EconomyEntry {
                 throw new IllegalArgumentException(
                         this + ": no sale of " + count + " at " + percent + "% of the price");
             }
-            return new Income(dollars * percent / WHOLE * count);
+            return new Income(this, count, dollars * percent / WHOLE * count);
         }
 
         @Override

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.charter;
 
 import io.github.pkeppeler.deepcharter.economy.Income;
+import io.github.pkeppeler.deepcharter.economy.Payment;
 import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.Collection;
@@ -291,12 +292,12 @@ public final class Charters {
     }
 
     public static Optional<CharterRefusal> deposit(MinecraftServer server, CharterId id, Income income) {
-        return changeMoney(server, id, () -> CharterData.get(server).deposit(id, income));
+        return changeMoney(server, id, income, () -> CharterData.get(server).deposit(id, income));
     }
 
     /** Takes from the account. The account never goes negative: an overdraft is refused and changes nothing. */
     public static Optional<CharterRefusal> spend(MinecraftServer server, CharterId id, Price price) {
-        return changeMoney(server, id, () -> CharterData.get(server).spend(id, price));
+        return changeMoney(server, id, price, () -> CharterData.get(server).spend(id, price));
     }
 
     /**
@@ -304,17 +305,17 @@ public final class Charters {
      * CharterData#spendOnDebt}.
      */
     public static Optional<CharterRefusal> spendOnDebt(MinecraftServer server, CharterId id, Price price) {
-        return changeMoney(server, id, () -> CharterData.get(server).spendOnDebt(id, price));
+        return changeMoney(server, id, price, () -> CharterData.get(server).spendOnDebt(id, price));
     }
 
     /** Puts {@code price} on the charter's debt: see {@link CharterData#borrow}. */
     public static Optional<CharterRefusal> borrow(MinecraftServer server, CharterId id, Price price) {
-        return changeMoney(server, id, () -> CharterData.get(server).borrow(id, price));
+        return changeMoney(server, id, price, () -> CharterData.get(server).borrow(id, price));
     }
 
     /** Credits a sale, half of which pays the charter's debt while it has one: see {@link CharterData#sell}. */
     public static Optional<CharterRefusal> sell(MinecraftServer server, CharterId id, Income income) {
-        return changeMoney(server, id, () -> CharterData.get(server).sell(id, income));
+        return changeMoney(server, id, income, () -> CharterData.get(server).sell(id, income));
     }
 
     /** Raises the charter's deepest point to {@code depth} blocks below the surface, if that is deeper than before. */
@@ -329,13 +330,19 @@ public final class Charters {
     }
 
     private static Optional<CharterRefusal> changeMoney(
-            MinecraftServer server, CharterId id, Supplier<Optional<CharterRefusal>> change) {
-        long before = findOrThrow(server, id).map(Charter::account).orElse(0L);
+            MinecraftServer server, CharterId id, Payment payment, Supplier<Optional<CharterRefusal>> change) {
+        Optional<Charter> before = findOrThrow(server, id);
         Optional<CharterRefusal> refusal = change.get();
         if (refusal.isEmpty()) {
             Charter charter = findOrThrow(server, id).orElseThrow();
             sync(server, charter.roster());
-            CharterEvents.ACCOUNT_CHANGED.invoker().onAccountChanged(server, charter, charter.account() - before);
+            Charter was = before.orElseThrow();
+            CharterEvents.ACCOUNT_CHANGED
+                    .invoker()
+                    .onAccountChanged(
+                            server,
+                            charter,
+                            new AccountChange(payment, charter.account() - was.account(), charter.debt() - was.debt()));
         }
         return refusal;
     }

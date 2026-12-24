@@ -76,7 +76,7 @@ public final class Economy {
         return Set.copyOf(REGISTRARS);
     }
 
-    private static Identifier id(String path) {
+    static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
     }
 

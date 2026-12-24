@@ -53,7 +53,7 @@ public sealed interface Cost extends EconomyEntry {
         }
 
         public Price price() {
-            return new Price(dollars);
+            return new Price(this, 1, dollars);
         }
 
         @Override
@@ -102,17 +102,17 @@ public sealed interface Cost extends EconomyEntry {
 
         /** What {@code units} cost where each costs {@code factor} times as much. */
         public Price price(long units, int factor) {
-            return new Price(dollars * factor * units);
+            return new Price(this, units, dollars * factor * units);
         }
 
         /** What {@code parts} cost where {@code whole} of them make one unit, rounded up to the dollar. */
         public Price priceOfParts(long parts, long whole) {
-            return new Price(Math.ceilDiv(parts * dollars, whole));
+            return new Price(this, (double) parts / whole, Math.ceilDiv(parts * dollars, whole));
         }
 
         /** What a measured amount costs, rounded up to the dollar. */
         public Price priceOf(float units) {
-            return new Price((long) Math.ceil(units * dollars));
+            return new Price(this, units, (long) Math.ceil(units * dollars));
         }
 
         @Override

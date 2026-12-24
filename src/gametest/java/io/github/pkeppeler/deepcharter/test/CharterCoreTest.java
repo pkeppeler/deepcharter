@@ -864,7 +864,8 @@ public class CharterCoreTest {
         CharterEvents.DIRECTOR_CHANGED.register(
                 (s, charter, previous, next) -> record(seen, mine, charter, "director"));
         CharterEvents.WENT_DORMANT.register((s, charter) -> record(seen, mine, charter, "dormant"));
-        CharterEvents.ACCOUNT_CHANGED.register((s, charter, delta) -> record(seen, mine, charter, "account " + delta));
+        CharterEvents.ACCOUNT_CHANGED.register(
+                (s, charter, change) -> record(seen, mine, charter, "account " + change.account()));
 
         expectDone(helper, Charters.found(server, director, uniqueName()), "founding");
         mine[0] = Charters.charterOfOrThrow(server, director).orElseThrow().id();

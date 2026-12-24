@@ -11,11 +11,11 @@ public final class TestMoney {
     private TestMoney() {}
 
     public static Income income(long dollars) {
-        return new Income(dollars);
+        return AccountCommands.income(dollars);
     }
 
     public static Price price(long dollars) {
-        return new Price(dollars);
+        return AccountCommands.price(dollars);
     }
 
     public static Optional<CharterRefusal> deposit(MinecraftServer server, CharterId charter, long dollars) {

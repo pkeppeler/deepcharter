@@ -119,8 +119,8 @@ public final class PlayLog {
     }
 
     private static void purchases() {
-        CharterEvents.ACCOUNT_CHANGED.register(
-                (server, charter, delta) -> guard("account", () -> Purchases.accountChanged(delta, charter.account())));
+        CharterEvents.ACCOUNT_CHANGED.register((server, charter, change) ->
+                guard("account", () -> Purchases.accountChanged(change.account(), charter.account())));
         UpgradeEvents.BOUGHT.register(
                 (server, player, pod, track, tier) -> guard("part", () -> Purchases.part(track, tier)));
         PadEvents.BILLED.register((server, presser, charter, fare) ->
