@@ -32,7 +32,8 @@ import net.minecraft.world.phys.Vec3;
  * planks and the solid pieces made of them, wool, glass, the furnaces, a chest, a crafting table), so a burst never
  * eats the world's rock, a structure, a landmark or a quest prop, whose blocks are not in it. A block with no collision
  * (a sign, a button, a pressure plate) is open air to the gas, so none is in the set. It applies wherever a drifter
- * bursts, at an outpost's machine or beside a lined bore. A storage block spills into a heap. Each break shows the
+ * bursts, at an outpost's machine or beside a lined bore. A storage block spills into a heap. What was fixed to an
+ * eaten block goes with it and drops nothing, as in a visit ({@link VisitBreaks}). Each break shows the
  * block's own crumble, and the players near are told once a while what ate it and what holds.
  */
 public final class BurstBreaks {
@@ -90,6 +91,7 @@ public final class BurstBreaks {
      */
     public static List<BlockPos> apply(ServerLevel level, Vec3 centre, double radius, int most) {
         List<BlockPos> broken = new ArrayList<>();
+        List<BlockPos> changed = new ArrayList<>();
         if (most <= 0) {
             return broken;
         }
@@ -98,10 +100,11 @@ public final class BurstBreaks {
             if (!eats(level, pos.getY(), state)) {
                 continue;
             }
-            for (BlockPos cell : VisitBreaks.cellsOf(level, pos)) {
-                level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, cell, Block.getId(level.getBlockState(cell)));
-            }
-            VisitBreaks.breakOne(level, pos, new HashMap<>());
+            // What was fixed to the block goes with it and crumbles as it does.
+            VisitBreaks.breakOne(level, pos, new HashMap<>()).gone().forEach((cell, was) -> {
+                level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, cell, Block.getId(was));
+                changed.add(cell);
+            });
             broken.add(pos);
             if (broken.size() == most) {
                 break;
@@ -109,7 +112,7 @@ public final class BurstBreaks {
         }
         if (!broken.isEmpty()) {
             BoundingBox box =
-                    BoundingBox.encapsulatingPositions(broken).orElseThrow().inflatedBy(1);
+                    BoundingBox.encapsulatingPositions(changed).orElseThrow().inflatedBy(1);
             LightSync.holdSendUntilLit(
                     level,
                     new BlockPos(box.minX(), box.minY(), box.minZ()),
