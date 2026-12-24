@@ -359,7 +359,17 @@ class SilentChangeTest(unittest.TestCase):
         plan([self.BLOCK], files=files, old={self.BLOCK: self.TEXT.replace("return 2", "return 3")}, log=lines.append)
         left = [line for line in lines if "left out by the fall-back cap" in line]
         self.assertEqual(1, len(left), lines)
-        self.assertRegex(left[0], r"^server: \d+ tests left out by the fall-back cap: T\w+Test.*and \d+ more$")
+        count, _, listed = left[0].removeprefix("server: ").partition(" tests left out by the fall-back cap: ")
+        kept = names(plan([self.BLOCK], files=files, old={self.BLOCK: self.TEXT.replace("return 2", "return 3")}), "server")
+        self.assertEqual(int(count), len(listed.split(", ")))
+        self.assertEqual({f"T{n:02}Test" for n in range(20)} | {"BlockTest"}, set(listed.split(", ")) | set(kept))
+
+    def test_a_package_info_runs_nothing_and_says_why(self):
+        path = f"{MAIN}/feature/package-info.java"
+        lines: list[str] = []
+        result = plan([path], files={path: "package io.x.feature;\n"}, log=lines.append)
+        self.assertEqual("0", result["client-count"])
+        self.assertIn(f"{path}: a package-info.java holds only annotations and Javadoc, so no test", lines)
 
     def test_evidence_code_runs_nothing_and_says_so(self):
         shot = f"{PKG}/evidence/OneScenario.java"

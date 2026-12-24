@@ -355,10 +355,6 @@ def _fill(chosen: list[str], ranked: list[list[str]], fits: Callable[[list[str],
     return added, list(left)
 
 
-def _shortened(names: list[str]) -> str:
-    return ", ".join(names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
-
-
 def plan(
     changed: list[str],
     head_ref: str,
@@ -392,6 +388,9 @@ def plan(
     selection = Selection()
     silent: list[tuple[list[str], set[str]]] = []
     if not everything:
+        for path in changed:
+            if _JAVA.match(path) and _PACKAGE_INFO.search(path):
+                log(f"{path}: a package-info.java holds only annotations and Javadoc, so no test")
         graph = reach.graph(root, test_paths(server, client))
         try:
             _select(graph, root, changed, texts, selection, base_known)
@@ -455,7 +454,7 @@ def plan(
             added, left = _fill(chosen, [[n for n in ranked if n in simple] for ranked, lacking in silent if suite in lacking],
                                 lambda extra, all_: fits(extra, own) and fits(all_, wave))
             if left:
-                log(f"{suite}: {len(left)} tests left out by the fall-back cap: {_shortened(left)}")
+                log(f"{suite}: {len(left)} tests left out by the fall-back cap: {', '.join(left)}")
             if added:
                 log(f"{', '.join(added)} (for a change that reaches no test)")
                 chosen = sorted(chosen + added)
