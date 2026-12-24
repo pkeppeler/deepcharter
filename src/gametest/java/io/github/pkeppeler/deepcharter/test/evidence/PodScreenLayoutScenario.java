@@ -14,10 +14,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Evidence scenario "pod-screen-layout" for #2361: the pod screen of a Mole, a Prospector, a Badger and a tug, each
- * with every part it takes, at the default window and at the 320 x 240 GUI. A still of each, and
+ * with every part it takes, at the default window and at the 320 x 240 GUI, the latter in each view (#2365), and the
+ * Badger's also at 400 x 240. A still of each, and
  * of the Mole's with a refusal and with the loose-ore line, which its pilot sees from the seat.
  */
 public class PodScreenLayoutScenario extends EvidenceScenario {
@@ -42,9 +46,13 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                 context.runOnClient(client -> client.gui.toastManager().clear());
                 still(context, pod);
 
-                narrowStill(context, pod);
+                narrowStills(context, pod, 320);
+                if (type == PodRegistry.BADGER) {
+                    narrowStills(context, pod, 400);
+                }
                 if (type == PodRegistry.POD) {
                     messageLine(context, singleplayer, screen, id);
+                    shiftLines(context, singleplayer, id);
                 }
                 context.setScreen(() -> null);
                 singleplayer
@@ -54,13 +62,55 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
         }
     }
 
-    /** A still at the 320 x 240 GUI, and back to the default window. */
-    private void narrowStill(ClientGameTestContext context, String name) {
-        context.getInput().resizeWindow(640, 480);
+    /** A still in each view at a 240 high GUI {@code width} wide, and back to the default window. */
+    private void narrowStills(ClientGameTestContext context, String name, int width) {
+        context.getInput().resizeWindow(width * 2, 480);
         context.waitTicks(20);
-        resizedStill(context, name + "-320x240");
+        resizedStill(context, name + "-" + width + "x240");
+        context.clickScreenButton("CARGO");
+        resizedStill(context, name + "-" + width + "x240-cargo");
+        context.clickScreenButton("PARTS");
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(10);
+    }
+
+    /** The line a shift-click into the view not shown leaves, at 320 x 240: in the parts' view, then the cargo's. */
+    private void shiftLines(ClientGameTestContext context, TestSingleplayerContext singleplayer, int id) {
+        context.setScreen(() -> null);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.getInventory().clearContent();
+            player.getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
+            player.getInventory().add(new ItemStack(Items.COAL, 4));
+        });
+        PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(20);
+        shiftStill(context, screen, OreRegistry.item(OreType.GOLDIUM), "mole-shift-line-320x240");
+        context.clickScreenButton("CARGO");
+        shiftStill(context, screen, Items.COAL, "mole-shift-line-320x240-cargo");
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(10);
+        context.setScreen(() -> null);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .clearContent());
+    }
+
+    private void shiftStill(ClientGameTestContext context, PodScreen screen, Item item, String name) {
+        ClientWait.until(
+                context,
+                item + " in the pack",
+                client -> screen.getMenu().slots.stream()
+                        .anyMatch(slot -> slot.getItem().is(item)));
+        SlotClicks.shiftClick(context, screen, SlotClicks.inventorySlot(context, screen, item));
+        context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+        context.waitTicks(10);
+        resizedStill(context, name);
     }
 
     /** The line under the parts: a refused click on a fitted part, then the pilot's ore in the pack. */
@@ -74,7 +124,7 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                 context, "the refusal", client -> onFoot.getMenu().refusal().isPresent());
         context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
         still(context, "mole-refusal");
-        narrowStill(context, "mole-refusal");
+        narrowStills(context, "mole-refusal", 320);
         context.runOnClient(client -> ClientSession.player(client).closeContainer());
 
         singleplayer.getServer().runOnServer(server -> {
@@ -94,7 +144,7 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
         ClientWait.screen(context, PodScreen.class);
         context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
         still(context, "mole-loose-ore");
-        narrowStill(context, "mole-loose-ore");
+        narrowStills(context, "mole-loose-ore", 320);
         context.setScreen(() -> null);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
