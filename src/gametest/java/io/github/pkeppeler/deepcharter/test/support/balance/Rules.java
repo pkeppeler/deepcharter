@@ -23,7 +23,7 @@ import java.util.Optional;
  * </ul>
  */
 public final class Rules {
-    private static final String FOLDER = "src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance/";
+    static final String FOLDER = "src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance/";
     private static final String RUN = ", then run tools/gametest.sh 'economy_balance_test*'.";
 
     /** What to do about an entry the model cannot place, at the end of each message. */

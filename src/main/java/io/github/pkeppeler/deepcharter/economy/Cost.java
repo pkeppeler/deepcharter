@@ -66,13 +66,11 @@ public sealed interface Cost extends EconomyEntry {
     final class Rate implements Cost {
         private final Identifier id;
         private final Kind kind;
-        private final String unit;
         private final long dollars;
 
-        Rate(Identifier id, Kind kind, String unit, long dollars) {
+        Rate(Identifier id, Kind kind, long dollars) {
             this.id = id;
             this.kind = kind;
-            this.unit = unit;
             this.dollars = dollars;
         }
 
@@ -84,11 +82,6 @@ public sealed interface Cost extends EconomyEntry {
         @Override
         public Kind kind() {
             return kind;
-        }
-
-        /** What one unit is, in English, for a message to a developer. */
-        public String unit() {
-            return unit;
         }
 
         @Override

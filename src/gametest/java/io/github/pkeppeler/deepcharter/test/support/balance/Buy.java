@@ -19,11 +19,6 @@ sealed interface Buy {
     /** The name its line of the snapshot starts with. */
     String id();
 
-    /** The dollars it takes, over what it trades in. */
-    default long price() {
-        return entry().dollars();
-    }
-
     /** Its price in the game. */
     EconomyEntry entry();
 

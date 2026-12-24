@@ -6,7 +6,7 @@ import io.github.pkeppeler.deepcharter.economy.Economy;
 /** What the repair station's work costs a charter. Its items are {@link Consumable#sale}. */
 public final class RepairPrices {
     static final Cost.Rate HULL_POINT =
-            Economy.rate("repair/hull_point", Cost.Kind.RUNNING, "hull point", RepairTuning.DEFAULT.repairCostPerHp());
+            Economy.rate("repair/hull_point", Cost.Kind.RUNNING, RepairTuning.DEFAULT.repairCostPerHp());
 
     private RepairPrices() {}
 

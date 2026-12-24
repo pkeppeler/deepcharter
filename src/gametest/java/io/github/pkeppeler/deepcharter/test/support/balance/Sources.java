@@ -25,9 +25,8 @@ public final class Sources {
     public static final String FEATURE = "the feature ";
 
     private static final String FILL = FEATURE + "deepcharter:fill_";
-    private static final String FIX =
-            " Edit src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance/Sources.java"
-                    + " (and what the model digs, in ZoneOre), then run tools/gametest.sh 'obtainable_items_test*'.";
+    private static final String FIX = " Edit " + Rules.FOLDER + "Sources.java"
+            + " (and what the model digs, in ZoneOre), then run tools/gametest.sh 'obtainable_items_test*'.";
 
     private Sources() {}
 

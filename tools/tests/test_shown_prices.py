@@ -47,7 +47,8 @@ def problems(root: Path) -> list[str]:
 
 class TheTree(unittest.TestCase):
     def test_every_price_shown_is_the_price_charged(self):
-        self.assertEqual([], problems(REPO), "\n".join(problems(REPO)))
+        found = problems(REPO)
+        self.assertEqual([], found, "\n".join(found))
 
 
 class TheScan(unittest.TestCase):
