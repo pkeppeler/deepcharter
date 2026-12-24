@@ -590,7 +590,7 @@
   "deepcharter.handbook.controls.pod_screen.open": "%s + %s on her opens it; aboard, %s.",
   "deepcharter.handbook.controls.pod_screen.dump_stack": "%s on a stack dumps one; with Ctrl, all.",
   "deepcharter.handbook.controls.accounts.title": "Charter accounts",
-  "deepcharter.handbook.controls.accounts.toggle": "%s hides or shows the sidebar.",
+  "deepcharter.handbook.controls.accounts.toggle": "With two charters or more, %s hides or shows the sidebar.",
   "deepcharter.handbook.controls.charges.title": "Charges",
   "deepcharter.handbook.controls.charges.set": "Seated, %s a charge on Densestone, rock ahead.",
   "deepcharter.handbook.controls.charges.loose": "Flying, %s drops one. On foot, %s it down and run.",

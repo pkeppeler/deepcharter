@@ -147,7 +147,7 @@ Today's opening, which the plan above replaces. The salvage, stalks and crafting
 
 Progression is money: sell ore at terminals, buy pod upgrades. The first haul buys a scanner (#2195). The fuse comes before it (#2198). Crafting remains for tools, building and outposts.
 
-- **Debt:** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the terminals and the sidebar show it. The tug is always sold on debt, whatever is owed. Nothing else is. The last member of a charter that owes cannot leave it.
+- **Debt:** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the money line, the terminals and the sidebar show it. The ore processor shows how each sale and work order pay divides, before and after. The tug is always sold on debt, whatever is owed. Nothing else is. The last member of a charter that owes cannot leave it.
 
 - **Ore:** a physical, heavy, non-stacking item. Carrying it on foot slows you sharply, so the pod is the hauler. Ore can be stored, handed over and sold at terminals.
 - **Cargo:** the cargo bay has a set number of slots. Weight reduces lift; too heavy to take off means dumping ore.
