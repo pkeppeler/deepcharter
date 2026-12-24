@@ -514,6 +514,7 @@ class RealTreeSelectionTest(unittest.TestCase):
 
     # A file that selects no test, and why. A new entry needs a reason a reviewer can check.
     ALLOWED: dict[str, str] = {
+        "src/main/java/io/github/pkeppeler/deepcharter/economy/Refund.java": "EconomyTest tests it, which every game change runs and this leaves out",
     }
 
     @classmethod
@@ -542,6 +543,7 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
 
     # A file whose probed member reaches no test, and why. A new entry needs a reason a reviewer can check against ADR 0122.
     ALLOWED: dict[str, str] = {
+        "src/main/java/io/github/pkeppeler/deepcharter/economy/Refund.java": "EconomyTest tests it, which every game change runs and this leaves out",
         "src/client/java/io/github/pkeppeler/deepcharter/client/theme/PanelLook.java": "FRAME is drawn by CrtDraw, a hub, which passes it to no test",
         "src/client/java/io/github/pkeppeler/deepcharter/client/ui/PixelDigits.java": "SHEET is drawn by CrtDraw, a hub, which passes it to no test",
         "src/main/java/io/github/pkeppeler/deepcharter/layer/DrillTier.java": (
