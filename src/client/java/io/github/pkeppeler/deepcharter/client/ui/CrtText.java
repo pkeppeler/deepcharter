@@ -44,6 +44,16 @@ public final class CrtText {
         return font.width(of(text));
     }
 
+    /** {@code text} in the terminal style, cut with two dots at its end when it is wider than {@code width}. */
+    public static String cut(Font font, String text, int width) {
+        if (width(font, text) <= width) {
+            return text;
+        }
+        String dots = "..";
+        FormattedText head = font.substrByWidth(of(text), width - width(font, dots));
+        return head.getString().stripTrailing() + dots;
+    }
+
     /** {@code text} wrapped to {@code width} pixels in the terminal style. */
     public static List<String> wrap(Font font, String text, int width) {
         return font.getSplitter().splitLines(FormattedText.of(text, style()), width, Style.EMPTY).stream()

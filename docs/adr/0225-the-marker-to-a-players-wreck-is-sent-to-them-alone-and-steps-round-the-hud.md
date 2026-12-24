@@ -15,7 +15,7 @@ status: accepted
 - **It goes** when the Mole is restored, scrapped, written off or destroyed, and while it is home: within the hangar console's `wreckRadius` (`Hangar.isHome`, which the console and the objective line ask too).
 - **Out of view it is words, not a shape:** a line directly under the objective line, with that line's arrow (the bearing over the ground) and then the metres down or up. Within 3 m over the ground it says "Below you" or "Above you". The line registers its place, so popups keep clear of it.
 - **One arrow to one place:** while the objective line draws an arrow to this wreck (its target is the wreck's block, near the player's own depth), its words stand and the wreck's line is left out. The cross stays. Both take the wreck's place from `Hangar.wreckPosition`.
-- **In view it is a cross on the spot**, with a label. It is the wreck's own shape. It steps beside the crosshair and the HUD and turns into a pointer there. It moves with the view, so it stays out of `HudKeepClear`.
+- **In view it is a cross on the spot**, with a label. It is the wreck's own shape. It steps beside the crosshair and the HUD and keeps its shape there (#2289; it was a pointer back at the place, which read as a direction and hid which mark it was). A wedge over or under it says that the place lies above or below. It moves with the view, so it stays out of `HudKeepClear`.
 - **The drawing and the maths are `client/ui/PlaceMarker`**, which knows nothing of wrecks: #2289's waypoints give it their own name, colour and shape. A place with no free spot for its icon is told to the caller, never dropped unseen.
 
 ## The show and hide switch (user decision, 2026-12-23)

@@ -2136,6 +2136,33 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 
 **The look (A).** A terminal's glass (`theme/crt.json`: backdrop, scanlines, frames, type), with the scanlines stopped at the views, as they would dim every other row of single-block ore. The large view has the bright frame. The crosshair, the scan's frame and the depth colours of the view from above are `map…` keys in `theme/scanner.json`. A label is written only where it is whole and clear of the crosshair, the pod and other labels, so a small view with no room beside its shaft shows the zones' lines and not their names. A quest popup waits until the map closes, as it does for the scanner's full view.
 
+## Waypoints (#2289, user decisions and A)
+
+**Problem.** A player who finds a vein they cannot carry, a cave to come back to or the foot of a good shaft had no way to mark it. Map mods draw a column the height of the world, which says where to stand but not how deep. In a mine 2,000 blocks deep that is half an answer.
+
+**The ladder.**
+1. **By hand.** The player's own wreck, which the game marks for everyone (#2262), and whatever they remember.
+2. **Map memory, $250** (user decision, 2026-12-23: no part of its own). Being aboard a pod that has it once opens waypoints for good ([ADR 0224](../adr/0224-a-players-waypoints-are-an-attachment-on-the-player-sent-to-them-alone.md)).
+3. **Later:** sharing one with the crew, with the crew map (#2290).
+
+**In the world.**
+- **An icon at the true place,** seen through rock, always 9 pixels. It fades from 64 blocks to 1,000 and never goes under 160 of 255. A wedge over it says that the place lies above the player, one under it below. The followed one does not fade and has brackets round it. An icon that steps aside from the crosshair keeps its shape.
+- **A column from the player's own depth to the place** and no farther. Its near end has a flat cap: that is where to start digging. It shortens as they come level and is gone within 2 blocks. The followed one always has it. The others lose it between 48 and 160 blocks across. It is cut out behind the crosshair, every part of the HUD and every name.
+- **A name only where it is asked for:** on the followed one, on the one nearest the crosshair, and on up to 3 within 24 blocks. A name covers no other icon while there is another place beside its own.
+- **Several at one spot show as one,** `Camp +2`. The followed one is on top, then the one looked at, then the nearest.
+- **The followed one has the line under the objective line,** as the wreck had, while it is out of view. A new wreck takes it once and gives it back when it is home, hidden, restored or given up. Two arrows never point at one place. There is no pointer at the screen's edge.
+- **The same on foot and in every seat.** Nothing is drawn with the HUD hidden or a screen open.
+
+**Told apart by more than colour (A).** A player picks a mark, each a shape with a colour of its own: diamond, square, circle, plus, hourglass, ring, frame, bars. The cross stays the wreck's.
+
+**On the map.** A right click marks the place under the pointer, and on a mark opens it, as map mods do. From above at all depths that is the highest open space there, which the line under the map names. Every view shows every mark that is not hidden, the wreck included. One off the level or cut shown is hollow and says how far off it is, as the pod does.
+
+**The list.** M where no map opens, and a `WAYPOINTS` button on the scan and on the explored map. The wreck is the first row. Each row has SHOW or HIDE and TRACK, which follows it, and an underlined name opens its screen, to rename or remove it. `NEW HERE` marks where the player stands. Where it cannot, the list says why. A quest popup waits until it closes, as it does for the maps.
+
+**Trade-offs.** 32 for each player. The marks are private, so a crew has to say a place aloud until #2290. No teleport and nothing about creatures: pads and the listener do those.
+
+**Knobs.** `WaypointState.MOST`, `Waypoint.MAX_NAME`, `theme/waypoint.json` (colours, the column, how near one is named), `theme/marker.json` (size and fade, shared with the wreck). Guards: `WaypointTest`, `WaypointHudClientTest`, `WaypointMapClientTest`, `WreckMarkerClientTest`, `ScreenLayoutClientTest`.
+
 ## Crafted first-tier parts (#536, A)
 
 **Problem.** The user decided on 2026-10-12 that every first-tier pod part is crafted, not bought, as the scanner's is ([above](#the-crafted-scanner-483-a)). A Mole's drill, hull, engine, tank, radiator and bay are tier 0 stock parts, and the lights, hopper, liner, sounder, brace and heat shield have none; tier 1 of each was a purchase ($100 to $750). Crafting must not make the opening noticeably cheaper or slower by accident.
