@@ -196,7 +196,7 @@ The Prospector's second seat, on the right beside the pilot's, is the navigator'
 
 ![A recipe console beside the parts catalogue](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/parts-catalogue.png?raw=true)
 
-The parts catalogue lists the items your charter knows, with recipes and uses. Hover an item and press R or U.
+The parts catalogue lists the items your charter knows, with recipes and uses, and a search also shows unlearned items in grey. Hover an item and press R or U.
 
 ![A spec sheet of the scanner unit over the recipe console](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/spec-sheet.png?raw=true)
 

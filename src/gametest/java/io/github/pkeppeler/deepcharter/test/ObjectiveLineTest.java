@@ -57,6 +57,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
@@ -1183,7 +1184,7 @@ public class ObjectiveLineTest {
             TestMoney.spend(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "up, with no money or spoil");
             int brick = PodLiningTuning.DEFAULT.spoilPerBrick();
-            PodLining.modify(scene.mole(), lining -> lining.withSpoil(brick));
+            PodLining.modify(scene.mole(), lining -> LiningStocks.withSpoil(lining, brick));
             WorldData.with(
                     scene.server(),
                     BuildingPower.TYPE,
@@ -1235,10 +1236,10 @@ public class ObjectiveLineTest {
                     level.setBlock(under, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
                     try {
                         scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "lava, no brick, shut");
-                        PodLining.modify(scene.mole(), lining -> new PodLining.State(0, 1, 0, false, false));
+                        PodLining.modify(scene.mole(), lining -> LiningStocks.state(0, 1, 0, false, false));
                         scene.expect(
                                 ObjectiveState.OPEN_STEP, "staying_safe.line_slab", "lava and a brick in the rack");
-                        PodLining.modify(scene.mole(), lining -> new PodLining.State(0, 0, 0, false, false));
+                        PodLining.modify(scene.mole(), lining -> LiningStocks.state(0, 0, 0, false, false));
                         WorldData.with(
                                 scene.server(),
                                 BuildingPower.TYPE,

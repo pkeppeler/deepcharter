@@ -4,7 +4,9 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -33,5 +35,11 @@ public final class SlagBrick {
 
     public static Item item() {
         return BLOCK.asItem();
+    }
+
+    /** Whether {@code stack} is mined rock: the block item of a {@link #WASTE_ROCK} block. Both sides. */
+    public static boolean isWasteRock(ItemStack stack) {
+        return stack.getItem() instanceof BlockItem block
+                && block.getBlock().defaultBlockState().is(WASTE_ROCK);
     }
 }

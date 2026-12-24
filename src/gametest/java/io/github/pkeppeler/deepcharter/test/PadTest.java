@@ -48,6 +48,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -634,7 +635,8 @@ public class PadTest {
             cases.add(new Case(
                     "spoil",
                     "spoil",
-                    () -> pod.setAttached(PodLining.STATE, Versioned.of(PodLining.State.EMPTY.withSpoil(3))),
+                    () -> pod.setAttached(
+                            PodLining.STATE, Versioned.of(LiningStocks.withSpoil(PodLining.State.EMPTY, 3))),
                     () -> pod.removeAttached(PodLining.STATE)));
             cases.add(
                     new Case("tow cable", "towing", () -> PodTowing.attach(pod, other), () -> PodTowing.detach(other)));

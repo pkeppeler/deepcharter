@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
@@ -90,13 +91,19 @@ public final class Wrecks {
             return;
         }
         PodCargo cargo = pod.cargo();
-        List<ItemStack> held = cargo.isReadable() ? cargo.takeAll(pod) : List.of();
+        List<ItemStack> held = new ArrayList<>(cargo.isReadable() ? cargo.takeAll(pod) : List.of());
+        held.addAll(PodLining.takeStores(pod));
         List<ItemStack> own = takePack(pod, pilot -> pilot.equals(player.getUUID())).stream()
                 .map(WreckPack.Entry::stack)
                 .toList();
-        if (held.isEmpty() && own.isEmpty()) {
-            player.sendSystemMessage(Component.translatable(
-                    cargo.isReadable() ? "deepcharter.wreck.salvage.empty" : "deepcharter.wreck.salvage.unreadable"));
+        boolean nothing = held.isEmpty() && own.isEmpty();
+        if (!cargo.isReadable()) {
+            // Said even when the other stores gave something: the hold did not come out.
+            player.sendSystemMessage(Component.translatable("deepcharter.wreck.salvage.unreadable"));
+        } else if (nothing) {
+            player.sendSystemMessage(Component.translatable("deepcharter.wreck.salvage.empty"));
+        }
+        if (nothing) {
             return;
         }
         List<ItemStack> all = new ArrayList<>(held);
@@ -139,11 +146,13 @@ public final class Wrecks {
     }
 
     /**
-     * True when the wreck holds a hold, strongbox or pack of a version this build cannot read. Whatever ends a wreck
-     * with what it holds (a scrap, a write-off) waits, so another version's data is never destroyed. Never throws.
+     * True when the wreck holds a hold, hopper and rack, strongbox or pack of a version this build cannot read.
+     * Whatever ends a wreck with what it holds (a scrap, a write-off) waits, so another version's data is never
+     * destroyed. Never throws.
      */
     public static boolean holdsUnreadable(PodEntity pod) {
         return !pod.cargo().isReadable()
+                || PodLining.readable(pod).isEmpty()
                 || PodStrongbox.readable(pod).isEmpty()
                 || Versioned.readable(pod, WreckRegistry.PACK).isEmpty();
     }

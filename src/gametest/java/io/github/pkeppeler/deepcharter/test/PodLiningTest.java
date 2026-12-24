@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OddPods;
@@ -110,7 +111,7 @@ public class PodLiningTest {
     /** The pod on the bore's floor, and a survival pilot in its seat. The pod is nobody's: anyone may use its stores. */
     private static Rig seat(GameTestHelper helper, String name, int rack) {
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(POD_AT.getX(), POD_AT.getY(), POD_AT.getZ()));
-        PodLining.modify(pod, state -> new PodLining.State(0, rack, 0, false, false));
+        PodLining.modify(pod, state -> LiningStocks.state(0, rack, 0, false, false));
         MockPlayer pilot = MockPlayers.join(helper, name);
         pilot.player().setGameMode(GameType.SURVIVAL);
         pilot.teleportTo(helper.getLevel(), pod.position(), 0f, 0f);
@@ -476,7 +477,7 @@ public class PodLiningTest {
 
     @GameTest(structure = STRUCTURE)
     public void fusedClearsTheOutOfBrickLineAndPlacedDoesNot(GameTestHelper helper) {
-        PodLining.State dry = new PodLining.State(10, 2, 3, false, true);
+        PodLining.State dry = LiningStocks.state(10, 2, 3, false, true);
         if (dry.fused(2, 1).dry()) {
             throw failure(helper, "a fuse puts stock in the rack, which clears the out-of-brick line");
         }
@@ -821,7 +822,7 @@ public class PodLiningTest {
     public void theLiningStockCutsLiftLikeCargoAndIsSavedWithThePod(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(POD_AT.getX(), POD_AT.getY(), POD_AT.getZ()));
         float empty = PodEvents.extraMass(pod);
-        PodLining.modify(pod, state -> new PodLining.State(10, 4, 3, false, true));
+        PodLining.modify(pod, state -> LiningStocks.state(10, 4, 3, false, true));
         float loaded = PodEvents.extraMass(pod);
         // 10 spoil at 0.1 and 4 bricks at 0.2.
         if (empty != 0f || Math.abs(loaded - 1.8f) > 1e-4f) {
@@ -832,7 +833,7 @@ public class PodLiningTest {
         pod.saveWithoutId(output);
         PodEntity loadedPod = TestEntities.create(PodRegistry.POD, level);
         loadedPod.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
-        if (!PodLining.of(loadedPod).equals(new PodLining.State(10, 4, 3, false, true))) {
+        if (!PodLining.of(loadedPod).equals(LiningStocks.state(10, 4, 3, false, true))) {
             throw failure(helper, "the stock must survive a save and a load, got %s", PodLining.of(loadedPod));
         }
         pod.discard();
@@ -840,23 +841,25 @@ public class PodLiningTest {
     }
 
     /**
-     * A pod saved before #1673 (version 1: no mode, no part) loads with its stock as a whole-ring lining and saves as
-     * version 2.
+     * A pod saved before #2274 (version 2: the stores as counts) loads with its spoil as stone and its bricks as slag
+     * brick, and saves as version 3.
      */
     @GameTest(structure = STRUCTURE)
-    public void aVersionOneLiningStateLoadsAsAWholeRingAndSavesAsVersionTwo(GameTestHelper helper) {
+    public void aLiningStateOfCountsLoadsAsStacksAndSavesAsVersionThree(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(POD_AT.getX(), POD_AT.getY(), POD_AT.getZ()));
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         pod.saveWithoutId(output);
         pod.discard();
         CompoundTag old = new CompoundTag();
-        old.putInt("version", 1);
+        old.putInt("version", 2);
         old.putInt("spoil", 10);
         old.putInt("bricks", 4);
         old.putInt("used", 3);
         old.putBoolean("working", false);
         old.putBoolean("dry", true);
+        old.putBoolean("whole", true);
+        old.putString("part", "ring");
         CompoundTag attachments = new CompoundTag();
         attachments.put(PodLining.STATE.identifier().toString(), old);
         CompoundTag tag = output.buildResult();
@@ -864,8 +867,8 @@ public class PodLiningTest {
         PodEntity loaded = TestEntities.create(PodRegistry.POD, level);
         loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
         PodLining.State read = Versioned.orThrow(loaded, PodLining.STATE);
-        if (!read.equals(new PodLining.State(10, 4, 3, false, true, true, PodLining.Part.RING))) {
-            throw failure(helper, "a version 1 state loads with its stock as a whole-ring lining, got %s", read);
+        if (!read.equals(LiningStocks.state(10, 4, 3, false, true))) {
+            throw failure(helper, "the counts load as stone and slag brick, got %s", read);
         }
         TagValueOutput again = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         loaded.saveWithoutId(again);
@@ -873,11 +876,8 @@ public class PodLiningTest {
                 .getCompound(ATTACHMENTS_KEY)
                 .flatMap(all -> all.getCompound(PodLining.STATE.identifier().toString()))
                 .orElseThrow(() -> failure(helper, "the loaded pod saved no lining state"));
-        // Pinned literally: version 2 and the two new fields by these names.
-        if (saved.getIntOr("version", -1) != 2
-                || !saved.getBooleanOr("whole", false)
-                || !saved.getStringOr("part", "").equals("ring")) {
-            throw failure(helper, "it saves back as version 2 with whole and part, got %s", saved);
+        if (saved.getIntOr("version", -1) != 3 || saved.getListOrEmpty("hopper").isEmpty() || saved.contains("spoil")) {
+            throw failure(helper, "it saves back as version 3 with stacks, got %s", saved);
         }
         helper.succeed();
     }

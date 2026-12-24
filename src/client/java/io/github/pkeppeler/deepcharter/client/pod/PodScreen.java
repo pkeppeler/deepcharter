@@ -29,11 +29,11 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The pod screen ({@link PodMenu}): the part slots in two rows with each fitted part's tier on it and its condition in
+ * The pod screen ({@link PodMenu}): the part slots in rows with each fitted part's tier on it and its condition in
  * the frame's colour, the fuel slot and its gauge, the hold's mass, the hopper's spoil and the slag rack against their
- * sizes, and a page of the hold beside the inventory and its offhand slot, with buttons to turn the page when the hold
- * takes more than one. An empty part slot names the stock part or the empty track when the cursor is on it, and a hold
- * stack's tooltip names the key that dumps it.
+ * sizes, the hopper's and rack's slots right of the parts, and a page of the hold beside the inventory and its offhand
+ * slot, with buttons to turn the page when the hold takes more than one. An empty part slot names the stock part or the
+ * empty track when the cursor is on it, and a hold stack's tooltip names the key that dumps it.
  */
 public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int SLOT = PodMenu.SLOT_SIZE;
@@ -45,13 +45,13 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     /** The column of readouts right of the gauge. */
     private static final int READOUT_X = GAUGE_X + GAUGE_WIDTH + 12;
 
-    private static final int LINE = 10;
-    /** The refusal line, under the part slots. */
-    private static final int REFUSAL_Y = PodMenu.PARTS_Y + 2 * SLOT + 2;
+    private static final int LINE = 9;
+    /** The refusal line, under the three rows of part slots. */
+    private static final int REFUSAL_Y = PodMenu.PARTS_Y + 3 * SLOT + 3;
     /** The line over the hold and the inventory that names them. */
     private static final int LABEL_Y = PodMenu.INVENTORY_Y - 12;
 
-    /** The line over the pack's label that says what loose ore costs. */
+    /** The line over the pack's label that says what loose ore costs; a refusal takes the same place and wins. */
     private static final int LOOSE_Y = LABEL_Y - 12;
 
     private static final int PAGE_BUTTON = 14;
@@ -142,7 +142,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         readouts(graphics, tuning);
     }
 
-    /** The tank's gauge: a frame, a bar as full as the tank, and the litres under it. */
+    /** The tank's gauge: a frame and a bar as full as the tank. */
     private void gauge(GuiGraphicsExtractor graphics, CrtTuning tuning) {
         int x = leftPos + GAUGE_X;
         int y = topPos + PodMenu.PARTS_Y + 1;
@@ -152,13 +152,6 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         if (filled > 0) {
             graphics.fill(x + 1, y + 1, x + 1 + filled, y + GAUGE_HEIGHT - 1, tuning.phosphorColor());
         }
-        String litres = Component.translatable(
-                        "screen.deepcharter.pod.gauge",
-                        tenths(menu.fuelTenths()),
-                        OreEncumbrance.shown(menu.tankTenths()))
-                .getString()
-                .toUpperCase(Locale.ROOT);
-        CrtDraw.glowText(graphics, font, litres, x, y + GAUGE_HEIGHT + 3, tuning.phosphorColor());
     }
 
     private static String tenths(int tenths) {
@@ -177,8 +170,11 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 menu.spoil() >= 0
                         ? Component.translatable("screen.deepcharter.pod.spoil", menu.spoil(), lining.spoilCapacity())
                         : Component.translatable("screen.deepcharter.pod.no_hopper"));
-        // A stock pod with no hopper and no brick has no rack line: brick is the Brickworks' business (#2206).
-        if (menu.spoil() >= 0 || menu.bricks() > 0) {
+        lines.add(Component.translatable(
+                "screen.deepcharter.pod.gauge", tenths(menu.fuelTenths()), OreEncumbrance.shown(menu.tankTenths())));
+        // A stock pod with no hopper and no brick has no rack line: brick is the Brickworks' business (#2206). The
+        // line is last, over the rack's slot.
+        if (menu.rackShown()) {
             lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
         }
         return lines.stream()
@@ -208,7 +204,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 leftPos + PodMenu.HOLD_X,
                 topPos + LABEL_Y,
                 tuning.phosphorColor());
-        if (menu.seated() && packHoldsOre()) {
+        if (menu.seated() && menu.refusal().isEmpty() && packHoldsOre()) {
             CrtDraw.glowText(
                     graphics,
                     font,
@@ -263,9 +259,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
         Slot hovered = hoveredSlot;
-        if (hovered != null && menu.isHold(hovered)) {
+        if (hovered != null && (menu.isHold(hovered) || menu.isStore(hovered))) {
             Component drop = minecraft.options.keyDrop.getTranslatedKeyMessage();
             lines.add(Component.translatable("screen.deepcharter.pod.dump_tip", drop, drop));
+        }
+        if (hovered != null && menu.isHopper(hovered)) {
+            lines.add(hopperTip());
         }
         // A shift-click fits a unit without the cursor ever reaching an empty slot, so the unit says it too (#2217).
         if (hovered != null && !isPart(hovered) && PartUnits.trackOf(stack).isPresent()) {
@@ -312,12 +311,22 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         }
         if (menu.getCarried().isEmpty()) {
             // Wrapped, so a long ghost line (the strongbox's, #1878) fits the narrowest GUI.
-            typed.rule().ghost().ifPresent(ghost -> lines.addAll(ghostTooltip(font, ghost.label())));
+            if (menu.isHopper(slot)) {
+                lines.addAll(ghostTooltip(font, hopperTip()));
+            } else {
+                typed.rule().ghost().ifPresent(ghost -> lines.addAll(ghostTooltip(font, ghost.label())));
+            }
         }
         if (isPart(slot)) {
             lines.addAll(ghostTooltip(font, PodMenu.fittedForGood()));
         }
         return lines;
+    }
+
+    /** What the hopper is for, and how full it is: on every one of its slots. */
+    private Component hopperTip() {
+        return Component.translatable(
+                "screen.deepcharter.pod.hopper_tip", menu.hopperCount(), PodLiningTuning.DEFAULT.spoilCapacity());
     }
 
     /** A ghost slot's tooltip, wrapped at {@link #GHOST_TOOLTIP_WIDTH}. */
