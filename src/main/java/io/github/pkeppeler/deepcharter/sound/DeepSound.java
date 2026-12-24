@@ -52,9 +52,7 @@ public enum DeepSound {
     POD_GLAZE_BURN("pod.glaze_burn"),
     POD_COOLANT_QUENCH("pod.coolant_quench"),
     POD_SEEP_HISS("pod.seep_hiss"),
-    /** Water coming in: a rider's cab starting to leak (#2171). */
     POD_CAB_LEAK("pod.cab_leak"),
-    /** A rider's air line turning red (#2171). */
     POD_AIR_LOW("pod.air_low"),
     POD_SIGNAL_CRACKLE("pod.signal_crackle"),
     POD_SIGNAL_LOST("pod.signal_lost"),

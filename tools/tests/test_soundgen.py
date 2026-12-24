@@ -244,13 +244,18 @@ class CabSoundTest(unittest.TestCase):
         name = entry["name"].removeprefix("deepcharter:")
         return [v * entry.get("volume", 1.0) for v in recipes.render(name).left]
 
+    @staticmethod
+    def loudest_window(signal):
+        """The RMS of the loudest 0.4 s."""
+        window = round(0.4 * recipes.RATE)
+        starts = range(0, max(1, len(signal) - window), round(0.05 * recipes.RATE))
+        return max(math.sqrt(sum(v * v for v in signal[at : at + window]) / window) for at in starts)
+
     @classmethod
     def loudest(cls, event):
         """The loudest 0.4 s, as RMS behind a 120 Hz high-pass: the drones' sub-bass is not heard as loudness."""
         signal = dsp.filt(cls.as_played(event), "hp", 120, 0.7)
-        window = round(0.4 * recipes.RATE)
-        starts = range(0, max(1, len(signal) - window), round(0.05 * recipes.RATE))
-        return max(math.sqrt(sum(v * v for v in signal[at : at + window]) / window) for at in starts)
+        return cls.loudest_window(signal)
 
     def test_the_leak_is_louder_than_every_pod_loop_and_the_drone(self):
         leak = self.loudest("pod.cab_leak")
@@ -271,9 +276,7 @@ class CabSoundTest(unittest.TestCase):
         signal = cls.as_played(event)
         for _ in range(2):
             signal = dsp.filt(signal, "bp", 540, 2.7)
-        window = round(0.4 * recipes.RATE)
-        starts = range(0, max(1, len(signal) - window), round(0.05 * recipes.RATE))
-        return max(math.sqrt(sum(v * v for v in signal[at : at + window]) / window) for at in starts)
+        return cls.loudest_window(signal)
 
     def test_the_air_cue_rings_clear_of_the_drill(self):
         air = self.bottle_band("pod.air_low")

@@ -68,6 +68,8 @@ public class PodUnderWaterTest {
     /** The column of the room in the Quiet that warns of the flood below, inside layer 3's claim beside the other. */
     private static final int WARN_X = 21720;
 
+    private static final Identifier CAB_LEAK = DeepSound.POD_CAB_LEAK.event().location();
+    private static final Identifier AIR_LOW = DeepSound.POD_AIR_LOW.event().location();
     private static final int FLOOR = TestLayers.worldY(1, 60);
     /** How high over the floor a pod is let go, so its fall reaches a steady sink in water. */
     private static final int DROP = 6;
@@ -356,8 +358,6 @@ public class PodUnderWaterTest {
             seated[0] = pod;
         });
         List<MockPlayer> riders = List.of(pilot, crew);
-        Identifier leak = DeepSound.POD_CAB_LEAK.event().location();
-        Identifier low = DeepSound.POD_AIR_LOW.event().location();
         int settle = 10;
         int rearm = PodWaterTuning.DEFAULT.cueQuietSeconds() * 20 + 10;
         // The most air at which the line is red: the urgent seconds at the leak's rate.
@@ -380,21 +380,21 @@ public class PodUnderWaterTest {
             since[0] = helper.getTick();
             switch (step[0]++) {
                 case 0 -> {
-                    expectCues(helper, riders, leak, 1, low, 0, "at the leak's start");
+                    expectCues(helper, riders, 1, 0, "at the leak's start");
                     pod.setHull(pod.maxHull());
                 }
                 case 1 -> flood(pod);
                 case 2 -> {
-                    expectCues(helper, riders, leak, 1, low, 0, "after a bob");
+                    expectCues(helper, riders, 1, 0, "after a bob");
                     pilot.player().setAirSupply(red);
                 }
                 case 3 -> {
-                    expectCues(helper, List.of(pilot), leak, 1, low, 1, "once the pilot's air line is red");
-                    expectCues(helper, List.of(crew), leak, 1, low, 0, "while only the pilot's air line is red");
+                    expectCues(helper, List.of(pilot), 1, 1, "once the pilot's air line is red");
+                    expectCues(helper, List.of(crew), 1, 0, "while only the pilot's air line is red");
                     crew.player().setAirSupply(red);
                 }
                 case 4 -> {
-                    expectCues(helper, riders, leak, 1, low, 1, "once both air lines are red");
+                    expectCues(helper, riders, 1, 1, "once both air lines are red");
                     // Sealed: the cab fills the riders' air, and both cues' quiet time runs.
                     pod.setHull(pod.maxHull());
                 }
@@ -403,13 +403,13 @@ public class PodUnderWaterTest {
                     riders.forEach(rider -> rider.player().setAirSupply(red));
                 }
                 default -> {
-                    expectCues(helper, riders, leak, 2, low, 2, "after a long dry spell");
+                    expectCues(helper, riders, 2, 2, "after a long dry spell");
                     expect(
                             helper,
-                            !outsider.soundsHeard().contains(leak)
-                                    && !outsider.soundsHeard().contains(low)
-                                    && !outsider.soundsInTheWorld().contains(leak)
-                                    && !outsider.soundsInTheWorld().contains(low),
+                            !outsider.soundsHeard().contains(CAB_LEAK)
+                                    && !outsider.soundsHeard().contains(AIR_LOW)
+                                    && !outsider.soundsInTheWorld().contains(CAB_LEAK)
+                                    && !outsider.soundsInTheWorld().contains(AIR_LOW),
                             "no one outside the cab is sent its cues, the outsider heard %s and %s in the world",
                             outsider.soundsHeard(),
                             outsider.soundsInTheWorld());
@@ -426,17 +426,11 @@ public class PodUnderWaterTest {
         pod.setHull(pod.maxHull() * PodWaterTuning.DEFAULT.leakHullShare() - 1f);
     }
 
-    private static void expectCues(
-            GameTestHelper helper,
-            List<MockPlayer> riders,
-            Identifier leak,
-            int leaks,
-            Identifier low,
-            int lows,
-            String when) {
+    private static void expectCues(GameTestHelper helper, List<MockPlayer> riders, int leaks, int lows, String when) {
         for (MockPlayer rider : riders) {
-            long leakHeard = rider.soundsHeard().stream().filter(leak::equals).count();
-            long lowHeard = rider.soundsHeard().stream().filter(low::equals).count();
+            long leakHeard =
+                    rider.soundsHeard().stream().filter(CAB_LEAK::equals).count();
+            long lowHeard = rider.soundsHeard().stream().filter(AIR_LOW::equals).count();
             expect(
                     helper,
                     leakHeard == leaks && lowHeard == lows,
