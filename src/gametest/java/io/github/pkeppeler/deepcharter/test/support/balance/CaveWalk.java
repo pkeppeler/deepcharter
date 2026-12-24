@@ -280,7 +280,7 @@ final class CaveWalk {
     }
 
     /**
-     * Bores to {@code ore} from the place among {@code stands} that leaves the fewest slabs to drill, straight at it. An
+     * Bores to {@code ore} from the place among {@code stands} that leaves the fewest slabs to drill on the way. An
      * ore that none faces, such as one in a roof, takes a slab of its own.
      */
     private void boreTo(int ore, List<Integer> stands, Danger danger) {

@@ -98,9 +98,9 @@ final class Digging {
     }
 
     /**
-     * Each zone is dug from its top {@link #STARTS} times over, each time a part of a dive further down. The last dive of
-     * a zone is a short one, and how short is chance: without this a pod that lifts a twentieth more could seem to earn
-     * a tenth more, or nothing.
+     * Each zone is dug from its top {@link #STARTS} times over, each time a part of a dive further down. The last dive
+     * of a zone is a short one, and how short is chance: without this a pod that lifts a twentieth more could seem to
+     * earn a tenth more, or nothing.
      */
     private static Work work(RealPods.Fit fit, Ground ground) {
         List<Dive> dives = new ArrayList<>();
