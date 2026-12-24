@@ -398,7 +398,7 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** A part is bought once what it needs is there: none does only harm, as a hopper with no liner did. */
+    /** A part is bought once what it needs is there: no purchase does only harm, as a hopper with no liner did. */
     @GameTest
     public void noPurchaseMakesTheNextDivesWorse(GameTestHelper helper) {
         List<String> regretted = new Questions(WhatIf.AS_IT_IS).regretted();
