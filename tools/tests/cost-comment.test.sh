@@ -62,7 +62,7 @@ publish() { git add -A && git commit -qm "${1:-change}" && git push -qf origin p
 # gate <body> <path or previous:path>...: check_cost_pair on PR 2000 as #7's head, with those files as GitHub lists them.
 # Sets rc and out.
 gate() {
-  local body=$1 spec files=""
+  local text=$1 spec files=""
   shift
   for spec in "$@"; do
     if [[ $spec == *:* ]]; then
@@ -72,12 +72,13 @@ gate() {
     fi
   done
   rc=0
+  # shellcheck disable=SC2034 # the sourced lib reads them
   out=$(
     repo=pkeppeler/deepcharter
-    # shellcheck source=../lib/pr-body-checks.sh
+    # shellcheck source=/dev/null
     source "$tools/lib/pr-body-checks.sh"
     # The PR number is past the gate's first; its pull ref is #7's.
-    pr=7 COST_PAIR_FIRST_PR=1 sha=$head body=$body pr_files=${files%$'\n'}
+    pr=7 COST_PAIR_FIRST_PR=1 sha=$head body=$text pr_files=${files%$'\n'}
     check_cost_pair 2>&1
   ) || rc=$?
 }
@@ -91,7 +92,6 @@ branch && comment "$fill" && publish
 gate "" "$fill"
 allowed "comment-only: a worldgen PR owes no line"
 git checkout -q main && code "$hosts" && git commit -qam "main moves" && git push -q origin main
-moved=$(git rev-parse HEAD)
 gate "" "$fill"
 allowed "comment-only: what main landed since the branch point is not the PR's"
 git checkout -q pr && git merge -q --no-edit main && git push -qf origin pr:refs/pull/7/head && head=$(git rev-parse HEAD)

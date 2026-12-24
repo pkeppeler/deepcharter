@@ -147,7 +147,8 @@ set_draft() {
 warn_gate() {
   local report rc=0 line refusals=0
   report=$(
-    # shellcheck source=lib/pr-body-checks.sh
+    # Not followed: the lib's own $branch stays in this subshell.
+    # shellcheck source=/dev/null
     source "$tools/lib/pr-body-checks.sh"
     preview_body_checks 2>&1
   ) || rc=$?
