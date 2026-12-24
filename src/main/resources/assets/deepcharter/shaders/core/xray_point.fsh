@@ -10,7 +10,7 @@ layout(location = 0) out vec4 fragColor;
 
 void main() {
     // Square, as the blocks and the screen's pixels are: the mark itself, and a glow that ends at the edge.
-    float out_ = max(abs(corner.x), abs(corner.y)) * ModelOffset.z;
-    float glow = out_ <= 1.0 ? 1.0 : 0.35 * (ModelOffset.z - out_) / max(ModelOffset.z - 1.0, 0.001);
+    float away = max(abs(corner.x), abs(corner.y)) * ModelOffset.z;
+    float glow = away <= 1.0 ? 1.0 : 0.35 * (ModelOffset.z - away) / max(ModelOffset.z - 1.0, 0.001);
     fragColor = vec4(vertexColor.rgb * glow, glow);
 }

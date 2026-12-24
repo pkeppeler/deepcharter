@@ -62,20 +62,20 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
     /** Light as strong as its alpha. */
     private static final BlendFunction FAINT_LIGHT = new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE);
 
-    private static final RenderPipeline SOLID = shapes("xray_solid", ColorTargetState.DEFAULT, true);
-    private static final RenderPipeline CAVES =
-            shapes("xray_caves", new ColorTargetState(BlendFunction.TRANSLUCENT), false);
-    private static final RenderPipeline SHELL = shapes("xray_shell", new ColorTargetState(FAINT_LIGHT), false);
-    private static final RenderPipeline POINTS = RenderPipelines.register(builder("xray_points")
-            .withVertexShader(id("core/xray_point"))
-            .withFragmentShader(id("core/xray_point"))
-            .withColorTargetState(new ColorTargetState(BlendFunction.MAX))
-            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-            .withCull(false)
-            .build());
+    // Not registered with the game, which would stop at start-up on a driver that refuses one: they are compiled when
+    // the
+    // view is first drawn, and one that fails refuses the view alone.
+    private static final RenderPipeline SOLID =
+            shapes("xray_solid", "minecraft:core/position_color", ColorTargetState.DEFAULT, true);
+    private static final RenderPipeline CAVES = shapes(
+            "xray_caves", "minecraft:core/position_color", new ColorTargetState(BlendFunction.TRANSLUCENT), false);
+    private static final RenderPipeline SHELL =
+            shapes("xray_shell", "deepcharter:core/xray_shell", new ColorTargetState(FAINT_LIGHT), false);
+    private static final RenderPipeline ORE = points("xray_ore", new ColorTargetState(BlendFunction.MAX), false);
+    private static final RenderPipeline TRAIL = points("xray_trail", ColorTargetState.DEFAULT, true);
 
     /** What the texture shows, so that a frame like the last one costs nothing. */
-    private record Shown(XrayModel model, int version, XrayCamera camera) {}
+    private record Shown(XrayModel model, int version, XrayCamera camera, XrayOre ore) {}
 
     /** A region in sight, and whether it is near enough for its blocks. */
     private record InSight(XrayRegion region, boolean near) {}
@@ -130,18 +130,42 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
                 .withPrimitiveTopology(PrimitiveTopology.QUADS);
     }
 
-    /** Coloured shapes by the game's own shader, so that nothing but the marks needs one of ours. */
-    private static RenderPipeline shapes(String name, ColorTargetState colour, boolean hides) {
-        return RenderPipelines.register(builder(name)
-                .withVertexShader("core/position_color")
+    /** Coloured shapes, by the game's own shaders but for the shell's corners, which grow dim with the distance. */
+    private static RenderPipeline shapes(String name, String corners, ColorTargetState colour, boolean hides) {
+        return builder(name)
+                .withVertexShader(Identifier.parse(corners))
                 .withFragmentShader("core/position_color")
                 .withColorTargetState(colour)
                 .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, hides))
-                .build());
+                .build();
+    }
+
+    /** Squares that face the eye, each round one place. */
+    private static RenderPipeline points(String name, ColorTargetState colour, boolean hides) {
+        return builder(name)
+                .withVertexShader(id("core/xray_point"))
+                .withFragmentShader(id("core/xray_point"))
+                .withColorTargetState(colour)
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, hides))
+                .withCull(false)
+                .build();
     }
 
     @Override
     public void prepare(XrayRenderState state, GuiRenderState gui, FeatureRenderDispatcher features, int guiScale) {
+        if (state.model().isRefused()) {
+            return;
+        }
+        try {
+            show(state, gui, guiScale);
+        } catch (RuntimeException e) {
+            // Any of the graphics card's refusals: a buffer, a texture or a shader. The screen says so.
+            state.model().refuse(e);
+            close();
+        }
+    }
+
+    private void show(XrayRenderState state, GuiRenderState gui, int guiScale) {
         XrayModel model = state.model();
         state.stats().frame();
         model.update();
@@ -156,7 +180,7 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
             target = into;
             shown = null;
         }
-        Shown now = new Shown(model, model.version(), state.camera());
+        Shown now = new Shown(model, model.version(), state.camera(), state.ore());
         if (!now.equals(shown)) {
             draw(into, state, width, height);
             shown = now;
@@ -192,13 +216,6 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
         Vector4f back = ARGB.vector4fFromARGB32(ARGB.opaque(look.backColor())); // colour-ok: the theme's
         GpuBufferSlice projected = projectionBuffer.getBuffer(projection);
         List<InSight> inSight = inSight(model, state.camera(), view, height);
-        // The most a mark's glow reaches past it, and the least it reaches itself, as a share of the view.
-        Vector3f points = new Vector3f(
-                (float) look.pointPixels() / width,
-                (float) look.pointPixels() / height,
-                look.pointGlowPercent() / 100f);
-        GpuBufferSlice transforms =
-                RenderSystem.getDynamicUniforms().writeTransform(view, new Vector4f(1), points, new Matrix4f());
         int most = inSight.stream()
                 .mapToInt(seen -> seen.region().mostQuads())
                 .max()
@@ -206,6 +223,7 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
         RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         GpuBuffer index = indices.getBuffer(6 * Math.max(1, most));
 
+        List<Step> steps = steps(look, view, state.ore(), width, height);
         boolean timed = beginTimer();
         int quads = 0;
         int draws = 0;
@@ -217,19 +235,21 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
                         Optional.of(back),
                         into.depthView(),
                         OptionalDouble.of(RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE))) {
-            for (Step step : Step.values()) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(step.pipeline));
+            for (Step step : steps) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(step.pipeline()));
                 pass.setUniform("Projection", projected);
-                pass.setUniform("DynamicTransforms", transforms);
+                pass.setUniform("DynamicTransforms", step.transforms());
                 pass.setIndexBuffer(index, indices.type());
                 for (GpuBuffer buffer : model.heap().buffers()) {
                     XrayDraws parts = new XrayDraws();
                     for (InSight seen : inSight) {
-                        Layer layer = seen.near() ? step.near : step.far;
-                        if (seen.region().buffer() == buffer && seen.region().quads(layer) > 0) {
-                            parts.add(
-                                    seen.region().firstCorner(layer),
-                                    seen.region().quads(layer));
+                        for (Layer layer : seen.near() ? step.near() : step.far()) {
+                            if (seen.region().buffer() == buffer
+                                    && seen.region().quads(layer) > 0) {
+                                parts.add(
+                                        seen.region().firstCorner(layer),
+                                        seen.region().quads(layer));
+                            }
                         }
                     }
                     if (parts.quads() > 0) {
@@ -249,22 +269,45 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
                         new XrayStats.Load(2 * quads, draws, model.heap().bytes()));
     }
 
-    /** What is drawn after what: the marks shine through the caves, and the shell lies over all. */
-    private enum Step {
-        SOLID(XrayRenderer.SOLID, Layer.NEAR_SOLID, Layer.FAR_SOLID),
-        CAVES(XrayRenderer.CAVES, Layer.NEAR_CAVES, Layer.FAR_CAVES),
-        POINTS(XrayRenderer.POINTS, Layer.NEAR_POINTS, Layer.FAR_POINTS),
-        SHELL(XrayRenderer.SHELL, Layer.SHELL, Layer.SHELL);
+    /** One kind of shape, and which layers of a near and of a far region are of it. */
+    private record Step(RenderPipeline pipeline, GpuBufferSlice transforms, List<Layer> near, List<Layer> far) {}
 
-        private final RenderPipeline pipeline;
-        private final Layer near;
-        private final Layer far;
-
-        Step(RenderPipeline pipeline, Layer near, Layer far) {
-            this.pipeline = pipeline;
-            this.near = near;
-            this.far = far;
+    /** What is drawn after what: a tunnel seen from afar lies over all that would hide it. */
+    private static List<Step> steps(XrayLook look, Matrix4f view, XrayOre ore, int width, int height) {
+        GpuBufferSlice plain = transforms(view, new Vector4f(1), new Vector3f());
+        // The numbers that xray_shell.vsh and xray_point.vsh read, which say what each is.
+        GpuBufferSlice shell = transforms(
+                view, new Vector4f(1), new Vector3f(height, (float) look.shellPixels(), look.shellFarPercent() / 100f));
+        GpuBufferSlice marks = transforms(
+                view,
+                new Vector4f((float) look.markGonePixels(), (float) look.markFullPixels(), height, 1),
+                new Vector3f(0, 0, look.markGlowPercent() / 100f));
+        GpuBufferSlice trail = transforms(
+                view,
+                new Vector4f(-1, 0, height, 1),
+                new Vector3f((float) look.tunnelPixels() / width, (float) look.tunnelPixels() / height, 1));
+        List<Step> steps = new ArrayList<>(List.of(
+                new Step(SOLID, plain, List.of(Layer.NEAR_SOLID), List.of(Layer.FAR_SOLID)),
+                new Step(CAVES, plain, List.of(Layer.NEAR_CAVES), List.of(Layer.FAR_CAVES)),
+                new Step(SHELL, shell, List.of(Layer.SHELL), List.of(Layer.SHELL))));
+        switch (ore) {
+            case ALL ->
+                steps.add(new Step(
+                        ORE,
+                        marks,
+                        List.of(Layer.SIGNS, Layer.NEAR_ORE, Layer.NEAR_DEEP_ORE),
+                        List.of(Layer.SIGNS, Layer.FAR_ORE, Layer.FAR_DEEP_ORE)));
+            case NEAR ->
+                steps.add(new Step(
+                        ORE, marks, List.of(Layer.SIGNS, Layer.NEAR_ORE), List.of(Layer.SIGNS, Layer.FAR_ORE)));
+            case NONE -> steps.add(new Step(ORE, marks, List.of(Layer.SIGNS), List.of(Layer.SIGNS)));
         }
+        steps.add(new Step(TRAIL, trail, List.of(), List.of(Layer.TRAIL)));
+        return steps;
+    }
+
+    private static GpuBufferSlice transforms(Matrix4f view, Vector4f first, Vector3f second) {
+        return RenderSystem.getDynamicUniforms().writeTransform(view, first, second, new Matrix4f());
     }
 
     private List<InSight> inSight(XrayModel model, XrayCamera camera, Matrix4f view, int height) {
@@ -281,7 +324,7 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
             float y = (float) (middle.y - model.anchor().getY());
             float z = (float) (middle.z - model.anchor().getZ());
             if (sight.testAab(x - half, y - half, z - half, x + half, y + half, z + half)) {
-                boolean near = camera.pixelsABlock(height, middle.distanceTo(eye) - half) >= NEAR_PIXELS;
+                boolean near = XrayCamera.pixelsABlock(height, middle.distanceTo(eye) - half) >= NEAR_PIXELS;
                 found.add(new InSight(entry.getValue(), near));
             }
         });

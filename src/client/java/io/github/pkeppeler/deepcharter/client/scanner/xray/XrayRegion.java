@@ -1,18 +1,20 @@
 package io.github.pkeppeler.deepcharter.client.scanner.xray;
 
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Detail;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Face;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Mesh;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Point;
 import io.github.pkeppeler.deepcharter.client.theme.XrayLook;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import java.nio.ByteBuffer;
-import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
+import java.util.function.LongUnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -30,15 +32,22 @@ final class XrayRegion {
     /** A corner is its place, three floats, and its colour, four bytes: the game's own format for coloured shapes. */
     static final int QUAD_BYTES = 4 * 16;
 
-    /** What is drawn in one draw call. A view draws a region's near or its far ones, and always the shell. */
+    /** What is drawn alike. A view draws a region's near or its far ones, and always the shell. */
     enum Layer {
         NEAR_SOLID,
         NEAR_CAVES,
         FAR_SOLID,
         FAR_CAVES,
+        /** What was dug, over the far shapes. */
+        TRAIL,
         SHELL,
-        NEAR_POINTS,
-        FAR_POINTS
+        /** Ore near open space, and the rest. */
+        NEAR_ORE,
+        NEAR_DEEP_ORE,
+        FAR_ORE,
+        FAR_DEEP_ORE,
+        /** Gas and finds. */
+        SIGNS
     }
 
     private record Part(int first, int quads) {}
@@ -66,36 +75,65 @@ final class XrayRegion {
                 Math.floorDiv(SectionPos.z(section), CUBES));
     }
 
-    /** Lays out the shapes of {@code cubes}, by their sections, with every place from {@code anchor}. Any thread. */
-    static Built build(Collection<Map.Entry<Long, Mesh>> cubes, BlockPos anchor, XrayPalette palette, XrayLook look) {
+    /**
+     * Lays out the shapes of {@code cubes}, by their sections, with every place from {@code anchor}. Any thread.
+     *
+     * @param spaceOf the {@link XraySpace} bits of a cube, of this region or beside it
+     */
+    static Built build(
+            Map<Long, Mesh> cubes, LongUnaryOperator spaceOf, BlockPos anchor, XrayPalette palette, XrayLook look) {
+        Map<Long, Ore> ores = new HashMap<>();
         int quads = 0;
-        for (Map.Entry<Long, Mesh> cube : cubes) {
+        for (Map.Entry<Long, Mesh> cube : cubes.entrySet()) {
             Mesh mesh = cube.getValue();
+            Ore ore = Ore.of(mesh.ore(), new XraySpace(cube.getKey(), spaceOf));
+            ores.put(cube.getKey(), ore);
             quads += mesh.near().size() + mesh.far().size() + mesh.shell().size();
-            for (Detail detail : Detail.values()) {
-                quads += mesh.points(detail).size();
-            }
+            quads += mesh.trail().size() + mesh.signs().size() + ore.size();
         }
         ByteBuffer bytes = MemoryUtil.memAlloc(Math.max(quads, 1) * QUAD_BYTES);
         Map<Layer, Part> parts = new EnumMap<>(Layer.class);
         for (Layer layer : Layer.values()) {
             int first = bytes.position() / QUAD_BYTES;
-            for (Map.Entry<Long, Mesh> cube : cubes) {
-                BlockPos corner = SectionPos.of(cube.getKey()).origin().subtract(anchor);
-                Mesh mesh = cube.getValue();
+            cubes.forEach((section, mesh) -> {
+                BlockPos corner = SectionPos.of(section).origin().subtract(anchor);
+                Ore ore = Objects.requireNonNull(ores.get(section), "gathered for each cube");
+                IntUnaryOperator ofMark = palette.colours()::getInt;
                 switch (layer) {
                     case NEAR_SOLID -> faces(bytes, mesh.near(), corner, look, code -> code != XrayPalette.CAVE);
                     case NEAR_CAVES -> faces(bytes, mesh.near(), corner, look, code -> code == XrayPalette.CAVE);
                     case FAR_SOLID -> faces(bytes, mesh.far(), corner, look, code -> code != XrayPalette.CAVE);
                     case FAR_CAVES -> faces(bytes, mesh.far(), corner, look, code -> code == XrayPalette.CAVE);
+                    case TRAIL -> points(bytes, mesh.trail(), corner, code -> whole(look, code));
                     case SHELL -> faces(bytes, mesh.shell(), corner, look, _ -> true);
-                    case NEAR_POINTS -> points(bytes, mesh.points(Detail.VEINS), corner, palette);
-                    case FAR_POINTS -> points(bytes, mesh.points(Detail.SEAMS), corner, palette);
+                    case SIGNS -> points(bytes, mesh.signs(), corner, ofMark);
+                    case NEAR_ORE -> points(bytes, ore.near(), corner, ofMark);
+                    case NEAR_DEEP_ORE -> points(bytes, ore.nearDeep(), corner, ofMark);
+                    case FAR_ORE -> points(bytes, ore.far(), corner, ofMark);
+                    case FAR_DEEP_ORE -> points(bytes, ore.farDeep(), corner, ofMark);
                 }
-            }
+            });
             parts.put(layer, new Part(first, bytes.position() / QUAD_BYTES - first));
         }
         return new Built(bytes.flip(), parts);
+    }
+
+    /** A cube's marks near open space and the deep rest, each for a near view and gathered for a far one. */
+    private record Ore(IntList near, IntList nearDeep, IntList far, IntList farDeep) {
+        static Ore of(IntList marks, XraySpace space) {
+            IntList near = new IntArrayList();
+            IntList deep = new IntArrayList();
+            for (int i = 0; i < marks.size(); i++) {
+                int mark = marks.getInt(i);
+                (space.isNear(Point.x(mark), Point.y(mark), Point.z(mark)) ? near : deep).add(mark);
+            }
+            return new Ore(
+                    near, deep, XrayMesher.gathered(near, XrayMesher.SIDE), XrayMesher.gathered(deep, XrayMesher.SIDE));
+        }
+
+        int size() {
+            return near.size() + nearDeep.size() + far.size() + farDeep.size();
+        }
     }
 
     private static void faces(ByteBuffer bytes, IntList faces, BlockPos corner, XrayLook look, IntPredicate wanted) {
@@ -125,11 +163,11 @@ final class XrayRegion {
         }
     }
 
-    private static void points(ByteBuffer bytes, IntList points, BlockPos corner, XrayPalette palette) {
+    private static void points(ByteBuffer bytes, IntList points, BlockPos corner, IntUnaryOperator colourOf) {
         for (int i = 0; i < points.size(); i++) {
             int point = points.getInt(i);
             // Its size goes to the shader in place of the alpha.
-            int whole = palette.colours().getInt(Point.colour(point));
+            int whole = colourOf.applyAsInt(Point.colour(point));
             int colour = ARGB.color(Point.halves(point), whole); // colour-ok: the palette's
             for (int at = 0; at < 4; at++) {
                 corner(
@@ -148,14 +186,20 @@ final class XrayRegion {
         bytes.put((byte) ARGB.blue(colour)).put((byte) ARGB.alpha(colour));
     }
 
-    private static int colour(XrayLook look, int code, Direction direction) {
-        int whole = switch (code) {
+    /** The colour of {@code code} before it is shaded. */
+    private static int whole(XrayLook look, int code) {
+        return switch (code) {
             case XrayPalette.TUNNEL -> look.tunnelColor();
             case XrayPalette.CREW -> look.crewColor();
             case XrayPalette.LAVA -> look.lavaColor();
             case XrayPalette.CAVE -> look.caveColor();
+            case XrayPalette.OPEN_END -> look.openEndColor();
             default -> look.shellColor();
         };
+    }
+
+    private static int colour(XrayLook look, int code, Direction direction) {
+        int whole = whole(look, code);
         int percent = switch (direction) {
             case UP -> look.topPercent();
             case DOWN -> look.bottomPercent();

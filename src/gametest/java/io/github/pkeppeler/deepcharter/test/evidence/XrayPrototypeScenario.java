@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMine;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMineScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayModel;
+import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayOre;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -49,7 +50,11 @@ public class XrayPrototypeScenario extends EvidenceScenario {
         LOGGER.info("x-ray {}: built in {} ms, {}", name, (System.nanoTime() - start) / 1_000_000, screen.work());
 
         still(context, screen, name, "whole");
+        context.runOnClient(client -> screen.show(XrayOre.NEAR));
+        still(context, screen, name, "whole-near-ore");
         look(context, screen, new Vec3(110, -300, 0), 30, 25, 520);
+        still(context, screen, name, "levels-near-ore");
+        context.runOnClient(client -> screen.show(XrayOre.ALL));
         still(context, screen, name, "levels");
         look(context, screen, new Vec3(20, -125, 0), 40, 30, 130);
         still(context, screen, name, "near");

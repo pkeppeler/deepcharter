@@ -41,6 +41,7 @@ part map_memory: 0, 1 from stock to tier 1
 part map_above: 0, 1 from stock to tier 1
 part map_outlines: 0, 1 from stock to tier 1
 part map_crew: 0, 1 from stock to tier 1
+part map_xray: 0, 1 from stock to tier 1
 rock topsoil_claims: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.07%
 rock stone_benches: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.036%
 rock deep_claim: ironium 1.9667%, bronzium 2.36%, silverium 0.5583%, goldium 0.1117%, platinium 0.0033%, claim_tools 0.039%
@@ -148,7 +149,7 @@ upgrade engine 6: $118,750, no built pod takes it
 upgrade radiator 1: $500, solo 46 min (38 to 54), crew of 4 first 34, all 50
 upgrade radiator 2: $1,125, solo 95 min (75 to 115), crew of 4 first 80, all 100
 upgrade radiator 3: $4,688, solo 190 min (155 to 220), crew of 4 first 175, all 180
-upgrade radiator 4: $23,750, solo 260 min (220 to 310), crew of 4 first 250, all 270
+upgrade radiator 4: $23,750, solo 260 min (220 to 310), crew of 4 first 250, all 260
 upgrade radiator 5: $118,750, no built pod takes it
 upgrade scanner 1: $100, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 3, straight down 3
 upgrade scanner 2: $475, solo 40 min (34 to 48), crew of 4 first 18, all 44
@@ -183,6 +184,7 @@ upgrade map_memory 1: $250, solo 15 min (13 to 16), crew of 4 first 15, all 10
 upgrade map_above 1: $750, solo 65 min (52 to 75), crew of 4 first 52, all 70
 upgrade map_outlines 1: $1,000, solo 80 min (65 to 95), crew of 4 first 65, all 85
 upgrade map_crew 1: $2,500, solo 165 min (135 to 200), crew of 4 first 140, all 175
+upgrade map_xray 1: $50,000, solo 290 min (240 to 350), crew of 4 first 270, all 310
 upgrade suit_heat 1: $450, solo 36 min (30 to 48), crew of 4 first 28, all 44
 upgrade suit_heat 2: $1,100, an extra, bought once nothing else is left
 upgrade suit_heat 3: $2,500, an extra, bought once nothing else is left
@@ -267,6 +269,7 @@ answer payoff map_memory 1: sight, stated and not measured
 answer payoff map_above 1: sight, stated and not measured
 answer payoff map_outlines 1: sight, stated and not measured
 answer payoff map_crew 1: sight, stated and not measured
+answer payoff map_xray 1: sight, stated and not measured
 answer payoff suit_heat 1: time on foot, stated and not measured
 answer payoff suit_heat 2: time on foot, stated and not measured
 answer payoff suit_heat 3: time on foot, stated and not measured
@@ -308,8 +311,8 @@ answer choice coolant 2: WARNING: hull 1 costs no more, does no less of anything
 answer extras core for layer 2, one player: hull; every other track is an extra
 answer extras core for layer 3, one player: drill, fuel_tank; every other track is an extra
 answer extras core for layer 4, one player: drill, engine, fuel_tank; every other track is an extra
-answer extras upgrades: 260 min for one player, 270 for a crew of 4
-answer extras everything, the tools too: 290 min for one player, 300 for a crew of 4
+answer extras upgrades: 290 min for one player, 310 for a crew of 4
+answer extras everything, the tools too: 320 min for one player, 340 for a crew of 4
 assumption aim_seconds: 8, worth measuring
 assumption seen_per_taken: 2, worth measuring
 assumption bore_yield: 0.7, worth measuring

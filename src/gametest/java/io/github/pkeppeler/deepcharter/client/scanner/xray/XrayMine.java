@@ -87,7 +87,7 @@ public final class XrayMine {
                 0xFFC8243E,
                 0xFF4A7CFF); // colour-ok: made-up ground
         for (int ore = 0; ore < ORES; ore++) {
-            codes[FIRST_ORE + ore] = XrayPalette.MARK;
+            codes[FIRST_ORE + ore] = XrayPalette.ORE;
             marks[FIRST_ORE + ore] = (byte) ore;
         }
         return new XrayPalette(ByteList.of(codes), ByteList.of(marks), colours);

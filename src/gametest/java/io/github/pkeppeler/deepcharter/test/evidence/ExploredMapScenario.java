@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -10,6 +11,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -77,6 +79,11 @@ public class ExploredMapScenario extends EvidenceScenario {
 
     private static final int LAVA_ROWS = 160;
     private static final int SHORT_OF_LAVA = 6;
+    /** The 3D view's turn, half a degree a pixel, and its steps of the wheel after it. */
+    private static final int TURN_FRAMES = 72;
+
+    private static final int TURN_PIXELS = 10;
+    private static final int ZOOM_STEPS = 6;
     private static final int WALK_SEARCH = 20_000;
     private static final int LAMP_EVERY = 6;
     private static final int WALK_REACH = 30;
@@ -255,6 +262,7 @@ public class ExploredMapScenario extends EvidenceScenario {
                             Leg.head(X, -110, Z)));
             context.waitTicks(20);
             pictures(context, cave, lava);
+            inThreeD(context, singleplayer, cave);
             oneSideViewAndAFind(context, singleplayer.getServer());
         } finally {
             touring.set(Optional.empty());
@@ -458,6 +466,59 @@ public class ExploredMapScenario extends EvidenceScenario {
             context.runOnClient(client -> screen(client.gui.screen()).look(X + 0.5, y, Z + 0.5));
             context.waitTick();
             frame(context);
+        }
+        closeMap(context);
+    }
+
+    /** The same mine in 3D (#2292): whole, by the cave, in the smallest window and turned once round. */
+    private void inThreeD(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos cave) {
+        WaypointScene.fit(singleplayer, ComponentTrack.MAP_XRAY);
+        context.waitTicks(20);
+        context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(5);
+        openMap(context);
+        ClientWait.until(
+                context, "the map whole", client -> !screen(client.gui.screen()).loading());
+        shot(context, "20-in-3d", 60, screen -> {
+            screen.zoomTo(3);
+            screen.moveTo(new BlockPos(X - 30, -150, Z));
+            screen.show3d(true);
+        });
+        shot(context, "21-in-3d-the-cave", 20, screen -> {
+            screen.show3d(false);
+            screen.zoomTo(7);
+            screen.moveTo(cave);
+            screen.show3d(true);
+        });
+        context.getInput().resizeWindow(640, 480);
+        shot(context, "22-in-3d-small-window", 10, screen -> {});
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(5);
+        context.runOnClient(client -> {
+            ExploredViewScreen screen = screen(client.gui.screen());
+            screen.show3d(false);
+            screen.zoomTo(4);
+            screen.moveTo(new BlockPos(X - 20, -130, Z));
+            screen.show3d(true);
+        });
+        // By the mouse, as a player does: once round with the right button, then nearer with the wheel.
+        int[] middle =
+                context.computeOnClient(client -> screen(client.gui.screen()).middle());
+        int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        context.getInput().setCursorPos(middle[0] * scale, middle[1] * scale);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        for (int i = 0; i < TURN_FRAMES; i++) {
+            context.getInput().moveCursor(TURN_PIXELS * scale, 0);
+            context.waitTick();
+            frame(context);
+        }
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        for (int i = 0; i < ZOOM_STEPS; i++) {
+            context.getInput().scroll(1);
+            for (int hold = 0; hold < 4; hold++) {
+                context.waitTick();
+                frame(context);
+            }
         }
         closeMap(context);
     }

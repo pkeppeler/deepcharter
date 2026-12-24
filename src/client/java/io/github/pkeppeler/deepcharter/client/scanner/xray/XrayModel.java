@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.scanner.xray;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Mesh;
 import io.github.pkeppeler.deepcharter.client.theme.XrayLook;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,6 +51,7 @@ public final class XrayModel implements AutoCloseable {
     private final XrayHeap heap = new XrayHeap();
     private final List<Job> jobs = new ArrayList<>();
     private int version;
+    private boolean refused;
     private Work work = new Work(0, 0, 0, 0, 0);
 
     /** Where the ground comes from. */
@@ -61,7 +64,7 @@ public final class XrayModel implements AutoCloseable {
 
     private record Done(Map<Long, Mesh> meshes, XrayRegion.Built built, long nanos) {}
 
-    private record Job(long region, CompletableFuture<Done> done) {}
+    private record Job(long region, LongOpenHashSet cubes, CompletableFuture<Done> done) {}
 
     /**
      * What has been done since the start.
@@ -90,16 +93,16 @@ public final class XrayModel implements AutoCloseable {
         this.look = look;
     }
 
-    BlockPos anchor() {
+    public BlockPos anchor() {
         return anchor;
     }
 
-    XrayLook look() {
+    public XrayLook look() {
         return look;
     }
 
     /** Differs after each change of what is drawn. */
-    int version() {
+    public int version() {
         return version;
     }
 
@@ -137,6 +140,25 @@ public final class XrayModel implements AutoCloseable {
         waiting.add(region);
     }
 
+    /** Whether open space lies near {@code pos}, as {@link XrayOre#NEAR} has it. */
+    public boolean isNearSpace(BlockPos pos) {
+        XraySpace round = new XraySpace(
+                SectionPos.asLong(pos),
+                section -> space(
+                        Optional.ofNullable(meshes.get(XrayRegion.of(section))).orElse(Map.of()), section));
+        return round.isNear(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+    }
+
+    /** Whether the graphics card or its driver would not draw the view: it is not tried again. */
+    public boolean isRefused() {
+        return refused;
+    }
+
+    void refuse(RuntimeException why) {
+        DeepCharter.LOGGER.error("The 3D view of the mine cannot be drawn here; the flat views go on", why);
+        refused = true;
+    }
+
     /** Takes in what the workers have done, and gives them the next regions. Once a frame, before the drawing. */
     void update() {
         if (isWhole()) {
@@ -170,7 +192,13 @@ public final class XrayModel implements AutoCloseable {
             DeepCharter.LOGGER.error("A part of the 3D view is not shown", e);
             return 0;
         }
-        meshes.put(job.region(), done.meshes());
+        Map<Long, Mesh> before =
+                Optional.ofNullable(meshes.put(job.region(), done.meshes())).orElse(Map.of());
+        job.cubes().forEach((long cube) -> {
+            if (space(before, cube) != space(done.meshes(), cube)) {
+                layOutBeside(job.region(), cube);
+            }
+        });
         int bytes = done.built().bytes().remaining();
         XrayRegion old = regions.put(job.region(), XrayRegion.upload(done.built(), heap));
         if (old != null) {
@@ -181,8 +209,61 @@ public final class XrayModel implements AutoCloseable {
         return bytes;
     }
 
+    /** The {@link XraySpace} bits of the cube {@code section} among {@code cubes}. */
+    private static long space(Map<Long, Mesh> cubes, long section) {
+        Mesh mesh = cubes.get(section);
+        return mesh == null ? 0 : mesh.space();
+    }
+
+    /** The open space of {@code section} has changed: the regions beside it with ore near it are laid out again. */
+    private void layOutBeside(long region, long section) {
+        around(section, beside -> {
+            long other = XrayRegion.of(beside);
+            Map<Long, Mesh> cubes = meshes.get(other);
+            Mesh mesh = other == region || cubes == null ? null : cubes.get(beside);
+            if (mesh != null && !mesh.ore().isEmpty()) {
+                waiting.add(other);
+            }
+        });
+    }
+
+    /** Hands {@code each} the cubes that touch {@code section}, at a corner too. */
+    private static void around(long section, LongConsumer each) {
+        for (int i = 0; i < 27; i++) {
+            if (i != 13) {
+                each.accept(SectionPos.offset(section, i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1));
+            }
+        }
+    }
+
+    /** The space of the cubes that touch the region {@code region} from outside, where they have any. */
+    private Long2LongOpenHashMap spaceBeside(long region) {
+        Long2LongOpenHashMap space = new Long2LongOpenHashMap();
+        int side = XrayRegion.CUBES;
+        for (int x = -1; x <= side; x++) {
+            for (int y = -1; y <= side; y++) {
+                for (int z = -1; z <= side; z++) {
+                    if (x >= 0 && x < side && y >= 0 && y < side && z >= 0 && z < side) {
+                        continue;
+                    }
+                    long cube = SectionPos.asLong(
+                            SectionPos.x(region) * side + x,
+                            SectionPos.y(region) * side + y,
+                            SectionPos.z(region) * side + z);
+                    long bits = space(
+                            Optional.ofNullable(meshes.get(XrayRegion.of(cube))).orElse(Map.of()), cube);
+                    if (bits != 0) {
+                        space.put(cube, bits);
+                    }
+                }
+            }
+        }
+        return space;
+    }
+
     private void start(long region) {
-        LongOpenHashSet cubes = changed.remove(region);
+        // None when only the ground beside it has changed.
+        LongOpenHashSet cubes = Optional.ofNullable(changed.remove(region)).orElseGet(LongOpenHashSet::new);
         Map<Long, Supplier<short[]>> ground = new HashMap<>();
         cubes.forEach((long section) -> {
             source.cube(section).ifPresent(cube -> ground.put(section, cube));
@@ -193,16 +274,22 @@ public final class XrayModel implements AutoCloseable {
         });
         Map<Long, Mesh> before = Optional.ofNullable(meshes.get(region)).orElse(Map.of());
         XrayPalette palette = source.palette();
+        Long2LongOpenHashMap beside = spaceBeside(region);
         work = work.plus(cubes.size(), 0, 0, 0, 0);
         jobs.add(new Job(
                 region,
+                cubes,
                 CompletableFuture.supplyAsync(
-                        () -> workOut(cubes, ground, before, palette), Util.backgroundExecutor())));
+                        () -> workOut(cubes, ground, before, beside, palette), Util.backgroundExecutor())));
     }
 
     /** Runs on a worker thread. */
     private Done workOut(
-            Collection<Long> cubes, Map<Long, Supplier<short[]>> ground, Map<Long, Mesh> before, XrayPalette palette) {
+            Collection<Long> cubes,
+            Map<Long, Supplier<short[]>> ground,
+            Map<Long, Mesh> before,
+            Long2LongOpenHashMap spaceBeside,
+            XrayPalette palette) {
         long start = System.nanoTime();
         Map<Long, short[]> unpacked = new HashMap<>();
         ground.forEach((section, cube) -> unpacked.put(section, cube.get()));
@@ -220,7 +307,12 @@ public final class XrayModel implements AutoCloseable {
             }
             after.put(section, mesher.mesh(cells, beside, palette));
         }
-        XrayRegion.Built built = XrayRegion.build(after.entrySet(), anchor, palette, look);
+        XrayRegion.Built built = XrayRegion.build(
+                after,
+                section -> after.containsKey(section) ? space(after, section) : spaceBeside.get(section),
+                anchor,
+                palette,
+                look);
         return new Done(after, built, System.nanoTime() - start);
     }
 

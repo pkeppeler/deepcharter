@@ -5,9 +5,7 @@ import it.unimi.dsi.fastutil.bytes.ByteList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntLists;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.function.IntBinaryOperator;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.core.Direction;
@@ -22,7 +20,7 @@ public final class XrayMesher {
     static final int SIDE = 16;
 
     /** The side of the cells that the edge of the known ground is drawn in: block by block it is ragged. */
-    private static final int COARSEST = 4;
+    static final int COARSEST = 4;
 
     /** The cube with as many blocks of its neighbours round it as the coarsest cell is wide. */
     private static final int PADDED = SIDE + 2 * COARSEST;
@@ -39,28 +37,17 @@ public final class XrayMesher {
      * The shape of a cube.
      *
      * @param near the surfaces of tunnels, caves and lava ({@link Face})
-     * @param far as {@code near}, two blocks to a cell: a fraction of the faces, for a view that shows a block smaller
-     *     than a pixel
+     * @param far as {@code near}, two blocks to a cell: a fraction of the faces, for a view that shows a block about a
+     *     pixel wide
      * @param shell the edge of the known ground
-     * @param points for each {@link Detail}, ore and other marks ({@link Point})
+     * @param ore one {@link Point} for the ore of a colour in each cell of {@link #COARSEST} blocks
+     * @param signs as {@code ore}, gas and finds
+     * @param trail what was dug, one {@link Point} for each such cell with its code as the colour: a tunnel seen from so
+     *     far that its walls are thinner than a pixel
+     * @param space which of the cells hold open space, a bit each ({@link XraySpace})
      */
-    public record Mesh(IntList near, IntList far, IntList shell, List<IntList> points) {
-        public IntList points(Detail detail) {
-            return points.get(detail.ordinal());
-        }
-    }
-
-    /** How finely marks are told apart: one point for the marks of a colour in each cell of this side, in blocks. */
-    public enum Detail {
-        VEINS(4),
-        SEAMS(16);
-
-        final int cell;
-
-        Detail(int cell) {
-            this.cell = cell;
-        }
-    }
+    public record Mesh(
+            IntList near, IntList far, IntList shell, IntList ore, IntList signs, IntList trail, long space) {}
 
     /** A face: its direction, the lowest block of it, its size along the two other axes, and what it is the edge of. */
     static final class Face {
@@ -99,12 +86,19 @@ public final class XrayMesher {
         }
     }
 
-    /** A point: the block in its middle, its side in half blocks, and its colour in the palette. */
+    /** A point: the block in its middle, how many blocks it stands for, and its colour. */
     static final class Point {
+        private static final int MOST = 255;
+
         private Point() {}
 
-        static int of(int x, int y, int z, int halves, int colour) {
-            return x | y << 4 | z << 8 | halves << 12 | colour << 20;
+        /** The side of a cube of as many blocks as {@code point} stands for, in half blocks. */
+        static int halves(int point) {
+            return (int) Math.round(2 * Math.cbrt(count(point)));
+        }
+
+        static int of(int x, int y, int z, int count, int colour) {
+            return x | y << 4 | z << 8 | count << 12 | colour << 20;
         }
 
         static int x(int point) {
@@ -119,7 +113,7 @@ public final class XrayMesher {
             return point >> 8 & 15;
         }
 
-        static int halves(int point) {
+        static int count(int point) {
             return point >> 12 & 255;
         }
 
@@ -138,7 +132,28 @@ public final class XrayMesher {
         read(cells, beside, palette.codes());
         IntList near = surfaces(1);
         IntList far = surfaces(2);
-        return new Mesh(near, far, shell(), points(cells, palette));
+        IntList shell = shell();
+        IntArrayList ore = new IntArrayList();
+        IntArrayList signs = new IntArrayList();
+        IntArrayList dug = new IntArrayList();
+        long space = 0;
+        for (int i = 0; i < cells.length; i++) {
+            int x = i & 15;
+            int y = i >> 8;
+            int z = i >> 4 & 15;
+            int code = blocks[block(x, y, z)];
+            if (XrayPalette.isPoint(code)) {
+                (code == XrayPalette.ORE ? ore : signs)
+                        .add(Point.of(x, y, z, 1, palette.marks().getByte(cells[i]) & 255));
+            } else if (XrayPalette.isDug(code)) {
+                dug.add(Point.of(x, y, z, 1, code));
+            }
+            if (XrayPalette.isShape(code)) {
+                space |= 1L << XraySpace.bit(x / COARSEST, y / COARSEST, z / COARSEST);
+            }
+        }
+        return new Mesh(
+                near, far, shell, gathered(ore, COARSEST), gathered(signs, COARSEST), gathered(dug, COARSEST), space);
     }
 
     /** A copy that nothing changes, of no more memory than it needs. */
@@ -265,11 +280,15 @@ public final class XrayMesher {
             return next == code || next == XrayPalette.UNKNOWN ? 0 : code;
         }
         // Where a cave was only seen in part no wall is drawn, as there is none: the edge of the known ground is there.
-        return next == XrayPalette.ROCK || next == XrayPalette.MARK ? code : 0;
+        return next == XrayPalette.ROCK || XrayPalette.isPoint(next) ? code : 0;
     }
 
     private IntList shell() {
-        gather(COARSEST, size -> counts[XrayPalette.UNKNOWN] == size ? XrayPalette.UNKNOWN : XrayPalette.ROCK);
+        gather(COARSEST, size -> {
+            int known = size - counts[XrayPalette.UNKNOWN];
+            int space = counts[XrayPalette.CAVE] + counts[XrayPalette.LAVA];
+            return known == 0 ? XrayPalette.UNKNOWN : 2 * space < known ? XrayPalette.ROCK : XrayPalette.OPEN_END;
+        });
         return edges(COARSEST, (code, next) -> next == XrayPalette.UNKNOWN ? code : 0);
     }
 
@@ -351,55 +370,41 @@ public final class XrayMesher {
         return true;
     }
 
-    private static List<IntList> points(short[] cells, XrayPalette palette) {
-        IntArrayList blocks = new IntArrayList();
-        for (int i = 0; i < cells.length; i++) {
-            if (palette.codes().getByte(cells[i]) == XrayPalette.MARK) {
-                blocks.add(
-                        Point.of(i & 15, i >> 8, i >> 4 & 15, 2, palette.marks().getByte(cells[i]) & 255));
-            }
-        }
-        List<IntList> points = new ArrayList<>();
-        for (Detail detail : Detail.values()) {
-            points.add(gathered(blocks, detail.cell));
-        }
-        return List.copyOf(points);
-    }
-
-    /** One point for the {@code blocks} of each colour in each cell, in their middle and as large as they all are. */
-    private static IntList gathered(IntArrayList blocks, int cell) {
-        long[] keyed = new long[blocks.size()];
+    /** One point for the {@code points} of each colour in each cell of {@code cell} blocks, in the middle of them. */
+    static IntList gathered(IntList points, int cell) {
+        long[] keyed = new long[points.size()];
         for (int i = 0; i < keyed.length; i++) {
-            int block = blocks.getInt(i);
-            long key = Point.colour(block);
-            key = key << 4 | Point.x(block) / cell;
-            key = key << 4 | Point.y(block) / cell;
-            key = key << 4 | Point.z(block) / cell;
-            keyed[i] = key << 32 | block;
+            int point = points.getInt(i);
+            long key = Point.colour(point);
+            key = key << 4 | Point.x(point) / cell;
+            key = key << 4 | Point.y(point) / cell;
+            key = key << 4 | Point.z(point) / cell;
+            keyed[i] = key << 32 | point;
         }
         Arrays.sort(keyed);
-        IntArrayList points = new IntArrayList();
+        IntArrayList gathered = new IntArrayList();
         for (int from = 0; from < keyed.length; ) {
             int x = 0;
             int y = 0;
             int z = 0;
+            int count = 0;
             int to = from;
             while (to < keyed.length && keyed[to] >> 32 == keyed[from] >> 32) {
-                int block = (int) keyed[to++];
-                x += Point.x(block);
-                y += Point.y(block);
-                z += Point.z(block);
+                int point = (int) keyed[to++];
+                int many = Point.count(point);
+                x += many * Point.x(point);
+                y += many * Point.y(point);
+                z += many * Point.z(point);
+                count += many;
             }
-            int count = to - from;
-            int halves = (int) Math.round(2 * Math.cbrt(count));
-            points.add(Point.of(
+            gathered.add(Point.of(
                     Math.round((float) x / count),
                     Math.round((float) y / count),
                     Math.round((float) z / count),
-                    halves,
+                    Math.min(count, Point.MOST),
                     Point.colour((int) keyed[from])));
             from = to;
         }
-        return fixed(points);
+        return fixed(gathered);
     }
 }

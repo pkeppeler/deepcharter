@@ -4,7 +4,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 
 /** The 3D view in one frame of a screen (#2292), in GUI pixels. */
-record XrayRenderState(XrayModel model, XrayCamera camera, XrayStats stats, ScreenRectangle bounds)
+record XrayRenderState(XrayModel model, XrayCamera camera, XrayOre ore, XrayStats stats, ScreenRectangle bounds)
         implements PictureInPictureRenderState {
     @Override
     public int x0() {

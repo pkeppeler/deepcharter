@@ -20,11 +20,14 @@ public class XrayModelClientTest implements FabricClientGameTest {
     /** A cube and the six that touch it. */
     private static final int CUBES = 7;
 
-    /** The most regions that seven such cubes lie in. */
-    private static final int REGIONS = 4;
+    /**
+     * The most uploads for it: the regions of those seven, and then, as open space in it says what ore is near space,
+     * those of all that touch it at a corner.
+     */
+    private static final int UPLOADS = 4 + 8;
 
-    /** One call for each of the four kinds of shape in each buffer. */
-    private static final int KINDS = 4;
+    /** One call for each of the five kinds of shape in each buffer. */
+    private static final int KINDS = 5;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -56,7 +59,7 @@ public class XrayModelClientTest implements FabricClientGameTest {
             whole(context, screen);
             XrayModel.Work changed = context.computeOnClient(client -> screen.work());
             require(
-                    changed.cubes() - first.cubes() <= CUBES && changed.uploads() - first.uploads() <= REGIONS,
+                    changed.cubes() - first.cubes() <= CUBES && changed.uploads() - first.uploads() <= UPLOADS,
                     "one changed cube cost too much: " + first + " to " + changed);
         } finally {
             context.runOnClient(client -> client.gui.setScreen(new TitleScreen()));

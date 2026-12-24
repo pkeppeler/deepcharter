@@ -8,22 +8,32 @@ import it.unimi.dsi.fastutil.ints.IntList;
  * made, so another thread may read it.
  *
  * @param codes one of the codes below for each number
- * @param marks for a number whose code is {@link #MARK}, its place in {@code colours}
+ * @param marks for a number whose code is {@link #ORE} or {@link #SIGN}, its place in {@code colours}
  * @param colours the colours of the marks, ARGB
  */
 public record XrayPalette(ByteList codes, ByteList marks, IntList colours) {
     public static final byte UNKNOWN = 0;
     public static final byte ROCK = 1;
 
-    /** Ore, gas or a find: a bright point. */
-    public static final byte MARK = 2;
+    /** Ore: a bright point, where the player has ore shown. */
+    public static final byte ORE = 2;
+
+    /** Gas or a find: a bright point always. */
+    public static final byte SIGN = 3;
 
     /** The codes from here on are drawn as shapes: each a surface where it ends. */
-    public static final byte TUNNEL = 3;
+    public static final byte TUNNEL = 4;
 
-    public static final byte CAVE = 4;
-    public static final byte CREW = 5;
-    public static final byte LAVA = 6;
+    public static final byte CAVE = 5;
+    public static final byte CREW = 6;
+    public static final byte LAVA = 7;
+
+    /** Never a block's: the edge of the known ground where it ends in open space, and not in rock. */
+    static final byte OPEN_END = 8;
+
+    static boolean isPoint(int code) {
+        return code == ORE || code == SIGN;
+    }
 
     static boolean isDug(int code) {
         return code == TUNNEL || code == CREW;

@@ -70,10 +70,10 @@ public class CrewMapClientTest implements FabricClientGameTest {
                             WreckMarkerScene.player(server), BlockPos.betweenClosed(box(both)[0], box(both)[1])));
 
             CrewMapScene.fit(singleplayer, false);
-            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, false));
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, false, false));
             withoutThePart(context, ground, crews, both);
             WaypointScene.fit(singleplayer, ComponentTrack.MAP_CREW);
-            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true));
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true, false));
             withThePart(context, singleplayer, ground, crews, both, spot);
             // Off the ground they dug, so its icon does not lie over it.
             aMatesWaypointIsKept(context, singleplayer, mate, crews.offset(0, 10, 0));
@@ -258,7 +258,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
                     client -> ClientSession.player(client).getVehicle() == null);
             WreckMarkerScene.seat(context, singleplayer);
             CrewMapScene.fit(singleplayer, crewMap);
-            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, crewMap));
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, crewMap, false));
             ExploredViewScreen map = openMap(context, ground);
             require(!hover(context, map, both).equals("nothing"), "the player's own ground in either pod");
             boolean shown = !hover(context, map, crews).equals("nothing");

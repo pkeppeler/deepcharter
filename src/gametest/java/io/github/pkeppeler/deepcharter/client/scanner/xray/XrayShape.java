@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.client.scanner.xray;
 
-import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Detail;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Face;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Mesh;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Point;
@@ -76,7 +75,7 @@ public final class XrayShape {
 
     /** The places of the marks seen from near. */
     public List<BlockPos> marks() {
-        return mesh().points(Detail.VEINS)
+        return mesh().ore()
                 .intStream()
                 .mapToObj(point -> new BlockPos(Point.x(point), Point.y(point), Point.z(point)))
                 .toList();

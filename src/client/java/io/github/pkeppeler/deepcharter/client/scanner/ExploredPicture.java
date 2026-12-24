@@ -48,7 +48,7 @@ import org.jspecify.annotations.Nullable;
  * <p>The pod's present scan is drawn over what is remembered where it lies in the cut, cell for cell as the cockpit
  * shows it, and what is only remembered is darker.
  */
-final class ExploredPicture {
+final class ExploredPicture implements ClientExplored.Watcher {
     private static final int HALF_CUT = 4;
     static final int THICKNESS = 2 * HALF_CUT + 1;
     static final int OUTLINE_REACH = 32;
@@ -284,7 +284,8 @@ final class ExploredPicture {
     }
 
     /** The cube at {@code corner} has arrived or changed: only the piece before it is worked out again. */
-    void arrived(BlockPos corner) {
+    @Override
+    public void arrived(BlockPos corner) {
         Shot shot = shown;
         if (shot == null) {
             return;
@@ -298,7 +299,8 @@ final class ExploredPicture {
     }
 
     /** The map is of another level now. */
-    void forget() {
+    @Override
+    public void forget() {
         tiles.clear();
         stale = true;
     }
@@ -325,6 +327,18 @@ final class ExploredPicture {
      * only the crew explored it.
      */
     record Seen(BlockPos pos, Cell cell, BlockState state, boolean live, boolean crews) {}
+
+    /** What the map remembers of the block at {@code pos}, or empty when it knows nothing of it. */
+    static Optional<Seen> remembered(BlockPos pos) {
+        short[] cells = ClientExplored.cells(SectionPos.asLong(pos));
+        int number = cells == null ? 0 : cells[ExploredSection.index(pos.getX(), pos.getY(), pos.getZ())];
+        if (number == 0) {
+            return Optional.empty();
+        }
+        Reading reading = ClientExplored.reading(number);
+        return Optional.of(
+                new Seen(pos, ClientExplored.cell(reading), reading.state(), false, ClientExplored.isCrews(number)));
+    }
 
     /** What is drawn at the place ({@code across}, {@code down}) of the cut, or empty where nothing is known. */
     Optional<Seen> at(int across, int down) {

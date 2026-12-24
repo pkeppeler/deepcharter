@@ -18,10 +18,11 @@ public final class XrayView {
             GuiGraphicsExtractor graphics,
             XrayModel model,
             XrayCamera camera,
+            XrayOre ore,
             XrayStats stats,
             ScreenRectangle bounds) {
         ((GuiGraphicsStateAccess) graphics)
                 .deepcharter$guiRenderState()
-                .addPicturesInPictureState(new XrayRenderState(model, camera, stats, bounds));
+                .addPicturesInPictureState(new XrayRenderState(model, camera, ore, stats, bounds));
     }
 }

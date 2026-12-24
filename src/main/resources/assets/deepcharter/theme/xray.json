@@ -5,10 +5,15 @@
   "lavaColor": "#FF4A20",
   "caveColor": "#703FA060",
   "shellColor": "#262E7A45",
+  "openEndColor": "#4C3FA060",
   "topPercent": 100,
   "sidePercent": 72,
   "otherSidePercent": 56,
   "bottomPercent": 40,
-  "pointPixels": 3,
-  "pointGlowPercent": 200
+  "markGonePixels": 2.0,
+  "markFullPixels": 5.0,
+  "markGlowPercent": 200,
+  "tunnelPixels": 1.5,
+  "shellPixels": 2.5,
+  "shellFarPercent": 25
 }

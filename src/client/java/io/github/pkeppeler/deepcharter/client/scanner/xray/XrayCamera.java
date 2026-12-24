@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.client.scanner.xray;
 
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -16,9 +18,51 @@ public record XrayCamera(Vec3 middle, float yaw, float pitch, float distance) {
     /** Degrees from the top of the view to its bottom. */
     static final float FIELD = 50;
 
+    /** The pixels a block fills one block from the eye, for each pixel of the view's height. */
+    private static final double SCALE = 1 / (2 * Math.tan(Math.toRadians(FIELD / 2)));
+
+    /** The distance at which a block in the middle of a view {@code height} pixels high fills {@code pixels}. */
+    public static float distance(double height, double pixels) {
+        return (float) (height * SCALE / pixels);
+    }
+
     /** How many pixels a block {@code away} blocks from the eye fills in a view {@code height} pixels high. */
-    double pixelsABlock(int height, double away) {
-        return height / (2 * Math.tan(Math.toRadians(FIELD / 2)) * Math.max(away, 1));
+    public static double pixelsABlock(double height, double away) {
+        return height * SCALE / Math.max(away, 1);
+    }
+
+    /** The way to the right of the view, one block long. */
+    public Vec3 right() {
+        return Vec3.directionFromRotation(0, yaw - 90);
+    }
+
+    /** The way up the view, one block long. */
+    public Vec3 up() {
+        return Vec3.directionFromRotation(pitch - 90, yaw + 180);
+    }
+
+    private Vec3 ahead() {
+        return Vec3.directionFromRotation(pitch, yaw + 180);
+    }
+
+    /**
+     * Where {@code place} is seen in a view {@code height} pixels high: pixels to the right of its middle and down, or
+     * empty for a place behind the eye.
+     */
+    public Optional<Vec2> seen(Vec3 place, double height) {
+        Vec3 from = place.subtract(eye());
+        double away = from.dot(ahead());
+        if (away < 1) {
+            return Optional.empty();
+        }
+        double pixels = pixelsABlock(height, away);
+        return Optional.of(new Vec2((float) (from.dot(right()) * pixels), (float) (-from.dot(up()) * pixels)));
+    }
+
+    /** The way from the eye through the pixel {@code x} to the right of the view's middle and {@code y} down. */
+    public Vec3 through(double x, double y, double height) {
+        double pixels = height * SCALE;
+        return ahead().scale(pixels).add(right().scale(x)).add(up().scale(-y)).normalize();
     }
 
     /** Turns places given from {@code anchor} into places before the eye. */
@@ -32,7 +76,7 @@ public record XrayCamera(Vec3 middle, float yaw, float pitch, float distance) {
     }
 
     /** The place of the eye, in world blocks. */
-    Vec3 eye() {
-        return middle.subtract(Vec3.directionFromRotation(pitch, yaw + 180).scale(distance));
+    public Vec3 eye() {
+        return middle.subtract(ahead().scale(distance));
     }
 }

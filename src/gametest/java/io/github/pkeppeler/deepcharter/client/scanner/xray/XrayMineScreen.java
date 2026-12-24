@@ -15,6 +15,7 @@ public final class XrayMineScreen extends Screen {
     private final XrayModel model;
     private final XrayStats stats = new XrayStats();
     private XrayCamera camera;
+    private XrayOre ore = XrayOre.ALL;
 
     public XrayMineScreen(XrayMine mine) {
         super(Component.empty());
@@ -36,6 +37,10 @@ public final class XrayMineScreen extends Screen {
 
     public void look(Vec3 middle, float yaw, float pitch, float distance) {
         camera = new XrayCamera(middle, yaw, pitch, distance);
+    }
+
+    public void show(XrayOre shown) {
+        ore = shown;
     }
 
     public void changed(long section) {
@@ -64,7 +69,7 @@ public final class XrayMineScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        XrayView.draw(graphics, model, camera, stats, new ScreenRectangle(0, 0, width, height));
+        XrayView.draw(graphics, model, camera, ore, stats, new ScreenRectangle(0, 0, width, height));
     }
 
     @Override
