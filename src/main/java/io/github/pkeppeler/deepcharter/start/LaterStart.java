@@ -1,0 +1,489 @@
+package io.github.pkeppeler.deepcharter.start;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.RoadArrival;
+import io.github.pkeppeler.deepcharter.hangar.TowJob;
+import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
+import io.github.pkeppeler.deepcharter.playlog.PlayLog;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.rampup.RampUp;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.start.StartData.Started;
+import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitTracks;
+import io.github.pkeppeler.deepcharter.suit.SuitTuning;
+import io.github.pkeppeler.deepcharter.surface.SalvageLots;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.transmission.Radio;
+import io.github.pkeppeler.deepcharter.transmission.Transmission;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Starts a new world at a later {@link Stage} (#2345, ADR 0232). {@link #begin} lights the town and marks the world;
+ * the rest follows as the server ticks, the same way for who is online then and for who joins later: each player is
+ * brought to town and signed on to the one charter, the hangar issues them the Mole every player is due, and their kit
+ * goes on it. The shafts are dug a few slabs a tick.
+ *
+ * <p>What a stage writes, and what it leaves as a new world has it, is the table of ADR 0232: a new saved state belongs
+ * there.
+ */
+public final class LaterStart {
+    /** How often, in ticks, players and pods are looked at: a second. */
+    private static final int CHECK_TICKS = 20;
+
+    /** Slabs dug in a tick: a 16-block slab and its shell are about 50 block reads. */
+    private static final int SLABS_PER_TICK = 4;
+
+    /** Nobody may stand this near the mouth of a shaft while its first rows go, in blocks. */
+    private static final double MOUTH_CLEAR = 5;
+
+    private static final int MOUTH_ROWS = 4;
+
+    /** Blocks from the middle of a slab or a hall to the farthest block its digging reads. */
+    private static final int REACH = 7;
+
+    private static final String CHARTER_NAME = "Later Start";
+
+    /** A player who has not come to town this many ticks after they were sent is sent again. */
+    private static final int TRAVEL_TICKS = 200;
+
+    /** Players on their way to town, with the server tick they were sent. */
+    private static final Map<UUID, Integer> TRAVELLING = new HashMap<>();
+
+    /** What has failed since the server started, so that each is logged once. */
+    private static final Set<String> FAILED = new HashSet<>();
+
+    /** The chunk a dig waits for, so that it is asked for once. */
+    private static Optional<ChunkPos> asked = Optional.empty();
+
+    private LaterStart() {}
+
+    static void init() {
+        ServerTickEvents.END_SERVER_TICK.register(LaterStart::tick);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            TRAVELLING.clear();
+            FAILED.clear();
+            asked = Optional.empty();
+        });
+    }
+
+    /** Whether this world was started late. Data of another build says that it was. Never throws. */
+    public static boolean began(MinecraftServer server) {
+        StartData data = StartData.get(server);
+        return !data.isReadable() || data.started().isPresent();
+    }
+
+    /** Starts the world at {@code stage}, or answers why not, with nothing changed. */
+    public static Optional<Component> begin(MinecraftServer server, Stage stage) {
+        Optional<String> refusal = refusal(server);
+        if (refusal.isPresent()) {
+            return Optional.of(Component.translatable("deepcharter.start.refusal." + refusal.get()));
+        }
+        int crew = server.getPlayerList().getPlayerCount();
+        int minutes = StageKits.of(stage, crew).minutes();
+        StartData.get(server).begin(stage, crew);
+        TownPower.get(server).lightAtOnce();
+        for (Building building : Building.values()) {
+            if (wokenBefore(building, stage) && Buildings.stands(server, building)) {
+                BuildingPower.get(server).wakeAtOnce(building);
+            }
+        }
+        TerminalActivity.syncLoaded();
+        RampUp.leaveOut(server);
+        PlayLog.startedAt(stage.getSerializedName(), crew, minutes);
+        DeepCharter.LOGGER.info("Later start: {} for a crew of {}", stage.getSerializedName(), crew);
+        return Optional.empty();
+    }
+
+    /** Why this world cannot start late, as the end of a {@code deepcharter.start.refusal} key. */
+    private static Optional<String> refusal(MinecraftServer server) {
+        StartData data = StartData.get(server);
+        Optional<HangarData> hangar = HangarData.readable(server);
+        if (!data.isReadable()
+                || hangar.isEmpty()
+                || !TownPower.get(server).isReadable()
+                || !BuildingPower.get(server).isReadable()
+                || !Charters.isReadable(server)
+                || !TransmissionData.get(server).isReadable()
+                || !HandbookProgressData.get(server).isReadable()
+                || !Serials.get(server).isReadable()) {
+            return Optional.of("unreadable");
+        }
+        if (data.started().isPresent()) {
+            return Optional.of("started");
+        }
+        if (LayerChain.campaignLayersIn(server.overworld()).isEmpty()
+                || ObjectiveLines.digGround(server).isEmpty()) {
+            return Optional.of("no_colony");
+        }
+        if (server.getPlayerList().getPlayerCount() == 0) {
+            return Optional.of("no_players");
+        }
+        Collection<Charter> charters = Charters.allOrThrow(server);
+        int layerOne = LayerChain.topDepth(server.overworld(), 1);
+        if (RampUp.anyMark(server)
+                || charters.stream()
+                        .anyMatch(charter ->
+                                charter.account() > 0 || charter.debt() > 0 || charter.deepestPoint() >= layerOne)) {
+            return Optional.of("played");
+        }
+        if (TownPower.get(server).powered()) {
+            return Optional.of("power");
+        }
+        HangarData.State pods = hangar.get().state();
+        if (!pods.issued().isEmpty()
+                || !pods.moles().isEmpty()
+                || !pods.reissued().isEmpty()) {
+            return Optional.of("mole");
+        }
+        return charters.size() > 1 ? Optional.of("charters") : Optional.empty();
+    }
+
+    /** Whether a crew has put {@code building}'s fuse in by {@code stage}: it has been past where the fuse turns up. */
+    static boolean wokenBefore(Building building, Stage stage) {
+        // One with no place in the dig is the first tow's (#2204), which every crew has done by the first stage.
+        return FuseFinds.where(building)
+                .map(where -> where.layer() < stage.layer()
+                        || (where.layer() == stage.layer()
+                                && where instanceof FuseFinds.Where.Dig dig
+                                && dig.zone() < stage.zone()))
+                .orElse(true);
+    }
+
+    private static void tick(MinecraftServer server) {
+        StartData data = StartData.get(server);
+        Optional<Started> started = data.started();
+        if (started.isEmpty()) {
+            return;
+        }
+        guard("shafts", () -> dig(server, data, started.get()));
+        if (server.getTickCount() % CHECK_TICKS != 0) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+            UUID id = player.getUUID();
+            int now = server.getTickCount();
+            if (started.get().number(id).isEmpty()
+                    && player.isAlive()
+                    && now - TRAVELLING.getOrDefault(id, now - TRAVEL_TICKS) >= TRAVEL_TICKS) {
+                TRAVELLING.put(id, now);
+                RoadArrival.toTown(server, player, () -> guard("sign on", () -> signOn(server, data, player)));
+            }
+        }
+        for (UUID id : started.get().unfitted()) {
+            guard("pod", () -> fitOut(server, data, id));
+        }
+    }
+
+    /** Gives {@code player}, who has just come to town, their share of the stage but the pod. */
+    private static void signOn(MinecraftServer server, StartData data, ServerPlayer player) {
+        Started started = data.started().orElseThrow();
+        UUID id = player.getUUID();
+        if (started.number(id).isPresent()) {
+            return;
+        }
+        StageKits.Kit kit = StageKits.of(started.stage(), started.crew());
+        // One who signed on at the road head before the command keeps their charter, and it is everybody's.
+        CharterId charter = started.charter()
+                .or(() -> Charters.allOrThrow(server).stream().findFirst().map(Charter::id))
+                .orElseGet(CharterId::random);
+        if (started.charter().isEmpty()) {
+            passTo(server, started.stage(), kit, charter);
+        }
+        // Before they sign on, so that what listens to that finds nothing to tell them.
+        TransmissionTriggers.file(server, charter, id);
+        SalvageLots.grantUntold(server, id);
+        HaulRoad.walkedBy(server, id);
+        Radio.heardAll(player);
+        ObjectiveMemory.practised(player, Optional.empty());
+        join(server, player, charter);
+        if (started.charter().isEmpty()) {
+            data.setCharter(charter);
+            setAccount(server, charter, kit);
+            Charters.recordDeepestPoint(
+                    server,
+                    charter,
+                    Depth.of(server.overworld(), StageShaft.foot(server.overworld(), started.stage())));
+        }
+        data.add(id);
+        wear(
+                player,
+                StageKits.rig(started.stage(), started.crew(), numberOf(data, id))
+                        .suit());
+        player.sendSystemMessage(
+                Component.translatable("deepcharter.start.crew", started.stage().title(), time(kit.minutes())));
+    }
+
+    private static int numberOf(StartData data, UUID player) {
+        return data.started().flatMap(started -> started.number(player)).orElseThrow();
+    }
+
+    private static Component time(int minutes) {
+        return minutes < 60
+                ? Component.translatable("deepcharter.start.minutes", minutes)
+                : Component.translatable("deepcharter.start.hours", minutes / 60, minutes % 60);
+    }
+
+    /** Records what {@code charter} has behind it at {@code stage}: messages, handbook steps and the first tow. */
+    private static void passTo(MinecraftServer server, Stage stage, StageKits.Kit kit, CharterId charter) {
+        int best = kit.pods().stream()
+                .mapToInt(rig -> rig.chassis().tierCap())
+                .max()
+                .orElseThrow();
+        List<Identifier> restored = Chassis.all().stream()
+                .filter(chassis -> chassis.tierCap() <= best)
+                .flatMap(chassis -> HangarTuning.DEFAULT.restoreCost(chassis).transmission().stream())
+                .toList();
+        TransmissionTriggers.passTo(server, charter, stage.layer(), stage.zone(), stage.bottom(), restored);
+        boolean relayed = TransmissionData.get(server).progress(charter).fired().stream()
+                .flatMap(id -> TransmissionCatalog.find(id).stream())
+                .anyMatch(message -> message.framing() == Transmission.Framing.RELAY);
+        HandbookProgress.passTo(
+                server,
+                charter,
+                stage.layer(),
+                stage.bottom(),
+                true,
+                kit.pods().stream().anyMatch(rig -> rig.parts().containsKey(ComponentTrack.LISTENER)),
+                relayed);
+        TowJob.alreadyDone(server, charter);
+    }
+
+    /** Signs {@code player} on to {@code charter}, which the first of them founds. */
+    private static void join(MinecraftServer server, ServerPlayer player, CharterId charter) {
+        UUID id = player.getUUID();
+        Optional<Charter> found = Charters.readableFind(server, charter);
+        if (found.isEmpty()) {
+            requireDone(Charters.found(server, id, CHARTER_NAME, charter));
+            return;
+        }
+        if (Charters.readableCharterOf(server, id).isPresent()) {
+            return;
+        }
+        requireDone(Charters.signOn(server, id, charter));
+        if (!found.get().open()) {
+            requireDone(Charters.approve(server, found.get().director().orElseThrow(), id));
+        }
+    }
+
+    /** The one place a stage's money comes from. */
+    private static void setAccount(MinecraftServer server, CharterId charter, StageKits.Kit kit) {
+        requireDone(Charters.deposit(server, charter, kit.dollars()));
+        if (kit.debt() > 0) {
+            requireDone(Charters.borrow(server, charter, kit.debt()));
+        }
+    }
+
+    private static void requireDone(Optional<CharterRefusal> refusal) {
+        if (refusal.isPresent()) {
+            throw new IllegalStateException("a later start was refused: " + refusal.get());
+        }
+    }
+
+    private static void wear(ServerPlayer player, SuitTracks suit) {
+        player.setAttached(SuitRegistry.TRACKS, Versioned.of(suit));
+        Versioned.modifyOrThrow(
+                player, SuitRegistry.SUIT, state -> state.withReserve(suit.capacity(SuitTuning.DEFAULT)));
+    }
+
+    /**
+     * Puts {@code id}'s kit on the Mole the hangar has issued them, or on the bigger pod they have by now, which is put
+     * in the bay beside that Mole. It is handed out as a new Mole is, whole and with one full tank. Waits, changing
+     * nothing, until they are online with a Mole and there is room.
+     */
+    private static void fitOut(MinecraftServer server, StartData data, UUID id) {
+        Started started = data.started().orElseThrow();
+        CharterId charter = started.charter().orElseThrow();
+        ServerPlayer player = server.getPlayerList().getPlayer(id);
+        Optional<PodEntity> mole = Hangar.moleOf(server, id);
+        if (player == null || mole.isEmpty()) {
+            return;
+        }
+        if (Charters.readableCharterOf(server, id)
+                .filter(on -> on.id().equals(charter))
+                .isEmpty()) {
+            // They left it for another: its parts would not work there.
+            data.fitted(id);
+            return;
+        }
+        StageKits.Rig rig = StageKits.rig(started.stage(), started.crew(), numberOf(data, id));
+        boolean bigger = !rig.chassis().equals(Chassis.MOLE);
+        Optional<PodEntity> place = bigger ? place(server, rig.chassis(), charter) : mole;
+        if (place.isEmpty()) {
+            return;
+        }
+        PodEntity pod = place.get();
+        rig.parts()
+                .forEach(
+                        (track, tier) -> PodComponents.install(pod, ComponentItems.mint(server, track, tier, charter)));
+        pod.setHull(pod.maxHull());
+        PodFuel.fillTank(pod);
+        if (bigger) {
+            ObjectiveMemory.practised(player, Optional.of(mole.get().getUUID()));
+        }
+        data.fitted(id);
+    }
+
+    /** A pod of {@code chassis} in the bay, {@code charter}'s; empty while the bay has no room or is not loaded. */
+    private static Optional<PodEntity> place(MinecraftServer server, Chassis chassis, CharterId charter) {
+        ServerLevel level = server.overworld();
+        Optional<Vec3> slot = Colony.anchor(server, ColonyAnchor.HANGAR)
+                .filter(level::isPositionEntityTicking)
+                .flatMap(anchor -> Hangar.freeSlot(level, anchor, chassis));
+        PodEntity pod = slot.isEmpty() ? null : PodRegistry.typeOf(chassis).create(level, EntitySpawnReason.TRIGGERED);
+        if (pod == null) {
+            return Optional.empty();
+        }
+        pod.setPos(slot.get());
+        PodComponents.register(pod, charter);
+        return level.addFreshEntity(pod) ? Optional.of(pod) : Optional.empty();
+    }
+
+    /** Digs on, a few slabs a tick, where the chunks are loaded; else asks for the next one. */
+    private static void dig(MinecraftServer server, StartData data, Started started) {
+        if (started.charter().isEmpty() || started.isDug()) {
+            return;
+        }
+        ServerLevel level = server.overworld();
+        StageKits.Kit kit = StageKits.of(started.stage(), started.crew());
+        Optional<BlockPos> mouth = started.shaft().or(() -> chooseMouth(server, level, started.stage(), kit));
+        if (mouth.isEmpty()) {
+            return;
+        }
+        if (started.shaft().isEmpty()) {
+            data.setShaft(mouth.get());
+        }
+        List<StageShaft.Step> steps = StageShaft.plan(level, started.stage(), kit, mouth.get());
+        int dug = started.dug();
+        for (int slab = 0; slab < SLABS_PER_TICK; slab++) {
+            Optional<StageShaft.Place> place = StageShaft.placeOf(steps, dug);
+            if (place.isEmpty()) {
+                data.setDug(Started.ALL_DUG);
+                return;
+            }
+            StageShaft.Step step = place.get().step();
+            BlockPos at = step.at(place.get().slab());
+            if (!loaded(level, at) || crowded(level, mouth.get(), at)) {
+                break;
+            }
+            switch (step) {
+                case StageShaft.Step.Cut cut ->
+                    StageShaft.dig(level, cut, place.get().slab());
+                case StageShaft.Step.Hall hall ->
+                    OutpostBuilder.place(level, started.charter().get(), hall.floor());
+            }
+            dug++;
+        }
+        if (dug != started.dug()) {
+            data.setDug(dug);
+        }
+    }
+
+    /** The first place on the dig ground whose shafts meet nothing built; the middle when none is so. */
+    private static Optional<BlockPos> chooseMouth(
+            MinecraftServer server, ServerLevel level, Stage stage, StageKits.Kit kit) {
+        BlockPos middle = StageShaft.mouth(ObjectiveLines.digGround(server).orElseThrow(), kit);
+        if (!loaded(level, middle)) {
+            return Optional.empty();
+        }
+        for (int aside : new int[] {0, 3, -3}) {
+            BlockPos mouth = middle.offset(aside, 0, 0);
+            if (StageShaft.clear(level, StageShaft.plan(level, stage, kit, mouth))) {
+                return Optional.of(mouth);
+            }
+        }
+        return Optional.of(middle);
+    }
+
+    /**
+     * Whether every chunk within a hall's reach of {@code pos} is loaded. One that is not is asked for, off the server
+     * thread, with a ticket that lapses.
+     */
+    private static boolean loaded(ServerLevel level, BlockPos pos) {
+        for (ChunkPos chunk : ChunkPos.rangeClosed(
+                        ChunkPos.containing(pos.offset(-REACH, 0, -REACH)),
+                        ChunkPos.containing(pos.offset(REACH, 0, REACH)))
+                .toList()) {
+            if (LoadedBlocks.isLoaded(level, chunk.getMiddleBlockPosition(pos.getY()))) {
+                continue;
+            }
+            if (asked.isEmpty()) {
+                asked = Optional.of(chunk);
+                var _ = level.getChunkSource()
+                        .addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, chunk, 1)
+                        .thenRunAsync(() -> asked = Optional.empty(), level.getServer());
+            }
+            return false;
+        }
+        return true;
+    }
+
+    /** Whether somebody stands where the first rows of a shaft are about to go. */
+    private static boolean crowded(ServerLevel level, BlockPos mouth, BlockPos at) {
+        return at.getY() > mouth.getY() - MOUTH_ROWS
+                && level.players().stream()
+                        .anyMatch(player -> player.position().distanceTo(Vec3.atBottomCenterOf(at)) < MOUTH_CLEAR);
+    }
+
+    /** Runs {@code body}; a failure is logged once for each {@code what}, and the next check tries again. */
+    private static void guard(String what, Runnable body) {
+        try {
+            body.run();
+        } catch (RuntimeException e) {
+            if (FAILED.add(what)) {
+                DeepCharter.LOGGER.error("Later start: {} failed", what, e);
+            }
+        }
+    }
+}

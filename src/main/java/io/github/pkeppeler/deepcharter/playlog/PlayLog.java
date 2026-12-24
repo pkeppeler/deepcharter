@@ -129,6 +129,20 @@ public final class PlayLog {
                 (server, type, player, action) -> guard("action", () -> Purchases.acted(server, type, player, action)));
     }
 
+    /**
+     * Writes that this world was started at {@code stage} by {@code crew} players, which the balance model's crew
+     * reaches {@code minutes} after its first dive (#2345).
+     */
+    public static void startedAt(String stage, int crew, int minutes) {
+        guard("later start", () -> {
+            JsonObject line = line("start");
+            line.addProperty("stage", stage);
+            line.addProperty("crew", crew);
+            line.addProperty("model_minutes", minutes);
+            write(line);
+        });
+    }
+
     /** The log of the running world. */
     public static Path path(MinecraftServer server) {
         return server.getWorldPath(LevelResource.ROOT).resolve(FILE_NAME);

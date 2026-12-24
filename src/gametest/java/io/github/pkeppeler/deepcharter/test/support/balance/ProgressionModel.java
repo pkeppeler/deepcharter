@@ -97,8 +97,10 @@ public final class ProgressionModel {
      *
      * @param bought seconds at which each thing was bought, by its id: one for each pilot, in the order they got it
      * @param dives  every dive, in the order they ended
+     * @param before the crew as it was before each dive, in the same order
+     * @param end    the crew once nobody wants anything more
      */
-    public record Climb(Map<String, List<Double>> bought, List<Logged> dives) {
+    public record Climb(Map<String, List<Double>> bought, List<Logged> dives, List<Crew> before, Crew end) {
         /** The minutes at which the first pilot has it, empty when no built chassis takes it. */
         public Optional<Double> first(String id) {
             return Optional.ofNullable(bought.get(id)).map(times -> times.getFirst() / 60);
@@ -141,6 +143,19 @@ public final class ProgressionModel {
     /** One dive of the log: when it ended, whose it was, in which layer, and what was bought after it. */
     public record Logged(double endSeconds, int pilot, int layer, Dive dive, List<String> bought) {}
 
+    /**
+     * What a whole crew owns at one moment (#2345).
+     *
+     * @param pilot   whose moment it is: they are about to dive into {@code layer}
+     * @param seconds that pilot's clock
+     * @param account dollars on the account
+     * @param pods    each pilot's pod, by pilot
+     */
+    public record Crew(int pilot, int layer, double seconds, double account, List<Rig> pods) {}
+
+    /** One pilot's pod, and everything they bought by {@link Buy#id}. */
+    public record Rig(Chassis chassis, Map<ComponentTrack, Integer> tiers, Set<String> owned) {}
+
     /** One pilot and their pod. */
     private static final class Pod {
         private final int number;
@@ -159,6 +174,10 @@ public final class ProgressionModel {
 
         private int tier(ComponentTrack track) {
             return tiers.getOrDefault(track, 0);
+        }
+
+        private Rig rig() {
+            return new Rig(chassis, Map.copyOf(tiers), Set.copyOf(owned));
         }
 
         private boolean ready() {
@@ -190,6 +209,7 @@ public final class ProgressionModel {
         Pod lead = pods.getFirst();
         Map<String, List<Double>> bought = new LinkedHashMap<>();
         List<Logged> log = new ArrayList<>();
+        List<Crew> before = new ArrayList<>();
         Set<Transmission> heard = new HashSet<>();
         double account = 0;
         while (true) {
@@ -200,7 +220,7 @@ public final class ProgressionModel {
                     .min(Comparator.comparingDouble((Pod each) -> each.clock).thenComparingInt(each -> each.number))
                     .orElse(null);
             if (pod == null) {
-                return new Climb(bought, log);
+                return new Climb(bought, log, before, crew(lead, account, pods));
             }
             if (pod.clock > MOST_SECONDS) {
                 throw new IllegalStateException("after " + pod.clock / 3600 + " hours a pilot still wants "
@@ -224,6 +244,7 @@ public final class ProgressionModel {
                 account += HangarTuning.DEFAULT.jobBounty();
             }
             int layer = pod.layer;
+            before.add(crew(pod, account, pods));
             ZoneOre zone = layers.get(layer - 1).get(pod.zone);
             account += bonuses(layer, pod.zone, heard);
             Dive dive = dive(pod, zone);
@@ -248,6 +269,15 @@ public final class ProgressionModel {
             }
             log.add(new Logged(pod.clock, pod.number, layer, dive, List.copyOf(basket)));
         }
+    }
+
+    private static Crew crew(Pod pod, double account, List<Pod> pods) {
+        return new Crew(
+                pod.number,
+                pod.layer,
+                pod.clock,
+                account,
+                pods.stream().map(Pod::rig).toList());
     }
 
     private Dive dive(Pod pod, ZoneOre zone) {

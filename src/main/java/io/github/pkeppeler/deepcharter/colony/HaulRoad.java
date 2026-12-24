@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -89,6 +90,14 @@ public record HaulRoad(
         return pos.getX() >= roadHead.pos().getX()
                 && pos.getX() <= end.getX()
                 && Math.abs(pos.getZ() - roadHead.pos().getZ()) <= HALF_WIDTH;
+    }
+
+    /** Records that {@code player} has been down the road: the hauler and the vein have nothing more for them. */
+    public static void walkedBy(MinecraftServer server, UUID player) {
+        HaulRoadData.readable(server).ifPresent(data -> {
+            data.supply(player);
+            data.fillVeinFor(player);
+        });
     }
 
     /** The world's Haul Road, or empty where there is none to answer for. Call on the server thread. */

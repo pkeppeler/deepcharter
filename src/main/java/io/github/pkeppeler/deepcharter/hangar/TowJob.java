@@ -104,6 +104,13 @@ public final class TowJob {
 
     private TowJob() {}
 
+    /** Records {@code charter}'s first tow as done and paid, its fuse handed over, for a world started late (#2345). */
+    public static void alreadyDone(MinecraftServer server, CharterId charter) {
+        TowJobData.readable(server)
+                .ifPresent(
+                        data -> data.put(data.ofOrNone(charter).finished(false).withAnnounced()));
+    }
+
     static void register() {
         PodEvents.AFTER_TICK.register(TowJob::afterTick);
         ServerTickEvents.END_SERVER_TICK.register(TowJob::tick);

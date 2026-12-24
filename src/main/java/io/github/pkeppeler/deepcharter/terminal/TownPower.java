@@ -162,6 +162,13 @@ public final class TownPower extends SavedData {
         return state.orThrow().since();
     }
 
+    /** Turns the power on with the whole town lit already, for a world that starts after its fuse went in (#2345). */
+    public void lightAtOnce() {
+        Body body = state.orThrow();
+        state.set(new Body(true, Optional.empty(), body.migrated(), body.told()));
+        setDirty();
+    }
+
     /** Turns the power on at game time {@code now}. False, changing nothing, when it is on already. */
     boolean switchOn(long now) {
         if (powered()) {

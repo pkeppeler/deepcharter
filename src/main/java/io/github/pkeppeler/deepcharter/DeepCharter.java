@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.repair.RepairInit;
 import io.github.pkeppeler.deepcharter.retired.RetiredInit;
 import io.github.pkeppeler.deepcharter.scanner.ScannerInit;
 import io.github.pkeppeler.deepcharter.sound.SoundInit;
+import io.github.pkeppeler.deepcharter.start.StartInit;
 import io.github.pkeppeler.deepcharter.suit.SuitInit;
 import io.github.pkeppeler.deepcharter.surface.SurfaceInit;
 import io.github.pkeppeler.deepcharter.terminal.TerminalInit;
@@ -58,6 +59,7 @@ public class DeepCharter implements ModInitializer {
         RetiredInit.init();
         ScannerInit.init();
         SoundInit.init();
+        StartInit.init();
         SuitInit.init();
         SurfaceInit.init();
         TerminalInit.init();

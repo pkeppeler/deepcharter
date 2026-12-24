@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.handbook;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.ArrayList;
@@ -77,6 +78,52 @@ public final class HandbookProgress {
         return readablePersonal(server)
                 .map(personal -> personal.directives(player))
                 .orElse(Set.of());
+    }
+
+    /**
+     * Records as done, for a world started late (#2345), every step that comes before the next one of a crew that is
+     * about to work {@code layer}, and the pages of what it has met.
+     *
+     * @param inLayer  whether it has been in that layer already, down to its bottom zone
+     * @param outpost  whether it has built an outpost
+     * @param listener whether it has a passive listener
+     * @param relayed  whether it has heard a relayed message
+     */
+    public static void passTo(
+            MinecraftServer server,
+            CharterId charter,
+            int layer,
+            boolean inLayer,
+            boolean outpost,
+            boolean listener,
+            boolean relayed) {
+        Optional<HandbookProgressData> data = readableData(server);
+        if (data.isEmpty()) {
+            return;
+        }
+        // The Prospector's chapter is the last: past layer 2 every step is done.
+        Optional<Identifier> next = layer > 2
+                ? Optional.empty()
+                : Optional.of(inLayer ? HandbookTriggers.TOW_PROSPECTOR : HandbookTriggers.BREACH_WORKINGS);
+        HandbookChapters.all(server).stream()
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .map(HandbookChapter.Entry::id)
+                .takeWhile(step -> !next.equals(Optional.of(step)))
+                .forEach(step -> data.get().complete(charter, step));
+        List<Identifier> met = new ArrayList<>(
+                List.of(HandbookTriggers.MET_HAZARD, HandbookTriggers.MET_HEAT, HandbookTriggers.MET_RECOVERY));
+        if (outpost) {
+            met.add(HandbookTriggers.MET_OUTPOST);
+        }
+        if (listener) {
+            met.add(HandbookTriggers.MET_LISTENING);
+        }
+        if (relayed) {
+            met.add(HandbookTriggers.MET_STATIC);
+        }
+        met.forEach(event -> data.get().complete(charter, event));
+        // One that is there already has members who hold the steps of its beginning.
+        Charters.readableFind(server, charter).ifPresent(found -> refreshAll(server, found.roster()));
     }
 
     /**

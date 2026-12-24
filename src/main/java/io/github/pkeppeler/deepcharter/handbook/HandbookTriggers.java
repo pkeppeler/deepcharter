@@ -106,9 +106,9 @@ public final class HandbookTriggers {
     static final Identifier FUSE_BRICK = directive("staying_safe/fuse_brick");
     static final Identifier LINE_SLAB = directive("staying_safe/line_slab");
     private static final Identifier REACH_DEEP_CLAIM = directive("staying_safe/reach_deep_claim");
-    private static final Identifier BREACH_WORKINGS = directive("first_breach/breach_workings");
+    static final Identifier BREACH_WORKINGS = directive("first_breach/breach_workings");
     private static final Identifier FIND_PROSPECTOR = directive("company_property/find_prospector");
-    private static final Identifier TOW_PROSPECTOR = directive("company_property/tow_prospector");
+    static final Identifier TOW_PROSPECTOR = directive("company_property/tow_prospector");
     static final Identifier RESTORE_PROSPECTOR = directive("company_property/restore_prospector");
     private static final Identifier REACH_WORKINGS_FLOOR = directive("company_property/reach_workings_floor");
     /** What a player meets that binds a page: a hazard's hurt, static, hard rock, and so on (ADR 0208). */

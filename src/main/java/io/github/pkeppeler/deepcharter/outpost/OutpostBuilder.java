@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
@@ -71,6 +72,25 @@ public final class OutpostBuilder {
 
     private OutpostBuilder() {}
 
+    /**
+     * Builds {@code charter}'s outpost with its floor's middle at {@code floor}, for a world started late (#2345): in
+     * rock nobody has been to, so nothing in the hall is swept or refuses it. False, changing nothing, when the charter
+     * has one in that layer, the layer takes none, or the records cannot be read.
+     */
+    public static boolean place(ServerLevel level, CharterId charter, BlockPos floor) {
+        OutpostData data = OutpostData.get(level.getServer());
+        Optional<Band> band = LayerChain.layerAt(level, floor.getY());
+        if (!data.isReadable()
+                || band.isEmpty()
+                || !takesKit(band.get().layer())
+                || data.of(charter, band.get().layer()).isPresent()) {
+            return false;
+        }
+        cut(level, floor);
+        data.add(new OutpostData.Outpost(charter, band.get().layer(), level.dimension(), floor.immutable()));
+        return true;
+    }
+
     /** Builds the outpost on the top of {@code clicked}, or returns why not. Checks everything before it changes anything. */
     public static Optional<Component> build(ServerPlayer player, ServerLevel level, BlockPos clicked, Direction face) {
         Optional<Band> band = LayerChain.layerAt(level, clicked.getY());
@@ -140,7 +160,7 @@ public final class OutpostBuilder {
      * 3's runs start at the layer 1 floor's outpost, and an outpost at the foot of layer 2's shaft would take that
      * climb out of every one of them.
      */
-    private static boolean takesKit(int layer) {
+    public static boolean takesKit(int layer) {
         return layer == 1 || layer >= OutpostTuning.DEFAULT.deepFloorsFrom();
     }
 

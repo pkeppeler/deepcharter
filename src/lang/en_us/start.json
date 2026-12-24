@@ -1,0 +1,19 @@
+{
+  "deepcharter.start.begun": "This world is starting at a later stage: %s",
+  "deepcharter.start.crew": "Later start: %s. A steady crew gets here about %s after its first dive.",
+  "deepcharter.start.hours": "%s h %s min",
+  "deepcharter.start.minutes": "%s min",
+  "deepcharter.start.refusal.charters": "Cannot start late: this world has more than one charter. Use a new world.",
+  "deepcharter.start.refusal.mole": "Cannot start late: a Mole has been issued in this world. Use a new world, and start before anyone walks to the motor pool.",
+  "deepcharter.start.refusal.no_colony": "Cannot start late: this world has no town with a dig yard over the layers.",
+  "deepcharter.start.refusal.no_players": "Cannot start late: nobody is online, and the crew's size sets what it owns.",
+  "deepcharter.start.refusal.played": "Cannot start late: this world has been played. Use a new world.",
+  "deepcharter.start.refusal.power": "Cannot start late: the town has its power already. Use a new world.",
+  "deepcharter.start.refusal.started": "Cannot start late: this world was started late already.",
+  "deepcharter.start.refusal.unreadable": "Cannot start late: this world's saved data is from another build.",
+  "deepcharter.start.stage.layer_2": "ready for layer 2",
+  "deepcharter.start.stage.layer_3": "layer 3 in a Prospector",
+  "deepcharter.start.stage.layer_4": "layer 4 in a Badger",
+  "deepcharter.start.stage.layer_4_bottom": "the bottom of layer 4, with everything bought",
+  "deepcharter.start.stage.wreck_found": "the first Prospector found"
+}

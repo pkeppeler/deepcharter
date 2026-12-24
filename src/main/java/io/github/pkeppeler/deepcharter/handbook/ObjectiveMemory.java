@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -77,6 +78,17 @@ public record ObjectiveMemory(
         if (!next.equals(old) && readable(player).isPresent()) {
             Versioned.modifyOrThrow(player, HandbookRegistry.OBJECTIVE_MEMORY, _ -> next);
         }
+    }
+
+    /**
+     * Records that {@code player} can walk, fly and drill, and that {@code mole}, theirs, is bare on purpose: they start
+     * late (#2345). Throws on data it cannot read, as every explicit change does.
+     */
+    public static void practised(ServerPlayer player, Optional<UUID> mole) {
+        Versioned.modifyOrThrow(
+                player,
+                HandbookRegistry.OBJECTIVE_MEMORY,
+                kept -> kept.withWalked().withFlown().withDrilled().withScannedMole(mole.or(kept::scannedMole)));
     }
 
     public ObjectiveMemory withHidden(boolean value) {

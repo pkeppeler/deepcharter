@@ -17,6 +17,10 @@ import java.util.Optional;
 public final class BalanceFiles {
     public static final String CAVE_ORE = "cave-ore.txt";
     public static final String SNAPSHOT = "snapshot.txt";
+    /** What a crew owns at each later start: a data file of the mod, so it lies with the mod's data (#2345). */
+    public static final String STAGES = "start_stages.json";
+
+    private static final String MOD_DATA = "src/main/resources/data/deepcharter";
 
     /** Set by {@code tools/balance.sh}: the names of the files to write and not compare, with commas. */
     private static final String WRITE = "deepcharter.balance.write";
@@ -46,7 +50,7 @@ public final class BalanceFiles {
         }
         String shown = String.join("\n  ", changes.subList(0, Math.min(MOST_SHOWN, changes.size())));
         String more = changes.size() > MOST_SHOWN ? "\n  and " + (changes.size() - MOST_SHOWN) + " more" : "";
-        return Optional.of("the balance moved: this code does not give what balance/" + name
+        return Optional.of("the balance moved: this code does not give what " + name
                 + " says (- committed, + now). If you meant it, run tools/balance.sh"
                 + (name.equals(CAVE_ORE) ? " --survey" : "")
                 + ", commit the file and say why on a"
@@ -83,19 +87,24 @@ public final class BalanceFiles {
         return line.substring(0, end >= 0 ? end : Math.max(0, line.lastIndexOf(' ')));
     }
 
+    private static Path file(String name) {
+        Path balance = folder();
+        return name.equals(STAGES) ? balance.resolveSibling(MOD_DATA).resolve(name) : balance.resolve(name);
+    }
+
     private static void write(String name, List<String> lines) {
         List<String> out = new ArrayList<>(
                 all(name).stream().takeWhile(line -> line.startsWith("#")).toList());
         out.addAll(lines);
         try {
-            Files.write(folder().resolve(name), out);
+            Files.write(file(name), out);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
     private static List<String> all(String name) {
-        Path file = folder().resolve(name);
+        Path file = file(name);
         try {
             return Files.isRegularFile(file) ? Files.readAllLines(file) : List.of();
         } catch (IOException e) {

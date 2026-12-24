@@ -124,15 +124,24 @@ public final class BuildingPower extends SavedData {
         }
     }
 
+    /** Wakes {@code building}, open and lit already, for a world that starts after its fuse went in (#2345). */
+    public void wakeAtOnce(Building building) {
+        wake(building, Optional.empty());
+    }
+
     /** Wakes {@code building} at game time {@code now}. False, changing nothing, when it is awake already. */
     // test-seam: BuildingTest wakes a building on data of its own
     public boolean wake(Building building, long now) {
+        return wake(building, Optional.of(now));
+    }
+
+    private boolean wake(Building building, Optional<Long> since) {
         if (awake(building)) {
             return false;
         }
         Body body = state.orThrow();
         List<Awake> awake = new ArrayList<>(body.awake());
-        awake.add(new Awake(building.id(), Optional.of(now)));
+        awake.add(new Awake(building.id(), since));
         state.set(new Body(awake, body.known()));
         setDirty();
         return true;

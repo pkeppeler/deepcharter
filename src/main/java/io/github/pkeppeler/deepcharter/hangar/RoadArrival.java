@@ -33,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
  * words for what goes wrong before the town has power. A player who skips the road is put by the hangar, where
  * {@link MoleIssue} issues them a full Mole as it does in a world with no road.
  */
-final class RoadArrival {
+public final class RoadArrival {
     /** Where a player who skips the road is put, from the hangar anchor: outside the bay's door, on its east side. */
     private static final BlockPos BY_THE_BAY = new BlockPos(11, 0, -1);
 
@@ -90,35 +90,53 @@ final class RoadArrival {
                             ? "deepcharter.hangar.refusal.report_has_mole"
                             : "deepcharter.hangar.refusal.report_elsewhere"));
         }
+        toTown(
+                server,
+                player,
+                () -> player.sendSystemMessage(Component.translatable(
+                        dark(server) ? "deepcharter.hangar.reported_dark" : "deepcharter.hangar.reported")));
+        return Optional.empty();
+    }
+
+    /**
+     * Puts {@code player} by the hangar's bay and runs {@code then}, some ticks later. The town may be out of sight of
+     * them: its chunk is loaded first, off the server thread, with a ticket that lapses. Neither happens if they are
+     * dead or gone by then.
+     */
+    public static void toTown(MinecraftServer server, ServerPlayer player, Runnable then) {
+        Optional<BlockPos> hangar = Colony.anchor(server, ColonyAnchor.HANGAR);
+        if (hangar.isEmpty()) {
+            return;
+        }
         ServerLevel level = server.overworld();
         BlockPos wanted = hangar.get().offset(BY_THE_BAY);
         UUID id = player.getUUID();
-        // The town is out of sight of the road head: its chunk is loaded before the player is stood on it.
         var _ = level.getChunkSource()
                 .addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, ChunkPos.containing(wanted), 2)
                 .thenAcceptAsync(
                         loaded -> {
-                            if (server.getPlayerList().getPlayer(id) == player && player.isAlive()) {
-                                toTown(server, level, player, wanted);
+                            if (server.getPlayerList().getPlayer(id) == player
+                                    && player.isAlive()
+                                    && stand(server, level, player, wanted)) {
+                                then.run();
                             }
                         },
                         server);
-        return Optional.empty();
     }
 
-    private static void toTown(MinecraftServer server, ServerLevel level, ServerPlayer player, BlockPos wanted) {
+    /** Stands {@code player} by {@code wanted}, whose chunk is loaded; false where there is no room. */
+    private static boolean stand(MinecraftServer server, ServerLevel level, ServerPlayer player, BlockPos wanted) {
         Optional<Vec3> spot = ColonySpawns.spotBy(level, wanted)
                 .or(() -> Colony.anchor(server, ColonyAnchor.CONTINUITY_OFFICE)
                         .flatMap(office -> ColonySpawns.spotBy(level, office)));
         if (spot.isEmpty()) {
-            return;
+            return false;
         }
         player.closeContainer();
         player.stopRiding();
         Vec3 at = spot.get();
         player.teleportTo(level, at.x, at.y, at.z, Set.of(), FACING_THE_BAY, 0f, false);
-        player.sendSystemMessage(Component.translatable(
-                dark(server) ? "deepcharter.hangar.reported_dark" : "deepcharter.hangar.reported"));
+        return true;
     }
 
     /**

@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pad.PadData;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogData;
 import io.github.pkeppeler.deepcharter.pod.PodLightLedger;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.start.StartData;
 import io.github.pkeppeler.deepcharter.rampup.RampUpData;
 import io.github.pkeppeler.deepcharter.records.RecordsData;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
@@ -65,6 +66,7 @@ public final class WorldDataGuard implements ModInitializer {
             WorkOrderData.TYPE,
             PodLightLedger.TYPE,
             Serials.TYPE,
+            StartData.TYPE,
             TownPower.TYPE,
             BuildingPower.TYPE,
             TransmissionData.TYPE,

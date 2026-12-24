@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Sho
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.WhatIf;
 import io.github.pkeppeler.deepcharter.test.support.balance.RealPods;
 import io.github.pkeppeler.deepcharter.test.support.balance.Snapshot;
+import io.github.pkeppeler.deepcharter.test.support.balance.StageFile;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -75,6 +76,15 @@ public class BalanceModelTest {
     @GameTest
     public void theBalanceIsWhatTheCommittedSnapshotSays(GameTestHelper helper) {
         BalanceFiles.check(BalanceFiles.SNAPSHOT, new Snapshot().lines()).ifPresent(problem -> {
+            throw failure(helper, "%s", problem);
+        });
+        helper.succeed();
+    }
+
+    /** What a later start hands out is what the model says a crew owns there (#2345). */
+    @GameTest
+    public void theBalanceIsWhatTheCommittedStagesSay(GameTestHelper helper) {
+        BalanceFiles.check(BalanceFiles.STAGES, StageFile.lines()).ifPresent(problem -> {
             throw failure(helper, "%s", problem);
         });
         helper.succeed();

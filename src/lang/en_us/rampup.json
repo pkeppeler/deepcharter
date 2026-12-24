@@ -7,7 +7,7 @@
   "deepcharter.rampup.mark.pod": "pod",
   "deepcharter.rampup.mark.sale": "sale",
   "deepcharter.rampup.mark.upgrade": "upgrade",
-  "deepcharter.rampup.not_measured": "%s (%s): not measured, played here before times were recorded",
+  "deepcharter.rampup.not_measured": "%s (%s): not measured, played here before times were recorded, or the world was started late",
   "deepcharter.rampup.not_yet": "not yet",
   "deepcharter.rampup.offline": "offline",
   "deepcharter.rampup.online": "online",
