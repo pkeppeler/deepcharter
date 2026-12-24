@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
@@ -82,6 +83,7 @@ public class CrewMapScenario extends EvidenceScenario {
                     WaypointScene.fit(singleplayer, part);
                 }
             }
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, false));
             WaypointScene.give(
                     context,
                     singleplayer,
@@ -120,7 +122,7 @@ public class CrewMapScenario extends EvidenceScenario {
             for (int step = 1; step <= 20; step++) {
                 BlockPos next = gallery.offset(2 + step, 0, 0);
                 CrewMapScene.dug(
-                        singleplayer, mate, List.of(box(next.offset(0, -1, -1), next.offset(0, 1, 1))));
+                        singleplayer, mate, List.<BlockPos[]>of(box(next.offset(0, -1, -1), next.offset(0, 1, 1))));
                 singleplayer
                         .getServer()
                         .runOnServer(server ->

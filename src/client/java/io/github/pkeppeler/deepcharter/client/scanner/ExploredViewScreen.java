@@ -322,13 +322,15 @@ public final class ExploredViewScreen extends Screen {
         int room = width - 2 * MARGIN;
         int deepest = level().getMinY();
         for (Block block : BuiltInRegistries.BLOCK) {
-            Component crews = Component.translatable("screen.deepcharter.explored.crews", block.getName());
-            lines.add(new int[] {wrapped(line(crews, deepest, FAR)).size(), 2});
+            for (boolean crews : new boolean[] {false, true}) {
+                lines.add(new int[] {wrapped(line(block.getName(), deepest, FAR, crews)).size(), 2});
+            }
         }
         for (FindKind kind : FindKind.values()) {
             Component name = Component.translatable(kind.nameKey());
-            Component crews = Component.translatable("screen.deepcharter.explored.crews", name);
-            lines.add(new int[] {font.width(type(line(crews, deepest, FAR))), room});
+            for (boolean crews : new boolean[] {false, true}) {
+                lines.add(new int[] {font.width(type(line(name, deepest, FAR, crews))), room});
+            }
             lines.add(new int[] {font.width(type(ScannerViewScreen.worth(kind))), room});
         }
         return lines;
@@ -476,23 +478,26 @@ public final class ExploredViewScreen extends Screen {
             return ClientExplored.highestSpace(at.get())
                     .map(pos -> line(Component.translatable("screen.deepcharter.scanner_view.open"), pos));
         }
-        return seen(mouseX, mouseY).map(seen -> line(named(seen), seen.pos()));
-    }
-
-    /** What the line under the map calls a block: one that only the crew explored says so. */
-    private static Component named(ExploredPicture.Seen seen) {
-        Component name = ScannerViewScreen.name(seen.cell(), seen.state(), seen.pos());
-        return seen.crews() ? Component.translatable("screen.deepcharter.explored.crews", name) : name;
+        return seen(mouseX, mouseY).map(seen -> line(
+                        ScannerViewScreen.name(seen.cell(), seen.state(), seen.pos()), seen.pos(), seen.crews()));
     }
 
     private Component line(Component name, BlockPos pos) {
-        BlockPos from = pod().map(PodEntity::blockPosition).orElse(crosshair);
-        return line(name, pos.getY(), Math.round(Math.sqrt(pos.distSqr(from))));
+        return line(name, pos, false);
     }
 
-    private static Component line(Component name, int y, long distance) {
+    private Component line(Component name, BlockPos pos, boolean crews) {
+        BlockPos from = pod().map(PodEntity::blockPosition).orElse(crosshair);
+        return line(name, pos.getY(), Math.round(Math.sqrt(pos.distSqr(from))), crews);
+    }
+
+    /** The line for what is called {@code name}; {@code crews} says that only the crew explored it. */
+    private static Component line(Component name, int y, long distance, boolean crews) {
         return Component.translatable(
-                "screen.deepcharter.explored.hover", name, Altimeter.readingNumber(level(), y), distance);
+                "screen.deepcharter.explored.hover" + (crews ? "_crews" : ""),
+                name,
+                Altimeter.readingNumber(level(), y),
+                distance);
     }
 
     /** What the find under the pointer pays and weighs, as the plain view says it (#1659). */
@@ -526,9 +531,15 @@ public final class ExploredViewScreen extends Screen {
         String hint = "screen.deepcharter.explored.hint.";
         Component first = Component.translatable(hint + view + ".1", ScannerViewScreen.CENTRE_KEY_NAME, key);
         Component wide = Component.translatable(hint + (above ? "with_scan_above" : "with_scan"), first);
-        Component widest = features.crew() ? Component.translatable(hint + "with_crew", wide) : wide;
+        // The scan's frame has its name on the map, so the crew's hatching comes before it where one has room.
+        List<Component> best = features.crew()
+                ? List.of(
+                        Component.translatable(hint + "with_crew", wide),
+                        Component.translatable(hint + "with_crew", first),
+                        wide)
+                : List.of(wide);
         return List.of(
-                Stream.of(widest, wide)
+                best.stream()
                         .filter(line -> font.width(type(line)) <= width - 2 * MARGIN)
                         .findFirst()
                         .orElse(first),

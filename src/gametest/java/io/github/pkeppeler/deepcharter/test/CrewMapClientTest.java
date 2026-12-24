@@ -12,10 +12,10 @@ import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
-import io.github.pkeppeler.deepcharter.test.support.ClientTestLog;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -69,11 +69,13 @@ public class CrewMapClientTest implements FabricClientGameTest {
                     WaypointScene.fit(singleplayer, part);
                 }
             });
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, false));
             withoutThePart(context, ground, crews, both);
             WaypointScene.fit(singleplayer, ComponentTrack.MAP_CREW);
-            context.waitTicks(10); // tick-wait: the pod's parts reach the client
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true));
             withThePart(context, singleplayer, ground, crews, both, spot);
-            aMatesWaypointIsKept(context, singleplayer, mate, crews);
+            // Off the ground they dug, so its icon does not lie over it.
+            aMatesWaypointIsKept(context, singleplayer, mate, crews.offset(0, 10, 0));
             theirOwnIsShared(context, singleplayer);
             whoIsRemovedTakesTheirGround(context, singleplayer, mate, crews, both);
         }
@@ -142,10 +144,10 @@ public class CrewMapClientTest implements FabricClientGameTest {
 
     /** With the map's list: the mate's row says whose it is, and KEEP puts a copy among the player's own. */
     private static void aMatesWaypointIsKept(
-            ClientGameTestContext context, TestSingleplayerContext singleplayer, MockPlayer mate, BlockPos crews) {
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, MockPlayer mate, BlockPos vein) {
         singleplayer.getServer().runOnServer(server -> {
-            int depth = Depth.of(mate.player().level(), crews.getY());
-            Waypoint.Spot spot = new Waypoint.Spot(crews.getX(), depth, crews.getZ());
+            int depth = Depth.of(mate.player().level(), vein.getY());
+            Waypoint.Spot spot = new Waypoint.Spot(vein.getX(), depth, vein.getZ());
             WaypointScene.open(mate.player());
             Waypoints.handle(mate.player(), new Add("Gold vein", WaypointMark.DIAMOND, spot));
             Waypoints.handle(mate.player(), new Share(1, true));
@@ -153,7 +155,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context, "the mate's waypoint", client -> names(ClientWaypoints.rows(client))
                         .contains("Gold vein, by Riggs"));
-        openMap(context, crews);
+        openMap(context, vein);
         clickButton(context, "WAYPOINTS");
         ClientWait.screen(context, WaypointsScreen.class);
         context.takeScreenshot("crew-map-list");

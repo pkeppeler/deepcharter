@@ -22,6 +22,7 @@
 	"screen.deepcharter.waypoints.crews": "%s, by %s",
 	"screen.deepcharter.waypoints.new": "NEW HERE",
 	"screen.deepcharter.waypoints.edit_hint": "Click a name to change or remove it.",
+	"screen.deepcharter.waypoints.keep_hint": "KEEP copies a crewmate's to your own.",
 	"screen.deepcharter.waypoints.scroll": "%s-%s OF %s",
 	"screen.deepcharter.waypoints.elsewhere": "Not in this world",
 	"screen.deepcharter.waypoints.locked": "To mark places of your own, ride once in a pod with Map memory: a part, $%s, at the upgrade terminal.",

@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.UUID;
@@ -62,6 +64,15 @@ public final class CrewMapScene {
                 || Charters.approve(server, director, mate).isPresent()) {
             throw new AssertionError("the mate should become crew");
         }
+    }
+
+    /** Waits until the client's pod shows {@code features}: a part reaches the client some ticks after it is fitted. */
+    public static void awaitFitted(ClientGameTestContext context, MapFeatures features) {
+        ClientWait.until(
+                context,
+                "the pod to show " + features,
+                client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                        && MapFeatures.of(pod).equals(features));
     }
 
     /** Puts the boxes, each by two corners, in {@code mate}'s map as space they have been in. */

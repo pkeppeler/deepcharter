@@ -128,15 +128,20 @@ public final class WaypointsScreen extends CrtScreen {
         return footTop() - GAP - note().size() * font.lineHeight;
     }
 
-    /** The lines over the foot: why there can be no new one, or how to change one. */
+    /** The lines over the foot: why there can be no new one, or how to change one and take one of the crew's. */
     private List<String> note() {
-        Optional<Component> line = adding.get()
-                .refusal()
-                .or(() -> entries().stream().anyMatch(row -> row.edit().isPresent())
-                        ? Optional.of(Component.translatable("screen.deepcharter.waypoints.edit_hint"))
-                        : Optional.empty());
-        return line.map(found -> CrtText.wrap(font, found.getString(), contentWidth(MARGIN)))
-                .orElse(List.of());
+        List<Component> lines = new ArrayList<>();
+        adding.get().refusal().ifPresentOrElse(lines::add, () -> {
+            if (entries().stream().anyMatch(row -> row.edit().isPresent())) {
+                lines.add(Component.translatable("screen.deepcharter.waypoints.edit_hint"));
+            }
+            if (entries().stream().anyMatch(row -> row.keep().isPresent())) {
+                lines.add(Component.translatable("screen.deepcharter.waypoints.keep_hint"));
+            }
+        });
+        return lines.stream()
+                .flatMap(line -> CrtText.wrap(font, line.getString(), contentWidth(MARGIN)).stream())
+                .toList();
     }
 
     @Override
