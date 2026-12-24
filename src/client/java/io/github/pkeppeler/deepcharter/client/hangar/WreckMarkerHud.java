@@ -159,7 +159,8 @@ public final class WreckMarkerHud {
 
     /**
      * The line on a GUI {@code guiWidth} x {@code guiHeight}, directly under the objective line while there is one;
-     * empty while the cross shows, while the objective line itself draws an arrow to this wreck, or when nothing has room.
+     * empty while the cross shows, while the objective line itself draws an arrow to this wreck, or when nothing has
+     * room.
      */
     public static Optional<ObjectiveHud.Placed> line(Minecraft client, int guiWidth, int guiHeight) {
         LocalPlayer player = client.player;
