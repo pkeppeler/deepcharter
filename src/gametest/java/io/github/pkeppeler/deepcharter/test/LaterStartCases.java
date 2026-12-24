@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
@@ -403,16 +404,14 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     ServerLevel level = running.overworld();
                     ChunkPos at = BadgerShrine.chunk(level.getSeed());
                     LevelChunk chunk = level.getChunk(at.x(), at.z());
-                    require(
-                            BadgerWreck.floor(chunk, TestLayers.band(level, BadgerShrine.LAYER))
-                                    .isPresent(),
-                            "the shrine is not in its chunk");
+                    LayerChain.Band band = TestLayers.band(level, BadgerShrine.LAYER);
+                    require(BadgerWreck.floor(chunk, band).isPresent(), "the shrine is not in its chunk");
                     boolean there = level
                             .getEntitiesOfClass(
                                     PodEntity.class,
                                     AABB.encapsulatingFullBlocks(
-                                            at.getBlockAt(0, level.getMinY(), 0),
-                                            at.getBlockAt(15, level.getMaxY(), 15)))
+                                            at.getBlockAt(0, band.minY(), 0),
+                                            at.getBlockAt(15, band.minY() + band.height(), 15)))
                             .stream()
                             .anyMatch(pod -> pod.chassis().equals(Chassis.BADGER)
                                     && PodComponents.registration(pod).isEmpty());
