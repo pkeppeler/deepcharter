@@ -1109,9 +1109,8 @@ public final class ExploredViewScreen extends Screen {
                 spots.add(Spot.beside(left - gap - width, at));
             }
         }
-        // Under or over the outline: at its middle, by one of its ends there, or a quarter along it, as the crosshair
-        // may
-        // be at the middle of one that is wider than the view.
+        // Under or over the outline: at its middle, by one of its ends there, or a quarter along it. The crosshair
+        // may be at the middle of an outline that is wider than the view.
         int line = (left + right) / 2;
         int quarter = (right - left) / 4;
         for (int x :
