@@ -33,6 +33,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
@@ -95,6 +96,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -200,6 +202,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
             if (stage == Stage.LAYER_4 && crew == 1) {
                 aBadgerDrivesOverTheEdge(context, server, late);
                 aWreckOnACableStays(context, server);
+            }
+            if (stage == Stage.LAYER_3 && crew == StageKits.CREW) {
+                onlyDrivingAProspectorIsTheirGoal(context, server, mocks.getFirst(), mocks.getLast());
             }
             // A pod dives, and the world is saved and opened again, once for each stage: the crew's.
             if (crew == 1) {
@@ -685,6 +690,18 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     said.get(1).getString().contains("find a Prospector")
                             == (stage.layer() > 2 && chassis.equals(Chassis.MOLE)),
                     "the next step is not this player's: " + said);
+            // As the pod's own landing counts it, over the shaft that is there.
+            int fall = Math.round(HardLanding.freeFallDamage(
+                    pod, started(running).shaft().orElseThrow().getY() + 1 - foot(running.overworld())));
+            String brake =
+                    " to brake: a free fall costs " + fall + " hull, your pod has " + Math.round(pod.maxHull()) + ".";
+            require(
+                    fall > 0
+                            && said.stream()
+                                            .filter(line -> line.getString().contains(brake))
+                                            .count()
+                                    == 1,
+                    "nobody is told to brake as \"" + brake + "\": " + said);
             String more = said.getLast().getString();
             require(
                     more.contains("restore it") == (stage.layer() > 2 && chassis.equals(Chassis.MOLE))
@@ -783,6 +800,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             require(pilot.player().startRiding(own), "the pilot cannot board their pod");
             return own;
         });
+        aBrakedRideLandsUnhurt(context, server, pilot, pod);
         int back = server.computeOnServer(running -> foot(running.overworld()) + TRIP_ROWS);
         boolean[] full = {false};
         for (int tick = 0; tick < TRIP_TICKS; tick++) {
@@ -818,6 +836,67 @@ abstract class LaterStartCases implements FabricClientGameTest {
             require(refusal.isEmpty(), "the haul does not sell: " + refusal);
             require(account(running) > before, "the haul brought nothing");
             theirGoal(running, pilot, false);
+        });
+    }
+
+    /** Down to the shaft's foot on the rotor alone: no hull is lost, and being there is not yet the goal. */
+    private void aBrakedRideLandsUnhurt(
+            ClientGameTestContext context, TestServerContext server, MockPlayer pilot, PodEntity pod) {
+        for (int tick = 0; tick < TRIP_TICKS; tick++) {
+            boolean down = server.computeOnServer(running -> {
+                boolean braking = -pod.getDeltaMovement().y > EarlyRunModel.DRIVE_DOWN_SINK;
+                pilot.setInput(braking ? Inputs.JUMP : Input.EMPTY);
+                // Its last landing, in town, still counts on the first tick.
+                return pod.onGround() && pod.getBlockY() == foot(running.overworld());
+            });
+            if (down) {
+                break;
+            }
+            context.waitTick();
+        }
+        context.waitTicks(5); // tick-wait: a goal met here would be noted on the next tick
+        server.runOnServer(running -> {
+            int foot = foot(running.overworld());
+            require(
+                    pod.onGround() && pod.getBlockY() == foot,
+                    "the pod should stand at the foot, y " + foot + ", and is at " + pod.position());
+            require(pod.hull() == pod.maxHull(), "a braked ride costs hull: " + pod.hull() + " of " + pod.maxHull());
+            // One whose own pod is a Mole has met theirs by driving this one.
+            boolean lacksProspector =
+                    StageKits.rig(stage, crew, crew + 1).chassis().equals(Chassis.MOLE);
+            theirGoal(running, pilot, !lacksProspector);
+        });
+    }
+
+    /** A Mole's pilot who rides along in a crewmate's Prospector has none yet; one who drives it has. */
+    private void onlyDrivingAProspectorIsTheirGoal(
+            ClientGameTestContext context, TestServerContext server, MockPlayer driver, MockPlayer moles) {
+        PodEntity prospector = server.computeOnServer(running -> {
+            theirGoal(running, moles, true);
+            PodEntity pod = podOf(running, driver.player().getUUID(), Chassis.PROSPECTOR);
+            for (MockPlayer mock : List.of(driver, moles)) {
+                // arrived-ok: they are in town already, over the same chunks
+                mock.teleportTo(running.overworld(), pod.position(), 0f, 0f);
+                require(mock.player().startRiding(pod), "somebody cannot board the Prospector");
+            }
+            return pod;
+        });
+        context.waitTicks(5); // tick-wait: a goal met here would be noted on the next tick
+        server.runOnServer(running -> {
+            require(
+                    prospector.getControllingPassenger() == driver.player()
+                            && moles.player().getVehicle() == prospector,
+                    "the Mole's pilot should ride along");
+            // Not on their line, which says nothing to a passenger.
+            require(
+                    LaterStart.goal(running, moles.player().getUUID()).isPresent(),
+                    "the Mole's pilot has their goal for riding along");
+            driver.player().stopRiding();
+        });
+        context.waitTicks(5); // tick-wait: a goal met is noted on the next tick
+        server.runOnServer(running -> {
+            theirGoal(running, moles, false);
+            moles.player().stopRiding();
         });
     }
 

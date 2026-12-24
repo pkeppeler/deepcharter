@@ -4,6 +4,8 @@ import static io.github.pkeppeler.deepcharter.test.LaterStartCases.started;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterEvents;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -16,6 +18,9 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -24,6 +29,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -33,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
  * {@code /deepcharter start} where something is in the way (#2345): a hangar with room for the crew's Moles alone, and
  * a chest in the ground of every place a shaft could go. Each is told to the one who can do something about it, once,
  * and the pods come as soon as there is room. Then what can be in the way of a player who joins later: an application
- * that waits, and a charter that everybody has left.
+ * that waits, one to another charter, an error, and a charter that everybody has left.
  */
 public class LaterStartHeldUpClientTest implements FabricClientGameTest {
     private static final int CREW = 2;
@@ -88,6 +94,7 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
                             running -> started(running).unfitted().isEmpty()),
                     () -> server.computeOnServer(running -> started(running).toString()));
             anApplicationIsApproved(context, server);
+            whoeverCannotBeSignedOnIsLeftAlone(context, server);
             nobodyIsSignedOnToADormantCharter(context, server);
             server.runOnServer(running -> operator.leave());
         }
@@ -119,6 +126,55 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
         server.runOnServer(running -> {
             require(Charters.leave(running, applicant.player().getUUID()).isEmpty(), "the applicant cannot leave it");
             applicant.leave();
+        });
+    }
+
+    /**
+     * One who has applied to another charter is told so where they are. One whose sign-on throws has been to town by
+     * then, and is not taken there again.
+     */
+    private static void whoeverCannotBeSignedOnIsLeftAlone(ClientGameTestContext context, TestServerContext server) {
+        AtomicReference<Optional<UUID>> broken = new AtomicReference<>(Optional.empty());
+        CharterEvents.JOINED.register((running, charter, player) -> {
+            if (broken.get().equals(Optional.of(player))) {
+                throw new IllegalStateException("a sign-on that fails, for the test");
+            }
+        });
+        List<MockPlayer> mocks = server.computeOnServer(running -> {
+            CharterId others = CharterId.random();
+            UUID founder = UUID.randomUUID();
+            require(Charters.found(running, founder, "Others", others).isEmpty(), "no second charter");
+            require(Charters.setOpen(running, founder, false).isEmpty(), "the second charter does not close");
+            MockPlayer applied = join(running, "applied");
+            require(Charters.signOn(running, applied.player().getUUID(), others).isEmpty(), "it takes no application");
+            MockPlayer failing = join(running, "failing");
+            broken.set(Optional.of(failing.player().getUUID()));
+            return List.of(applied, failing);
+        });
+        Vec3 square =
+                server.computeOnServer(running -> mocks.getFirst().player().position());
+        ClientWait.until(
+                context,
+                "both to be given up",
+                () -> server.computeOnServer(running -> mocks.stream()
+                        .allMatch(mock -> started(running)
+                                .refused()
+                                .contains(mock.player().getUUID()))),
+                () -> server.computeOnServer(running -> started(running).toString()));
+        server.runOnServer(running -> {
+            require(mocks.getFirst().player().position().distanceTo(square) < 2, "the applicant was moved");
+            mocks.getLast().player().teleportTo(square.x, square.y, square.z);
+        });
+        context.waitTicks(260); // tick-wait: past the time after which a player who has not come is sent again
+        server.runOnServer(running -> {
+            heard(mocks.getFirst(), "You have no share of the later start: You have already applied to a charter", 1);
+            heard(mocks.getLast(), "You have no share of the later start: something went wrong", 1);
+            mocks.forEach(mock -> {
+                ServerPlayer player = mock.player();
+                require(player.position().distanceTo(square) < 2, "somebody was moved to " + player.position());
+                require(!started(running).players().contains(player.getUUID()), "somebody given up has a share");
+                mock.leave();
+            });
         });
     }
 

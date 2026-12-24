@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -10,6 +11,7 @@ import io.github.pkeppeler.deepcharter.start.Stage;
 import io.github.pkeppeler.deepcharter.start.StageKits;
 import io.github.pkeppeler.deepcharter.start.StartData;
 import io.github.pkeppeler.deepcharter.start.TestArrivalLines;
+import io.github.pkeppeler.deepcharter.start.TestLaterStart;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
@@ -22,9 +24,11 @@ import java.util.Map;
 import java.util.OptionalLong;
 import java.util.stream.LongStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.Blocks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -224,6 +228,24 @@ public class LaterStartKitTest {
                     tier,
                     said);
         }
+        helper.succeed();
+    }
+
+    /** A tick that fails after the mouth is dug paints again: air is then no ground of the pad's. */
+    @GameTest
+    public void aDugMouthIsNotPaintedAgain(GameTestHelper helper) {
+        BlockPos mouth = new BlockPos(3, 2, 3);
+        BlockPos gap = mouth.offset(2, 0, 0);
+        BlockPos.betweenClosed(mouth.offset(-2, 0, -2), mouth.offset(2, 0, 2))
+                .forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+        helper.setBlock(gap, Blocks.AIR);
+        TestLaterStart.pave(helper.getLevel(), helper.absolutePos(mouth), 3);
+        helper.assertBlockPresent(ColonyKit.HAZARD_BAND, mouth.offset(-2, 0, 0));
+        helper.assertBlockPresent(ColonyKit.LUME_BAND, mouth.offset(2, 0, 2));
+        helper.assertBlockPresent(Blocks.STONE, mouth.offset(1, 0, 0));
+        helper.setBlock(mouth, Blocks.AIR);
+        TestLaterStart.pave(helper.getLevel(), helper.absolutePos(mouth), 3);
+        helper.assertBlockPresent(Blocks.AIR, gap);
         helper.succeed();
     }
 }

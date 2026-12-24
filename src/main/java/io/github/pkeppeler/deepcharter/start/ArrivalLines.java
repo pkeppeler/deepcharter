@@ -1,10 +1,12 @@
 package io.github.pkeppeler.deepcharter.start;
 
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -15,6 +17,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Optional;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
@@ -22,8 +25,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * What a player reads as their pod is ready (#2345): three lines of chat, for somebody who skipped the hours that
- * would have told them. Which pod is theirs, what comes next and where, and what they have to get or
- * what waits in the comms log.
+ * would have told them. Which pod is theirs, what comes next and where, what they have to get or what waits in the comms
+ * log, and to brake on the way down.
  */
 final class ArrivalLines {
     private static final String KEY = "deepcharter.start.";
@@ -38,22 +41,41 @@ final class ArrivalLines {
      * @param inBay whether {@code pod} stands in the hangar, and not before its door
      */
     static void tell(ServerPlayer player, Started started, PodEntity pod, Optional<PodEntity> spare, boolean inBay) {
-        Component comms = comms(player.level().getServer(), started);
+        MinecraftServer server = player.level().getServer();
+        MutableComponent first = words(inBay ? "pod.bay" : "pod.door", PodTowing.nameOf(pod));
+        spare.ifPresent(mole -> first.append(" ").append(words("pod.spare", PodTowing.nameOf(mole))));
         Optional<Component> toGet = toGet(started, pod);
-        MutableComponent first = pod(pod, spare, inBay);
-        // One with something to get has no spare to be told of, so the log's count fits on their first line.
-        player.sendSystemMessage(toGet.isPresent() ? first.append(" ").append(comms) : first);
+        if (toGet.isPresent()) {
+            // No room is left for the log's count.
+            brake(server, started, pod).ifPresent(brake -> first.append(" ").append(brake));
+        } else {
+            coolant(pod).ifPresent(coolant -> first.append(" ").append(coolant));
+        }
+        player.sendSystemMessage(first);
         player.sendSystemMessage(next(started, lacksProspector(started, pod)));
-        player.sendSystemMessage(toGet.orElse(comms));
+        player.sendSystemMessage(toGet.orElseGet(() -> {
+            MutableComponent last = Component.empty();
+            brake(server, started, pod).ifPresent(brake -> last.append(brake).append(" "));
+            return last.append(comms(server, started));
+        }));
     }
 
-    private static MutableComponent pod(PodEntity pod, Optional<PodEntity> spare, boolean inBay) {
-        MutableComponent line = words(inBay ? "pod.bay" : "pod.door", PodTowing.nameOf(pod));
-        spare.ifPresent(mole -> line.append(" ").append(words("pod.spare", PodTowing.nameOf(mole))));
-        if (PodComponents.effectiveTier(pod, ComponentTrack.COOLANT) > 0) {
-            line.append(" ").append(words("pod.coolant"));
-        }
-        return line;
+    /** What a free fall down the shaft costs {@code pod}, which layer 1 would have taught them; empty if nothing. */
+    private static Optional<Component> brake(MinecraftServer server, Started started, PodEntity pod) {
+        BlockPos mouth =
+                started.shaft().or(() -> ObjectiveLines.digGround(server)).orElseThrow();
+        int drop = StageShaft.drop(server.overworld(), started.stage(), mouth);
+        int cost = Math.round(HardLanding.freeFallDamage(pod, drop));
+        return cost < 1
+                ? Optional.empty()
+                : Optional.of(words("brake", Component.keybind("key.jump"), cost, Math.round(pod.hull())));
+    }
+
+    /** Its racks are handed out empty. One with a Prospector to find has no room for this: the cockpit shows it. */
+    private static Optional<Component> coolant(PodEntity pod) {
+        return PodComponents.effectiveTier(pod, ComponentTrack.COOLANT) > 0
+                ? Optional.of(words("pod.coolant"))
+                : Optional.empty();
     }
 
     /** The hours behind the crew, the next thing to do, and the shaft to it. */
@@ -82,8 +104,10 @@ final class ArrivalLines {
     /** What a pilot of this stage has to get: the wreck at the end of the passage, or a Prospector of their own. */
     private static Optional<Component> toGet(Started started, PodEntity pod) {
         if (started.stage() == Stage.WRECK_FOUND) {
-            return Optional.of(
-                    Component.translatable("deepcharter.start.wreck", Money.format(Consumable.TOW_CABLE.price())));
+            MutableComponent wreck =
+                    Component.translatable("deepcharter.start.wreck", Money.format(Consumable.TOW_CABLE.price()));
+            coolant(pod).ifPresent(coolant -> wreck.append(" ").append(coolant));
+            return Optional.of(wreck);
         }
         if (!lacksProspector(started, pod)) {
             return Optional.empty();

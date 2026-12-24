@@ -146,6 +146,11 @@ final class StageShaft {
         return stage.bottom() ? zoneTop(stage) : crustTop(stage.layer() - 1) + 1;
     }
 
+    /** How far a pod falls from the pad to the shaft's foot. */
+    static int drop(ServerLevel level, Stage stage, BlockPos mouth) {
+        return mouth.getY() + 1 - foot(level, stage);
+    }
+
     private static int zoneTop(Stage stage) {
         CampaignBands.Band band = CampaignBands.layer(stage.layer());
         return Zones.span(new LayerChain.Band(stage.layer(), band.minY(), band.height()), stage.zone())
@@ -201,10 +206,14 @@ final class StageShaft {
 
     /**
      * Paints the ring of ground round a mouth to come, flush, so that a pod drives over it: the hazard band, and at the
-     * corners the luminous one with a light over it. Only the pad's own ground is painted.
+     * corners the luminous one with a light over it. Only the pad's own ground is painted, and nothing once the mouth
+     * is dug: a tick that fails later runs this again.
      */
     static void pave(ServerLevel level, Step.Rim rim) {
         BlockState ground = level.getBlockState(rim.mouth());
+        if (ground.isAir()) {
+            return;
+        }
         BlockPos low = rim.mouth().offset(-low(rim.width()) - 1, 0, -low(rim.width()) - 1);
         int far = rim.width() + 1;
         for (BlockPos pos : BlockPos.betweenClosed(low, low.offset(far, 0, far))) {

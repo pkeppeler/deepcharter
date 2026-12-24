@@ -253,13 +253,7 @@ public final class LaterStart {
                     && player.isAlive()
                     && now - TRAVELLING.getOrDefault(id, now - TRAVEL_TICKS) >= TRAVEL_TICKS) {
                 TRAVELLING.put(id, now);
-                // Asked first, so that nobody is taken to town for nothing.
-                Optional<CharterRefusal> refusal = refusalOf(server, started.get(), id);
-                if (refusal.isPresent()) {
-                    giveUp(data, player, refusal.get());
-                    continue;
-                }
-                RoadArrival.toTown(server, player, () -> guard(server, "sign_on", () -> signOn(server, data, player)));
+                orGiveUp(server, data, player, () -> bringToTown(server, data, started.get(), player));
             }
         }
         for (UUID id : started.get().unfitted()) {
@@ -267,6 +261,31 @@ public final class LaterStart {
         }
         if (started.get().badger()) {
             guard(server, "badger", () -> BadgerWreck.takeAway(server.overworld()));
+        }
+    }
+
+    private static void bringToTown(MinecraftServer server, StartData data, Started started, ServerPlayer player) {
+        // Asked first, so that nobody is taken to town for nothing.
+        Optional<CharterRefusal> refusal = refusalOf(server, started, player.getUUID());
+        if (refusal.isPresent()) {
+            giveUp(data, player, refusal.get());
+            return;
+        }
+        RoadArrival.toTown(server, player, () -> orGiveUp(server, data, player, () -> signOn(server, data, player)));
+    }
+
+    /** Runs {@code body}; if it throws, gives up, since every further try would take {@code player} back to town. */
+    private static void orGiveUp(MinecraftServer server, StartData data, ServerPlayer player, Runnable body) {
+        try {
+            body.run();
+        } catch (RuntimeException e) {
+            DeepCharter.LOGGER.error("Later start: player {} could not be signed on", player.getUUID(), e);
+            tell(server, "sign_on");
+            if (data.started()
+                    .filter(started -> started.isDue(player.getUUID()))
+                    .isPresent()) {
+                giveUp(data, player, Component.translatable("deepcharter.start.refused.failed"));
+            }
         }
     }
 
@@ -373,6 +392,7 @@ public final class LaterStart {
             }
             boolean reached = lacksProspector(started, player.getUUID())
                     ? player.getVehicle() instanceof PodEntity pod
+                            && pod.getControllingPassenger() == player
                             && pod.chassis().tierCap() > Chassis.MOLE.tierCap()
                     : player.level() == server.overworld() && player.getBlockY() < through;
             if (reached) {
@@ -436,9 +456,13 @@ public final class LaterStart {
 
     /** Leaves {@code player} without a share of the stage, where they are, and says why. Nothing more is tried. */
     private static void giveUp(StartData data, ServerPlayer player, CharterRefusal refusal) {
-        data.refuse(player.getUUID());
         DeepCharter.LOGGER.warn("Later start: player {} could not be signed on: {}", player.getUUID(), refusal);
-        player.sendSystemMessage(Component.translatable("deepcharter.start.refused", refusal.message()));
+        giveUp(data, player, refusal.message());
+    }
+
+    private static void giveUp(StartData data, ServerPlayer player, Component why) {
+        data.refuse(player.getUUID());
+        player.sendSystemMessage(Component.translatable("deepcharter.start.refused", why));
     }
 
     /** Signs {@code player} on to {@code charter}, which the first of them founds, or answers why not. */
@@ -538,7 +562,7 @@ public final class LaterStart {
         ArrivalLines.tell(player, started, pod, mole, inBay);
     }
 
-    private static void fit(MinecraftServer server, PodEntity pod, StageKits.Rig rig, CharterId charter) {
+    static void fit(MinecraftServer server, PodEntity pod, StageKits.Rig rig, CharterId charter) {
         rig.parts()
                 .forEach(
                         (track, tier) -> PodComponents.install(pod, ComponentItems.mint(server, track, tier, charter)));
