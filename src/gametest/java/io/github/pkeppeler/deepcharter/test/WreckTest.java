@@ -471,7 +471,7 @@ public class WreckTest {
         }
     }
 
-    /** #2407: a started stack of coal in a full hold has room, so the click stows the coal and refuses nothing. */
+    /** #2407: a started stack of coal in a full hold has room, so the click stows the coal. */
     @GameTest
     public void aShiftClickAtAWreckTopsUpAStartedStackInAFullHold(GameTestHelper helper) {
         PodEntity pod = spawnOnFloor(helper);
@@ -486,10 +486,13 @@ public class WreckTest {
             menu.clicked(SlotClicks.inventorySlot(menu, Items.COAL).index, 0, ContainerInput.QUICK_MOVE, player);
             ItemStack slot = PodFuelSlot.container(pod).getItem(0);
             ItemStack stowed = menu.holdSlot(0).getItem();
-            if (slot.getCount() != 2 || stowed.getCount() != 4 || menu.refusal().isPresent()) {
+            // #2412: coal that lands in the hold says why the fuel slot passed it by.
+            if (slot.getCount() != 2
+                    || stowed.getCount() != 4
+                    || !menu.refusal().equals(Optional.of(PodFuel.wreckRefusal()))) {
                 throw failure(
                         helper,
-                        "the slot holds %s, the hold %s, refusal %s, not 2, 4 and none",
+                        "the slot holds %s, the hold %s, refusal %s, not 2, 4 and the wreck line",
                         slot,
                         stowed,
                         menu.refusal());

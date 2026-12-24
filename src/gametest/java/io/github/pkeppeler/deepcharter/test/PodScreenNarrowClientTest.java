@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -40,7 +41,7 @@ import net.minecraft.world.item.Items;
  * Client GameTest for #2365, on a real window resized under the open pod screen: the same clicks with the real cursor
  * leave the server's pod the same in the wide layout and in the narrow one (shift-clicks into the hold, the hopper and
  * back, and a stack put on the hold's second page), and a resize either way moves no item, the one on the cursor
- * included. It also holds what the narrow layout says of a shift-click into the view not shown.
+ * included. It also holds what the screen says of a shift-click into the view or the hold page not shown.
  */
 public class PodScreenNarrowClientTest implements FabricClientGameTest {
     /** The default window, and the smallest, both at GUI scale 2. */
@@ -64,6 +65,7 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
             String narrow = clicked(context, singleplayer, true);
             require(wide.equals(narrow), "the same clicks should leave the same pod: wide " + wide + ", " + narrow);
             saysWhatWentOutOfView(context, singleplayer);
+            saysWhichPageTookTheStack(context, singleplayer);
         }
     }
 
@@ -290,6 +292,43 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 context.computeOnClient(
                         client -> screen.getMenu().fuelSlot().getItem().getCount() == 2),
                 "the client's fuel slot should be as it was");
+    }
+
+    /**
+     * #2412: with page 1 full, a shift-click lands on page 2, which the message line names in either layout while the
+     * page is not on show.
+     */
+    private static void saysWhichPageTookTheStack(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        clearPack(singleplayer);
+        int id = FittedPods.stage(context, singleplayer, PodRegistry.BADGER);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            PodEntity pod = PodScreenLayoutClientTest.pod(player, id);
+            for (int i = 0; i < PodMenu.HOLD_WINDOW; i++) {
+                pod.cargo().setAt(pod, HoldReason.BY_HAND, i, new ItemStack(Items.STICK, 64));
+            }
+        });
+        PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
+        Component toPageTwo = Component.translatable("screen.deepcharter.pod.to_hold_page", 2);
+        for (boolean narrow : new boolean[] {false, true}) {
+            resize(context, screen, narrow);
+            give(context, singleplayer, screen, Items.TORCH);
+            shiftFromPack(context, singleplayer, screen, Items.TORCH);
+            says(context, screen, toPageTwo);
+        }
+        context.clickScreenButton("CARGO");
+        turnPage(context, singleplayer, screen, ">", 1);
+        saysNot(context, screen, toPageTwo);
+        require(
+                context.computeOnClient(
+                        client -> screen.getMenu().holdSlot(0).getItem().getCount() == 2),
+                "page 2 should show both torches in its first slot");
+        resize(context, screen, false);
+        PodScreenLayoutClientTest.close(context);
+        singleplayer
+                .getServer()
+                .runOnServer(server ->
+                        PodScreenLayoutClientTest.pod(player(server), id).discard());
     }
 
     private static Component fitted(String part) {
