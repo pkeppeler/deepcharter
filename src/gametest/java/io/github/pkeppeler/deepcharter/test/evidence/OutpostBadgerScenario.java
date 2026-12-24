@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
+import io.github.pkeppeler.deepcharter.pad.TestPads;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -99,6 +101,29 @@ public class OutpostBadgerScenario extends EvidenceScenario {
             ClientWait.arrived(context, singleplayer.getServer());
             context.waitTicks(20);
             still(context, "outpost-badger-4-hole-at-its-edge");
+
+            // A Badger that comes by pad beside the open hole: no spot has floor under all of it.
+            PodEntity[] arrived = {null};
+            singleplayer.getServer().runOnServer(server -> {
+                ServerLevel one = TestLayers.level(server, 1);
+                PodEntity pod = TestEntities.create(PodRegistry.BADGER, one);
+                BlockPos plate = floor.offset(-3, 1, 0);
+                one.setBlock(plate, PadRegistry.PLATE.defaultBlockState(), 3);
+                pod.setPos(OutpostData.get(server)
+                        .enclosing(one.dimension(), plate)
+                        .flatMap(hall -> TestPads.arrival(one, pod, plate, hall))
+                        .orElseThrow());
+                one.addFreshEntity(pod);
+                arrived[0] = pod;
+                OutpostScene.standIn(server, scene, 4.5, 3.3, 112f, 24f);
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
+            context.waitTicks(40);
+            still(context, "outpost-badger-8-arrived-by-pad");
+            singleplayer.getServer().runOnServer(server -> {
+                arrived[0].discard();
+                TestLayers.level(server, 1).removeBlock(floor.offset(-3, 1, 0), false);
+            });
 
             // A Mole half on the band beside the hole: refused, as before, and now told where the drill goes.
             singleplayer.getServer().runOnServer(server -> {

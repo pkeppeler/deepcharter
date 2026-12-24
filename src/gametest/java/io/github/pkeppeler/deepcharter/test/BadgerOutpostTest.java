@@ -42,6 +42,8 @@ public class BadgerOutpostTest {
     private static final int DRIVE_TICKS = 3000;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + DRIVE_TICKS;
     private static final Input SPRINT = new Input(false, false, false, false, false, false, true);
+    private static final Input FORWARD = new Input(true, false, false, false, false, false, false);
+    private static final float WEST = 90f;
     /** Ticks of a held sprint on the ground, the drill still, that count as a refusal: more than two tellings. */
     private static final int REFUSED_TICKS = 90;
     /** Blocks over the floor block at which a pod starts: in the shaft, over the hatch. */
@@ -50,6 +52,7 @@ public class BadgerOutpostTest {
     private static final String FLOOR_LINE = "message.deepcharter.outpost.drill_floor";
     private static final String PLATING_LINE = "message.deepcharter.outpost.drill_plating";
     private static final String PLATE_LINE = "message.deepcharter.pad.plate.under_drill";
+    private static final String WAY_LINE = "message.deepcharter.pad.plate.in_drill_way";
     private static final String CRUST_LINE = "deepcharter.pod.drill.last_crust";
 
     /**
@@ -62,6 +65,8 @@ public class BadgerOutpostTest {
         private final EntityType<PodEntity> type;
         private @Nullable PodEntity pod;
         private int still;
+        private Input held = SPRINT;
+        private double from = DROP;
 
         /** Carves the stage, its floor {@code raised} blocks above the crust's top. Call from the test method. */
         Drop(GameTestHelper helper, int layer, int x, int raised, EntityType<PodEntity> type) {
@@ -87,21 +92,29 @@ public class BadgerOutpostTest {
             FarChunks.awaitEntityTicking(helper, hall.level(), hall.floor(), () -> {
                 build.run();
                 PodEntity made = TestEntities.create(type, hall.level());
-                Vec3 at = Vec3.atLowerCornerOf(hall.floor()).add(dx, DROP, dz);
+                Vec3 at = Vec3.atLowerCornerOf(hall.floor()).add(dx, from, dz);
                 hall.mock().teleportTo(hall.level(), at, 0f, 0f);
                 made.setPos(at);
+                made.setYRot(WEST);
                 hall.level().addFreshEntity(made);
                 expect(helper, hall.player().startRiding(made), "the pilot could not board");
                 pod = made;
             });
         }
 
-        /** One tick of the drive: the tank is kept full, and sprint is held on the ground. */
+        /** Starts the pod {@code height} over the floor block, inside the hall, to drive west and not to dig down. */
+        Drop west(double height) {
+            from = height;
+            held = FORWARD;
+            return this;
+        }
+
+        /** One tick of the drive: the tank is kept full, and its input is held on the ground. */
         void drive() {
             if (pod != null) {
                 pod.setFuel(100f);
                 if (pod.onGround()) {
-                    hall.mock().setInput(SPRINT);
+                    hall.mock().setInput(held);
                     still = pod.drilling() ? 0 : still + 1;
                 }
             }
@@ -113,7 +126,7 @@ public class BadgerOutpostTest {
 
         /** The pod's feet over the floor block, or its start before it is there. */
         double height() {
-            return pod == null ? DROP : pod.getY() - hall.floor().getY();
+            return pod == null ? from : pod.getY() - hall.floor().getY();
         }
 
         String where() {
@@ -276,6 +289,13 @@ public class BadgerOutpostTest {
                         height,
                         key,
                         drop.where());
+                boolean plate = key.equals(WAY_LINE);
+                expect(
+                        helper,
+                        !plate
+                                || (drop.at(-4, 1, 0).is(PadRegistry.PLATE)
+                                        && drop.at(-4, 1, -1).is(Blocks.STONE)),
+                        "the plate and the rock beside it stay");
                 drop.done();
             }
         });
@@ -363,5 +383,45 @@ public class BadgerOutpostTest {
                 0.5,
                 1,
                 PLATE_LINE);
+    }
+
+    /** A plate beside rock across a sideways bore: the drill takes neither, and says that the plate is in its way. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aPadPlateAcrossASidewaysBoreStopsAMoleAndStays(GameTestHelper helper) {
+        // The Mole stands 2 blocks west of the floor block, in the same chunk, the one that is waited for.
+        Drop drop = new Drop(helper, 1, 8088, 0, PodRegistry.POD).west(1);
+        refusesAt(
+                helper,
+                drop,
+                () -> {
+                    drop.hall.build();
+                    BlockPos rock = drop.hall.floor().offset(-4, 1, -1);
+                    drop.hall.level().setBlock(rock, Blocks.STONE.defaultBlockState(), 3);
+                    drop.hall.level().setBlock(rock.south(), PadRegistry.PLATE.defaultBlockState(), 3);
+                },
+                -2,
+                0,
+                1,
+                WAY_LINE);
+    }
+
+    /** Down in the dug pit, a Mole that pushes sideways meets the floor's edge: the line is the floor's. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aMoleInThePitThatPushesIntoTheFloorsEdgeIsToldOfTheFloor(GameTestHelper helper) {
+        Drop drop = new Drop(helper, 1, 8152, 0, PodRegistry.POD).west(0);
+        refusesAt(
+                helper,
+                drop,
+                () -> {
+                    drop.hall.build();
+                    BlockPos.betweenClosed(
+                                    drop.hall.floor().offset(-1, 0, -1),
+                                    drop.hall.floor().offset(1, 0, 1))
+                            .forEach(pos -> drop.hall.level().setBlock(pos, Blocks.AIR.defaultBlockState(), 3));
+                },
+                0,
+                0,
+                0,
+                FLOOR_LINE);
     }
 }

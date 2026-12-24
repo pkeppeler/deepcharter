@@ -45,7 +45,7 @@ public class PadLandingTest {
 
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void everyPodFindsASpotByEveryPlateWhateverHoleIsOpenAndRestsThere(GameTestHelper helper) {
-        Hall hall = SuitScenes.stageHall(helper, 1, 8200, "pad-landing");
+        Hall hall = SuitScenes.stageHall(helper, 1, 8260, "pad-landing");
         // Where each kind of pod arrives with the widest hole open, the last of HOLES.
         Map<EntityType<PodEntity>, Vec3> last = new HashMap<>();
         GameTestSequence sequence = SuitScenes.hallSequence(helper, hall);
