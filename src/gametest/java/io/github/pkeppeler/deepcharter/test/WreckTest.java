@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.Find;
@@ -275,6 +276,49 @@ public class WreckTest {
                         helper,
                         "the wreck's bay should be empty, holds %s",
                         pod.cargo().entries());
+            }
+            helper.succeed();
+        } finally {
+            mock.leave();
+            pod.discard();
+            clearFloor(helper);
+        }
+    }
+
+    @GameTest
+    public void aFuelCanInTheHandSalvagesAWreckAndIsNotPoured(GameTestHelper helper) {
+        fuelInTheHandSalvages(helper, FuelCan.full());
+    }
+
+    @GameTest
+    public void coalInTheHandSalvagesAWreckAndIsNotBurned(GameTestHelper helper) {
+        fuelInTheHandSalvages(helper, new ItemStack(Items.COAL, 3));
+    }
+
+    /** #2275: a click on a wreck with {@code fuel} in hand salvages, and moves no fuel. */
+    private static void fuelInTheHandSalvages(GameTestHelper helper, ItemStack fuel) {
+        PodEntity pod = spawnOnFloor(helper);
+        MockPlayer mock = MockPlayers.join(helper, "wreck-fueller");
+        try {
+            mock.player().setGameMode(GameType.SURVIVAL);
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            pod.setFuel(5f);
+            wreck(pod);
+            float before = pod.fuel();
+            mock.player().setItemInHand(InteractionHand.MAIN_HAND, fuel.copy());
+            UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+            if (oreInInventory(mock) != 1 || !pod.cargo().entries().isEmpty()) {
+                throw failure(helper, "the click should salvage the ore, %d held", oreInInventory(mock));
+            }
+            if (pod.fuel() != before) {
+                throw failure(helper, "the wreck's fuel went from %s to %s", before, pod.fuel());
+            }
+            if (!ItemStack.matches(mock.player().getMainHandItem(), fuel)) {
+                throw failure(
+                        helper,
+                        "the hand held %s and now holds %s",
+                        fuel,
+                        mock.player().getMainHandItem());
             }
             helper.succeed();
         } finally {

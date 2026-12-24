@@ -276,6 +276,12 @@ message.deepcharter.suit.top_tier
 message.deepcharter.suit.tracks_unreadable
 message.deepcharter.suit.unknown_track
 message.deepcharter.fuel.bad_amount
+message.deepcharter.fuel.can_full
+message.deepcharter.fuel.can_poured  10.0 | 10.0
+message.deepcharter.fuel.can_poured_last  10.0
+message.deepcharter.fuel.can_seated  Right Shift
+message.deepcharter.fuel.can_unreadable
+message.deepcharter.fuel.no_can
 message.deepcharter.fuel.cannot_pay  180
 message.deepcharter.fuel.coolant_full
 message.deepcharter.fuel.no_coolant_system
@@ -332,6 +338,8 @@ message.deepcharter.haul_road.can_wait  5
 message.deepcharter.haul_road.refilled
 message.deepcharter.haul_road.refilled_fuse
 message.deepcharter.haul_road.supplied
+message.deepcharter.haul_road.topped_up
+message.deepcharter.haul_road.topped_up_fuse
 message.deepcharter.haul_road.supplied_no_fuse
 message.deepcharter.haul_road.took_fuse
 deepcharter.objective_hidden  Left Control

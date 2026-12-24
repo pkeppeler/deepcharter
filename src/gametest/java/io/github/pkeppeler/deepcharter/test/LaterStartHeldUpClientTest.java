@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.LaterStartCases.started;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
@@ -30,7 +32,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * {@code /deepcharter start} where something is in the way (#2345): a hangar with room for the crew's Moles alone, and
  * a chest in the ground of every place a shaft could go. Each is told to the one who can do something about it, once,
- * and the pods come as soon as there is room.
+ * and the pods come as soon as there is room. Then what can be in the way of a player who joins later: an application
+ * that waits, and a charter that everybody has left.
  */
 public class LaterStartHeldUpClientTest implements FabricClientGameTest {
     private static final int CREW = 2;
@@ -84,8 +87,73 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
                     () -> server.computeOnServer(
                             running -> started(running).unfitted().isEmpty()),
                     () -> server.computeOnServer(running -> started(running).toString()));
+            anApplicationIsApproved(context, server);
+            nobodyIsSignedOnToADormantCharter(context, server);
             server.runOnServer(running -> operator.leave());
         }
+    }
+
+    /** One who has applied to a charter that takes applications has their share as anybody has. */
+    private static void anApplicationIsApproved(ClientGameTestContext context, TestServerContext server) {
+        MockPlayer applicant = server.computeOnServer(running -> {
+            Charter charter = charter(running);
+            require(
+                    Charters.setOpen(running, charter.director().orElseThrow(), false)
+                            .isEmpty(),
+                    "the charter does not close");
+            MockPlayer mock = join(running, "applicant");
+            require(
+                    Charters.signOn(running, mock.player().getUUID(), charter.id())
+                            .isEmpty(),
+                    "the application is refused");
+            return mock;
+        });
+        ClientWait.until(
+                context,
+                "the applicant's share",
+                () -> server.computeOnServer(running -> started(running)
+                                .players()
+                                .contains(applicant.player().getUUID())
+                        && charter(running).roster().contains(applicant.player().getUUID())),
+                () -> server.computeOnServer(running -> started(running).toString()));
+        server.runOnServer(running -> {
+            require(Charters.leave(running, applicant.player().getUUID()).isEmpty(), "the applicant cannot leave it");
+            applicant.leave();
+        });
+    }
+
+    /** With everybody gone from the charter, one who joins is told so once and stays where they are. */
+    private static void nobodyIsSignedOnToADormantCharter(ClientGameTestContext context, TestServerContext server) {
+        MockPlayer late = server.computeOnServer(running -> {
+            List.copyOf(charter(running).roster())
+                    .forEach(member ->
+                            require(Charters.leave(running, member).isEmpty(), "somebody cannot leave the charter"));
+            require(charter(running).dormant(), "the charter still has a crew");
+            return join(running, "too-late");
+        });
+        Vec3 stood = server.computeOnServer(running -> late.player().position());
+        context.waitTicks(260); // tick-wait: past the time after which a player who has not come is sent again
+        server.runOnServer(running -> {
+            heard(late, "You have no share of the later start", 1);
+            require(
+                    late.player().position().distanceTo(stood) < 2,
+                    "a player who cannot be signed on is moved to "
+                            + late.player().position());
+            require(!started(running).players().contains(late.player().getUUID()), "and has a share");
+            late.leave();
+        });
+    }
+
+    private static MockPlayer join(MinecraftServer server, String name) {
+        BlockPos square = Colony.placed(server).orElseThrow().center().above();
+        MockPlayer mock = MockPlayers.join(server, name, server.overworld(), Vec3.atBottomCenterOf(square));
+        mock.player().setGameMode(GameType.SURVIVAL);
+        return mock;
+    }
+
+    private static Charter charter(MinecraftServer server) {
+        return Charters.findOrThrow(server, started(server).charter().orElseThrow())
+                .orElseThrow();
     }
 
     private static void heard(MockPlayer mock, String start, int times) {

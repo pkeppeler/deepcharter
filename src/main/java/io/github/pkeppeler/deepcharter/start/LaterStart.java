@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.RoadArrival;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
@@ -246,13 +247,20 @@ public final class LaterStart {
         for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
             UUID id = player.getUUID();
             int now = server.getTickCount();
-            if (started.get().number(id).isEmpty()
+            if (started.get().isDue(id)
                     && player.isAlive()
                     && now - TRAVELLING.getOrDefault(id, now - TRAVEL_TICKS) >= TRAVEL_TICKS) {
                 TRAVELLING.put(id, now);
+                // Asked first, so that nobody is taken to town for nothing.
+                Optional<CharterRefusal> refusal = refusalOf(server, started.get(), id);
+                if (refusal.isPresent()) {
+                    giveUp(data, player, refusal.get());
+                    continue;
+                }
                 RoadArrival.toTown(server, player, () -> guard(server, "sign_on", () -> signOn(server, data, player)));
             }
         }
+        guard(server, "goal", () -> lookForGoals(server, data, started.get()));
         for (UUID id : started.get().unfitted()) {
             guard(server, "pod", () -> fitOut(server, data, id));
         }
@@ -265,13 +273,10 @@ public final class LaterStart {
     private static void signOn(MinecraftServer server, StartData data, ServerPlayer player) {
         Started started = data.started().orElseThrow();
         UUID id = player.getUUID();
-        if (started.number(id).isPresent()) {
+        if (!started.isDue(id)) {
             return;
         }
-        // One who signed on at the road head before the command keeps their charter, and it is everybody's.
-        CharterId charter = started.charter()
-                .or(() -> Charters.allOrThrow(server).stream().findFirst().map(Charter::id))
-                .orElseGet(CharterId::random);
+        CharterId charter = charterOf(server, started).orElseGet(CharterId::random);
         if (started.charter().isEmpty()) {
             passTo(server, started, charter);
         }
@@ -281,10 +286,15 @@ public final class LaterStart {
         HaulRoad.walkedBy(server, id);
         Radio.heardAll(player);
         ObjectiveMemory.practised(player, Optional.empty());
-        join(server, player, charter);
+        Optional<CharterRefusal> refusal = join(server, player, charter);
+        if (refusal.isPresent()) {
+            giveUp(data, player, refusal.get());
+            return;
+        }
         if (started.charter().isEmpty()) {
-            data.setCharter(charter);
+            // Paid before it is recorded: a payment that fails is made at the next try.
             requireDone(LaterStartMoney.put(server, charter, started.stage(), started.crew()));
+            data.setCharter(charter);
             Charters.recordDeepestPoint(
                     server,
                     charter,
@@ -308,9 +318,61 @@ public final class LaterStart {
     public static boolean speaksFor(MinecraftServer server, UUID player) {
         return StartData.get(server)
                 .started()
-                .filter(started ->
-                        started.number(player).isEmpty() || started.unfitted().contains(player))
+                .filter(started -> started.isDue(player) || started.unfitted().contains(player))
                 .isPresent();
+    }
+
+    /**
+     * What a stage was started for: the first thing to do there, and the shaft's mouth.
+     *
+     * @param key the end of its {@code deepcharter.objective.late_start} line
+     */
+    public record Goal(String key, BlockPos mouth) {}
+
+    /**
+     * {@code player}'s goal, until they have reached it: past layer 2 no step of the handbook is open to say it. Never
+     * throws.
+     */
+    public static Optional<Goal> goal(MinecraftServer server, UUID player) {
+        return StartData.get(server)
+                .started()
+                .filter(started -> hasGoal(started, player))
+                .flatMap(started -> started.shaft()
+                        .map(mouth -> new Goal(
+                                lacksProspector(started, player)
+                                        ? "in_a_mole"
+                                        : started.stage().getSerializedName(),
+                                mouth)));
+    }
+
+    private static boolean hasGoal(Started started, UUID player) {
+        return started.stage().layer() > 2
+                && started.number(player).isPresent()
+                && !started.reached().contains(player);
+    }
+
+    private static boolean lacksProspector(Started started, UUID player) {
+        return StageKits.rig(
+                        started.stage(), started.crew(), started.number(player).orElseThrow())
+                .chassis()
+                .equals(Chassis.MOLE);
+    }
+
+    /** Notes who has driven a bigger pod than the Mole they came in, or been down past the shaft's foot. */
+    private static void lookForGoals(MinecraftServer server, StartData data, Started started) {
+        int through = StageShaft.foot(server.overworld(), started.stage()) - CampaignBands.crustRows();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!hasGoal(started, player.getUUID())) {
+                continue;
+            }
+            boolean reached = lacksProspector(started, player.getUUID())
+                    ? player.getVehicle() instanceof PodEntity pod
+                            && pod.chassis().tierCap() > Chassis.MOLE.tierCap()
+                    : player.level() == server.overworld() && player.getBlockY() < through;
+            if (reached) {
+                data.reach(player.getUUID());
+            }
+        }
     }
 
     private static StageKits.Rig rigOf(StartData data, UUID player) {
@@ -345,21 +407,51 @@ public final class LaterStart {
         TowJob.alreadyDone(server, charter);
     }
 
-    /** Signs {@code player} on to {@code charter}, which the first of them founds. */
-    private static void join(MinecraftServer server, ServerPlayer player, CharterId charter) {
+    /** Everybody's charter: one who signed on at the road head before the command keeps theirs. Empty before any. */
+    private static Optional<CharterId> charterOf(MinecraftServer server, Started started) {
+        return started.charter()
+                .or(() -> Charters.allOrThrow(server).stream().findFirst().map(Charter::id));
+    }
+
+    /** Why {@code player} could not be signed on if they came to town now. */
+    private static Optional<CharterRefusal> refusalOf(MinecraftServer server, Started started, UUID player) {
+        Optional<Charter> charter = charterOf(server, started).flatMap(id -> Charters.readableFind(server, id));
+        if (charter.isEmpty() || Charters.readableCharterOf(server, player).isPresent()) {
+            return Optional.empty();
+        }
+        if (charter.get().dormant()) {
+            return Optional.of(CharterRefusal.CHARTER_DORMANT);
+        }
+        boolean appliedElsewhere = Charters.allOrThrow(server).stream()
+                .anyMatch(other -> !other.id().equals(charter.get().id())
+                        && other.applications().contains(player));
+        return appliedElsewhere ? Optional.of(CharterRefusal.ALREADY_APPLIED) : Optional.empty();
+    }
+
+    /** Leaves {@code player} without a share of the stage, where they are, and says why. Nothing more is tried. */
+    private static void giveUp(StartData data, ServerPlayer player, CharterRefusal refusal) {
+        data.refuse(player.getUUID());
+        DeepCharter.LOGGER.warn("Later start: player {} could not be signed on: {}", player.getUUID(), refusal);
+        player.sendSystemMessage(Component.translatable("deepcharter.start.refused", refusal.message()));
+    }
+
+    /** Signs {@code player} on to {@code charter}, which the first of them founds, or answers why not. */
+    private static Optional<CharterRefusal> join(MinecraftServer server, ServerPlayer player, CharterId charter) {
         UUID id = player.getUUID();
         Optional<Charter> found = Charters.readableFind(server, charter);
         if (found.isEmpty()) {
-            requireDone(Charters.found(server, id, CHARTER_NAME, charter));
-            return;
+            return Charters.found(server, id, CHARTER_NAME, charter);
         }
         if (Charters.readableCharterOf(server, id).isPresent()) {
-            return;
+            return Optional.empty();
         }
-        requireDone(Charters.signOn(server, id, charter));
-        if (!found.get().open()) {
-            requireDone(Charters.approve(server, found.get().director().orElseThrow(), id));
+        if (!found.get().applications().contains(id)) {
+            Optional<CharterRefusal> refusal = Charters.signOn(server, id, charter);
+            if (refusal.isPresent() || found.get().open()) {
+                return refusal;
+            }
         }
+        return Charters.approve(server, found.get().director().orElseThrow(), id);
     }
 
     private static void requireDone(Optional<CharterRefusal> refusal) {
@@ -402,7 +494,9 @@ public final class LaterStart {
             return;
         }
         ServerLevel level = server.overworld();
-        Optional<BlockPos> bay = Colony.anchor(server, ColonyAnchor.HANGAR).filter(level::isPositionEntityTicking);
+        // A pod that stands on either is seen only where entities tick.
+        Optional<BlockPos> bay = Colony.anchor(server, ColonyAnchor.HANGAR)
+                .filter(at -> level.isPositionEntityTicking(at) && level.isPositionEntityTicking(at.east(APRON_EAST)));
         if (bay.isEmpty()) {
             return;
         }
@@ -493,6 +587,7 @@ public final class LaterStart {
                 case StageShaft.Step.Cut cut ->
                     StageShaft.dig(level, cut, place.get().slab())
                             .ifPresent(built -> tell(server, "blocked", built.toShortString()));
+                case StageShaft.Step.Rim rim -> StageShaft.pave(level, rim);
                 case StageShaft.Step.Hall hall -> {
                     if (!OutpostBuilder.place(level, started.charter().get(), hall.floor())) {
                         tell(server, "outpost", hall.floor().toShortString());

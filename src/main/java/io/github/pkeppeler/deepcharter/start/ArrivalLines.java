@@ -91,17 +91,23 @@ final class ArrivalLines {
         HangarTuning.Catalyst catalyst =
                 HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR).catalyst().orElseThrow();
         MutableComponent line = Component.empty();
-        int locator = WreckLocator.tier(pod);
-        if (locator > 0 && !WreckTuning.DEFAULT.locatorOwnOnly(locator)) {
-            line.append(words("no_prospector.finder", Component.keybind("key.deepcharter.wreck_locator")))
-                    .append(" ");
-        }
+        finder(WreckLocator.tier(pod)).ifPresent(finder -> line.append(finder).append(" "));
         return Optional.of(line.append(Component.translatable(
                 "deepcharter.start.no_prospector",
                 Money.format(Consumable.TOW_CABLE.price()),
                 Money.format(HangarPrices.restoring(Chassis.PROSPECTOR)),
                 catalyst.count(),
                 OreRegistry.stack(catalyst.ore()).getHoverName())));
+    }
+
+    /** How far a wreck locator of {@code tier} finds a wreck of nobody's; empty for one that finds only its crew's. */
+    static Optional<Component> finder(int tier) {
+        return tier < 1 || WreckTuning.DEFAULT.locatorOwnOnly(tier)
+                ? Optional.empty()
+                : Optional.of(words(
+                        "no_prospector.finder",
+                        Component.keybind("key.deepcharter.wreck_locator"),
+                        WreckTuning.DEFAULT.locatorRange(tier)));
     }
 
     /** A crew does not get its Prospectors all at once, and a Mole's pilot does not go to layer 3. */

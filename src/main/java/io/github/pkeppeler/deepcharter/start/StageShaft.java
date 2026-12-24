@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.start;
 
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
@@ -18,6 +19,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -38,6 +40,9 @@ final class StageShaft {
 
     private static final int PAST_SCAR = 25;
 
+    /** The light over each corner of the mouth's edge, as bright as a wall lamp's. */
+    private static final int RIM_LIGHT = 14;
+
     /** One piece of the work. */
     sealed interface Step {
         /** Air from {@code min} to {@code max}, cut a slab at a time {@code toward} its far end. */
@@ -55,6 +60,19 @@ final class StageShaft {
             public BlockPos at(int slab) {
                 BlockPos from = toward.getAxisDirection() == Direction.AxisDirection.POSITIVE ? min : max;
                 return from.relative(toward, slab);
+            }
+        }
+
+        /** The painted edge in the pad's ground round the mouth of a shaft {@code width} wide. */
+        record Rim(BlockPos mouth, int width) implements Step {
+            @Override
+            public int slabs() {
+                return 1;
+            }
+
+            @Override
+            public BlockPos at(int slab) {
+                return mouth;
             }
         }
 
@@ -88,6 +106,8 @@ final class StageShaft {
                 .orElseThrow();
         int down = stage.bottom() ? stage.layer() : stage.layer() - 1;
         int foot = foot(level, stage);
+        // First, while the ground in the middle still says what the pad's own is.
+        steps.add(new Step.Rim(mouth, width));
         int from = mouth.getY();
         for (int layer = 1; layer <= down; layer++) {
             boolean stops = layer == down;
@@ -177,6 +197,32 @@ final class StageShaft {
                         && CampaignBands.LAYERS.stream()
                                 .noneMatch(band -> pos.getY() >= band.minY()
                                         && pos.getY() < band.minY() + CampaignBands.crustRows()));
+    }
+
+    /**
+     * Paints the ring of ground round a mouth to come, flush, so that a pod drives over it: the hazard band, and at the
+     * corners the luminous one with a light over it. Only the pad's own ground is painted.
+     */
+    static void pave(ServerLevel level, Step.Rim rim) {
+        BlockState ground = level.getBlockState(rim.mouth());
+        BlockPos low = rim.mouth().offset(-low(rim.width()) - 1, 0, -low(rim.width()) - 1);
+        int far = rim.width() + 1;
+        for (BlockPos pos : BlockPos.betweenClosed(low, low.offset(far, 0, far))) {
+            boolean edgeX = pos.getX() == low.getX() || pos.getX() == low.getX() + far;
+            boolean edgeZ = pos.getZ() == low.getZ() || pos.getZ() == low.getZ() + far;
+            if ((!edgeX && !edgeZ) || !level.getBlockState(pos).equals(ground)) {
+                continue;
+            }
+            boolean corner = edgeX && edgeZ;
+            Block paint = corner ? ColonyKit.LUME_BAND : ColonyKit.HAZARD_BAND;
+            level.setBlock(pos, paint.defaultBlockState(), Block.UPDATE_CLIENTS);
+            if (corner && level.getBlockState(pos.above()).isAir()) {
+                level.setBlock(
+                        pos.above(),
+                        Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, RIM_LIGHT),
+                        Block.UPDATE_CLIENTS);
+            }
+        }
     }
 
     /**

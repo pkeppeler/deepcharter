@@ -60,7 +60,15 @@ record LaterStartStills(EvidenceScenario scenario) {
         context.waitTicks(100); // tick-wait: the chunks round the new player draw
         server.runCommand("deepcharter start " + stage.getSerializedName());
         fittedOut(context, server, CREW);
-        context.waitTicks(60); // tick-wait: the lamps' light is worked out, sent and meshed before the still
+        context.waitTicks(20); // tick-wait: the lamps' light is worked out and sent, which has the town meshed anew
+        List<BlockPos> stand = server.computeOnServer(
+                running -> pods(running).map(PodEntity::blockPosition).toList());
+        // A pod is drawn only once the section it stands in is built, so an earlier still shows an empty bay.
+        ClientWait.until(
+                context,
+                "the pods in the bay drawn",
+                client -> client.levelRenderer.hasRenderedAllSections()
+                        && stand.stream().anyMatch(at -> client.levelRenderer.isSectionCompiledAndVisible(at, 1L)));
         for (int i = 0; i < 10; i++) {
             scenario.frame(context);
         }
@@ -82,6 +90,9 @@ record LaterStartStills(EvidenceScenario scenario) {
                     Colony.placed(running).orElseThrow().center().above()));
             fittedOut(context, server, CREW + 1);
             chatOf(context, server, late, "layer_3-chat-late-joiner");
+        }
+        if (stage == Stage.LAYER_4) {
+            theMouth(context, server);
         }
         // arrived-ok: a few blocks across the bay they stand by
         server.runOnServer(running -> {
@@ -127,6 +138,58 @@ record LaterStartStills(EvidenceScenario scenario) {
         context.waitTicks(5);
         scenario.screenshot(context, name);
         context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+    }
+
+    /** The shaft's mouth on foot from the hangar's side, then from the Badger's seat, and the Badger going down it. */
+    private void theMouth(ClientGameTestContext context, TestServerContext server) {
+        ClientWait.until(
+                context,
+                "the shaft dug",
+                () -> server.computeOnServer(running ->
+                        StartData.get(running).started().orElseThrow().isDug()),
+                () -> "still digging");
+        BlockPos mouth = server.computeOnServer(running ->
+                StartData.get(running).started().orElseThrow().shaft().orElseThrow());
+        server.runOnServer(running -> running.getPlayerList()
+                .getPlayers()
+                .getFirst()
+                .teleportTo(mouth.getX() + 2.5, mouth.getY() + 1, mouth.getZ() + 9.5));
+        ClientWait.arrived(context, server);
+        drawn(context);
+        context.getInput().lookAt(mouth);
+        frames(context, 10);
+        scenario.screenshot(context, "layer_4-mouth");
+        // arrived-ok: beside the mouth they stand at
+        server.runOnServer(running -> {
+            PodEntity pod = best(running);
+            pod.setPos(mouth.getX() + 1, mouth.getY() + 1, mouth.getZ() + 6);
+            pod.setYRot(180f);
+            ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+            player.startRiding(pod);
+        });
+        ClientWait.until(
+                context, "the player aboard", client -> client.player != null && client.player.getVehicle() != null);
+        context.getInput().lookAt(mouth);
+        drawn(context);
+        frames(context, 10);
+        scenario.screenshot(context, "layer_4-mouth-seat");
+        server.runOnServer(running -> best(running).setPos(mouth.getX() + 1, mouth.getY() + 1, mouth.getZ() + 1));
+        scenario.tickFrames(context, 80);
+        server.runOnServer(running -> {
+            running.getPlayerList().getPlayers().getFirst().stopRiding();
+        });
+    }
+
+    private static void drawn(ClientGameTestContext context) {
+        context.waitTicks(5);
+        ClientWait.until(
+                context, "every section in view drawn", client -> client.levelRenderer.hasRenderedAllSections());
+    }
+
+    private void frames(ClientGameTestContext context, int count) {
+        for (int i = 0; i < count; i++) {
+            scenario.frame(context);
+        }
     }
 
     private static BlockPos middleOfThePods(MinecraftServer server) {

@@ -13,8 +13,9 @@ import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.fuel.CarriedFuel;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
-import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
@@ -33,7 +34,6 @@ import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
-import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -41,9 +41,11 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.start.LaterStart;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -198,20 +200,27 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     driven.isPresent() && drivenDigger.isEmpty() && moleWrecked()
                             ? verdict(state, Optional.of(tow()))
                             : Optional.empty();
-                // On the road there is no coal to feed it: the hauler has a can.
+                // On the road there is no coal to find: the hauler has fuel.
                 case DRIVING_DRY ->
                     when(
                             state,
                             driven.filter(PodEntity::stranded).isPresent(),
-                            line(road().isPresent() && ownMole(driven) ? "road.dry_aboard" : "out_of_fuel"));
+                            switch (CarriedFuel.of(player)) {
+                                case SOLID -> line("out_of_fuel_carried", bound("key.inventory"));
+                                case CAN -> line("out_of_fuel_can", bound("key.sneak"));
+                                case NONE ->
+                                    line(road().isPresent() && ownMole(driven) ? "road.dry_aboard" : "out_of_fuel");
+                            });
                 case DRIVING_LOW_CARRYING ->
                     when(
                             state,
                             below()
                                     && driven.filter(pod -> PodFuel.isLow(pod.fuel()))
                                             .isPresent()
-                                    && player.getInventory().contains(stack -> stack.is(PodFuelItems.TAG)),
-                            line("low_fuel_carried", bound("key.inventory")));
+                                    && carriesFuel(),
+                            CarriedFuel.of(player) == CarriedFuel.SOLID
+                                    ? line("low_fuel_carried", bound("key.inventory"))
+                                    : line("low_fuel_can", bound("key.sneak")));
                 case DRIVING_LOW ->
                     when(
                             state,
@@ -258,6 +267,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case BUILDING_FUSE -> carriedFuse().flatMap(found -> verdict(state, Optional.of(found)));
                 case BARE_MOLE -> bareMole().flatMap(found -> verdict(state, Optional.of(found)));
                 case OPEN_STEP -> openStep().flatMap(found -> verdict(state, Optional.of(found)));
+                case LATE_START ->
+                    LaterStart.goal(server, player.getUUID())
+                            .flatMap(goal -> verdict(
+                                    state,
+                                    Optional.of(at(
+                                            key("late_start." + goal.key()),
+                                            GlobalPos.of(Level.OVERWORLD, goal.mouth())))));
                 case NOTHING -> verdict(state, Optional.empty());
             };
         }
@@ -318,7 +334,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                             .isPresent();
             boolean dry = riding.isEmpty() && pod.map(PodEntity::stranded).orElseGet(() -> SpareFuel.dry(player));
             if (!fuelled || dry) {
-                if (!player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))) {
+                if (!FuelCan.carriesFuel(player)) {
                     return verdict(
                             ObjectiveState.ROAD_HAULER,
                             Optional.of(atRoad(
@@ -685,9 +701,19 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (!Hangar.inBay(server, pod)) {
                 return at(key("dry.away"), at);
             }
-            return player.getInventory().contains(stack -> stack.is(PodFuelItems.TAG))
-                    ? at(key("dry.hand", use()), at)
+            if (carriesFuel()) {
+                return at(key("dry.hand", use()), at);
+            }
+            // The pump cannot reach the bay. Its can does, for one who has it or can buy it with a litre to put in.
+            boolean hasCan = FuelCan.carriesOne(player);
+            long needed = FuelPrices.litre() + (hasCan ? 0 : Consumable.FUEL_CAN.price());
+            return townLit() && charter.orElseThrow().account() >= needed
+                    ? at(key(hasCan ? "dry.fill_can" : "dry.can"), ObjectivePlace.FUEL_PUMP)
                     : at(key("dry.bring"), at);
+        }
+
+        private boolean carriesFuel() {
+            return CarriedFuel.of(player) != CarriedFuel.NONE;
         }
 
         private ObjectiveLine noMole() {

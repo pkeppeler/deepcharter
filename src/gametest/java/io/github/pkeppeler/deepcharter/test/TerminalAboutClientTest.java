@@ -10,6 +10,8 @@ import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
+import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
@@ -98,7 +100,12 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 ClientChecks.requireNone(
                         "the fuel pump" + at,
                         context.computeOnClient(client -> problem(
-                                fuel, fuel.tipBounds(), fuel.tipReadouts(), TerminalTypes.FUEL_PUMP, Set.of())));
+                                fuel,
+                                fuel.tipBounds(),
+                                fuel.tipReadouts(),
+                                TerminalTypes.FUEL_PUMP,
+                                // One button sells a can, then fills it: FuelPumpClientTest reads the second line.
+                                Set.of(FuelPump.ware(FuelCan.FILL)))));
 
                 // With no Mole yet, and with a write-off armed: its terms are the longest status the tip must spare.
                 for (HangarView state : HANGAR_STATES) {

@@ -189,5 +189,7 @@ UpgradeScreenLayoutClientTest 17
 UpgradeTerminalClientTest 24
 VoidBelowClientTest 23
 WatchdogHangClientTest 1
+WaypointHudClientTest 58
+WaypointMapClientTest 48
 WorldLoadWaitClientTest 14
 WreckLocatorClientTest 18

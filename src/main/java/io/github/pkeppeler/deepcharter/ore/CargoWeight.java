@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.ore;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.netty.buffer.ByteBuf;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -37,10 +38,10 @@ public record CargoWeight(float mass) implements TooltipProvider {
 
     /**
      * The mass of the stack's own items, counted by this component; 0 for an item with none. Ore and containers are not
-     * counted here.
+     * counted here. A fuel can has no component of its own: it weighs what is in it.
      */
     public static float of(ItemStack stack) {
         CargoWeight weight = stack.get(OreRegistry.CARGO_WEIGHT);
-        return weight == null ? 0f : weight.mass() * stack.getCount();
+        return (weight == null ? FuelCan.mass(stack) : weight.mass()) * stack.getCount();
     }
 }

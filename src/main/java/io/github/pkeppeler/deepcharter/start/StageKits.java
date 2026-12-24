@@ -53,7 +53,7 @@ public final class StageKits {
      * @param minutes minutes of play from the first pod in layer 1 to here
      * @param dollars what is on the account
      * @param debt    what the charter owes
-     * @param pods    each pilot's, the first pilot's first
+     * @param pods    each pilot's, the biggest first
      */
     public record Kit(int minutes, long dollars, long debt, List<Rig> pods) {
         private static final Codec<Kit> CODEC = RecordCodecBuilder.create(instance -> instance.group(

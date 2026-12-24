@@ -40,6 +40,8 @@ public final class StartData extends SavedData {
      * @param shaft    the pad's ground block in the middle of the shaft's mouth, once it is chosen
      * @param dug      how many slabs of the shafts are dug, or {@link #ALL_DUG}
      * @param badger   whether the stage has handed out the world's one Badger
+     * @param refused  those who could not be signed on: nothing more is tried for them
+     * @param reached  those who have done what their stage was started for: breached on, or found their Prospector
      */
     public record Started(
             Stage stage,
@@ -49,7 +51,9 @@ public final class StartData extends SavedData {
             List<UUID> unfitted,
             Optional<BlockPos> shaft,
             int dug,
-            boolean badger) {
+            boolean badger,
+            List<UUID> refused,
+            List<UUID> reached) {
         static final int ALL_DUG = -1;
 
         private static final Codec<Started> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -60,16 +64,25 @@ public final class StartData extends SavedData {
                         UUIDUtil.CODEC.listOf().fieldOf("unfitted").forGetter(Started::unfitted),
                         BlockPos.CODEC.optionalFieldOf("shaft").forGetter(Started::shaft),
                         Codec.INT.fieldOf("dug").forGetter(Started::dug),
-                        Codec.BOOL.fieldOf("badger").forGetter(Started::badger))
+                        Codec.BOOL.fieldOf("badger").forGetter(Started::badger),
+                        UUIDUtil.CODEC.listOf().fieldOf("refused").forGetter(Started::refused),
+                        UUIDUtil.CODEC.listOf().fieldOf("reached").forGetter(Started::reached))
                 .apply(instance, Started::new));
 
         public Started {
             players = List.copyOf(players);
             unfitted = List.copyOf(unfitted);
+            refused = List.copyOf(refused);
+            reached = List.copyOf(reached);
         }
 
         public boolean isDug() {
             return dug == ALL_DUG;
+        }
+
+        /** Whether {@code player} is still to be brought to town and signed on. */
+        boolean isDue(UUID player) {
+            return !players.contains(player) && !refused.contains(player);
         }
 
         /** The player's number, from 1; empty for one who has had no share. */
@@ -79,7 +92,7 @@ public final class StartData extends SavedData {
         }
 
         private Started withCharter(CharterId id) {
-            return new Started(stage, crew, Optional.of(id), players, unfitted, shaft, dug, badger);
+            return new Started(stage, crew, Optional.of(id), players, unfitted, shaft, dug, badger, refused, reached);
         }
 
         private Started withPlayer(UUID player) {
@@ -87,25 +100,37 @@ public final class StartData extends SavedData {
             all.add(player);
             List<UUID> waiting = new ArrayList<>(unfitted);
             waiting.add(player);
-            return new Started(stage, crew, charter, all, waiting, shaft, dug, badger);
+            return new Started(stage, crew, charter, all, waiting, shaft, dug, badger, refused, reached);
         }
 
         private Started withFitted(UUID player) {
             List<UUID> waiting = new ArrayList<>(unfitted);
             waiting.remove(player);
-            return new Started(stage, crew, charter, players, waiting, shaft, dug, badger);
+            return new Started(stage, crew, charter, players, waiting, shaft, dug, badger, refused, reached);
+        }
+
+        private Started withRefused(UUID player) {
+            List<UUID> all = new ArrayList<>(refused);
+            all.add(player);
+            return new Started(stage, crew, charter, players, unfitted, shaft, dug, badger, all, reached);
+        }
+
+        private Started withReached(UUID player) {
+            List<UUID> all = new ArrayList<>(reached);
+            all.add(player);
+            return new Started(stage, crew, charter, players, unfitted, shaft, dug, badger, refused, all);
         }
 
         private Started withBadger() {
-            return new Started(stage, crew, charter, players, unfitted, shaft, dug, true);
+            return new Started(stage, crew, charter, players, unfitted, shaft, dug, true, refused, reached);
         }
 
         private Started withShaft(BlockPos at) {
-            return new Started(stage, crew, charter, players, unfitted, Optional.of(at), dug, badger);
+            return new Started(stage, crew, charter, players, unfitted, Optional.of(at), dug, badger, refused, reached);
         }
 
         private Started withDug(int slabs) {
-            return new Started(stage, crew, charter, players, unfitted, shaft, slabs, badger);
+            return new Started(stage, crew, charter, players, unfitted, shaft, slabs, badger, refused, reached);
         }
     }
 
@@ -150,8 +175,17 @@ public final class StartData extends SavedData {
         if (state.orThrow().isPresent()) {
             throw new IllegalStateException("this world is started already");
         }
-        state.set(Optional.of(
-                new Started(stage, crew, Optional.empty(), List.of(), List.of(), Optional.empty(), 0, false)));
+        state.set(Optional.of(new Started(
+                stage,
+                crew,
+                Optional.empty(),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                0,
+                false,
+                List.of(),
+                List.of())));
         setDirty();
     }
 
@@ -170,6 +204,14 @@ public final class StartData extends SavedData {
 
     void fitted(UUID player) {
         change(started -> started.withFitted(player));
+    }
+
+    void refuse(UUID player) {
+        change(started -> started.withRefused(player));
+    }
+
+    void reach(UUID player) {
+        change(started -> started.withReached(player));
     }
 
     void setBadger() {

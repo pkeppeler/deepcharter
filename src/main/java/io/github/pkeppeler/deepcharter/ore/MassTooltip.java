@@ -13,7 +13,7 @@ import net.minecraft.world.item.ItemStack;
 public final class MassTooltip {
     private MassTooltip() {}
 
-    /** The line for {@code stack}, or empty when it is neither ore nor a {@link CargoWeight} item. */
+    /** The line for {@code stack}, or empty when it is neither ore nor weighed as {@link CargoWeight#of} does. */
     public static Optional<Component> line(ItemStack stack) {
         // Mined rock and slag brick weigh only aboard a pod (#2274), and the line says so.
         if (OreEncumbrance.podOnlyMass(stack) > 0f) {
@@ -22,7 +22,7 @@ public final class MassTooltip {
                             OreEncumbrance.shown(OreEncumbrance.tenths(OreEncumbrance.podMassOf(stack))))
                     .withStyle(ChatFormatting.GRAY));
         }
-        if (OreRegistry.typeOf(stack).isEmpty() && !stack.has(OreRegistry.CARGO_WEIGHT)) {
+        if (OreRegistry.typeOf(stack).isEmpty() && CargoWeight.of(stack) <= 0f) {
             return Optional.empty();
         }
         return Optional.of(Component.translatable(

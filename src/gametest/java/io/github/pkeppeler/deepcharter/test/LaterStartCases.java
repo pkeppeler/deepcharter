@@ -10,12 +10,14 @@ import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveState;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
@@ -69,8 +71,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -85,6 +89,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -92,6 +97,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
@@ -154,10 +160,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
 
     private void play(ClientGameTestContext context) {
         TestWorldSave save;
-        try (TestSingleplayerContext world = context.worldBuilder()
-                .setUseConsistentSettings(false)
-                .adjustSettings(settings -> settings.setSeed("deepcharter-later-start"))
-                .create()) {
+        // The longest dig, out to a wreck far from everybody, is cut short once.
+        boolean restarts = stage == Stage.WRECK_FOUND && crew == 1;
+        try (TestSingleplayerContext world = restarts ? stoppedInTheDig(context).open() : newWorld(context)) {
             TestServerContext server = world.getServer();
             ClientWait.until(
                     context, "the player in the world", client -> client.player != null && client.level != null);
@@ -168,7 +173,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     mocks.add(arrive(running, i));
                 }
             });
-            server.runCommand("deepcharter start " + stage.getSerializedName());
+            if (!restarts) {
+                server.runCommand("deepcharter start " + stage.getSerializedName());
+            }
             settle(context, server, crew);
             server.runOnServer(running -> {
                 everybodyHasTheirShare(running);
@@ -189,7 +196,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
             if (stage.layer() >= 3) {
                 theShrineHasTheWreck(context, server, stage == Stage.LAYER_3);
             }
+            server.runOnServer(running -> theirGoal(running, late, true));
             if (stage == Stage.LAYER_4 && crew == 1) {
+                aBadgerDrivesOverTheEdge(context, server, late);
                 aWreckOnACableStays(context, server);
             }
             // A pod dives, and the world is saved and opened again, once for each stage: the crew's.
@@ -222,6 +231,32 @@ abstract class LaterStartCases implements FabricClientGameTest {
                         HangarData.get(running).state().moles().size() == crew + 1,
                         "the reopened world lost somebody's Mole");
             });
+        }
+    }
+
+    private static TestSingleplayerContext newWorld(ClientGameTestContext context) {
+        return context.worldBuilder()
+                .setUseConsistentSettings(false)
+                .adjustSettings(settings -> settings.setSeed("deepcharter-later-start"))
+                .create();
+    }
+
+    /** A world of one player whose server stopped with the shaft half dug: the rest is dug once it is open again. */
+    private TestWorldSave stoppedInTheDig(ClientGameTestContext context) {
+        try (TestSingleplayerContext world = newWorld(context)) {
+            TestServerContext server = world.getServer();
+            ClientWait.until(
+                    context, "the player in the world", client -> client.player != null && client.level != null);
+            server.runOnServer(
+                    running -> running.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL));
+            server.runCommand("deepcharter start " + stage.getSerializedName());
+            ClientWait.until(
+                    context,
+                    "a hundred slabs dug",
+                    () -> server.computeOnServer(running -> started(running).dug() > 100),
+                    () -> server.computeOnServer(running -> started(running).toString()));
+            require(!server.computeOnServer(running -> started(running).isDug()), "the shaft is dug already");
+            return world.getWorldSave();
         }
     }
 
@@ -515,6 +550,64 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 + wreck.toShortString() + ", " + seen.size() + " blocks seen");
     }
 
+    /** Past layer 2 the objective line says what the stage was started for, until {@code mock} has done it. */
+    private void theirGoal(MinecraftServer server, MockPlayer mock, boolean open) {
+        if (stage.layer() < 3) {
+            return;
+        }
+        int number = started(server).players().indexOf(mock.player().getUUID()) + 1;
+        String goal = StageKits.rig(stage, crew, number).chassis().equals(Chassis.MOLE)
+                ? "in_a_mole"
+                : stage.getSerializedName();
+        String line = ObjectiveLine.decide(server, mock.player())
+                .filter(verdict -> verdict.state() == ObjectiveState.LATE_START)
+                .flatMap(ObjectiveLine.Verdict::line)
+                .map(found -> ((TranslatableContents) found.text().getContents()).getKey())
+                .orElse("none");
+        require(
+                line.equals(open ? "deepcharter.objective.late_start." + goal : "none"),
+                "player " + number + "'s goal at " + stage + " should be " + (open ? goal : "reached") + ": " + line);
+    }
+
+    /** The ring round the mouth lies flush in the pad, and a Badger drives over it and down the shaft. */
+    private void aBadgerDrivesOverTheEdge(ClientGameTestContext context, TestServerContext server, MockPlayer pilot) {
+        PodEntity pod = server.computeOnServer(running -> {
+            ServerLevel level = running.overworld();
+            BlockPos mouth = started(running).shaft().orElseThrow();
+            Map<Block, Integer> ring = new HashMap<>();
+            for (BlockPos pos : BlockPos.betweenClosed(mouth.offset(-2, 0, -2), mouth.offset(3, 0, 3))) {
+                BlockState state = level.getBlockState(pos);
+                if (!state.isAir()) {
+                    ring.merge(state.getBlock(), 1, Integer::sum);
+                    require(
+                            level.getBlockState(pos.above())
+                                    .getCollisionShape(level, pos.above())
+                                    .isEmpty(),
+                            "something stands on the edge at " + pos.toShortString());
+                }
+            }
+            require(
+                    ring.equals(Map.of(ColonyKit.HAZARD_BAND, 16, ColonyKit.LUME_BAND, 4)),
+                    "the edge of the mouth is " + ring);
+            PodEntity badger = podOf(running, started(running).players().getFirst(), Chassis.BADGER);
+            badger.setPos(mouth.getX() - 4.5, mouth.getY() + 1, mouth.getZ() + 1);
+            require(level.noCollision(badger), "there is no room beside the mouth");
+            // arrived-ok: they are in town already, over the same chunks
+            pilot.teleportTo(level, badger.position(), -90f, 0f);
+            require(pilot.player().startRiding(badger), "the pilot cannot board the Badger");
+            badger.setYRot(-90f);
+            pilot.setInput(Inputs.FORWARD);
+            return badger;
+        });
+        ClientWait.until(
+                context,
+                "the Badger over the edge and down the mouth",
+                () -> server.computeOnServer(running ->
+                        pod.getY() < started(running).shaft().orElseThrow().getY() - 6),
+                () -> "it is at " + server.computeOnServer(running -> pod.position()));
+        server.runOnServer(running -> pilot.releaseInput());
+    }
+
     /** Open air all the way down the shaft, and the {@link #outposts} on it. */
     private void theShaftIsDug(MinecraftServer server) {
         ServerLevel level = server.overworld();
@@ -655,7 +748,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             int foot = foot(level);
             BlockPos mouth = started(running).shaft().orElseThrow();
             // The Badger is the first pilot's, and anybody of the crew may drive it.
-            int whose = stage.layer() == 4 ? 1 : crew + 1;
+            int whose = stage.layer() >= 3 ? 1 : crew + 1;
             PodEntity own = podOf(
                     running,
                     started(running).players().get(whose - 1),
@@ -724,6 +817,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             Optional<?> refusal = Terminals.act(pilot.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag());
             require(refusal.isEmpty(), "the haul does not sell: " + refusal);
             require(account(running) > before, "the haul brought nothing");
+            theirGoal(running, pilot, false);
         });
     }
 

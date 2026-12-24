@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HoveredItemScreen;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
@@ -50,10 +51,11 @@ import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The online screen of the fuel pump: the account, the tank of the pod parked at the pump, and the original's buttons, a few
- * fixed amounts, FILL UP and a spare tank for the pack (the reserve tank, #2205). The screen shows what this client can
- * see (the synced pod and charter) and greys out what would certainly be refused; it never decides. The server checks
- * every press and answers with the new view, which {@link #update} takes in place.
+ * The online screen of the fuel pump: the account, the tank of the pod parked at the pump, and the original's buttons,
+ * a few fixed amounts, FILL UP, a fuel can for the pack (#2275: bought, then filled) and a spare tank (the reserve
+ * tank, #2205). The screen shows what this client can see (the synced pod and charter) and greys out what would
+ * certainly be refused; it never decides. The server checks every press and answers with the new view, which {@link
+ * #update} takes in place.
  */
 public final class FuelPumpScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
     private static final int MARGIN = 24;
@@ -69,6 +71,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     private @Nullable CrtButton coolantButton;
     private @Nullable CrtButton padsButton;
     private @Nullable CrtButton spareButton;
+    private @Nullable CrtButton canButton;
     /** Where the coolant line was last drawn, so a test can hold its tip rect to it; -1 before the first frame. */
     private int coolantLineY = -1;
 
@@ -148,15 +151,21 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         coolantButton = addRenderableWidget(new CrtButton(
                         contentLeft(MARGIN) + buttonWidth + GAP,
                         closeY,
-                        2 * buttonWidth + GAP,
+                        buttonWidth,
                         BUTTON_HEIGHT,
                         Component.translatable("screen.deepcharter.fuel_pump.load_coolant"),
                         button -> loadCoolant())
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
+        // The fuel can (#2275): one button, which sells a can to a player with none and fills the one they carry.
+        canButton = addRenderableWidget(new CrtButton(
+                        contentLeft(MARGIN) + 2 * (buttonWidth + GAP),
+                        closeY,
+                        buttonWidth,
+                        BUTTON_HEIGHT,
+                        canLabel(),
+                        button -> can())
+                .about(canAbout()));
         // The reserve tank (#2205), in the close row's last column: the pilot's way to carry fuel out of reach of it.
-        CompoundTag spare = new CompoundTag();
-        spare.putString(
-                RepairStation.ITEM_KEY, Consumable.RESERVE_FUEL_TANK.itemId().toString());
         spareButton = addRenderableWidget(new CrtButton(
                         contentLeft(MARGIN) + 3 * (buttonWidth + GAP),
                         closeY,
@@ -165,8 +174,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         Component.translatable(
                                 "screen.deepcharter.fuel_pump.spare",
                                 Money.format(Consumable.RESERVE_FUEL_TANK.price())),
-                        button -> ClientPlayNetworking.send(
-                                new TerminalActionPayload(view.pos(), RepairStation.BUY, spare)))
+                        button -> buyItem(Consumable.RESERVE_FUEL_TANK))
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK))));
         // The pads (#2208) are pressed here from the seat, on every pump once the Hoist House runs them.
         padsButton = view.feature(PadView.class).filter(PadView::awake).isPresent()
@@ -218,6 +226,60 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelPump.FILL, new CompoundTag()));
     }
 
+    private void can() {
+        if (carriesCan()) {
+            ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelCan.FILL, new CompoundTag()));
+            return;
+        }
+        buyItem(Consumable.FUEL_CAN);
+    }
+
+    private void buyItem(Consumable item) {
+        CompoundTag args = new CompoundTag();
+        args.putString(RepairStation.ITEM_KEY, item.itemId().toString());
+        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), RepairStation.BUY, args));
+    }
+
+    private boolean carriesCan() {
+        return minecraft.player != null && FuelCan.carriesOne(minecraft.player);
+    }
+
+    private boolean canHasRoom() {
+        return minecraft.player != null && FuelCan.toFill(minecraft.player).isPresent();
+    }
+
+    /** What the button does now: sell a can at its price, or fill the one carried. */
+    private Component canLabel() {
+        if (!carriesCan()) {
+            return Component.translatable(
+                    "screen.deepcharter.fuel_pump.can", Money.format(Consumable.FUEL_CAN.price()));
+        }
+        return Component.translatable(
+                canHasRoom() ? "screen.deepcharter.fuel_pump.fill_can" : "screen.deepcharter.fuel_pump.can_full");
+    }
+
+    private Component canAbout() {
+        return TerminalWares.about(
+                TerminalTypes.FUEL_PUMP,
+                carriesCan() ? FuelPump.ware(FuelCan.FILL) : RepairStation.ware(Consumable.FUEL_CAN));
+    }
+
+    /** Greys the button out with the reason when the server would refuse it. */
+    private void refreshCan(CrtButton can) {
+        boolean carried = carriesCan();
+        long shortfall = (carried ? price() : Consumable.FUEL_CAN.price()) - balance();
+        boolean full = carried && !canHasRoom();
+        can.setMessage(canLabel());
+        can.active = !full && shortfall <= 0;
+        if (full) {
+            can.about(FuelCan.whyNotFilled(Objects.requireNonNull(minecraft.player, "a player carries it")));
+        } else if (shortfall > 0) {
+            can.about(Component.translatable("screen.deepcharter.fuel_pump.spare_short", Money.format(shortfall)));
+        } else {
+            can.about(canAbout());
+        }
+    }
+
     /** The pod the screen shows: the one the server will fuel. */
     private Optional<PodEntity> pod() {
         if (minecraft == null || minecraft.level == null) {
@@ -242,7 +304,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         }
         CrtButton fill = Objects.requireNonNull(fillButton, "FILL UP button is built by layout() in init()");
         fill.active = room > 0.001f && balance() >= price;
-        CrtButton coolant = Objects.requireNonNull(coolantButton, "LOAD COOLANT button is built by layout() in init()");
+        CrtButton coolant = Objects.requireNonNull(coolantButton, "COOLANT button is built by layout() in init()");
         Optional<String> greyed = coolantGreyed(pod);
         coolant.active = greyed.isEmpty();
         CrtButton spare = Objects.requireNonNull(spareButton, "SPARE TANK button is built by layout() in init()");
@@ -254,13 +316,14 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                 shortfall <= 0
                         ? spareLine
                         : Component.translatable("screen.deepcharter.fuel_pump.spare_short", Money.format(shortfall)));
+        refreshCan(Objects.requireNonNull(canButton, "the can button is built by layout() in init()"));
         // A greyed button says why in its tip (#1666): no part, a full rack or too poor.
         coolant.about(greyed.<Component>map(Component::translatable)
                 .orElseGet(() -> TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
     }
 
     /**
-     * Why LOAD COOLANT would certainly be refused, as the lang key of its greyed tip, or empty when it would not. No
+     * Why COOLANT would certainly be refused, as the lang key of its greyed tip, or empty when it would not. No
      * pod reads as no part: the pod switch and the tank line already say there is none.
      */
     public Optional<String> coolantGreyed(Optional<PodEntity> pod) {
@@ -274,20 +337,29 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         return balance() < CoolantPump.price(1).dollars() ? Optional.of(key + "poor") : Optional.empty();
     }
 
+    /** The fuel can button, whose label changes with what the player carries. */
+    // test-seam: FuelPumpClientTest reads its state under either label
+    public CrtButton canButton() {
+        return Objects.requireNonNull(canButton, "the can button is built by layout() in init()");
+    }
+
     /** The Y the coolant line was last drawn at, -1 before the first frame. */
     // test-seam: FuelPumpClientTest holds the tip's readout rect to the line as drawn, which only the frame knows
     public int coolantLineY() {
         return coolantLineY;
     }
 
-    /** The LOAD COOLANT button, for a test that reads its place and state. */
+    /** The COOLANT button, for a test that reads its place and state. */
     // test-seam: FuelPumpClientTest pins the button's bounds against CLOSE, which a label lookup cannot give
     public CrtButton coolantButton() {
-        return Objects.requireNonNull(coolantButton, "LOAD COOLANT button is built by layout() in init()");
+        return Objects.requireNonNull(coolantButton, "COOLANT button is built by layout() in init()");
     }
 
     @Override
     public @Nullable Item hoveredItem() {
+        if (canButton != null && canButton.isHovered()) {
+            return RepairRegistry.item(Consumable.FUEL_CAN);
+        }
         return spareButton != null && spareButton.isHovered()
                 ? RepairRegistry.item(Consumable.RESERVE_FUEL_TANK)
                 : null;

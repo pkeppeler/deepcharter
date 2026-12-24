@@ -86,6 +86,8 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.THROWN_CHARGE, new Target(false, 0.098, 0.153)),
             Map.entry(Consumable.TETHER, new Target(false, 0.07, 0.28)),
             Map.entry(Consumable.TOW_CABLE, new Target(false, 0.07, 0.28)),
+            // The can alone (#2275): a tool, and under the Reserve Fuel Tank it must not outdo.
+            Map.entry(Consumable.FUEL_CAN, new Target(false, 0.05, 0.14)),
             // On foot (#987): the driver is about a sixth of a layer 2 dive.
             Map.entry(Consumable.BOLT_DRIVER, new Target(true, 0.106, 0.42)),
             Map.entry(Consumable.BOLT, new Target(true, 0.0085, 0.106)),

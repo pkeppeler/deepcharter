@@ -36,6 +36,7 @@ fuel.CoolantPump.load: Charters.spend, CoolantPump.price x2, CoolantPump.price(1
 fuel.CoolantPump.price: Cost.Rate.priceOfParts of fuel.FuelPrices.COOLANT_CANISTER
 fuel.EngineSoot.quote: Cost.Rate.price, EngineSoot.serviceCost of fuel.FuelPrices.SOOT_LITRE
 fuel.EngineSoot.serviceCost: Cost.Rate.priceOf of fuel.FuelPrices.SOOT_LITRE
+fuel.FuelCan.fill: Charters.spend, Cost.Rate.price of fuel.FuelPrices.LITRE
 fuel.FuelPump.sell: Charters.spend, Cost.Rate.price of fuel.FuelPrices.LITRE
 hangar.CatalystShop.buy: Charters.spend, Cost.Charge.price of hangar.HangarPrices.catalyst
 hangar.Hangar.takeBack: Charters.refund, Cost.Charge.refund of hangar.HangarPrices.TUG

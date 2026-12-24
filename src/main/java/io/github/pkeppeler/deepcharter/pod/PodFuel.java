@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.OptionalDouble;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -102,7 +103,8 @@ public final class PodFuel {
         ItemStack stack = player.getItemInHand(hand);
         float full = PodTuning.DEFAULT.shell().fullFuel();
         // The client decides from the synced tag: the litres table is the server's alone.
-        if (!stack.is(PodFuelItems.TAG) || pod.fuel() >= full) {
+        // A wreck burns nothing, and a click on one salvages it (Wrecks), whatever is in the hand (#2275).
+        if (!stack.is(PodFuelItems.TAG) || pod.fuel() >= full || Wrecks.isWreck(pod)) {
             return InteractionResult.PASS;
         }
         if (pod.level().isClientSide()) {

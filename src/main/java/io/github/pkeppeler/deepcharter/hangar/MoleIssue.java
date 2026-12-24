@@ -294,10 +294,12 @@ public final class MoleIssue {
             data.markFounded();
         }
         // Chat, not the action bar: the player may be anywhere and should still find it when they look.
-        if (!LaterStart.speaksFor(server, owner.getUUID())) {
+        boolean late = LaterStart.speaksFor(server, owner.getUUID());
+        if (!late) {
             owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued", serial));
         }
-        if (first) {
+        // It is what a first dive needs, and a later start's crew has those behind it.
+        if (first && !late) {
             giveSpareFuel(owner);
         }
         announce(server, charter, owner, pod);
@@ -311,9 +313,6 @@ public final class MoleIssue {
     static void giveSpareFuel(ServerPlayer owner) {
         int count = HangarTuning.DEFAULT.spareBiofuel();
         int dropped = giveBiofuel(owner, count);
-        if (dropped == 0 && LaterStart.speaksFor(owner.level().getServer(), owner.getUUID())) {
-            return;
-        }
         Component key = Component.keybind("key.inventory");
         owner.sendSystemMessage(
                 dropped == 0

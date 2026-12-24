@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Cre
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Rig;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -62,7 +63,11 @@ public final class StageFile {
     }
 
     private static String fact(String key, Crew crew) {
-        List<Rig> pods = oneBadger(crew.pods());
+        // The biggest pod first, so that whoever is alone at the start has it and no one who joins gets another Badger.
+        List<Rig> pods = oneBadger(crew.pods().stream()
+                .sorted(Comparator.comparingInt((Rig rig) -> rig.chassis().tierCap())
+                        .reversed())
+                .toList());
         return "\"%s\": {\"minutes\": %d, \"dollars\": %d, \"debt\": 0, \"pods\": [%s]}"
                 .formatted(
                         key,

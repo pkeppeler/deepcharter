@@ -9,11 +9,13 @@ import io.github.pkeppeler.deepcharter.start.LaterStart;
 import io.github.pkeppeler.deepcharter.start.Stage;
 import io.github.pkeppeler.deepcharter.start.StageKits;
 import io.github.pkeppeler.deepcharter.start.StartData;
+import io.github.pkeppeler.deepcharter.start.TestArrivalLines;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +23,7 @@ import java.util.OptionalLong;
 import java.util.stream.LongStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,7 +44,8 @@ public class LaterStartKitTest {
         for (Stage stage : Stage.values()) {
             for (int crew = 1; crew <= StageKits.CREW; crew++) {
                 int badgers = 0;
-                for (int number = 1; number <= crew; number++) {
+                // Those who join later too.
+                for (int number = 1; number <= StageKits.CREW + 2; number++) {
                     StageKits.Rig rig = StageKits.rig(stage, crew, number);
                     Chassis chassis = rig.chassis();
                     badgers += chassis.equals(Chassis.BADGER) ? 1 : 0;
@@ -64,7 +68,7 @@ public class LaterStartKitTest {
                 expect(
                         helper,
                         badgers <= 1,
-                        "at %s a crew of %s has %s Badgers, and a world holds one",
+                        "at %s a world that %s started has %s Badgers, and it holds one",
                         stage,
                         crew,
                         badgers);
@@ -201,6 +205,24 @@ public class LaterStartKitTest {
                     !stage.title().getString().contains("deepcharter."),
                     "%s has no name in the lang file",
                     stage);
+        }
+        helper.succeed();
+    }
+
+    /** Only a locator that finds a wreck of nobody's is told of, with its own reach. */
+    @GameTest
+    public void theFinderIsToldOfAsFarAsItReaches(GameTestHelper helper) {
+        WreckTuning tuning = WreckTuning.DEFAULT;
+        for (int tier = 0; tier <= tuning.locatorRanges().size(); tier++) {
+            boolean finds = tier > 0 && !tuning.locatorOwnOnly(tier);
+            String said =
+                    TestArrivalLines.finder(tier).map(Component::getString).orElse("");
+            expect(
+                    helper,
+                    finds ? said.contains(" " + tuning.locatorRange(tier) + " m") : said.isEmpty(),
+                    "a locator of tier %s is told of as: %s",
+                    tier,
+                    said);
         }
         helper.succeed();
     }

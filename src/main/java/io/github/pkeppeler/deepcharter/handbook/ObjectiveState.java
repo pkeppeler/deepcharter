@@ -58,5 +58,7 @@ public enum ObjectiveState {
     /** Their own Mole has no scanner though the crew has fitted one: earn, sell, buy (#2284). */
     BARE_MOLE,
     OPEN_STEP,
+    /** With no step open, in a world started late: what its stage was started for (#2345). */
+    LATE_START,
     NOTHING
 }

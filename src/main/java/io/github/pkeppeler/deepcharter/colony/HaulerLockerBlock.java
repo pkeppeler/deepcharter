@@ -1,7 +1,8 @@
 package io.github.pkeppeler.deepcharter.colony;
 
-import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
@@ -65,8 +66,10 @@ final class HaulerLockerBlock extends KitFacingBlock {
         boolean supplies = !data.get().supplied(player.getUUID());
         boolean fuse = !power.powered() && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
         // The way back from a lost can (#2201): without it a nearly dry Mole and no money end the road there.
+        // The can is kept once poured (#2275), so one with room is filled again and only a player with none gets one.
+        Optional<ItemStack> worn = FuelCan.toFill(player);
         boolean due = !supplies
-                && !player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))
+                && (worn.isPresent() || !FuelCan.carriesOne(player))
                 && SpareFuel.mayReplaceCan(player.level().getServer(), player);
         long wait = due ? SpareFuel.minutesToNextCan(player) : 0;
         boolean replacement = due && wait == 0;
@@ -79,11 +82,11 @@ final class HaulerLockerBlock extends KitFacingBlock {
         }
         List<ItemStack> share = new ArrayList<>();
         if (supplies) {
-            share.add(new ItemStack(FuelRegistry.FUEL_CAN));
+            share.add(FuelCan.full());
             share.add(new ItemStack(Items.LANTERN));
         }
-        if (replacement) {
-            share.add(new ItemStack(FuelRegistry.FUEL_CAN));
+        if (replacement && worn.isEmpty()) {
+            share.add(FuelCan.full());
         }
         if (fuse) {
             share.add(new ItemStack(TownFuse.ITEM));
@@ -93,14 +96,20 @@ final class HaulerLockerBlock extends KitFacingBlock {
             say(player, Component.translatable("message.deepcharter.haul_road.pack_full", toFree), DeepSound.UI_ERROR);
             return;
         }
+        if (replacement) {
+            worn.ifPresent(FuelCan::topUp);
+        }
         share.forEach(player.getInventory()::add);
+        // The line below says why the can slows them. The long chat line on fuel's weight would cover it.
+        OreEncumbrance.givenByTheCompany(player, ItemStack.EMPTY);
         String line = "message.deepcharter.haul_road.took_fuse";
         if (supplies) {
             data.get().supply(player.getUUID());
             HaulShare.send(player);
             line = fuse ? "message.deepcharter.haul_road.supplied" : "message.deepcharter.haul_road.supplied_no_fuse";
         } else if (replacement) {
-            line = fuse ? "message.deepcharter.haul_road.refilled_fuse" : "message.deepcharter.haul_road.refilled";
+            String given = worn.isEmpty() ? "refilled" : "topped_up";
+            line = "message.deepcharter.haul_road." + given + (fuse ? "_fuse" : "");
         }
         if (replacement) {
             SpareFuel.replacedCan(player);
@@ -119,6 +128,7 @@ final class HaulerLockerBlock extends KitFacingBlock {
         // action-bar: message.deepcharter.haul_road.pack_full message.deepcharter.haul_road.supplied
         // action-bar: message.deepcharter.haul_road.supplied_no_fuse message.deepcharter.haul_road.took_fuse
         // action-bar: message.deepcharter.haul_road.refilled message.deepcharter.haul_road.refilled_fuse
+        // action-bar: message.deepcharter.haul_road.topped_up message.deepcharter.haul_road.topped_up_fuse
         // action-bar: message.deepcharter.haul_road.can_wait
         player.sendOverlayMessage(line);
         SoundPackets.playTo(player, sound);
