@@ -49,6 +49,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
@@ -294,6 +295,10 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         return ClientCharter.view().map(CharterView::balance).orElse(0L);
     }
 
+    private static Component fuelAbout(boolean wreck, Identifier action) {
+        return wreck ? PodFuel.wreckRefusal() : TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(action));
+    }
+
     /** Greys out the buttons that would certainly be refused: no pod, no room, or too poor. FILL needs only a dollar. */
     private void refreshButtons(Optional<PodEntity> pod) {
         float room = pod.map(found -> PodStats.of(found).tankLitres() - FuelPump.litres(found))
@@ -302,9 +307,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         // The server takes no money to fuel a wreck (#2372): the fuel buttons grey out and their tips say why.
         boolean wreck = pod.map(Wrecks::isWreck).orElse(false);
         List<Integer> steps = FuelTuning.DEFAULT.purchaseSteps();
-        Component buyAbout = wreck
-                ? PodFuel.wreckRefusal()
-                : TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.BUY));
+        Component buyAbout = fuelAbout(wreck, FuelPump.BUY);
         for (int i = 0; i < buyButtons.size(); i++) {
             int litres = steps.get(i);
             buyButtons.get(i).active = !wreck && room >= litres - 0.001f && balance() >= litres * price;
@@ -312,10 +315,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         }
         CrtButton fill = Objects.requireNonNull(fillButton, "FILL UP button is built by layout() in init()");
         fill.active = !wreck && room > 0.001f && balance() >= price;
-        fill.about(
-                wreck
-                        ? PodFuel.wreckRefusal()
-                        : TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.FILL)));
+        fill.about(fuelAbout(wreck, FuelPump.FILL));
         CrtButton coolant = Objects.requireNonNull(coolantButton, "COOLANT button is built by layout() in init()");
         Optional<String> greyed = coolantGreyed(pod);
         coolant.active = greyed.isEmpty();

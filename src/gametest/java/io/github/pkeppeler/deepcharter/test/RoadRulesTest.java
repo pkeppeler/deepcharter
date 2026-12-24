@@ -288,10 +288,8 @@ public class RoadRulesTest {
             MockPlayer mock = member(helper, "unread-can");
             openTheToolbox(helper, mock.player());
             letTheWaitPass(mock.player());
-            CompoundTag raw = new CompoundTag();
-            raw.putInt("v", 99);
             ItemStack old = cans(mock.player()).getFirst();
-            old.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(raw));
+            old.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(UnreadableChecks.futureData()));
             openTheToolbox(helper, mock.player());
             List<ItemStack> after = cans(mock.player());
             expect(helper, after.size() == 2 && FuelCan.carriesFuel(mock.player()), "a new full can: %s", after);

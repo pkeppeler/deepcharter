@@ -322,9 +322,9 @@ public class WreckTest {
             pod.setStranded(true);
             wreck(pod);
             float before = pod.fuel();
-            boolean taken = PodFuel.fillTo(pod, 100f);
+            PodFuel.fillTo(pod, 100f);
             PodFuel.fillTank(pod);
-            if (taken || pod.fuel() != before || !pod.stranded()) {
+            if (pod.fuel() != before || !pod.stranded()) {
                 throw failure(helper, "a wreck took fuel: %s became %s", before, pod.fuel());
             }
             helper.succeed();

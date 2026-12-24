@@ -48,17 +48,16 @@ public final class PodFuel {
 
     /**
      * Server only: the one door fuel goes into a pod through. Sets the tank to {@code percent}, at most full, and lifts
-     * a stranding, as a pod left marked stranded has no power and would never move again (#2280). A wreck takes none:
-     * false, with nothing changed (#2372). A caller that would take money or an item asks first. {@link
-     * PodEntity#setFuel} is for what is not fuel going in: burning, loading, a tank's rescale and a new pod's share.
+     * a stranding, as a pod left marked stranded has no power and would never move again (#2280). A wreck takes none
+     * (#2372). A caller that would take money or an item asks first. {@link PodEntity#setFuel} is for what is not fuel
+     * going in: burning, loading, a tank's rescale and a new pod's share.
      */
-    public static boolean fillTo(PodEntity pod, float percent) {
+    public static void fillTo(PodEntity pod, float percent) {
         if (Wrecks.isWreck(pod)) {
-            return false;
+            return;
         }
         pod.setFuel(Math.min(PodTuning.DEFAULT.shell().fullFuel(), percent));
         pod.setStranded(false);
-        return true;
     }
 
     /** Server only: {@link #fillTo} to the brim, for what fills a tank without pouring litres into it. */

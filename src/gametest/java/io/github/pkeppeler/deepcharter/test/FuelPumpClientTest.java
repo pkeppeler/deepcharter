@@ -44,6 +44,7 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
@@ -311,12 +312,10 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         rowFits(context, screen, "CAN FULL");
         // #2372: a can another version saved is no can: the button sells a new one, which it then fills.
         singleplayer.getServer().runOnServer(server -> {
-            CompoundTag raw = new CompoundTag();
-            raw.putInt("v", 99);
             for (ItemStack stack :
                     server.getPlayerList().getPlayers().getFirst().getInventory()) {
                 if (stack.is(FuelRegistry.FUEL_CAN)) {
-                    stack.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(raw));
+                    stack.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(UnreadableChecks.futureData()));
                 }
             }
         });

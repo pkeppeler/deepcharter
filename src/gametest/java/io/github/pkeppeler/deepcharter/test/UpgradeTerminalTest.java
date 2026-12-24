@@ -7,12 +7,12 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
-import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.pod.TugTuning;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
@@ -879,11 +879,11 @@ public class UpgradeTerminalTest {
                 pod.setFuel(5f);
                 pod.setStranded(true);
                 pod.damageHull(pod.maxHull());
-                float before = litres(pod);
+                float before = FuelPump.litres(pod);
                 expectDone(helper, buy(scene, ComponentTrack.FUEL_TANK, 2), "buying a tank for a wreck");
-                expectEqual(helper, "litres after a bought tank", before, litres(pod));
+                expectEqual(helper, "litres after a bought tank", before, FuelPump.litres(pod));
                 PartFitting.fit(scene.player(), pod, ComponentTrack.FUEL_TANK, 3);
-                expectEqual(helper, "litres after a fitted tank", before, litres(pod));
+                expectEqual(helper, "litres after a fitted tank", before, FuelPump.litres(pod));
                 if (!pod.stranded()) {
                     throw failure(helper, "the wreck is no longer stranded");
                 }
@@ -1447,12 +1447,6 @@ public class UpgradeTerminalTest {
     private static void fitUnit(GameTestHelper helper, Scene scene, ComponentTrack track) {
         PodComponents.install(
                 scene.pod(), ComponentItems.mint(helper.getLevel().getServer(), track, 1, scene.charter()));
-    }
-
-    private static float litres(PodEntity pod) {
-        return pod.fuel()
-                / PodTuning.DEFAULT.shell().fullFuel()
-                * PodStats.of(pod).tankLitres();
     }
 
     private static CharterId otherCharter(GameTestHelper helper) {
