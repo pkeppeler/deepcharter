@@ -48,7 +48,7 @@ public final class Questions {
     private final WhatIf whatIf;
     private final double losses;
     private final Climb solo;
-    /** What each upgrade does that the model measures, in the layer where a build that buys it gets the most from it. */
+    /** What each upgrade that the model measures does, in the layer where a build gets the most from it. */
     private final Map<Buy, Payoff> effects = new LinkedHashMap<>();
     /** The layer of each upgrade that it cannot measure ({@link Effect#stated}). */
     private final Map<Buy, Integer> stated = new LinkedHashMap<>();
@@ -293,7 +293,7 @@ public final class Questions {
         return ((Buy.Part) measured).track();
     }
 
-    /** Which tracks a pod cannot do without for each layer, by taking each off the shelves, and how long it all takes. */
+    /** Which tracks each layer cannot do without, by taking each off the shelves, and how long it all takes. */
     private void extras(List<String> lines, Climb crew) {
         Map<Integer, List<String>> core = new LinkedHashMap<>();
         for (ComponentTrack track : ComponentTrack.values()) {

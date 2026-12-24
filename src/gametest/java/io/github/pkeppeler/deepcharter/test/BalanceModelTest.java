@@ -400,7 +400,7 @@ public class BalanceModelTest {
         expect(helper, why != null && why.contains(says), "broken on purpose, '%s' reads: %s", what, why);
     }
 
-    /** The three parts that looked worthless while nothing hurt a pod: each pays in layer 2, and only for its danger. */
+    /** Three parts that looked worthless while nothing hurt a pod: each pays in layer 2, and only for its danger. */
     @GameTest
     public void hullRadiatorAndHeatShieldPayOnlyWhereThereIsDanger(GameTestHelper helper) {
         Questions game = new Questions(WhatIf.AS_IT_IS, 1);
