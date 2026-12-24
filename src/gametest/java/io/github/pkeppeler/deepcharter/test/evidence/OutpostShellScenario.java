@@ -178,8 +178,7 @@ public class OutpostShellScenario extends EvidenceScenario {
         BlockPos at =
                 context.computeOnClient(client -> ClientSession.player(client).blockPosition());
         ClientWait.chunksAround(context, at.getX(), at.getZ(), 16);
-        ClientWait.until(
-                context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+        ClientWait.worldDrawn(context);
     }
 
     private void hold(ClientGameTestContext context) {

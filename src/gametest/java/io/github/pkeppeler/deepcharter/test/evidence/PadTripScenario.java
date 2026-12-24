@@ -89,7 +89,7 @@ public class PadTripScenario extends EvidenceScenario {
                     scene.floor().getX(),
                     scene.floor().getZ(),
                     8);
-            ClientWait.until(context, "the hall drawn", client -> client.levelRenderer.hasRenderedAllSections());
+            ClientWait.worldDrawn(context);
             context.waitTicks(10);
             still(context, "pad-1-plate-in-the-hall");
             singleplayer.getServer().runOnServer(server -> PadScene.seatOnPlate(server, scene));

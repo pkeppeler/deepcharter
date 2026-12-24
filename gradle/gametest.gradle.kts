@@ -49,6 +49,12 @@ object GametestScan {
 	// comment below, with a reason, on its statement or the comment line above it; a bare marker, or one inside a string, does not count.
 	private const val TICK_WAIT_MARKER = "// tick-wait:"
 	private val tickWaitCall = Regex("""\bwaitFor(?:Screen)?\s*\(""")
+	// LevelRenderer.hasRenderedAllSections is true before anything is queued, so a wait on it alone lets a client test look at the world
+	// before it is drawn (#2341). A call or method reference anywhere in src/gametest, outside ClientWait.java, is flagged: wait with
+	// ClientWait.worldDrawn, or put ClientWait.isWorldDrawn in a poll that waits for more. One that another check in the same condition
+	// covers carries the comment below, with a reason, on its statement or the comment line above it. The scan does not judge the reason.
+	private const val DRAWN_MARKER = "// drawn-ok:"
+	private val bareDrawnCheck = Regex("""\bhasRenderedAllSections\b""")
 	// A server GameTest shares its world with every test beside it, so a clock write moves the sky or gameplay time under them, and a game-time or
 	// day-time write moves every arming window, due time and cooldown (#2120). It goes through TestClocks.paused or TestClocks.atGameTime (each restores
 	// in a finally on the same tick) or carries the marker below, with a reason, on its statement or the comment line above it.
@@ -1021,6 +1027,14 @@ object GametestScan {
 					val line = lineOf(text, tickWait.range.first)
 					if (!marked(markedNear, rawLines, line, TICK_WAIT_MARKER)) {
 						problems.add("$className:${line + 1} waits with waitFor or waitForScreen, a tick budget; poll the wall clock with ClientWait.until or ClientWait.screen, or mark a deliberate fixed-tick wait with '$TICK_WAIT_MARKER <reason>'")
+					}
+				}
+			}
+			if (source.name != "ClientWait.java") {
+				for (bare in bareDrawnCheck.findAll(text)) {
+					val line = lineOf(text, bare.range.first)
+					if (!marked(markedNear, rawLines, line, DRAWN_MARKER)) {
+						problems.add("$className:${line + 1} asks hasRenderedAllSections, which is true before anything is queued (#2341); wait with ClientWait.worldDrawn(context), or put ClientWait.isWorldDrawn(client) in a poll that waits for more, or mark a call that another check in the same condition covers with '$DRAWN_MARKER <reason>'")
 					}
 				}
 			}

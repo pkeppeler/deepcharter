@@ -271,7 +271,7 @@ final class LayerConceptsWorld {
                 }
             }
         }
-        return client.levelRenderer.hasRenderedAllSections();
+        return ClientWait.isWorldDrawn(client);
     }
 
     private static boolean stray(Entity entity) {

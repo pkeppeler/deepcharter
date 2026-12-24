@@ -276,8 +276,7 @@ public class PilotInCanopyScenario extends EvidenceScenario {
     }
 
     private static void settle(ClientGameTestContext context) {
-        ClientWait.until(
-                context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+        ClientWait.worldDrawn(context);
         context.waitTicks(SETTLE_TICKS); // tick-wait: the pod's pose and the sections settle for a few frames
     }
 

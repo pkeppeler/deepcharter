@@ -144,7 +144,7 @@ public class BrickworksScenario extends EvidenceScenario {
         Vec3 feet = Vec3.atBottomCenterOf(centre.offset(-9, 1, -12));
         teleportLooking(singleplayer, feet, feet.add(0, 1.62, 0), Vec3.atCenterOf(centre.offset(-18, 3, -18)));
         ClientWait.arrived(context, singleplayer.getServer());
-        ClientWait.until(context, "the town rendered", client -> client.levelRenderer.hasRenderedAllSections());
+        ClientWait.worldDrawn(context);
         clearOverlays(context);
         context.waitTicks(SETTLE_TICKS); // tick-wait: the lamps and the shutter reach the client's light
         clearOverlays(context);

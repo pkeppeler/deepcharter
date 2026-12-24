@@ -266,7 +266,7 @@ public class ClaimTourScenario extends EvidenceScenario {
                 && client.player.blockPosition().distManhattan(eye) <= 2
                 && client.player.hasEffect(MobEffects.NIGHT_VISION) == nightVision
                 && !ClientLight.clientLevel(client).getBlockState(subject).isAir()
-                && client.levelRenderer.hasRenderedAllSections();
+                && ClientWait.isWorldDrawn(client);
     }
 
     /**

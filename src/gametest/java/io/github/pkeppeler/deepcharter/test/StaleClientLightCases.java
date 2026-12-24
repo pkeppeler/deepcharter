@@ -463,7 +463,7 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
                 "the client to be settled in " + dimension.identifier() + " and the server quiet",
                 () -> ClientLight.clientHolds(context, dimension, box)
                         && context.computeOnClient(
-                                client -> client.gui.screen() == null && client.levelRenderer.hasRenderedAllSections())
+                                client -> client.gui.screen() == null && ClientWait.isWorldDrawn(client))
                         && ClientLight.serverChunksSendable(server, dimension, box)
                         && ClientLight.serverLightIdle(context, server)
                         && server.computeOnServer(s -> s.getAverageTickTimeNanos() <= TICK_BUDGET_NANOS),

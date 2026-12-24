@@ -107,11 +107,17 @@ public final class ClientWait {
         until(
                 context,
                 "the world round the player drawn",
-                client -> client.gui.screen() == null
-                        && ownSectionDrawn(client)
-                        && client.levelRenderer.hasRenderedAllSections(),
+                client -> client.gui.screen() == null && isWorldDrawn(client),
                 client -> "own section compiled and visible: " + ownSectionDrawn(client) + ", all sections rendered: "
                         + client.levelRenderer.hasRenderedAllSections() + ", " + describe(client));
+    }
+
+    /**
+     * What {@link #worldDrawn} waits for, less the screen: for a poll that waits for other things too. The client needs
+     * a player.
+     */
+    public static boolean isWorldDrawn(Minecraft client) {
+        return ownSectionDrawn(client) && client.levelRenderer.hasRenderedAllSections();
     }
 
     private static boolean ownSectionDrawn(Minecraft client) {

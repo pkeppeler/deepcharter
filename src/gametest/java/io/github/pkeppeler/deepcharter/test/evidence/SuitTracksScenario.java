@@ -150,7 +150,6 @@ public class SuitTracksScenario extends EvidenceScenario {
         });
         var at = context.computeOnClient(client -> ClientSession.player(client).blockPosition());
         ClientWait.chunksAround(context, at.getX(), at.getZ(), SETTLE_RADIUS);
-        ClientWait.until(
-                context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+        ClientWait.worldDrawn(context);
     }
 }

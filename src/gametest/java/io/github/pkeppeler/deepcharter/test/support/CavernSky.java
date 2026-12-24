@@ -205,7 +205,7 @@ public final class CavernSky {
                         && client.player.blockPosition().equals(feet)
                         && Math.abs(client.player.getYRot() - view.yaw()) < 0.5f
                         && ClientLight.chunksPresent(ClientLight.clientLevel(client), around)
-                        && client.levelRenderer.hasRenderedAllSections(),
+                        && ClientWait.isWorldDrawn(client),
                 client -> "the player is at "
                         + (client.player == null
                                 ? "nowhere"

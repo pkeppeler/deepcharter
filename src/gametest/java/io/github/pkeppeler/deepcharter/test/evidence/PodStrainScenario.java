@@ -110,10 +110,7 @@ public class PodStrainScenario extends EvidenceScenario {
                 singleplayer.getServer().runOnServer(server -> load(pod(server), 5, 0));
                 awaitLoad(context, 5, 0);
                 context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-                ClientWait.until(
-                        context,
-                        "every section in view rendered",
-                        client -> client.levelRenderer.hasRenderedAllSections());
+                ClientWait.worldDrawn(context);
                 tickFrames(context, BOARD_FRAMES);
                 screenshot(context, "pod-strain-before-jump");
                 context.getInput().holdKey(options -> options.keyJump);

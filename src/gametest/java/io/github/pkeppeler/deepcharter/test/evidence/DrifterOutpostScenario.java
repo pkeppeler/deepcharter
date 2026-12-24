@@ -84,8 +84,7 @@ public class DrifterOutpostScenario extends EvidenceScenario {
                 client.gui.toastManager().clear();
             });
             ClientWait.chunksAround(context, X, Z, 16);
-            ClientWait.until(
-                    context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+            ClientWait.worldDrawn(context);
             hold(context, singleplayer);
             screenshot(context, "drifter-outpost-1-hall");
 

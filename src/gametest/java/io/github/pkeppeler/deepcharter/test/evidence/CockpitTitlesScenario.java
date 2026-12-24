@@ -133,8 +133,7 @@ public class CockpitTitlesScenario extends EvidenceScenario {
                     "the pod's bay on the client",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
                             && PodLoad.of(pod).load() == 2 * OreType.EINSTEINIUM.mass());
-            ClientWait.until(
-                    context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+            ClientWait.worldDrawn(context);
             // The stills show the cockpit, not the rider's arm or the dismount hint.
             EvidencePins.handsHidden = true;
             try {

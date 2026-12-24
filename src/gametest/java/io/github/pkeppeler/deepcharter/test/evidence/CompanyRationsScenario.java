@@ -153,7 +153,7 @@ public class CompanyRationsScenario extends EvidenceScenario {
                 "the camera at " + at,
                 client -> ClientSession.player(client).distanceToSqr(at.x, at.y, at.z) < 0.0001
                         && chunksLoaded(client)
-                        && client.levelRenderer.hasRenderedAllSections());
+                        && ClientWait.isWorldDrawn(client));
         context.waitTicks(20);
     }
 

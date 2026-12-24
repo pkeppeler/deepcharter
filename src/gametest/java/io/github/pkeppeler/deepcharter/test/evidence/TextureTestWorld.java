@@ -648,7 +648,7 @@ final class TextureTestWorld {
                 }
             }
         }
-        return client.levelRenderer.hasRenderedAllSections() ? null : "the sections of the level renderer";
+        return ClientWait.isWorldDrawn(client) ? null : "the sections of the level renderer";
     }
 
     private static boolean stray(Entity entity) {

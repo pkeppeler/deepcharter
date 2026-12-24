@@ -139,7 +139,7 @@ final class RetainedChamber {
                 () -> {
                     boolean ready =
                             !serverGet(server -> layer(server).getLightEngine().hasLightWork())
-                                    && ctx.computeOnClient(client -> client.levelRenderer.hasRenderedAllSections());
+                                    && ctx.computeOnClient(ClientWait::isWorldDrawn);
                     stable[0] = ready ? stable[0] + 1 : 0;
                     return stable[0] >= SETTLE_POLLS;
                 },

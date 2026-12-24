@@ -116,8 +116,7 @@ public class TugWallHeadroomScenario extends EvidenceScenario {
                             && TestLayers.clientIsIn(client, 1)
                             && client.gui.screen() == null);
             view(context, CameraType.FIRST_PERSON, SOUTH);
-            ClientWait.until(
-                    context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+            ClientWait.worldDrawn(context);
             record(context, STILL_FRAMES);
             move(context, singleplayer, tug, flush(tug) + START_GAP, flush(tug));
             record(context, AT_WALL_TICKS / TICKS_PER_FRAME);
@@ -158,7 +157,7 @@ public class TugWallHeadroomScenario extends EvidenceScenario {
                 client -> ClientLight.clientLevel(client).getEntity(tug.getId()) instanceof PodEntity shown
                         && shown.getPassengers().size() == 1
                         && ClientSession.player(client).getVehicle() == null
-                        && client.levelRenderer.hasRenderedAllSections());
+                        && ClientWait.isWorldDrawn(client));
         record(context, STILL_FRAMES);
         move(context, singleplayer, tug, flush(tug) + START_GAP, flush(tug));
         record(context, STILL_FRAMES);

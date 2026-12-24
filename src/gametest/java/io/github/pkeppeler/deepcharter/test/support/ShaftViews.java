@@ -155,6 +155,7 @@ public final class ShaftViews {
                         && Math.abs(Mth.wrapDegrees(ClientSession.player(client).getYRot() - aim.yaw())) < 0.01f
                         && Math.abs(ClientSession.player(client).getXRot() - aim.pitch()) < 0.01f
                         && ClientLight.chunksPresent(ClientLight.clientLevel(client), held));
+        // drawn-ok: sectionsCompiled is false until every held section has a mesh, so an empty queue is not enough
         ClientWait.until(
                 context,
                 "the view " + name + " rendered and lit",
