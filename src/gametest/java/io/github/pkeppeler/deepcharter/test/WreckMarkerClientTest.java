@@ -280,6 +280,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                     context,
                     "the objective line back",
                     client -> ObjectiveHud.shown(client).isPresent());
+            // Popups are told of the line as the last frame laid it out, so one draws with the objective line first.
+            context.waitTicks(2);
             context.runOnClient(client -> {
                 requireLineUnderTheMargin(client, "under the objective line");
                 checkLine(client, "with a top margin");
