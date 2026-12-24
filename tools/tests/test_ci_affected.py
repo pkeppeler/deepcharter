@@ -88,7 +88,7 @@ def names(result: dict[str, str], suite: str) -> list[str]:
 def reaches_nothing(result: dict[str, str]) -> bool:
     """True when a change reaches no test through the graph: the balance model, which every change to the game runs (ADR 0222), is no
     sign that a file is tested."""
-    return result["server-full"] == "false" and names(result, "server") in ([], ["BalanceModelTest"]) and result["client-count"] == "0"
+    return result["server-full"] == "false" and set(names(result, "server")) <= {"BalanceModelTest", "EconomyBalanceTest"} and result["client-count"] == "0"
 
 
 class MappingTest(unittest.TestCase):
@@ -136,13 +136,14 @@ class MappingTest(unittest.TestCase):
 
     def test_the_game_and_a_balance_file_always_run_the_balance_model(self):
         # ADR 0222: a value the graph does not follow to the model still moves the balance.
-        files = {f"{PKG}/{n}.java": f"public class {n} {{ {GAME_TEST} {{ }} }}\n" for n in ("BalanceModelTest", "CaveOreSurveyTest")}
-        for path in (f"{MAIN}/Island.java", "balance/snapshot.txt", "balance/money-sites.txt"):
+        files = {f"{PKG}/{n}.java": f"public class {n} {{ {GAME_TEST} {{ }} }}\n" for n in ("BalanceModelTest", "CaveOreSurveyTest", "EconomyBalanceTest")}
+        for path in (f"{MAIN}/Island.java", "balance/snapshot.txt", "balance/limits.txt"):
             with self.subTest(path):
                 result = names(plan([path], files=files), "server")
                 self.assertIn("BalanceModelTest", result)
+                self.assertIn("EconomyBalanceTest", result)
                 self.assertNotIn("CaveOreSurveyTest", result)
-        self.assertEqual(["BalanceModelTest", "CaveOreSurveyTest"], names(plan(["balance/cave-ore.txt"], files=files), "server"))
+        self.assertEqual(["BalanceModelTest", "CaveOreSurveyTest", "EconomyBalanceTest"], names(plan(["balance/cave-ore.txt"], files=files), "server"))
         for path in ("docs/design/a.md", f"{CLIENT}/Screen.java", f"{MAIN}/package-info.java"):
             with self.subTest(path):
                 self.assertNotIn("BalanceModelTest", names(plan([path], files={**files, f"{MAIN}/package-info.java": "package io.x;\n"}), "server"))
@@ -546,6 +547,12 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
             "built only in HandBreakTuning.DEFAULT, read as LayerTuning.DEFAULT.handBreak(): through LayerTuning, a hub"
         ),
         "src/main/java/io/github/pkeppeler/deepcharter/upgrade/PartLabel.java": "CODEC is read by PodComponents and ComponentItems, both hubs",
+        **{
+            f"src/main/java/io/github/pkeppeler/deepcharter/{name}.java": (
+                "the literal is the id of its economy entry, which EconomyBalanceTest reads from the registry, and every game change runs that"
+            )
+            for name in ("market/WorkOrder", "suit/SuitTrack")
+        },
     }
 
     @staticmethod
@@ -596,8 +603,8 @@ class RealTreeTest(unittest.TestCase):
         self.assertEqual(("0", "0"), (result["server-count"], result["client-count"]))
 
     def test_the_balance_classes_ci_names_exist(self):
-        self.assertEqual("BalanceModelTest", self.real(["balance/snapshot.txt"])["server-classes"])
-        self.assertEqual("BalanceModelTest,CaveOreSurveyTest", self.real(["balance/cave-ore.txt"])["server-classes"])
+        self.assertEqual("BalanceModelTest,EconomyBalanceTest", self.real(["balance/snapshot.txt"])["server-classes"])
+        self.assertEqual("BalanceModelTest,CaveOreSurveyTest,EconomyBalanceTest", self.real(["balance/cave-ore.txt"])["server-classes"])
 
     def test_java_that_shapes_a_layer_or_places_its_ore_runs_the_cave_survey(self):
         game = "src/main/java/io/github/pkeppeler/deepcharter"

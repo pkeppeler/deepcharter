@@ -13,7 +13,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
@@ -303,7 +303,7 @@ public final class HandbookScreen extends Screen {
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);
         if (key.equals(TUG_PAGE)) {
-            return Component.translatable(TUG_PAGE, Money.format(HangarTuning.DEFAULT.tugPrice()));
+            return Component.translatable(TUG_PAGE, Money.format(HangarPrices.tug()));
         }
         if (key.equals(FUEL_PAGE)) {
             return Component.translatable(key, Component.keybind("key.inventory"));

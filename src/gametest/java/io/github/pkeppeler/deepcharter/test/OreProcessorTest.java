@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.ore.Find;
@@ -392,7 +393,7 @@ public class OreProcessorTest {
             PodEntity pod = podAt(helper, beside(processor, 4), OreType.GOLDIUM);
             carry(player, OreType.IRONIUM);
             try {
-                Charters.deposit(
+                TestMoney.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()
@@ -690,7 +691,7 @@ public class OreProcessorTest {
     }
 
     private static void fund(MinecraftServer server, ServerPlayer player, long dollars) {
-        Charters.deposit(
+        TestMoney.deposit(
                 server,
                 Charters.charterOfOrThrow(server, player.getUUID())
                         .orElseThrow()
@@ -898,7 +899,7 @@ public class OreProcessorTest {
                         "fusing one spoil, which is under the 2 spoil a brick takes");
                 // An empty account fuses all the same (#363): the brick costs spoil, not money.
                 fund(server, player, 1000);
-                Charters.spend(
+                TestMoney.spend(
                         server,
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()

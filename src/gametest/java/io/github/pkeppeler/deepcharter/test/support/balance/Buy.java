@@ -1,13 +1,18 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.economy.Cost;
+import io.github.pkeppeler.deepcharter.economy.Economy;
+import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.IntStream;
 
 /** One lasting thing a pilot saves for: a part, a suit tier or a chassis. */
 sealed interface Buy {
@@ -15,7 +20,12 @@ sealed interface Buy {
     String id();
 
     /** The dollars it takes, over what it trades in. */
-    long price();
+    default long price() {
+        return entry().dollars();
+    }
+
+    /** Its price in the game. */
+    EconomyEntry entry();
 
     /** (A) The layer a pilot first wants it in. */
     int fromLayer();
@@ -37,8 +47,8 @@ sealed interface Buy {
         }
 
         @Override
-        public long price() {
-            return UpgradeTuning.DEFAULT.priceOver(track, tier, tier - 1);
+        public EconomyEntry entry() {
+            return Entries.of("part/" + track.id() + "_" + tier);
         }
 
         @Override
@@ -54,8 +64,8 @@ sealed interface Buy {
         }
 
         @Override
-        public long price() {
-            return track.price(tier);
+        public EconomyEntry entry() {
+            return Entries.of("suit/" + track.id() + "_" + tier);
         }
 
         @Override
@@ -71,8 +81,8 @@ sealed interface Buy {
         }
 
         @Override
-        public long price() {
-            return HangarTuning.DEFAULT.restoreCost(chassis).money();
+        public EconomyEntry entry() {
+            return Entries.of("restore/" + chassis.id());
         }
 
         /** Where its wreck lies (SPEC section 7). */
@@ -83,7 +93,7 @@ sealed interface Buy {
     }
 
     /**
-     * (A) The layer where a part starts to matter, as {@link UpgradeTuning} says beside its price. A track not here is
+     * (A) The layer where a part starts to matter, as {@code UpgradeTuning} says beside its price. A track not here is
      * wanted from the first dive, so a new one is in the model the day it is sold.
      */
     Map<ComponentTrack, Integer> PART_FROM_LAYER = Map.of(
@@ -108,30 +118,59 @@ sealed interface Buy {
     /** The parts a pod needs at a chassis' best tier before its pilot goes a layer deeper. */
     List<ComponentTrack> CORE = FIRST;
 
-    /** Everything lasting that the game sells, tracks in the order a pilot prefers them, lowest tier first. */
-    static List<Buy> all() {
-        List<ComponentTrack> tracks = new ArrayList<>(FIRST);
+    /** True when a pilot who works {@code layer} in its own pod can want it. */
+    default boolean buyableIn(int layer) {
+        Chassis pod = CaveSurvey.podOf(layer);
+        return layer >= fromLayer()
+                && switch (this) {
+                    case Part part -> pod.takes(part.track()) && pod.tierCap() >= part.tier();
+                    case Suit suit -> true;
+                    case Restore restore -> restore.chassis().tierCap() == pod.tierCap() + 1;
+                };
+    }
+
+    /** True when a pilot in any built layer can want it. */
+    default boolean reachable() {
+        return IntStream.rangeClosed(1, CampaignBands.lastLayer()).anyMatch(this::buyableIn);
+    }
+
+    /** What the model buys when it buys {@code entry}; empty for a lasting thing it does not know. */
+    static Optional<Buy> of(EconomyEntry entry) {
+        List<Buy> known = new ArrayList<>();
         for (ComponentTrack track : ComponentTrack.values()) {
-            if (track.source() == ComponentTrack.Source.SOLD && !tracks.contains(track)) {
-                tracks.add(track);
-            }
-        }
-        List<Buy> all = new ArrayList<>();
-        for (ComponentTrack track : tracks) {
-            for (int tier = 1; tier <= track.maxTier(); tier++) {
-                all.add(new Part(track, tier));
+            for (int tier = 1; track.source() == ComponentTrack.Source.SOLD && tier <= track.maxTier(); tier++) {
+                known.add(new Part(track, tier));
             }
         }
         for (SuitTrack track : SuitTrack.values()) {
             for (int tier = 1; tier <= track.maxTier(); tier++) {
-                all.add(new Suit(track, tier));
+                known.add(new Suit(track, tier));
             }
         }
-        for (Chassis chassis : Chassis.all()) {
-            if (!chassis.equals(Chassis.MOLE)) {
-                all.add(new Restore(chassis));
-            }
-        }
-        return all;
+        // A Mole's restore is no purchase: it is what losing one costs.
+        Chassis.all().stream()
+                .filter(chassis -> !chassis.isTug() && !chassis.equals(Chassis.MOLE))
+                .forEach(chassis -> known.add(new Restore(chassis)));
+        return known.stream().filter(buy -> buy.entry() == entry).findFirst();
+    }
+
+    /** Everything lasting that the game sells, tracks in the order a pilot prefers them, lowest tier first. */
+    static List<Buy> all() {
+        return Economy.entries().stream()
+                .filter(entry -> entry instanceof Cost cost && cost.kind() == Cost.Kind.LASTING)
+                .flatMap(entry -> of(entry).stream())
+                .sorted(Comparator.comparingInt(Buy::rank))
+                .toList();
+    }
+
+    private static int rank(Buy buy) {
+        return switch (buy) {
+            case Part part ->
+                FIRST.contains(part.track())
+                        ? FIRST.indexOf(part.track()) - FIRST.size()
+                        : part.track().ordinal();
+            case Suit suit -> Integer.MAX_VALUE - 1;
+            case Restore restore -> Integer.MAX_VALUE;
+        };
     }
 }

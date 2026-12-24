@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -73,7 +74,7 @@ public class PayOfficeWakesScenario extends EvidenceScenario {
             player.setGameMode(GameType.SURVIVAL);
             Charters.found(server, player.getUUID(), "Gate Crew");
             var charter = Charters.readableCharterOf(server, player.getUUID()).orElseThrow();
-            Charters.deposit(server, charter.id(), 600);
+            TestMoney.deposit(server, charter.id(), 600);
             Terminals.powerOn(player);
         });
         // The door seen from the street, the breaker to its right, and the door close up.

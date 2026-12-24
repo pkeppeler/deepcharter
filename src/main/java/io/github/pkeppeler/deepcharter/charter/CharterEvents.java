@@ -68,13 +68,12 @@ public final class CharterEvents {
             });
 
     /**
-     * The account or the debt changed. {@code delta} is the change to the account: positive for a deposit, negative for
-     * a spend, 0 when only the debt changed.
+     * A payment has changed the account, the debt or both. Every payment there is comes through here.
      */
     public static final Event<AccountChanged> ACCOUNT_CHANGED =
-            EventFactory.createArrayBacked(AccountChanged.class, listeners -> (server, charter, delta) -> {
+            EventFactory.createArrayBacked(AccountChanged.class, listeners -> (server, charter, change) -> {
                 for (AccountChanged listener : listeners) {
-                    listener.onAccountChanged(server, charter, delta);
+                    listener.onAccountChanged(server, charter, change);
                 }
             });
 
@@ -133,6 +132,6 @@ public final class CharterEvents {
 
     @FunctionalInterface
     public interface AccountChanged {
-        void onAccountChanged(MinecraftServer server, Charter charter, long delta);
+        void onAccountChanged(MinecraftServer server, Charter charter, AccountChange change);
     }
 }

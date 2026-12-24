@@ -2167,7 +2167,7 @@ public class LavaBoreTest {
                 bores.getFirst().coolantTier,
                 mean(bores, "%.1f", b -> b.coolantSpent),
                 mean(bores, "%.2f", b -> b.coolantSpent / (double) PodCoolantTuning.DEFAULT.quenchesPerCanister()),
-                mean(bores, "%.0f", b -> CoolantPump.price(b.coolantSpent)),
+                mean(bores, "%.0f", b -> CoolantPump.price(b.coolantSpent).dollars()),
                 bores.stream().filter(b -> b.coolantDry).count());
     }
 

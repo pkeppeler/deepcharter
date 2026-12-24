@@ -132,17 +132,17 @@ public record HangarTuning(
 
     /**
      * A rare ore that a restore uses up from the restoring player's pack: {@code count} of {@code ore}, at least 1. The
-     * repair station sells one for {@code price} ({@link CatalystShop}), above what the ore sells for, so selling a
+     * repair station sells one for {@code shopPrice} ({@link CatalystShop}), above what the ore sells for, so selling a
      * catalyst and buying it back always loses money.
      */
-    public record Catalyst(OreType ore, int count, long price) {
+    public record Catalyst(OreType ore, int count, long shopPrice) {
         public Catalyst {
             if (count < 1) {
                 throw new IllegalArgumentException("a catalyst takes at least 1 ore, got " + count);
             }
-            if (price <= ore.value()) {
+            if (shopPrice <= ore.value()) {
                 throw new IllegalArgumentException(
-                        "the Company sells " + ore.itemId() + " for $" + price + ", not above its sale value");
+                        "the Company sells " + ore.itemId() + " for $" + shopPrice + ", not above its sale value");
             }
         }
     }

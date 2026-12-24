@@ -118,7 +118,8 @@ public final class FuseSale {
         if (inventory.getFreeSlot() < 0) {
             return refusal("no_room");
         }
-        Optional<CharterRefusal> unpaid = Charters.spend(context.server(), charter.id(), building.fusePrice());
+        Optional<CharterRefusal> unpaid = Charters.spend(
+                context.server(), charter.id(), building.fuseSale().price());
         if (unpaid.isPresent()) {
             return Optional.of(unpaid.get().message());
         }

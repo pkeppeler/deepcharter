@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
@@ -137,7 +138,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
             ClientChecks.require(Charters.found(server, player, "Paint Debtors").isEmpty(), "founding should succeed");
             Charter charter = Charters.charterOfOrThrow(server, player).orElseThrow();
-            ClientChecks.require(Charters.borrow(server, charter.id(), 999_999).isEmpty(), "borrowing should succeed");
+            ClientChecks.require(TestMoney.borrow(server, charter.id(), 999_999).isEmpty(), "borrowing should succeed");
         });
         ClientWait.until(
                 context,

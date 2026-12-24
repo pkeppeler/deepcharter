@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -145,7 +146,7 @@ public class FuelSootScenario extends EvidenceScenario {
                 long account = Charters.findOrThrow(server, scene.charter().id())
                         .orElseThrow()
                         .account();
-                Charters.spend(server, scene.charter().id(), account).ifPresent(refusal -> {
+                TestMoney.spend(server, scene.charter().id(), account).ifPresent(refusal -> {
                     throw new AssertionError("emptying the account: " + refusal);
                 });
             });
@@ -240,7 +241,7 @@ public class FuelSootScenario extends EvidenceScenario {
             TestSingleplayerContext singleplayer, RepairStationClientTest.Scene scene, long amount) {
         singleplayer
                 .getServer()
-                .runOnServer(server -> Charters.deposit(server, scene.charter().id(), amount)
+                .runOnServer(server -> TestMoney.deposit(server, scene.charter().id(), amount)
                         .ifPresent(refusal -> {
                             throw new AssertionError("funding: " + refusal);
                         }));

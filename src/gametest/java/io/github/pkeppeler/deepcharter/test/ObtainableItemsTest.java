@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
@@ -37,6 +38,7 @@ import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
@@ -55,6 +57,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.balance.Sources;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
@@ -381,13 +384,21 @@ public class ObtainableItemsTest {
             for (int layer = LayerChain.SURFACE; layer <= deepest; layer++) {
                 bands.add(new Band());
             }
+            Map<String, Set<String>> placers = new HashMap<>();
             sites.forEach(site -> siteContents(site, bands.get(site.band().layer())));
-            worldgen(helper, server, campaign, bands);
+            worldgen(helper, server, campaign, bands, placers);
+            placedBy(placers, "the colony", colonyBlocks(server));
+            // Read off the ground, veins around it too: only what no feature places is the structure's.
+            sites.forEach(site -> bands.get(site.band().layer()).blocks().stream()
+                    .filter(block -> !placers.containsKey(
+                            BuiltInRegistries.BLOCK.getKey(block).toString()))
+                    .toList()
+                    .forEach(block -> placedBy(placers, "a layer structure", Set.of(block))));
             bands.get(colony).blocks().addAll(colonyBlocks(server));
             bands.get(colony).blocks().add(ColonyBuilder.FILL);
             bands.get(colony).items().addAll(codeSources());
             placeTheRest(server, bands);
-            Derivation derivation = new Derivation(helper);
+            Derivation derivation = new Derivation(helper, placers);
             for (int layer = LayerChain.SURFACE; layer <= deepest; layer++) {
                 derivation.add(bands.get(layer), layer);
                 derivation.close();
@@ -399,6 +410,9 @@ public class ObtainableItemsTest {
             found.forEach((item, where) -> byBand.computeIfAbsent(
                             where.sold() ? "sold" : "layer " + where.layer(), ignored -> new TreeSet<>())
                     .add(id(item)));
+            LOGGER.info("[obtainable] every source of what sells: {}", derivation.sources());
+            List<String> uncounted = Sources.problems(derivation.sources());
+            expect(helper, uncounted.isEmpty(), "%s", String.join("\n", uncounted));
             LOGGER.info("[obtainable] each item by the band it is first found in: {}", byBand);
             Set<Item> derived = found.keySet();
             compare(helper, derived);
@@ -656,7 +670,7 @@ public class ObtainableItemsTest {
     public void aStationTheWorldYieldsWithNoFeedableRecipeFails(GameTestHelper helper) {
         Band band = new Band();
         band.items().addAll(List.of(Items.SMITHING_TABLE, Items.OAK_LOG));
-        Derivation derivation = new Derivation(helper);
+        Derivation derivation = new Derivation(helper, Map.of());
         derivation.add(band, LayerChain.SURFACE);
         Map<Item, Found> found = derivation.close();
 
@@ -1068,6 +1082,13 @@ public class ObtainableItemsTest {
         }
     }
 
+    /** Notes that {@code placer} puts {@code blocks} in the world. */
+    private static void placedBy(Map<String, Set<String>> placers, String placer, Set<Block> blocks) {
+        blocks.forEach(block -> placers.computeIfAbsent(
+                        BuiltInRegistries.BLOCK.getKey(block).toString(), ignored -> new TreeSet<>())
+                .add(placer));
+    }
+
     /**
      * What the walk cannot place in a band, in the deepest one, where it can hide no dead end: a block of ours that no
      * structure, feature or material rule names (our code places it, or a player does), a creature of ours (our code
@@ -1147,7 +1168,11 @@ public class ObtainableItemsTest {
      * its pieces are not walked here.
      */
     private static void worldgen(
-            GameTestHelper helper, MinecraftServer server, ServerLevel campaign, List<Band> bands) {
+            GameTestHelper helper,
+            MinecraftServer server,
+            ServerLevel campaign,
+            List<Band> bands,
+            Map<String, Set<String>> placers) {
         HolderLookup.Provider registries = server.registryAccess();
         RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, registries);
         Set<String> unknown = new TreeSet<>();
@@ -1160,6 +1185,7 @@ public class ObtainableItemsTest {
         RangeSet<Integer> bare = rules.walk(settings.materialRule().value(), rules.whole());
         rules.place(settings.defaultBlock().getBlock(), bare);
         rules.place(settings.defaultFluid().getBlock(), bare);
+        placedBy(placers, "the material rule", rules.placed().keySet());
         rules.placed().forEach((block, ys) -> {
             for (int layer = LayerChain.SURFACE; layer < bands.size(); layer++) {
                 CampaignBands.Band band = CampaignBands.ofLayer(layer);
@@ -1185,6 +1211,15 @@ public class ObtainableItemsTest {
                             Feature.DIRECT_CODEC.encodeStart(ops, feature).getOrThrow();
                     encoded.add(json);
                     String type = json.getAsJsonObject().get("type").getAsString();
+                    Set<Block> places = new LinkedHashSet<>(UNNAMED_BLOCKS.getOrDefault(type, List.of()));
+                    collectBlocks(json, places);
+                    placedBy(
+                            placers,
+                            Sources.FEATURE
+                                    + placed.unwrapKey()
+                                            .map(key -> key.identifier().toString())
+                                            .orElse(type),
+                            places);
                     @Nullable List<Block> unnamed = UNNAMED_BLOCKS.get(type);
                     if (unnamed != null) {
                         band.blocks().addAll(unnamed);
@@ -1404,6 +1439,9 @@ public class ObtainableItemsTest {
      * band ({@link #add}, then {@link #close}), so each item is found first in the shallowest band that yields it.
      */
     private static final class Derivation {
+        /** Before a block's id, in how an item was got. */
+        private static final String BREAKING = "breaking ";
+
         /** Sets a block with no neighbour update, no {@code onPlace} and no drop from the block it replaces. */
         private static final int QUIET = Block.UPDATE_CLIENTS
                 | Block.UPDATE_KNOWN_SHAPE
@@ -1420,6 +1458,10 @@ public class ObtainableItemsTest {
         private final Map<Item, List<Recipe<?>>> madeAt;
 
         private final Map<Item, Found> found = new LinkedHashMap<>();
+        private final Map<Gain.Ware, Set<String>> sources = new LinkedHashMap<>();
+        /** What places each block, by the block's id. */
+        private final Map<String, Set<String>> placers;
+
         private final Set<Block> blocks = new LinkedHashSet<>();
         private final Set<String> rolled = new HashSet<>();
         private final Set<String> transformed = new HashSet<>();
@@ -1428,7 +1470,8 @@ public class ObtainableItemsTest {
         /** True once the walk adds the catalyst shop, past every band. */
         private boolean sold;
 
-        Derivation(GameTestHelper helper) {
+        Derivation(GameTestHelper helper, Map<String, Set<String>> placers) {
+            this.placers = placers;
             this.helper = helper;
             this.level = helper.getLevel();
             this.server = level.getServer();
@@ -1451,7 +1494,7 @@ public class ObtainableItemsTest {
         void sell(Set<Item> items) {
             layer++;
             sold = true;
-            items.forEach(item -> obtain(new ItemStack(item), "only the repair station's catalyst shop"));
+            items.forEach(item -> obtain(new ItemStack(item), "the catalyst shop"));
         }
 
         /** Walks the ways to get an item until nothing new comes, and answers where each item was found. */
@@ -1530,7 +1573,21 @@ public class ObtainableItemsTest {
         private void obtain(ItemStack stack, String how) {
             if (!stack.isEmpty()) {
                 found.putIfAbsent(stack.getItem(), new Found(layer, sold, how));
+                OreRegistry.typeOf(stack)
+                        .map(OreType::sale)
+                        .or(() -> FindRegistry.findOf(stack)
+                                .map(find -> find.kind().sale()))
+                        .ifPresent(ware -> sources.computeIfAbsent(ware, ignored -> new TreeSet<>())
+                                .addAll(
+                                        how.startsWith(BREAKING)
+                                                ? placers.getOrDefault(how.substring(BREAKING.length()), Set.of(how))
+                                                : Set.of(how)));
             }
+        }
+
+        /** Every way found so far to get each thing that sells: for a block in the world, what places it. */
+        Map<Gain.Ware, Set<String>> sources() {
+            return sources;
         }
 
         /** Whether {@code state} stands in the band walked so far: a deep crate rolls its own layer's table. */
@@ -1594,7 +1651,7 @@ public class ObtainableItemsTest {
                             .create(LootContextParamSets.BLOCK);
                     for (long seed = 1; seed <= seeds; seed++) {
                         table.getRandomItems(params, seed)
-                                .forEach(stack -> obtain(stack, "breaking " + BuiltInRegistries.BLOCK.getKey(block)));
+                                .forEach(stack -> obtain(stack, BREAKING + BuiltInRegistries.BLOCK.getKey(block)));
                     }
                 }
             }

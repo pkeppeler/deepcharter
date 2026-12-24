@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -65,7 +66,7 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
                                 server,
                                 server.getPlayerList().getPlayers().getFirst().getUUID())
                         .orElseThrow();
-                Charters.spend(server, charter.id(), charter.account() - SHORT_HAUL)
+                TestMoney.spend(server, charter.id(), charter.account() - SHORT_HAUL)
                         .ifPresent(refusal -> {
                             throw new IllegalStateException("spending down to the first haul: " + refusal);
                         });
@@ -86,7 +87,7 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
 
             singleplayer
                     .getServer()
-                    .runOnServer(server -> Charters.deposit(
+                    .runOnServer(server -> TestMoney.deposit(
                                     server,
                                     Charters.charterOfOrThrow(
                                                     server,

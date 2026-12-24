@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -42,7 +43,7 @@ public final class TerminalPanelScene {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Riggs and Sons").isEmpty(), "founding should succeed");
         Charter charter = Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
-        require(Charters.deposit(server, charter.id(), ACCOUNT).isEmpty(), "funding should succeed");
+        require(TestMoney.deposit(server, charter.id(), ACCOUNT).isEmpty(), "funding should succeed");
         TownPowers.switchOn(server);
         BlockPos here = player.blockPosition();
         BlockPos hangar = here.relative(Direction.EAST, 2);
