@@ -111,7 +111,7 @@ public final class PodSeals {
         return false;
     }
 
-    /** The seconds of air {@code rider} has left at a leaking cab's rate, rounded up: what the HUD's air line counts. */
+    /** The seconds of air {@code rider} has left at a leaking cab's rate, rounded up, as the HUD's air line counts. */
     public static int airSecondsLeft(LivingEntity rider) {
         return (int) Math.ceil(rider.getAirSupply() / PodWaterTuning.DEFAULT.leakAirShare() / 20.0);
     }
@@ -122,8 +122,8 @@ public final class PodSeals {
     }
 
     /**
-     * Notes that {@code key}'s condition holds at {@code now}, and says whether its cue plays: the first time, and again
-     * only after {@link PodWaterTuning#cueQuietSeconds} without it, so a pod that bobs at the surface cues once.
+     * Notes that {@code key}'s condition holds at {@code now}, and says whether its cue plays: the first time, and
+     * again only after {@link PodWaterTuning#cueQuietSeconds} without it, so a pod that bobs at the surface cues once.
      */
     private static <K> boolean newlyTrue(Map<K, Long> lastTrue, K key, long now) {
         Long before = lastTrue.put(key, now);
