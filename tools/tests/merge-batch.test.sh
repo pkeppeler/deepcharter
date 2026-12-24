@@ -8,9 +8,9 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"
 # shellcheck source=lib/gh-fixture.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/gh-fixture.sh"
-export GH_FIXTURE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-fixture.sh"
 
 tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+export GH_FIXTURE="$tools/tests/lib/gh-fixture.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin" "$work/st"
