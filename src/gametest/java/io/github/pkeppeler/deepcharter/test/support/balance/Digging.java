@@ -8,17 +8,27 @@ import org.jspecify.annotations.Nullable;
 
 /** How far a pilot has dug a layer: its zones from the top down, dive after dive, and a new shaft after the last. */
 final class Digging {
-    /** A layer that takes more dives than this is one that the pod cannot dig. */
+    /** A zone that takes more dives than this is one that the pod cannot dig. */
     private static final int MOST_DIVES = 400;
+
+    private static final int STARTS = 8;
 
     private final Ground ground;
     private int zone;
     private double rowsInZone;
     private double walls;
+    /** True once a zone has been dug to its floor. */
     private boolean done;
 
     Digging(Ground ground) {
+        this(ground, 0, 0);
+    }
+
+    /** As one who has dug {@code zone} down to {@code rows} already. */
+    private Digging(Ground ground, int zone, double rows) {
         this.ground = ground;
+        this.zone = zone;
+        this.rowsInZone = rows;
     }
 
     int layer() {
@@ -47,7 +57,7 @@ final class Digging {
         walls = dive.wallsLeft();
         if (rowsInZone >= zoneRows && walls < 1) {
             zone = (zone + 1) % zones.size();
-            done |= zone == 0;
+            done = true;
             rowsInZone = 0;
             walls = 0;
         }
@@ -64,7 +74,7 @@ final class Digging {
      * @param spare      the share of the tank left on landing, on average
      * @param harm       hull points that the rock takes from a dive, on average
      */
-    record Work(int dives, double minutes, double dollars, double wrecked, double spare, double harm) {
+    record Work(double dives, double minutes, double dollars, double wrecked, double spare, double harm) {
         double dollarsAMinute() {
             return dollars / minutes;
         }
@@ -87,16 +97,26 @@ final class Digging {
         return fit.works().computeIfAbsent(ground, asked -> work(fit, asked));
     }
 
+    /**
+     * Each zone is dug from its top {@link #STARTS} times over, each time a part of a dive further down. The last dive of
+     * a zone is a short one, and how short is chance: without this a pod that lifts a twentieth more could seem to earn
+     * a tenth more, or nothing.
+     */
     private static Work work(RealPods.Fit fit, Ground ground) {
-        Digging digging = new Digging(ground);
         List<Dive> dives = new ArrayList<>();
-        while (!digging.done && dives.size() < MOST_DIVES) {
-            dives.add(digging.dive(fit, null));
+        for (int zone = 0; zone < ground.zones().size(); zone++) {
+            double rows = new Digging(ground, zone, 0).dive(fit, null).rows();
+            for (int start = 0; start < STARTS; start++) {
+                Digging digging = new Digging(ground, zone, rows * start / STARTS);
+                for (int dive = 0; dive < MOST_DIVES && !digging.done; dive++) {
+                    dives.add(digging.dive(fit, null));
+                }
+            }
         }
         return new Work(
-                dives.size(),
-                dives.stream().mapToDouble(Dive::seconds).sum() / 60,
-                dives.stream().mapToDouble(Dive::net).sum(),
+                dives.size() / (double) STARTS,
+                dives.stream().mapToDouble(Dive::seconds).sum() / 60 / STARTS,
+                dives.stream().mapToDouble(Dive::net).sum() / STARTS,
                 dives.stream().mapToDouble(Dive::wreck).average().orElseThrow(),
                 dives.stream().mapToDouble(Dive::spare).average().orElseThrow(),
                 dives.stream().mapToDouble(Dive::harm).average().orElseThrow());

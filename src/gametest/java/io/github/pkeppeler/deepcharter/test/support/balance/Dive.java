@@ -161,7 +161,6 @@ public record Dive(
             boredValue += yield * ware.share() * price(ware, layer, sale, prices);
             boredMass += yield * ware.share() * ware.mass();
         }
-        double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft));
         double work = 0;
         double rows = 0;
         double ores = 0;
@@ -172,7 +171,10 @@ public record Dive(
         double moving = stats.movingLitresPerSecond() + stats.idleLitresPerSecond();
         double drilling = stats.drillingLitresPerSecond() + stats.idleLitresPerSecond();
         double leastClimb = pilot.get(Assumption.LEAST_CLIMB) * EarlyRunModel.climbSpeed(stats, 0f);
+        double waste = 1 - zone.chanceInRock();
+        double oreInSlab = 1 - Math.pow(waste, chassis.slabCells());
         Hazards hazards = new Hazards(pilot, fit);
+        double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft), (float) hazards.extraMass());
         double turnBack = pilot.get(Assumption.TURN_BACK);
         Sum sum = new Sum(prices, layer, zone.companyRock() ? pilot.get(Assumption.CHARGES) : 0);
         double cutShort = 0;
@@ -194,7 +196,11 @@ public record Dive(
                                 / (stats.horizontalSpeed()
                                         * (flooded(layer) ? PodWaterTuning.DEFAULT.driveShare() : 1)
                                         * TICKS_PER_SECOND);
-                drill = PodDrill.drillTicks(stats, oreHardness(), depth) / TICKS_PER_SECOND;
+                // The slab with the ore in it, and those of plain rock on the way to it.
+                drill = (Math.min(1, zone.slabsPerOre()) * PodDrill.drillTicks(stats, oreHardness(), depth)
+                                + Math.max(0, zone.slabsPerOre() - 1)
+                                        * PodDrill.drillTicks(stats, rockHardness(), depth))
+                        / TICKS_PER_SECOND;
                 moreOres = 1;
                 if (luck == null) {
                     moreValue = pickedValue;
@@ -209,45 +215,52 @@ public record Dive(
                 break;
             } else {
                 fly = (1 - zone.rockShare()) / (EarlyRunModel.DRIVE_DOWN_SINK * TICKS_PER_SECOND);
-                drill = zone.rockShare() * PodDrill.drillTicks(stats, rockHardness(), depth) / TICKS_PER_SECOND;
+                // A slab takes as long as its hardest block.
+                drill = zone.rockShare()
+                        * (oreInSlab * PodDrill.drillTicks(stats, oreHardness(), depth)
+                                + (1 - oreInSlab) * PodDrill.drillTicks(stats, rockHardness(), depth))
+                        / TICKS_PER_SECOND;
                 moreOres = boredPerRow;
                 moreValue = boredValue;
                 moreMass = boredMass;
             }
-            if (ores + moreOres > stats.cargoSlots()) {
-                end = End.HOLD_FULL;
-                break;
-            }
-            if (EarlyRunModel.climbSpeed(stats, (float) (mass + moreMass)) < leastClimb) {
-                end = End.TOO_HEAVY;
-                break;
-            }
-            double burned = litres + fly * moving + drill * drilling;
-            double home = upSeconds(stats, shaft + rows + 1, mass + moreMass) * moving;
-            if (burned + home + keep > stats.tankLitres()) {
-                end = End.FUEL;
-                break;
-            }
-            litres = burned;
-            work += fly + drill;
-            ores += moreOres;
-            gross += moreValue;
-            mass += moreMass;
+            double spoil = waste
+                    * (fromWall
+                            ? zone.slabsPerOre() * chassis.boreWidth() * chassis.boreHeight()
+                            : zone.rockShare() * chassis.slabCells());
+            Step step = new Step(moreOres, moreMass + hazards.spoilMass(spoil), fly * moving + drill * drilling);
+            Room room = new Room(
+                    stats.cargoSlots() - ores,
+                    mass + hazards.extraMass(),
+                    leastClimb,
+                    stats.tankLitres() - keep - litres,
+                    shaft + rows + 1,
+                    moving);
+            @Nullable End full = room.ends(stats, step, 1);
+            // The last ore or row counts for the share of it that still fits: a pilot picks a lighter ore, or stops
+            // halfway, and a part that lifts a little more shows.
+            double part = full == null ? 1 : room.most(stats, step);
+            litres += part * step.litres();
+            work += part * (fly + drill);
+            ores += part * moreOres;
+            gross += part * moreValue;
+            mass += part * moreMass;
+            hazards.spoil(part * spoil);
             if (fromWall) {
-                inSight--;
-                hazards.ore(zone, depth);
+                inSight -= part;
+                hazards.ore(zone, depth, part);
             } else {
-                rows++;
-                inSight += zone.wallPerRow() / pilot.get(Assumption.SEEN_PER_TAKEN);
-                hazards.row(zone, depth);
+                rows += part;
+                inSight += part * zone.wallPerRow() / pilot.get(Assumption.SEEN_PER_TAKEN);
+                hazards.row(zone, depth, part);
             }
             double pause = hazards.takePause();
             work += pause;
             litres += pause * stats.idleLitresPerSecond();
-            HullChance.Leaving hurt = hazards.hull().leave(turnBack);
+            HullChance.Leaving hurt = hazards.hull().turnBack(turnBack);
             double lost = hazards.hull().takeWrecked();
             if (hurt.share() + lost > 0) {
-                double up = upSeconds(stats, shaft + rows, mass);
+                double up = upSeconds(stats, shaft + rows, mass + hazards.extraMass());
                 Load load = new Load(ores, gross, rows, inSight, hazards.quenched());
                 sum.home(hurt.share(), work + up, litres + up * moving, hurt.hullLost(), load);
                 // The pilot rides back, and the tow takes the place of the climb.
@@ -256,9 +269,13 @@ public record Dive(
                 cutShort += hurt.share();
                 wreck += lost;
             }
+            if (full != null) {
+                end = full;
+                break;
+            }
         }
-        double up = upSeconds(stats, shaft + rows, mass);
-        HullChance.Leaving whole = hazards.hull().leave(1);
+        double up = upSeconds(stats, shaft + rows, mass + hazards.extraMass());
+        HullChance.Leaving whole = hazards.hull().leave();
         sum.home(
                 whole.share(),
                 work + up,
@@ -280,6 +297,48 @@ public record Dive(
                 cutShort,
                 wreck,
                 hazards.harm());
+    }
+
+    /** What the next ore or row brings aboard and burns. */
+    private record Step(double ores, double mass, double litres) {}
+
+    /**
+     * What the pod has room for.
+     *
+     * @param ores    slots left in the hold
+     * @param mass    what it carries
+     * @param climb   the least climb its pilot settles for
+     * @param litres  what the tank has over its spare
+     * @param blocks  the way home
+     * @param burning litres a second on it
+     */
+    private record Room(double ores, double mass, double climb, double litres, double blocks, double burning) {
+        /** What stops the pod from taking {@code part} of {@code step}; null for nothing. */
+        private @Nullable End ends(PodStats stats, Step step, double part) {
+            if (part * step.ores() > ores) {
+                return End.HOLD_FULL;
+            }
+            double loaded = mass + part * step.mass();
+            if (EarlyRunModel.climbSpeed(stats, (float) loaded) < climb) {
+                return End.TOO_HEAVY;
+            }
+            return part * step.litres() + upSeconds(stats, blocks, loaded) * burning > litres ? End.FUEL : null;
+        }
+
+        /** The largest part of {@code step} that nothing stops, to a thousandth. */
+        private double most(PodStats stats, Step step) {
+            double fits = 0;
+            double not = 1;
+            while (not - fits > 0.001) {
+                double half = (fits + not) / 2;
+                if (ends(stats, step, half) == null) {
+                    fits = half;
+                } else {
+                    not = half;
+                }
+            }
+            return fits;
+        }
     }
 
     /** What a pod comes home with, and what it leaves behind. */

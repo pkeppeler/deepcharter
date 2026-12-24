@@ -44,6 +44,14 @@ public enum Assumption {
      * contacts (docs/design/mechanics.md, "The heat shield vs. the ladder").
      */
     LAVA_SECONDS(2.6, "seconds in lava each time a bore opens some"),
+    /**
+     * As the bore bot with liner 2 and a full rack laid them: 14 bricks of two blocks each in a bore that opens lava
+     * about six times (docs/design/mechanics.md, "Lava and the taller Mole's lining"). Both of these were measured with
+     * liner 2 only; that it also lines in a fall, and liner 1 does not, is in neither.
+     */
+    LINER_BLOCKS(5, "blocks a liner bricks up for each opening of lava"),
+    /** 0.24 contacts in such a bore, with a ring every 3 slabs. */
+    LINER_MISSES(0.0135, "share of the openings that get past a liner, for each slab between two of its rings"),
     /** Of the pockets a sounder marked, the bot with one stepped round three for each one it set off. */
     GAS_HEARD(0.75, "share of the gas pockets that a sounder marks which the pilot steps round"),
     /** A pilot holds the rotor on when a bore breaks into a cave, but for the odd time. */

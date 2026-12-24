@@ -11,6 +11,8 @@ public final class HullChance {
     private final double hullPerStep;
     /** The share of dives with this many steps of hull left; index 0 stays empty, for a hull at 0 is a wreck. */
     private final double[] left = new double[STEPS + 1];
+    /** The same for those whose pilot has decided to go home, and is not on the way yet. */
+    private final double[] turning = new double[STEPS + 1];
 
     private double wrecked;
 
@@ -27,27 +29,28 @@ public final class HullChance {
         }
         int rolls = (int) Math.ceil(times);
         for (int roll = 0; roll < rolls; roll++) {
-            hitOnce(times / rolls, hull / hullPerStep);
+            hitOnce(left, times / rolls, hull / hullPerStep);
+            hitOnce(turning, times / rolls, hull / hullPerStep);
         }
     }
 
     /** A hit that falls between two steps is shared out between them, so that its mean is right. */
-    private void hitOnce(double chance, double steps) {
+    private void hitOnce(double[] dives, double chance, double steps) {
         int whole = (int) steps;
         double part = steps - whole;
         for (int at = 1; at <= STEPS; at++) {
-            double struck = left[at] * chance;
-            left[at] -= struck;
-            move(at - whole, struck * (1 - part));
-            move(at - whole - 1, struck * part);
+            double struck = dives[at] * chance;
+            dives[at] -= struck;
+            move(dives, at - whole, struck * (1 - part));
+            move(dives, at - whole - 1, struck * part);
         }
     }
 
-    private void move(int to, double share) {
+    private void move(double[] dives, int to, double share) {
         if (to <= 0) {
             wrecked += share;
         } else {
-            left[to] += share;
+            dives[to] += share;
         }
     }
 
@@ -61,14 +64,34 @@ public final class HullChance {
     /** Dives that leave for home, and the hull they had lost, added up over them. */
     public record Leaving(double share, double hullLost) {}
 
-    /** Sends home the dives with no more than {@code hullShare} of the hull left. 1 sends all of them. */
-    public Leaving leave(double hullShare) {
+    /**
+     * Sends home the dives whose pilot had decided to go at the last call, and has those decide that now have no more
+     * than {@code hullShare} of the hull left. A hull is read after the blow, with the next slab already under the
+     * drill, so whatever that slab holds strikes first.
+     */
+    public Leaving turnBack(double hullShare) {
+        Leaving leaving = empty(turning);
+        for (int at = 1; at <= hullShare * STEPS; at++) {
+            turning[at] = left[at];
+            left[at] = 0;
+        }
+        return leaving;
+    }
+
+    /** Sends home every dive that is left. */
+    public Leaving leave() {
+        Leaving decided = empty(turning);
+        Leaving rest = empty(left);
+        return new Leaving(decided.share() + rest.share(), decided.hullLost() + rest.hullLost());
+    }
+
+    private Leaving empty(double[] dives) {
         double share = 0;
         double lost = 0;
-        for (int at = 1; at <= hullShare * STEPS; at++) {
-            share += left[at];
-            lost += left[at] * (STEPS - at) * hullPerStep;
-            left[at] = 0;
+        for (int at = 1; at <= STEPS; at++) {
+            share += dives[at];
+            lost += dives[at] * (STEPS - at) * hullPerStep;
+            dives[at] = 0;
         }
         return new Leaving(share, lost);
     }

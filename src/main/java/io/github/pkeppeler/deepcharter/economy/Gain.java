@@ -67,6 +67,7 @@ public sealed interface Gain extends EconomyEntry {
         }
 
         /** What {@code count} bring where one sells for {@code percent} of its price, rounded down for each. */
+        // const-param: the outpost pump and the ore processor vary it in the next commits of #2315
         public Income income(int count, int percent) {
             if (count < 0 || percent < 1 || percent > WHOLE) {
                 throw new IllegalArgumentException(

@@ -8,6 +8,8 @@ The figures come from the progression model ([ADR 0222](../adr/0222-the-balance-
 
 ## What it says
 
+**Being corrected (2026-12-24):** the figures on this page are from before the first review of #2346. `balance/snapshot.txt` is right.
+
 Six questions ([ADR 0230](../adr/0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md)), asked of today's game. The first three fail a build outside their range; what today's game misses is listed in `BalanceModelTest` for #2267.
 
 1. **Pace: too quick in layer 1.** One player who digs steadily is ready for layer 2 after 24 minutes and 6 dives; the target is 45 to 75. They are ready for layer 3 after 2 hours 5 and for layer 4 after 3 hours 20.

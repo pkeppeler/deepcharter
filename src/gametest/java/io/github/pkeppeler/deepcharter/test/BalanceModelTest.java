@@ -86,21 +86,17 @@ public class BalanceModelTest {
      */
     private static final Set<String> MENDED_BY_2267 = Set.of(
             "pace layer 2",
-            // Weight ends the dive before a bigger bay is full, and an engine lifts hardly more.
+            // Weight ends every dive before a bigger bay is full.
             "payoff cargo_bay 2",
             "payoff cargo_bay 3",
             "payoff cargo_bay 4",
+            // Each lifts about 6% more, and a minute then earns 4 to 5% more: just under the line.
             "payoff engine 1",
-            "payoff engine 3",
             "payoff engine 4",
-            // Below layer 2 most of the way is open cave, and little is left to drill.
+            // Down there a dive is mostly flying and climbing, and little of it is drilling.
             "payoff drill 3",
             "payoff drill 4",
-            // The crust takes less hull than a pilot has who turns back in time.
-            "payoff brace 1",
-            // The tier below already stops nearly all the lava there is.
-            "payoff liner 2",
-            "payoff coolant 3",
+            // A rack that tier 2 burns already outlasts the lava of a dive in layer 3.
             "payoff heat_shield 3",
             "stakes layer 2, a wreck given up",
             // Restoring a bigger pod is priced as finding it, never on debt, and it cannot be given up.
@@ -206,11 +202,17 @@ public class BalanceModelTest {
         double four = bestMoleSeconds(ProgressionModel.climb(4, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN, thatDay));
         LOGGER.info(
                 "[balance] a Mole's best parts: a crew of 4 {} s, played {} s, one player {} s", four, played, alone);
+        // Parts are bought on landings, so the model tells these times to within one dive and no better.
+        double landing = solo.dives().stream()
+                .filter(dive -> dive.endSeconds() <= alone)
+                .mapToDouble(dive -> dive.dive().seconds())
+                .max()
+                .orElseThrow();
         expect(
                 helper,
-                four <= played && played <= alone,
+                four - landing <= played && played <= alone + landing,
                 "a Mole's best parts take a crew of four %.0f s after reaching layer 1 and one player %.0f s, and the"
-                        + " playtest's %.0f s is not between them: the model is wrong. If you changed how a dive goes on"
+                        + " playtest's %.0f s is not between them, give or take a dive: the model is wrong. If you changed how a dive goes on"
                         + " purpose (ore, power, fuel, repair), that playtest no longer describes this game: drop this"
                         + " mark or take a newer play from the log, and say so. Never tune an Assumption to get back",
                 four,
@@ -441,9 +443,11 @@ public class BalanceModelTest {
         hull.hit(0.5, 60);
         hull.hit(0.5, 60);
         double wrecked = hull.takeWrecked();
-        HullChance.Leaving hurt = hull.leave(0.4);
-        HullChance.Leaving whole = hull.leave(1);
+        HullChance.Leaving none = hull.turnBack(0.4);
+        HullChance.Leaving hurt = hull.turnBack(0.4);
+        HullChance.Leaving whole = hull.leave();
         expect(helper, Math.abs(wrecked - 0.25) < 1e-9, "both blows strike in %s of the dives, not a quarter", wrecked);
+        expect(helper, none.share() == 0, "%s of the pilots were on their way home before they could decide", none);
         expect(
                 helper,
                 Math.abs(hurt.share() - 0.5) < 1e-9 && Math.abs(hurt.hullLost() - 30) < 1e-9,

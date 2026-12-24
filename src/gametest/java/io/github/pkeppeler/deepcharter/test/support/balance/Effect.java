@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Locale;
 
 /**
@@ -69,23 +70,21 @@ record Effect(double haul, double reach, double survive) {
      */
     static String stated(Buy buy) {
         return switch (buy) {
+            case Buy.Part part
+            when part.track() == ComponentTrack.COOLANT && part.tier() == 3 ->
+                // A tier 2 rack quenches all the lava that a dive here opens. In the bore bot some got past it, and
+                // almost none past tier 3, which looks two slabs further.
+                "lava past the next slab";
             case Buy.Part part ->
                 switch (part.track()) {
                     case SCANNER, LIGHTS, CONSOLE, LOCATOR, LISTENER, RETURN_GAUGE, FOSSIL_SENSOR -> "sight";
                     case STRONGBOX -> "keeping";
                     // It feeds a liner and a shield here, and the pilot's own lining and building, which are not.
                     case SPOIL_HOPPER -> "slag brick";
-                    case DRILL,
-                            HULL,
-                            ENGINE,
-                            FUEL_TANK,
-                            RADIATOR,
-                            CARGO_BAY,
-                            LINER,
-                            SOUNDER,
-                            BRACE,
-                            HEAT_SHIELD,
-                            COOLANT -> "";
+                    // It patches a hull for the crust, and no dive here crosses one.
+                    case BRACE -> "the breach crust";
+                    case DRILL, HULL, ENGINE, FUEL_TANK, RADIATOR, CARGO_BAY, LINER, SOUNDER, HEAT_SHIELD, COOLANT ->
+                        "";
                 };
             case Buy.Suit suit -> "time on foot";
             case Buy.Restore restore -> "the next layer";

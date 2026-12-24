@@ -164,7 +164,7 @@ public final class Questions {
         if (!Stakes.canBeGivenUp(CaveSurvey.podOf(layer))) {
             misses.put(
                     "stakes layer %d, way back".formatted(layer),
-                    "a %s lost in layer %d cannot be given up, nor restored on debt: a crew with no money has no way back to it."
+                    "a %s lost in layer %d can be neither given up nor restored on debt: its crew has to earn the restore in another pod first."
                             .formatted(CaveSurvey.podOf(layer).id(), layer));
         }
     }

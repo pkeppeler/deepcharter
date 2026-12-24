@@ -100,6 +100,7 @@ public sealed interface Cost extends EconomyEntry {
         }
 
         /** What {@code units} cost where each costs {@code factor} times as much. */
+        // const-param: the outpost pump and the ore processor vary it in the next commits of #2315
         public Price price(long units, int factor) {
             return new Price(dollars * factor * units);
         }

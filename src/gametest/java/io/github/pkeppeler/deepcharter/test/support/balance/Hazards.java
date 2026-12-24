@@ -26,15 +26,6 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
  * ninth bare.
  */
 final class Hazards {
-    /**
-     * (A) Bricks a liner lays for each opening of lava, and the openings that get past it for each slab between two of
-     * its rings. From the bore bot (docs/design/mechanics.md, "The heat shield vs. the ladder"): 14 bricks and 0.24
-     * contacts in a bore that opens lava about six times, with a ring every 3 slabs.
-     */
-    static final double LINER_BRICKS = 2.5;
-
-    static final double LINER_MISS_PER_SLAB = 0.0135;
-
     private static final double TICKS_PER_SECOND = 20;
 
     private final Pilot pilot;
@@ -46,6 +37,10 @@ final class Hazards {
     private double quenched;
     private double paused;
     private double harm;
+    /** Blocks of spoil in the hopper's bay. */
+    private double spoil;
+
+    private final boolean hopper;
 
     Hazards(Pilot pilot, RealPods.Fit fit) {
         this.pilot = pilot;
@@ -53,7 +48,7 @@ final class Hazards {
         this.pod = fit.pod();
         this.hull = new HullChance(fit.stats().maxHull());
         // Bricks are pressed from the spoil that only a hopper keeps.
-        boolean hopper = PodComponents.effectiveTier(pod, ComponentTrack.SPOIL_HOPPER) > 0;
+        hopper = PodComponents.effectiveTier(pod, ComponentTrack.SPOIL_HOPPER) > 0;
         bricks = hopper ? PodLiningTuning.DEFAULT.brickCapacity() : 0;
         quenches = PodCoolant.capacity(pod);
         hull.hit(1, pilot.get(Assumption.HULL_LOST));
@@ -61,6 +56,26 @@ final class Hazards {
 
     HullChance hull() {
         return hull;
+    }
+
+    /** What the hopper's spoil and the rack's bricks weigh now. */
+    double extraMass() {
+        PodLiningTuning lining = PodLiningTuning.DEFAULT;
+        return spoil * lining.spoilMass() + bricks * lining.brickMass();
+    }
+
+    /** The drill has bored {@code blocks} of waste rock: a hopper keeps them while its bay has room. */
+    void spoil(double blocks) {
+        spoil += kept(blocks);
+    }
+
+    /** What the hopper would keep of {@code blocks} more waste rock weighs. */
+    double spoilMass(double blocks) {
+        return kept(blocks) * PodLiningTuning.DEFAULT.spoilMass();
+    }
+
+    private double kept(double blocks) {
+        return hopper ? Math.min(blocks, PodLiningTuning.DEFAULT.spoilCapacity() - spoil) : 0;
     }
 
     /** Lava cells quenched so far, for the pump's bill. */
@@ -85,23 +100,30 @@ final class Hazards {
         hull.hit(times, points);
     }
 
-    /** One row further down, {@code depth} metres under the surface. */
-    void row(ZoneOre zone, int depth) {
-        gas(zone.danger().gasPerRow(), depth, 1, true);
-        lava(zone.danger().lavaPerRow());
+    /** {@code part} of a row further down, {@code depth} metres under the surface. */
+    void row(ZoneOre zone, int depth, double part) {
+        gas(part * zone.danger().gasPerRow(), depth, 1, true);
+        lava(part * zone.danger().lavaPerRow(), part * zone.danger().blocksPerRow());
         double sink = HardLanding.freeFallSpeed(zone.danger().fallBlocks());
         hit(
-                zone.danger().fallsPerRow() * pilot.get(Assumption.LANDINGS_MISSED),
+                part * zone.danger().fallsPerRow() * pilot.get(Assumption.LANDINGS_MISSED),
                 HardLanding.hullDamage(fit.stats(), sink, 1f));
     }
 
-    /** One ore taken off a wall, out of a slab bored sideways. */
-    void ore(ZoneOre zone, int depth) {
+    /** {@code part} of an ore taken off a wall, out of slabs bored sideways. */
+    void ore(ZoneOre zone, int depth, double part) {
         int sounder = PodSounder.tier(pod);
         boolean hearsAside =
                 sounder > 0 && PodSounderTuning.DEFAULT.tier(sounder).sideReach() > 0;
-        gas(zone.danger().gasPerOre(), depth, fit.chassis().sidewaysBlastShare(), hearsAside);
-        lava(zone.danger().lavaPerOre());
+        gas(part * zone.danger().gasPerOre(), depth, fit.chassis().sidewaysBlastShare(), hearsAside);
+        // Coolant that looks ahead looks past the ore too, at rock the pilot never bores.
+        int coolant = PodCoolant.tier(pod);
+        int past = coolant == 0
+                ? 0
+                : Math.max(0, PodCoolantTuning.DEFAULT.tier(coolant).slabsAhead() - 1);
+        lava(
+                part * zone.danger().lavaPerOre(),
+                part * zone.danger().blocksPerOre() * (1 + past / Math.max(1, zone.slabsPerOre())));
     }
 
     private void gas(double pockets, int depth, float share, boolean heard) {
@@ -121,25 +143,26 @@ final class Hazards {
         return seconds * LayerTuning.DEFAULT.lavaHullPerSecond() * PodComponents.radiatorRatio(fit.pod());
     }
 
-    private void lava(double openings) {
+    /** @param blocks the lava blocks that coolant would spend on to stop {@code openings} */
+    private void lava(double openings, double blocks) {
         double met = openings;
         int liner = PodLiner.tier(pod);
-        if (liner > 0) {
-            double held = Math.min(met, bricks / LINER_BRICKS);
-            bricks -= held * LINER_BRICKS;
-            met -= held
-                    * Math.max(
-                            0,
-                            1
-                                    - LINER_MISS_PER_SLAB
-                                            * PodLinerTuning.DEFAULT.tier(liner).ringEverySlabs());
+        if (liner > 0 && met > 0) {
+            PodLinerTuning.Tier spec = PodLinerTuning.DEFAULT.tier(liner);
+            double bricksEach = pilot.get(Assumption.LINER_BLOCKS) / spec.cellsPerBrick();
+            double held = Math.min(met, bricks / bricksEach);
+            bricks -= held * bricksEach;
+            met -= held * Math.max(0, 1 - pilot.get(Assumption.LINER_MISSES) * spec.ringEverySlabs());
         }
         int coolant = PodCoolant.tier(pod);
-        if (coolant > 0) {
+        if (coolant > 0 && met > 0) {
             PodCoolantTuning.Tier spec = PodCoolantTuning.DEFAULT.tier(coolant);
-            double doused = Math.min(met, quenches);
-            quenches -= doused;
-            quenched += doused;
+            // A quench stops one block, and an opening is as many as lie there.
+            double due = Math.max(met, blocks * met / openings) * PodCoolantTuning.DEFAULT.aheadCost();
+            double spent = Math.min(due, quenches);
+            double doused = met * spent / due;
+            quenches -= spent;
+            quenched += spent;
             met -= doused;
             // A rack that quenches ahead of the drill meets no lava; the others burn until the nozzles fire.
             burn(doused, spec.slabsAhead() > 0 ? 0 : spec.primeTicks() / TICKS_PER_SECOND);

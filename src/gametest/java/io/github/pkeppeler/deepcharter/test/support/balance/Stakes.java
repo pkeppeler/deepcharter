@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairPrices;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,6 +45,7 @@ final class Stakes {
         losses.add(new Loss("a wreck towed home", Dive.towedHome(pod.chassis(), prices) / minute, "towed_home"));
         if (canBeGivenUp(pod.chassis())) {
             losses.add(new Loss("a wreck given up", prices.of(HangarPrices.WRITE_OFF) / minute, "given_up"));
+            losses.add(new Loss("its main parts bought again", mainParts(pod, prices) / minute, ""));
         }
         // A reserve tank brought down to the pod.
         losses.add(new Loss("a dry tank", prices.of(Consumable.RESERVE_FUEL_TANK.sale()) / minute, ""));
@@ -53,9 +55,19 @@ final class Stakes {
         return losses;
     }
 
+    private static double mainParts(RealPods.Fit pod, Prices prices) {
+        double dollars = 0;
+        for (ComponentTrack track : Buy.CORE) {
+            for (int tier = 1; tier <= pod.tiers().getOrDefault(track, 0); tier++) {
+                dollars += prices.of(new Buy.Part(track, tier).entry());
+            }
+        }
+        return dollars;
+    }
+
     /**
      * The hangar writes off a player's own Mole and restores one on debt; a bigger chassis is neither ({@code
-     * HangarTerminal}). So a crew with nothing left gets back to work from a lost Mole only.
+     * HangarTerminal}). A crew that loses one has to earn its restore in another pod first.
      */
     static boolean canBeGivenUp(Chassis chassis) {
         return chassis.equals(Chassis.MOLE);
