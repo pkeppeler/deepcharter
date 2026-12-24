@@ -155,7 +155,6 @@ public class DroneDuckClientTest implements FabricClientGameTest {
     /** A death ends the duck, though the transmission that asked for it has not finished. */
     private static void death(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         try (var _ = QuietTransmissions.shown()) {
-            context.runOnClient(client -> TransmissionOverlay.reset());
             send(context);
             ClientWait.until(context, "the duck all the way in", client -> VoiceDuck.level() >= 1f);
             singleplayer.getServer().runOnServer(server -> {
@@ -169,10 +168,12 @@ public class DroneDuckClientTest implements FabricClientGameTest {
         }
     }
 
-    /** Puts a long transmission on the clear screen. */
+    /** Clears the screen and puts a long transmission on it. */
     private static void send(ClientGameTestContext context) {
-        context.runOnClient(client ->
-                TransmissionOverlay.enqueue(new TransmissionPayload(SENT, "Duck Test Charter", "the Director", 0)));
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            TransmissionOverlay.enqueue(new TransmissionPayload(SENT, "Duck Test Charter", "the Director", 0));
+        });
     }
 
     private static void requireOnScreen(ClientGameTestContext context, String when) {
