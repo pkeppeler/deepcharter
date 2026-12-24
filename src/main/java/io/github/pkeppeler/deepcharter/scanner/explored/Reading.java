@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
@@ -58,6 +59,17 @@ public record Reading(Kind kind, BlockState state) {
             return new Reading(Kind.ORE, state);
         }
         return state.is(ScanSlice.GLINTS) ? new Reading(Kind.FIND, state) : rock(state);
+    }
+
+    /**
+     * What a scanner that reads all round the pod shows of a block, being one that tells everything apart. Lava is
+     * shown where it is, so nothing is marked as beside it.
+     */
+    static Reading allRound(BlockState state) {
+        if (state.is(HazardBlocks.GAS_POCKET)) {
+            return new Reading(Kind.GAS, AIR);
+        }
+        return state.is(ScanSlice.GLINTS) ? new Reading(Kind.FIND, state) : byEye(state);
     }
 
     /**

@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.Nullable;
@@ -54,23 +55,48 @@ final class LoadedChunks implements BlockGetter {
         return !level.isOutsideBuildHeight(pos) && chunk(pos.getX(), pos.getZ()).isPresent();
     }
 
+    /** The blocks of the cube {@code at}, or empty when it is not loaded or lies outside the world. */
+    Optional<LevelChunkSection> cube(SectionPos at) {
+        if (level.isOutsideBuildHeight(at.minBlockY())) {
+            return Optional.empty();
+        }
+        return chunk(at.minBlockX(), at.minBlockZ())
+                .map(chunk -> chunk.getSection(chunk.getSectionIndexFromSectionY(at.y())));
+    }
+
+    /**
+     * For each of the 256 columns of a chunk, z then x, the lowest row of the open air over the ground there: {@link
+     * #isSky} is true from it up.
+     */
+    int[] skyFrom(ChunkPos of) {
+        int[] from = new int[256];
+        for (int i = 0; i < from.length; i++) {
+            from[i] = skyFrom(of.getMinBlockX() + (i & 15), of.getMinBlockZ() + (i >> 4));
+        }
+        return from;
+    }
+
+    /** The lowest row that has nothing above it, nor above the blocks {@value #SHAFT_REACH} off to any side. */
+    private int skyFrom(int blockX, int blockZ) {
+        int from = Integer.MIN_VALUE;
+        for (int x = -SHAFT_REACH; x <= SHAFT_REACH; x += SHAFT_REACH) {
+            for (int z = -SHAFT_REACH; z <= SHAFT_REACH; z += SHAFT_REACH) {
+                Optional<LevelChunk> chunk = chunk(blockX + x, blockZ + z);
+                if (chunk.isPresent()) {
+                    from = Math.max(
+                            from, chunk.get().getHeight(Heightmap.Types.MOTION_BLOCKING, blockX + x, blockZ + z));
+                }
+            }
+        }
+        return from;
+    }
+
     /**
      * Whether {@code pos} lies in the open air over the ground: nothing is above it, nor above the blocks {@value
      * #SHAFT_REACH} off to any side. The sides tell a shaft, which has no roof either, from the air over a field.
      */
     boolean isSky(BlockPos pos) {
-        for (int x = -SHAFT_REACH; x <= SHAFT_REACH; x += SHAFT_REACH) {
-            for (int z = -SHAFT_REACH; z <= SHAFT_REACH; z += SHAFT_REACH) {
-                Optional<LevelChunk> chunk = chunk(pos.getX() + x, pos.getZ() + z);
-                if (chunk.isPresent()
-                        && pos.getY()
-                                < chunk.get()
-                                        .getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX() + x, pos.getZ() + z)) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return pos.getY() >= skyFrom(pos.getX(), pos.getZ());
     }
 
     @Override
