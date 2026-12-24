@@ -198,6 +198,7 @@ public final class ProgressionModel {
      * @param buys   what the first pilot bought, with their pod as it was before
      * @param left   dollars on the account at the end
      * @param spent  dollars that went on what was bought
+     * @param upgraded seconds at which nothing was left to buy but the extras; 0 when the pilot wants none
      */
     public record Climb(
             Map<String, List<Double>> bought,
@@ -206,7 +207,8 @@ public final class ProgressionModel {
             Map<Integer, Double> wentTo,
             List<Bought> buys,
             double left,
-            double spent) {
+            double spent,
+            double upgraded) {
         /** The minutes at which the first pilot has it, empty when no built chassis takes it. */
         public Optional<Double> first(String id) {
             return Optional.ofNullable(bought.get(id)).map(times -> times.getFirst() / 60);
@@ -349,6 +351,7 @@ public final class ProgressionModel {
                         pod.owned.add(new Buy.Suit(suit.track(), suit.tier() - 1).id());
                     }
                 }
+                case Buy.Tool tool -> {}
                 case Buy.Restore restore -> {}
             }
         });
@@ -369,7 +372,11 @@ public final class ProgressionModel {
                         .toList());
     }
 
-    private Climb run(List<Pod> pods, List<Buy> wares) {
+    private Climb run(List<Pod> pods, List<Buy> all) {
+        List<Buy> extras = all.stream().filter(Buy::isExtra).toList();
+        List<Buy> wares = new ArrayList<>(all);
+        // Without a pod part to save for first, an extra is the goal itself.
+        boolean waiting = wares.size() > extras.size() && wares.removeAll(extras);
         Pod lead = pods.getFirst();
         Map<String, List<Double>> bought = new LinkedHashMap<>();
         List<Logged> log = new ArrayList<>();
@@ -379,6 +386,7 @@ public final class ProgressionModel {
         Set<Transmission> heard = new HashSet<>();
         double account = 0;
         double spent = 0;
+        double upgraded = 0;
         while (true) {
             Pod pod = pods.stream()
                     .filter(each -> (each.tours && !each.digging.toured())
@@ -387,8 +395,16 @@ public final class ProgressionModel {
                             || (each != lead && next(lead, lead, wares).isPresent()))
                     .min(Comparator.comparingDouble((Pod each) -> each.clock).thenComparingInt(each -> each.number))
                     .orElse(null);
+            if (pod == null && waiting) {
+                upgraded = log.getLast().endSeconds();
+                double from = upgraded;
+                pods.forEach(each -> each.clock = from);
+                wares.addAll(extras);
+                waiting = false;
+                continue;
+            }
             if (pod == null) {
-                return new Climb(bought, log, ready, wentTo, buys, account, spent);
+                return new Climb(bought, log, ready, wentTo, buys, account, spent, upgraded);
             }
             if (pod.clock > MOST_SECONDS) {
                 throw new IllegalStateException("after " + pod.clock / 3600 + " hours a pilot still wants "
@@ -491,6 +507,7 @@ public final class ProgressionModel {
                         && pod.chassis.takes(part.track());
             case Buy.Suit suit ->
                 suit.tier() == 1 || pod.owned.contains(new Buy.Suit(suit.track(), suit.tier() - 1).id());
+            case Buy.Tool tool -> true;
             case Buy.Restore restore -> restore.chassis().tierCap() == pod.chassis.tierCap() + 1;
         };
     }
@@ -500,9 +517,9 @@ public final class ProgressionModel {
         pod.owned.add(buy.id());
         switch (buy) {
             case Buy.Part part -> pod.tiers.put(part.track(), part.tier());
-            case Buy.Suit suit -> {
-                // The suit is worn on foot: it changes nothing about a dive.
-            }
+            // Used on foot, both of them: they change nothing about a dive.
+            case Buy.Suit suit -> {}
+            case Buy.Tool tool -> {}
             case Buy.Restore restore -> {
                 pod.chassis = restore.chassis();
                 return HangarTuning.DEFAULT

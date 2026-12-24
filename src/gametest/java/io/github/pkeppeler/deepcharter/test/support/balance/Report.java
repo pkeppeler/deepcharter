@@ -141,7 +141,10 @@ final class Report {
     private void extras(List<String> lines, Climb crew) {
         core(lines, solo, 1);
         core(lines, crew, CREW);
-        lines.add("answer extras everything: %s min for one player, %s for a crew of %d"
+        lines.add("answer extras upgrades: %s min for one player, %s for a crew of %d"
+                .formatted(
+                        minutes(Optional.of(solo.upgraded() / 60)), minutes(Optional.of(crew.upgraded() / 60)), CREW));
+        lines.add("answer extras everything, the tools too: %s min for one player, %s for a crew of %d"
                 .formatted(minutes(Optional.of(end(solo))), minutes(Optional.of(end(crew))), CREW));
     }
 

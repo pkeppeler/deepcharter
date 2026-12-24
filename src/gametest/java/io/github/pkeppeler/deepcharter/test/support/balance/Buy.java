@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
-/** One lasting thing a pilot saves for: a part, a suit tier or a chassis. */
+/** One lasting thing a pilot saves for: a part, a suit tier, a tool or a chassis. */
 sealed interface Buy {
     /** The name its line of the snapshot starts with. */
     String id();
@@ -36,8 +37,14 @@ sealed interface Buy {
             case Part part ->
                 CORE.contains(part.track()) || (part.track() == ComponentTrack.SCANNER && part.tier() == 1);
             case Suit suit -> false;
+            case Tool tool -> false;
             case Restore restore -> true;
         };
+    }
+
+    /** True for what no pilot needs: they buy it once nothing else is left, so it holds no layer back. */
+    default boolean isExtra() {
+        return this instanceof Tool;
     }
 
     record Part(ComponentTrack track, int tier) implements Buy {
@@ -71,6 +78,30 @@ sealed interface Buy {
         @Override
         public int fromLayer() {
             return 2;
+        }
+    }
+
+    /** (A) A tool the pilot carries and keeps: an extra, bought once there is no part, suit or chassis left to buy. */
+    record Tool(Consumable item) implements Buy {
+        @Override
+        public String id() {
+            return item.itemId().getPath();
+        }
+
+        @Override
+        public EconomyEntry entry() {
+            return Entries.of("item/" + id());
+        }
+
+        @Override
+        public int fromLayer() {
+            return switch (item) {
+                case TETHER, TOW_CABLE -> 1;
+                case BOLT_DRIVER, HAND_DRILL -> 2;
+                case ROCK_DRILL -> 3;
+                // enum-default: refuses a new tool, and no other item is a Buy.Tool.
+                default -> throw new IllegalStateException(id() + " is a new tool: say here what layer it is for");
+            };
         }
     }
 
@@ -125,6 +156,7 @@ sealed interface Buy {
                 && switch (this) {
                     case Part part -> pod.takes(part.track()) && pod.tierCap() >= part.tier();
                     case Suit suit -> true;
+                    case Tool tool -> true;
                     case Restore restore -> restore.chassis().tierCap() == pod.tierCap() + 1;
                 };
     }
@@ -145,6 +177,11 @@ sealed interface Buy {
         for (SuitTrack track : SuitTrack.values()) {
             for (int tier = 1; tier <= track.maxTier(); tier++) {
                 known.add(new Suit(track, tier));
+            }
+        }
+        for (Consumable item : Consumable.values()) {
+            if (item.kind() == Consumable.Kind.TOOL) {
+                known.add(new Tool(item));
             }
         }
         // A Mole's restore is no purchase: it is what losing one costs.
@@ -169,7 +206,8 @@ sealed interface Buy {
                 FIRST.contains(part.track())
                         ? FIRST.indexOf(part.track()) - FIRST.size()
                         : part.track().ordinal();
-            case Suit suit -> Integer.MAX_VALUE - 1;
+            case Suit suit -> Integer.MAX_VALUE - 2;
+            case Tool tool -> Integer.MAX_VALUE - 1;
             case Restore restore -> Integer.MAX_VALUE;
         };
     }

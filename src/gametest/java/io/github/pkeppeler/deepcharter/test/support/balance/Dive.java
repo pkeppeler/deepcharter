@@ -355,8 +355,8 @@ public record Dive(
 
         private Sum(Prices prices, int layer, double charges) {
             this.prices = prices;
-            this.litrePrice =
-                    prices.of(Entries.of("fuel/litre")) * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
+            this.litrePrice = prices.of(Entries.of("fuel/litre"))
+                    * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
             this.charges = charges;
         }
 
@@ -385,7 +385,9 @@ public record Dive(
                 + HangarTuning.DEFAULT
                         .restoreCost(chassis)
                         .catalyst()
-                        .map(catalyst -> catalyst.count() * prices.of(Entries.of("catalyst/" + catalyst.ore().itemId().getPath())))
+                        .map(catalyst -> catalyst.count()
+                                * prices.of(Entries.of(
+                                        "catalyst/" + catalyst.ore().itemId().getPath())))
                         .orElse(0.0);
     }
 

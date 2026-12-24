@@ -183,6 +183,11 @@ upgrade suit_pressure 3: $2,500, solo 130 min (105 to 155), crew of 4 first 120,
 upgrade suit_air 1: $550, solo 58 min (48 to 70), crew of 4 first 40, all 60
 upgrade suit_air 2: $1,400, solo 110 min (90 to 130), crew of 4 first 100, all 110
 upgrade suit_air 3: $3,000, solo 190 min (155 to 220), crew of 4 first 175, all 200
+upgrade tether: $90, an extra, bought once nothing else is left
+upgrade bolt_driver: $175, an extra, bought once nothing else is left
+upgrade hand_drill: $2,500, an extra, bought once nothing else is left
+upgrade rock_drill: $12,500, an extra, bought once nothing else is left
+upgrade tow_cable: $90, an extra, bought once nothing else is left
 upgrade prospector restore: $2,500, solo 140 min (110 to 165), straight down 30, crew of 4 first 125, all 180, straight down 24
 upgrade badger restore: $8,000, solo 220 min (180 to 260), straight down 70, crew of 4 first 210, all 240, straight down 56
 pace solo: they leave layer 1 after 8 dives with 16 upgrades, at most 0 in a row with nothing bought
@@ -254,6 +259,11 @@ answer payoff suit_pressure 3: time on foot, stated and not measured
 answer payoff suit_air 1: time on foot, stated and not measured
 answer payoff suit_air 2: time on foot, stated and not measured
 answer payoff suit_air 3: time on foot, stated and not measured
+answer payoff tether: a use of its own, stated and not measured
+answer payoff bolt_driver: a use of its own, stated and not measured
+answer payoff hand_drill: a use of its own, stated and not measured
+answer payoff rock_drill: a use of its own, stated and not measured
+answer payoff tow_cable: a use of its own, stated and not measured
 answer payoff prospector restore: the next layer, stated and not measured
 answer payoff badger restore: the next layer, stated and not measured
 answer stakes layer 1, one player: minutes of digging for a wreck towed home 1.1, a wreck given up 11.5, its main parts bought again 18.6, a dry tank 0.6, a lost hold 3.7, a gas pocket 0.2, lava 0.1
@@ -283,7 +293,8 @@ answer extras core for layer 4, one player: drill, engine, fuel_tank; every othe
 answer extras core for layer 2, a crew of 4: hull; every other track is an extra
 answer extras core for layer 3, a crew of 4: drill, fuel_tank; every other track is an extra
 answer extras core for layer 4, a crew of 4: drill, engine, fuel_tank, radiator; every other track is an extra
-answer extras everything: 280 min for one player, 290 for a crew of 4
+answer extras upgrades: 280 min for one player, 290 for a crew of 4
+answer extras everything, the tools too: 300 min for one player, 310 for a crew of 4
 assumption aim_seconds: 8, a third off moves the climb by about 10%
 assumption seen_per_taken: 2, a third off moves the climb by about 30%: worth measuring
 assumption bore_yield: 0.7, a third off moves the climb by about 20%: worth measuring

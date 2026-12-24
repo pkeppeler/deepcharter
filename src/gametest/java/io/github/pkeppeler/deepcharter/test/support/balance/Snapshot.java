@@ -205,6 +205,10 @@ public final class Snapshot {
     private void upgrades(List<String> lines) {
         for (Buy buy : Buy.all()) {
             String line = "upgrade %s: %s, ".formatted(buy.id(), price(buy.entry()));
+            if (buy.isExtra()) {
+                lines.add(line + "an extra, bought once nothing else is left");
+                continue;
+            }
             Optional<Double> typical = solo.first(buy.id());
             if (typical.isEmpty()) {
                 lines.add(line + "no built pod takes it");

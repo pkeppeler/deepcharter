@@ -131,6 +131,7 @@ public final class Questions {
         return switch (buy) {
             case Buy.Part part -> before.with(part.track(), part.tier());
             case Buy.Suit suit -> before;
+            case Buy.Tool tool -> before;
             case Buy.Restore restore -> RealPods.fit(restore.chassis(), before.tiers());
         };
     }

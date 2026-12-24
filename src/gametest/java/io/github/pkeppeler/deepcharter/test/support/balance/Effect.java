@@ -92,6 +92,7 @@ record Effect(double haul, double reach, double survive) {
                         Optional.empty();
                 };
             case Buy.Suit suit -> Optional.of("time on foot");
+            case Buy.Tool tool -> Optional.of("a use of its own");
             case Buy.Restore restore -> Optional.of("the next layer");
         };
     }
