@@ -1,7 +1,13 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
+import io.github.pkeppeler.deepcharter.scanner.ScanArea;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.HashCommon;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.IntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -17,6 +24,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * A crew's explored maps with no players and no running clock, and what one of them is sent of the others' (#2290), as
@@ -27,6 +35,22 @@ public final class CrewProbe {
     private final ExploredMap own = new ExploredMap();
     private final Map<UUID, ExploredMap> crew = new LinkedHashMap<>();
     private final CrewFeed feed = new CrewFeed(Runnable::run);
+
+    /** The ground of {@link #rememberCube}: rock, then the ores in it. */
+    private static final List<Reading> KINDS = List.of(
+            new Reading(Reading.Kind.ROCK, Blocks.STONE.defaultBlockState()),
+            new Reading(Reading.Kind.ORE, Blocks.GOLD_ORE.defaultBlockState()),
+            new Reading(Reading.Kind.ORE, Blocks.IRON_ORE.defaultBlockState()),
+            new Reading(Reading.Kind.ORE, Blocks.COAL_ORE.defaultBlockState()),
+            new Reading(Reading.Kind.ORE, Blocks.COPPER_ORE.defaultBlockState()),
+            new Reading(Reading.Kind.ORE, Blocks.EMERALD_ORE.defaultBlockState()),
+            new Reading(Reading.Kind.ROCK, Blocks.GRANITE.defaultBlockState()),
+            new Reading(Reading.Kind.ROCK, Blocks.DIORITE.defaultBlockState()),
+            new Reading(Reading.Kind.ROCK, Blocks.ANDESITE.defaultBlockState()),
+            new Reading(Reading.Kind.ROCK, Blocks.GRAVEL.defaultBlockState()));
+
+    private final Map<UUID, Box> boxes = new HashMap<>();
+    private int turn;
 
     private final CrewView client = new CrewView();
     private long bytes;
@@ -144,6 +168,11 @@ public final class CrewProbe {
         throw new IllegalStateException("the crew's map is never whole");
     }
 
+    /** Whether the client was told that it has all there was. */
+    public boolean isWhole() {
+        return client.whole();
+    }
+
     /** What the client was sent of the block at {@code pos}. */
     public Optional<Reading> at(BlockPos pos) {
         return client.at(pos);
@@ -164,6 +193,20 @@ public final class CrewProbe {
             }
         });
         return unseen;
+    }
+
+    /** How many cubes the client lacks some of, where each crewmate explored apart and the player nothing. */
+    public long behind() {
+        return crew.values().stream()
+                .mapToLong(map -> Arrays.stream(map.cubes(level.dimension()))
+                        .filter(section -> known(map, section) != client.known(section))
+                        .count())
+                .sum();
+    }
+
+    private long known(ExploredMap map, long section) {
+        return CrewView.known(ExploredSection.unpack(
+                map.snapshot(level.dimension(), section).orElseThrow().packed().get()));
     }
 
     public int cubes() {
@@ -191,6 +234,85 @@ public final class CrewProbe {
             map.remember(level.dimension(), pos, reading, gameTime);
         }
         map.tick(gameTime);
+    }
+
+    /** One pod's scan all round, as {@code BoxScan} goes about it: the cubes of its box and how far it has come. */
+    private record Box(BlockPos middle, List<Long> cubes, int next, int beganAt) {}
+
+    /**
+     * One server tick of the best scanner (ADR 0238) in the pods of {@code mates}, with all of the server's budget
+     * between them: each reads its box cube by cube and begins the next where it is then, {@code where} by its place
+     * in the list.
+     */
+    public void scanAllRound(List<UUID> mates, IntFunction<BlockPos> where, int budget, int gameTime) {
+        int spent = 0;
+        int idle = 0;
+        while (spent < budget && idle < mates.size()) {
+            UUID mate = mates.get(turn % mates.size());
+            Box box = boxes.get(mate);
+            if (box == null || (box.next() == box.cubes().size() && gameTime - box.beganAt() >= 20)) {
+                BlockPos middle = where.apply(turn % mates.size());
+                box = new Box(middle, boxRound(middle), 0, gameTime);
+            }
+            turn++;
+            if (box.next() == box.cubes().size()) {
+                idle++;
+                continue;
+            }
+            idle = 0;
+            boxes.put(mate, new Box(box.middle(), box.cubes(), box.next() + 1, box.beganAt()));
+            spent += rememberCube(mate, SectionPos.of(box.cubes().get(box.next())), box.middle(), gameTime)
+                    ? BoxScan.READ_COST + BoxScan.WRITE_COST
+                    : BoxScan.READ_COST;
+        }
+    }
+
+    private static BoundingBox reach(BlockPos middle) {
+        ScanArea area = ScannerTuning.DEFAULT.area(ComponentTrack.SCANNER.maxTier());
+        return new BoundingBox(
+                middle.getX() - area.halfWidth(),
+                middle.getY() - area.down(),
+                middle.getZ() - area.halfWidth(),
+                middle.getX() + area.halfWidth(),
+                middle.getY() + area.up(),
+                middle.getZ() + area.halfWidth());
+    }
+
+    private static List<Long> boxRound(BlockPos middle) {
+        BoundingBox box = reach(middle);
+        long[] cubes = SectionPos.betweenClosedStream(
+                        box.minX() >> 4,
+                        box.minY() >> 4,
+                        box.minZ() >> 4,
+                        box.maxX() >> 4,
+                        box.maxY() >> 4,
+                        box.maxZ() >> 4)
+                .mapToLong(SectionPos::asLong)
+                .toArray();
+        return LongArrayList.wrap(ExploredMap.nearestFirst(cubes, middle));
+    }
+
+    /**
+     * Remembers for {@code mate} what a scan all round {@code middle} shows of a cube: made-up ground of the first
+     * layer, rock of a few kinds with one block in twenty ore, which
+     * packs to what a real box does there (ADR 0238). Answers whether it was written.
+     */
+    public boolean rememberCube(UUID mate, SectionPos cube, BlockPos middle, int gameTime) {
+        ExploredMap map = map(Optional.of(mate));
+        BoundingBox box = reach(middle);
+        short[] kinds = new short[KINDS.size()];
+        for (int i = 0; i < kinds.length; i++) {
+            kinds[i] = map.number(KINDS.get(i));
+        }
+        short[] seen = new short[ExploredSection.BLOCKS];
+        for (BlockPos pos : BlockPos.betweenClosed(cube.origin(), cube.origin().offset(15, 15, 15))) {
+            if (box.isInside(pos)) {
+                int roll = (int) Math.floorMod(HashCommon.mix(pos.asLong()), 100L);
+                int kind = roll < 5 ? 1 + roll : roll < 17 ? 6 + roll % 4 : 0;
+                seen[ExploredSection.index(pos.getX(), pos.getY(), pos.getZ())] = kinds[kind];
+            }
+        }
+        return map.rememberCube(level.dimension(), cube, seen, ComponentTrack.SCANNER.maxTier(), gameTime);
     }
 
     /** The memory that the maps of the crew take, their overhead included. */

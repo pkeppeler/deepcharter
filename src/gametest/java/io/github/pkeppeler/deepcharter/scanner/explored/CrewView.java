@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 
@@ -43,6 +44,16 @@ public final class CrewView {
         short[] cells = cubes.get(SectionPos.asLong(pos));
         int number = cells == null ? 0 : cells[ExploredSection.index(pos.getX(), pos.getY(), pos.getZ())];
         return number == 0 ? Optional.empty() : Optional.of(readings.get(number - 1));
+    }
+
+    /** How many blocks of a cube it was sent. */
+    long known(long section) {
+        short[] cells = cubes.get(section);
+        return cells == null ? 0 : known(cells);
+    }
+
+    static long known(short[] cells) {
+        return IntStream.range(0, cells.length).filter(i -> cells[i] != 0).count();
     }
 
     public Set<Long> cubes() {

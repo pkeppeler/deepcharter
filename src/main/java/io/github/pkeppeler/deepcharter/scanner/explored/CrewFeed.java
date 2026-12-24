@@ -40,8 +40,8 @@ final class CrewFeed {
     private static final int CUBES = 512;
 
     /**
-     * While less than a batch has changed it is gathered for this long, as a digging pod changes a cube each tick.
-     * More than that goes out as fast as it can: a mate who joins, or what was dug while the view was closed.
+     * Once all is taken, what changes is gathered for this long, as a digging pod changes a cube each tick. Then it
+     * goes out as fast as it can until there is no more, however many batches that is.
      */
     private static final int GATHER_TICKS = 20;
 
@@ -177,14 +177,13 @@ final class CrewFeed {
         Optional<CrewCubesPayload> answer = batch.flatMap(done -> payload(shown, done));
         batch = Optional.empty();
         wait = Math.max(0, wait - 1);
-        boolean gathers = wait > 0 && !isOwing() && changed.size() < COPIED;
-        if (!leavers.isEmpty() || (showing && !gathers && (isOwing() || !changed.isEmpty()))) {
+        if (!leavers.isEmpty() || (showing && (isOwing() || (wait == 0 && !changed.isEmpty())))) {
             boolean takesBack = !leavers.isEmpty();
             List<CrewMerge.Cube> cubes = take(shown, own, showing);
             CrewMerge into = merge;
             batch = Optional.of(
                     new Batch(CompletableFuture.supplyAsync(() -> into.merge(cubes), worker), isOwing(), takesBack));
-            wait = GATHER_TICKS;
+            wait = isOwing() || !changed.isEmpty() ? 0 : GATHER_TICKS;
         } else if (showing && answer.isEmpty() && allRead && !toldFilled && !isOwing()) {
             // The first answer goes out with nothing in it too: until then the client shows its map as loading.
             return Optional.of(answer(shown, CrewMerge.Merged.NOTHING, false));

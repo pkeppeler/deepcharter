@@ -41,10 +41,26 @@ Five players. A usual campaign is 27,000 cubes for each (the model of ADR 0219, 
 | The longest the server thread was held in one tick, once at the opening | 17 ms, the first of a cold start; under 3 ms after | |
 
 - The player's own map goes first and the crew's after it, so while the map fills the two never add up to more than one payload a tick. After that a tick can carry one of each.
-- Once the client has it all, changes are gathered for a second while they are less than a batch. More goes out at one payload a tick: 3,000 cubes of a mate who joins late take as long as they would have at first.
+- Once the client has it all, changes are gathered for a second and then sent, a payload a tick, until there are no more. A mate who joins late is not gathered: 3,000 cubes of theirs take as long as they would have at first.
 - To forget a campaign's 27,000 cubes takes at most 100 ticks and 8 bytes a cube, 216 KB.
 - **The client** sums up the player's own ground and the crew's apart, so a pod without the part shows the first at once. Taking in a whole map of 71,000 cubes costs 2.0 s in all where it was 1.3 (`ExploredPictureClientTest`), spread over the time they are sent in. A drawing costs what it did.
 - ADR 0219's high case (71,000 cubes each) is 2.6 times all this: 40 MB and about a minute.
+
+### With the best scanner
+
+Tier 5 reads the whole box round a pod ([ADR 0238](0238-the-best-scanner-reads-its-box-by-the-cube-on-one-budget-for-the-server.md)), and a cube of it packs to about 850 B where a sheet's takes 142. No pod takes it yet. Measured in `CrewMapTest` on made-up ground that packs to 0.7 MB a box, near the 0.8 MB of layer 1, with the server's whole budget for boxes spent by four mates far from each other.
+
+| | Tier 3 | Tier 5 | Limit in the test, tier 5 |
+|---|---|---|---|
+| Four mates digging at 1.5 blocks a second | 2.1 KB a second | 30 KB a second | 48 KB a second |
+| Four mates falling at 20 blocks a second | | 56 KB a second | nothing owed 2 seconds after |
+| One payload | 35 KB | 34 KB | 64 KB |
+| The first box of all four | | 2.4 MB in 73 ticks | 100 ticks |
+| Server memory for four offline mates' maps | 28 MB | up to 128 MB, four full maps | |
+| Sent once a session, all explored apart | 15.4 MB, 22 s | up to 128 MB, about 3.5 minutes | |
+
+- **The feed cannot fall behind for good.** The server writes at most 6 cubes of boxes a tick, however many pods scan, and a payload carries over 30.
+- The last two rows are worked out from the 32 MB that a map may take, not measured. They need four mates who each filled a map of their own, and what is dug meanwhile comes after them. They are to be looked at again before a pod takes tier 5.
 
 ## Considered options
 
@@ -59,4 +75,4 @@ Five players. A usual campaign is 27,000 cubes for each (the model of ADR 0219, 
 
 - A crew can lose sight of a good part of its mine when a member leaves.
 - A tunnel that a crewmate remembers and somebody has filled since still shows as open, until that crewmate scans it again.
-- A wider scan ([#2291](https://github.com/pkeppeler/deepcharter/issues/2291)) writes more cubes, and the traffic here grows with them.
+- With the best scanner a crew that explored apart for a whole campaign has a long first fill and holds four full maps in memory (above).

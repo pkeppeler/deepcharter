@@ -33,6 +33,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -56,6 +57,17 @@ public class CrewMapTest {
 
     /** The most that four mates at work may send a second to one open map, in bytes. */
     private static final int LIVE_LIMIT = 4 * 1024;
+
+    /** What scans all round may cost the server in a tick, for all pods together (ADR 0238). */
+    private static final int BOX_BUDGET = 30;
+
+    /** The most that four mates who scan all round may send a second while they dig, in bytes. */
+    private static final int BOX_LIMIT = 48 * 1024;
+
+    private static final int DIG_SECONDS = 60;
+
+    /** How many ticks of the crew's a test plays in one of its own. */
+    private static final int STEPS = 10;
 
     private static final Optional<UUID> OWN = Optional.empty();
 
@@ -339,6 +351,70 @@ public class CrewMapTest {
         DeepCharter.LOGGER.info("[crew-map] {} B a second for four mates at work", second);
         expect(helper, second > 0 && second <= LIVE_LIMIT, "%s bytes a second, the limit is %s", second, LIVE_LIMIT);
         helper.succeed();
+    }
+
+    /** What a scan all round writes, which goes by the cube, reaches the crew as any other does (#2291). */
+    @GameTest
+    public void aCubeScannedAllRoundReachesTheCrew(GameTestHelper helper) {
+        CrewProbe probe = new CrewProbe(helper.getLevel());
+        UUID mate = probe.join();
+        probe.fill(BlockPos.ZERO);
+        probe.rememberCube(mate, SectionPos.of(BlockPos.ZERO), BlockPos.ZERO, 0);
+        tick(probe, 30);
+        expect(helper, probe.at(BlockPos.ZERO).isPresent(), "the cube a mate's box wrote should arrive");
+        helper.succeed();
+    }
+
+    /**
+     * Four mates with the best scanner, far from each other and with the server's whole budget for scans all round
+     * between them, dig at 1.5 blocks a second and then fall at 20: the map of who looks on keeps up with both.
+     */
+    @GameTest(maxTicks = 400)
+    public void aCrewThatScansAllRoundIsKeptUpWith(GameTestHelper helper) {
+        CrewProbe probe = new CrewProbe(helper.getLevel());
+        List<UUID> mates = List.of(probe.join(), probe.join(), probe.join(), probe.join());
+        // The first box of each is over 3,000 cubes written, six a tick.
+        int boxes = 560;
+        int filled = boxes + 100;
+        int dug = filled + DIG_SECONDS * 20;
+        int fallen = dug + 100;
+        int[] tick = {0};
+        long[] sent = new long[2];
+        helper.startSequence()
+                .thenExecuteFor((fallen + 40) / STEPS, () -> {
+                    for (int step = 0; step < STEPS; step++, tick[0]++) {
+                        int now = tick[0];
+                        int down = Math.max(0, Math.min(now, dug) - filled) * 3 / 40 + Math.max(0, now - dug);
+                        if (now < boxes || (now >= filled && now < fallen)) {
+                            probe.scanAllRound(mates, mate -> new BlockPos(400 * mate, -down, 0), BOX_BUDGET, now);
+                        }
+                        if (now >= boxes) {
+                            probe.tick(BlockPos.ZERO);
+                        }
+                        if (now == filled) {
+                            expect(helper, probe.isWhole(), "four boxes should be sent in %s ticks", filled - boxes);
+                            sent[0] = probe.bytes();
+                        } else if (now == dug) {
+                            sent[1] = probe.bytes();
+                        }
+                    }
+                })
+                .thenExecute(() -> {
+                    long box = probe.heldBytes() / mates.size();
+                    long digging = (sent[1] - sent[0]) / DIG_SECONDS;
+                    long falling = (probe.bytes() - sent[1]) / 5;
+                    DeepCharter.LOGGER.info(
+                            "[crew-map] tier 5: {} B for four boxes, {} B a second digging, {} falling, largest {} B, {} B a map",
+                            sent[0],
+                            digging,
+                            falling,
+                            probe.largest(),
+                            box);
+                    expect(helper, probe.behind() == 0, "%s cubes are still owed", probe.behind());
+                    expect(helper, digging <= BOX_LIMIT, "%s bytes a second, over %s", digging, BOX_LIMIT);
+                    expect(helper, probe.largest() <= 64 * 1024, "one payload is %s bytes", probe.largest());
+                })
+                .thenSucceed();
     }
 
     private static void dig(CrewProbe probe, List<UUID> mates, int tick) {
