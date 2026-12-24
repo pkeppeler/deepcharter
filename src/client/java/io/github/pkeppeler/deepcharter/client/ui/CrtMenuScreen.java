@@ -79,7 +79,10 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
     @Override
     protected void containerTick() {
         super.containerTick();
-        intro.advance(SECONDS_PER_TICK);
+        // A hidden intro waits: else it would type, and sound, with nothing on the screen.
+        if (introShown()) {
+            intro.advance(SECONDS_PER_TICK);
+        }
     }
 
     /** A click anywhere off the content area, not only off the inventory, drops what the cursor holds. */
@@ -117,10 +120,12 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
     private void extractText(GuiGraphicsExtractor graphics) {
         CrtTuning tuning = CrtTuning.current();
         CrtDraw.header(graphics, font, title.getString().toUpperCase(Locale.ROOT), leftPos, topPos, contentRight());
-        int lineY = topPos + INTRO_Y;
-        for (String line : CrtText.wrap(font, intro.visible(), contentRight() - leftPos)) {
-            CrtDraw.glowText(graphics, font, line, leftPos, lineY, tuning.phosphorColor());
-            lineY += font.lineHeight + tuning.lineSpacing();
+        if (introShown()) {
+            int lineY = topPos + introTop();
+            for (String line : CrtText.wrap(font, intro.visible(), contentRight() - leftPos)) {
+                CrtDraw.glowText(graphics, font, line, leftPos, lineY, tuning.phosphorColor());
+                lineY += font.lineHeight + tuning.lineSpacing();
+            }
         }
         int below = 0;
         for (SlottedMenu.RuleSlot slot : menu.ruleSlots()) {
@@ -148,6 +153,16 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
                     .ifPresent(line ->
                             CrtDraw.glowText(graphics, font, line.getString(), leftPos, refusalY, tuning.dimColor()));
         }
+    }
+
+    /** The y of the intro's first line, from the content's top: by default under the title's rule. */
+    protected int introTop() {
+        return INTRO_Y;
+    }
+
+    /** Whether the intro shows now. A screen that puts it on a shared line hides it while that line is in use. */
+    protected boolean introShown() {
+        return true;
     }
 
     /** What the refusal line says while there is no refusal: nothing, unless the screen has a hint to give there. */

@@ -47,6 +47,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -513,7 +514,7 @@ public class ObjectiveLineTest {
             stand(helper, scene.pilot(), scene.mole().blockPosition());
             scene.mole().setFuel(10f);
             scene.expect(ObjectiveState.OPEN_STEP, "meet_the_mole.board_mole", "no money and no ore");
-            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.mole().cargo().tryAdd(scene.mole(), HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             scene.expect(ObjectiveState.LOW_IN_TOWN, "every_sale_counts.sell_ore", "no money, ore aboard");
             TestMoney.deposit(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "money for the pump");
@@ -526,20 +527,20 @@ public class ObjectiveLineTest {
             stand(helper, scene.pilot(), scene.mole().blockPosition());
             scene.mole().setHull(scene.mole().maxHull() * 0.6f);
             scene.expect(ObjectiveState.OPEN_STEP, "meet_the_mole.board_mole", "no money and no ore");
-            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.mole().cargo().tryAdd(scene.mole(), HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "damaged, ore aboard");
-            scene.mole().cargo().takeAll(scene.mole());
+            scene.mole().cargo().takeAll(scene.mole(), HoldReason.DUMPED);
             TestMoney.deposit(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "damaged, and can pay");
             scene.mole().setFuel(10f);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "repair before the pump");
             // The station serves a parked pod, and a dry one cannot drive there.
             scene.mole().setStranded(true);
-            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.mole().cargo().tryAdd(scene.mole(), HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             scene.expect(ObjectiveState.FOOT_DRY, "dry.can", "damaged and dry in the bay, money for a can");
             scene.mole().setStranded(false);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "fuelled again");
-            scene.mole().cargo().takeAll(scene.mole());
+            scene.mole().cargo().takeAll(scene.mole(), HoldReason.DUMPED);
             scene.mole().setHull(scene.mole().maxHull());
             scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "whole again");
         });
@@ -618,9 +619,9 @@ public class ObjectiveLineTest {
             scene.player().startRiding(tug);
             scene.player().setPos(tug.position());
             scene.expect(ObjectiveState.TUG, "wreck.take_cable", "in the seat by the wreck");
-            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+            tug.cargo().takeOne(tug, HoldReason.GEAR, PodRegistry.TOW_CABLE);
             scene.expect(ObjectiveState.TUG, "wreck.no_cable", "in the seat, the tug's cable gone");
-            tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE));
+            tug.cargo().stow(tug, HoldReason.GEAR, new ItemStack(PodRegistry.TOW_CABLE));
             tug.setPos(Vec3.atBottomCenterOf(wreck.below(100)));
             scene.player().setPos(tug.position());
             expectTarget(
@@ -643,9 +644,9 @@ public class ObjectiveLineTest {
                     "the way to the tug");
             tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.take_from_hold", "both at hand, no cable taken");
-            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+            tug.cargo().takeOne(tug, HoldReason.GEAR, PodRegistry.TOW_CABLE);
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.no_cable", "the tug's cable gone, none in the pack");
-            tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE));
+            tug.cargo().stow(tug, HoldReason.GEAR, new ItemStack(PodRegistry.TOW_CABLE));
             scene.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "both at hand, cable in the pack");
             scene.player().startRiding(tug);
@@ -1016,7 +1017,7 @@ public class ObjectiveLineTest {
             ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
             scene.doneAllBut("staying_safe/line_slab");
             for (int ore = 0; ore < PodStats.of(scene.mole()).cargoSlots(); ore++) {
-                scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+                scene.mole().cargo().tryAdd(scene.mole(), HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             }
             scene.seat();
             scene.expect(ObjectiveState.OPEN_STEP, "every_sale_counts.sell_ore", "a full hold in town");
@@ -1543,12 +1544,12 @@ public class ObjectiveLineTest {
             scene.seat();
             scene.sink(40);
             scene.expect(ObjectiveState.OPEN_STEP, "fuel_is_life.drill_down", "below with nothing to sell");
-            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.mole().cargo().tryAdd(scene.mole(), HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             scene.expect(ObjectiveState.OPEN_STEP, "way_up", "the first sale ever");
             scene.done("every_sale_counts/sell_ore");
             scene.expect(ObjectiveState.OPEN_STEP, "earn", "not enough for the scanner");
             for (int more = 0; more < 3; more++) {
-                scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+                scene.mole().cargo().tryAdd(scene.mole(), HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             }
             scene.expect(ObjectiveState.OPEN_STEP, "way_up", "the hold pays for the scanner");
         });

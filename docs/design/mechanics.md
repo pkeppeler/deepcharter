@@ -4327,4 +4327,4 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `brickCapacity` and `spoilMass`.
 
-**Open.** The larger rack is #2311. A rack of more than one stack needs a new layout: its slot sits between the hopper and the strongbox.
+**Open.** The larger rack is #2311. The screen has room for a rack of five stacks (`PodMenu.RACK_ROOM`), which grows to the right from its one slot.

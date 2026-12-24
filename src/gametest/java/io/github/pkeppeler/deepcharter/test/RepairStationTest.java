@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -1115,8 +1116,8 @@ public class RepairStationTest {
             pod.setPos(x, TestLayers.worldY(1, 40), z);
             one.addFreshEntity(pod);
             PodComponents.register(pod, charter.id());
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             if (!pilot.player().startRiding(pod, true, false)) {
                 throw helper.assertionException("the pilot could not board the pod");
             }
@@ -1230,8 +1231,8 @@ public class RepairStationTest {
         withStation(helper, station -> {
             PodEntity pod = station.pod();
             pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-            pod.cargo().setAt(pod, 1, new ItemStack(Items.COBBLESTONE, 20));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 1, new ItemStack(Items.COBBLESTONE, 20));
             PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 3));
             // #1878: the strongbox weighs as cargo, so it spills with the hold.
             pod.setAttached(
@@ -1474,7 +1475,7 @@ public class RepairStationTest {
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD)
     public void aTeleportOntoLavaIsRefusedAndNothingChanges(GameTestHelper helper) {
         withStation(helper, station -> {
-            station.pod().cargo().tryAdd(station.pod(), OreRegistry.stack(OreType.IRONIUM));
+            station.pod().cargo().tryAdd(station.pod(), HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             withSpawnColumn(
                     helper,
                     6000,
@@ -1491,7 +1492,7 @@ public class RepairStationTest {
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD)
     public void aTeleportIntoAWallIsRefusedAndNothingChanges(GameTestHelper helper) {
         withStation(helper, station -> {
-            station.pod().cargo().tryAdd(station.pod(), OreRegistry.stack(OreType.IRONIUM));
+            station.pod().cargo().tryAdd(station.pod(), HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             BlockPos[] pillar = {
                 BlockPos.ZERO.east(),
                 BlockPos.ZERO.east().above(),
@@ -1549,7 +1550,7 @@ public class RepairStationTest {
         withStation(helper, station -> {
             PodEntity pod = station.pod();
             ServerLevel level = helper.getLevel();
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             TagValueOutput output =
                     TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
             pod.saveWithoutId(output);
