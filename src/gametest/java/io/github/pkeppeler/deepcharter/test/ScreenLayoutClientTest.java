@@ -88,6 +88,7 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
@@ -1247,7 +1248,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         Stream.of(farthestWaypoint(false)),
                         Stream.generate(() -> farthestWaypoint(true)).limit(own))
                 .toList();
-        Component refusal = Component.translatable("screen.deepcharter.waypoints.locked");
+        Component refusal = Component.translatable(
+                "screen.deepcharter.waypoints.locked",
+                Money.format(UpgradePrices.listed(ComponentTrack.MAP_MEMORY, 1)));
         return new WaypointsScreen(
                 () -> rows, () -> new WaypointsScreen.Adding(Optional.of(refusal), back -> {}), Optional.empty());
     }

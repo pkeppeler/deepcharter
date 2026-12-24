@@ -87,7 +87,7 @@ public class WaypointTest {
                 .thenIdle(25)
                 .thenExecute(() -> {
                     long told = mock.chatMessages().stream()
-                            .filter(line -> line.getString().contains("Map memory"))
+                            .filter(line -> line.getString().contains("yours for good"))
                             .count();
                     expect(helper, told == 1, "the player is told once, not %s times", told);
                 })

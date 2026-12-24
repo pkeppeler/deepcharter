@@ -10,7 +10,7 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Follow;
@@ -111,7 +111,7 @@ public final class ClientWaypoints {
         if (!state.unlocked() && !aboard) {
             return Optional.of(Component.translatable(
                     "screen.deepcharter.waypoints.locked",
-                    Money.format(UpgradeTuning.DEFAULT.price(ComponentTrack.MAP_MEMORY, 1))));
+                    Money.format(UpgradePrices.listed(ComponentTrack.MAP_MEMORY, 1))));
         }
         if (player == null || !Waypoints.worksIn(player.level(), player.getBlockY())) {
             return Optional.of(Component.translatable("screen.deepcharter.waypoints.not_here"));
