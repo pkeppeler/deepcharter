@@ -1,80 +1,247 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.theme.MarkerLook;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * The waypoint list (#2262): one row for each {@link Waypoint} with its icon, name, how far across and down or up, and
- * a switch that shows or hides it. The key that opened it, or Esc, closes it.
+ * The waypoint list (#2262, #2289): one row for each {@link WaypointRow} with its icon, name, how far across and down
+ * or up, a switch that shows or hides it and one that gives it the line under the objective. A name that is underlined
+ * opens its own screen. The button at the foot marks where the player stands. The key that opened it, or Esc, closes
+ * it, back to the map when it was opened there.
  */
 public final class WaypointsScreen extends CrtScreen {
     private static final int MARGIN = 24;
     private static final int ROW_HEIGHT = 26;
-    private static final int BUTTON_WIDTH = 46;
+    /** The height of a row whose two buttons stand one over the other. */
+    private static final int STACKED_ROW_HEIGHT = 36;
+
+    private static final int SHOW_WIDTH = 40;
+    private static final int FOLLOW_WIDTH = 50;
+    private static final int NEW_WIDTH = 72;
     private static final int BUTTON_HEIGHT = 16;
     private static final int GAP = 6;
     private static final int TITLE_GAP = 14;
 
-    private final Supplier<List<Waypoint>> entries;
-    private final KeyMapping opener;
-    /** Which rows are shown, as the buttons were laid out. */
-    private List<Boolean> laid = List.of();
+    /** The room the words keep before a row's buttons are stacked: the longest distance's. */
+    private static final int WORDS_ROOM = 170;
 
-    public WaypointsScreen(Supplier<List<Waypoint>> entries, KeyMapping opener) {
+    /**
+     * The button for a new waypoint.
+     *
+     * @param refusal why there can be none now; empty when there can
+     * @param add opens the screen for it, over the given one
+     */
+    public record Adding(Optional<Component> refusal, Consumer<Screen> add) {}
+
+    /** What of the list the buttons were laid out for. */
+    private record Laid(List<Component> names, List<Boolean> shown, List<Boolean> followed, Optional<Component> no) {}
+
+    private final Supplier<List<WaypointRow>> entries;
+    private final Supplier<Adding> adding;
+    private final Optional<Screen> back;
+    private Laid laid = new Laid(List.of(), List.of(), List.of(), Optional.empty());
+    private final ScrollList list = new ScrollList(
+            "screen.deepcharter.waypoints.scroll", () -> entries().size(), this::rowsShown, this::rebuildWidgets);
+
+    /**
+     * @param entries the rows, asked for on every frame
+     * @param adding the button for a new one
+     * @param back the map it was opened from
+     */
+    public WaypointsScreen(Supplier<List<WaypointRow>> entries, Supplier<Adding> adding, Optional<Screen> back) {
         super(Component.translatable("screen.deepcharter.waypoints.title"));
         this.entries = entries;
-        this.opener = opener;
+        this.adding = adding;
+        this.back = back;
+    }
+
+    private List<WaypointRow> entries() {
+        return entries.get();
+    }
+
+    private Laid now() {
+        List<WaypointRow> rows = entries();
+        return new Laid(
+                rows.stream().map(WaypointRow::name).toList(),
+                rows.stream().map(WaypointRow::shown).toList(),
+                rows.stream().map(WaypointRow::followed).toList(),
+                adding.get().refusal());
+    }
+
+    /** The width beside a row's icon, on a content {@code contentWidth} wide, scroll bar left out. */
+    private static int besideIcon(int contentWidth) {
+        return contentWidth
+                - MarkerLook.current().iconPixels()
+                - GAP
+                - CrtTuning.current().scrollBarWidth()
+                - GAP;
+    }
+
+    /** Whether a row's two buttons stand one over the other, as a narrow screen has no room for them side by side. */
+    private static boolean stacked(int contentWidth) {
+        return besideIcon(contentWidth) - SHOW_WIDTH - FOLLOW_WIDTH - 2 * GAP < WORDS_ROOM;
+    }
+
+    /** The width a row's words have. */
+    private static int wordsRoom(int contentWidth) {
+        return besideIcon(contentWidth) - FOLLOW_WIDTH - GAP - (stacked(contentWidth) ? 0 : SHOW_WIDTH + GAP);
+    }
+
+    private int rowHeight() {
+        return stacked(contentWidth(MARGIN)) ? STACKED_ROW_HEIGHT : ROW_HEIGHT;
+    }
+
+    private int listTop() {
+        return contentTop(MARGIN) + font.lineHeight + TITLE_GAP;
     }
 
     private int rowTop(int row) {
-        return contentTop(MARGIN) + font.lineHeight + TITLE_GAP + row * ROW_HEIGHT;
+        return listTop() + (row - list.first()) * rowHeight();
+    }
+
+    private int rowsShown() {
+        return Math.max(1, (noteTop() - GAP - listTop()) / rowHeight());
+    }
+
+    private int footTop() {
+        return contentBottom(MARGIN) - BUTTON_HEIGHT;
+    }
+
+    private int noteTop() {
+        return footTop() - GAP - note().size() * font.lineHeight;
+    }
+
+    /** The lines over the foot: why there can be no new one, or how to change one. */
+    private List<String> note() {
+        Optional<Component> line = adding.get()
+                .refusal()
+                .or(() -> entries().stream().anyMatch(row -> row.edit().isPresent())
+                        ? Optional.of(Component.translatable("screen.deepcharter.waypoints.edit_hint"))
+                        : Optional.empty());
+        return line.map(found -> CrtText.wrap(font, found.getString(), contentWidth(MARGIN)))
+                .orElse(List.of());
     }
 
     @Override
     protected void layout() {
-        List<Waypoint> rows = entries.get();
-        laid = rows.stream().map(Waypoint::shown).toList();
-        for (int row = 0; row < rows.size(); row++) {
-            Waypoint entry = rows.get(row);
-            addRenderableWidget(new CrtButton(
-                    contentRight(MARGIN) - BUTTON_WIDTH,
-                    rowTop(row) + (ROW_HEIGHT - GAP - BUTTON_HEIGHT) / 2,
-                    BUTTON_WIDTH,
+        laid = now();
+        list.beginLayout();
+        List<WaypointRow> rows = entries();
+        int bar = contentRight(MARGIN) - CrtTuning.current().scrollBarWidth();
+        list.placeBar(bar, listTop(), listTop() + rowsShown() * rowHeight() - GAP);
+        boolean stacked = stacked(contentWidth(MARGIN));
+        int last = Math.min(rows.size(), list.first() + rowsShown());
+        for (int row = list.first(); row < last; row++) {
+            WaypointRow entry = rows.get(row);
+            int top = rowTop(row);
+            int followLeft = bar - GAP - FOLLOW_WIDTH;
+            int buttonTop = stacked ? top : top + (ROW_HEIGHT - GAP - BUTTON_HEIGHT) / 2;
+            entry.edit().ifPresent(edit -> addRenderableWidget(nameButton(entry, edit, top)));
+            CrtButton show = new CrtButton(
+                    stacked ? followLeft : followLeft - GAP - SHOW_WIDTH,
+                    buttonTop,
+                    stacked ? FOLLOW_WIDTH : SHOW_WIDTH,
                     BUTTON_HEIGHT,
                     Component.translatable("screen.deepcharter.waypoints." + (entry.shown() ? "hide" : "show")),
-                    button -> entry.toggle().run()));
+                    button -> entry.toggle().run());
+            addRenderableWidget(show.narration(said(show.getMessage(), entry)));
+            CrtButton follow = new CrtButton(
+                            followLeft,
+                            stacked ? top + BUTTON_HEIGHT + 1 : buttonTop,
+                            FOLLOW_WIDTH,
+                            BUTTON_HEIGHT,
+                            Component.translatable(
+                                    "screen.deepcharter.waypoints." + (entry.followed() ? "followed" : "follow")),
+                            button -> entry.follow().run())
+                    .selected(entry.followed());
+            addRenderableWidget(list.shown(follow.narration(said(follow.getMessage(), entry))));
         }
+        Adding add = adding.get();
+        CrtButton create = new CrtButton(
+                contentLeft(MARGIN),
+                footTop(),
+                NEW_WIDTH,
+                BUTTON_HEIGHT,
+                Component.translatable("screen.deepcharter.waypoints.new"),
+                button -> add.add().accept(this));
+        create.active = add.refusal().isEmpty();
+        addRenderableWidget(create);
+    }
+
+    private CrtButton nameButton(WaypointRow entry, Consumer<Screen> edit, int top) {
+        String name = cut(entry.name());
+        return new CrtButton(
+                        wordsLeft(),
+                        top,
+                        CrtText.width(font, name),
+                        font.lineHeight + 1,
+                        Component.literal(name),
+                        button -> edit.accept(this))
+                .link()
+                .narration(entry.name());
+    }
+
+    private static Component said(Component label, WaypointRow entry) {
+        return Component.literal(label.getString() + ", " + entry.name().getString());
+    }
+
+    private int wordsLeft() {
+        return contentLeft(MARGIN) + MarkerLook.current().iconPixels() + GAP;
+    }
+
+    /** {@code name} as it fits its row; its own screen shows it whole. */
+    private String cut(Component name) {
+        return CrtText.cut(font, name.getString(), wordsRoom(contentWidth(MARGIN)));
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!entries.get().stream().map(Waypoint::shown).toList().equals(laid)) {
+        if (!now().equals(laid)) {
             rebuildWidgets();
         }
     }
 
     @Override
+    protected Optional<ScrollList> scrolledList() {
+        return Optional.of(list);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return list.mouseScrolled(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
-        if (opener.matches(event)) {
+        if (ScannerViewKeys.OPEN.matches(event)) {
             onClose();
             return true;
         }
-        return super.keyPressed(event);
+        return list.keyPressed(event, this) || super.keyPressed(event);
     }
 
-    /** How the widest words of {@code entry}'s row fit beside its switch on a screen {@code contentWidth} wide. */
+    @Override
+    public void onClose() {
+        minecraft.gui.setScreen(back.orElse(null));
+    }
+
+    /** How the widest words of a row, {@code distance}, fit beside its switches on a screen {@code contentWidth} wide. */
     // test-seam: the client test measures the row at the narrowest GUI, which the window need not have
     public static TextFit rowFit(Font font, Component name, Component distance, int contentWidth) {
-        int room = contentWidth - MarkerLook.current().iconPixels() - BUTTON_WIDTH - 2 * GAP;
-        int widest = Math.max(font.width(name), font.width(distance));
+        int room = wordsRoom(contentWidth);
+        int widest = Math.max(CrtText.width(font, name.getString()), CrtText.width(font, distance.getString()));
         return new TextFit(widest - room, room + " px");
     }
 
@@ -82,6 +249,21 @@ public final class WaypointsScreen extends CrtScreen {
     // test-seam: the client test measures the row at the narrowest GUI
     public int contentWidthOn(int guiWidth) {
         return contentWidth(MARGIN) - width + guiWidth;
+    }
+
+    @Override
+    public Component getNarrationMessage() {
+        List<String> said = new ArrayList<>(List.of(super.getNarrationMessage().getString()));
+        for (WaypointRow entry : entries()) {
+            said.add(entry.name().getString() + ", " + whereabouts(entry).getString());
+        }
+        return list.narrate(Component.literal(String.join(". ", said)));
+    }
+
+    private static Component whereabouts(WaypointRow entry) {
+        return entry.target()
+                .map(PlaceMarker.Target::distance)
+                .orElseGet(() -> Component.translatable("screen.deepcharter.waypoints.elsewhere"));
     }
 
     @Override
@@ -95,9 +277,9 @@ public final class WaypointsScreen extends CrtScreen {
                 left,
                 contentTop(MARGIN),
                 contentRight(MARGIN));
-        List<Waypoint> rows = entries.get();
+        List<WaypointRow> rows = entries();
         if (rows.isEmpty()) {
-            int y = rowTop(0);
+            int y = listTop();
             for (String line : CrtText.wrap(
                     font,
                     Component.translatable("screen.deepcharter.waypoints.empty").getString(),
@@ -106,39 +288,55 @@ public final class WaypointsScreen extends CrtScreen {
                 y += font.lineHeight + tuning.lineSpacing();
             }
         }
-        for (int row = 0; row < rows.size(); row++) {
-            Waypoint entry = rows.get(row);
+        int half = MarkerLook.current().iconPixels() / 2;
+        int last = Math.min(rows.size(), list.first() + rowsShown());
+        for (int row = list.first(); row < last; row++) {
+            WaypointRow entry = rows.get(row);
             int top = rowTop(row);
-            int icon = MarkerLook.current().iconPixels();
-            int half = icon / 2;
-            for (int dy = -half; dy <= half; dy++) {
-                for (int dx = -half; dx <= half; dx++) {
-                    if (entry.shape().fills(dx, dy, half)) {
-                        int x = left + half + dx;
-                        int y = top + font.lineHeight / 2 + dy;
-                        graphics.fill(x, y, x + 1, y + 1, entry.colour());
-                    }
-                }
+            // A hidden one is an outline in the dim colour, as well as its button saying so.
+            PlaceMarker.icon(
+                    graphics,
+                    entry.shown() ? entry.shape() : PlaceMarker.hollow(entry.shape()),
+                    left + half,
+                    top + font.lineHeight / 2,
+                    half,
+                    entry.shown() ? entry.colour() : tuning.dimColor(),
+                    0);
+            if (entry.edit().isEmpty()) {
+                CrtDraw.glowText(graphics, font, cut(entry.name()), wordsLeft(), top, tuning.phosphorColor());
             }
-            int textLeft = left + icon + GAP;
-            CrtDraw.glowText(graphics, font, entry.name().getString(), textLeft, top, tuning.phosphorColor());
-            entry.target()
-                    .ifPresent(target -> CrtDraw.glowText(
-                            graphics,
-                            font,
-                            target.distance().getString(),
-                            textLeft,
-                            top + font.lineHeight + 1,
-                            tuning.phosphorColor()));
+            CrtDraw.glowText(
+                    graphics,
+                    font,
+                    whereabouts(entry).getString(),
+                    wordsLeft(),
+                    top + font.lineHeight + 3,
+                    tuning.phosphorColor());
         }
+        int y = noteTop();
+        for (String line : note()) {
+            CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
+            y += font.lineHeight;
+        }
+        foot(graphics, tuning);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
+
+    /** Beside the button at the foot: which rows are shown when there are more, else the keys that close the list. */
+    private void foot(GuiGraphicsExtractor graphics, CrtTuning tuning) {
+        String words = list.hint()
+                .orElseGet(() -> Component.translatable(
+                                back.isPresent()
+                                        ? "screen.deepcharter.waypoints.hint_back"
+                                        : "screen.deepcharter.waypoints.hint",
+                                ScannerViewKeys.OPEN.getTranslatedKeyMessage())
+                        .getString());
         CrtDraw.glowText(
                 graphics,
                 font,
-                Component.translatable("screen.deepcharter.waypoints.hint", opener.getTranslatedKeyMessage())
-                        .getString(),
-                left,
-                contentBottom(MARGIN) - font.lineHeight,
+                words,
+                contentRight(MARGIN) - CrtText.width(font, words),
+                footTop() + (BUTTON_HEIGHT - font.lineHeight) / 2,
                 tuning.phosphorColor());
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 }

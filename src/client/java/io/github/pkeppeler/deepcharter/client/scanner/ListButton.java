@@ -1,0 +1,27 @@
+package io.github.pkeppeler.deepcharter.client.scanner;
+
+import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
+import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/** The button on a map that opens the waypoint list (#2289), which closes to the map again. */
+final class ListButton {
+    static final int WIDTH = 62;
+    static final int HEIGHT = 11;
+
+    private ListButton() {}
+
+    /** The button of {@code map}, its top right corner at ({@code right}, {@code top}). */
+    static CrtButton at(Screen map, int right, int top) {
+        return new CrtButton(
+                right - WIDTH,
+                top,
+                WIDTH,
+                HEIGHT,
+                Component.translatable("screen.deepcharter.waypoints.open"),
+                button -> ClientWaypoints.openList(Minecraft.getInstance(), Optional.of(map)));
+    }
+}

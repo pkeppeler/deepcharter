@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.hangar;
 
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import java.util.HashMap;
@@ -78,6 +79,7 @@ public final class WreckMarkers {
                 .flatMap(pod -> spotFor(server, pod)
                         .map(spot -> new WreckMarkerPayload(Optional.of(spot), !isHidden(server, pod))))
                 .orElse(NONE);
+        Waypoints.wreckLies(player, now.spot().isPresent());
         if (!now.equals(SENT.getOrDefault(player.getUUID(), NONE))) {
             ServerPlayNetworking.send(player, now);
             SENT.put(player.getUUID(), now);

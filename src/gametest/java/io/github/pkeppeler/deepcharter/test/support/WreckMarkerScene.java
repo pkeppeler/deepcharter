@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
+import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
@@ -187,7 +188,7 @@ public final class WreckMarkerScene {
         ClientWait.until(
                 context,
                 shown ? "the row switched on" : "the row switched off",
-                client -> WreckMarkerHud.waypoints().getFirst().shown() == shown);
+                client -> ClientWaypoints.rows(client).getFirst().shown() == shown);
     }
 
     /** Puts the Mole {@code down} blocks under {@code feet} and {@code south} of it, and wrecks it. */

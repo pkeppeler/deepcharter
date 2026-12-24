@@ -139,7 +139,8 @@ public final class PlaceMarker {
             int alpha,
             int colour) {}
 
-    private static SonarMarkView.Spot project(Camera camera, Target target, int guiWidth, int guiHeight) {
+    /** Where {@code target} is on a GUI {@code guiWidth} x {@code guiHeight} as {@code camera} sees it. */
+    public static SonarMarkView.Spot project(Camera camera, Target target, int guiWidth, int guiHeight) {
         return SonarMarkView.project(
                 camera.position(), camera.yRot(), camera.xRot(), target.at(), camera.getFov(), guiWidth, guiHeight, 0);
     }
@@ -148,9 +149,19 @@ public final class PlaceMarker {
      * Lays {@code target} out on a GUI {@code guiWidth} x {@code guiHeight} as {@code camera} sees it, clear of every
      * rect of {@code avoid}; empty when it is out of view or its icon has no free place, which the caller must then say
      * another way.
+     *
+     * @param lines the label's lines, the name first; none for an icon alone
+     * @param alpha how opaque it draws, 0 to 255
      */
     public static Optional<Placed> place(
-            Font font, Camera camera, Target target, int guiWidth, int guiHeight, List<HudKeepClear.Rect> avoid) {
+            Font font,
+            Camera camera,
+            Target target,
+            int guiWidth,
+            int guiHeight,
+            List<HudKeepClear.Rect> avoid,
+            List<Component> lines,
+            int alpha) {
         MarkerLook look = MarkerLook.current();
         SonarMarkView.Spot spot = project(camera, target, guiWidth, guiHeight);
         if (!spot.onScreen()) {
@@ -158,8 +169,7 @@ public final class PlaceMarker {
         }
         int size = look.iconPixels();
         HudKeepClear.Rect screen = new HudKeepClear.Rect("screen", 0, 0, guiWidth, guiHeight);
-        HudKeepClear.Rect wanted =
-                inside(screen, new HudKeepClear.Rect("marker", spot.x() - size / 2, spot.y() - size / 2, size, size));
+        HudKeepClear.Rect wanted = iconAt(spot, guiWidth, guiHeight);
         Optional<HudKeepClear.Rect> free = clearest(wanted, screen, avoid);
         if (free.isEmpty()) {
             return Optional.empty();
@@ -167,9 +177,12 @@ public final class PlaceMarker {
         HudKeepClear.Rect icon = free.get();
         boolean moved = !icon.equals(wanted);
         double angle = Math.atan2(spot.x() - (icon.x() + size / 2), (icon.y() + size / 2) - spot.y());
-        List<Component> lines = List.of(target.name(), target.distance());
+        if (lines.isEmpty()) {
+            return Optional.of(
+                    new Placed(icon, Optional.empty(), moved, angle, target.shape(), lines, alpha, target.colour()));
+        }
         int width = lines.stream().mapToInt(font::width).max().orElse(0);
-        int height = 2 * font.lineHeight;
+        int height = lines.size() * font.lineHeight;
         // Under the icon, else over it, else beside it, else the nearest free place to under it.
         List<HudKeepClear.Rect> round = new ArrayList<>(avoid);
         round.add(icon);
@@ -185,9 +198,15 @@ public final class PlaceMarker {
                 .filter(side -> round.stream().noneMatch(side::overlaps))
                 .findFirst()
                 .or(() -> clearest(under, screen, round));
-        double blocks = Math.hypot(target.across(), target.rise());
-        return Optional.of(
-                new Placed(icon, label, moved, angle, target.shape(), lines, look.alpha(blocks), target.colour()));
+        return Optional.of(new Placed(icon, label, moved, angle, target.shape(), lines, alpha, target.colour()));
+    }
+
+    /** The icon of a place at {@code spot}, before it steps aside for anything. */
+    public static HudKeepClear.Rect iconAt(SonarMarkView.Spot spot, int guiWidth, int guiHeight) {
+        int size = MarkerLook.current().iconPixels();
+        return inside(
+                new HudKeepClear.Rect("screen", 0, 0, guiWidth, guiHeight),
+                new HudKeepClear.Rect("marker", spot.x() - size / 2, spot.y() - size / 2, size, size));
     }
 
     private static HudKeepClear.Rect inside(HudKeepClear.Rect screen, HudKeepClear.Rect rect) {
@@ -252,19 +271,14 @@ public final class PlaceMarker {
         int cx = icon.x() + half;
         int cy = icon.y() + half;
         int fill = faded(placed.colour(), placed.alpha());
-        int frame = faded(look.frameColor(), placed.alpha());
-        for (int dy = -half; dy <= half; dy++) {
-            for (int dx = -half; dx <= half; dx++) {
-                if (inShape(dx, dy, half - 1, placed)) {
-                    graphics.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, fill);
-                } else if (inShape(dx - 1, dy, half - 1, placed)
-                        || inShape(dx + 1, dy, half - 1, placed)
-                        || inShape(dx, dy - 1, half - 1, placed)
-                        || inShape(dx, dy + 1, half - 1, placed)) {
-                    graphics.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, frame);
-                }
-            }
-        }
+        icon(
+                graphics,
+                placed.pointer() ? arrow(placed.angle()) : placed.shape(),
+                cx,
+                cy,
+                half - 1,
+                fill,
+                faded(look.frameColor(), placed.alpha()));
         placed.label().ifPresent(box -> {
             int y = box.y();
             int colour = fill;
@@ -276,18 +290,62 @@ public final class PlaceMarker {
         });
     }
 
-    /** Whether the pixel ({@code dx}, {@code dy}) from the icon's middle is part of its shape or its arrowhead. */
-    private static boolean inShape(int dx, int dy, int half, Placed placed) {
-        if (!placed.pointer()) {
-            return placed.shape().fills(dx, dy, half);
+    /**
+     * Draws {@code shape} round ({@code cx}, {@code cy}), {@code half} pixels each way, in {@code fill} with a line of
+     * {@code frame} round it. A run of pixels alike is one rectangle, as many icons can show at once.
+     */
+    public static void icon(GuiGraphicsExtractor graphics, Shape shape, int cx, int cy, int half, int fill, int frame) {
+        for (int dy = -half - 1; dy <= half + 1; dy++) {
+            int from = -half - 1;
+            int colour = 0;
+            for (int dx = -half - 1; dx <= half + 2; dx++) {
+                int here = dx > half + 1 ? 0 : pixel(shape, dx, dy, half, fill, frame);
+                if (here != colour) {
+                    if (colour != 0) {
+                        graphics.fill(cx + from, cy + dy, cx + dx, cy + dy + 1, colour);
+                    }
+                    from = dx;
+                    colour = here;
+                }
+            }
         }
-        // In the arrow's own frame: ahead along the way it points, side across it. A triangle with its tip ahead.
-        double ahead = dx * Math.sin(placed.angle()) - dy * Math.cos(placed.angle());
-        double side = dx * Math.cos(placed.angle()) + dy * Math.sin(placed.angle());
-        return ahead >= -half && ahead <= half && Math.abs(side) <= (half - ahead) * 0.6 + 0.5;
     }
 
-    private static int faded(int colour, int alpha) {
+    private static int pixel(Shape shape, int dx, int dy, int half, int fill, int frame) {
+        if (shape.fills(dx, dy, half)) {
+            return fill;
+        }
+        return beside(shape, dx, dy, half) ? frame : 0;
+    }
+
+    private static boolean beside(Shape shape, int dx, int dy, int half) {
+        return shape.fills(dx - 1, dy, half)
+                || shape.fills(dx + 1, dy, half)
+                || shape.fills(dx, dy - 1, half)
+                || shape.fills(dx, dy + 1, half);
+    }
+
+    /** The outline of {@code shape} alone: a place that is not where the view is. */
+    public static Shape hollow(Shape shape) {
+        return (dx, dy, half) -> shape.fills(dx, dy, half)
+                && !(shape.fills(dx - 1, dy, half)
+                        && shape.fills(dx + 1, dy, half)
+                        && shape.fills(dx, dy - 1, half)
+                        && shape.fills(dx, dy + 1, half));
+    }
+
+    /** A triangle that points along {@code angle}, radians clockwise from up. */
+    private static Shape arrow(double angle) {
+        return (dx, dy, half) -> {
+            // In the arrow's own frame: ahead along the way it points, side across it.
+            double ahead = dx * Math.sin(angle) - dy * Math.cos(angle);
+            double side = dx * Math.cos(angle) + dy * Math.sin(angle);
+            return ahead >= -half && ahead <= half && Math.abs(side) <= (half - ahead) * 0.6 + 0.5;
+        };
+    }
+
+    /** {@code colour} at {@code alpha} of 255. */
+    public static int faded(int colour, int alpha) {
         return ARGB.multiplyAlpha(colour, alpha / 255f);
     }
 }

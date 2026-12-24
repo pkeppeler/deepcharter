@@ -8,6 +8,10 @@ import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
+import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
+import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
+import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -120,6 +124,15 @@ public final class ExploredViewScreen extends Screen {
 
     private static final int OPENING_SCALE = 5;
 
+    /** A waypoint's icon reaches this many pixels from its middle, its outline left out. */
+    private static final int ICON_HALF = 3;
+
+    /** How opaque the icon of a waypoint off the cut is, of 255. */
+    private static final int OFF_CUT_ALPHA = 170;
+
+    /** The width a waypoint's name is cut to where the whole one has no room. */
+    private static final int SHORT_NAME = 60;
+
     private final MapFeatures features;
     private final Map<MapPlane, ExploredPicture> pictures = new EnumMap<>(MapPlane.class);
     private MapPlane large;
@@ -192,7 +205,19 @@ public final class ExploredViewScreen extends Screen {
             pictures.put(plane, new ExploredPicture(plane));
         }
         moveTo(pod);
+    }
+
+    /** Shown for the first time, or again once the waypoint list over it has closed. */
+    @Override
+    public void added() {
+        super.added();
         ClientPlayNetworking.send(new ExploredViewPayload(true));
+    }
+
+    @Override
+    protected void init() {
+        Pane pane = panes().getFirst();
+        addRenderableWidget(ListButton.at(this, pane.right(), pane.top() - ListButton.HEIGHT - 2));
     }
 
     /** Puts the crosshair, and the middle of the view, at {@code pos}. */
@@ -273,7 +298,7 @@ public final class ExploredViewScreen extends Screen {
     public List<int[]> lineWidths() {
         List<int[]> lines = new ArrayList<>();
         for (Pane pane : panes()) {
-            int beside = pane.plane() == large ? 2 * MARGIN + font.width(type(zoom())) : 0;
+            int beside = pane.plane() == large ? 3 * MARGIN + ListButton.WIDTH + font.width(type(zoom())) : 0;
             lines.add(new int[] {font.width(type(title(pane.plane()))) + beside, pane.width()});
         }
         for (Component line : hints()) {
@@ -310,7 +335,8 @@ public final class ExploredViewScreen extends Screen {
     }
 
     private List<Pane> panes() {
-        int top = MARGIN + LINE;
+        // Under a camera notch, which would hide the titles and the button over the views.
+        int top = HudTop.margin(Minecraft.getInstance()) + MARGIN + LINE;
         int bottom = height - MARGIN - 2 * LINE;
         List<Pane> panes = new ArrayList<>();
         boolean three = width >= WIDE && features.fromAbove();
@@ -370,7 +396,8 @@ public final class ExploredViewScreen extends Screen {
             CrtDraw.glowText(graphics, font, type(title(pane.plane())), pane.left(), line, crt.phosphorColor());
             if (isLarge) {
                 Component zoom = type(zoom());
-                CrtDraw.glowText(graphics, font, zoom, right - font.width(zoom) - MARGIN, line, crt.phosphorColor());
+                int left = right - ListButton.WIDTH - MARGIN - font.width(zoom);
+                CrtDraw.glowText(graphics, font, zoom, left, line, crt.phosphorColor());
             }
             CrtDraw.border(
                     graphics,
@@ -398,7 +425,12 @@ public final class ExploredViewScreen extends Screen {
         List<Component> lines = new ArrayList<>();
         // A long name takes both lines; a find's is short, and leaves one for what it is worth.
         hover(mouseX, mouseY).ifPresent(line -> wrapped(line).forEach(part -> lines.add(Component.literal(part))));
-        worth(mouseX, mouseY).ifPresent(lines::add);
+        waypointAt(mouseX, mouseY)
+                .map(WaypointRow::edit)
+                .<Component>map(edit -> Component.translatable(
+                        "screen.deepcharter.explored.waypoint_" + (edit.isPresent() ? "edit" : "list")))
+                .or(() -> worth(mouseX, mouseY))
+                .ifPresent(lines::add);
         return lines.isEmpty() ? hints() : lines;
     }
 
@@ -411,11 +443,15 @@ public final class ExploredViewScreen extends Screen {
     }
 
     /**
-     * What is under the pointer, how deep it lies and how far it is from the pod: the block as it was last seen, or
+     * What is under the pointer, how deep it lies and how far it is from the pod: a waypoint, or else the block as it was last seen, or
      * from above at all depths the highest open space.
      */
     // test-seam: the client test reads the line without reading pixels
     public Optional<Component> hover(double mouseX, double mouseY) {
+        Optional<WaypointRow> waypoint = waypointAt(mouseX, mouseY);
+        if (waypoint.isPresent()) {
+            return waypoint.flatMap(row -> placeOf(row).map(pos -> line(row.name(), pos)));
+        }
         Optional<BlockPos> at = blockAt(mouseX, mouseY);
         Optional<Pane> pane = paneAt(mouseX, mouseY);
         if (at.isEmpty() || pane.isEmpty()) {
@@ -469,7 +505,7 @@ public final class ExploredViewScreen extends Screen {
         Component wide = Component.translatable(hint + (above ? "with_scan_above" : "with_scan"), first);
         return List.of(
                 font.width(type(wide)) <= width - 2 * MARGIN ? wide : first,
-                Component.translatable(hint + keys + ".2", key));
+                Component.translatable(hint + keys + ".2", key, ScannerViewScreen.CENTRE_KEY_NAME));
     }
 
     private Component zoom() {
@@ -543,6 +579,7 @@ public final class ExploredViewScreen extends Screen {
             frame(pane).ifPresent(frame -> nameFrame(pane, frame, labels, look));
         }
         notice(pane, labels, look);
+        waypoints(graphics, pane, labels, look);
         podMark(graphics, pane, labels, look);
         if (plane.isUpright()) {
             ruler(graphics, pane, labels, look);
@@ -770,7 +807,12 @@ public final class ExploredViewScreen extends Screen {
 
     /** How far the pod lies off what {@code plane} shows, or 0 when it is in it. */
     private int podOff(MapPlane plane, PodEntity pod) {
-        int depth = plane.depth(pod.blockPosition());
+        return offCut(plane, pod.blockPosition());
+    }
+
+    /** How far {@code pos} lies off what {@code plane} shows, or 0 when it is in it. */
+    private int offCut(MapPlane plane, BlockPos pos) {
+        int depth = plane.depth(pos);
         int cut = plane.depth(crosshair);
         return ExploredPicture.inCut(depth, cut) || (plane == MapPlane.ABOVE && allDepths) ? 0 : depth - cut;
     }
@@ -824,6 +866,115 @@ public final class ExploredViewScreen extends Screen {
                 screenY(pane, pane.plane().down(pod.blockPosition()) + 0.5) - half,
                 2 * half + 1,
                 2 * half + 1);
+    }
+
+    /** The block a waypoint is on in the level shown; empty where it cannot be told. */
+    private static Optional<BlockPos> placeOf(WaypointRow row) {
+        return row.target().map(target -> BlockPos.containing(target.at()));
+    }
+
+    /** The waypoints that are not hidden, which every view shows; the one the list has first is drawn last, on top. */
+    private List<WaypointRow> waypoints() {
+        return ClientWaypoints.rows(minecraft).stream()
+                .filter(row -> row.shown() && row.target().isPresent())
+                .toList()
+                .reversed();
+    }
+
+    /** The middle of the icon of a waypoint at {@code pos}. */
+    private ScreenPosition iconAt(Pane pane, BlockPos pos) {
+        return new ScreenPosition(
+                screenX(pane, pane.plane().across(pos) + 0.5),
+                screenY(pane, pane.plane().down(pos) + 0.5));
+    }
+
+    /** The waypoint whose icon is under the pointer, the one on top first. */
+    private Optional<WaypointRow> waypointAt(double mouseX, double mouseY) {
+        int reach = ICON_HALF + 1;
+        return paneAt(mouseX, mouseY)
+                .flatMap(pane -> waypoints().reversed().stream()
+                        .filter(row -> placeOf(row)
+                                .map(pos -> iconAt(pane, pos))
+                                .filter(at -> mouseX >= at.x() - reach
+                                        && mouseX < at.x() + reach + 1
+                                        && mouseY >= at.y() - reach
+                                        && mouseY < at.y() + reach + 1)
+                                .isPresent())
+                        .findFirst());
+    }
+
+    /**
+     * The player's waypoints (#2289): an icon on each one's place, and in the large view its name. One that is not in
+     * the level or cut shown is hollow and dimmer and says how far off it is, as the pod is. A name with no room is cut
+     * short and then left out: the line under the map has it.
+     */
+    private void waypoints(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look) {
+        for (WaypointRow row : waypoints()) {
+            BlockPos pos = placeOf(row).orElseThrow();
+            ScreenPosition at = iconAt(pane, pos);
+            if (!pane.contains(at.x(), at.y())) {
+                continue;
+            }
+            int off = offCut(pane.plane(), pos);
+            PlaceMarker.icon(
+                    graphics,
+                    off == 0 ? row.shape() : PlaceMarker.hollow(row.shape()),
+                    at.x(),
+                    at.y(),
+                    ICON_HALF,
+                    off == 0 ? row.colour() : PlaceMarker.faded(row.colour(), OFF_CUT_ALPHA),
+                    look.rulerLabelBackColor());
+            labels.keepClear(new ScreenRectangle(
+                    at.x() - ICON_HALF - 1, at.y() - ICON_HALF - 1, 2 * ICON_HALF + 3, 2 * ICON_HALF + 3));
+            if (pane.plane() == large) {
+                nameWaypoint(pane, labels, row, at, off);
+            }
+        }
+    }
+
+    private void nameWaypoint(Pane pane, MapLabels labels, WaypointRow row, ScreenPosition at, int off) {
+        String whole = row.name().getString();
+        for (String name : List.of(whole, CrtText.cut(font, whole, SHORT_NAME))) {
+            Component text = off == 0
+                    ? Component.literal(name)
+                    : Component.translatable(
+                            "screen.deepcharter.explored.waypoint_away",
+                            name,
+                            pane.plane().offset(off));
+            int beside = ICON_HALF + 1 + 2 * CLEAR;
+            int width = labels.width(text);
+            int row0 = at.y() - LETTERS / 2;
+            if (labels.place(text, at.x() + beside, row0, row.colour())
+                    || labels.place(text, at.x() - beside - width, row0, row.colour())
+                    || labels.place(text, at.x() - width / 2, at.y() - beside - LETTERS, row.colour())
+                    || labels.place(text, at.x() - width / 2, at.y() + beside, row.colour())) {
+                return;
+            }
+        }
+    }
+
+    /** The waypoint's place that a right click at the pointer means: what the line under the map names there. */
+    private Optional<BlockPos> markedAt(double mouseX, double mouseY) {
+        Optional<Pane> pane = paneAt(mouseX, mouseY);
+        Optional<BlockPos> at = blockAt(mouseX, mouseY);
+        return pane.isPresent() && pane.get().plane() == MapPlane.ABOVE && allDepths
+                ? at.map(pos -> ClientExplored.highestSpace(pos).orElse(pos))
+                : at;
+    }
+
+    /** Opens the screen of the waypoint under the pointer, or for a new one there. */
+    private void mark(double mouseX, double mouseY) {
+        Optional<WaypointRow> on = waypointAt(mouseX, mouseY);
+        if (on.isPresent()) {
+            on.get()
+                    .edit()
+                    .ifPresentOrElse(
+                            edit -> edit.accept(this), () -> ClientWaypoints.openList(minecraft, Optional.of(this)));
+            return;
+        }
+        markedAt(mouseX, mouseY)
+                .filter(pos -> !level().isOutsideBuildHeight(pos))
+                .ifPresent(pos -> ClientWaypoints.addAt(minecraft, pos, this));
     }
 
     /** Keeps the labels off the crosshair's box, off its marks at the edges, and off the pod. */
@@ -1237,6 +1388,9 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) {
+            return true;
+        }
         pressed = Optional.of(new Vec2((float) event.x(), (float) event.y()));
         dragsLarge = paneAt(event.x(), event.y())
                 .filter(pane -> pane.plane() == large)
@@ -1246,12 +1400,16 @@ public final class ExploredViewScreen extends Screen {
 
     /**
      * A press that is let go where it was made moves the crosshair there; a small view so clicked becomes the large
-     * one.
+     * one. With the right button it marks the place, as map mods do.
      */
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         boolean clicked = pressed.isPresent();
         pressed = Optional.empty();
+        if (clicked && event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+            mark(event.x(), event.y());
+            return true;
+        }
         if (!clicked || !features.fromAbove()) {
             return true;
         }

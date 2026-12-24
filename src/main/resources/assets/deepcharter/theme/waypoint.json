@@ -1,0 +1,17 @@
+{
+  "diamondColor": "#FFFFE14D",
+  "squareColor": "#FF5AA9FF",
+  "circleColor": "#FF5BE07A",
+  "plusColor": "#FFFFFFFF",
+  "hourglassColor": "#FFC58BFF",
+  "ringColor": "#FF4FE3E3",
+  "frameColor": "#FFFF8AC2",
+  "barsColor": "#FFD2A878",
+  "columnAlpha": 170,
+  "columnEdgeColor": "#60000000",
+  "columnNearBlocks": 48,
+  "columnFarBlocks": 160,
+  "lookPixels": 40,
+  "labelBlocks": 24,
+  "mostLabels": 3
+}
