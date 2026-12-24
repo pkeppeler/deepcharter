@@ -21,6 +21,7 @@ import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.Ticket;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.phys.Vec3;
@@ -95,6 +96,28 @@ public final class ClientWait {
             }
             context.waitTicks(1);
         }
+    }
+
+    /**
+     * Waits until the world is drawn round the player: no screen open, the player's own section compiled and visible,
+     * then every queued section rendered. Call it before a picture, or before reading what the level draws:
+     * {@code hasRenderedAllSections} alone is true before anything is queued (#2341).
+     */
+    public static void worldDrawn(ClientGameTestContext context) {
+        until(
+                context,
+                "the world round the player drawn",
+                client -> client.gui.screen() == null
+                        && ownSectionDrawn(client)
+                        && client.levelRenderer.hasRenderedAllSections(),
+                client -> "own section compiled and visible: " + ownSectionDrawn(client) + ", all sections rendered: "
+                        + client.levelRenderer.hasRenderedAllSections() + ", " + describe(client));
+    }
+
+    private static boolean ownSectionDrawn(Minecraft client) {
+        return client.levelRenderer.isSectionCompiledAndVisible(
+                ClientSession.player(client).blockPosition(),
+                Util.toMillis(client.options.chunkSectionFadeInTime().get()));
     }
 
     /**

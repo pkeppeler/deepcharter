@@ -1,6 +1,7 @@
 """Tests the await-budget gate in gradle/gametest.gradle.kts: an @GameTest method of a server class that waits under a FarChunks.Deadline,
 in its body or in a method of the same file it calls, fails the build when its maxTicks is below FarChunks.AWAIT_BUDGET_TICKS or cannot
-be read (#1996).
+be read (#1996). So does one that waits for a chunk to load in ticks: a load check in a thenWaitUntil or succeedWhen, or a call of
+MockPlayers.arrive, unless the annotation carries the marker with a reason (#2341).
 
 Its fixture trees go through the scan of generateGametestModJson in one Gradle run (gate_checks.py, gate_batch.py), so it needs the
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
@@ -101,6 +102,59 @@ CLEAN = {
         extra=f"    private static void poll(GameTestHelper helper) {{\n        {WAIT}\n    }}\n",
     ),
 }
+LOADED = 'if (level.getChunkSource().getChunkNow(0, 0) == null) throw new IllegalStateException();'
+POLL_LOADED = f"helper.succeedWhen(() -> {{ {LOADED} }});"
+ARRIVE = "var arriving = MockPlayers.arrive(helper, \"late\");"
+
+# Clean files of the load rule.
+CLEAN |= {
+    "LoadBudgetTest.java": server_class("LoadBudgetTest", "@GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)", body=POLL_LOADED),
+    "LoadMarkedTest.java": server_class(
+        "LoadMarkedTest", "// await-budget-ok: the chunk is the test's own structure\n    @GameTest(maxTicks = 100)", body=POLL_LOADED),
+    "LoadOutsidePollTest.java": server_class("LoadOutsidePollTest", "@GameTest(maxTicks = 20)", body=f"{LOADED}\n        helper.succeed();"),
+    "PollWithoutLoadTest.java": server_class(
+        "PollWithoutLoadTest", "@GameTest(maxTicks = 20)", body=f"{LOADED}\n        helper.succeedWhen(() -> helper.getTick());"),
+    # The limit: the gate goes by name, so it cannot see the load behind another class's helper.
+    "LoadElsewhereTest.java": server_class(
+        "LoadElsewhereTest", "@GameTest(maxTicks = 20)", body="helper.succeedWhen(() -> SeamSite.awaitArrival(helper));"),
+}
+
+# label: (annotation, body, extra members)
+LOAD_VIOLATIONS = {
+    "getChunkNow in succeedWhen": ("@GameTest(maxTicks = 100)", POLL_LOADED, ""),
+    "getChunkNow in thenWaitUntil at the default maxTicks": (
+        "@GameTest", f"helper.startSequence().thenWaitUntil(() -> {{ {LOADED} }});", ""),
+    "a load check in a poll's helper": (
+        "@GameTest(maxTicks = 100)",
+        "helper.succeedWhen(() -> loaded(helper));",
+        f"    private static void loaded(GameTestHelper helper) {{\n        {LOADED}\n    }}\n",
+    ),
+    "a load check in a helper the poll names": (
+        "@GameTest(maxTicks = 100)",
+        "helper.startSequence().thenWaitUntil(this::loaded);",
+        f"    private void loaded() {{\n        {LOADED}\n    }}\n",
+    ),
+    "a helper's own poll": (
+        "@GameTest(maxTicks = 100)",
+        "poll(helper);",
+        f"    private static void poll(GameTestHelper helper) {{\n        {POLL_LOADED}\n    }}\n",
+    ),
+    "an entity-ticking check by method reference": (
+        "@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> spots.forEach(level::isPositionEntityTicking));", ""),
+    **{f"{check} in a poll": ("@GameTest(maxTicks = 100)", f"helper.succeedWhen(() -> {check});", "") for check in (
+        "level.isPositionEntityTicking(pos)", "source.isEntityTicking(0L)", "level.areEntitiesLoaded(0L)",
+        "source.hasChunk(0, 0)", "level.isLoaded(pos)")},
+    "a player's arrival": ("@GameTest(maxTicks = 600)", ARRIVE, ""),
+    "a player's arrival by method reference": (
+        "@GameTest(maxTicks = 100)", "names.forEach(MockPlayers::arrive);", ""),
+    "a player's arrival in a helper": (
+        "@GameTest",
+        "join(helper);",
+        f"    private static void join(GameTestHelper helper) {{\n        {ARRIVE}\n    }}\n",
+    ),
+    "a method call for a budget": ("@GameTest(maxTicks = ticks())", ARRIVE, ""),
+}
+
 HELPER = f"    private static void poll(GameTestHelper helper) {{\n        {WAIT}\n    }}\n"
 # label: (annotation, body, extra members, what the message must name)
 VIOLATIONS = {
@@ -192,6 +246,7 @@ def fixture(extra: dict[str, str]) -> dict[str, str]:
 CASES = {
     "clean": Case(fixture({}), None),
     **{label: Case(fixture({"LightsTest.java": server_class("LightsTest", annotation, body, extra, HEADERS.get(label, ""))}), None) for label, (annotation, body, extra, _) in VIOLATIONS.items()},
+    **{label: Case(fixture({"LightsTest.java": server_class("LightsTest", annotation, body, extra)}), None) for label, (annotation, body, extra) in LOAD_VIOLATIONS.items()},
     "an annotation with no method": Case(fixture({"LightsTest.java": UNTIED}), None),
 }
 
@@ -214,6 +269,18 @@ class AwaitBudgetGateTest(unittest.TestCase):
                 self.assertIn("waits under a FarChunks.Deadline", result.message)
                 self.assertIn(named, result.message)
                 self.assertIn("AWAIT_BUDGET_TICKS", result.message)
+                for path in CLEAN:
+                    self.assertNotRegex(result.message, rf"(?<!\w){re.escape(PurePosixPath(path).stem)}\.\w+ \(line")
+
+    def test_a_load_waited_for_in_ticks_under_a_short_max_ticks_fails(self):
+        for label in LOAD_VIOLATIONS:
+            with self.subTest(label):
+                result = outcome(label)
+                self.assertFalse(result.ok, f"the gate should fail the build for {label}")
+                self.assertIn("LightsTest.waits (line ", result.message)
+                self.assertIn("waits for a chunk to load", result.message)
+                self.assertIn("AWAIT_BUDGET_TICKS", result.message)
+                self.assertIn("a load behind another class's helper slips through", result.message)
                 for path in CLEAN:
                     self.assertNotRegex(result.message, rf"(?<!\w){re.escape(PurePosixPath(path).stem)}\.\w+ \(line")
 
