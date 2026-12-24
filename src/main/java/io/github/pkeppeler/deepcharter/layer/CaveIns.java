@@ -33,8 +33,8 @@ import net.minecraft.world.phys.AABB;
 /**
  * The cave-in (#987, ADR 0081): the roof of natural rock over a person on foot comes down {@link CaveInTuning#warnTicks()} after a creak,
  * except where a roof bolt ({@link RoofBoltBlock}) holds it. Only natural rock ({@link HazardBlocks#NATURAL_ROCK}) falls, as rock that lies
- * where it lands, so a cave-in blocks a stretch of tunnel and does not erase it. Overgrowth against a ceiling holds it until the growth
- * is cut (#1117).
+ * where it lands, so a cave-in blocks a stretch of tunnel and does not erase it. Overgrowth against a ceiling holds it until the growth is
+ * cut (#1117).
  *
  * <p>A blast ({@link #blasted}) starts one over each person it may shake; {@link #shake} is the call an earthquake or a creature would
  * make. A cave-in that has creaked and not fallen is held in memory, not saved, and forgotten when the server stops.
@@ -325,8 +325,8 @@ public final class CaveIns {
 
     /**
      * Why a roof bolt cannot hang under {@code roof}, as a lang key suffix under {@code message.deepcharter.repair.}: the roof must be bare
-     * natural rock with an empty cell under it and no other bolt within {@code spacing}. Empty when it can. Overgrowth in either place is
-     * its own reason: growth hides the rock, so a player's click lands on the growth.
+     * natural rock with an empty cell under it and no other bolt within {@code spacing}. Empty when it can. Overgrowth in either place is its
+     * own reason: growth hides the rock, so a player's click lands on the growth.
      */
     public static Optional<String> boltRefusal(ServerLevel level, BlockPos roof, double spacing) {
         BlockPos cell = roof.below();

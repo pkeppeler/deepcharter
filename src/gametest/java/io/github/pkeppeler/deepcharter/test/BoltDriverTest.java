@@ -721,7 +721,7 @@ public class BoltDriverTest {
                 Blocks.AIR);
     }
 
-    /** Grows overgrowth over every column a cave-in at {@code along} reads, in the rows {@code from} to 2 of a raised bore. */
+    /** Grows overgrowth over every column a cave-in at {@code along} reads, in rows {@code from} to 2 of a raised bore. */
     private static void grow(Corridor corridor, int along, int from) {
         for (int at = along - CAVE_IN.stretchRadius(); at <= along + CAVE_IN.stretchRadius(); at++) {
             for (int up = from; up <= 2; up++) {
