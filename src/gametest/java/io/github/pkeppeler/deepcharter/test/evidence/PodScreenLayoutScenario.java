@@ -35,26 +35,8 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
             ClientWait.arrived(context, singleplayer.getServer());
             for (EntityType<PodEntity> type : FittedPods.TYPES) {
                 String pod = FittedPods.nameOf(type);
-                int id = singleplayer.getServer().computeOnServer(server -> {
-                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                    return FittedPods.beside(server, player, type).getId();
-                });
-                ClientWait.until(
-                        context,
-                        "the " + pod + " on the client",
-                        client -> ClientSession.player(client).level().getEntity(id) instanceof PodEntity);
-                singleplayer.getServer().runOnServer(server -> {
-                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                    FittedPods.open(player, podOnServer(server, id));
-                });
-                ClientWait.screen(context, PodScreen.class);
-                PodScreen screen = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
-                ClientWait.until(
-                        context,
-                        "the parts on the screen",
-                        client -> screen.getMenu()
-                                .partSlot(ComponentTrack.FUEL_TANK)
-                                .hasItem());
+                int id = FittedPods.stage(context, singleplayer, type);
+                PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
                 context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
                 typeOut(context, () -> screen.typewriter().done());
                 context.runOnClient(client -> client.gui.toastManager().clear());

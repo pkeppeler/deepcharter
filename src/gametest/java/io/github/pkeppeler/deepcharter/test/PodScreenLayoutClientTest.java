@@ -109,16 +109,15 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
     private static List<String> problemsOn(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, EntityType<PodEntity> type) {
         String pod = FittedPods.nameOf(type);
-        int id = singleplayer.getServer().computeOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            player.getInventory().clearContent();
-            return FittedPods.beside(server, player, type).getId();
-        });
-        ClientWait.until(
-                context,
-                "the " + pod + " on the client",
-                client -> ClientSession.player(client).level().getEntity(id) instanceof PodEntity);
-        PodScreen onFoot = open(context, singleplayer, id);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .clearContent());
+        int id = FittedPods.stage(context, singleplayer, type);
+        PodScreen onFoot = FittedPods.openScreen(context, singleplayer, id);
         context.runOnClient(client -> onFoot.typewriter().advance(TYPING_SECONDS));
         List<String> problems = new ArrayList<>(overlaps(context, onFoot, pod + ", intro", "TERMINAL."));
         context.runOnClient(client -> onFoot.getMenu().refusedByServer(PodMenu.fittedForGood()));
@@ -141,7 +140,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity
                         && ClientSession.player(client).getInventory().countItem(OreRegistry.item(OreType.GOLDIUM))
                                 == 1);
-        PodScreen seated = open(context, singleplayer, id);
+        PodScreen seated = FittedPods.openScreen(context, singleplayer, id);
         context.waitTicks(HIDDEN_TICKS);
         int typed = context.computeOnClient(client -> seated.typewriter().revealed());
         require(
@@ -151,9 +150,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 context,
                 seated,
                 pod + ", loose ore",
-                context.computeOnClient(client -> Component.translatable("screen.deepcharter.pod.loose", "")
-                        .getString()
-                        .substring(0, "Loose ore".length()))));
+                context.computeOnClient(client -> looseLine().getString())));
         close(context);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -173,21 +170,6 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             return pod;
         }
         throw new AssertionError("no pod " + id + " on the server");
-    }
-
-    private static PodScreen open(ClientGameTestContext context, TestSingleplayerContext singleplayer, int id) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            FittedPods.open(player, pod(player, id));
-        });
-        ClientWait.screen(context, PodScreen.class);
-        PodScreen screen = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
-        ClientWait.until(
-                context,
-                "the pod's numbers on its screen",
-                client -> screen.getMenu().tankTenths() > 0
-                        && screen.getMenu().partSlot(ComponentTrack.FUEL_TANK).hasItem());
-        return screen;
     }
 
     private static void close(ClientGameTestContext context) {
@@ -228,8 +210,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         return context.computeOnClient(client -> {
             List<Component> lines = new ArrayList<>(refusals(client));
             lines.add(Component.translatable("screen.deepcharter.pod.intro"));
-            lines.add(Component.translatable(
-                    "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor())));
+            lines.add(looseLine());
             int right = screen.width - PanelLook.current().content().right();
             List<String> found = new ArrayList<>();
             for (Component line : lines) {
@@ -246,6 +227,11 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             }
             return found;
         });
+    }
+
+    private static Component looseLine() {
+        return Component.translatable(
+                "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor()));
     }
 
     /** Every refusal the pod screen can show, those of a part slot's fitting rules too, with the widest arguments. */

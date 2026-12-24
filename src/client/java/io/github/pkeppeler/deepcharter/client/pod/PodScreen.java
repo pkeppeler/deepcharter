@@ -47,8 +47,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int READOUT_X = GAUGE_X + GAUGE_WIDTH + 12;
 
     private static final int LINE = 9;
-    /** The first readout: its box ends where the frame of the rack's slot under the last one starts. */
-    private static final int READOUTS_Y = PodMenu.PARTS_Y - 1;
+    /** The first readout: four lines end where the frame of the rack's slot starts, under the last one. */
+    private static final int READOUTS_Y = PodMenu.RACK_Y - 1 - 4 * LINE;
     /** The line over the hold and the inventory that names them. */
     private static final int LABEL_Y = PodMenu.INVENTORY_Y - 12;
 
