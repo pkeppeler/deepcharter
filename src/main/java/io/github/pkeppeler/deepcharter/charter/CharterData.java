@@ -404,7 +404,7 @@ public final class CharterData extends SavedData {
     }
 
     /**
-     * Every verb changes the account or the debt through here, which writes the play log's line (#2350): no listener has
+     * Every verb moves money through here, which writes the play log's line (#2350): no listener has
      * to hear of it, and none can be left out.
      */
     private Optional<CharterRefusal> move(CharterId id, Payment payment, UnaryOperator<Charter> change) {
