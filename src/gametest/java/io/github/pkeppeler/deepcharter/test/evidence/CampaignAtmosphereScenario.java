@@ -35,10 +35,10 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.Strays;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -60,8 +60,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -525,7 +523,7 @@ public class CampaignAtmosphereScenario extends EvidenceScenario {
                 context,
                 "the surface ready for " + name,
                 () -> {
-                    server.runOnServer(CampaignAtmosphereScenario::discardStrays);
+                    server.runOnServer(Strays::discard);
                     context.runOnClient(client -> client.particleEngine.clearParticles());
                     // tick-wait: a poll's gap; the conditions after it are what is awaited
                     context.waitTicks(READY_POLL_TICKS);
@@ -537,26 +535,10 @@ public class CampaignAtmosphereScenario extends EvidenceScenario {
                 () -> "chunks, sections, light or strays not settled");
     }
 
-    private static void discardStrays(MinecraftServer server) {
-        for (ServerLevel level : server.getAllLevels()) {
-            List<Entity> strays = new ArrayList<>();
-            level.getAllEntities().forEach(entity -> {
-                if (isStray(entity)) {
-                    strays.add(entity);
-                }
-            });
-            strays.forEach(Entity::discard);
-        }
-    }
-
-    private static boolean isStray(Entity entity) {
-        return entity instanceof Mob || entity instanceof ItemEntity;
-    }
-
     /** True when the client holds every chunk of its render distance round the player, has rendered every section, and draws no stray. */
     private static boolean clientReady(Minecraft client) {
         for (Entity entity : ClientLight.clientLevel(client).entitiesForRendering()) {
-            if (isStray(entity)) {
+            if (Strays.isStray(entity)) {
                 return false;
             }
         }

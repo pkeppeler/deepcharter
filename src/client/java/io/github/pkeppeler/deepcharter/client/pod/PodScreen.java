@@ -1,16 +1,20 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
+import io.github.pkeppeler.deepcharter.client.pod.mixin.SlotPositionAccess;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtMenuScreen;
+import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import io.github.pkeppeler.deepcharter.ore.LooseOre;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
@@ -25,6 +29,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -35,6 +40,11 @@ import org.jspecify.annotations.Nullable;
  * sizes, the hopper's and rack's slots right of the parts, and a page of the hold beside the inventory and its offhand
  * slot, with buttons to turn the page when the hold takes more than one. An empty part slot names the stock part or the
  * empty track when the cursor is on it, and a hold stack's tooltip names the key that dumps it.
+ *
+ * <p>A window whose content is narrower than all that side by side (#2365) gets a narrow layout with two views over the
+ * pack, each with its tab beside it: {@link View#PARTS} and {@link View#CARGO}. It moves the client's slots and nothing
+ * else, so the menu, its hold page and every click are the same in both layouts. A shift-click into a slot of the view
+ * not shown is said on the message line ({@link #moved}).
  */
 public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int SLOT = PodMenu.SLOT_SIZE;
@@ -62,20 +72,151 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     /** The widest a ghost slot's tooltip line runs before it wraps: well inside the narrowest GUI's 320. */
     public static final int GHOST_TOOLTIP_WIDTH = 160;
 
+    /** The content the wide layout takes: to the hold's right edge. */
+    private static final int WIDE_WIDTH = PodMenu.HOLD_X + PodMenu.HOLD_COLUMNS * SLOT - 1;
+
+    /** Narrow: the rack's row, the last row of parts, so the readouts have the room over it. */
+    private static final int NARROW_RACK_Y = PodMenu.PARTS_Y + 3 * SLOT;
+    /**
+     * Narrow: the content of the narrowest GUI, 320 wide less the CRT's margins, where the panel does not fit. The
+     * narrow layout takes no more.
+     */
+    private static final int NARROW_WIDTH = 272;
+
+    private static final int NARROW_STORES_COLUMNS = 4;
+    /** Narrow: the column right of the hold, for the hopper's rows and the strongbox's under them. */
+    private static final int NARROW_STORES_X = NARROW_WIDTH - NARROW_STORES_COLUMNS * SLOT + 1;
+    /** Narrow: the message line, over the pack with room to wrap once. */
+    private static final int NARROW_MESSAGE_Y = PodMenu.INVENTORY_Y - 25;
+    /** Narrow: the column right of the offhand, for the pack's name and the buttons. */
+    private static final int NARROW_SIDE_X = PodMenu.OFFHAND_X + SLOT + 3;
+
+    /** Narrow: the two tabs share the column, a gap between them. */
+    private static final int TAB_WIDTH = (NARROW_WIDTH - NARROW_SIDE_X - 2) / 2;
+    /** Narrow: the tabs' row, well under the pack's name, and the page buttons' under it. */
+    private static final int TABS_Y = PodMenu.INVENTORY_Y + 40;
+
+    private static final int NARROW_PAGES_Y = TABS_Y + PAGE_BUTTON + 6;
+    /** Narrow: the hold's left edge, over the pack's, a frame in from the content's. */
+    private static final int PACK_X = 1;
+    /** Where a slot of the view not shown waits: far off any window. */
+    private static final int PARKED = -10_000;
+
+    /** What the narrow layout shows over the pack. The wide one shows both. */
+    public enum View {
+        /** The part slots, the fuel slot and its gauge, the readouts and the slag rack. */
+        PARTS,
+        /** A page of the hold, the spoil hopper and the strongbox. */
+        CARGO
+    }
+
+    /** A slot's place from the content's top left. */
+    private record Spot(int x, int y) {}
+
+    /** Every slot's place in the wide layout, by its index, as the menu made them. */
+    private final List<Spot> wide;
+
+    private boolean narrow;
+    private View view = View.PARTS;
     private @Nullable CrtButton previous;
     private @Nullable CrtButton next;
+    private @Nullable CrtButton partsTab;
+    private @Nullable CrtButton cargoTab;
+    /** What the server said a shift-click put into a slot of the view not shown, until the next click or turn. */
+    private @Nullable Component note;
 
     public PodScreen(PodMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, Component.translatable("screen.deepcharter.pod.intro"), new TypewriterSound());
+        this.wide = menu.slots.stream().map(slot -> new Spot(slot.x, slot.y)).toList();
+    }
+
+    /** Shows {@code shown} in the narrow layout, as its tab does. */
+    public void show(View shown) {
+        if (view != shown) {
+            note = null;
+        }
+        view = shown;
+        placeSlots();
+        showButtons();
+    }
+
+    /** Whether {@code slot} is on the screen: not one of the narrow layout's other view. */
+    public boolean shows(Slot slot) {
+        return slot.x != PARKED;
+    }
+
+    /** The server put a shift-click into menu slot {@code slot}, as {@code line} says: said if it is out of view. */
+    void moved(int slot, Component line) {
+        if (!shows(menu.getSlot(slot))) {
+            note = line;
+        }
+    }
+
+    @Override
+    protected void slotClicked(Slot slot, int slotId, int button, ContainerInput input) {
+        note = null;
+        super.slotClicked(slot, slotId, button, input);
+    }
+
+    private boolean noteShown() {
+        return narrow && note != null && menu.refusal().isEmpty();
+    }
+
+    /** Whether what {@code part} holds is drawn now: the wide layout draws both. */
+    private boolean drawn(View part) {
+        return !narrow || view == part;
+    }
+
+    private void placeSlots() {
+        for (Slot slot : menu.slots) {
+            move(slot, wide.get(slot.index));
+        }
+        if (!narrow) {
+            return;
+        }
+        for (ComponentTrack track : ComponentTrack.values()) {
+            Slot part = menu.partSlot(track);
+            place(part, View.PARTS, wide.get(part.index));
+        }
+        place(menu.fuelSlot(), View.PARTS, new Spot(PodMenu.FUEL_X, PodMenu.PARTS_Y));
+        for (int i = 0; i < PodLining.rackSlots(); i++) {
+            place(menu.rackSlot(i), View.PARTS, new Spot(PodMenu.FUEL_X + i * SLOT, NARROW_RACK_Y));
+        }
+        for (int i = 0; i < PodMenu.HOLD_WINDOW; i++) {
+            int x = PACK_X + i % PodMenu.HOLD_COLUMNS * SLOT;
+            place(menu.holdSlot(i), View.CARGO, new Spot(x, PodMenu.PARTS_Y + i / PodMenu.HOLD_COLUMNS * SLOT));
+        }
+        for (int i = 0; i < PodLining.HOPPER_SLOTS; i++) {
+            int x = NARROW_STORES_X + i % NARROW_STORES_COLUMNS * SLOT;
+            place(menu.hopperSlot(i), View.CARGO, new Spot(x, PodMenu.PARTS_Y + i / NARROW_STORES_COLUMNS * SLOT));
+        }
+        for (int i = 0; i < PodStrongbox.SLOTS; i++) {
+            place(menu.strongboxSlot(i), View.CARGO, new Spot(NARROW_STORES_X + i * SLOT, PodMenu.STRONGBOX_Y));
+        }
+    }
+
+    /** Puts {@code slot} of the view {@code part} at {@code spot}, or parks it while the other view shows. */
+    private void place(Slot slot, View part, Spot spot) {
+        move(slot, view == part ? spot : new Spot(PARKED, PARKED));
+    }
+
+    private static void move(Slot slot, Spot spot) {
+        SlotPositionAccess access = (SlotPositionAccess) slot;
+        access.deepcharter$setX(spot.x());
+        access.deepcharter$setY(spot.y());
     }
 
     @Override
     protected void init() {
         super.init();
-        int right = leftPos + PodMenu.HOLD_X + PodMenu.HOLD_COLUMNS * SLOT - 1;
-        int y = topPos + LABEL_Y - 2;
+        narrow = contentRight() - leftPos < WIDE_WIDTH;
+        placeSlots();
+        int right = leftPos + (narrow ? NARROW_WIDTH : WIDE_WIDTH);
+        int y = topPos + (narrow ? NARROW_PAGES_Y : LABEL_Y - 2);
+        partsTab = addTab(View.PARTS, leftPos + NARROW_SIDE_X, "screen.deepcharter.pod.view_parts");
+        cargoTab = addTab(View.CARGO, leftPos + NARROW_SIDE_X + TAB_WIDTH + 2, "screen.deepcharter.pod.view_cargo");
         previous = addRenderableWidget(new CrtButton(
-                right - 2 * PAGE_BUTTON - 2,
+                narrow ? leftPos + NARROW_SIDE_X : right - 2 * PAGE_BUTTON - 2,
                 y,
                 PAGE_BUTTON,
                 PAGE_BUTTON - 2,
@@ -88,7 +229,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 PAGE_BUTTON - 2,
                 Component.literal(">"),
                 button -> turn(PodMenu.NEXT_PAGE)));
-        showPageButtons();
+        showButtons();
+    }
+
+    private CrtButton addTab(View shown, int x, String label) {
+        return addRenderableWidget(new CrtButton(
+                x, topPos + TABS_Y, TAB_WIDTH, PAGE_BUTTON, Component.translatable(label), button -> show(shown)));
     }
 
     private void turn(int button) {
@@ -97,8 +243,14 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         }
     }
 
-    private void showPageButtons() {
-        boolean paged = menu.pages() > 1;
+    private void showButtons() {
+        CrtButton parts = Objects.requireNonNull(partsTab, "<built by init()>");
+        CrtButton cargo = Objects.requireNonNull(cargoTab, "<built by init()>");
+        parts.visible = narrow;
+        cargo.visible = narrow;
+        parts.selected(view == View.PARTS);
+        cargo.selected(view == View.CARGO);
+        boolean paged = menu.pages() > 1 && drawn(View.CARGO);
         CrtButton back = Objects.requireNonNull(previous, "<built by init()>");
         CrtButton forward = Objects.requireNonNull(next, "<built by init()>");
         back.visible = paged;
@@ -110,7 +262,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     @Override
     protected void containerTick() {
         super.containerTick();
-        showPageButtons();
+        showButtons();
     }
 
     @Override
@@ -120,22 +272,27 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     @Override
     protected int refusalTop(int below) {
-        return MESSAGE_Y;
+        return messageTop();
     }
 
     @Override
     protected int introTop() {
-        return MESSAGE_Y;
+        return messageTop();
+    }
+
+    private int messageTop() {
+        return narrow ? NARROW_MESSAGE_Y : MESSAGE_Y;
     }
 
     @Override
     protected boolean introShown() {
-        return menu.refusal().isEmpty() && !looseOreShown();
+        // The intro is about the part slots over it.
+        return drawn(View.PARTS) && menu.refusal().isEmpty() && !looseOreShown() && !noteShown();
     }
 
     /** Whether the message line says what loose ore costs: from a seat, with ore in the pack and no refusal to show. */
     private boolean looseOreShown() {
-        return menu.seated() && menu.refusal().isEmpty() && packHoldsOre();
+        return menu.seated() && menu.refusal().isEmpty() && !noteShown() && packHoldsOre();
     }
 
     @Override
@@ -157,18 +314,20 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         int offhandY = topPos + offhand.y;
         CrtDraw.border(
                 graphics, offhandX - 1, offhandY - 1, offhandX + SLOT - 1, offhandY + SLOT - 1, tuning.phosphorColor());
-        gauge(graphics, tuning);
+        gaugeBox().ifPresent(box -> gauge(graphics, tuning, box));
         readouts(graphics, tuning);
     }
 
-    /** Where the tank's gauge is on the screen. */
-    public ScreenRectangle gaugeBox() {
-        return new ScreenRectangle(leftPos + GAUGE_X, topPos + PodMenu.PARTS_Y + 1, GAUGE_WIDTH, GAUGE_HEIGHT);
+    /** Where the tank's gauge is on the screen, right of the fuel slot; empty while its view does not show. */
+    public Optional<ScreenRectangle> gaugeBox() {
+        return drawn(View.PARTS)
+                ? Optional.of(
+                        new ScreenRectangle(leftPos + GAUGE_X, topPos + PodMenu.PARTS_Y + 1, GAUGE_WIDTH, GAUGE_HEIGHT))
+                : Optional.empty();
     }
 
     /** The tank's gauge: a frame and a bar as full as the tank. */
-    private void gauge(GuiGraphicsExtractor graphics, CrtTuning tuning) {
-        ScreenRectangle box = gaugeBox();
+    private void gauge(GuiGraphicsExtractor graphics, CrtTuning tuning, ScreenRectangle box) {
         int x = box.left();
         int y = box.top();
         CrtDraw.border(graphics, x, y, x + GAUGE_WIDTH, y + GAUGE_HEIGHT, tuning.dimColor());
@@ -209,12 +368,15 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     /** The readouts, and the names over the hold and the pack. */
     private void readouts(GuiGraphicsExtractor graphics, CrtTuning tuning) {
-        int y = topPos + READOUTS_Y;
-        for (String line : readouts()) {
-            CrtDraw.glowText(graphics, font, line, leftPos + READOUT_X, y, tuning.phosphorColor());
+        // Over the rack's slot in either layout: four lines end where its frame starts.
+        int y = topPos + (narrow ? NARROW_RACK_Y - 1 - 4 * LINE : READOUTS_Y);
+        int readoutX = leftPos + (narrow ? PodMenu.FUEL_X : READOUT_X);
+        for (String line : drawn(View.PARTS) ? readouts() : List.<String>of()) {
+            CrtDraw.glowText(graphics, font, line, readoutX, y, tuning.phosphorColor());
             y += LINE;
         }
-        Component hold = menu.pages() > 1
+        // Narrow: the page is said by the page buttons, so the count fits between a long serial and the hold's edge.
+        Component hold = !narrow && menu.pages() > 1
                 ? Component.translatable(
                         "screen.deepcharter.pod.hold_page",
                         menu.occupied(),
@@ -222,24 +384,50 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                         menu.page() + 1,
                         menu.pages())
                 : Component.translatable("screen.deepcharter.pod.hold", menu.occupied(), menu.capacity());
+        // Narrow: on the title's line, in both views, so a stack shift-clicked into the hold still shows somewhere.
+        // In the cargo view it ends at the hold's right edge, to read as the hold's and not the stores'.
+        String held = hold.getString().toUpperCase(Locale.ROOT);
+        // A hold of less than a row is narrower than the grid.
+        int columns = Math.min(PodMenu.HOLD_COLUMNS, menu.shown());
+        int heldRight = view == View.CARGO ? leftPos + PACK_X + columns * SLOT - 1 : contentRight();
         CrtDraw.glowText(
                 graphics,
                 font,
-                hold.getString().toUpperCase(Locale.ROOT),
-                leftPos + PodMenu.HOLD_X,
-                topPos + LABEL_Y,
+                held,
+                narrow ? heldRight - CrtText.width(font, held) : leftPos + PodMenu.HOLD_X,
+                narrow ? topPos : topPos + LABEL_Y,
                 tuning.phosphorColor());
-        if (looseOreShown()) {
+        // Narrow: the hopper's count over its column, as the readouts that say it are in the other view.
+        if (narrow && view == View.CARGO && menu.hopperShown() && menu.spoil() >= 0) {
+            String spoil = Component.translatable(
+                            "screen.deepcharter.pod.spoil", menu.spoil(), PodLiningTuning.DEFAULT.spoilCapacity())
+                    .getString()
+                    .toUpperCase(Locale.ROOT);
+            int x = leftPos + NARROW_WIDTH - 1 - CrtText.width(font, spoil);
+            CrtDraw.glowText(graphics, font, spoil, x, topPos, tuning.phosphorColor());
+        }
+        if (narrow && view == View.CARGO && menu.pages() > 1) {
+            String paged = Component.translatable("screen.deepcharter.pod.page", menu.page() + 1, menu.pages())
+                    .getString()
+                    .toUpperCase(Locale.ROOT);
             CrtDraw.glowText(
                     graphics,
                     font,
-                    Component.translatable(
-                                    "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor()))
-                            .getString()
-                            .toUpperCase(Locale.ROOT),
-                    leftPos,
-                    topPos + MESSAGE_Y,
-                    tuning.refusalColor());
+                    paged,
+                    leftPos + (NARROW_SIDE_X + NARROW_WIDTH - CrtText.width(font, paged)) / 2,
+                    topPos + NARROW_PAGES_Y + 2,
+                    tuning.phosphorColor());
+        }
+        if (noteShown()) {
+            String said = Objects.requireNonNull(note, "shown").getString().toUpperCase(Locale.ROOT);
+            wrappedText(graphics, said, topPos + messageTop(), tuning.phosphorColor());
+        }
+        if (looseOreShown()) {
+            String loose = Component.translatable(
+                            "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor()))
+                    .getString()
+                    .toUpperCase(Locale.ROOT);
+            wrappedText(graphics, loose, topPos + messageTop(), tuning.refusalColor());
         }
         CrtDraw.glowText(
                 graphics,
@@ -247,8 +435,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 Component.translatable("screen.deepcharter.pod.pack")
                         .getString()
                         .toUpperCase(Locale.ROOT),
-                leftPos + 1,
-                topPos + LABEL_Y,
+                leftPos + (narrow ? NARROW_SIDE_X : 1),
+                topPos + (narrow ? PodMenu.INVENTORY_Y + 3 : LABEL_Y),
                 tuning.dimColor());
     }
 
