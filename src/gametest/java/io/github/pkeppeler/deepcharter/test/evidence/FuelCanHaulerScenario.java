@@ -15,8 +15,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "fuel-can-hauler" for #2275: the Haul Road's hauler hands over a full can, with its own line and
- * the one that says why the can slows its carrier.
+ * Evidence scenario "fuel-can-hauler" for #2275: the Haul Road's hauler hands over a full can, with the line that says
+ * why it slows its carrier.
  */
 public class FuelCanHaulerScenario extends EvidenceScenario {
     @Override
@@ -32,15 +32,19 @@ public class FuelCanHaulerScenario extends EvidenceScenario {
                 .adjustSettings(state -> state.setSeed("deepcharter-design-tour"))
                 .create()) {
             awaitWorld(context);
-            BlockPos box = singleplayer.getServer().computeOnServer(server -> {
+            HaulRoad.Spot hauler = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SURVIVAL);
+                // The handbook in the hand would open instead.
+                player.getInventory().setSelectedSlot(4);
                 Charters.found(server, player.getUUID(), "Night Shift").ifPresent(refusal -> {
                     throw new AssertionError("founding the charter was refused: " + refusal);
                 });
-                return HaulRoad.of(server).orElseThrow().hauler().pos();
+                ArrivalShots.finishTheTestChapter(server);
+                return HaulRoad.of(server).orElseThrow().hauler();
             });
-            Vec3 feet = Vec3.atBottomCenterOf(box).add(0, 0, 2);
+            BlockPos box = hauler.pos();
+            Vec3 feet = Vec3.atBottomCenterOf(box.relative(hauler.facing(), 2));
             teleportLooking(singleplayer, feet, feet.add(0, 1.62, 0), Vec3.atCenterOf(box));
             ClientWait.arrived(context, singleplayer.getServer());
             context.waitTicks(60); // tick-wait: the lines of the sign-on have come
@@ -51,8 +55,8 @@ public class FuelCanHaulerScenario extends EvidenceScenario {
             context.getInput().lookAt(box);
             context.getInput().pressKey(options -> options.keyUse);
             ClientWait.until(context, "the hauler's can", client -> FuelCan.carriesFuel(ClientSession.player(client)));
-            context.waitTicks(8); // tick-wait: both lines are drawn
-            screenshot(context, "hauler-hands-over-the-can");
+            context.waitTicks(8); // tick-wait: the line is drawn
+            still(context, "hauler-hands-over-the-can");
         } finally {
             HaulRoadPins.built = false;
         }

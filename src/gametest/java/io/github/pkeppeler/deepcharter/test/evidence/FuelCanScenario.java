@@ -95,6 +95,7 @@ public class FuelCanScenario extends EvidenceScenario {
             });
             CharterId charter = charter(server);
             markBonusesFired(server, charter);
+            ArrivalShots.finishTheTestChapter(server);
             TestMoney.deposit(server, charter, 100);
         });
         ClientWait.until(
@@ -162,7 +163,7 @@ public class FuelCanScenario extends EvidenceScenario {
         });
         RescueTugScenario.await(
                 context, singleplayer, server -> server.overworld().getEntity(tugId) == null);
-        context.waitTicks(4); // tick-wait: the chat line is drawn
+        context.waitTicks(80); // tick-wait: the dock's own line over the hotbar has faded from the chat
         context.runOnClient(client -> TransmissionOverlay.reset());
         screenshot(context, "towed-home-dry-the-hangars-line");
         singleplayer
