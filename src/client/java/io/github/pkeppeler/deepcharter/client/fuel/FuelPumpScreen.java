@@ -158,12 +158,13 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
         // The fuel can (#2275): one button, which sells a can to a player with none and fills the one they carry.
         canButton = addRenderableWidget(new CrtButton(
-                contentLeft(MARGIN) + 2 * (buttonWidth + GAP),
-                closeY,
-                buttonWidth,
-                BUTTON_HEIGHT,
-                Component.empty(),
-                button -> can()));
+                        contentLeft(MARGIN) + 2 * (buttonWidth + GAP),
+                        closeY,
+                        buttonWidth,
+                        BUTTON_HEIGHT,
+                        canLabel(),
+                        button -> can())
+                .about(canAbout()));
         // The reserve tank (#2205), in the close row's last column: the pilot's way to carry fuel out of reach of it.
         CompoundTag spare = new CompoundTag();
         spare.putString(
@@ -243,31 +244,40 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         return minecraft.player != null && FuelCan.carriesOne(minecraft.player);
     }
 
-    /** Sells or fills, says which and at what price, and greys out with the reason what would be refused. */
-    private void refreshCan(CrtButton can) {
+    private boolean canHasRoom() {
+        return minecraft.player != null && FuelCan.toFill(minecraft.player).isPresent();
+    }
+
+    /** What the button does now: sell a can at its price, or fill the one carried. */
+    private Component canLabel() {
         if (!carriesCan()) {
-            long price = Consumable.FUEL_CAN.price();
-            long shortfall = price - balance();
-            can.setMessage(Component.translatable("screen.deepcharter.fuel_pump.can", Money.format(price)));
-            can.active = shortfall <= 0;
-            can.about(
-                    shortfall <= 0
-                            ? TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.FUEL_CAN))
-                            : Component.translatable(
-                                    "screen.deepcharter.fuel_pump.spare_short", Money.format(shortfall)));
-            return;
+            return Component.translatable(
+                    "screen.deepcharter.fuel_pump.can", Money.format(Consumable.FUEL_CAN.price()));
         }
-        boolean room = FuelCan.toFill(Objects.requireNonNull(minecraft.player, "a can is carried by a player"))
-                .isPresent();
-        can.setMessage(Component.translatable(
-                room ? "screen.deepcharter.fuel_pump.fill_can" : "screen.deepcharter.fuel_pump.can_full"));
-        can.active = room && balance() >= price();
-        can.about(
-                !room
-                        ? Component.translatable("message.deepcharter.fuel.can_full")
-                        : can.active
-                                ? TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelCan.FILL))
-                                : Component.translatable("message.deepcharter.fuel.cannot_pay", Money.format(price())));
+        return Component.translatable(
+                canHasRoom() ? "screen.deepcharter.fuel_pump.fill_can" : "screen.deepcharter.fuel_pump.can_full");
+    }
+
+    private Component canAbout() {
+        return TerminalWares.about(
+                TerminalTypes.FUEL_PUMP,
+                carriesCan() ? FuelPump.ware(FuelCan.FILL) : RepairStation.ware(Consumable.FUEL_CAN));
+    }
+
+    /** Greys the button out with the reason when the server would refuse it. */
+    private void refreshCan(CrtButton can) {
+        boolean carried = carriesCan();
+        long shortfall = (carried ? price() : Consumable.FUEL_CAN.price()) - balance();
+        boolean full = carried && !canHasRoom();
+        can.setMessage(canLabel());
+        can.active = !full && shortfall <= 0;
+        if (full) {
+            can.about(Component.translatable("message.deepcharter.fuel.can_full"));
+        } else if (shortfall > 0) {
+            can.about(Component.translatable("screen.deepcharter.fuel_pump.spare_short", Money.format(shortfall)));
+        } else {
+            can.about(canAbout());
+        }
     }
 
     /** The pod the screen shows: the one the server will fuel. */

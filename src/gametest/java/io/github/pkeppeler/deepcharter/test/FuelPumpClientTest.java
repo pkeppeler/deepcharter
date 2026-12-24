@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -270,6 +271,15 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                         && screen.canButton().getMessage().getString().equals("FILL CAN"),
                 client -> screen.canButton().getMessage().getString() + ", live " + screen.canButton().active);
         rowFits(context, screen, "FILL CAN");
+        String fillLine = TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelCan.FILL))
+                .getString();
+        require(
+                context.computeOnClient(client -> screen.canButton()
+                                .about()
+                                .map(Component::getString)
+                                .orElse(""))
+                        .equals(fillLine),
+                "FILL CAN says what a fill does and costs");
         context.clickScreenButton("FILL CAN");
         ClientWait.until(
                 context,
