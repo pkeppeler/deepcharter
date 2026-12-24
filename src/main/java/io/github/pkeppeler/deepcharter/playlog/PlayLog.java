@@ -40,7 +40,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Writes the play log (#2317, ADR 0231). This class hears the events of the features that own each deed and hands each
  * to {@link Dives}, {@link Losses}, {@link Purchases} or {@link Sessions}, and once each {@link
- * PlayLogTuning#pollTicks} it has the dives, the losses and the sessions looked at again. Nothing runs for a block or for an entity on a tick.
+ * PlayLogTuning#pollTicks} it has the dives, the losses and the sessions looked at again. Nothing runs for a block
+ * or for an entity on a tick.
  *
  * <p>Every callback is on a gameplay path, so none of them throws.
  */

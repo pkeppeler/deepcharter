@@ -49,12 +49,4 @@ public final class PlayLogLines {
                 .filter(line -> line.get("type").getAsString().equals(type))
                 .toList();
     }
-
-    /** Whether one {@code income} line since {@code from} says {@code what} paid {@code dollars} and left {@code account}. */
-    public static boolean income(MinecraftServer server, long from, String what, long dollars, long account) {
-        return after(server, from, "income").stream()
-                .anyMatch(line -> line.get("what").getAsString().equals(what)
-                        && line.get("dollars").getAsLong() == dollars
-                        && line.get("account").getAsLong() == account);
-    }
 }
