@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.PartsCatalogue;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeUnlocks;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
-import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -18,14 +17,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "catalogue-unlock" for #1955: the parts catalogue with only a tow cable ever held, so its recipe is
- * known and the lead's is not. Stills of the tow cable's recipe ({@code tow-cable}), of the lead looked up from it
- * ({@code lead}: carry string to learn it, with the string to click), of the string ({@code string}: carry salvage
- * cloth), of the cloth ({@code cloth}: not crafted, and where it is found, #1984), and of the widest unlock line this
- * world draws ({@code longest}).
+ * Evidence scenario "catalogue-unlock" for #1955: the parts catalogue with only a pale stalk sign ever held, so its
+ * recipe is known and the planks' is not. Stills of the sign's recipe ({@code sign}), of the planks looked up from it
+ * ({@code planks}: carry fungal stalk to learn it, with the stalk to click), of the stalk ({@code stalk}: not crafted),
+ * of salvage cloth ({@code cloth}: not crafted, and where it is found, #1984), and of the widest unlock line this world
+ * draws ({@code longest}).
  */
 public class CatalogueUnlockScenario extends EvidenceScenario {
     private static final int REST_FRAMES = 8;
@@ -45,15 +43,14 @@ public class CatalogueUnlockScenario extends EvidenceScenario {
             singleplayer
                     .getServer()
                     .runCommand("item replace entity @p container." + SLOT + " with "
-                            + BuiltInRegistries.ITEM.getKey(PodRegistry.TOW_CABLE));
+                            + BuiltInRegistries.ITEM.getKey(item("stalk_sign")));
             context.runOnClient(client -> CatalogueScreens.resetState());
             CatalogueScene.openInventory(context);
             CataloguePanel panel = CatalogueScene.panel(context);
             ClientWait.until(
                     context,
-                    "the tow cable's recipe, taught by holding one",
-                    client ->
-                            !panel.catalogue().recipesFor(PodRegistry.TOW_CABLE).isEmpty());
+                    "the pale stalk sign's recipe, taught by holding one",
+                    client -> !panel.catalogue().recipesFor(item("stalk_sign")).isEmpty());
             ClientChecks.withHudHidden(context, () -> record(context, panel));
             context.setScreen(() -> null);
         }
@@ -61,16 +58,16 @@ public class CatalogueUnlockScenario extends EvidenceScenario {
 
     private void record(ClientGameTestContext context, CataloguePanel panel) {
         CatalogueScene.parkCursor(context, CatalogueScene.layout(context, panel));
-        show(context, panel, PodRegistry.TOW_CABLE, "tow-cable");
-        show(context, panel, Items.LEAD, "lead");
-        show(context, panel, Items.STRING, "string");
-        show(
-                context,
-                panel,
-                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", "salvage_cloth")),
-                "cloth");
+        show(context, panel, item("stalk_sign"), "sign");
+        show(context, panel, item("stalk_planks"), "planks");
+        show(context, panel, item("fungal_stalk"), "stalk");
+        show(context, panel, item("salvage_cloth"), "cloth");
         Item longest = context.computeOnClient(client -> longest(client, panel));
         show(context, panel, longest, "longest");
+    }
+
+    private static Item item(String path) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", path));
     }
 
     /** The item whose unlock line this world draws widest: the line most likely to crowd out its cell. */
