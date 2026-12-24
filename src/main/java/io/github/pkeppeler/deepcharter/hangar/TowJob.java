@@ -167,6 +167,11 @@ public final class TowJob {
         return new HangarView.Job(state, depth, job.owesTug(), fuse);
     }
 
+    /** The wreck of {@code charter}'s tow job, done or not. Never throws. */
+    public static Optional<UUID> jobWreck(MinecraftServer server, CharterId charter) {
+        return TowJobData.readable(server).flatMap(data -> data.of(charter)).flatMap(TowJobData.Job::wreck);
+    }
+
     /** True while {@code charter} holds the job and has not had its free tug. */
     public static boolean owesTug(MinecraftServer server, CharterId charter) {
         return TowJobData.readable(server)

@@ -12,34 +12,23 @@ import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
-import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
-import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
-import io.github.pkeppeler.deepcharter.hangar.TowJobData;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
-import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
-import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
-import io.github.pkeppeler.deepcharter.wreck.Wrecks;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -47,26 +36,17 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "objective-line-states" (#2339), the second half of "objective-line": the line on a Mole that is
- * falling, low on fuel, full or bare, on a sale, a wreck, a tug, a tow and in debt.
+ * falling, low on fuel or full, on a sale, hidden and shown again, and in debt. The wrecks and tugs are
+ * {@link ObjectiveLineWrecksScenario}.
  */
 public class ObjectiveLineStatesScenario extends EvidenceScenario {
     private static final float NORTH = 180f;
-    private static final float WEST = 90f;
 
     /** How far under the dig ground the states of the mine are shown, and the room cleared there. */
     private static final int DEEP = 30;
 
     private static final int ROOM = 3;
-    private static final int SMALL_WIDTH = 640;
-    private static final int SMALL_HEIGHT = 480;
-    private static final int WINDOW_WIDTH = 854;
-    private static final int WINDOW_HEIGHT = 480;
-    /** East of the hangar, past where its console restores a wreck. */
-    private static final int AWAY = 40;
 
-    private static final int TUG_OFF = 4;
-    /** Within a tow cable's reach. */
-    private static final int ON_THE_CABLE = 3;
     /** High enough over the pad that the Mole is still falling when its still is taken, and still in the town. */
     private static final int DROP = 40;
 
@@ -247,181 +227,30 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
         stage.watch(SETTLE_TICKS / 2);
         screenshot(context, "17-shown-again");
 
-        singleplayer.getServer().runOnServer(server -> {
-            PodEntity mole = ObjectiveLineStage.mole(server);
-            mole.damageHull(mole.maxHull());
-        });
-        stage.shot("18-wreck");
-
-        lostMole(stage);
-        crewStates(stage);
+        inDebt(stage);
     }
 
-    /** The wreck away from the console: the line and the chat line after a respawn, and the free tug's line. */
-    private void lostMole(ObjectiveLineStage stage) {
-        ClientGameTestContext context = stage.context();
-        TestSingleplayerContext singleplayer = stage.singleplayer();
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            BlockPos hangar = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
-            ObjectiveLineStage.mole(server).setPos(Vec3.atBottomCenterOf(hangar.east(AWAY)));
-            ServerPlayerEvents.AFTER_RESPAWN.invoker().afterRespawn(player, player, false);
-        });
-        stage.shot("19-wreck-and-chat");
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            Charter charter =
-                    Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
-            server.getDataStorage()
-                    .computeIfAbsent(TowJobData.TYPE)
-                    .put(new TowJobData.Job(
-                            charter.id(),
-                            Optional.empty(),
-                            false,
-                            false,
-                            Optional.of(0),
-                            false,
-                            Optional.empty(),
-                            true,
-                            Optional.of(UUID.randomUUID())));
-        });
-        // A second notice, so that the chat beside the line is the free one.
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            ObjectiveMemory.change(player, memory -> memory.withToldOfTug(false));
-            ServerPlayerEvents.AFTER_RESPAWN.invoker().afterRespawn(player, player, false);
-        });
-        stage.shot("20-free-tug");
-        context.getInput().resizeWindow(SMALL_WIDTH, SMALL_HEIGHT);
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the new size
-        resizedStill(context, "21-wreck-320-wide");
-        context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the old size again
-    }
-
-    /** A bare Mole in a crew that has fitted a scanner, and a tug with nothing it can do. */
-    private void crewStates(ObjectiveLineStage stage) {
+    /** What a scanner costs a charter in debt, asked of a pilot under the dig ground with a part-full hold. */
+    private void inDebt(ObjectiveLineStage stage) {
         ClientGameTestContext context = stage.context();
         TestSingleplayerContext singleplayer = stage.singleplayer();
         stage.done("seeing_below/install_scanner");
-        singleplayer.getServer().runOnServer(server -> {
-            PodEntity mole = ObjectiveLineStage.mole(server);
-            Wrecks.restore(mole, mole.maxHull());
-            mole.setPos(Vec3.atBottomCenterOf(
-                    Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow()));
-        });
-        BlockPos bay = stage.anchor(ColonyAnchor.HANGAR);
-        stage.still(Vec3.atBottomCenterOf(bay.east(12)), WEST, "22-bare-mole");
-        ClientWait.arrived(context, singleplayer.getServer());
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            Charter charter =
-                    Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
-            HandbookChapters.all(server).stream()
-                    .flatMap(chapter -> chapter.value().directives().stream())
-                    .filter(entry -> !entry.id().getPath().equals("handbook/staying_safe/line_slab"))
-                    .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
-            PodEntity tug = PodRegistry.TUG.create(server.overworld(), EntitySpawnReason.COMMAND);
-            if (tug == null) {
-                throw new AssertionError("no tug");
-            }
-            tug.setPos(ObjectiveLineStage.mole(server).position().add(0, 0, TUG_OFF));
-            server.overworld().addFreshEntity(tug);
-            player.startRiding(tug);
-        });
-        stage.watch(SETTLE_TICKS);
-        stage.shot("23-grounded-tug");
-        towingStates(stage);
-    }
-
-    /** A dry pod for a tug and on foot, a wreck on a Mole's cable, and what a scanner costs in debt. */
-    private void towingStates(ObjectiveLineStage stage) {
-        ClientGameTestContext context = stage.context();
-        TestSingleplayerContext singleplayer = stage.singleplayer();
-        // Open ground, out of the bay and past where the console restores a wreck.
-        Vec3 out = singleplayer
-                .getServer()
-                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
-                        .digYard()
-                        .orElseThrow()
-                        .middle(Colony.placed(server).orElseThrow().center())
-                        .above()));
         stand(singleplayer);
-        singleplayer.getServer().runOnServer(server -> {
-            PodEntity mole = ObjectiveLineStage.mole(server);
-            mole.setPos(out);
-            PodFuelSlot.container(mole).clearContent();
-            mole.setFuel(0f);
-            mole.setStranded(true);
-        });
-        stage.still(out.add(0, 0, ON_THE_CABLE + 1), NORTH, "25-dry-away");
+        Vec3 deep = underTheDigGround(singleplayer);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            PodEntity tug = PodRegistry.TUG.create(server.overworld(), EntitySpawnReason.COMMAND);
-            if (tug == null) {
-                throw new AssertionError("no tug");
-            }
-            tug.setPos(out.add(ON_THE_CABLE, 0, 0));
-            server.overworld().addFreshEntity(tug);
-            player.startRiding(tug);
-        });
-        stage.shot("26-tug-to-a-dry-pod");
-        singleplayer.getServer().runOnServer(server -> {
-            PodEntity tug = (PodEntity) Objects.requireNonNull(
-                    server.getPlayerList().getPlayers().getFirst().getVehicle(), "in the tug");
-            PodTowing.attach(tug, ObjectiveLineStage.mole(server));
-        });
-        stage.shot("27-tug-tows-a-dry-pod");
-        singleplayer.getServer().runOnServer(server -> PodTowing.detach(ObjectiveLineStage.mole(server)));
-        stand(singleplayer);
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            PodEntity mole = ObjectiveLineStage.mole(server);
-            mole.setPos(out);
-            mole.setStranded(false);
-            mole.setFuel(PodTuning.DEFAULT.shell().fullFuel());
-            PodEntity wreck = PodRegistry.POD.create(server.overworld(), EntitySpawnReason.COMMAND);
-            if (wreck == null) {
-                throw new AssertionError("no pod");
-            }
-            wreck.setPos(out.add(ON_THE_CABLE, 0, 0));
-            server.overworld().addFreshEntity(wreck);
-            wreck.damageHull(wreck.maxHull());
-            player.startRiding(mole);
-            PodTowing.attach(mole, wreck);
-        });
-        // From behind her: the pod on her cable hangs where the first person view would be.
-        context.getInput().pressKey(options -> options.keyTogglePerspective);
-        stage.shot("28-mole-tows-a-wreck");
-        context.getInput().pressKey(options -> options.keyTogglePerspective);
-        context.getInput().pressKey(options -> options.keyTogglePerspective);
-        singleplayer.getServer().runOnServer(server -> {
-            PodEntity mole = ObjectiveLineStage.mole(server);
-            PodTowing.towed(mole).forEach(wreck -> {
-                PodTowing.detach(wreck);
-                wreck.discard();
-            });
             Charter charter = ObjectiveLineStage.charter(server);
             if (charter.account() > 0) {
                 TestMoney.spend(server, charter.id(), charter.account());
             }
             TestMoney.borrow(server, charter.id(), 2000);
+            player.getInventory().clearContent();
+            PodEntity mole = ObjectiveLineStage.mole(server);
+            mole.setPos(deep);
             mole.cargo().takeAll(mole);
             for (int ore = 0; ore < 5; ore++) {
                 mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
             }
-        });
-        Vec3 deep = singleplayer
-                .getServer()
-                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
-                        .digYard()
-                        .orElseThrow()
-                        .middle(Colony.placed(server).orElseThrow().center())
-                        .below(DEEP)));
-        stand(singleplayer);
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            ObjectiveLineStage.mole(server).setPos(deep);
             player.teleportTo(server.overworld(), deep.x, deep.y, deep.z, Set.of(), NORTH, 0f, true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
@@ -430,6 +259,16 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
                 .runOnServer(server ->
                         server.getPlayerList().getPlayers().getFirst().startRiding(ObjectiveLineStage.mole(server)));
         stage.shot("29-in-debt");
+    }
+
+    private static Vec3 underTheDigGround(TestSingleplayerContext singleplayer) {
+        return singleplayer
+                .getServer()
+                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
+                        .digYard()
+                        .orElseThrow()
+                        .middle(Colony.placed(server).orElseThrow().center())
+                        .below(DEEP)));
     }
 
     private static void press(ClientGameTestContext context) {

@@ -56,6 +56,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.LongFunction;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
@@ -951,8 +952,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (mole.isPresent()) {
                 return mole;
             }
+            // The tow job's wreck has that job's lines, for whoever is doing it (ADR 0214).
+            Optional<UUID> jobWreck = charter.flatMap(crew -> TowJob.jobWreck(server, crew.id()));
             return charterPods()
                     .filter(found -> found != tug && !found.chassis().isTug() && !PodTowing.isTowed(found))
+                    .filter(found -> !jobWreck.equals(Optional.of(found.getUUID())))
                     .filter(this::needsATow)
                     .min(Comparator.comparingDouble(tug::distanceToSqr))
                     .map(found -> at(key(Wrecks.isWreck(found) ? "tug.fetch" : "tug.fetch_dry"), positionOf(found)));

@@ -981,6 +981,46 @@ public class ObjectiveLineTest {
         });
     }
 
+    /** The tow job's wreck has that job's lines, so a tug that is not on the job is not sent after it. */
+    @GameTest(maxTicks = TICKS)
+    public void aTugIsNotSentAfterTheTowJobsWreck(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.doneAllBut("staying_safe/line_slab");
+            withCrewMole(helper, scene, spare -> {
+                PodEntity tug = buyTug(helper, scene);
+                PodEntity wreck = helper.spawn(PodRegistry.PROSPECTOR, 2, 1, 2);
+                PodComponents.register(wreck, scene.charter().id());
+                wreck.damageHull(wreck.maxHull());
+                BlockPos out = hangarAnchor(helper).above(200);
+                wreck.setPos(Vec3.atBottomCenterOf(out));
+                tug.setPos(Vec3.atBottomCenterOf(out.east(4)));
+                scene.player().startRiding(tug);
+                scene.player().setPos(tug.position());
+                scene.expect(ObjectiveState.OPEN_STEP, "tug.fetch", "a wreck of the charter out");
+                TowJobData job = new TowJobData();
+                job.put(new TowJobData.Job(
+                        scene.charter().id(),
+                        Optional.of(wreck.getUUID()),
+                        false,
+                        false,
+                        Optional.empty(),
+                        false,
+                        Optional.empty(),
+                        false,
+                        Optional.empty()));
+                WorldData.with(
+                        scene.server(),
+                        TowJobData.TYPE,
+                        job,
+                        () -> scene.expect(ObjectiveState.OPEN_STEP, "tug.land", "the job's wreck"));
+                scene.player().stopRiding();
+                tug.discard();
+                wreck.discard();
+            });
+        });
+    }
+
     /** Whoever drives a pod with a wreck on its cable is told where it goes, a Mole's pilot too (#2339, #2325). */
     @GameTest(maxTicks = TICKS)
     public void aCrewmateWhoTowsWithAMoleIsToldOfTheHatch(GameTestHelper helper) {
