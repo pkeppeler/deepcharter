@@ -121,13 +121,13 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     client -> UpgradeShown.isChosen(withHull, ComponentTrack.HULL));
             List<String> fittedHull = labels(context, withHull);
             require(
-                    fittedHull.contains("BUY TIER 2  $875  TRADES IN T1 (-$125)")
+                    fittedHull.contains("BUY TIER 2  $875  T1 -$125")
                             && fittedHull.contains("TIER 3  $3,950  NEEDS A PROSPECTOR"),
                     "a fitted hull sells tier 2, trading tier 1 in for $125 off, got " + fittedHull);
             requireDrawn(context, withHull, "FITTED  TIER 1");
 
             // #1661: the tier 1 is traded in, used up: nothing drops.
-            context.clickScreenButton("BUY TIER 2  $875  TRADES IN T1 (-$125)");
+            context.clickScreenButton("BUY TIER 2  $875  T1 -$125");
             ClientWait.until(
                     context,
                     "the fitted tier 2 hull",
