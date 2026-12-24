@@ -31,7 +31,6 @@ case "$*" in
   *conflict_markers*) [[ ${STUB_FAIL:-} != conflict ]] ;;
   *comment_length_gate*) [[ ${STUB_FAIL:-} != comment ]] ;;
   *lang_repeat_gate*) [[ ${STUB_FAIL:-} != lang ]] ;;
-  *lang_repeat_gate*) [[ ${STUB_FAIL:-} != lang ]] ;;
   *unittest*) [[ ${STUB_FAIL:-} != unittest ]] ;;
   *gate_checks*) echo "JAVA_HOME=${JAVA_HOME:-} java=$(command -v java)" >"$STUB_LOG.gate" ;;
   *) true ;;

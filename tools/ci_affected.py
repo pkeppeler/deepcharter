@@ -342,23 +342,23 @@ def _select_assets(graph: reach.Graph, paths: list[str], texts: Texts, out: Sele
     for path in paths:
         relative = _ASSETS.match(path)[2]  # type: ignore[index]
         # What is judged on its own: the asset, and each changed event of sounds.json, so that one event a client test sees hides no other.
-        units: dict[str, list[Callable[[str], bool]] | None]
+        units: dict[str, list[Callable[[str], bool]]] | None  # None when sounds.json or its events cannot be read
         if relative == "sounds.json":
             events = reach.changed_keys(*texts(path))
-            units = {relative: None} if events is None else {f"{relative} event {e}": [reach.names_sound_event(e)] for e in sorted(events)}
+            units = None if events is None else {f"{relative} event {e}": [reach.names_sound_event(e)] for e in sorted(events)}
         elif relative.startswith("sounds/") and relative.endswith(".ogg"):
             old, new = texts(path[: path.index("/sounds/")] + "/sounds.json")
             events = reach.sound_events_of(new or old, relative[len("sounds/") : -len(".ogg")])
-            units = {relative: [reach.names_sound_event(e) for e in events] if events else None}
+            units = {relative: [reach.names_sound_event(e) for e in events]} if events else None
         else:
             units = {relative: [reach.names_asset(relative)]}
-        naming = {label: None if matchers is None else [graph.files_naming(m) for m in matchers] for label, matchers in units.items()}
-        if any(found is None or not all(found) for found in naming.values()):
+        naming = {label: [graph.files_naming(m) for m in matchers] for label, matchers in (units or {}).items()}
+        if units is None or not all(all(found) for found in naming.values()):
             out.widen({"client"}, f"{relative}: no Java file names it")
             continue
         for label, found in naming.items():
             one = Selection()
-            for files in found or []:
+            for files in found:
                 _seed_literals(graph, files, one)
             out.merge(one)
             out.by_asset[label] = one

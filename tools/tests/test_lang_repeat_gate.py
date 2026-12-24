@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -61,18 +62,8 @@ class LangRepeatGateTest(unittest.TestCase):
 
     def call(self, *args: str) -> tuple[int, str]:
         out = io.StringIO()
-        before = Path.cwd()
-        saved = dict(os.environ)
-        os.chdir(self.repo)
-        os.environ.clear()
-        os.environ.update(self.env)
-        try:
-            with contextlib.redirect_stderr(out):
-                return gate.main(list(args)), out.getvalue()
-        finally:
-            os.chdir(before)
-            os.environ.clear()
-            os.environ.update(saved)
+        with contextlib.chdir(self.repo), mock.patch.dict(os.environ, self.env, clear=True), contextlib.redirect_stderr(out):
+            return gate.main(list(args)), out.getvalue()
 
     def test_a_repeated_old_line_fails_and_names_the_file_line_key_and_fix(self):
         code, output = self.run_gate(OLD, NEW, f'expect("{OLD}");', "--head", "HEAD")
