@@ -19,6 +19,7 @@
   "item.deepcharter.fuel_can": "Fuel Can",
   "item.deepcharter.reserve_tank": "Reserve Tank",
   "message.deepcharter.fuel.bad_amount": "The pump needs a whole number of litres",
+  "message.deepcharter.fuel.can_empty": "The can is empty: fill it at a FUEL PUMP",
   "message.deepcharter.fuel.can_full": "The fuel can is full",
   "message.deepcharter.fuel.can_poured": "Poured %s L in, %s L left in the can",
   "message.deepcharter.fuel.can_poured_last": "Poured %s L in. Refill the can at a FUEL PUMP",

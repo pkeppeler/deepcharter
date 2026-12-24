@@ -32,6 +32,7 @@ import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -40,6 +41,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -74,7 +77,12 @@ public class FuelCanTest {
                 helper,
                 pourer.player().getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN)),
                 "the empty can is in the pack");
-        helper.succeed();
+        // The messages reach the mock player after this tick.
+        helper.runAfterDelay(2, () -> {
+            expect(helper, told(pourer.actionBarMessages(), "can_poured_last") == 1, "told where to refill the can");
+            expect(helper, told(pourer.actionBarMessages(), "can_poured") == 0, "and not what is left in it");
+            helper.succeed();
+        });
     }
 
     @GameTest
@@ -96,7 +104,12 @@ public class FuelCanTest {
         InteractionResult again = use(pourer, pod);
         expect(helper, again == InteractionResult.PASS, "a full pod leaves the can alone, got %s", again);
         expect(helper, Math.abs(FuelCan.litres(held(pourer)) - (CAN - 3f)) < NEAR, "and takes nothing from it");
-        helper.succeed();
+        // The messages reach the mock player after this tick.
+        helper.runAfterDelay(2, () -> {
+            expect(helper, told(pourer.actionBarMessages(), "can_poured") == 1, "told what is left in the can");
+            expect(helper, told(pourer.actionBarMessages(), "can_poured_last") == 0, "and not to refill it");
+            helper.succeed();
+        });
     }
 
     @GameTest
@@ -111,7 +124,14 @@ public class FuelCanTest {
         pod.setFuel(FULL / 2);
         pod.setStranded(false);
         expect(helper, use(pourer, pod) == InteractionResult.PASS, "and so is a pod that runs");
-        helper.succeed();
+        // The messages reach the mock player after this tick.
+        helper.runAfterDelay(2, () -> {
+            expect(
+                    helper,
+                    told(pourer.chatMessages(), "can_empty") == 1,
+                    "told once: by the dry pod, not by the one that runs");
+            helper.succeed();
+        });
     }
 
     /** ADR 0226: poured from outside, so not from the seat of another pod either. */
@@ -134,13 +154,19 @@ public class FuelCanTest {
         helper.succeed();
     }
 
-    /** The disk refuses what no can holds, and such a can reads as empty; the wire and the code throw. */
+    /** The disk refuses what is no fuel at all and reads too much as a full can; the wire and the code refuse both. */
     @GameTest
     public void aCanHoldsNoMoreThanItCanAndNoLessThanSome(GameTestHelper helper) {
         for (float bad : new float[] {0f, -1f, Float.NaN, CAN + 1f, Float.POSITIVE_INFINITY}) {
             CompoundTag body = new CompoundTag();
             body.putFloat("litres", bad);
-            expect(helper, FuelLitres.BODY.codec().parse(NbtOps.INSTANCE, body).isError(), "%s L from the disk", bad);
+            var read = FuelLitres.BODY.codec().parse(NbtOps.INSTANCE, body);
+            if (bad == CAN + 1f) {
+                // Saved when a can held more: read as full.
+                expect(helper, read.getOrThrow().litres() == CAN, "%s L from the disk reads as %s", bad, read);
+            } else {
+                expect(helper, read.isError(), "%s L from the disk", bad);
+            }
             ByteBuf wire = Unpooled.buffer();
             wire.writeFloat(bad);
             expect(helper, refused(() -> FuelLitres.STREAM_CODEC.decode(wire)), "%s L from the wire", bad);
@@ -251,6 +277,14 @@ public class FuelCanTest {
         expect(helper, FuelCan.litres(loaded) == 0f, "an unreadable can reads as empty");
         expect(helper, FuelCan.room(loaded) == CAN, "and can be filled");
         helper.succeed();
+    }
+
+    /** How many of {@code lines} are the fuel message {@code name}. */
+    private static long told(List<Component> lines, String name) {
+        return lines.stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents words
+                        && words.getKey().equals("message.deepcharter.fuel." + name))
+                .count();
     }
 
     private static ItemStack held(MockPlayer mock) {

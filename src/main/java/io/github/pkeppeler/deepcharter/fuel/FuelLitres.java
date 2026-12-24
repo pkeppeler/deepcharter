@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
+import java.util.function.Function;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -13,13 +14,18 @@ import net.minecraft.network.codec.StreamCodec;
  * as {@code deepcharter:fuel_litres}, versioned ({@value #VERSION}): a version this build cannot read is kept as it was
  * read, and the can reads as empty until it is filled again.
  *
- * @param litres above 0 and no more than a can holds; anything else is refused, from the disk and the wire too
+ * @param litres above 0 and no more than a can holds; code and the wire refuse anything else
  */
 public record FuelLitres(float litres) {
     public static final int VERSION = 1;
 
-    private static final Codec<Float> DISK = Codec.FLOAT.validate(
-            litres -> fits(litres) ? DataResult.success(litres) : DataResult.error(() -> refusal(litres)));
+    /** A can saved fuller than a can holds now, from before its size was tuned down, is read as full. */
+    private static final Codec<Float> DISK = Codec.FLOAT.comapFlatMap(
+            litres -> litres > 0f && Float.isFinite(litres)
+                    ? DataResult.success(
+                            Math.min(litres, FuelTuning.DEFAULT.can().litres()))
+                    : DataResult.error(() -> refusal(litres)),
+            Function.identity());
 
     public static final MapCodec<FuelLitres> BODY = RecordCodecBuilder.mapCodec(instance ->
             instance.group(DISK.fieldOf("litres").forGetter(FuelLitres::litres)).apply(instance, FuelLitres::new));

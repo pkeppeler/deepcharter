@@ -154,7 +154,11 @@ public final class FuelCan {
         }
         float held = litres(can);
         if (held <= 0f) {
-            // An empty can pours nothing, and its player boards with it in hand as with any other item.
+            // An empty can pours nothing, and its player boards with it in hand as with any other item. In chat, since
+            // boarding puts vanilla's own line on the action bar.
+            if (pod.stranded() && player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.sendSystemMessage(Component.translatable("message.deepcharter.fuel.can_empty"));
+            }
             return InteractionResult.PASS;
         }
         if (player.getVehicle() instanceof PodEntity) {
