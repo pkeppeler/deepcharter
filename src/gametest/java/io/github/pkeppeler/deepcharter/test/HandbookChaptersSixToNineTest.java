@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -133,7 +134,8 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "seeing_below.title", "Seeing Below");
         CANON.put(
                 base + "seeing_below.text.1",
-                "The scanner slices the ground around your pod. Higher tiers see farther and show more. Look before you dig.");
+                "The scanner slices the ground around your pod. Higher tiers see farther and show more. "
+                        + "Look before you dig. Its full view shows that same scan; with map memory, all you have explored.");
         CANON.put(base + "seeing_below.margin", "If a shape on the scanner moves, it isn't ore. —R.");
         CANON.put("deepcharter.handbook.directive.seeing_below.install_scanner", "Buy a scanner.");
         CANON.put("deepcharter.handbook.directive.seeing_below.find_ore", "Find ore on the scanner.");
@@ -588,7 +590,7 @@ public class HandbookChaptersSixToNineTest {
                 TerminalEvents.ACTED
                         .invoker()
                         .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.SELL_CARGO);
-                PodLining.modify(mole, state -> new PodLining.State(0, 4, 0, false, false));
+                PodLining.modify(mole, state -> LiningStocks.state(0, 4, 0, false, false));
                 expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
                 poll(mole);
                 HandbookChaptersOneToFiveTest.expectCompleted(
@@ -609,7 +611,7 @@ public class HandbookChaptersSixToNineTest {
                 TerminalEvents.ACTED
                         .invoker()
                         .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.FUSE_SPOIL);
-                PodLining.modify(mole, state -> new PodLining.State(0, 3, 1, false, false));
+                PodLining.modify(mole, state -> LiningStocks.state(0, 3, 1, false, false));
                 expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
                 poll(mole);
                 first.stopRiding();
@@ -1109,7 +1111,7 @@ public class HandbookChaptersSixToNineTest {
                     before);
             // Installed as a pod an earlier build fitted would have it: no fit event fires.
             ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.SPOIL_HOPPER, 1);
-            PodLining.modify(pod, state -> new PodLining.State(0, 6, 4, false, false));
+            PodLining.modify(pod, state -> LiningStocks.state(0, 6, 4, false, false));
             poll(pod);
             expect(
                     helper,

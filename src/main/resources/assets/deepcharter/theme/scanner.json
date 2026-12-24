@@ -73,5 +73,14 @@
   "locatorNoneColor": "#9FB0AB",
   "locatorRingColor": "#60FFFFFF",
   "locatorAheadColor": "#38F06E",
-  "locatorNeedleColor": "#FF6A4A"
+  "locatorNeedleColor": "#FF6A4A",
+  "mapCrosshairColor": "#FFC857",
+  "mapCrosshairPixels": 10,
+  "mapCrosshairBoxPixels": 5,
+  "mapShallowColor": "#F4E8F0",
+  "mapMiddleColor": "#C06CE0",
+  "mapDeepColor": "#4A6CFF",
+  "mapRememberedShadeColor": "#48000000",
+  "mapScanColor": "#C07CE0FF",
+  "mapPodAwayColor": "#A838F06E"
 }

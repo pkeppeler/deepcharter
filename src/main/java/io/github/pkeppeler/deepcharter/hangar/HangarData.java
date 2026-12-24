@@ -32,7 +32,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * every use of it throws, as for {@code ColonySite}. Callbacks go through {@link #readable}, which never throws.
  */
 public final class HangarData extends SavedData {
-    public static final int VERSION = 7;
+    public static final int VERSION = 8;
     private static final int FIRST_VERSION = 1;
     /** The version before the rescue tugs were recorded (#1627): it reads as no tug out. */
     private static final int SECOND_VERSION = 2;
@@ -44,6 +44,8 @@ public final class HangarData extends SavedData {
     private static final int FIFTH_VERSION = 5;
     /** The version before a move told to nobody was kept for the next login (#2217): it reads as none owed. */
     private static final int SIXTH_VERSION = 6;
+    /** The version before a tow home of an owner who was away was kept (#2276): it reads as none owed. */
+    private static final int SEVENTH_VERSION = 7;
 
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar");
 
@@ -118,15 +120,18 @@ public final class HangarData extends SavedData {
     }
 
     /**
-     * A rescue tug a member bought that has not docked or been lost yet (#1627): one each, so tugs cannot fill the bay.
+     * A rescue tug a member bought that has not docked or been lost yet (#1627). A member may have any number (#2271).
      *
      * @param player the member who bought it
      * @param pod    the tug
+     * @param free   the job gave it for nothing, so nothing is paid back if the hangar takes it back
      */
-    public record Tug(UUID player, UUID pod) {
+    public record Tug(UUID player, UUID pod, boolean free) {
         private static final Codec<Tug> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.CODEC.fieldOf("player").forGetter(Tug::player),
-                        UUIDUtil.CODEC.fieldOf("pod").forGetter(Tug::pod))
+                        UUIDUtil.CODEC.fieldOf("pod").forGetter(Tug::pod),
+                        // Absent before version 8: every tug reads as paid for.
+                        Codec.BOOL.optionalFieldOf("free", false).forGetter(Tug::free))
                 .apply(instance, Tug::new));
     }
 
@@ -154,7 +159,9 @@ public final class HangarData extends SavedData {
      * @param condemned the pods of written-off wrecks that were not loaded when the write-off took effect: each is
      * destroyed when it
      *                 loads. Absent from older data (none).
-     * @param tugs     the rescue tugs out, one at most for each member. Absent before version 3 (none).
+     * @param tugs     the rescue tugs out, in the order they were bought. Absent before version 3 (none).
+     * @param owedTowNotices the players whose Mole a tug brought to the bay while they were away, to be told at their
+     *                 next login. Absent before version 8 (none).
      */
     public record State(
             Optional<UUID> derelict,
@@ -168,7 +175,8 @@ public final class HangarData extends SavedData {
             List<UUID> issued,
             List<Writer> writers,
             List<UUID> reissued,
-            List<UUID> owedMoveNotices) {
+            List<UUID> owedMoveNotices,
+            List<UUID> owedTowNotices) {
         private static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         UUIDUtil.CODEC.optionalFieldOf("derelict").forGetter(State::derelict),
                         CharterId.CODEC.optionalFieldOf("founder").forGetter(State::founder),
@@ -200,7 +208,11 @@ public final class HangarData extends SavedData {
                         UUIDUtil.CODEC
                                 .listOf()
                                 .optionalFieldOf("owed_move_notices", List.of())
-                                .forGetter(State::owedMoveNotices))
+                                .forGetter(State::owedMoveNotices),
+                        UUIDUtil.CODEC
+                                .listOf()
+                                .optionalFieldOf("owed_tow_notices", List.of())
+                                .forGetter(State::owedTowNotices))
                 .apply(instance, State::new));
         static final State EMPTY = new State(
                 Optional.empty(),
@@ -210,6 +222,7 @@ public final class HangarData extends SavedData {
                 List.of(),
                 List.of(),
                 false,
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -225,6 +238,7 @@ public final class HangarData extends SavedData {
             writers = List.copyOf(writers);
             reissued = List.copyOf(reissued);
             owedMoveNotices = List.copyOf(owedMoveNotices);
+            owedTowNotices = List.copyOf(owedTowNotices);
         }
 
         private State withOwedMoveNotices(List<UUID> now) {
@@ -240,7 +254,8 @@ public final class HangarData extends SavedData {
                     issued,
                     writers,
                     reissued,
-                    now);
+                    now,
+                    owedTowNotices);
         }
 
         private State withDerelict(UUID pod) {
@@ -256,7 +271,8 @@ public final class HangarData extends SavedData {
                     issued,
                     writers,
                     reissued,
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
         }
 
         private State withFounder(CharterId charter) {
@@ -272,7 +288,8 @@ public final class HangarData extends SavedData {
                     issued,
                     writers,
                     reissued,
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
         }
 
         private State withFounded() {
@@ -288,7 +305,8 @@ public final class HangarData extends SavedData {
                     issued,
                     writers,
                     reissued,
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
         }
 
         private State withHeld(List<Held> now) {
@@ -304,7 +322,8 @@ public final class HangarData extends SavedData {
                     issued,
                     writers,
                     reissued,
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
         }
 
         private State withMoles(List<Slot> now) {
@@ -320,7 +339,8 @@ public final class HangarData extends SavedData {
                     issued,
                     writers,
                     reissued,
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
         }
 
         private State withFoundingPlaceSettled() {
@@ -336,7 +356,8 @@ public final class HangarData extends SavedData {
                     issued,
                     writers,
                     reissued,
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
         }
 
         private State withCondemned(List<UUID> now, List<Writer> by) {
@@ -352,7 +373,25 @@ public final class HangarData extends SavedData {
                     issued,
                     by,
                     reissued,
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
+        }
+
+        private State withOwedTowNotices(List<UUID> now) {
+            return new State(
+                    derelict,
+                    founder,
+                    founded,
+                    held,
+                    moles,
+                    condemned,
+                    legacyFoundingPlace,
+                    tugs,
+                    issued,
+                    writers,
+                    reissued,
+                    owedMoveNotices,
+                    now);
         }
 
         private State withTugs(List<Tug> now) {
@@ -368,7 +407,8 @@ public final class HangarData extends SavedData {
                     issued,
                     writers,
                     reissued,
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
         }
 
         private State withIssued(List<UUID> now) {
@@ -384,7 +424,8 @@ public final class HangarData extends SavedData {
                     now,
                     writers,
                     reissued,
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
         }
 
         /** With {@code player} recorded as issued. */
@@ -425,7 +466,8 @@ public final class HangarData extends SavedData {
                     issued.stream().filter(id -> !id.equals(player)).toList(),
                     writers,
                     List.copyOf(all),
-                    owedMoveNotices);
+                    owedMoveNotices,
+                    owedTowNotices);
         }
 
         /**
@@ -473,6 +515,8 @@ public final class HangarData extends SavedData {
                     FIFTH_VERSION,
                     State.BODY,
                     SIXTH_VERSION,
+                    State.BODY,
+                    SEVENTH_VERSION,
                     State.BODY));
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<HangarData> CODEC = VERSIONED_CODEC.xmap(HangarData::new, HangarData::versioned);
@@ -620,6 +664,28 @@ public final class HangarData extends SavedData {
         return true;
     }
 
+    /** Records that {@code player} is owed the line saying a tug brought their Mole home. */
+    void oweTowNotice(UUID player) {
+        if (state().owedTowNotices().contains(player)) {
+            return;
+        }
+        change(old -> {
+            List<UUID> owed = new ArrayList<>(old.owedTowNotices());
+            owed.add(player);
+            return old.withOwedTowNotices(owed);
+        });
+    }
+
+    /** Whether {@code player} was owed the line saying their Mole came home; they are not owed it after this. */
+    boolean takeTowNotice(UUID player) {
+        if (!state().owedTowNotices().contains(player)) {
+            return false;
+        }
+        change(old -> old.withOwedTowNotices(
+                old.owedTowNotices().stream().filter(id -> !id.equals(player)).toList()));
+        return true;
+    }
+
     /** Records a pod as {@code charter}'s and no other's. */
     void moveHeld(CharterId charter, UUID pod) {
         change(old -> old.withHeld(old.held().stream()
@@ -692,33 +758,41 @@ public final class HangarData extends SavedData {
         }
     }
 
-    /** The rescue tug {@code player} has out, if they have one. */
-    public Optional<Tug> tugOf(UUID player) {
+    /** The rescue tugs {@code player} has out, in the order they were bought. */
+    public List<Tug> tugsOf(UUID player) {
         return state().tugs().stream()
                 .filter(tug -> tug.player().equals(player))
-                .findFirst();
+                .toList();
     }
 
-    /** True while the tug {@code pod} is out, whoever bought it: its record goes when it docks or is lost. */
+    /** The tug {@code player} bought last of those they have out, if they have one. */
+    public Optional<Tug> tugOf(UUID player) {
+        List<Tug> own = tugsOf(player);
+        return own.isEmpty() ? Optional.empty() : Optional.of(own.getLast());
+    }
+
+    /** The record of the tug {@code pod}, whoever bought it, until it docks or is lost. */
+    public Optional<Tug> tug(UUID pod) {
+        return state().tugs().stream().filter(tug -> tug.pod().equals(pod)).findFirst();
+    }
+
+    /** True while the tug {@code pod} is out. */
     boolean isTugOut(UUID pod) {
-        return state().tugs().stream().anyMatch(tug -> tug.pod().equals(pod));
+        return tug(pod).isPresent();
     }
 
-    /** Records that {@code player} has the tug {@code pod} out. A player with one out already throws. */
-    void holdTug(UUID player, UUID pod) {
-        if (tugOf(player).isPresent()) {
-            throw new IllegalStateException("player " + player + " has a tug out already");
-        }
+    /** Records that {@code player} has the tug {@code pod} out. */
+    void holdTug(UUID player, UUID pod, boolean free) {
         change(old -> {
             List<Tug> tugs = new ArrayList<>(old.tugs());
-            tugs.add(new Tug(player, pod));
+            tugs.add(new Tug(player, pod, free));
             return old.withTugs(tugs);
         });
     }
 
     /** Forgets the tug {@code pod}: it docked, was lost or was removed. One not on record changes nothing. */
     void releaseTug(UUID pod) {
-        if (state().tugs().stream().anyMatch(tug -> tug.pod().equals(pod))) {
+        if (isTugOut(pod)) {
             change(old -> old.withTugs(
                     old.tugs().stream().filter(tug -> !tug.pod().equals(pod)).toList()));
         }

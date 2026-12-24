@@ -79,11 +79,12 @@ public sealed interface Versioned<T> {
      * version other than ours throws, which disconnects the client: the two sides run different builds.
      */
     // const-param: each attachment states its own VERSION constant per the M2 versioning rule; they coincide at 1 today
-    static <T> StreamCodec<ByteBuf, Versioned<T>> streamCodec(int currentVersion, StreamCodec<ByteBuf, T> body) {
+    static <B extends ByteBuf, T> StreamCodec<B, Versioned<T>> streamCodec(
+            int currentVersion, StreamCodec<? super B, T> body) {
         requireValidVersion(currentVersion);
         return new StreamCodec<>() {
             @Override
-            public Versioned<T> decode(ByteBuf buf) {
+            public Versioned<T> decode(B buf) {
                 int version = ByteBufCodecs.VAR_INT.decode(buf);
                 if (version == UNREADABLE_ON_WIRE) {
                     return new Unreadable<>(new CompoundTag());
@@ -96,7 +97,7 @@ public sealed interface Versioned<T> {
             }
 
             @Override
-            public void encode(ByteBuf buf, Versioned<T> versioned) {
+            public void encode(B buf, Versioned<T> versioned) {
                 switch (versioned) {
                     case Readable<T> readable -> {
                         ByteBufCodecs.VAR_INT.encode(buf, currentVersion);

@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.economy.Price;
+import io.github.pkeppeler.deepcharter.economy.Refund;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.classfile.ClassFile;
@@ -42,7 +43,7 @@ import net.fabricmc.loader.api.FabricLoader;
  * call hides it. One line a method: what makes or moves the money, how many times, and the entries the method names.
  */
 public final class MoneyMoves {
-    private static final Set<ClassDesc> MONEY = Set.of(desc(Income.class), desc(Price.class));
+    private static final Set<ClassDesc> MONEY = Set.of(desc(Income.class), desc(Price.class), desc(Refund.class));
     private static final Set<ClassDesc> ENTRIES = Set.of(
             desc(EconomyEntry.class),
             desc(Gain.class),
@@ -56,13 +57,14 @@ public final class MoneyMoves {
 
     /** The ways money moves an account, from the outside in: none is left to be called with no line. */
     private static final Map<ClassDesc, Set<String>> VERBS = Map.of(
-            desc(Charters.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow"),
-            desc(CharterData.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow"),
+            desc(Charters.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow", "refund"),
+            desc(CharterData.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow", "refund"),
             desc(Charter.class), Set.of("withAccount", "withDebt", "<init>"));
     /** What makes money by its nature: only its callers are of interest. */
     private static final Set<String> MAKERS = Set.of(
             Income.class.getName(),
             Price.class.getName(),
+            Refund.class.getName(),
             Gain.Payout.class.getName(),
             Gain.Ware.class.getName(),
             Cost.Charge.class.getName(),

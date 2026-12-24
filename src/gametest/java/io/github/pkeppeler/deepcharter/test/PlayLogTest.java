@@ -286,6 +286,10 @@ public class PlayLogTest {
                 throw failure(helper, "a haul waits for its sale, the log added %s", linesAfter(stage, from));
             }
             BlockPos processor = terminal(stage, 0, TerminalTypes.ORE_PROCESSOR);
+            // Half of this sale pays the debt: the line still carries the whole sale, once (#2272).
+            if (TestMoney.borrow(server, charter, 100_000).isPresent()) {
+                throw failure(helper, "borrowing should succeed");
+            }
             expectDone(
                     stage, miner, Terminals.act(miner.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));
             long dollars =

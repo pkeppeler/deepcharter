@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStores;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -188,6 +189,15 @@ public final class TowJob {
         return view(server, charter).state() == HangarView.JobState.OFFERED;
     }
 
+    /** True while {@code tug} is the free one of a job still open. */
+    static boolean isJobTug(MinecraftServer server, UUID tug) {
+        return TowJobData.readable(server)
+                .filter(data -> data.all().stream()
+                        .anyMatch(job ->
+                                !job.done() && job.freeTug().filter(tug::equals).isPresent()))
+                .isPresent();
+    }
+
     static void useFreeTug(MinecraftServer server, CharterId charter, UUID tug) {
         TowJobData.readable(server).ifPresent(data -> data.of(charter).ifPresent(job -> data.put(job.withTug(tug))));
     }
@@ -246,11 +256,7 @@ public final class TowJob {
                         .ifPresent(job -> data.put(job.withFreeTugSpent())));
     }
 
-    /** True when {@code pod} is in one of the old shafts, below the yard. */
-    static boolean isDownAShaft(MinecraftServer server, PodEntity pod) {
-        return TowJobSite.all(server).stream().anyMatch(site -> isDownShaft(site, pod));
-    }
-
+    /** True when {@code entity} is in the old shaft of {@code site}, below the yard. */
     static boolean isDownShaft(TowJobSite site, Entity entity) {
         return entity.level() == site.level()
                 && Math.abs(entity.getX() - (site.floor().getX() + 0.5)) <= TowJobSite.CHAMBER_HALF_EAST + 1
@@ -358,8 +364,8 @@ public final class TowJob {
                         .filter(site -> wreck.level() == site.level()
                                 && wreck.position().distanceTo(site.wreckPos()) <= UNMOVED)
                         .isPresent()
-                && wreck.cargo().isReadable()
-                && wreck.cargo().occupied() == 0
+                // Nothing in any store, so letting her go destroys nothing.
+                && PodStores.isEmpty(wreck)
                 && PodTowing.tower(wreck).isEmpty()
                 && !wreck.level().hasNearbyAlivePlayer(wreck.getX(), wreck.getY(), wreck.getZ(), HELD_BY_A_VISITOR);
     }
@@ -575,10 +581,8 @@ public final class TowJob {
             PodTowing.detach(wreck);
         }
         // Anything a player stowed in her on the way is theirs, not the Company's.
-        if (wreck.cargo().isReadable()) {
-            for (ItemStack stowed : wreck.cargo().takeAll(wreck)) {
-                wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
-            }
+        for (ItemStack stowed : PodStores.takeAll(wreck)) {
+            wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
         }
         wreck.discard();
         tellCharter(

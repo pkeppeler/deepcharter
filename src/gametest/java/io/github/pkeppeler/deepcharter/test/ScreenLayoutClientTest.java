@@ -25,13 +25,17 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtMenuScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
+import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
+import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -41,6 +45,7 @@ import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
@@ -126,6 +131,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -228,7 +236,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
                                 .toList(),
-                        Optional.of(new ProcessorView.Bricks(999, 999, 9999))));
+                        Optional.of(new ProcessorView.Bricks(999, 999, 9999)),
+                        ProcessorView.Sales.NONE));
         features.put(RecordsTerminal.TYPE, recordsView());
         // PADS on the pump, and the Hoist House's page with more places than one of its pages holds.
         features.put(TerminalTypes.FUEL_PUMP, padView());
@@ -319,6 +328,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     book.rebuildCollections();
                 });
             }
+            checkNarrowPodIntro(context, problems);
             checkWithACharter(context, world, problems);
             context.setScreen(() -> null);
             System.out.println("[screen-layout] checked " + cases.size() + " screens at " + WIDTH + " x " + HEIGHT
@@ -551,6 +561,35 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             return found;
         }));
         System.out.println("[screen-layout] " + name + ": the pod switch checked");
+    }
+
+    /**
+     * The pod screen at the narrowest GUI: its intro stays clear of the part slots (#2274). The screen itself is wider
+     * than that GUI, its hold's last columns off it, as before, so the rest of the gate is not run on it there.
+     */
+    private static void checkNarrowPodIntro(ClientGameTestContext context, List<String> problems) {
+        Case pod = menuCases().stream()
+                .filter(menu -> menu.name().startsWith("menu pod"))
+                .findFirst()
+                .orElseThrow();
+        Screen screen = context.computeOnClient(client -> pod.screen().get());
+        context.setScreen(() -> screen);
+        ClientWait.until(context, "the pod screen", client -> client.gui.screen() == screen);
+        problems.addAll(context.computeOnClient(client -> {
+            screen.resize(NARROW_WIDTH, HEIGHT);
+            finishTyping(screen);
+            int parts = intField((AbstractContainerScreen<?>) screen, "topPos") + PodMenu.PARTS_Y - 1;
+            String intro =
+                    Component.translatable("screen.deepcharter.pod.intro").getString();
+            List<String> found = DrawnText.of(screen).stream()
+                    .filter(drawn ->
+                            intro.contains(drawn.shortText()) && drawn.box().bottom() > parts)
+                    .map(drawn -> "pod screen at " + NARROW_WIDTH + ": the intro '" + drawn.shortText()
+                            + "' reaches the part slots")
+                    .toList();
+            screen.resize(WIDTH, HEIGHT);
+            return found;
+        }));
     }
 
     /** Text drawn where the pod switch's swatch stands, left of the switch's button. Client thread. */
@@ -916,7 +955,10 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 view.pos(),
                 view.type(),
                 Optional.of(new ProcessorView(
-                        new WorkOrdersView(true, orders, true), processor.cargo(), processor.bricks())),
+                        new WorkOrdersView(true, orders, true),
+                        processor.cargo(),
+                        processor.bricks(),
+                        ProcessorView.Sales.NONE)),
                 view.notices(),
                 view.pods());
     }
@@ -1101,6 +1143,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                     new PodMenu.Opening(-1, false));
                             // The hold's size, as the server sends it.
                             menu.setData(PodMenu.CAPACITY, bay);
+                            // A stack in each store, so their slots show.
+                            menu.hopperSlot(0).set(new ItemStack(Items.STONE, 64));
+                            menu.rackSlot(0).set(new ItemStack(SlagBrick.item(), 24));
                             return menu;
                         },
                         "pod screen, hold of " + bay,
@@ -1175,6 +1220,21 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         return new IncidentReportPayload(1, 99999, lines, 99, List.of(VisitCause.values()));
     }
 
+    private static Waypoint farthestWaypoint() {
+        Component name = Component.translatable("deepcharter.hangar.wreck_marker");
+        PlaceMarker.Shape shape = (dx, dy, half) -> dx == dy;
+        return new Waypoint(
+                name,
+                -1,
+                shape,
+                Optional.of(new PlaceMarker.Target(name, -1, shape, Vec3.ZERO, 2000, -2000)),
+                false,
+                false,
+                true,
+                true,
+                () -> {});
+    }
+
     /** The screens nothing registers: the handbook, opened from a key, the UI kit's demo, and the Continuity Event's, opened at a death. */
     private static List<Case> standalone() {
         List<Case> cases = new ArrayList<>();
@@ -1210,6 +1270,11 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     return List.of();
                 }))));
         cases.add(new Case("incident report", () -> new IncidentReportScreen(longestIncidentReport(), null)));
+        // The waypoint list (#2262), empty and with the longest distances its row holds.
+        cases.add(new Case("waypoints, empty", () -> new WaypointsScreen(List::of, ScannerViewKeys.OPEN)));
+        cases.add(new Case(
+                "waypoints, the wreck",
+                () -> new WaypointsScreen(() -> List.of(farthestWaypoint()), ScannerViewKeys.OPEN)));
         // The hangar console's paint shop (#1601): the longest serials on the switch, with every line the shop can show
         // for the pod it serves.
         TerminalView hangar = onlineView(HangarTerminal.TYPE, features());

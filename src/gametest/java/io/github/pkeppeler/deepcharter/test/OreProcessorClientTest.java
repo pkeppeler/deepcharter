@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.colony.Building;
@@ -31,6 +30,8 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
+import io.github.pkeppeler.deepcharter.test.support.MoneyLine;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -74,11 +75,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the hud showing $0 cargo",
-                    client -> hud(client).equals(CHARTER + "  $0"),
+                    client -> hud(client).equals("$0"),
                     client -> "hud '" + hud(client) + "'");
-            require(
-                    hud(context).equals(CHARTER + "  $0"),
-                    "the HUD shows the charter and an empty account, got '" + hud(context) + "'");
+            require(hud(context).equals("$0"), "the HUD shows an empty account, got '" + hud(context) + "'");
 
             shutBrickworksShowsNeitherOfItsServices(context, processor);
             singleplayer.getServer().runOnServer(Brickworks::wake);
@@ -158,7 +157,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     client -> hud(client).endsWith("$" + Money.format(cargo + carried)),
                     client -> "hud '" + hud(client) + "'");
             require(
-                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
+                    hud(context).equals("$" + Money.format(cargo + carried)),
                     "the HUD shows the total, got '" + hud(context) + "'");
             int ore = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -171,7 +170,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // not charged.
             singleplayer
                     .getServer()
-                    .runOnServer(server -> PodLining.modify(parkedPod(server), state -> state.withSpoil(4)));
+                    .runOnServer(
+                            server -> PodLining.modify(parkedPod(server), state -> LiningStocks.withSpoil(state, 4)));
             context.clickScreenButton("MAKE SLAG BRICK");
             ClientWait.until(
                     context,
@@ -184,7 +184,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     () -> "rack "
                             + singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server))));
             require(
-                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
+                    hud(context).equals("$" + Money.format(cargo + carried)),
                     "fusing is free, the HUD shows '" + hud(context) + "'");
             PodLining.State fused = singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server)));
             require(fused.bricks() == 2 && fused.spoil() == 0, "four spoil make two bricks in the rack, got " + fused);
@@ -200,7 +200,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // #470: forty-eight spoil are two salvage crates in the pack, and the account is not charged.
             singleplayer
                     .getServer()
-                    .runOnServer(server -> PodLining.modify(parkedPod(server), state -> state.withSpoil(48)));
+                    .runOnServer(
+                            server -> PodLining.modify(parkedPod(server), state -> LiningStocks.withSpoil(state, 48)));
             context.clickScreenButton("PRESS CRATE");
             ClientWait.until(
                     context,
@@ -215,7 +216,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             == 2,
                     () -> "no crates in the pack");
             require(
-                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
+                    hud(context).equals("$" + Money.format(cargo + carried)),
                     "pressing is free, the HUD shows '" + hud(context) + "'");
             int spoilLeft = singleplayer
                     .getServer()
@@ -270,7 +271,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     client -> screen.cargo().isEmpty(),
                     client -> "cargo " + screen.cargo());
             require(
-                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
+                    hud(context).equals("$" + Money.format(cargo + carried)),
                     "withdrawing is free, the HUD shows '" + hud(context) + "'");
             context.clickScreenButton("BACK");
             ClientWait.until(
@@ -419,7 +420,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             TerminalView manyView = new TerminalView(
                     processor,
                     TerminalTypes.ORE_PROCESSOR.id(),
-                    Optional.of(new ProcessorView(many, List.of(), Optional.of(WIDEST_BRICKS))),
+                    Optional.of(
+                            new ProcessorView(many, List.of(), Optional.of(WIDEST_BRICKS), ProcessorView.Sales.NONE)),
                     List.of(),
                     PodChoice.NONE);
             for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -488,7 +490,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                                 List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 0, 0), entry(0)),
                                 false),
                         List.of(),
-                        Optional.of(WIDEST_BRICKS))),
+                        Optional.of(WIDEST_BRICKS),
+                        ProcessorView.Sales.NONE)),
                 List.of(),
                 PodChoice.NONE);
         context.setScreen(() -> new OreProcessorScreen(view));
@@ -523,7 +526,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 9999))
                                 .toList(),
-                        Optional.of(WIDEST_BRICKS))),
+                        Optional.of(WIDEST_BRICKS),
+                        ProcessorView.Sales.NONE)),
                 List.of(),
                 PodChoice.NONE);
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -647,7 +651,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             }
             for (OrderRowButton row : orderRows(screen)) {
                 if (row.getY() < accountBottom(screen)) {
-                    return Optional.of(row.title() + " starts above the account line");
+                    return Optional.of(row.lines().getFirst() + " starts above the account line");
                 }
             }
             return Optional.<String>empty();
@@ -761,8 +765,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         return context.computeOnClient(OreProcessorClientTest::hud);
     }
 
+    /** The money line as drawn: the balance alone here, where the charter's long name does not fit (#2272). */
     private static String hud(Minecraft client) {
-        return AccountHud.text().map(Component::getString).orElse("");
+        return MoneyLine.read(client);
     }
 
     /**

@@ -52,6 +52,11 @@ public sealed interface Cost extends EconomyEntry {
             return often;
         }
 
+        /** What a charter gets back when one it bought is taken from it. */
+        public Refund refund() {
+            return new Refund(this);
+        }
+
         public Price price() {
             return new Price(this, 1, dollars);
         }

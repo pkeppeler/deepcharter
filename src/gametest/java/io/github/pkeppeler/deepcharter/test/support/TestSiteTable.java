@@ -35,6 +35,12 @@ final class TestSiteTable {
         claim("TowJobTest", 1, 26492, 26508, 26492, 26508);
         // The console's shafts: the stand-in yard under the colony's striped yard, west of the pad's middle.
         claim("TowJobTest", 1, -48, -16, -36, 4);
+        claim("TugTripTest", 0, 28996, 29110, 28996, 29004);
+        claim("TugTripTest", 1, 28996, 29110, 28996, 29004);
+        claim("TugTripTest", 0, 28996, 29110, 29036, 29044);
+        claim("TugTripTest", 1, 28996, 29110, 29036, 29044);
+        claim("TugTripTest", 0, 28996, 29110, 29076, 29084);
+        claim("TugTripTest", 1, 28996, 29110, 29076, 29084);
 
         claim("BadgerChassisTest", 1, 20993, 21039, 2993, 3007);
         // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.
@@ -512,7 +518,7 @@ final class TestSiteTable {
 
         row("PodLinerTest", 1, 5199, 5210, 48, 23, 3411, 3421);
 
-        row("PodLiningDrillTest", 1, 3695, 3706, 64, 4, 3295, 3305);
+        row("PodLiningDrillTest", 1, 3695, 3706, 64, 5, 3295, 3305);
 
         row("PodNearLethalLandingTest", 1, 22000, 22014, 64, 6, 22000, 22008);
 

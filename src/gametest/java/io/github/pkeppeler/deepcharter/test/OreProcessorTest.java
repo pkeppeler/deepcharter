@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Brickworks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -677,7 +678,7 @@ public class OreProcessorTest {
     private static final String NO_ROOM = "deepcharter.market.refusal.no_room";
 
     private static void withSpoil(PodEntity pod, int spoil, int bricks) {
-        PodLining.modify(pod, state -> new PodLining.State(spoil, bricks, 0, false, false));
+        PodLining.modify(pod, state -> LiningStocks.state(spoil, bricks, 0, false, false));
     }
 
     private static int bricksCarried(ServerPlayer player) {
@@ -1055,7 +1056,7 @@ public class OreProcessorTest {
             ServerPlayer player = mock.player();
             BlockPos processor = processorFor(helper, mock);
             PodEntity pod = podAt(helper, beside(processor, 4));
-            PodLining.modify(pod, state -> new PodLining.State(55, 5, 3, false, true));
+            PodLining.modify(pod, state -> LiningStocks.state(55, 5, 3, false, true));
             try {
                 fund(server, player, 1000);
                 expectDone(

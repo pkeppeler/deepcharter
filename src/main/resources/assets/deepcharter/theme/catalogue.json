@@ -92,5 +92,6 @@
   "buttonRows": 2,
 
   "ghostColor": "#5000E5A0",
-  "missingColor": "#90FF2A20"
+  "missingColor": "#90FF2A20",
+  "unknownColor": "#80707878"
 }

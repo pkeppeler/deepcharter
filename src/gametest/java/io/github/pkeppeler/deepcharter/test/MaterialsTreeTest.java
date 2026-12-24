@@ -23,6 +23,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeBookCategories;
@@ -179,6 +180,26 @@ public class MaterialsTreeTest {
                 "the shown recipe is made once, got %s",
                 tree.root().crafts());
         expect(helper, !tree.allHeld(), "five planks short is not everything held");
+        helper.succeed();
+    }
+
+    /** The furnace takes rocks from every depth; with an empty pack the totals name one from near the surface. */
+    @GameTest
+    public void anEmptyPackTakesTheNearestMemberOfATag(GameTestHelper helper) {
+        KnownRecipe furnace = shipped(helper, "minecraft:furnace");
+        MaterialsTree tree = MaterialsTree.of(furnace, known(furnace), stock());
+        Item rock = tree.materials().getFirst().item();
+        expect(
+                helper,
+                furnace.ingredientItems().stream()
+                        .anyMatch(item -> new ItemStack(item).is(ObtainableItems.CATALOGUE_UNNAMED)),
+                "the furnace takes a rock from below layer 1, or this test shows nothing: %s",
+                furnace.ingredientItems());
+        expect(
+                helper,
+                !new ItemStack(rock).is(ObtainableItems.CATALOGUE_UNNAMED),
+                "the totals name %s, from below layer 1",
+                rock);
         helper.succeed();
     }
 
@@ -647,6 +668,8 @@ public class MaterialsTreeTest {
     public void aDenseRecipeTangleKeepsTheTreeSmall(GameTestHelper helper) {
         List<Item> items = BuiltInRegistries.ITEM.stream()
                 .filter(item -> ObtainableItems.isObtainable(item.getDefaultInstance()))
+                // A two-choice cell takes the nearer item (#2261), which would reshape the tangle.
+                .filter(item -> !item.getDefaultInstance().is(ObtainableItems.CATALOGUE_UNNAMED))
                 .limit(TANGLE_ITEMS)
                 .toList();
         Function<Item, List<KnownRecipe>> known = tangle(helper, items);

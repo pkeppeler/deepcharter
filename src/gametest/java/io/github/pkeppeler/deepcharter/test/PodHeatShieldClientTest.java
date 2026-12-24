@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -85,7 +86,7 @@ public class PodHeatShieldClientTest implements FabricClientGameTest {
                 PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
                 pod.setHull(pod.maxHull());
                 ScannerPods.fit(server, player, pod, ComponentTrack.HEAT_SHIELD, 1);
-                PodLining.modify(pod, state -> new PodLining.State(0, RACK, 0, false, false));
+                PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
             });
             ClientWait.until(
                     context,

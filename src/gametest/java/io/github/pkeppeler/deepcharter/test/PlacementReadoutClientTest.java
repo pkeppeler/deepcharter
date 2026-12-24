@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.MassTooltip;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.Placements;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
@@ -83,10 +84,15 @@ public class PlacementReadoutClientTest implements FabricClientGameTest {
             require(
                     slag.equals(List.of(
                             new ItemStack(SlagBrick.item()).getHoverName().getString(),
-                            "Rated: heat 2, pressure 3, flooding 2, quake 2")),
-                    "slag brick's tooltip should state its ratings, listed " + slag);
+                            "Rated: heat 2, pressure 3, flooding 2, quake 2",
+                            massLine(context, new ItemStack(SlagBrick.item())))),
+                    "slag brick's tooltip should state its ratings and its mass, listed " + slag);
             List<String> stone = tooltip(context, new ItemStack(Blocks.STONE));
-            require(stone.size() == 1, "a block rated nothing keeps its plain tooltip, listed " + stone);
+            require(
+                    stone.equals(List.of(
+                            new ItemStack(Blocks.STONE).getHoverName().getString(),
+                            massLine(context, new ItemStack(Blocks.STONE)))),
+                    "a block rated nothing states no rating, only its mass (#2274), listed " + stone);
 
             // The longest reason: a block rated nothing against a depth that asks level 1 of all four axes.
             Component worst = Placements.readout(
@@ -102,6 +108,12 @@ public class PlacementReadoutClientTest implements FabricClientGameTest {
                     "the longest readout line, '" + worst.getString() + "', is " + width + " px wide, over the " + room
                             + " px that fits the narrowest cockpit GUI");
         }
+    }
+
+    /** The mass line a mined block or a slag brick carries (#2274), as the client words it. */
+    private static String massLine(ClientGameTestContext context, ItemStack stack) {
+        return context.computeOnClient(
+                client -> MassTooltip.line(stack).orElseThrow().getString());
     }
 
     /**

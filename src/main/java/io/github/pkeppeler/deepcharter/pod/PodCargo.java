@@ -207,6 +207,12 @@ public final class PodCargo {
         return true;
     }
 
+    /** Whether the hold has one {@code gear}; false while the cargo is unreadable. */
+    // const-param: the hangar asks for a tug's tow cable; other gear has no asker yet
+    public boolean holds(Item gear) {
+        return isReadable() && slots.stream().anyMatch(stack -> stack.is(gear));
+    }
+
     /** Server only: takes one {@code gear} out of the hold, and returns whether it held one. */
     // const-param: the hangar takes a docking free tug's tow cable; other gear has no taker yet
     public boolean takeOne(PodEntity pod, Item gear) {
@@ -328,7 +334,7 @@ public final class PodCargo {
     /** The ore in the hold, in slot order, each slot's stack a copy; empty while the saved cargo is unreadable. */
     public List<Entry> entries() {
         return held().filter(stack -> OreRegistry.typeOf(stack).isPresent())
-                .map(stack -> new Entry(stack, OreEncumbrance.massOf(stack)))
+                .map(stack -> new Entry(stack, OreEncumbrance.podMassOf(stack)))
                 .toList();
     }
 
@@ -436,7 +442,7 @@ public final class PodCargo {
         int used = 0;
         for (ItemStack stack : slots) {
             if (!stack.isEmpty()) {
-                mass += OreEncumbrance.massOf(stack);
+                mass += OreEncumbrance.podMassOf(stack);
                 used++;
             }
         }

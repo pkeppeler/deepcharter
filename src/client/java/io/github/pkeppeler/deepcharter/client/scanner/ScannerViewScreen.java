@@ -10,9 +10,11 @@ import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -41,7 +43,7 @@ public final class ScannerViewScreen extends Screen {
     /** The key that centres the view on the pod: C, as in "centre". */
     public static final int CENTRE_KEY = InputConstants.KEY_C;
 
-    private static final String CENTRE_KEY_NAME = "C";
+    static final String CENTRE_KEY_NAME = "C";
     /** The screen pixels of a block's texture: the full-size zoom draws a cell this large, or just over. */
     private static final int TEXTURE_PIXELS = 16;
     /** How many times full size the closest zoom draws a block's texture (#1948). */
@@ -183,7 +185,12 @@ public final class ScannerViewScreen extends Screen {
 
     /** The cell's name as the tier reads it: a block as its readout names it, so a disguised block stays disguised. */
     private static Component name(ScanSlice scanned, int ahead, int up) {
-        return switch (scanned.cell(ahead, up)) {
+        return name(scanned.cell(ahead, up), scanned.state(ahead, up), BlockPos.of(scanned.posLong(ahead, up)));
+    }
+
+    /** {@code cell} of {@code state} at {@code pos}, as its tier reads it. */
+    static Component name(Cell cell, BlockState state, BlockPos pos) {
+        return switch (cell) {
             case Cell.Air air -> Component.translatable("screen.deepcharter.scanner_view.open");
             case Cell.Lava lava -> Component.translatable("screen.deepcharter.scanner_view.lava");
             case Cell.LavaNear near -> Component.translatable("screen.deepcharter.scanner_view.lava_near");
@@ -201,11 +208,10 @@ public final class ScannerViewScreen extends Screen {
                                 : find.block().getName());
             case Cell.Rock _, Cell.Ore _ -> {
                 Minecraft client = Minecraft.getInstance();
-                BlockState state = scanned.state(ahead, up);
                 yield client.level == null || client.player == null
                         ? state.getBlock().getName()
                         : BlockReadouts.SHARED
-                                .readout(state, client.level, BlockPos.of(scanned.posLong(ahead, up)), client.player)
+                                .readout(state, client.level, pos, client.player)
                                 .map(BlockReadouts.Readout::name)
                                 .orElseGet(() -> state.getBlock().getName());
             }
@@ -319,19 +325,21 @@ public final class ScannerViewScreen extends Screen {
     private Component footer(double mouseX, double mouseY) {
         ScanSlice scanned = ScannerHud.slice();
         Optional<int[]> cell = cellAt(mouseX, mouseY);
-        if (scanned != null
-                && cell.isPresent()
-                && scanned.cell(cell.get()[0], cell.get()[1]) instanceof Cell.Find find) {
-            Optional<FindKind> kind = FindRegistry.kindOf(find.block());
-            if (kind.isPresent()) {
-                return worth(kind.get());
-            }
+        if (scanned == null || cell.isEmpty()) {
+            return hint();
         }
-        return hint();
+        return worth(scanned.cell(cell.get()[0], cell.get()[1])).orElseGet(ScannerViewScreen::hint);
+    }
+
+    /** What a named find pays and weighs, or empty for any other cell. */
+    static Optional<Component> worth(Cell cell) {
+        return cell instanceof Cell.Find find
+                ? FindRegistry.kindOf(find.block()).map(ScannerViewScreen::worth)
+                : Optional.empty();
     }
 
     /** A find kind's colony and outpost prices and its mass, as its item's tooltip writes them. */
-    private static Component worth(FindKind kind) {
+    static Component worth(FindKind kind) {
         return Component.translatable(
                 "screen.deepcharter.scanner_view.find_worth",
                 Money.format(OutpostRates.colonyFindPrice(kind)),
@@ -436,10 +444,30 @@ public final class ScannerViewScreen extends Screen {
         return false;
     }
 
-    /** Opens the view over the game, when there is a scan to show. */
+    /**
+     * Whether the full view key opens a map: aboard a pod with Map memory, with or without a scanner, or with a scan to
+     * show. Where it does not, the key opens the waypoint list (#2262).
+     */
+    public static boolean opens(Minecraft client) {
+        return remembering(client).isPresent() || ScannerHud.hasMap();
+    }
+
+    /** Opens the explored map (#2264) aboard a pod with Map memory, else the scan. Only while {@link #opens}. */
     static void open(Minecraft client) {
-        if (ScannerHud.slice() != null) {
+        Optional<PodEntity> pod = remembering(client);
+        if (pod.isPresent()) {
+            client.gui.setScreen(new ExploredViewScreen(pod.get()));
+        } else {
             client.gui.setScreen(new ScannerViewScreen());
         }
+    }
+
+    /** The ridden pod, when it has Map memory. */
+    private static Optional<PodEntity> remembering(Minecraft client) {
+        return client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && MapFeatures.of(pod).memory()
+                ? Optional.of(pod)
+                : Optional.empty();
     }
 }

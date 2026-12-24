@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.handbook;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
@@ -205,12 +206,13 @@ public final class StepToast implements Toast {
 
     /**
      * Whether the slip waits, without a limit: while a transmission is on screen (not a line of Hal's on the radio,
-     * whose small panel it is placed clear of), and while the scanner's full view
-     * covers the screen (#1507), so it shows once that closes.
+     * whose small panel it is placed clear of), and while the scanner's full view or the explored map covers the
+     * screen (#1507, #2264), so it shows once that closes.
      */
     private static boolean held() {
         return TransmissionOverlay.transmission().isPresent()
-                || Minecraft.getInstance().gui.screen() instanceof ScannerViewScreen;
+                || Minecraft.getInstance().gui.screen() instanceof ScannerViewScreen
+                || Minecraft.getInstance().gui.screen() instanceof ExploredViewScreen;
     }
 
     /**

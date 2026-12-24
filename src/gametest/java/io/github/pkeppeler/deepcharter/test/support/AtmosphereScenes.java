@@ -368,9 +368,10 @@ public final class AtmosphereScenes {
     }
 
     /**
-     * Like {@link #stand} without the fixed settle, for a reading of the middle of the screen: waits for the client to be there with
-     * the chunks meshed and the light matching the server's, then for the picture to stop changing. The steady-picture check reads only
-     * the middle of the screen, so it cannot tell that sections are unmeshed.
+     * Like {@link #stand} without the fixed settle, for a reading of the middle of the screen: waits for the client to
+     * be there with the chunks held, the light matching the server's and the world drawn, then for the picture to stop
+     * changing. The steady-picture check reads only the middle of the screen, so it cannot tell that sections are
+     * unmeshed.
      */
     public static void standWithoutSettle(
             ClientGameTestContext context,
@@ -384,16 +385,15 @@ public final class AtmosphereScenes {
         Box around = Box.around(floor, MASS, 1, SHAFT_DEPTH);
         ClientWait.until(
                 context,
-                "the client in " + dimension.identifier() + " holding and meshing the chunks at "
-                        + floor.toShortString(),
+                "the client in " + dimension.identifier() + " holding the chunks at " + floor.toShortString(),
                 client -> ClientLight.clientLevel(client).dimension().equals(dimension)
                         && client.player != null
                         && client.player.blockPosition().equals(floor)
-                        && ClientLight.chunksPresent(ClientLight.clientLevel(client), around)
-                        && client.levelRenderer.hasRenderedAllSections(),
-                client -> "no chunks or unmeshed sections at " + floor.toShortString());
+                        && ClientLight.chunksPresent(ClientLight.clientLevel(client), around),
+                client -> "no chunks at " + floor.toShortString());
         ClientChecks.requireNone(
                 "the light at " + shot, ClientLight.settledMismatch(context, server, dimension, around));
+        ClientWait.worldDrawn(context);
         awaitSteadyPicture(context, shot);
     }
 

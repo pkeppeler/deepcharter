@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -15,14 +14,13 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
 /**
  * The rescue tug's own rules (#1627, ADR 0129), beside the ones the parts it shares with every pod ask of it: its tank
- * and what it carries here; no drill in {@link PodDrill}; a cable for wrecks only in {@link PodTowing}; only a fuel
- * tank part in {@link Chassis#takes}; lost, not wrecked, in the wreck feature; bought, capped and docked at the hangar.
+ * and what it carries here; no drill in {@link PodDrill}; one tow load for every pod in {@link PodTowing}; only a fuel
+ * tank part in {@link Chassis#takes}; lost, not wrecked, in the wreck feature; bought and docked at the hangar.
  * It burns fuel as any pod does and strands when it runs dry.
  */
 public final class PodTug {
@@ -82,6 +80,32 @@ public final class PodTug {
         RETIRING.add(tug);
     }
 
+    /** Whether the tug's tow cable is still in its hold: without it the tug is not paid back (#2271). */
+    public static boolean hasCable(PodEntity tug) {
+        return tug.cargo().holds(PodRegistry.TOW_CABLE);
+    }
+
+    /** Whether the tug leaves the world at the end of this tick: it has docked or been lost. */
+    public static boolean retiring(PodEntity tug) {
+        return RETIRING.contains(tug);
+    }
+
+    /**
+     * Server only: the hangar takes a parked, empty tug back (#2271). Its tow cable goes with it, so that a tug paid
+     * back leaves nothing to keep; whatever else it carries drops where it stood. It is removed at once, so its place
+     * is free in the same tick.
+     */
+    public static void takeBack(PodEntity tug) {
+        if (!tug.chassis().isTug() || tug.level().isClientSide()) {
+            throw new IllegalArgumentException("only a server's rescue tug is taken back: " + tug);
+        }
+        if (tug.cargo().isReadable()) {
+            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+        }
+        spill(tug);
+        tug.discard();
+    }
+
     /**
      * A tug's stats: its tank is {@link TugTuning#tankShare} of what the same stats give a Mole. A share, so it does
      * not matter whether the fuel tank part has scaled the tank before or after.
@@ -106,23 +130,12 @@ public final class PodTug {
     }
 
     /**
-     * Server only: what the tug carries, its hold and its fuel slot, dropped where it stands, before it leaves the
-     * world for good (it docks, or is lost), so nothing a player put in it vanishes. Unreadable cargo is left alone, as
-     * the cargo's own load refused it.
+     * Server only: what the tug carries, its hold, its fuel slot and its stores, dropped where it stands, before it
+     * leaves the world for good (it docks, or is lost), so nothing a player put in it vanishes. Unreadable cargo is
+     * left alone, as the cargo's own load refused it.
      */
     private static void spill(PodEntity tug) {
-        List<ItemStack> spilled = new ArrayList<>();
-        if (tug.cargo().isReadable()) {
-            spilled.addAll(tug.cargo().takeAll(tug));
-        }
-        if (PodFuelSlot.isReadable(tug)) {
-            Container slot = PodFuelSlot.container(tug);
-            ItemStack fuel = slot.removeItemNoUpdate(0);
-            slot.setChanged();
-            if (!fuel.isEmpty()) {
-                spilled.add(fuel);
-            }
-        }
+        List<ItemStack> spilled = PodStores.takeAll(tug);
         for (ItemStack stack : spilled) {
             tug.level().addFreshEntity(new ItemEntity(tug.level(), tug.getX(), tug.getY() + 0.5, tug.getZ(), stack));
         }

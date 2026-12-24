@@ -418,10 +418,7 @@ public class FrontCameraClientTest implements FabricClientGameTest {
             ClientSession.player(client).setXRot(4f);
             client.gui.toastManager().clear();
         });
-        ClientWait.until(
-                context,
-                "every section in view rendered",
-                client -> client.gui.screen() == null && client.levelRenderer.hasRenderedAllSections());
+        ClientWait.worldDrawn(context);
         context.waitTicks(5); // tick-wait: the pod and the view settle for a few frames
         Path file = context.takeScreenshot(name);
         try {

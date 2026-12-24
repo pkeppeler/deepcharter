@@ -14,12 +14,13 @@ charter.Charter.withOutpostsShared: Charter.<init>
 charter.Charter.withoutApplication: Charter.<init>
 charter.Charter.withoutPlayer: Charter.<init> x3
 charter.CharterData.borrow: Charter.withDebt
-charter.CharterData.deposit: Charter.withAccount
+charter.CharterData.credit: Charter.withAccount
 charter.CharterData.sell: Charter.withAccount, Charter.withDebt
 charter.CharterData.spend: Charter.withAccount
 charter.CharterData.spendOnDebt: Charter.withAccount, Charter.withDebt
 charter.Charters.borrow: CharterData.borrow
 charter.Charters.deposit: CharterData.deposit
+charter.Charters.refund: CharterData.refund
 charter.Charters.sell: CharterData.sell
 charter.Charters.spend: CharterData.spend
 charter.Charters.spendOnDebt: CharterData.spendOnDebt
@@ -36,6 +37,7 @@ fuel.EngineSoot.quote: Cost.Rate.price, EngineSoot.serviceCost of fuel.FuelPrice
 fuel.EngineSoot.serviceCost: Cost.Rate.priceOf of fuel.FuelPrices.SOOT_LITRE
 fuel.FuelPump.sell: Charters.spend, Cost.Rate.price of fuel.FuelPrices.LITRE
 hangar.CatalystShop.buy: Charters.spend, Cost.Charge.price of hangar.HangarPrices.catalyst
+hangar.Hangar.takeBack: Charters.refund, Cost.Charge.refund of hangar.HangarPrices.TUG
 hangar.HangarTerminal.buyOnDebt: Charters.spendOnDebt
 hangar.HangarTerminal.buyTug: Cost.Charge.price of hangar.HangarPrices.TUG
 hangar.HangarTerminal.paintPod: Charters.spend, Cost.Charge.price of hangar.HangarPrices.REPAINT
@@ -43,10 +45,10 @@ hangar.HangarTerminal.restoreWreck: Charters.spend, Cost.Charge.price of hangar.
 hangar.HangarTerminal.takeMole: Cost.Charge.price of hangar.HangarPrices.NEW_MOLE
 hangar.HangarTerminal.writeOff: Charters.borrow, Cost.Charge.price of hangar.HangarPrices.WRITE_OFF
 hangar.TowJob.deliver: Charters.sell, Gain.Payout.income of hangar.HangarPrices.TOW_JOB
-market.OreProcessor.credit: Charters.sell
+market.OreProcessor.credit: Charters.sell, OreProcessor.Tally.income
 market.OreProcessor.sale: OutpostRates.sale of a cast to Gain.Ware, ore.FindKind.sale, ore.OreType.sale
-market.OreProcessor.sellCargo: Income.sum, OreProcessor.sale x2
-market.OreProcessor.sellInventory: Income.sum, OreProcessor.sale x2
+market.OreProcessor.tallyHolds: Income.sum, OreProcessor.sale x2
+market.OreProcessor.tallyPack: Income.sum, OreProcessor.sale x2
 market.WorkOrders.deliver: Charters.sell, Gain.Payout.income of market.WorkOrder.pay
 outpost.OutpostRates.orePrice: OutpostRates.sale(1) of ore.OreType.sale
 outpost.OutpostRates.outpostFindPrice: OutpostRates.outpostSale(1) of ore.FindKind.sale
