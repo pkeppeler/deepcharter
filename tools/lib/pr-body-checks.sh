@@ -229,7 +229,7 @@ cost_pr_untouched() {
 # $body.
 COST_PAIR_FIRST_PR=1738
 check_cost_pair() {
-  local cost_file= path previous line measured verdict answer status cost_doubt=
+  local path previous line measured verdict answer status cost_doubt=
   local -a cost_files=() later=()
   [[ $pr -ge $COST_PAIR_FIRST_PR ]] || return 0
   while IFS=$'\t' read -r _ path previous; do
@@ -237,7 +237,6 @@ check_cost_pair() {
     ! is_cost_path "$previous" || cost_files+=("$previous")
   done <<<"$pr_files"
   [[ ${#cost_files[@]} -gt 0 ]] || return 0
-  cost_file=${cost_files[0]}
   ! cost_pr_untouched "${cost_files[@]}" || return 0
   line=$(grep -E '^Cost pair \([0-9a-f]{7,40}\): ' <<<"$body" | head -1 | tr -d '\r' || true)
   measured=$(sed -nE 's/^Cost pair \(([0-9a-f]{7,40})\): .*/\1/p' <<<"$line")
@@ -248,7 +247,7 @@ check_cost_pair() {
     measured=
   fi
   [[ -n $measured ]] \
-    || refuse "changes worldgen ($cost_file) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints (a change that is only comments needs none, but this one is not proved so: $cost_doubt)"
+    || refuse "changes worldgen (${cost_files[0]}) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints (a change that is only comments needs none, but this one is not proved so: $cost_doubt)"
   # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
   answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files // [] | length), (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
   status=$(head -1 <<<"$answer")

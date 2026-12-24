@@ -142,8 +142,7 @@ branch && comment "$fill" && publish
 gate "" "$fill" "$hosts"
 refused "a listed file that git does not show as changed asks for the run" "does not differ"
 
-quoted=src/main/java/io/github/pkeppeler/deepcharter/layer/gen
-branch && comment "$fill" && mkdir -p "$quoted" && java_file Odd >"$quoted/Od\"d.java" && publish
+branch && comment "$fill" && mkdir -p "$gen" && java_file Odd >"$gen/Od\"d.java" && publish
 gate "" "$fill"
 refused "a quoted name GitHub's list leaves out asks for the run" "a name git quotes"
 
