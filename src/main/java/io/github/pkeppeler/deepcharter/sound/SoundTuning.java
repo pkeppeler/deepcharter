@@ -97,10 +97,10 @@ public record SoundTuning(
             throw new IllegalArgumentException("the bed settles after some ticks, to a level over 0 and up to 1");
         }
         if (!(droneDuck >= 0f && droneDuck <= 1f)) {
-            throw new IllegalArgumentException("the drone's duck is a share of its volume, 0 to 1, not " + droneDuck);
+            throw new IllegalArgumentException("droneDuck is a share of the drone's volume, 0 to 1, not " + droneDuck);
         }
         if (!(voiceDuck >= 0f && voiceDuck <= 1f)) {
-            throw new IllegalArgumentException("the drone's duck is a share of its volume, 0 to 1, not " + voiceDuck);
+            throw new IllegalArgumentException("voiceDuck is a share of the drone's volume, 0 to 1, not " + voiceDuck);
         }
         if (voiceDuckFallTicks < 1 || voiceDuckRiseTicks < 1) {
             throw new IllegalArgumentException("the drone's duck under a voice falls and rises over a tick or more");

@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.sound.SoundTuning;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import org.jspecify.annotations.Nullable;
@@ -16,14 +15,14 @@ import org.jspecify.annotations.Nullable;
  * plays and the player can hear, so a muted or refused one ducks nothing.
  *
  * <p>A transmission or a radio line sounds once and then types out, so its duck holds while it is on the screen, as
- * long as its arrival sound was heard by this player in this level.
+ * long as its arrival sound was heard by this player. A death or a change of dimension makes a new player, who never
+ * heard it.
  */
 public final class VoiceDuck {
-    /** The arrival sound last seen on screen, and who heard it where: null until the engine played it. */
+    /** The arrival sound last seen on screen, and the player who heard it: null until the engine played it. */
     private static @Nullable SoundInstance voice;
 
     private static @Nullable LocalPlayer heardBy;
-    private static @Nullable ClientLevel heardIn;
     private static float level;
 
     private VoiceDuck() {}
@@ -58,21 +57,14 @@ public final class VoiceDuck {
         }
         if (heardBy == null && heard(client, now)) {
             heardBy = client.player;
-            heardIn = client.level;
         }
-        // A screen holds the line still and unread (the death screen too), and a new player or level never heard it.
-        return heardBy != null
-                && heardBy == client.player
-                && heardIn == client.level
-                && heardBy.isAlive()
-                && client.gui.screen() == null
-                && audible(client, now);
+        // A screen holds the line still and unread, the death screen too.
+        return heardBy != null && heardBy == client.player && client.gui.screen() == null && audible(client, now);
     }
 
     private static void forget(@Nullable SoundInstance next) {
         voice = next;
         heardBy = null;
-        heardIn = null;
     }
 
     private static boolean heard(Minecraft client, SoundInstance sound) {

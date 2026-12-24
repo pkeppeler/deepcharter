@@ -23,10 +23,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.GameType;
@@ -34,7 +36,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * Client GameTest for #2304: a layer's drone falls under a radio line or a terminal's hum and comes back after it,
- * a muted one ducks nothing, and a change of dimension ends the duck under a transmission still on screen.
+ * a muted one ducks nothing, and a mute, a screen, a change of dimension or a death releases the duck.
  */
 public class DroneDuckClientTest implements FabricClientGameTest {
     private static final float DUCK_TOLERANCE = 0.02f;
@@ -43,6 +45,8 @@ public class DroneDuckClientTest implements FabricClientGameTest {
     private static final int QUIET_TICKS = 4 * SoundTuning.DEFAULT.voiceDuckFallTicks();
 
     private static final RandomSource RANDOM = RandomSource.create();
+
+    private static final Identifier SENT = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t08");
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -82,7 +86,9 @@ public class DroneDuckClientTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             awaitDrone(context, heard, "the drone back after the terminal", 1f);
 
+            releases(context, heard);
             changeOfDimension(context, singleplayer, heard);
+            death(context, singleplayer);
         }
     }
 
@@ -123,13 +129,65 @@ public class DroneDuckClientTest implements FabricClientGameTest {
         }
     }
 
+    /** Muting the voice or opening a screen in the middle of a transmission releases its duck, and undoing it takes it back. */
+    private static void releases(ClientGameTestContext context, HeardSounds heard) {
+        float ducked = SoundTuning.DEFAULT.voiceDuck();
+        try (var _ = QuietTransmissions.shown()) {
+            send(context);
+            awaitDrone(context, heard, "the drone ducked before the slider", ducked);
+            context.runOnClient(client ->
+                    client.options.getSoundSourceOptionInstance(SoundSource.UI).set(0.0));
+            awaitDrone(context, heard, "the drone back once the voice is muted", 1f);
+            requireOnScreen(context, "muted");
+            context.runOnClient(client ->
+                    client.options.getSoundSourceOptionInstance(SoundSource.UI).set(1.0));
+            awaitDrone(context, heard, "the drone ducked again", ducked);
+            context.setScreen(() -> new ChatScreen("", false));
+            awaitDrone(context, heard, "the drone back under a screen", 1f);
+            requireOnScreen(context, "behind a screen");
+            context.setScreen(() -> null);
+            awaitDrone(context, heard, "the drone ducked once the screen closes", ducked);
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            awaitDrone(context, heard, "the drone back with the screen clear", 1f);
+        }
+    }
+
+    /** A death ends the duck, though the transmission that asked for it has not finished. */
+    private static void death(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        try (var _ = QuietTransmissions.shown()) {
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            send(context);
+            ClientWait.until(context, "the duck all the way in", client -> VoiceDuck.level() >= 1f);
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.kill(player.level());
+            });
+            ClientWait.until(context, "the duck gone at death", client -> VoiceDuck.level() == 0f);
+            context.runOnClient(client -> require(
+                    Objects.requireNonNull(client.player).isDeadOrDying() && TransmissionOverlay.active(),
+                    "the duck was checked without a death during the transmission"));
+        }
+    }
+
+    /** Puts a long transmission on the clear screen. */
+    private static void send(ClientGameTestContext context) {
+        context.runOnClient(client ->
+                TransmissionOverlay.enqueue(new TransmissionPayload(SENT, "Duck Test Charter", "the Director", 0)));
+    }
+
+    private static void requireOnScreen(ClientGameTestContext context, String when) {
+        context.runOnClient(client -> require(
+                TransmissionOverlay.transmission()
+                        .filter(shown -> shown.id().equals(SENT))
+                        .isPresent(),
+                "the transmission left the screen before the drone was checked " + when));
+    }
+
     /** A change of dimension ends the duck, though the transmission that asked for it is still on screen. */
     private static void changeOfDimension(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, HeardSounds heard) {
-        Identifier sent = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t08");
         try (var _ = QuietTransmissions.shown()) {
-            context.runOnClient(client ->
-                    TransmissionOverlay.enqueue(new TransmissionPayload(sent, "Duck Test Charter", "the Director", 0)));
+            send(context);
             awaitDrone(context, heard, "the drone ducked before the crossing", SoundTuning.DEFAULT.voiceDuck());
             // fixed-pos: nothing is staged in the Nether, the test only has to be in another dimension
             singleplayer
@@ -153,11 +211,7 @@ public class DroneDuckClientTest implements FabricClientGameTest {
                             && client.level.dimension() == Level.NETHER
                             && client.gui.screen() == null
                             && VoiceDuck.level() == 0f);
-            context.runOnClient(client -> require(
-                    TransmissionOverlay.transmission()
-                            .filter(shown -> shown.id().equals(sent))
-                            .isPresent(),
-                    "the transmission left the screen before the crossing was checked"));
+            requireOnScreen(context, "in the Nether");
         }
     }
 
