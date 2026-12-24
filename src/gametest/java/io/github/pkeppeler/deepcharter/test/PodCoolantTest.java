@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -400,7 +401,7 @@ public class PodCoolantTest {
         CharterId charter = Charters.charterOfOrThrow(server, mock.player().getUUID())
                 .orElseThrow()
                 .id();
-        if (balance > 0 && Charters.deposit(server, charter, balance).isPresent()) {
+        if (balance > 0 && TestMoney.deposit(server, charter, balance).isPresent()) {
             throw failure(helper, "the deposit should succeed");
         }
         Vec3 centre = Vec3.atCenterOf(pump);
@@ -463,8 +464,9 @@ public class PodCoolantTest {
             PodCoolant.setQuenches(scene.pod(), PodCoolant.capacityAt(1) - half);
             long before = balance(helper, scene.charter());
             if (load(scene).isPresent()
-                    || before - balance(helper, scene.charter()) != CoolantPump.price(half)
-                    || CoolantPump.price(half) * 2 < PodCoolantTuning.DEFAULT.canisterPrice()) {
+                    || before - balance(helper, scene.charter())
+                            != CoolantPump.price(half).dollars()
+                    || CoolantPump.price(half).dollars() * 2 < PodCoolantTuning.DEFAULT.canisterPrice()) {
                 throw failure(
                         helper,
                         "half a canister should cost half its price, rounded up, paid $%d",

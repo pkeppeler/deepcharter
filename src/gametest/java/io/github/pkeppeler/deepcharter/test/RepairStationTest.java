@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
@@ -164,7 +165,7 @@ public class RepairStationTest {
     }
 
     private static void fund(GameTestHelper helper, Station station, long amount) {
-        if (Charters.deposit(helper.getLevel().getServer(), station.charter().id(), amount)
+        if (TestMoney.deposit(helper.getLevel().getServer(), station.charter().id(), amount)
                 .isPresent()) {
             throw helper.assertionException("funding the account should succeed");
         }
@@ -297,7 +298,7 @@ public class RepairStationTest {
             EngineSoot.refuelled(pod, 12f, 1f, Identifier.withDefaultNamespace("charcoal"));
             EngineSoot.burned(pod, 8f);
             EngineSoot.flush(pod);
-            long cost = EngineSoot.serviceCost(pod);
+            long cost = EngineSoot.serviceCost(pod).dollars();
             long expected = 8 * FuelTuning.DEFAULT.soot().servicePerLitre();
             if (cost != expected) {
                 throw helper.assertionException(
@@ -1669,7 +1670,7 @@ public class RepairStationTest {
                     .ifPresent(refusal -> {
                         throw helper.assertionException("founding the outsiders' charter: %s", refusal);
                     });
-            Charters.deposit(
+            TestMoney.deposit(
                     server,
                     Charters.charterOfOrThrow(server, outsider.player().getUUID())
                             .orElseThrow()

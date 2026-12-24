@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
@@ -521,7 +522,7 @@ public class DesignTourScenario extends EvidenceScenario {
                 charter.set(Charters.charterOfOrThrow(server, player.getUUID())
                         .orElseThrow()
                         .id());
-                Charters.deposit(server, charter.get(), FUNDS);
+                TestMoney.deposit(server, charter.get(), FUNDS);
             });
             ctx.runOnClient(client -> {
                 client.options.setCameraType(CameraType.FIRST_PERSON);

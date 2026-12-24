@@ -4,8 +4,8 @@ import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -81,10 +81,10 @@ final class Purchases {
     /** A new Mole and a tug may go on the debt, which the account does not show. */
     private static long price(Identifier action, long charged) {
         if (action.equals(HangarTerminal.TAKE_MOLE)) {
-            return HangarTuning.DEFAULT.newMolePrice();
+            return HangarPrices.newMole();
         }
         if (action.equals(HangarTerminal.BUY_TUG)) {
-            return HangarTuning.DEFAULT.tugPrice();
+            return HangarPrices.tug();
         }
         return charged;
     }

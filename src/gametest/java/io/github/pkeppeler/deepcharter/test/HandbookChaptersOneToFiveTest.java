@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
@@ -700,7 +701,7 @@ public class HandbookChaptersOneToFiveTest {
                         if (Charters.apply(server, second.getUUID(), charter).isPresent()
                                 || Charters.approve(server, first.getUUID(), second.getUUID())
                                         .isPresent()
-                                || Charters.deposit(server, charter, 10_000).isPresent()) {
+                                || TestMoney.deposit(server, charter, 10_000).isPresent()) {
                             throw helper.assertionException(
                                     "the second player should join the charter, which is then funded");
                         }

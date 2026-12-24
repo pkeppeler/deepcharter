@@ -4,7 +4,7 @@ import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import net.minecraft.network.chat.Component;
 
 /** What everyone online reads after the Brickworks wakes (#2206): how brick is made and laid, with its figures. */
@@ -18,7 +18,7 @@ final class BrickworksNotice {
                         .broadcastSystemMessage(
                                 Component.translatable(
                                         "message.deepcharter.building.brickworks.woke_how",
-                                        Money.format(UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1)),
+                                        Money.format(UpgradePrices.listed(ComponentTrack.SPOIL_HOPPER, 1)),
                                         PodLiningTuning.DEFAULT.spoilPerBrick(),
                                         Component.keybind("key.deepcharter.line_slab")),
                                 false);

@@ -7,6 +7,8 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.SaleSplit;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.economy.Gain;
+import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -141,43 +143,47 @@ public final class OreProcessor {
     }
 
     /** What a sale would take: its price in dollars, and the ore and finds in it. */
-    private record Tally(long total, int count, int finds) {}
+    private record Tally(Income income, int count, int finds) {
+        long total() {
+            return income.dollars();
+        }
+    }
 
     /** What the cargo of {@code pods}, whose holds can be read, sells for at a terminal at {@code y}. */
     private static Tally tallyHolds(Level level, int y, List<PodEntity> pods) {
-        long total = 0;
+        List<Income> sold = new ArrayList<>();
         int count = 0;
         int finds = 0;
         for (PodEntity pod : pods) {
             for (PodCargo.Entry entry : pod.cargo().entries()) {
-                total += value(level, y, entry.stack()) * entry.stack().getCount();
+                sold.add(sale(level, y, entry.stack()));
                 count += entry.stack().getCount();
             }
             // A find in the hold (#1659) sells with the ore.
             for (ItemStack find : pod.cargo().finds()) {
-                total += value(level, y, find) * find.getCount();
+                sold.add(sale(level, y, find));
                 finds += find.getCount();
             }
         }
-        return new Tally(total, count, finds);
+        return new Tally(Income.sum(sold), count, finds);
     }
 
     /** What the ore and finds in {@code inventory} sell for at a terminal at {@code y}. */
     private static Tally tallyPack(Level level, int y, Inventory inventory) {
-        long total = 0;
+        List<Income> sold = new ArrayList<>();
         int count = 0;
         int finds = 0;
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (OreRegistry.typeOf(stack).isPresent()) {
-                total += value(level, y, stack) * stack.getCount();
+                sold.add(sale(level, y, stack));
                 count += stack.getCount();
             } else if (FindRegistry.findOf(stack).isPresent()) {
-                total += value(level, y, stack) * stack.getCount();
+                sold.add(sale(level, y, stack));
                 finds += stack.getCount();
             }
         }
-        return new Tally(total, count, finds);
+        return new Tally(Income.sum(sold), count, finds);
     }
 
     /**
@@ -428,17 +434,17 @@ public final class OreProcessor {
     /** Credits what {@code tally} is worth and tells the player, or returns why not. */
     private static Optional<Component> credit(
             TerminalAction.Context context, Charter charter, Tally tally, int skipped) {
-        long total = tally.total();
         int count = tally.count();
         int finds = tally.finds();
         if (count + finds == 0) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.nothing_to_sell"));
         }
         Optional<Component> refusal =
-                Charters.sell(context.server(), charter.id(), total).map(CharterRefusal::message);
+                Charters.sell(context.server(), charter.id(), tally.income()).map(CharterRefusal::message);
         if (refusal.isPresent()) {
             return refusal;
         }
+        long total = tally.total();
         Records.hauled(context.server(), charter.id(), total);
         noteSale(context.player(), total, charter.debt(), false);
         ServerPlayer player = context.player();
@@ -460,12 +466,12 @@ public final class OreProcessor {
         return Optional.empty();
     }
 
-    /** What one of {@code stack} sells for here: an ore's price, or a find's (#1659). */
-    private static long value(Level level, int y, ItemStack stack) {
-        return OreRegistry.typeOf(stack)
-                .map(ore -> OutpostRates.orePrice(level, y, ore))
-                .orElseGet(() -> OutpostRates.findPrice(
-                        level, y, FindRegistry.findOf(stack).orElseThrow().kind()));
+    /** What {@code stack}, of an ore or a find (#1659), sells for here. */
+    private static Income sale(Level level, int y, ItemStack stack) {
+        Gain.Ware ware = OreRegistry.typeOf(stack)
+                .map(OreType::sale)
+                .orElseGet(() -> FindRegistry.findOf(stack).orElseThrow().kind().sale());
+        return OutpostRates.sale(level, y, ware, stack.getCount());
     }
 
     /**

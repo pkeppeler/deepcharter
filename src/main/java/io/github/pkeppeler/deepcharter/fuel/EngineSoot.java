@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -308,16 +309,16 @@ public final class EngineSoot {
         }
     }
 
-    /** Dollars to service the engine now: the soot's litres at the tuned price, rounded up. */
-    public static long serviceCost(PodEntity pod) {
-        return (long) Math.ceil(soot(pod) * FuelTuning.DEFAULT.soot().servicePerLitre());
+    /** What it costs to service the engine now: the soot's litres at the tuned price, rounded up. */
+    public static Price serviceCost(PodEntity pod) {
+        return FuelPrices.SOOT_LITRE.priceOf(soot(pod));
     }
 
     /**
      * What a service paid from {@code account} dollars does: all the soot for {@link #serviceCost} when the account
      * pays for that ({@code all}), or else as many whole litres as it pays for at the tuned price.
      */
-    public record ServiceQuote(int litres, long cost, boolean all) {}
+    public record ServiceQuote(int litres, Price cost, boolean all) {}
 
     /**
      * The service {@code account} dollars buy now: empty for a clean engine, or when the account cannot pay for a
@@ -328,13 +329,15 @@ public final class EngineSoot {
         if (!(soot > 0f)) {
             return Optional.empty();
         }
-        long full = serviceCost(pod);
-        if (account >= full) {
+        Price full = serviceCost(pod);
+        if (account >= full.dollars()) {
             return Optional.of(new ServiceQuote(Math.round(soot), full, true));
         }
-        long price = FuelTuning.DEFAULT.soot().servicePerLitre();
+        long price = FuelPrices.sootLitre();
         int litres = (int) Math.min((long) soot, Math.max(0L, account) / price);
-        return litres < 1 ? Optional.empty() : Optional.of(new ServiceQuote(litres, litres * price, false));
+        return litres < 1
+                ? Optional.empty()
+                : Optional.of(new ServiceQuote(litres, FuelPrices.SOOT_LITRE.price(litres), false));
     }
 
     /**

@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
@@ -268,7 +269,7 @@ public class SpecSheetsTest {
                             .id();
                     expect(
                             helper,
-                            Charters.deposit(server, charter, 10_000).isEmpty(),
+                            TestMoney.deposit(server, charter, 10_000).isEmpty(),
                             "funding the account should succeed");
                     buyer[0].teleportTo(
                             helper.getLevel(), Vec3.atCenterOf(pos).add(2, -player.getEyeHeight(), 0), 0, 0);

@@ -1,10 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.pad.PadScreen;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -31,7 +31,7 @@ public final class PadScene {
     /** Builds the hall of {@code scene}, wakes the Hoist House and sets the first player's plate in the hall. */
     public static void build(MinecraftServer server, Scene scene) {
         OutpostScene.build(server, scene);
-        Charters.deposit(server, scene.charter(), 10_000);
+        TestMoney.deposit(server, scene.charter(), 10_000);
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         if (!Buildings.wake(player, Building.HOIST_HOUSE)) {
             throw new AssertionError("the Hoist House should wake");

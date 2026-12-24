@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState.Role;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -825,8 +826,8 @@ public class ContractTerminalTest {
         Crewed crewed = crewed(helper, pos, "Removed");
         MockPlayer director = crewed.director();
         MockPlayer member = crewed.crew().getFirst();
-        Charters.spendOnDebt(server, crewed.id(), 700);
-        Charters.deposit(server, crewed.id(), 50);
+        TestMoney.spendOnDebt(server, crewed.id(), 700);
+        TestMoney.deposit(server, crewed.id(), 50);
 
         expectDone(helper, pressRemove(director, pos, member), "the first press");
         ContractState armed = state(server, director.player());

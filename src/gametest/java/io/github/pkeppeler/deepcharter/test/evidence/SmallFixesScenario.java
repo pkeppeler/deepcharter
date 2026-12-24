@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
@@ -46,7 +47,7 @@ public class SmallFixesScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
                 Charter charter = Charters.charterOfOrThrow(server, player).orElseThrow();
-                Charters.borrow(server, charter.id(), 5_000).ifPresent(refusal -> {
+                TestMoney.borrow(server, charter.id(), 5_000).ifPresent(refusal -> {
                     throw new IllegalStateException("borrowing: " + refusal);
                 });
             });

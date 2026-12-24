@@ -13,9 +13,10 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,6 +58,12 @@ import org.jspecify.annotations.Nullable;
 public final class HandbookScreen extends Screen {
     /** The Fuel Is Life page on the rescue tug, which quotes its price. */
     private static final String TUG_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.5";
+    /** The Welcome page on a player's Mole, which quotes what restoring one costs. */
+    private static final String MOLE_PAGE = "deepcharter.handbook.chapter.deepcharter.welcome.text.3";
+    /** The Fuel Is Life page on giving a wreck up, which quotes the debt. */
+    private static final String WRITE_OFF_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4";
+    /** The page on the Prospector, which quotes what restoring one costs. */
+    private static final String PROSPECTOR_PAGE = "deepcharter.handbook.chapter.deepcharter.company_property.text.1";
     /** The Fuel Is Life page on the low-fuel tone, which names the key that opens the fuel slot (#2254). */
     private static final String FUEL_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.1";
     /** The Fuel Is Life page on the climb home (#1275), which quotes what a climb of 100 m burns. */
@@ -294,8 +301,9 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Page {@code part} of the text of a chapter, with the tuned numbers and keys it quotes: the rescue tug's page
-     * gives the tug's price (#1627), so a retune cannot leave the page behind, the climb home's page what a climb of
+     * Page {@code part} of the text of a chapter, with the tuned numbers and keys it quotes: the pages on a
+     * Mole, a write-off, the rescue tug (#1627) and the Prospector give their prices, so a retune cannot leave one
+     * behind, the climb home's page what a climb of
      * 100 m burns (#1275), the lava loop's page the lining key
      * as bound, the hull's defences page the cells a coolant canister quenches (#1888), and the light tower's page
      * its burn and radius (#1614).
@@ -303,7 +311,16 @@ public final class HandbookScreen extends Screen {
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);
         if (key.equals(TUG_PAGE)) {
-            return Component.translatable(TUG_PAGE, Money.format(HangarTuning.DEFAULT.tugPrice()));
+            return Component.translatable(TUG_PAGE, Money.format(HangarPrices.tug()));
+        }
+        if (key.equals(MOLE_PAGE)) {
+            return Component.translatable(MOLE_PAGE, Money.format(HangarPrices.restoring(Chassis.MOLE)));
+        }
+        if (key.equals(WRITE_OFF_PAGE)) {
+            return Component.translatable(WRITE_OFF_PAGE, Money.format(HangarPrices.writeOff()));
+        }
+        if (key.equals(PROSPECTOR_PAGE)) {
+            return Component.translatable(PROSPECTOR_PAGE, Money.format(HangarPrices.restoring(Chassis.PROSPECTOR)));
         }
         if (key.equals(FUEL_PAGE)) {
             return Component.translatable(key, Component.keybind("key.inventory"));

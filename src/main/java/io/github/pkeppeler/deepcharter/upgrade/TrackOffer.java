@@ -113,7 +113,7 @@ public record TrackOffer(
      */
     public long price(Row row) {
         int tradedIn = row.state() == Row.State.OVER_CAP ? row.tier() - 1 : held();
-        return UpgradeTuning.DEFAULT.priceOver(track, row.tier(), tradedIn);
+        return UpgradePrices.listed(track, row.tier()) - UpgradePrices.tradeIn(track, tradedIn);
     }
 
     /**

@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
@@ -497,7 +498,7 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.OPEN_STEP, "meet_the_mole.board_mole", "no money and no ore");
             scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
             scene.expect(ObjectiveState.LOW_IN_TOWN, "every_sale_counts.sell_ore", "no money, ore aboard");
-            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            TestMoney.deposit(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "money for the pump");
         });
     }
@@ -511,7 +512,7 @@ public class ObjectiveLineTest {
             scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "damaged, ore aboard");
             scene.mole().cargo().takeAll(scene.mole());
-            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            TestMoney.deposit(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "damaged, and can pay");
             scene.mole().setFuel(10f);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "repair before the pump");
@@ -758,7 +759,7 @@ public class ObjectiveLineTest {
                 scene -> WorldData.with(scene.server(), BuildingPower.TYPE, Brickworks.awakeRecord(), () -> {
                     scene.doneAllBut("staying_safe/fuse_brick");
                     scene.install(scene.mole(), ComponentTrack.SPOIL_HOPPER);
-                    Charters.deposit(scene.server(), scene.charter().id(), 5000);
+                    TestMoney.deposit(scene.server(), scene.charter().id(), 5000);
                     PodEntity tug = buyTug(helper, scene);
                     ObjectiveLines.observe(scene.server(), scene.player());
                     scene.player().startRiding(tug);
@@ -819,7 +820,7 @@ public class ObjectiveLineTest {
                 second.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
                 expect(helper, scene.server(), second, ObjectiveState.BARE_MOLE, "every_sale_counts.sell_ore", "ore");
                 second.getInventory().clearContent();
-                Charters.deposit(
+                TestMoney.deposit(
                         scene.server(), scene.charter().id(), UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1));
                 // The terminal sells only to a parked pod: on foot the way is to the Mole, seated to the terminal.
                 Optional<ObjectiveLine> fetch =
@@ -913,7 +914,7 @@ public class ObjectiveLineTest {
             ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
             scene.done("fuel_is_life/fly_mole", "fuel_is_life/drill_down", "fuel_is_life/return_to_colony");
             scene.done("every_sale_counts/sell_ore");
-            Charters.borrow(scene.server(), scene.charter().id(), 2000);
+            TestMoney.borrow(scene.server(), scene.charter().id(), 2000);
             long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
             long each = OutpostRates.colonyOrePrice(OreType.IRONIUM);
             scene.seat();
@@ -931,7 +932,7 @@ public class ObjectiveLineTest {
             }
             long more = 2 * price - hold;
             scene.expectArgument("earn", 0, Money.format(more), "a hold that pays only without the debt");
-            Charters.sell(scene.server(), scene.charter().id(), hold + more);
+            TestMoney.sell(scene.server(), scene.charter().id(), hold + more);
             long account = Charters.charterOfOrThrow(
                             scene.server(), scene.player().getUUID())
                     .orElseThrow()
@@ -1042,7 +1043,7 @@ public class ObjectiveLineTest {
             ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
             scene.done("fuel_is_life/fly_mole", "fuel_is_life/drill_down", "fuel_is_life/return_to_colony");
             scene.done("every_sale_counts/sell_ore");
-            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            TestMoney.deposit(scene.server(), scene.charter().id(), 500);
             scene.mole().damageHull(scene.mole().maxHull());
             PodEntity other = helper.spawn(PodRegistry.PROSPECTOR, 2, 1, 2);
             scene.player().startRiding(other);
@@ -1369,7 +1370,7 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.OPEN_STEP, "fuel_is_life.drill_down", "half a tank below: the pump waits");
             scene.done("fuel_is_life/refuel_mole");
             scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "damaged and below");
-            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            TestMoney.deposit(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "below with money");
             scene.done("staying_safe/repair_hull");
             scene.mole().setHull(scene.mole().maxHull());
@@ -1389,7 +1390,7 @@ public class ObjectiveLineTest {
                     Brickworks.awakeRecord(),
                     () -> scene.expect(
                             ObjectiveState.OPEN_STEP, "staying_safe.fit_hopper", "up, with money for a hopper"));
-            Charters.spend(scene.server(), scene.charter().id(), 500);
+            TestMoney.spend(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "up, with no money or spoil");
             int brick = PodLiningTuning.DEFAULT.spoilPerBrick();
             PodLining.modify(scene.mole(), lining -> LiningStocks.withSpoil(lining, brick));
@@ -1498,7 +1499,7 @@ public class ObjectiveLineTest {
                     scene.player().getInventory().clearContent();
                     long price = Building.BRICKWORKS.fusePrice();
                     scene.expectArgument("wake.earn", 0, Money.format(price), "on sale, with nothing in the account");
-                    Charters.deposit(scene.server(), scene.charter().id(), price);
+                    TestMoney.deposit(scene.server(), scene.charter().id(), price);
                     scene.expectArgument("wake.buy", 1, Money.format(price), "on sale and paid for");
                     expectTarget(
                             helper,
@@ -1512,7 +1513,7 @@ public class ObjectiveLineTest {
                             Colony.anchor(scene.server(), ColonyAnchor.UPGRADE_TERMINAL)
                                     .orElseThrow(),
                             "turned up and not carried");
-                    Charters.spend(scene.server(), scene.charter().id(), price);
+                    TestMoney.spend(scene.server(), scene.charter().id(), price);
                 }));
     }
 
@@ -1707,7 +1708,7 @@ public class ObjectiveLineTest {
                     "the way to the processor");
             scene.done("every_sale_counts/sell_ore");
             scene.expect(ObjectiveState.OPEN_STEP, "every_sale_counts.sell_ore", "short of a scanner, ore aboard");
-            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            TestMoney.deposit(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.OPEN_STEP, "scanner.drive", "money, and the Mole not at the terminal");
             scene.park(scene.mole());
             scene.expect(ObjectiveState.OPEN_STEP, "every_sale_counts.buy_component", "money for a scanner");

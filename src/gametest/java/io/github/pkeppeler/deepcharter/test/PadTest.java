@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.Find;
@@ -141,7 +142,7 @@ public class PadTest {
         MockPlayer mock = MockPlayers.join(helper, "padder-" + x);
         mock.player().setGameMode(GameType.SURVIVAL);
         CharterId charter = TestCharters.found(helper, server, mock.player());
-        Charters.deposit(server, charter, 100_000);
+        TestMoney.deposit(server, charter, 100_000);
         return new Stage(level, floor, mock, charter);
     }
 
@@ -306,7 +307,8 @@ public class PadTest {
             setPlate(helper, stage);
             PodEntity pod = seat(helper, stage, stage.level(), onPlate(stage));
             long before = stage.account();
-            long fare = PadFare.of(Depth.of(stage.level(), stage.floor().getY() + 1), PadFare.pod(1, 1));
+            long fare = PadFare.of(Depth.of(stage.level(), stage.floor().getY() + 1), PadFare.pod(1, 1))
+                    .dollars();
             Optional<Component> said = home(stage);
             if (said.isPresent()) {
                 throw failure(helper, "the trip home should go, it said %s", key(said));
@@ -562,7 +564,7 @@ public class PadTest {
             MockPlayer guest = MockPlayers.join(helper, "pad-guest");
             MinecraftServer server = stage.server();
             CharterId guests = TestCharters.found(helper, server, guest.player());
-            Charters.deposit(server, guests, 10_000);
+            TestMoney.deposit(server, guests, 10_000);
             guest.teleportTo(stage.level(), onPlate(stage), 0f, 0f);
             expectRefusal(helper, sendAs(stage, guest.player(), stage.pump()), "closed", "an unshared outpost");
             Charters.setOutpostsShared(server, stage.player().getUUID(), true);
@@ -663,7 +665,7 @@ public class PadTest {
                 throw failure(helper, "a refused press must move, bill and count nothing");
             }
             expectRefusal(helper, sendAs(stage, player, stage.floor().offset(8, 1, 0)), "not_parked", "a far terminal");
-            Charters.spend(stage.server(), stage.charter(), stage.account());
+            TestMoney.spend(stage.server(), stage.charter(), stage.account());
             expectRefusal(helper, home(stage), "cannot_pay_fare", "an empty account, in a pod");
             other.damageHull(10_000f);
             if (!PadCargo.refusal(other).equals(Optional.of("wreck"))) {
@@ -782,7 +784,8 @@ public class PadTest {
                     // A second press starts the count again: still one trip and one fare.
                     home(stage);
                     count(stage, stage.player());
-                    long fare = PadFare.of(Depth.of(stage.level(), stage.floor().getY() + 1), PadFare.pod(2, 2));
+                    long fare = PadFare.of(Depth.of(stage.level(), stage.floor().getY() + 1), PadFare.pod(2, 2))
+                            .dollars();
                     if (before - stage.account() != fare) {
                         throw failure(helper, "one trip costs %d, it cost %d", fare, before - stage.account());
                     }
@@ -847,7 +850,7 @@ public class PadTest {
                             OptionalLong.of(1)),
                     "fare_changed",
                     "a stale fare on the button");
-            Charters.spend(stage.server(), stage.charter(), stage.account());
+            TestMoney.spend(stage.server(), stage.charter(), stage.account());
             Optional<Component> said = home(stage);
             if (said.isPresent()) {
                 throw failure(helper, "a person with an empty account should still get home: %s", key(said));
@@ -877,7 +880,7 @@ public class PadTest {
             long from = logged(stage.server());
 
             // Part of the fare in the account for the first, nothing left for the second.
-            Charters.spend(stage.server(), stage.charter(), stage.account() - 1);
+            TestMoney.spend(stage.server(), stage.charter(), stage.account() - 1);
             for (ServerPlayer player : List.of(stage.player(), mate.player())) {
                 player.teleportTo(
                         stage.level(), onPlate(stage).x, onPlate(stage).y, onPlate(stage).z, Set.of(), 0f, 0f, true);
@@ -1043,7 +1046,7 @@ public class PadTest {
 
             MockPlayer guest = MockPlayers.join(helper, "pad-closed");
             CharterId guests = TestCharters.found(helper, server, guest.player());
-            Charters.deposit(server, guests, 10_000);
+            TestMoney.deposit(server, guests, 10_000);
             guest.teleportTo(stage.level(), onPlate(stage), 0f, 0f);
             expectRefusal(helper, sendAs(stage, guest.player(), stage.pump()), "closed", "another charter's plate");
             Charters.setOutpostsShared(server, stage.player().getUUID(), true);
@@ -1107,7 +1110,7 @@ public class PadTest {
                     if (said.isPresent()) {
                         throw failure(helper, "the press should start a count, it said %s", key(said));
                     }
-                    Charters.spend(stage.server(), stage.charter(), stage.account());
+                    TestMoney.spend(stage.server(), stage.charter(), stage.account());
                     count(stage, stage.player());
                     Charter charter = stage.crew().orElseThrow();
                     if (!pod.level().equals(stage.level()) || pod.isRemoved() || charter.debt() != 0) {

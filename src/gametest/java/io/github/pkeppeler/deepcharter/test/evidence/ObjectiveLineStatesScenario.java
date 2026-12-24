@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
@@ -229,7 +230,7 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
         stage.done("every_sale_counts/sell_ore");
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            Charters.deposit(
+            TestMoney.deposit(
                     server,
                     Charters.charterOfOrThrow(server, player.getUUID())
                             .orElseThrow()
@@ -402,9 +403,9 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
             });
             Charter charter = ObjectiveLineStage.charter(server);
             if (charter.account() > 0) {
-                Charters.spend(server, charter.id(), charter.account());
+                TestMoney.spend(server, charter.id(), charter.account());
             }
-            Charters.borrow(server, charter.id(), 2000);
+            TestMoney.borrow(server, charter.id(), 2000);
             mole.cargo().takeAll(mole);
             for (int ore = 0; ore < 5; ore++) {
                 mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));

@@ -58,10 +58,11 @@ public final class Dives {
                 chassis,
                 RealPods.stats(chassis, parts),
                 layer,
-                ZoneOre.load(zones.get(index), survey),
+                ZoneOre.load(zones.get(index), survey, Prices.AS_THEY_ARE),
                 index * rows,
                 rows,
                 0,
-                null);
+                null,
+                Prices.AS_THEY_ARE);
     }
 }

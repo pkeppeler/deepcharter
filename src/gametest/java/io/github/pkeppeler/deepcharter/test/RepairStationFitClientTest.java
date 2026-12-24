@@ -4,12 +4,12 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -90,7 +90,7 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
                     singleplayer.getServer().computeOnServer(RepairStationClientTest::setUp);
             singleplayer.getServer().runOnServer(server -> {
                 require(
-                        Charters.deposit(server, scene.charter().id(), LONGEST_DEPOSIT)
+                        TestMoney.deposit(server, scene.charter().id(), LONGEST_DEPOSIT)
                                 .isEmpty(),
                         "funding should succeed");
                 // Limp, so both soot rows show, and enough soot for a four-digit service.

@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.mixin.ChatComponentTestAccess;
@@ -127,7 +128,7 @@ public class AccountClearsChatClientTest implements FabricClientGameTest {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 Charter charter = Charters.charterOfOrThrow(server, player.getUUID())
                         .orElseThrow(() -> new AssertionError("no charter"));
-                if (Charters.deposit(server, charter.id(), RICH - charter.account())
+                if (TestMoney.deposit(server, charter.id(), RICH - charter.account())
                         .isPresent()) {
                     throw new AssertionError("the charter could not be funded");
                 }
