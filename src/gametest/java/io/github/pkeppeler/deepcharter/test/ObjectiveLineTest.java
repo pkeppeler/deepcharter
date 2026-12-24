@@ -68,6 +68,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -580,6 +581,12 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "$1 buys no can");
             scene.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
             scene.expect(ObjectiveState.FOOT_DRY, "dry.fill_can", "$1 puts a litre in the empty can in the pack");
+            // #2372: a can another version saved is none, so $1 buys nothing to put a litre in.
+            scene.player().getInventory().clearContent();
+            ItemStack unread = new ItemStack(FuelRegistry.FUEL_CAN);
+            unread.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(UnreadableChecks.futureData()));
+            scene.player().getInventory().add(unread);
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "$1 and a can that cannot be read");
             scene.player().getInventory().clearContent();
             scene.player().getInventory().add(FuelCan.full());
             scene.expect(ObjectiveState.FOOT_DRY, "dry.hand", "a filled can in the pack");

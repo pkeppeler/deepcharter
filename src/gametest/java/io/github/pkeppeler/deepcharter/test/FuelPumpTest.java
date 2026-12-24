@@ -604,6 +604,29 @@ public class FuelPumpTest {
         }
     }
 
+    /** #2372: the pump sells nothing into a wreck, so it takes no money and the wreck stays stranded. */
+    @GameTest
+    public void thePumpSellsNothingIntoAWreck(GameTestHelper helper) {
+        Scene scene = scene(helper, 100);
+        run(helper, scene, ready -> {
+            PodEntity pod = ready.pod();
+            pod.setFuel(5f);
+            pod.setStranded(true);
+            pod.damageHull(pod.maxHull());
+            float before = pod.fuel();
+            for (Optional<TerminalRefusal> refusal : List.of(buy(ready, 1), fill(ready))) {
+                if (refusal.isEmpty()) {
+                    throw failure(helper, "the pump should refuse a wreck");
+                }
+            }
+            expectEqual(helper, "the account", 100, balance(helper, ready.charter()));
+            expectEqual(helper, "the wreck's fuel", before, pod.fuel());
+            if (!pod.stranded()) {
+                throw failure(helper, "the wreck is no longer stranded");
+            }
+        });
+    }
+
     @GameTest
     public void aReserveTankClearsStranded(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
@@ -647,6 +670,30 @@ public class FuelPumpTest {
         } finally {
             player.leave();
             pod.discard();
+        }
+    }
+
+    /** A tug takes no reserve tank (#1627), a stranded one included. */
+    @GameTest
+    public void aStrandedTugRefusesAReserveTankAndItStaysInTheHand(GameTestHelper helper) {
+        PodEntity tug = helper.spawn(PodRegistry.TUG, 2, 2, 2);
+        MockPlayer player = MockPlayers.join(helper, "reserve-tug");
+        player.player().setGameMode(GameType.SURVIVAL);
+        try {
+            tug.setFuel(0f);
+            tug.setStranded(true);
+            player.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FuelRegistry.RESERVE_TANK));
+            InteractionResult result = use(player.player(), tug);
+            if (result != InteractionResult.FAIL || ReserveTank.isInstalled(tug) || !tug.stranded()) {
+                throw failure(helper, "a stranded tug must refuse the reserve tank, got %s", result);
+            }
+            if (player.player().getItemInHand(InteractionHand.MAIN_HAND).getCount() != 1) {
+                throw failure(helper, "the refused reserve tank must stay in the hand");
+            }
+            helper.succeed();
+        } finally {
+            player.leave();
+            tug.discard();
         }
     }
 

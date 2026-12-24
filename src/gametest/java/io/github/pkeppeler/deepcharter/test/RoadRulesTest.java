@@ -281,6 +281,29 @@ public class RoadRulesTest {
         });
     }
 
+    /** #2372: a can whose litres another version saved is no can to live on: the hauler gives a new one. */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void theHaulerGivesACanToOneWhoseOnlyCanCannotBeRead(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer mock = member(helper, "unread-can");
+            openTheToolbox(helper, mock.player());
+            letTheWaitPass(mock.player());
+            ItemStack old = cans(mock.player()).getFirst();
+            old.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(UnreadableChecks.futureData()));
+            openTheToolbox(helper, mock.player());
+            List<ItemStack> after = cans(mock.player());
+            expect(helper, after.size() == 2 && FuelCan.carriesFuel(mock.player()), "a new full can: %s", after);
+            expect(
+                    helper,
+                    old.get(FuelRegistry.FUEL_LITRES) instanceof Versioned.Unreadable<?>,
+                    "the other version's can is left as it was");
+            letTheWaitPass(mock.player());
+            openTheToolbox(helper, mock.player());
+            expect(helper, cans(mock.player()).size() == 2, "a can that reads is enough: no third one");
+            return mock::leave;
+        });
+    }
+
     private static List<ItemStack> cans(ServerPlayer player) {
         return player.getInventory().getNonEquipmentItems().stream()
                 .filter(stack -> stack.is(FuelRegistry.FUEL_CAN))

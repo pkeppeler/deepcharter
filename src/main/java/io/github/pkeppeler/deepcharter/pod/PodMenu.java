@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import io.netty.buffer.ByteBuf;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -600,6 +601,9 @@ public final class PodMenu extends SlottedMenu {
         PodEntity own = server.get().pod();
         if (own.isRemoved()) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
+        }
+        if (Wrecks.isWreck(own)) {
+            return Optional.of(PodFuel.wreckRefusal());
         }
         if (!PodFuelSlot.isReadable(own)) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.fuel_unreadable"));
