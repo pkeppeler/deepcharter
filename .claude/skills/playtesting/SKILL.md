@@ -61,6 +61,10 @@ Filing feedback:
 
 The server writes `~/deepcharter-server/world/deepcharter-playlog.jsonl`, and a world played alone writes `saves/<world>/deepcharter-playlog.jsonl` in the instance: one line for each dive, purchase and loss, players numbered and never named ([ADR 0231](../../../docs/adr/0231-the-server-keeps-a-play-log-that-names-no-one.md)). After a session, or when asked, read it with `tools/py tools/playlog.py <file>` and report where it differs from the model. The numbers stay within one world.
 
+## Starting later in the game
+
+To playtest layers 2 to 4, make a new world, have everybody join, and before anybody walks to the motor pool run `server-cmd deepcharter start <stage>` (`layer_2`, `wreck_found`, `layer_3`, `layer_4`, `layer_4_bottom`; [ADR 0232](../../../docs/adr/0232-a-new-world-can-start-at-a-later-stage-with-the-kit-the-balance-model-gives.md)). A refusal says why, and a new world is the only way round it. The play log then begins with the stage, and `tools/playlog.py` sets each dive beside the model's for its zone and counts minutes from the model's minute there.
+
 ## On request
 
 - Console command: `server-cmd <command...>`; report the printed output. `server-status` lists the online players. `say-claude -- <text...>` speaks in chat as Claude.

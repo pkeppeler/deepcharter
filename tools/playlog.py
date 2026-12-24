@@ -7,6 +7,9 @@ Usage:
 The older file beside it (`.1`) is read first. Every minute in the report is a player's own play time: "at N min" is
 counted from the start of their first dive, which is where the model's clock starts. The model's figures come from
 `balance/snapshot.txt` and are left out when it is not there. The line format is ADR 0231.
+
+A world started at a later stage (`/deepcharter start`, ADR 0232) says so first. Its clock then starts at the minute the
+model gives a crew to get to that stage, so that "at N min" still stands beside the model's.
 """
 import argparse
 import json
@@ -25,6 +28,7 @@ FIELDS = {
     # A charge no terminal action claimed names no player and no time.
     "purchase": {"kind": str, "what": str},
     "loss": {"player": int},
+    "start": {"stage": str, "crew": int, "model_minutes": NUMBER},
     "back": {"player": int, "chassis": str, "zone": str, "outcome": str, "dollars": int, "after_minutes": NUMBER},
 }
 UPGRADE = re.compile(r"^upgrade (\S+) (\d+): \$[\d,]+, (.*)$")
@@ -94,7 +98,8 @@ def by_zone(dives: list[dict]) -> list[tuple[str, list[dict]]]:
     return [(zone, [d for d in dives if d["zone"] == zone]) for zone in zones]
 
 
-def upgrade_lines(lines: list[dict], figures: dict[str, str]) -> list[str]:
+def upgrade_lines(lines: list[dict], figures: dict[str, str], ahead: float) -> list[str]:
+    """`ahead` is how many of the model's minutes lie before the world's own beginning."""
     started: dict[int, float] = {}
     for line in lines:
         if line["type"] == "dive":
@@ -102,7 +107,8 @@ def upgrade_lines(lines: list[dict], figures: dict[str, str]) -> list[str]:
     bought: dict[str, dict[int, float]] = defaultdict(dict)
     for line in lines:
         if line["type"] == "purchase" and line["kind"] == "part" and line["player"] in started:
-            bought[line["what"]].setdefault(line["player"], max(0.0, line["minutes"] - started[line["player"]]))
+            bought[line["what"]].setdefault(line["player"], 
+                ahead + max(0.0, line["minutes"] - started[line["player"]]))
     out = ["## Minutes to each upgrade, from the first dive"]
     for part, times in sorted(bought.items(), key=lambda item: min(item[1].values())):
         each = ", ".join(f"player {player} at {at:.1f} min" for player, at in sorted(times.items()))
@@ -193,7 +199,12 @@ def report(log: Path, snapshot: Path) -> str:
     upgrades, zones = model(snapshot)
     dives = [line for line in lines if line["type"] == "dive"]
     out = [f"{count(len(lines), 'line')} read, skipped {count(skipped, 'line')}"]
-    for part in (upgrade_lines(lines, upgrades), between_lines(lines), dive_lines(dives, zones), hull_lines(dives),
+    start = next((line for line in lines if line["type"] == "start"), None)
+    ahead = start["model_minutes"] if start else 0.0
+    if start:
+        out.append(f"started at {start['stage']} by a crew of {start['crew']}: every minute below counts from the model's"
+                   f" minute {ahead:.0f}, and nobody's first quarter hour is in here")
+    for part in (upgrade_lines(lines, upgrades, ahead), between_lines(lines), dive_lines(dives, zones), hull_lines(dives),
                  loss_lines(lines, dives)):
         out += ["", *part]
     return "\n".join(out)

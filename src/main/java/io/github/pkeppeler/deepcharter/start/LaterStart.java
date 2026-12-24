@@ -56,6 +56,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -67,6 +68,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -89,6 +91,9 @@ public final class LaterStart {
     private static final double MOUTH_CLEAR = 5;
 
     private static final int MOUTH_ROWS = 4;
+
+    /** Blocks east of the hangar's middle, before its door, round which the pods stand that the bay has no room for. */
+    private static final int APRON_EAST = 16;
 
     /** Blocks from the middle of a slab or a hall to the farthest block its digging reads. */
     private static final int REACH = 7;
@@ -374,12 +379,18 @@ public final class LaterStart {
         data.fitted(id);
     }
 
-    /** A pod of {@code chassis} in the bay, {@code charter}'s; empty while the bay has no room or is not loaded. */
+    /**
+     * A pod of {@code chassis}, {@code charter}'s, in the bay, or before its door once the bay is full. Empty while
+     * neither has room, or they are not loaded.
+     */
     private static Optional<PodEntity> place(MinecraftServer server, Chassis chassis, CharterId charter) {
         ServerLevel level = server.overworld();
         Optional<Vec3> slot = Colony.anchor(server, ColonyAnchor.HANGAR)
                 .filter(level::isPositionEntityTicking)
-                .flatMap(anchor -> Hangar.freeSlot(level, anchor, chassis));
+                .flatMap(bay -> Stream.of(bay, bay.east(APRON_EAST))
+                        .flatMap(anchor ->
+                                Hangar.freeSlot(level, anchor, chassis, at -> nobodyIn(level, chassis, at)).stream())
+                        .findFirst());
         PodEntity pod = slot.isEmpty() ? null : PodRegistry.typeOf(chassis).create(level, EntitySpawnReason.TRIGGERED);
         if (pod == null) {
             return Optional.empty();
@@ -387,6 +398,12 @@ public final class LaterStart {
         pod.setPos(slot.get());
         PodComponents.register(pod, charter);
         return level.addFreshEntity(pod) ? Optional.of(pod) : Optional.empty();
+    }
+
+    private static boolean nobodyIn(ServerLevel level, Chassis chassis, Vec3 at) {
+        AABB box = PodRegistry.typeOf(chassis).getDimensions().makeBoundingBox(at);
+        return level.players().stream()
+                .noneMatch(player -> player.getBoundingBox().intersects(box));
     }
 
     /** Digs on, a few slabs a tick, where the chunks are loaded; else asks for the next one. */

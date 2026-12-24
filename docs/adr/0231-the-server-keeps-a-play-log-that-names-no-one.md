@@ -9,7 +9,7 @@ status: accepted
 ## Decision
 
 - **One JSON object a line in `deepcharter-playlog.jsonl`, in the world's own folder.** Nothing is sent anywhere and nothing is shown to a player. `tools/playlog.py` reads it.
-- **Every line has `v` (1) and `type`** (`dive`, `purchase`, `loss` or `back`). `player` is a number in the order players joined; no name and no UUID is written. `minutes` is that one player's play time in the world, so time away does not count. A reader skips a line it cannot use.
+- **Every line has `v` (1) and `type`** (`dive`, `purchase`, `loss` or `back`, and one `start` in a world that began at a later stage, [ADR 0232](0232-a-new-world-can-start-at-a-later-stage-with-the-kit-the-balance-model-gives.md)). `player` is a number in the order players joined; no name and no UUID is written. `minutes` is that one player's play time in the world, so time away does not count. A reader skips a line it cannot use.
 - **A dive** is one pilot's trip in one pod, from leaving the colony and every outpost until its haul goes, a wreck, or coming home with nothing. It is written only if it reached a layer.
 - **A dive's clock is its own pilot's, never a rider's.** `seconds` counts only the time that pilot was in the pod, to within one look (a second); walking about at the dig site is not counted, because it cannot be told from dying there or going to town. `start_minutes` is when the dive left.
 - **Each ore is counted once:** `ores` is what the hold gained since the dive left.

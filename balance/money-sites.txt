@@ -14,6 +14,8 @@ FuseSale spend 1 left out: one replacement for each building and charter, and a 
 HangarTerminal borrow 1 left out: a write-off is the price of losing a pod, and the model's pilots lose none
 HangarTerminal spend 2 modelled: the Prospector's and the Badger's restores; the other call is a repaint, bought by choice
 HangarTerminal spendOnDebt 1 left out: a tug, a Mole restore or a new Mole follows a lost pod, and the model's pilots lose none
+LaterStart borrow 1 left out: a later start hands out the account the model itself gives, so it is no income
+LaterStart deposit 1 left out: a later start hands out the account the model itself gives, so it is no income
 OreProcessor sell 1 modelled: each dive sells its hold, at the colony or for the outpost's share
 PadTerminals spend 1 left out: a plate is bought by choice from layer 3 on, to save a flight; its price is in the snapshot
 PadTravel spend 1 left out: a trip by pad is paid in place of a flight, by choice; its price is in the snapshot

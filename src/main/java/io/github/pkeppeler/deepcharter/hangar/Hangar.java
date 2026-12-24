@@ -538,7 +538,7 @@ public final class Hangar {
     }
 
     /** {@link #freeSlot} among the places {@code wanted} accepts: it looks on past one that is turned down. */
-    static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<Vec3> wanted) {
+    public static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<Vec3> wanted) {
         return places(level, anchor, chassis).stream()
                 .filter(slot -> LoadedBlocks.isLoaded(level, BlockPos.containing(slot))
                         && fits(level, slot, chassis)

@@ -89,6 +89,15 @@ class PlayLog(unittest.TestCase):
                       " | model: solo 6 min, crew of 4 first 6, all 6", text)
         self.assertIn("cargo_bay_1: player 1 at 35.0 min", text)
 
+    def test_a_later_start_counts_from_the_models_minute_there(self) -> None:
+        start = {"v": 1, "type": "start", "stage": "layer_3", "crew": 4, "model_minutes": 131}
+        self.write([start, *SAMPLE])
+        text = self.report()
+        self.assertIn("started at layer_3 by a crew of 4", text)
+        # 4 minutes after the first dive, in a world that begins at the model's minute 131.
+        self.assertIn("drill_1: player 1 at 135.0 min, player 2 at 151.0 min; crew first 135.0, all 151.0", text)
+        self.assertIn("stone_benches: 4 dives, 3.5 min, $233 a sale | model: 3.8 min, $660\n", text)
+
     def test_dives_between_purchases_count_parts_only(self) -> None:
         self.write(SAMPLE)
         self.assertIn("dives between part purchases: player 1: 1, 2; player 2: 1; crew: 2, 2, 0", self.report())

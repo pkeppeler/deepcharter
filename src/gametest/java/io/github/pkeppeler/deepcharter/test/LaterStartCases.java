@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -46,24 +47,31 @@ import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -86,7 +94,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
     private static final int TRIP_TICKS = 1_200;
 
     /** Rows of the shaft's end that a pilot goes down and up. */
-    private static final int TRIP_ROWS = 40;
+    private static final int TRIP_ROWS = 24;
 
     private static final int TICKS_PER_SECOND = 20;
 
@@ -103,13 +111,20 @@ abstract class LaterStartCases implements FabricClientGameTest {
     }
 
     /** The one step of the handbook that is open next, or none once all are done. */
-    abstract Optional<String> nextStep();
+    private Optional<String> nextStep() {
+        return switch (stage) {
+            case LAYER_2 -> Optional.of("handbook/first_breach/breach_workings");
+            case WRECK_FOUND -> Optional.of("handbook/company_property/tow_prospector");
+            case LAYER_3, LAYER_4, LAYER_4_BOTTOM -> Optional.empty();
+        };
+    }
 
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         ClientTestWatchdog.shared().arm(getClass().getSimpleName(), LIMIT);
-        HaulRoadPins.built = true;
+        // The road takes as long to make as the rest of the world, and matters to where a new player stands: one stage.
+        HaulRoadPins.built = stage == Stage.LAYER_2;
         try {
             play(context);
         } finally {
@@ -177,11 +192,12 @@ abstract class LaterStartCases implements FabricClientGameTest {
         }
     }
 
-    /** A new player where the road begins, as anybody arrives. */
+    /** A new player where the road begins, or on the square of a town without one. */
     private static MockPlayer arrive(MinecraftServer server, int number) {
-        HaulRoad.Spot spot = HaulRoad.of(server).orElseThrow().spawnSpots().get(number - 1);
-        MockPlayer mock =
-                MockPlayers.join(server, "later-" + number, server.overworld(), Vec3.atBottomCenterOf(spot.pos()));
+        BlockPos at = HaulRoad.of(server)
+                .map(road -> road.spawnSpots().get(number - 1).pos())
+                .orElseGet(() -> Colony.placed(server).orElseThrow().center().offset(number, 1, 0));
+        MockPlayer mock = MockPlayers.join(server, "later-" + number, server.overworld(), Vec3.atBottomCenterOf(at));
         mock.player().setGameMode(GameType.SURVIVAL);
         mock.announceChannel(TransmissionPayload.TYPE);
         return mock;
@@ -299,7 +315,13 @@ abstract class LaterStartCases implements FabricClientGameTest {
     }
 
     /** The buildings whose fuse a crew has put in by this stage. */
-    abstract List<Building> awake();
+    private List<Building> awake() {
+        return switch (stage) {
+            case LAYER_2 -> List.of(Building.PAY_OFFICE, Building.BRICKWORKS);
+            case WRECK_FOUND, LAYER_3 -> List.of(Building.PAY_OFFICE, Building.BRICKWORKS, Building.PERSONNEL_OFFICE);
+            case LAYER_4, LAYER_4_BOTTOM -> List.of(Building.values());
+        };
+    }
 
     /** The play log says where the world began and names nobody, and nobody's opening is timed. */
     private void theWorldSaysSo(MinecraftServer server) {
@@ -323,7 +345,34 @@ abstract class LaterStartCases implements FabricClientGameTest {
         }
     }
 
-    /** Open air from the dig ground to {@link #foot}, with the outposts of {@link #outposts}. */
+    /** A pod's way, three high, from the foot of the shaft to the Prospector: a flood of open blocks reaches her. */
+    private static void theWayToTheWreckIsOpen(ServerLevel level, BlockPos foot) {
+        BlockPos wreck = LayerStructures.prospector(level).orElseThrow().origin();
+        Deque<BlockPos> open = new ArrayDeque<>(List.of(foot));
+        Set<BlockPos> seen = new HashSet<>(open);
+        int most = 2 * (Math.abs(wreck.getX() - foot.getX()) + Math.abs(wreck.getZ() - foot.getZ()) + 60);
+        while (!open.isEmpty()) {
+            BlockPos at = open.remove();
+            if (at.closerThan(wreck, 14)) {
+                LOGGER.info("[later-start] the wreck lies {} blocks from the shaft", foot.distManhattan(wreck));
+                return;
+            }
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                BlockPos next = at.relative(side);
+                if (next.distManhattan(foot) < most
+                        && IntStream.range(0, 3)
+                                .allMatch(up ->
+                                        level.getBlockState(next.above(up)).isAir())
+                        && seen.add(next)) {
+                    open.add(next);
+                }
+            }
+        }
+        throw new AssertionError("no way leads from " + foot.toShortString() + " to the wreck at "
+                + wreck.toShortString() + ", " + seen.size() + " blocks seen");
+    }
+
+    /** Open air down each of the {@link #ways}, and the {@link #outposts}. */
     private void theShaftIsDug(MinecraftServer server) {
         ServerLevel level = server.overworld();
         BlockPos mouth = started(server).shaft().orElseThrow();
@@ -331,23 +380,58 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 .map(OutpostData.Outpost::layer)
                 .toList();
         require(outposts.equals(outposts()), "the crew's outposts are in layers " + outposts);
-        for (BlockPos pos :
-                BlockPos.betweenClosed(divingFrom(mouth), divingFrom(mouth).atY(foot()))) {
-            require(
-                    level.getBlockState(pos).isAir(),
-                    "the shaft is blocked at " + pos.toShortString() + " by " + level.getBlockState(pos));
+        if (stage == Stage.WRECK_FOUND) {
+            theWayToTheWreckIsOpen(level, mouth.atY(last(server).foot()));
+        }
+        for (Way way : ways(level, mouth)) {
+            for (BlockPos pos : BlockPos.betweenClosed(way.top(), way.top().atY(way.foot()))) {
+                require(
+                        level.getBlockState(pos).isAir(),
+                        "the shaft is blocked at " + pos.toShortString() + " by " + level.getBlockState(pos));
+            }
         }
     }
 
-    /** The column a pod goes down. */
-    BlockPos divingFrom(BlockPos mouth) {
-        return mouth;
+    /** The ways down, each from its highest open block to its lowest: the first shaft's middle is at {@code mouth}. */
+    private List<Way> ways(ServerLevel level, BlockPos mouth) {
+        BlockPos badgers = mouth.offset(0, 0, 9);
+        return switch (stage) {
+            case LAYER_2 -> List.of(new Way(mouth, over(1)));
+            case WRECK_FOUND ->
+                List.of(new Way(
+                        mouth,
+                        LayerStructures.prospector(level).orElseThrow().origin().getY()));
+            case LAYER_3 -> List.of(new Way(mouth, over(2)));
+            case LAYER_4 -> List.of(new Way(mouth, over(2)), new Way(badgers, over(3)));
+            // Past the outpost the Badger's way goes down beside it, to the top row of the Basin.
+            case LAYER_4_BOTTOM ->
+                List.of(
+                        new Way(mouth, over(2)),
+                        new Way(badgers, over(3)),
+                        new Way(
+                                badgers.offset(10, 0, 0).atY(over(3)),
+                                TestLayers.band(level, 4).minY()
+                                        + TestLayers.band(level, 4).height() / 4
+                                        - 1));
+        };
     }
 
-    /** The lowest row of air in that column. */
-    abstract int foot();
+    /** An open column from {@code top} down to row {@code foot}. */
+    private record Way(BlockPos top, int foot) {}
 
-    abstract List<Integer> outposts();
+    /** The first row over the crust in the floor of {@code layer}. */
+    private static int over(int layer) {
+        return CampaignBands.layer(layer).minY() + CampaignBands.crustRows();
+    }
+
+    private List<Integer> outposts() {
+        return stage.layer() < 4 ? List.of(1) : List.of(1, 3);
+    }
+
+    /** The end of the way that the crew's biggest pod dives by. */
+    private Way last(MinecraftServer server) {
+        return ways(server.overworld(), started(server).shaft().orElseThrow()).getLast();
+    }
 
     /** Of what a later start says, a player reads one line, and no old message plays. */
     private static void heardOneLine(MockPlayer mock) {
@@ -371,12 +455,15 @@ abstract class LaterStartCases implements FabricClientGameTest {
         long before = server.computeOnServer(LaterStartCases::account);
         PodEntity pod = server.computeOnServer(running -> {
             ServerLevel level = running.overworld();
-            BlockPos mouth = divingFrom(started(running).shaft().orElseThrow());
+            Way way = last(running);
+            BlockPos mouth = way.top();
+            // The Badger is the first pilot's, and anybody of the crew may drive it.
+            int whose = stage == Stage.LAYER_4_BOTTOM ? 1 : crew + 1;
             PodEntity own = podOf(
                     running,
-                    pilot.player().getUUID(),
-                    StageKits.rig(stage, crew, crew + 1).chassis());
-            int rows = mouth.getY() - foot();
+                    started(running).players().get(whose - 1),
+                    StageKits.rig(stage, crew, whose).chassis());
+            int rows = started(running).shaft().orElseThrow().getY() - way.foot();
             PodStats stats = PodStats.of(own);
             double litres = EarlyRunModel.driveDownLitres(stats, rows)
                     + rows
@@ -386,9 +473,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     "[later-start] {}: {} rows down and up take {} of {} L", stage, rows, litres, stats.tankLitres());
             require(litres < stats.tankLitres(), "one tank does not cover the shaft: " + litres + " L");
             double middle = own.chassis().boreWidth() % 2 == 0 ? 1 : 0.5;
-            own.setPos(mouth.getX() + middle, foot() + TRIP_ROWS, mouth.getZ() + middle);
+            own.setPos(mouth.getX() + middle, way.foot() + TRIP_ROWS, mouth.getZ() + middle);
             // Plain rock with ore in it under the crust the pilot bores through: what they would find there is luck.
-            BlockPos under = mouth.atY(foot() - 1);
+            BlockPos under = mouth.atY(way.foot() - 1);
             for (BlockPos pos : BlockPos.betweenClosed(under.offset(-2, -DIG_ROWS, -2), under.offset(3, 0, 3))) {
                 if (!level.getBlockState(pos).is(LayerBlocks.BREACH_CRUST)) {
                     level.setBlockAndUpdate(
@@ -403,13 +490,14 @@ abstract class LaterStartCases implements FabricClientGameTest {
             require(pilot.player().startRiding(own), "the pilot cannot board their pod");
             return own;
         });
+        int foot = server.computeOnServer(running -> last(running).foot());
         boolean[] full = {false};
         for (int tick = 0; tick < TRIP_TICKS; tick++) {
             boolean home = server.computeOnServer(running -> {
                 full[0] |= !pod.cargo().entries().isEmpty();
                 boolean braking = !pod.onGround() && -pod.getDeltaMovement().y > EarlyRunModel.DRIVE_DOWN_SINK;
                 pilot.setInput(full[0] ? Inputs.JUMP : braking ? BoreBot.withRotor(Inputs.SPRINT) : Inputs.SPRINT);
-                return full[0] && pod.getY() >= foot() + TRIP_ROWS;
+                return full[0] && pod.getY() >= foot + TRIP_ROWS;
             });
             if (home) {
                 break;
@@ -419,9 +507,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         server.runOnServer(running -> {
             pilot.releaseInput();
             require(
-                    full[0]
-                            && pod.getY() >= foot() + TRIP_ROWS
-                            && pilot.player().getVehicle() == pod,
+                    full[0] && pod.getY() >= foot + TRIP_ROWS && pilot.player().getVehicle() == pod,
                     "the pilot did not come home with ore: they are at "
                             + pilot.player().position() + ", their pod at " + pod.position() + " with "
                             + pod.cargo().entries());
