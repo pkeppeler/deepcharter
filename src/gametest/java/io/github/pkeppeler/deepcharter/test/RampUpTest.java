@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrders;
@@ -456,7 +457,7 @@ public class RampUpTest {
         CharterId charter = Charters.charterOfOrThrow(server, mock.player().getUUID())
                 .orElseThrow()
                 .id();
-        if (Charters.deposit(server, charter, 10_000).isPresent()) {
+        if (TestMoney.deposit(server, charter, 10_000).isPresent()) {
             throw failure(helper, "funding the account should succeed");
         }
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 7);

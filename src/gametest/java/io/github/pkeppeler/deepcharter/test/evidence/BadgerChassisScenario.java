@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
@@ -152,7 +153,7 @@ public class BadgerChassisScenario extends EvidenceScenario {
                 prepare(server);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 Charters.found(server, player.getUUID(), "Pell, Orrin and Dace");
-                Charters.deposit(
+                TestMoney.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()

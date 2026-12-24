@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.charter.CharterSidebarHud;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -110,7 +111,7 @@ public class DebtMoneyScenario extends EvidenceScenario {
         // All but the last $10 is paid off, so the next sale clears it.
         singleplayer.getServer().runOnServer(server -> {
             Charter charter = Charters.findByName(server, CHARTER).orElseThrow();
-            if (Charters.sell(server, charter.id(), 2 * (charter.debt() - 10)).isPresent()) {
+            if (TestMoney.sell(server, charter.id(), 2 * (charter.debt() - 10)).isPresent()) {
                 throw new AssertionError("selling should succeed");
             }
         });
@@ -139,7 +140,7 @@ public class DebtMoneyScenario extends EvidenceScenario {
     private static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         if (Charters.found(server, player.getUUID(), CHARTER).isPresent()
-                || Charters.borrow(
+                || TestMoney.borrow(
                                 server,
                                 Charters.findByName(server, CHARTER)
                                         .orElseThrow()

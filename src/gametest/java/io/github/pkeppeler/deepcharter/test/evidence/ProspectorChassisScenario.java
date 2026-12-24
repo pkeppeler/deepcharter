@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
@@ -132,7 +133,7 @@ public class ProspectorChassisScenario extends EvidenceScenario {
                 level.addFreshEntity(pod);
                 wreck[0] = pod.getUUID();
                 Charters.found(server, player.getUUID(), "Riggs and Sons");
-                Charters.deposit(
+                TestMoney.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()

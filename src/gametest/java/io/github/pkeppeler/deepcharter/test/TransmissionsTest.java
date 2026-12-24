@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -18,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
@@ -252,8 +254,12 @@ public class TransmissionsTest {
         Map<Transmission.Bonus, Long> amounts =
                 Map.of(Transmission.Bonus.B1, 100L, Transmission.Bonus.B2, 250L, Transmission.Bonus.B3, 500L);
         amounts.forEach((bonus, amount) -> {
-            if (bonus.amount() != amount) {
-                throw helper.assertionException("%s should be worth %s, is %s", bonus, amount, bonus.amount());
+            if (Entries.of("bonus/" + bonus.getSerializedName()).dollars() != amount) {
+                throw helper.assertionException(
+                        "%s should be worth %s, is %s",
+                        bonus,
+                        amount,
+                        Entries.of("bonus/" + bonus.getSerializedName()).dollars());
             }
         });
         helper.succeed();
@@ -738,7 +744,7 @@ public class TransmissionsTest {
         MinecraftServer server = server(helper);
         TransmissionData data = new TransmissionData();
         CharterId charter = directCharter(helper, UUID.randomUUID());
-        expectDone(helper, Charters.deposit(server, charter, Long.MAX_VALUE), "filling the account");
+        expectDone(helper, TestMoney.deposit(server, charter, Long.MAX_VALUE), "filling the account");
 
         Transmissions.fire(server, data, charter, id("t07"));
         if (account(helper, charter) != Long.MAX_VALUE
@@ -753,7 +759,7 @@ public class TransmissionsTest {
         if (!data.progress(charter).pending().equals(List.of(Transmission.Bonus.B1))) {
             throw helper.assertionException("a full account keeps the bonus waiting: %s", data.progress(charter));
         }
-        expectDone(helper, Charters.spend(server, charter, 100), "making room");
+        expectDone(helper, TestMoney.spend(server, charter, 100), "making room");
         Transmissions.fire(server, data, charter, id("t08"));
         if (account(helper, charter) != Long.MAX_VALUE
                 || !data.progress(charter).pending().isEmpty()) {
@@ -761,7 +767,7 @@ public class TransmissionsTest {
                     "B1 should be paid once there is room: account %s, %s",
                     account(helper, charter), data.progress(charter));
         }
-        expectDone(helper, Charters.spend(server, charter, 100), "making room again");
+        expectDone(helper, TestMoney.spend(server, charter, 100), "making room again");
         Transmissions.fire(server, data, charter, id("t07"));
         Transmissions.fire(server, data, charter, id("t01"));
         if (account(helper, charter) != Long.MAX_VALUE - 100) {
@@ -771,9 +777,9 @@ public class TransmissionsTest {
         // A login and a zone poll retry as well.
         TransmissionData other = new TransmissionData();
         CharterId second = directCharter(helper, UUID.randomUUID());
-        expectDone(helper, Charters.deposit(server, second, Long.MAX_VALUE), "filling the second account");
+        expectDone(helper, TestMoney.deposit(server, second, Long.MAX_VALUE), "filling the second account");
         Transmissions.fire(server, other, second, id("t07"));
-        expectDone(helper, Charters.spend(server, second, 100), "making room for the second");
+        expectDone(helper, TestMoney.spend(server, second, 100), "making room for the second");
         Transmissions.payPending(server, other, second);
         if (account(helper, second) != Long.MAX_VALUE
                 || !other.progress(second).pending().isEmpty()) {
@@ -1051,7 +1057,8 @@ public class TransmissionsTest {
                     .map(TransmissionCatalog::require)
                     .filter(transmission -> !transmission.replay())
                     .flatMap(transmission -> transmission.bonus().stream())
-                    .mapToLong(Transmission.Bonus::amount)
+                    .mapToLong(bonus ->
+                            Entries.of("bonus/" + bonus.getSerializedName()).dollars())
                     .sum();
             if (delivered.stream().filter(id("t11")::equals).count() != 1 || account(helper, charter) != paid) {
                 throw helper.assertionException(

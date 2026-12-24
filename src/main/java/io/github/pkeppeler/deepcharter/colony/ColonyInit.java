@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.colony.plinth.PlinthInit;
+import io.github.pkeppeler.deepcharter.economy.Economy;
 
 /**
  * Server entry point for the colony feature, called from DeepCharter. Issues: #64.
@@ -10,6 +11,7 @@ public final class ColonyInit {
     private ColonyInit() {}
 
     public static void init() {
+        Economy.load(Building.class);
         ColonyRegistry.register();
         WorldFormat.init();
         WorldFormatGate.init();

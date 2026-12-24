@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.Directives;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
@@ -157,7 +158,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "company_property.title", "Recovering Company Property");
         CANON.put(
                 base + "company_property.text.1",
-                "Restoring the Prospector costs $2,500 and one Einsteinium, from the locker in her bay: take it first.");
+                "Restoring the Prospector costs $%s and one Einsteinium, from the locker in her bay: take it first.");
         CANON.put(
                 base + "company_property.text.2",
                 "MOVE PARTS at the HANGAR swaps the better parts over. The Badger waits in the Fungal Hollows.");
@@ -494,7 +495,7 @@ public class HandbookChaptersSixToNineTest {
                         Charters.apply(server, second.getUUID(), charter).isEmpty()
                                 && Charters.approve(server, first.getUUID(), second.getUUID())
                                         .isEmpty()
-                                && Charters.deposit(server, charter, 20_000).isEmpty(),
+                                && TestMoney.deposit(server, charter, 20_000).isEmpty(),
                         "the second player should join the charter, which is then funded");
                 List<ServerPlayer> both = List.of(first, second);
                 // The first run's chapters are done by their own test; here they are done so that chapter 4 is the one

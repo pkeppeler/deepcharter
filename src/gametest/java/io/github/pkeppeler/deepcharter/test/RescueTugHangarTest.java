@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
@@ -105,7 +106,7 @@ public class RescueTugHangarTest {
                     if (start >= price) {
                         expect(
                                 helper,
-                                Charters.spend(
+                                TestMoney.spend(
                                                 server(helper),
                                                 charterOf(helper, buyer).id(),
                                                 start - price + 1)
