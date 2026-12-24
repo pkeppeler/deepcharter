@@ -36,7 +36,10 @@ import net.minecraft.resources.Identifier;
  *
  * @param restoreCosts      what the hangar charges to restore a wreck, by chassis id
  * @param wreckRadius       the hangar restores the nearest wreck this many blocks from the console, at most
- * @param bayRadius         a new Mole stands in a free place in the bay, this many blocks from the hangar anchor at most
+ * @param bayRadius         the bay's reach from the hangar anchor, in blocks: a tug or a tow within it (and a small
+ *                         edge) is in the bay, and without a hatch in the roof the places of the bay stand at most this
+ *                         far from the anchor along each axis. Round a hatch they stand on a ring instead
+ *                         ({@link Hangar#freeSlot}), whose corners are about 6.4 away
  * @param slotGap           the places of the bay are a pod's bore width plus this many blocks apart, so two parked pods of any chassis leave a block between them
  * @param writeOffCost     what writing a wreck off puts on the charter's debt, in dollars
  * @param tugPrice         what a rescue tug costs at the console, in dollars

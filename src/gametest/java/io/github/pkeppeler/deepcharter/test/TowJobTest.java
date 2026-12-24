@@ -1485,7 +1485,7 @@ public class TowJobTest {
         PodTowing.attach(next, back);
         line(helper, hauler, "board", "hooked, on foot");
         expect(helper, hauler.player().startRiding(next, true, false), "boarding to climb");
-        line(helper, hauler, "climb", "hooked, at the controls");
+        line(helper, hauler, "climb_hatch", "hooked, at the controls");
         hauler.player().stopRiding();
         PodTowing.detach(back);
 

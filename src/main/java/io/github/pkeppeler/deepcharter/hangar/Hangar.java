@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -84,6 +85,22 @@ public final class Hangar {
     private static final double BAY_EDGE = 1.5;
     /** Blocks east of the anchor, past the bay's door on the street, where a tow with no place in the bay stands. */
     private static final int BEFORE_BAY = 13;
+    /**
+     * The roof's blocks over the anchor, and the hatch's cells each way from it, as tools/colony/town.py builds them
+     * (#2279).
+     */
+    private static final int ROOF_UP = 8;
+
+    private static final int HATCH_HALF = 2;
+    /**
+     * Blocks from the anchor's middle to the ring of places round a hatch: the widest chassis stands clear of the hatch
+     * there, and inside the walls.
+     */
+    private static final double RING = 4.5;
+    /** The bay door's span along Z from the anchor's middle. */
+    private static final double DOOR_FROM = -2.5;
+
+    private static final double DOOR_TO = 1.5;
     /** Blocks above or below the bay's floor a tug may stand and count as in the bay. */
     private static final double BAY_HEIGHT = 2.0;
 
@@ -455,7 +472,8 @@ public final class Hangar {
             DeepCharter.LOGGER.error("Could not make the derelict Mole for the hangar: the pod was not created");
             return;
         }
-        pod.setPos(Vec3.atBottomCenterOf(anchor));
+        // Beside the hatch, not under it, so a tow comes down on a clear floor (#2279).
+        pod.setPos(freeSlot(level, anchor, Chassis.MOLE).orElseGet(() -> Vec3.atBottomCenterOf(anchor)));
         pod.setHull(0f);
         if (!level.addFreshEntity(pod)) {
             DeepCharter.LOGGER.error(
@@ -641,9 +659,11 @@ public final class Hangar {
     }
 
     /**
-     * A free place in the bay for a new pod of {@code chassis}, the nearest to the anchor first; empty when the bay is full. The
-     * places are a bore width and {@link HangarTuning#slotGap()} apart, as many as fit within {@link HangarTuning#bayRadius()} of the anchor, and
-     * a place is free when a pod's box fits there clear of blocks and of other pods.
+     * A free place in the bay for a new pod of {@code chassis}, the nearest to the anchor first; empty when the bay is
+     * full. The places are a bore width and {@link HangarTuning#slotGap()} apart, and a place is free when a pod's box
+     * fits there clear of blocks and of other pods. Under a roof with a hatch (#2279) they stand on a ring round it,
+     * those in the doorway last, so a tow comes down on a clear floor. In a bay built before the hatch they fill a grid
+     * within {@link HangarTuning#bayRadius()} of the anchor, as before.
      */
     public static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis) {
         return freeSlot(level, anchor, chassis, slot -> true);
@@ -706,7 +726,7 @@ public final class Hangar {
         if (free.isPresent()) {
             return free;
         }
-        for (Vec3 place : places(anchor, Chassis.MOLE)) {
+        for (Vec3 place : places(level, anchor, Chassis.MOLE)) {
             AABB box = boxAt(place, Chassis.MOLE);
             if (!LoadedBlocks.isLoaded(level, BlockPos.containing(place)) || !level.noCollision(box)) {
                 continue;
@@ -717,7 +737,7 @@ public final class Hangar {
                 continue;
             }
             for (PodEntity tug : onIt) {
-                Optional<Vec3> to = places(anchor, Chassis.TUG).stream()
+                Optional<Vec3> to = places(level, anchor, Chassis.TUG).stream()
                         .filter(slot -> fits(level, slot, Chassis.TUG)
                                 && !boxAt(slot, Chassis.TUG).intersects(box))
                         .findFirst();
@@ -797,7 +817,7 @@ public final class Hangar {
         Chassis chassis = towed.chassis();
         Predicate<PodEntity> gone = pod -> pod == towed || pod == tug;
         Optional<Vec3> slot = chassis.isTug() ? freeTugSlot(level, anchor, gone) : Optional.empty();
-        slot = slot.or(() -> places(anchor, chassis).stream()
+        slot = slot.or(() -> places(level, anchor, chassis).stream()
                 .filter(at -> fits(level, at, chassis, gone))
                 .findFirst());
         Landing landing = slot.isPresent() ? Landing.IN_BAY : Landing.BEFORE_BAY;
@@ -824,28 +844,73 @@ public final class Hangar {
 
     /**
      * The loaded places of the bay where a pod of {@code chassis} fits, the pods that {@code ignored} accepts counted
-     * as gone; the nearest to the anchor first.
+     * as gone, in the order they are filled.
      */
     private static Stream<Vec3> freePlaces(
             ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<PodEntity> ignored) {
-        return places(anchor, chassis).stream()
+        return places(level, anchor, chassis).stream()
                 .filter(slot ->
                         LoadedBlocks.isLoaded(level, BlockPos.containing(slot)) && fits(level, slot, chassis, ignored));
     }
 
-    /** The bay's places for a pod of {@code chassis}, the nearest to the anchor first. */
-    private static List<Vec3> places(BlockPos anchor, Chassis chassis) {
+    /** Every place of the bay for {@code chassis}, in the order they are filled. */
+    private static List<Vec3> places(ServerLevel level, BlockPos anchor, Chassis chassis) {
         HangarTuning tuning = HangarTuning.DEFAULT;
         int spacing = chassis.boreWidth() + tuning.slotGap();
-        int reach = tuning.bayRadius() / spacing * spacing;
+        Vec3 middle = Vec3.atBottomCenterOf(anchor);
+        Comparator<Vec3> nearest = Comparator.comparingDouble(slot -> slot.distanceToSqr(middle));
         List<Vec3> slots = new ArrayList<>();
-        for (int dx = -reach; dx <= reach; dx += spacing) {
-            for (int dz = -reach; dz <= reach; dz += spacing) {
-                slots.add(Vec3.atBottomCenterOf(anchor.offset(dx, 0, dz)));
+        // The grid only where the roof is seen to be solid. With the frame's chunk not loaded it is the ring, which is
+        // clear of a hatch, and is floor in a bay without one.
+        if (hatch(level, anchor).equals(Optional.of(false))) {
+            int reach = tuning.bayRadius() / spacing * spacing;
+            for (int dx = -reach; dx <= reach; dx += spacing) {
+                for (int dz = -reach; dz <= reach; dz += spacing) {
+                    slots.add(Vec3.atBottomCenterOf(anchor.offset(dx, 0, dz)));
+                }
+            }
+            slots.sort(nearest);
+            return slots;
+        }
+        // As many steps along each side of the ring as keep two pods a slot gap apart.
+        int steps = (int) (2 * RING / spacing);
+        for (int i = 0; i <= steps; i++) {
+            for (int j = 0; j <= steps; j++) {
+                if (i == 0 || i == steps || j == 0 || j == steps) {
+                    slots.add(middle.add(-RING + i * 2 * RING / steps, 0, -RING + j * 2 * RING / steps));
+                }
             }
         }
-        slots.sort(Comparator.comparingDouble(slot -> slot.distanceToSqr(Vec3.atBottomCenterOf(anchor))));
+        double half = chassis.width() / 2;
+        slots.sort(Comparator.<Vec3, Boolean>comparing(slot -> inDoorway(slot.subtract(middle), half))
+                .thenComparing(nearest));
         return slots;
+    }
+
+    /** Whether a place {@code off} from the anchor's middle is on the way in from the bay's door, on the east side. */
+    private static boolean inDoorway(Vec3 off, double half) {
+        return off.x > 0 && off.z + half > DOOR_FROM && off.z - half < DOOR_TO;
+    }
+
+    /**
+     * Whether the roof over the anchor has the hatch's frame of luminous paint (#2279). The frame is Company property
+     * and cannot be broken; what a player puts in the hole changes nothing. Empty where the frame is not loaded.
+     */
+    private static Optional<Boolean> hatch(ServerLevel level, BlockPos anchor) {
+        BlockPos frame = anchor.above(ROOF_UP).east(HATCH_HALF + 1);
+        return LoadedBlocks.isLoaded(level, frame)
+                ? Optional.of(level.getBlockState(frame).is(ColonyKit.LUME_BAND))
+                : Optional.empty();
+    }
+
+    /**
+     * Whether the colony's hangar has a hatch in its roof. False in a colony built before it, and while its roof is not
+     * loaded, so a line that asks says nothing untrue.
+     */
+    public static boolean colonyHasHatch(MinecraftServer server) {
+        return Colony.anchor(server, ColonyAnchor.HANGAR)
+                .filter(anchor -> hatch(server.overworld(), anchor).orElse(false))
+                .isPresent();
     }
 
     /** Whether a pod of {@code chassis} standing at {@code at} is clear of blocks and of other pods. */
