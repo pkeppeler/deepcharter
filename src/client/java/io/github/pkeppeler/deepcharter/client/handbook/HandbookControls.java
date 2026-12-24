@@ -58,8 +58,9 @@ public final class HandbookControls {
             new Sheet(
                     "handbook",
                     Optional.empty(),
-                    List.of(new Row(
-                            "open", List.of(options -> HandbookKeys.OPEN, options -> options.keyAdvancements)))),
+                    List.of(
+                            new Row("open", List.of(options -> HandbookKeys.OPEN, options -> options.keyAdvancements)),
+                            new Row("waypoints", List.of(options -> ScannerViewKeys.OPEN)))),
             new Sheet(
                     "comms",
                     step("welcome/join_charter"),
@@ -131,7 +132,10 @@ public final class HandbookControls {
             new Sheet(
                     "scanner",
                     step("seeing_below/install_scanner"),
-                    List.of(new Row("view", List.of(options -> ScannerViewKeys.OPEN)), new Row("move"))),
+                    List.of(
+                            new Row("view", List.of(options -> ScannerViewKeys.OPEN)),
+                            new Row("land"),
+                            new Row("move"))),
             new Sheet(
                     "tow",
                     step("met/recovery"),
