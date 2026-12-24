@@ -26,6 +26,10 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -34,12 +38,14 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -513,7 +519,115 @@ public class CrewMapTest {
                 // With the view closed too: the client is to hold nothing of who is no longer crew.
                 .thenWaitUntil(
                         () -> expect(helper, view(pilot).at(dug(helper, 1)).isEmpty(), "who is removed takes it along"))
+                .thenExecute(() -> expectGone(helper, pilot, List.of("crew-mate" + GONE)))
                 .thenSucceed();
+    }
+
+    /**
+     * Who has looked at the crew's ground is told when some of it goes: the pilot of the mate who leaves, and the mate
+     * of the crew's. Nobody is told who never saw a crew map.
+     */
+    @GameTest(maxTicks = 400)
+    public void whoSawItIsToldThatItGoes(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer pilot = player(helper, "gone-pilot", UUID.randomUUID());
+        MockPlayer mate = player(helper, "gone-mate", UUID.randomUUID());
+        MockPlayer other = player(helper, "gone-other", UUID.randomUUID());
+        CharterId charter = TestCharters.found(helper, server, pilot.player());
+        TestCharters.join(helper, server, charter, pilot.player(), mate.player());
+        TestCharters.join(helper, server, charter, pilot.player(), other.player());
+        List<MockPlayer> seeing = List.of(pilot, mate);
+        seeing.forEach(mock -> ScannerPods.boardWithMap(helper, mock.player(), true));
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        List.of(pilot, mate, other).stream().allMatch(mock -> isRead(helper, mock)),
+                        "every map is read"))
+                .thenExecute(() -> {
+                    ExploredProbe.dug(pilot.player(), List.of(dug(helper, 1)));
+                    ExploredProbe.dug(mate.player(), List.of(dug(helper, 2)));
+                    seeing.forEach(mock -> mock.send(new ExploredViewPayload(true)));
+                })
+                .thenWaitUntil(() -> {
+                    expect(helper, view(pilot).at(dug(helper, 2)).isPresent(), "the pilot sees the mate's");
+                    expect(helper, view(mate).at(dug(helper, 1)).isPresent(), "and the mate the pilot's");
+                })
+                .thenExecute(() -> expect(
+                        helper, Charters.leave(server, mate.player().getUUID()).isEmpty(), "the mate leaves"))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    expectGone(helper, pilot, List.of("gone-mate" + GONE));
+                    List<String> said = chat(pilot);
+                    int left = said.indexOf("gone-mate left " + name(helper, charter) + ".");
+                    expect(
+                            helper,
+                            left >= 0 && left < said.indexOf("gone-mate" + GONE),
+                            "it should come after the line that the mate left: %s",
+                            said);
+                    expectGone(helper, mate, List.of("The crew" + GONE));
+                    expectGone(helper, other, List.of());
+                })
+                .thenSucceed();
+    }
+
+    /** How each line ends that says whose ground went. */
+    private static final String GONE = "'s ground and waypoints are off your map.";
+
+    private static List<String> chat(MockPlayer mock) {
+        return mock.chatMessages().stream().map(Component::getString).toList();
+    }
+
+    private static String name(GameTestHelper helper, CharterId charter) {
+        return Charters.findOrThrow(helper.getLevel().getServer(), charter)
+                .orElseThrow()
+                .name();
+    }
+
+    private static void expectGone(GameTestHelper helper, MockPlayer mock, List<String> expected) {
+        List<String> said =
+                chat(mock).stream().filter(line -> line.endsWith(GONE)).toList();
+        expect(helper, said.equals(expected), "expected %s, got %s", expected, said);
+    }
+
+    /**
+     * A mate's file cannot be read while the pilot looks. It is tried again when the mate logs in: held as it was, it
+     * would record nothing of theirs for as long as the pilot is online.
+     */
+    @GameTest(maxTicks = 600)
+    public void aMapThatCouldNotBeReadIsTriedAgain(GameTestHelper helper) throws IOException {
+        MinecraftServer server = helper.getLevel().getServer();
+        UUID mateId = UUID.randomUUID();
+        MockPlayer pilot = player(helper, "retry-pilot", UUID.randomUUID());
+        MockPlayer mate = player(helper, "retry-mate", mateId);
+        CharterId charter = TestCharters.found(helper, server, pilot.player());
+        TestCharters.join(helper, server, charter, pilot.player(), mate.player());
+        ScannerPods.boardWithMap(helper, pilot.player(), true);
+        mate.leave();
+        Path file = server.getWorldPath(LevelResource.ROOT).resolve("deepcharter/explored/" + mateId + ".dat");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "damaged");
+        MockPlayer[] back = new MockPlayer[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, isRead(helper, pilot), "the pilot's map is read"))
+                .thenExecute(() -> pilot.send(new ExploredViewPayload(true)))
+                .thenWaitUntil(() -> expect(helper, view(pilot).whole(), "the crew's map is there without the mate's"))
+                .thenExecute(() -> {
+                    delete(file);
+                    back[0] = player(helper, "retry-mate", mateId);
+                })
+                .thenWaitUntil(() -> expect(helper, isRead(helper, back[0]), "the mate's map is read now"))
+                .thenExecute(() -> ExploredProbe.dug(back[0].player(), List.of(dug(helper, 1))))
+                .thenWaitUntil(() ->
+                        expect(helper, view(pilot).at(dug(helper, 1)).isPresent(), "and what they dig is recorded"))
+                .thenSucceed();
+    }
+
+    private static void delete(Path file) {
+        try {
+            Files.delete(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** The map of a mate who is offline from the start is read for the pilot, and stays theirs when they come back. */
@@ -628,11 +742,29 @@ public class CrewMapTest {
     @GameTest(maxTicks = 200)
     public void aPlayerOnNoCharterSeesTheirOwnMapAlone(GameTestHelper helper) {
         MockPlayer pilot = player(helper, "loner-pilot", UUID.randomUUID());
+        MockPlayer stranger = player(helper, "loner-stranger", UUID.randomUUID());
         ScannerPods.boardWithMap(helper, pilot.player(), true);
         Charters.leave(helper.getLevel().getServer(), pilot.player().getUUID());
-        pilot.send(new ExploredViewPayload(true));
         helper.startSequence()
-                .thenIdle(60)
+                .thenWaitUntil(
+                        () -> expect(helper, isRead(helper, pilot) && isRead(helper, stranger), "both maps are read"))
+                .thenExecute(() -> {
+                    ExploredProbe.dug(pilot.player(), List.of(dug(helper, 1)));
+                    ExploredProbe.dug(stranger.player(), List.of(dug(helper, 2)));
+                    pilot.send(new ExploredViewPayload(true));
+                })
+                .thenWaitUntil(() -> {
+                    List<ExploredCubesPayload> own = pilot.payloadsOf(ExploredCubesPayload.class);
+                    expect(
+                            helper,
+                            own.stream()
+                                    .flatMap(payload -> payload.cubes().stream())
+                                    .anyMatch(cube -> cube.section() == SectionPos.asLong(dug(helper, 1))),
+                            "their own ground arrives");
+                    expect(helper, own.stream().anyMatch(payload -> !payload.more()), "and all of it");
+                    expect(helper, view(pilot).whole(), "with nothing of a crew's still to come");
+                })
+                .thenIdle(40)
                 .thenExecute(() -> expect(
                         helper, view(pilot).cubes().isEmpty() && places(pilot).isEmpty(), "nothing of anybody's"))
                 .thenSucceed();

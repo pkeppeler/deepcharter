@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -117,21 +118,27 @@ final class CrewFeed {
 
     /**
      * Drops the maps of all who are not among {@code crew}. Only their own cubes are laid anew, without them, so the
-     * client forgets what nobody else knows and is not sent the rest again.
+     * client forgets what nobody else knows and is not sent the rest again. Answers whose ground that was.
      */
-    void keepOnly(Set<UUID> crew) {
+    Set<UUID> keepOnly(Set<UUID> crew) {
+        Set<UUID> gone = new HashSet<>();
         if (crew.containsAll(wanted)) {
-            return;
+            return gone;
         }
         wanted = wanted.stream().filter(crew::contains).collect(Collectors.toUnmodifiableSet());
         level.ifPresent(shown -> watched.entrySet().removeIf(mate -> {
             boolean left = !crew.contains(mate.getKey());
             if (left) {
                 mate.getValue().unwatch(watcher);
-                leavers.addAll(LongArrayList.wrap(mate.getValue().cubes(shown)));
+                long[] theirs = mate.getValue().cubes(shown);
+                leavers.addAll(LongArrayList.wrap(theirs));
+                if (theirs.length > 0) {
+                    gone.add(mate.getKey());
+                }
             }
             return left;
         }));
+        return gone;
     }
 
     private void changed(ExploredMap.At at) {

@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Show;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.ShowCrews;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointState;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
+import io.netty.buffer.Unpooled;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -256,14 +258,51 @@ public class CrewWaypointTest {
         Tag written = codec.encodeStart(NbtOps.INSTANCE, read).getOrThrow();
         expect(helper, written.equals(saved), "written back as %s, got %s", saved, written);
 
+        // The most there can be: every name at its longest, in letters of three bytes, and hidden by all the others.
+        waypoint.putString("name", "\u20ac".repeat(Waypoint.MAX_NAME));
+        while (hidden.size() < 4) {
+            hidden.add(hidden.getFirst().copy());
+        }
         while (all.size() < 5 * WaypointState.MOST) {
             all.add(shared.copy());
         }
         ByteArrayOutputStream file = new ByteArrayOutputStream();
         NbtIo.write(saved, new DataOutputStream(file));
         DeepCharter.LOGGER.info("[crew-map] all that five players can share is {} B", file.size());
-        expect(helper, file.size() <= 40 * 1024, "all that five players can share is %s bytes", file.size());
+        expect(helper, file.size() <= 56 * 1024, "all that five players can share is %s bytes", file.size());
         helper.succeed();
+    }
+
+    /** The record can hold more of a player's than they can have, as their own list was lost: what is sent still fits. */
+    @GameTest(maxTicks = 200)
+    public void moreThanThereCanBeIsStillSent(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer owner = opened(helper, "orphan-owner");
+        TestCharters.found(helper, server, owner.player());
+        for (int first : new int[] {1, 1 + WaypointState.MOST}) {
+            List<Waypoint> own = IntStream.range(first, first + WaypointState.MOST)
+                    .mapToObj(id -> new Waypoint(id, "Mine", WaypointMark.PLUS, SPOT, true))
+                    .toList();
+            owner.player()
+                    .setAttached(
+                            WaypointState.TYPE,
+                            Versioned.of(new WaypointState(
+                                    true,
+                                    first + WaypointState.MOST,
+                                    own,
+                                    Optional.empty(),
+                                    Optional.empty(),
+                                    Optional.empty())));
+            own.forEach(waypoint -> Waypoints.handle(owner.player(), new Share(waypoint.id(), true)));
+        }
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        told(owner).mine().size() == WaypointState.MOST,
+                        "%s ids were sent",
+                        told(owner).mine().size()))
+                .thenExecute(() -> CrewWaypointsPayload.CODEC.encode(Unpooled.buffer(), told(owner)))
+                .thenSucceed();
     }
 
     @GameTest

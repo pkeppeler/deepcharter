@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -119,6 +120,9 @@ public class CrewMapClientTest implements FabricClientGameTest {
         require(mate.startsWith("Riggs ") && mate.contains("" + depth), "the mate under the pointer, got " + mate);
         context.runOnClient(client -> map.moveTo(ground.offset(0, -20, 14)));
         context.waitTicks(3);
+        String outlined = hover(context, map, crews);
+        require(outlined.contains("crew's"), "so does the outline of a tunnel only they know, got " + outlined);
+        require(!hover(context, map, both).contains("crew's"), "and not that of one the player knows too");
         Collection<String> away = labels(context, map);
         require(away.contains("Riggs, 14 M NORTH"), "off the cut they say how far, got " + away);
         context.runOnClient(client -> {
@@ -127,8 +131,31 @@ public class CrewMapClientTest implements FabricClientGameTest {
         });
         context.waitTicks(3);
         require(labels(context, map).contains("Riggs"), "from above too, got " + labels(context, map));
+        hintIsTrueAtEachZoom(context, map);
         fitsTheSmallestGui(context, map);
         closeMap(context);
+    }
+
+    /** The hint says how the crew's ground is drawn: with lines, or far out in one colour. */
+    private static void hintIsTrueAtEachZoom(ClientGameTestContext context, ExploredViewScreen map) {
+        for (int step = 11; step >= 2; step--) {
+            int zoom = step;
+            String all = context.computeOnClient(client -> {
+                map.zoomTo(zoom);
+                return String.join(
+                        "\n",
+                        DrawnText.of(map, -1, -1).stream()
+                                .map(DrawnText.Drawn::text)
+                                .toList());
+            });
+            // From the sixth size on a block is three pixels or more.
+            boolean lines = zoom >= 5;
+            require(
+                    all.contains("Slanted lines: your crew's") == lines
+                            && all.contains("Orange: your crew's") == !lines,
+                    "the hint at size " + zoom + ": " + all);
+        }
+        context.runOnClient(client -> map.zoomTo(5));
     }
 
     private static void fitsTheSmallestGui(ClientGameTestContext context, ExploredViewScreen map) {
@@ -137,6 +164,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
         context.getInput().resizeWindow(SMALL_WINDOW[0], SMALL_WINDOW[1]);
         context.waitTicks(5); // tick-wait: the window's new size reaches the screen
         List<int[]> lines = context.computeOnClient(client -> map.lineWidths());
+        hintIsTrueAtEachZoom(context, map);
         context.takeScreenshot("crew-map-small");
         context.getInput().resizeWindow(window[0], window[1]);
         context.waitTicks(5); // tick-wait: as above

@@ -68,7 +68,7 @@ import net.minecraft.world.phys.Vec3;
  * ScannerViewScreen}'s.
  *
  * <p>With the crew map the ground that only the rest of the charter explored has slanted lines, and each of them who
- * is in play is a small figure with their name (#2290).
+ * is in play is a small figure with their name (#2290). The outline of a tunnel that only they know is dashed.
  */
 public final class ExploredViewScreen extends Screen {
     private static final int MARGIN = 6;
@@ -314,7 +314,7 @@ public final class ExploredViewScreen extends Screen {
         for (Component line : hints()) {
             lines.add(new int[] {font.width(type(line)), width - 2 * MARGIN});
         }
-        for (String line : List.of("loading", "no_scanner", "just_begun")) {
+        for (String line : List.of("loading", "loading_crew", "no_scanner", "just_begun")) {
             Component notice = Component.translatable("screen.deepcharter.explored." + line);
             lines.add(new int[] {
                 font.width(type(notice)) + 2 * CLEAR, panes().getFirst().width()
@@ -477,11 +477,19 @@ public final class ExploredViewScreen extends Screen {
             return ClientExplored.highestSpace(at.get())
                     .map(pos -> line(Component.translatable("screen.deepcharter.scanner_view.open"), pos));
         }
-        return seen(mouseX, mouseY)
-                .map(seen -> crews(
-                        line(ScannerViewScreen.name(seen.cell(), seen.state(), seen.pos()), seen.pos()),
-                        // A find's second line says it, as its first has no room.
-                        seen.crews() && ScannerViewScreen.worth(seen.cell()).isEmpty()));
+        Optional<ExploredPicture.Seen> seen = seen(mouseX, mouseY);
+        if (seen.isEmpty() || seen.get().cell() instanceof Cell.Rock) {
+            MapPlane plane = pane.get().plane();
+            Optional<BlockPos> beside = picture(plane).crewsOutline(plane.across(at.get()), plane.down(at.get()));
+            if (beside.isPresent()) {
+                Component open = Component.translatable("screen.deepcharter.scanner_view.open");
+                return beside.map(pos -> crews(line(open, pos), true));
+            }
+        }
+        return seen.map(block -> crews(
+                line(ScannerViewScreen.name(block.cell(), block.state(), block.pos()), block.pos()),
+                // A find's second line says it, as its first has no room.
+                block.crews() && ScannerViewScreen.worth(block.cell()).isEmpty()));
     }
 
     private Component line(Component name, BlockPos pos) {
@@ -525,7 +533,7 @@ public final class ExploredViewScreen extends Screen {
 
     /**
      * The controls, in two lines that fit the smallest GUI; a wider one also names the frame round the scan and the
-     * crew's hatching.
+     * crew's ground.
      */
     private List<Component> hints() {
         Component key = ScannerViewKeys.OPEN.getTranslatedKeyMessage();
@@ -534,15 +542,18 @@ public final class ExploredViewScreen extends Screen {
         String keys = !above ? view : allDepths ? "above_all" : "above_level";
         String hint = "screen.deepcharter.explored.hint.";
         Component first = Component.translatable(hint + view + ".1", ScannerViewScreen.CENTRE_KEY_NAME, key);
+        // Farther out the ground is one colour all over, with no lines to name.
+        Component crews =
+                Component.translatable(hint + (ExploredPicture.isHatched(scale()) ? "crew_lines" : "crew_colour"));
         Component wide = Component.translatable(hint + (above ? "with_scan_above" : "with_scan"), first);
         // The scan's frame has its name on the map, so the crew's lines come before it where one has room. They are
         // named at every width, as nothing else on the map says what they are.
         List<Component> best = features.crew()
                 ? List.of(
-                        Component.translatable(hint + "with_crew", wide),
-                        Component.translatable(hint + "with_crew", first),
-                        Component.translatable(hint + "crew_and_cut"),
-                        Component.translatable(hint + "crew"))
+                        Component.translatable(hint + "with_crew", wide, crews),
+                        Component.translatable(hint + "with_crew", first, crews),
+                        Component.translatable(hint + "crew_and_cut", crews),
+                        Component.translatable(hint + "crew", crews))
                 : List.of(wide, first);
         return List.of(
                 best.stream()
@@ -653,7 +664,7 @@ public final class ExploredViewScreen extends Screen {
         }
         // Black means not explored, so while cubes are still on their way the view says it is not all there.
         String why = loading()
-                ? "loading"
+                ? ClientExplored.filled() ? "loading_crew" : "loading"
                 : scan().isEmpty() ? "no_scanner" : ClientExplored.cubes() < FEW_CUBES ? "just_begun" : "";
         if (!why.isEmpty()) {
             Component line = Component.translatable("screen.deepcharter.explored." + why);

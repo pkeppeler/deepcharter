@@ -85,6 +85,9 @@ final class ExploredPicture {
     /** Pixels a block under which the crew's ground is coloured through and through. */
     private static final double MIN_HATCHED = 3;
 
+    /** Pixels from one dash to the next in the outline of a tunnel that only the crew knows; half of them are line. */
+    private static final int DASH = 8;
+
     /** The fewest outlined cells that are drawn: less is a glimpse, not a place. */
     private static final int MIN_CELLS = 12;
 
@@ -105,6 +108,12 @@ final class ExploredPicture {
     /** Whether a block at {@code depth} lies in the cut at {@code cut}. */
     static boolean inCut(int depth, int cut) {
         return Math.abs(depth - cut) <= HALF_CUT;
+    }
+
+    /** Whether the crew's ground has slanted lines at {@code scale}, and not one colour all over. */
+    static boolean isHatched(Scale scale) {
+        // Lines over smaller cells would leave most of a tunnel plain and dot the rest.
+        return scale.pixelsABlock() >= MIN_HATCHED;
     }
 
     /** What a picture shows. The middle is in blocks and need not be whole. */
@@ -346,6 +355,37 @@ final class ExploredPicture {
                 ClientExplored.isCrews(tile.readings()[cell])));
     }
 
+    /**
+     * The open space only the crew knows whose outline is drawn at the place ({@code across}, {@code down}) of the cut,
+     * or empty where none is.
+     */
+    Optional<BlockPos> crewsOutline(int across, int down) {
+        Shot shot = shown;
+        Tile tile = tiles.get(ChunkPos.pack(across >> 4, down >> 4));
+        if (shot == null || shot.allDepths() || tile == null) {
+            return Optional.empty();
+        }
+        int x = (int) ((across + 0.5 - shot.left()) * shot.scale().pixelsABlock());
+        int y = (int) ((down + 0.5 - shot.top()) * shot.scale().pixelsABlock());
+        if (x < 0 || x >= shot.width() || y < 0 || y >= shot.height()) {
+            return Optional.empty();
+        }
+        if (outlineAt[y / SQUARE * (shot.width() / SQUARE + 1) + x / SQUARE] == 0) {
+            return Optional.empty();
+        }
+        int cell = ((down & 15) << 4) | (across & 15);
+        int number = tile.readings()[cell];
+        if (number != 0 && ClientExplored.order(number) == SPACE) {
+            // Space of the cut is an outline only where the scan of now shows its own plane instead.
+            return ClientExplored.isCrews(number)
+                    ? Optional.of(plane.pos(across, down, tile.depths()[cell]))
+                    : Optional.empty();
+        }
+        return tile.crews()[cell] && tile.outlines()[cell] != 0
+                ? Optional.of(plane.pos(across, down, shot.cut() + tile.outlines()[cell]))
+                : Optional.empty();
+    }
+
     void release() {
         if (texture != null) {
             Minecraft.getInstance().getTextureManager().release(id);
@@ -553,17 +593,21 @@ final class ExploredPicture {
      */
     private static void hatch(int[] image, Shot shot, int x, int y, int count) {
         ScannerLook.Explored look = shot.look().explored();
-        double scale = shot.scale().pixelsABlock();
-        // Lines over cells this small would leave most of a tunnel plain and dot the rest: all of it is coloured.
-        int gap = scale < MIN_HATCHED ? 1 : look.crewHatchPixels();
+        int gap = isHatched(shot.scale()) ? look.crewHatchPixels() : 1;
         int width = Math.max(1, gap / 4);
-        long first = Math.round(shot.left() * scale) + Math.round(shot.top() * scale) + x + y;
+        long first = worldPixel(shot) + x + y;
         for (int i = 0; i < count; i++) {
             if (Math.floorMod(first + i, gap) < width) {
                 int at = y * shot.width() + x + i;
                 image[at] = ScannerMap.over(look.crewHatchColor(), image[at]);
             }
         }
+    }
+
+    /** Where the picture's top left lies in the world, in pixels across and down together: a pattern counts from it. */
+    private static long worldPixel(Shot shot) {
+        double scale = shot.scale().pixelsABlock();
+        return Math.round(shot.left() * scale) + Math.round(shot.top() * scale);
     }
 
     /** The colour of open space {@code deep} of the way from the highest known to the lowest. */
@@ -1043,7 +1087,15 @@ final class ExploredPicture {
             int colour =
                     crews[at] ? shot.look().explored().crewColor() : shot.look().rulerLabelColor();
             if (!isScanned(at)) {
-                fill(image, at, 0, 0, size, size, ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
+                fill(
+                        image,
+                        at,
+                        0,
+                        0,
+                        size,
+                        size,
+                        false,
+                        ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
             } else if (marked[at] && size <= 2 * line) {
                 // The line would cover the whole cell, and with it the ore or the lava the scan shows.
                 return;
@@ -1057,16 +1109,21 @@ final class ExploredPicture {
                             side[1] > 0 ? size - line : 0,
                             side[0] == 0 ? size : line,
                             side[1] == 0 ? size : line,
+                            crews[at],
                             ARGB.color(alpha, colour)); // colour-ok: a theme colour, thinned
                 }
             }
         }
 
-        private void fill(int[] image, int at, int x, int y, int width, int height, int argb) {
+        private void fill(int[] image, int at, int x, int y, int width, int height, boolean dashed, int argb) {
+            long world = worldPixel(shot);
             int x0 = pixelX(at) + x;
             int y0 = pixelY(at) + y;
             for (int py = Math.max(0, y0); py < Math.min(shot.height(), y0 + height); py++) {
                 for (int px = Math.max(0, x0); px < Math.min(shot.width(), x0 + width); px++) {
+                    if (dashed && Math.floorMod(world + px + py, DASH) >= DASH / 2) {
+                        continue;
+                    }
                     int under = image[py * shot.width() + px];
                     image[py * shot.width() + px] =
                             ScannerMap.over(argb, under == 0 ? shot.look().frameColor() : under);

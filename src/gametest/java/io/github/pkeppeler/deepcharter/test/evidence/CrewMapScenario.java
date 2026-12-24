@@ -147,6 +147,11 @@ public class CrewMapScenario extends EvidenceScenario {
             context.clickScreenButton("screen.deepcharter.waypoints.open");
             ClientWait.screen(context, WaypointsScreen.class);
             screen(context, "crew-map-list");
+            int[] window = context.computeOnClient(client ->
+                    new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
+            resize(context, SMALL_WINDOW);
+            screen(context, "crew-map-list-keep-small-window");
+            resize(context, window);
             context.clickScreenButton("screen.deepcharter.waypoints.keep");
             context.waitTicks(5); // tick-wait: the server answers
             screen(context, "crew-map-list-kept");
@@ -159,10 +164,7 @@ public class CrewMapScenario extends EvidenceScenario {
             context.clickScreenButton("screen.deepcharter.waypoints.share");
             context.waitTicks(5); // tick-wait: the server answers
             screen(context, "crew-map-shared");
-            int[] window = context.computeOnClient(client ->
-                    new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
-            context.getInput().resizeWindow(SMALL_WINDOW[0], SMALL_WINDOW[1]);
-            context.waitTicks(5); // tick-wait: the window's new size reaches the screen
+            resize(context, SMALL_WINDOW);
             screen(context, "crew-map-shared-small-window");
             context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             ClientWait.screen(context, WaypointsScreen.class);
@@ -170,12 +172,31 @@ public class CrewMapScenario extends EvidenceScenario {
             context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             ClientWait.screen(context, ExploredViewScreen.class);
             shot(context, "crew-map-small-window", westEast);
-            context.getInput().resizeWindow(window[0], window[1]);
-            context.waitTicks(5); // tick-wait: as above
+            resize(context, window);
+            twoMates(context, singleplayer, ground, gallery);
             closeMap(context);
             handbook(context);
             inTheWorld(context, singleplayer, ground);
         }
+    }
+
+    private static void resize(ClientGameTestContext context, int[] window) {
+        context.getInput().resizeWindow(window[0], window[1]);
+        context.waitTicks(5); // tick-wait: the window's new size reaches the screen
+    }
+
+    /** Two mates side by side, one with the longest name there is; one at the view's edge; and the two outlines. */
+    private void twoMates(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos ground, BlockPos gallery) {
+        BlockPos riggs = gallery.offset(22, 0, 0);
+        CrewMapScene.mate(context, singleplayer, "Quartermaster_XL", riggs.offset(-5, 0, 0));
+        shot(context, "crew-map-two-mates", screen -> screen.moveTo(riggs.offset(-20, 12, 0)));
+        shot(context, "crew-map-mate-at-the-edge", screen -> screen.moveTo(riggs.offset(-67, 20, 0)));
+        // Cut between the two tunnels: the player's own to the south, the crew's to the north.
+        shot(context, "crew-map-outlines", screen -> {
+            screen.zoomTo(ZOOM + 2);
+            screen.moveTo(ground.offset(-14, -64, -12));
+        });
     }
 
     /** The handbook's scanner controls, at the sheet with the crew map's row. */

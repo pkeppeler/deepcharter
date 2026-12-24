@@ -251,7 +251,7 @@ final class ClientExplored {
             all = own.copy();
         }
         ExploredGround ground = all;
-        Optional<short[]> before = laid(section, false);
+        Optional<short[]> before = layer == CUBES ? laid(section, false) : Optional.empty();
         Optional<short[]> allBefore = ground == null ? Optional.empty() : laid(section, true);
         layer.put(section, packed);
         if (layer == CUBES) {

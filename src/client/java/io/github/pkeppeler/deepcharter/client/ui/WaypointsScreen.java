@@ -199,7 +199,7 @@ public final class WaypointsScreen extends CrtScreen {
     }
 
     private CrtButton nameButton(WaypointRow entry, Consumer<Screen> edit, int top) {
-        String name = cut(entry.name());
+        String name = cut(entry);
         return new CrtButton(
                         wordsLeft(),
                         top,
@@ -219,9 +219,24 @@ public final class WaypointsScreen extends CrtScreen {
         return contentLeft(MARGIN) + MarkerLook.current().iconPixels() + GAP;
     }
 
-    /** {@code name} as it fits its row; its own screen shows it whole. */
-    private String cut(Component name) {
-        return CrtText.cut(font, name.getString(), wordsRoom(contentWidth(MARGIN)));
+    /**
+     * The name of {@code entry} as it fits its row. One of the player's own is whole on its own screen; a crewmate's has
+     * none, so there the waypoint's name is cut and not whose it is.
+     */
+    private String cut(WaypointRow entry) {
+        int room = wordsRoom(contentWidth(MARGIN));
+        String whole = entry.name().getString();
+        if (entry.keep().isEmpty() || CrtText.width(font, whole) <= room) {
+            return CrtText.cut(font, whole, room);
+        }
+        WaypointRow.Keep crews = entry.keep().get();
+        String name = CrtText.cut(font, crews.waypoint(), room - CrtText.width(font, by("", crews.owner())));
+        return by(name, crews.owner());
+    }
+
+    private static String by(String waypoint, String owner) {
+        return Component.translatable("screen.deepcharter.waypoints.crews", waypoint, owner)
+                .getString();
     }
 
     @Override
@@ -323,7 +338,7 @@ public final class WaypointsScreen extends CrtScreen {
                     entry.shown() ? entry.colour() : tuning.dimColor(),
                     0);
             if (entry.edit().isEmpty()) {
-                CrtDraw.glowText(graphics, font, cut(entry.name()), wordsLeft(), top, tuning.phosphorColor());
+                CrtDraw.glowText(graphics, font, cut(entry), wordsLeft(), top, tuning.phosphorColor());
             }
             CrtDraw.glowText(
                     graphics,

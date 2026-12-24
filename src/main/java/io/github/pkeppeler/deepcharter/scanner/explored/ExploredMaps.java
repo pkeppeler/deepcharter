@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -25,6 +27,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
@@ -37,7 +40,8 @@ import org.jspecify.annotations.Nullable;
  * own save, when they leave and when the server stops. All reading and writing is on one thread of its own in order, so
  * a player who rejoins at once reads what was just written, and the server thread never waits but at the stop.
  *
- * <p>The map of a player who is offline is held too while a crewmate online is shown it ({@link CrewFeed}, #2290).
+ * <p>The map of a player who is offline is held too once a crewmate has opened a crew map ({@link CrewFeed}, #2290),
+ * until that crewmate logs out or one of the two leaves the charter.
  */
 public final class ExploredMaps {
     private static final int STOP_WAIT_SECONDS = 60;
@@ -71,6 +75,9 @@ public final class ExploredMaps {
     private static final class Viewer {
         private final ExploredSender sender = new ExploredSender();
         private final CrewFeed crew;
+
+        /** The charter whose crew the client was shown last. */
+        private Optional<CharterId> charter = Optional.empty();
 
         /** Where the crew was when last sent; empty when the client is to be told whatever it is. */
         private Optional<List<CrewPlacesPayload.Place>> places = Optional.empty();
@@ -148,12 +155,21 @@ public final class ExploredMaps {
             return;
         }
         MinecraftServer server = player.level().getServer();
-        Set<UUID> mates = crewmates(server, player.getUUID());
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        Set<UUID> mates = charter.map(of -> crewmates(of, player.getUUID())).orElse(Set.of());
+        Optional<CharterId> now = charter.map(Charter::id);
         if (!mates.containsAll(viewer.crew.wanted())) {
             // Who left the charter takes their map with them at once, whatever the player is doing.
-            viewer.crew.keepOnly(mates);
+            Set<UUID> gone = viewer.crew.keepOnly(mates);
             release();
+            if (!now.equals(viewer.charter) && !gone.isEmpty()) {
+                player.sendSystemMessage(Component.translatable("message.deepcharter.crew_map.crew_gone"));
+            } else {
+                gone.forEach(mate -> player.sendSystemMessage(Component.translatable(
+                        "message.deepcharter.crew_map.mate_gone", Charters.displayName(server, mate))));
+            }
         }
+        viewer.charter = now;
         if (!shows) {
             viewer.crew.takeBack(own).ifPresent(payload -> ServerPlayNetworking.send(player, payload));
             return;
@@ -175,13 +191,9 @@ public final class ExploredMaps {
         }
     }
 
-    /** The others on the roster of the player's charter; none when they are on none or it cannot be read. */
-    private static Set<UUID> crewmates(MinecraftServer server, UUID player) {
-        return Charters.readableCharterOf(server, player)
-                .map(charter -> charter.roster().stream()
-                        .filter(mate -> !mate.equals(player))
-                        .collect(Collectors.toUnmodifiableSet()))
-                .orElse(Set.of());
+    /** The others on the roster of the player's {@code charter}. */
+    private static Set<UUID> crewmates(Charter charter, UUID player) {
+        return charter.roster().stream().filter(mate -> !mate.equals(player)).collect(Collectors.toUnmodifiableSet());
     }
 
     private static List<CrewPlacesPayload.Place> places(MinecraftServer server, Set<UUID> mates) {
@@ -207,6 +219,9 @@ public final class ExploredMaps {
 
     private void join(UUID id) {
         viewers.put(id, new Viewer(merger));
+        // Held for a crewmate, but its file could not be read then: it is tried again, as at every login.
+        held.computeIfPresent(
+                id, (any, map) -> map.map().isDone() && map.ready().isEmpty() ? null : map);
         hold(id);
     }
 

@@ -32,12 +32,14 @@ public record WaypointRow(
         Optional<Keep> keep,
         Optional<Consumer<Screen>> edit) {
     /**
-     * What KEEP does.
+     * What KEEP does, and whose the row is.
      *
+     * @param waypoint the waypoint's own name, which the row's has before its owner's
+     * @param owner the crewmate's name
      * @param room whether the player has room for one more
      * @param kept whether they have a copy already
      */
-    public record Keep(boolean room, boolean kept, Runnable take) {
+    public record Keep(String waypoint, String owner, boolean room, boolean kept, Runnable take) {
         /** Whether pressing it does something. */
         public boolean active() {
             return room && !kept;

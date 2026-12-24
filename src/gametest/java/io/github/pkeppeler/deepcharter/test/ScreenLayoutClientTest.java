@@ -1213,11 +1213,32 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 own ? Optional.of(back -> {}) : Optional.empty());
     }
 
+    /** The longest name a player can have. */
+    private static final String CREWMATE = "W".repeat(16);
+
+    /** However narrow the row, it says whose the waypoint is: a crewmate's has no screen of its own to say it. */
+    private static List<String> namesTheCrewmate(ClientGameTestContext context, Screen screen) {
+        return context.computeOnClient(client -> {
+            List<String> problems = new ArrayList<>();
+            for (int width : new int[] {screen.width, NARROW_WIDTH}) {
+                int[] before = {screen.width, screen.height};
+                screen.resize(width, screen.height);
+                List<String> drawn =
+                        DrawnText.of(screen).stream().map(Drawn::text).toList();
+                if (drawn.stream().noneMatch(text -> text.endsWith(", by " + CREWMATE))) {
+                    problems.add("a crewmate's waypoint without its owner at " + width + " wide: " + drawn);
+                }
+                screen.resize(before[0], before[1]);
+            }
+            return problems;
+        });
+    }
+
     /** One that a crewmate shares, with the longest names, for a player who has no room for a copy. */
     private static WaypointRow crewsWaypoint() {
         WaypointRow like = farthestWaypoint(true);
         return new WaypointRow(
-                Component.translatable("screen.deepcharter.waypoints.crews", like.name(), "W".repeat(16)),
+                Component.translatable("screen.deepcharter.waypoints.crews", like.name(), CREWMATE),
                 like.colour(),
                 like.shape(),
                 like.target(),
@@ -1225,7 +1246,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 false,
                 () -> {},
                 () -> {},
-                Optional.of(new WaypointRow.Keep(false, false, () -> {})),
+                Optional.of(new WaypointRow.Keep(like.name().getString(), CREWMATE, false, false, () -> {})),
                 Optional.empty());
     }
 
@@ -1283,7 +1304,10 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         WaypointsScreen.Adding adding = new WaypointsScreen.Adding(Optional.empty(), back -> {});
         cases.add(new Case("waypoints, empty", () -> new WaypointsScreen(List::of, () -> adding, Optional.empty())));
         cases.add(new Case("waypoints, the wreck", () -> waypoints(0)));
-        cases.add(new Case("waypoints, as many as there can be", () -> waypoints(WaypointState.MOST)));
+        cases.add(new Case(
+                "waypoints, as many as there can be",
+                () -> waypoints(WaypointState.MOST),
+                List.of(new Variant("whose each is", ScreenLayoutClientTest::namesTheCrewmate))));
         // One of the player's own (#2289): the longest name, with why it cannot be saved.
         Waypoint own =
                 new Waypoint(1, "W".repeat(Waypoint.MAX_NAME), WaypointMark.RING, new Waypoint.Spot(0, 2000, 0), true);

@@ -103,6 +103,8 @@ public final class ClientWaypoints {
                 () -> ask(new ShowCrews(waypoint.id(), !waypoint.shown())),
                 () -> {},
                 Optional.of(new WaypointRow.Keep(
+                        waypoint.name(),
+                        shared.owner(),
                         !state.full(),
                         state.waypoints().stream().anyMatch(waypoint::isLike),
                         () -> ask(new Keep(waypoint.id())))),

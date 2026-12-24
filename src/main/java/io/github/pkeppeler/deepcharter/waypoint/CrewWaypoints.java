@@ -95,6 +95,8 @@ final class CrewWaypoints {
                         shared.stream()
                                 .filter(one -> one.owner().equals(id))
                                 .map(one -> one.waypoint().id())
+                                // A record may hold more than there can be, and the payload's codec refuses that.
+                                .limit(WaypointState.MOST)
                                 .toList(),
                         sees ? others(server, id, shared) : List.of()))
                 .orElse(CrewWaypointsPayload.NONE);

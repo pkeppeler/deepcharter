@@ -2188,13 +2188,13 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 1. **By hand.** Say a place aloud, or read out its coordinates and level.
 2. **Crew map, $2,500, over Map outlines** (the user's price). One pilot's buy is enough for that pilot to see everything: sharing costs nobody a part, so nobody waits for the others to buy.
 
-**Whose ground is whose (A).** Ground that only the crew explored has slanted lines over it, in every view, and `your crew's` after its name under the pointer. Zoomed out, where a block is under three pixels, it is coloured through and through. The hints under the map name the lines at every window size. A tunnel off the cut that only the crew knows has its outline in the crew's colour. What the player explored too is drawn as theirs. Where a mate dug through rock the player remembers, the mate's tunnel shows. The map does not say whose of the crew a tunnel is.
+**Whose ground is whose (A).** Ground that only the crew explored has slanted lines over it, in every view, and `your crew's` after its name under the pointer. Zoomed out, where a block is under three pixels, it is coloured through and through. The hints under the map name the lines, or the colour, at every window size and zoom. A tunnel off the cut that only the crew knows has a dashed outline in the crew's colour, and its line under the pointer says `your crew's` too. What the player explored too is drawn as theirs. Where a mate dug through rock the player remembers, the mate's tunnel shows. The map does not say whose of the crew a tunnel is.
 
 **Where they are (A).** Each crewmate in play is a small figure with their name over or under them, clear of the tunnel they dig, solid in the cut or level shown, else hollow with how far off: `Riggs, 45 M DOWN`. It moves twice a second. One who is offline has no figure, and their ground stays.
 
 **Shared waypoints (A).** A waypoint is private. SHARE on its own screen shows it to the crew, and SHARED takes it back. Mates with the crew map see it on the map, in the list as `Gold vein, by Riggs`, and in the world. HIDE hides it from the one who presses it. KEEP takes a copy into the player's own list, to track, rename or keep when the original goes. It hides the original from them and reads KEPT after.
 
-**Leaving.** Who leaves the charter or is removed keeps their own map and their own waypoints. The crew loses sight of both within seconds, and they of the crew's.
+**Leaving.** Who leaves the charter or is removed keeps their own map and their own waypoints. The crew loses sight of both within seconds, and they of the crew's. Whoever had looked at that ground is told in chat (`Riggs's ground and waypoints are off your map.`).
 
 **A pilot alone (A).** With nobody else on the charter the part shows nothing new. The terminal still sells it, but the first press only says so, and the second buys.
 

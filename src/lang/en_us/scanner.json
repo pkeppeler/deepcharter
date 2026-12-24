@@ -51,6 +51,7 @@
   "screen.deepcharter.explored.north": "N",
   "screen.deepcharter.explored.depth": "%s M",
   "screen.deepcharter.explored.loading": "LOADING MAP",
+  "screen.deepcharter.explored.loading_crew": "LOADING YOUR CREW'S GROUND",
   "screen.deepcharter.explored.no_scanner": "NO SCANNER: IT ADDS WHAT YOU SEE AND DIG",
   "screen.deepcharter.explored.just_begun": "JUST BEGUN: IT FILLS AS YOU DIG AND SCAN",
   "screen.deepcharter.explored.hover": "%s · %s M · %s M from the pod",
@@ -68,8 +69,12 @@
   "screen.deepcharter.explored.hint.memory.2": "Shows the way the pod faces. Close to turn her.",
   "screen.deepcharter.explored.hint.with_scan": "%s · Framed: live scan",
   "screen.deepcharter.explored.hint.with_scan_above": "%s · Blue line: live scan",
-  "screen.deepcharter.explored.hint.with_crew": "%s · Slanted lines: your crew's",
-  "screen.deepcharter.explored.hint.crew_and_cut": "Click: cut here · Right-click: waypoint · Slanted lines: your crew's",
-  "screen.deepcharter.explored.hint.crew": "Right-click: waypoint · Slanted lines: your crew's",
+  "screen.deepcharter.explored.hint.with_crew": "%s · %s",
+  "screen.deepcharter.explored.hint.crew_and_cut": "Click: cut here · Right-click: waypoint · %s",
+  "screen.deepcharter.explored.hint.crew": "Right-click: waypoint · %s",
+  "screen.deepcharter.explored.hint.crew_lines": "Slanted lines: your crew's",
+  "screen.deepcharter.explored.hint.crew_colour": "Orange: your crew's",
+  "message.deepcharter.crew_map.mate_gone": "%s's ground and waypoints are off your map.",
+  "message.deepcharter.crew_map.crew_gone": "The crew's ground and waypoints are off your map.",
   "screen.deepcharter.explored.crews": "%s · your crew's"
 }
