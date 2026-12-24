@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.transmission;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
@@ -10,13 +11,18 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -85,6 +91,52 @@ public final class TransmissionTriggers {
         }
         Transmissions.fire(server, data, charter.id(), road ? FOUNDED_ROAD : FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
+    }
+
+    /**
+     * Records as fired for {@code charter}, unpaid and sent to nobody, every message a crew has had by the time it is
+     * about to work {@code zone} of {@code layer}, for a world started late (#2345).
+     *
+     * @param inLayer  whether it has been in that layer already
+     * @param restored what the restores of the pods it has fired
+     */
+    public static void passTo(
+            MinecraftServer server,
+            CharterId charter,
+            int layer,
+            int zone,
+            boolean inLayer,
+            Collection<Identifier> restored) {
+        TransmissionData data = TransmissionData.get(server);
+        if (!data.isReadable()) {
+            return;
+        }
+        List<Transmission> passed = new ArrayList<>();
+        // A charter that signed on in the dark has its welcome, and would be told next that the lights are on.
+        boolean welcomed = !data.progress(charter).fired().isEmpty();
+        passed.add(TransmissionCatalog.require(welcomed ? POWER_ON : FOUNDED_LIT));
+        passed.add(TransmissionCatalog.require(Hangar.MOLE_TRANSMISSION));
+        for (int above = 1; above <= layer; above++) {
+            if (above == layer && !inLayer) {
+                break;
+            }
+            passed.addAll(TransmissionCatalog.forBreach(above));
+            int zones = above == layer ? zone : Zones.count(above);
+            for (int each = 0; each < zones; each++) {
+                passed.addAll(TransmissionCatalog.forZone(above, each, true));
+            }
+        }
+        passed.addAll(TransmissionCatalog.forBreach(LayerChain.SURFACE));
+        restored.forEach(id -> passed.add(TransmissionCatalog.require(id)));
+        passed.forEach(transmission -> data.fire(charter, transmission));
+    }
+
+    /** Files everything {@code charter} has fired in the comms log of {@code player}, unplayed (#2345). */
+    public static void file(MinecraftServer server, CharterId charter, UUID player) {
+        TransmissionData data = TransmissionData.get(server);
+        if (data.isReadable()) {
+            data.markSent(charter, player, data.progress(charter).fired().size());
+        }
     }
 
     private static boolean nearTheHangar(MinecraftServer server, ServerPlayer player) {

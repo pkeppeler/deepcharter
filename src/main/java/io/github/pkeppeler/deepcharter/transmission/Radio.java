@@ -17,6 +17,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.stream.Stream;
@@ -76,6 +77,11 @@ public final class Radio {
             wasLit = null;
             LAST_DRIVEN.clear();
         });
+    }
+
+    /** Leaves {@code player} no line to hear: they are past their first drives (#2345). */
+    public static void heardAll(ServerPlayer player) {
+        player.setAttached(STATE, Versioned.of(new RadioState(Set.of(RadioLine.values()))));
     }
 
     /** Says {@code line} to the player driving {@code pod}. The climb out and the hard landing wait for a first dig. */

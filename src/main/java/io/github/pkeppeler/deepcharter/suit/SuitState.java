@@ -162,7 +162,7 @@ public record SuitState(float reserve, boolean explained, Mode mode, float rate,
     }
 
     /** This state with {@code reserve} in place of its own. */
-    SuitState withReserve(float reserve) {
+    public SuitState withReserve(float reserve) {
         return new SuitState(reserve, explained, mode, rate, shortfall);
     }
 

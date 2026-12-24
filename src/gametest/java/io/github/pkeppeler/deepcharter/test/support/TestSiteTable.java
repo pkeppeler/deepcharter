@@ -756,6 +756,8 @@ final class TestSiteTable {
         claim("TransmissionsTest", 1, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28576, 28639, 28576, 28639);
+        // One bore for each different pod the later starts hand out.
+        row("LaterStartDescentTest", 1, 33997, 34003, 32, 25, 33997, 34003);
         // One Mole-wide bore a case, with its stone walls and their shell; the last rises into the surface band.
         row("TugShaftDescentTest", 1, 11268, 11273, 32, 8, 11268, 11273);
         claim("TugShaftDescentTest", 0, 11428, 11433, 11268, 11273);

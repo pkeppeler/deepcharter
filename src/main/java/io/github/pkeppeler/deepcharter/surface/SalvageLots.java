@@ -109,6 +109,14 @@ public final class SalvageLots {
         });
     }
 
+    /** Grants {@code player} their lot, if they have had none, without a word: they start late (#2345). */
+    public static void grantUntold(MinecraftServer server, UUID player) {
+        ServerLevel level = server.overworld();
+        SalvageLotsData.readable(server)
+                .ifPresent(
+                        data -> data.grant(player, lot(player, level.dimension().identifier(), level.getRandom())));
+    }
+
     /** Tells {@code player} of their lot. */
     public static void tell(ServerPlayer player) {
         player.sendSystemMessage(
