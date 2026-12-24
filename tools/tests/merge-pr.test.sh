@@ -1572,9 +1572,10 @@ so_refused "mark: a signed-off label on the PR does not stand for the issue's" "
 run_check STUB_ISSUE_LABELS=needs-signoff
 exited "check refuses a needs-signoff issue" 1
 # merge-pr.sh calls the lib's steps one at a time, interleaved with its other checks, and mark calls them through
-# check_pr_body_and_labels: the two lists must hold the same steps.
+# check_pr_body_and_labels, its loads and then PR_BODY_CHECKS: the two lists must hold the same steps.
 lib=$tools/lib/pr-body-checks.sh
-wrapped=$(sed -n '/^check_pr_body_and_labels() {$/,/^}$/p' "$lib" | sed -n 's/^  \([a-z_]*\)$/\1/p')
+wrapped=$(sed -n '/^check_pr_body_and_labels() {$/,/^}$/p' "$lib" | sed -n 's/^  \(load_[a-z_]*\)$/\1/p'
+  sed -n '/^PR_BODY_CHECKS=(/,/)$/p' "$lib" | grep -oE 'check_[a-z_]+')
 # check_ci_gate and check_client_suite_ran are the CI half (tools/lib/ci-gate.sh), which mark never runs.
 called=$(grep -oE '^(check|load)_[a-z_]+' "$script" | grep -vE '^check_(ci_gate|client_suite_ran)$' || true)
 [[ -n $wrapped ]] || { echo "cannot read check_pr_body_and_labels from $lib" >&2; exit 1; }

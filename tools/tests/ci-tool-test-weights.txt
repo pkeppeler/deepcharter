@@ -76,6 +76,7 @@ ci-shard-main.test.sh 1
 ci-stall-watch.test.sh 15
 client-lock.test.sh 51
 client-test-log.test.sh 1
+cost-comment.test.sh 5
 cost-run.test.sh 4
 gametest.test.sh 1
 gradle-worktree-isolation.test.sh 21
