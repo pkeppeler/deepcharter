@@ -90,7 +90,7 @@ price dynamite: $120
 price plastic_explosives: $400
 price blasting_charge: $60
 price shaped_charge: $175
-price quantum_teleporter: $1,100
+price quantum_teleporter: $1,125
 price matter_transmitter: $2,600
 price thrown_flare: $12
 price thrown_decoy: $25

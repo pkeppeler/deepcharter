@@ -657,7 +657,7 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.FUEL_TANK, 1100L),
                 Map.entry(ComponentTrack.RADIATOR, 2500L),
                 Map.entry(ComponentTrack.CARGO_BAY, 1600L),
-                Map.entry(ComponentTrack.LIGHTS, 375L),
+                Map.entry(ComponentTrack.LIGHTS, 700L),
                 Map.entry(ComponentTrack.LINER, 2000L),
                 Map.entry(ComponentTrack.SOUNDER, 2000L),
                 Map.entry(ComponentTrack.HEAT_SHIELD, 3000L),
