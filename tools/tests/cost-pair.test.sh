@@ -14,7 +14,8 @@
 # sha, clean, N, R, worlds), for a dirty tree, a held lock, a run still alive or a live PID ps cannot name, no run
 # record, pools shorter than the ledger, a ledger longer than N, garbled or not growing, and a planted symlink at pairs
 # or base-tree; temps never follow a planted link; a resume that cannot fetch its ref goes on, and an ended run
-# resumed is judged again. It runs in a temp git repo whose
+# resumed is judged again. A stored PID that is the resume's own, or that now names a process started at another time, is
+# a dead run (#2184); the status file records the start time where there is a /proc. It runs in a temp git repo whose
 # tools/cost-run.sh, gradlew and cost_pair.py are stubs (no JVM, no Python judge).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
@@ -137,13 +138,18 @@ rerun() { # rerun: a run into the pools dir as it stands, with no reset; sets st
 
 STUB_STATUS_SEEN=$work/seen run 0 --rounds 4 --pairs 2 campaign_layer_1 campaign_layer_1_floor
 same "within: exit 0" "$status" 0
-read -r parent word pid started <"$work/seen"
+read -r parent word pid started ticks <"$work/seen"
 same "while it runs, the status says running" "$word" running
 same "with the script's own PID" "$pid" "$parent"
 if [[ $started =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
   check "and its UTC start time" 0
 else
   check "and its UTC start time (got '$started')" 1
+fi
+if [[ -r /proc/self/stat ]]; then
+  if [[ $ticks =~ ^[0-9]+$ ]]; then check "and its process start time" 0; else check "and its process start time (got '$ticks')" 1; fi
+else
+  same "no process start time where there is no /proc" "$ticks" ""
 fi
 same "on exit the trap writes the code" "$(ended)" 0
 rm -f "$work/seen"
@@ -280,6 +286,13 @@ resume --pairs 4
 same "a resume while another holds the lock: refused" "$status" 2
 has "and names the lock" "another resume holds $work/pools/.lock"
 rmdir "$work/pools/.lock"
+# copy: a copy of the pools dir, for a resume that goes through and so finishes the run; prints its path.
+copy() {
+  rm -rf "$work/copy"
+  cp -R "$work/pools" "$work/copy"
+  echo "$work/copy"
+}
+cp "$work/log" "$work/log.died" # the resumes below log their runs too, and the checks after count the died run's
 bash -c 'sleep 30; :' cost-pair.sh &
 live=$!
 cp "$work/pools/status" "$work/status.died"
@@ -292,9 +305,32 @@ printf '#!/usr/bin/env bash\nexit 1\n' >"$work/nops/ps"
 chmod +x "$work/nops/ps"
 PATH=$work/nops:$PATH resume --pairs 4
 refused "a live PID that ps cannot name" "PID $live is alive and ps cannot say"
+if [[ -r /proc/$live/stat ]]; then
+  stat=$(cat "/proc/$live/stat")
+  read -ra fields <<<"${stat##*) }" # field 3 of the file on, so field 22, the start time, is the 20th of these
+  echo "running $live 2026-12-08T00:00:00Z ${fields[19]}" >"$work/pools/status"
+  kept=$(snapshot "$work/pools")
+  resume --pairs 4
+  refused "a resume of a run still alive, its start time recorded" "still going (PID $live"
+  # The same PID, but a process that started at another time: the run is gone and its number was reused (#2184).
+  echo "running $live 2026-12-08T00:00:00Z 1" >"$work/pools/status"
+  dir=$(copy) resume --pairs 4
+  same "a resume whose stored PID now names a later process goes on" "$status" 0
+  has "and keeps the pairs" "pairs 1 to 2 kept"
+fi
 kill "$live"
 wait "$live" 2>/dev/null || true
+# A lost container can give the resume the very PID the dead run had (#2184): planted by writing $$ and then exec, which keeps it.
+for planted in '2026-12-08T00:00:00Z' '2026-12-08T00:00:00Z 1'; do
+  status=0
+  # shellcheck disable=SC2016 # the inner bash expands these
+  STUB_LOG=$work/log bash -c 'echo "running $$ $1" >"$2/status"; exec "$3" --base later --resume "$2" --pairs 4' \
+    _ "$planted" "$(copy)" "$repo/tools/cost-pair.sh" >"$work/out" 2>&1 || status=$?
+  same "a resume whose own PID is the stored one goes on ($planted)" "$status" 0
+  has "and keeps the pairs ($planted)" "pairs 1 to 2 kept"
+done
 mv "$work/status.died" "$work/pools/status"
+mv "$work/log.died" "$work/log"
 kept=$(snapshot "$work/pools")
 mkdir -p "$work/norecord"
 dir=$work/norecord resume --pairs 4
