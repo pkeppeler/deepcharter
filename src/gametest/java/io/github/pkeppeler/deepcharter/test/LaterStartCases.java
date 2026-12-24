@@ -34,6 +34,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -85,6 +86,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -189,6 +192,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
             }
             if (stage.layer() >= 3) {
                 theShrineHasTheWreck(context, server, stage == Stage.LAYER_3);
+            }
+            if (stage == Stage.LAYER_4 && crew == 1) {
+                aWreckOnACableStays(context, server);
             }
             // A pod dives, and the world is saved and opened again, once for each stage: the crew's.
             if (crew == 1) {
@@ -428,6 +434,54 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 () -> "it is not so after " + looks[0] + " looks");
     }
 
+    /** A wreck of a Badger on somebody's cable is left alone, and taken once it is off it. */
+    private static void aWreckOnACableStays(ClientGameTestContext context, TestServerContext server) {
+        List<PodEntity> pods = new ArrayList<>();
+        server.runOnServer(running -> {
+            ServerLevel level = running.overworld();
+            ChunkPos at = BadgerShrine.chunk(level.getSeed());
+            LevelChunk chunk = level.getChunk(at.x(), at.z());
+            int floor = BadgerWreck.floor(chunk, TestLayers.band(level, BadgerShrine.LAYER))
+                    .orElseThrow();
+            for (EntityType<PodEntity> type : List.of(PodRegistry.BADGER, PodRegistry.POD)) {
+                PodEntity pod = Objects.requireNonNull(type.create(level, EntitySpawnReason.COMMAND), "no pod");
+                pod.setPos(Vec3.atLowerCornerOf(BadgerShrine.at(at, 0, floor, 0)));
+                require(level.addFreshEntity(pod), "the world refused a pod");
+                pods.add(pod);
+            }
+            pods.getFirst().setHull(0f);
+            PodTowing.attach(pods.getLast(), pods.getFirst());
+        });
+        int[] looks = {0};
+        ClientWait.until(
+                context,
+                "two looks of the start at the shrine",
+                () -> server.computeOnServer(running -> {
+                    load(running.overworld());
+                    return ++looks[0] > 50;
+                }),
+                () -> looks[0] + " looks");
+        server.runOnServer(running -> {
+            require(!pods.getFirst().isRemoved(), "a Badger's wreck was taken off somebody's cable");
+            PodTowing.detach(pods.getFirst());
+        });
+        ClientWait.until(
+                context,
+                "the wreck taken once it is off the cable",
+                () -> server.computeOnServer(running -> {
+                    load(running.overworld());
+                    return pods.getFirst().isRemoved();
+                }),
+                () -> "still there");
+        server.runOnServer(running -> pods.getLast().discard());
+    }
+
+    /** Keeps the shrine's chunk loaded for a tick more. */
+    private static void load(ServerLevel level) {
+        ChunkPos at = BadgerShrine.chunk(level.getSeed());
+        level.getChunk(at.x(), at.z());
+    }
+
     /** The dig asked for the chunks out to the wreck, far from everybody: none stays loaded for it. */
     private static void theDigLetsItsChunksGo(ClientGameTestContext context, TestServerContext server) {
         ClientWait.until(
@@ -568,13 +622,13 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     "a spare Mole is told of wrongly: " + own);
             require(said.get(1).getString().startsWith("Later start, "), "no line on the stage: " + said);
             require(
-                    said.get(1).getString().contains("fetch a Prospector")
+                    said.get(1).getString().contains("find a Prospector")
                             == (stage.layer() > 2 && chassis.equals(Chassis.MOLE)),
                     "the next step is not this player's: " + said);
             String more = said.getLast().getString();
             require(
-                    more.contains("For a Prospector") == (stage.layer() > 2 && chassis.equals(Chassis.MOLE))
-                            && more.contains("tow cable") == (stage == Stage.WRECK_FOUND),
+                    more.contains("restore it") == (stage.layer() > 2 && chassis.equals(Chassis.MOLE))
+                            && more.contains("the passage's end") == (stage == Stage.WRECK_FOUND),
                     "the last line is not this player's: " + more);
             require(
                     mock.payloadsOf(TransmissionPayload.class).isEmpty(),

@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.start;
 
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -10,6 +12,8 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.start.StartData.Started;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
+import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -18,7 +22,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * What a player reads as their pod is ready (#2345): three lines of chat, for somebody who skipped the hours that
- * would have told them. Which pod is theirs, what comes next and where, and what waits in the comms log.
+ * would have told them. Which pod is theirs, what comes next and where, and what they have to get or
+ * what waits in the comms log.
  */
 final class ArrivalLines {
     private static final String KEY = "deepcharter.start.";
@@ -33,12 +38,16 @@ final class ArrivalLines {
      * @param inBay whether {@code pod} stands in the hangar, and not before its door
      */
     static void tell(ServerPlayer player, Started started, PodEntity pod, Optional<PodEntity> spare, boolean inBay) {
-        player.sendSystemMessage(pod(pod, spare, inBay));
+        Component comms = comms(player.level().getServer(), started);
+        Optional<Component> toGet = toGet(started, pod);
+        MutableComponent first = pod(pod, spare, inBay);
+        // One with something to get has no spare to be told of, so the log's count fits on their first line.
+        player.sendSystemMessage(toGet.isPresent() ? first.append(" ").append(comms) : first);
         player.sendSystemMessage(next(started, lacksProspector(started, pod)));
-        player.sendSystemMessage(more(player.level().getServer(), started, pod));
+        player.sendSystemMessage(toGet.orElse(comms));
     }
 
-    private static Component pod(PodEntity pod, Optional<PodEntity> spare, boolean inBay) {
+    private static MutableComponent pod(PodEntity pod, Optional<PodEntity> spare, boolean inBay) {
         MutableComponent line = words(inBay ? "pod.bay" : "pod.door", PodTowing.nameOf(pod));
         spare.ifPresent(mole -> line.append(" ").append(words("pod.spare", PodTowing.nameOf(mole))));
         if (PodComponents.effectiveTier(pod, ComponentTrack.COOLANT) > 0) {
@@ -63,24 +72,37 @@ final class ArrivalLines {
                 .append(words(started.isDug() ? "shaft.ready" : "shaft.digging"));
     }
 
-    /** The comms log, and what a pilot of this stage lacks: a cable for the wreck, or the pod of the layer. */
-    private static Component more(MinecraftServer server, Started started, PodEntity pod) {
+    private static Component comms(MinecraftServer server, Started started) {
         int messages = TransmissionData.get(server)
                 .progress(started.charter().orElseThrow())
                 .fired()
                 .size();
-        MutableComponent line = words("comms", messages, Component.keybind("key.deepcharter.transmission_log"));
+        return words("comms", messages, Component.keybind("key.deepcharter.transmission_log"));
+    }
+
+    /** What a pilot of this stage has to get: the wreck at the end of the passage, or a Prospector of their own. */
+    private static Optional<Component> toGet(Started started, PodEntity pod) {
+        String cable = Money.format(Consumable.TOW_CABLE.price());
         if (started.stage() == Stage.WRECK_FOUND) {
-            line.append(" ")
-                    .append(Component.translatable(
-                            "deepcharter.start.wreck", Money.format(Consumable.TOW_CABLE.price())));
-        } else if (lacksProspector(started, pod)) {
-            line.append(" ")
-                    .append(Component.translatable(
-                            "deepcharter.start.no_prospector",
-                            Money.format(HangarPrices.restoring(Chassis.PROSPECTOR))));
+            return Optional.of(Component.translatable("deepcharter.start.wreck", cable));
         }
-        return line;
+        if (!lacksProspector(started, pod)) {
+            return Optional.empty();
+        }
+        HangarTuning.Catalyst catalyst =
+                HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR).catalyst().orElseThrow();
+        MutableComponent line = Component.empty();
+        int locator = WreckLocator.tier(pod);
+        if (locator > 0 && !WreckTuning.DEFAULT.locatorOwnOnly(locator)) {
+            line.append(words("no_prospector.finder", Component.keybind("key.deepcharter.wreck_locator")))
+                    .append(" ");
+        }
+        return Optional.of(line.append(Component.translatable(
+                "deepcharter.start.no_prospector",
+                cable,
+                Money.format(HangarPrices.restoring(Chassis.PROSPECTOR)),
+                catalyst.count(),
+                OreRegistry.stack(catalyst.ore()).getHoverName())));
     }
 
     /** A crew does not get its Prospectors all at once, and a Mole's pilot does not go to layer 3. */
