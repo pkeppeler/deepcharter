@@ -51,10 +51,11 @@ import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The online screen of the fuel pump: the account, the tank of the pod parked at the pump, and the original's buttons, a few
- * fixed amounts, FILL UP, a fuel can for the pack (#2275: bought, then filled) and a spare tank (the reserve tank, #2205). The screen shows what this client can
- * see (the synced pod and charter) and greys out what would certainly be refused; it never decides. The server checks
- * every press and answers with the new view, which {@link #update} takes in place.
+ * The online screen of the fuel pump: the account, the tank of the pod parked at the pump, and the original's buttons,
+ * a few fixed amounts, FILL UP, a fuel can for the pack (#2275: bought, then filled) and a spare tank (the reserve
+ * tank, #2205). The screen shows what this client can see (the synced pod and charter) and greys out what would
+ * certainly be refused; it never decides. The server checks every press and answers with the new view, which {@link
+ * #update} takes in place.
  */
 public final class FuelPumpScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
     private static final int MARGIN = 24;

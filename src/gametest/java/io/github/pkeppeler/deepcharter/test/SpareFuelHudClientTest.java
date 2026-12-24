@@ -28,8 +28,9 @@ import net.minecraft.world.level.GameType;
 
 /**
  * Client GameTest for the readout's refuel line (#2254): shown while the tank is low or the pod stranded and the rider
- * carries pod fuel or a filled can (#2275), or the pod is stranded with neither aboard, and it fits the narrowest GUI. It also holds what the issue line rests on: the pod
- * screen releases the rotor key, so a pod in flight stops flying when it opens.
+ * carries pod fuel or a filled can (#2275), or the pod is stranded with neither aboard, and it fits the narrowest GUI.
+ * It also holds what the issue line rests on: the pod screen releases the rotor key, so a pod in flight stops flying
+ * when it opens.
  */
 public class SpareFuelHudClientTest implements FabricClientGameTest {
     private static final String LOW = "hud.deepcharter.pod.low_fuel_carried";
@@ -70,8 +71,7 @@ public class SpareFuelHudClientTest implements FabricClientGameTest {
             context.runOnClient(client -> bindInventory(client, InputConstants.KEY_E));
             server(singleplayer, player -> player.getInventory().clearContent());
             expectLines(context, "no fuel in the pack, no line", List.of());
-            // The fuel can (#2275): poured from outside, so the line says to get out; and dry with nothing, what to
-            // bring.
+            // The fuel can (#2275): poured from outside, so the line says to get out.
             server(singleplayer, player -> player.getInventory().add(FuelCan.full()));
             expectLines(context, "a low tank with a full can in the pack", List.of(LOW_CAN));
             problems.addAll(context.computeOnClient(SpareFuelHudClientTest::fitProblems));

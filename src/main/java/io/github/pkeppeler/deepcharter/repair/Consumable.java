@@ -96,7 +96,10 @@ public enum Consumable {
         THROWN,
         /** On foot, on the user's suit ({@code SuitReserve}), wherever they are. */
         SUIT,
-        /** By the item itself, never through {@code Consumables.use}: the tether, the bolt driver and its bolts, the tow cable, the fuel can. */
+        /**
+         * By the item itself, never through {@code Consumables.use}: the tether, the bolt driver and its bolts, the tow
+         * cable, the fuel can.
+         */
         OWN
     }
 
@@ -122,7 +125,8 @@ public enum Consumable {
 
     /**
      * The terminal that sells it: the Company Store has the explosives, the hull patches and the tow cable (#2205);
-     * the fuel pump the reserve tank, which a pilot needs to get home, and the fuel can; the repair station, never shut, the rest.
+     * the fuel pump the reserve tank, which a pilot needs to get home, and the fuel can; the repair station, never
+     * shut, the rest.
      */
     public TerminalType counter() {
         return switch (this) {
