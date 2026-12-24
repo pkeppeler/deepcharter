@@ -429,6 +429,10 @@ public class WreckTest {
             if (slot.getCount() != 2 || !stowed.is(Items.COAL) || stowed.getCount() != 3) {
                 throw failure(helper, "the slot holds %s, the hold %s, not 2 and 3 coal", slot, stowed);
             }
+            // #2412: the coal went to the hold, so the screen says why the fuel slot passed it by.
+            if (!menu.refusal().equals(Optional.of(PodFuel.wreckRefusal()))) {
+                throw failure(helper, "the screen should say why the coal went to the hold, says %s", menu.refusal());
+            }
             player.closeContainer();
             helper.succeed();
         } finally {

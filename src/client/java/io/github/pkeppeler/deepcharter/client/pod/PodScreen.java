@@ -43,8 +43,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A window whose content is narrower than all that side by side (#2365) gets a narrow layout with two views over the
  * pack, each with its tab beside it: {@link View#PARTS} and {@link View#CARGO}. It moves the client's slots and nothing
- * else, so the menu, its hold page and every click are the same in both layouts. A shift-click into a slot of the view
- * not shown is said on the message line ({@link #moved}).
+ * else, so the menu, its hold page and every click are the same in both layouts. A shift-click into a slot out of
+ * sight, of the view not shown or a hold page not on show, is said on the message line ({@link #moved}).
  */
 public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int SLOT = PodMenu.SLOT_SIZE;
@@ -122,8 +122,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private @Nullable CrtButton next;
     private @Nullable CrtButton partsTab;
     private @Nullable CrtButton cargoTab;
-    /** What the server said a shift-click put into a slot of the view not shown, until the next click or turn. */
+    /** What the server said a shift-click put into a slot out of sight, until the next click or view. */
     private @Nullable Component note;
+    /** The slot {@link #note} is about. */
+    private int noteSlot;
 
     public PodScreen(PodMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, Component.translatable("screen.deepcharter.pod.intro"), new TypewriterSound());
@@ -145,11 +147,20 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         return slot.x != PARKED;
     }
 
-    /** The server put a shift-click into menu slot {@code slot}, as {@code line} says: said if it is out of view. */
+    /**
+     * The server put a shift-click into menu slot {@code slot}, as {@code line} says: said while the slot is out of
+     * sight, in the narrow layout's other view or on a hold page not shown.
+     */
     void moved(int slot, Component line) {
-        if (!shows(menu.getSlot(slot))) {
+        if (!inSight(menu.getSlot(slot))) {
             note = line;
+            noteSlot = slot;
         }
+    }
+
+    /** Whether {@code slot} is drawn now: of the view shown, and of the hold page shown. */
+    private boolean inSight(Slot slot) {
+        return shows(slot) && slot.isActive();
     }
 
     @Override
@@ -159,7 +170,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     }
 
     private boolean noteShown() {
-        return narrow && note != null && menu.refusal().isEmpty();
+        return note != null && menu.refusal().isEmpty() && !inSight(menu.getSlot(noteSlot));
     }
 
     /** Whether what {@code part} holds is drawn now: the wide layout draws both. */
@@ -182,9 +193,13 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         for (int i = 0; i < PodLining.rackSlots(); i++) {
             place(menu.rackSlot(i), View.PARTS, new Spot(PodMenu.FUEL_X + i * SLOT, NARROW_RACK_Y));
         }
-        for (int i = 0; i < PodMenu.HOLD_WINDOW; i++) {
-            int x = PACK_X + i % PodMenu.HOLD_COLUMNS * SLOT;
-            place(menu.holdSlot(i), View.CARGO, new Spot(x, PodMenu.PARTS_Y + i / PodMenu.HOLD_COLUMNS * SLOT));
+        for (Slot slot : menu.slots) {
+            if (menu.isHold(slot)) {
+                int window = slot.getContainerSlot() % PodMenu.HOLD_WINDOW;
+                int x = PACK_X + window % PodMenu.HOLD_COLUMNS * SLOT;
+                int y = PodMenu.PARTS_Y + window / PodMenu.HOLD_COLUMNS * SLOT;
+                place(slot, View.CARGO, new Spot(x, y));
+            }
         }
         for (int i = 0; i < PodLining.HOPPER_SLOTS; i++) {
             int x = NARROW_STORES_X + i % NARROW_STORES_COLUMNS * SLOT;

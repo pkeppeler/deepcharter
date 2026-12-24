@@ -140,9 +140,33 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
         return true;
     }
 
+    /**
+     * A click this menu settles itself, refusal and all, before the shared rules judge it: true when it did, and then
+     * nothing else happens. No click, by default.
+     */
+    protected boolean settles(int index, int button, ContainerInput input, Player player) {
+        return false;
+    }
+
+    /** The typed slots in the order a shift-click from the inventory tries them: by default, as they were added. */
+    protected List<RuleSlot> shiftClickOrder() {
+        return ruleSlots;
+    }
+
+    /**
+     * Whether a shift-click from the inventory reaches {@code slot}: by default an {@link #active} one. A menu that
+     * pages its slots also lets it reach those of the pages not shown.
+     */
+    protected boolean reached(RuleSlot slot) {
+        return active(slot);
+    }
+
     @Override
     public void clicked(int index, int button, ContainerInput input, Player player) {
         refusal = Optional.empty();
+        if (settles(index, button, input, player)) {
+            return;
+        }
         Optional<Component> why = refusalOf(index, button, input, player);
         if (why.isPresent()) {
             tell(player, why.get());
@@ -198,8 +222,8 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
     private Optional<Component> quickMoveRefusal(ItemStack stack) {
         Optional<Component> refused = Optional.empty();
         boolean fits = false;
-        for (RuleSlot slot : ruleSlots) {
-            if (!routes(slot, stack) || !slot.isActive()) {
+        for (RuleSlot slot : shiftClickOrder()) {
+            if (!routes(slot, stack) || !reached(slot)) {
                 continue;
             }
             fits = true;
@@ -253,18 +277,18 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
 
     /**
      * Moves what it can of {@code stack} into the typed slots it fits: onto those that hold the same item first, then
-     * into empty ones, each in order. A slot that is not {@link #active} or refuses the stack gains nothing:
+     * into empty ones, each in {@link #shiftClickOrder}. A slot not {@link #reached} or that refuses the stack gains nothing:
      * vanilla's merge pass asks neither. True when anything moved.
      */
     private boolean toRuleSlots(ItemStack stack) {
         boolean moved = false;
         for (boolean merging : new boolean[] {true, false}) {
-            for (RuleSlot slot : ruleSlots) {
+            for (RuleSlot slot : shiftClickOrder()) {
                 if (stack.isEmpty()) {
                     break;
                 }
                 if (routes(slot, stack)
-                        && slot.isActive()
+                        && reached(slot)
                         && slot.mayPlace(stack)
                         && (!merging || ItemStack.isSameItemSameComponents(slot.getItem(), stack))) {
                     moved |= moveItemStackTo(stack, slot.index, slot.index + 1, false);

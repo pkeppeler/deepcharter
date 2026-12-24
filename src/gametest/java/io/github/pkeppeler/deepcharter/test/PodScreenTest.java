@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.menu.MenuRefusalPayload;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
+import io.github.pkeppeler.deepcharter.menu.SlottedMenu.RuleSlot;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -34,10 +35,15 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -77,6 +83,16 @@ import net.minecraft.world.level.storage.TagValueOutput;
  */
 public class PodScreenTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
+    /** The hold sizes tests set, by pod. Fabric events cannot be unregistered, so one listener reads this. */
+    private static final Map<UUID, Integer> HOLD_SIZES = new ConcurrentHashMap<>();
+
+    static {
+        PodStats.MODIFY.register((pod, stats) -> {
+            Integer size = HOLD_SIZES.get(pod.getUUID());
+            return size == null ? stats : stats.withCargoSlots(size);
+        });
+    }
+
     /** The inside of a slot, where its item is drawn: two slots closer than this overlap. */
     private static final int SLOT_INSIDE = 16;
 
@@ -753,6 +769,304 @@ public class PodScreenTest {
         }
     }
 
+    // ---- a shift-click into the whole hold, and a better unit on a fitted slot (#2412) ----
+
+    /** A hold of two pages, set here so no test leans on a cargo bay's size. */
+    private static final int TWO_PAGES = 40;
+
+    private static Scene holdScene(GameTestHelper helper, int size) {
+        Scene scene = scene(helper);
+        HOLD_SIZES.put(scene.pod().getUUID(), size);
+        return scene;
+    }
+
+    private static void stow(PodEntity pod, int from, int to, Item item, int count) {
+        for (int i = from; i < to; i++) {
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, i, new ItemStack(item, count));
+        }
+    }
+
+    /**
+     * Shift-clicks {@code item} from the pack as the client predicts it and then as the server makes it, and fails when
+     * a slot or the pack differs between them.
+     */
+    private static void predictedShiftClick(GameTestHelper helper, PodMenu menu, Scene scene, Item item) {
+        ServerPlayer player = scene.player();
+        List<ItemStack> pack = copies(player.getInventory());
+        PodMenu predicting = new PodMenu(
+                7, player.getInventory(), new PodMenu.Opening(scene.pod().getId(), false));
+        predicting.setData(PodMenu.CAPACITY, menu.capacity());
+        for (int i = 0; i < menu.ruleSlots().size(); i++) {
+            predicting.ruleSlots().get(i).set(menu.ruleSlots().get(i).getItem().copy());
+        }
+        predicting.clicked(SlotClicks.inventorySlot(predicting, item).index, 0, ContainerInput.QUICK_MOVE, player);
+        List<ItemStack> predictedPack = copies(player.getInventory());
+        List<ItemStack> predicted = predicting.ruleSlots().stream()
+                .map(slot -> slot.getItem().copy())
+                .toList();
+        for (int i = 0; i < pack.size(); i++) {
+            player.getInventory().setItem(i, pack.get(i));
+        }
+        shiftClickFromInventory(menu, player, item);
+        menu.broadcastChanges();
+        expect(
+                helper,
+                same(predictedPack, copies(player.getInventory())),
+                "the client predicts the pack %s, the server has %s",
+                predictedPack,
+                copies(player.getInventory()));
+        for (int i = 0; i < predicted.size(); i++) {
+            RuleSlot slot = menu.ruleSlots().get(i);
+            // A fitted part is minted on the server: the client cannot know its stamp.
+            expect(
+                    helper,
+                    !menu.isHold(slot) || ItemStack.matches(predicted.get(i), slot.getItem()),
+                    "the client predicts %s in hold slot %s, the server has %s",
+                    predicted.get(i),
+                    slot.getContainerSlot(),
+                    slot.getItem());
+        }
+    }
+
+    private static boolean same(List<ItemStack> first, List<ItemStack> second) {
+        return first.size() == second.size()
+                && IntStream.range(0, first.size()).allMatch(i -> ItemStack.matches(first.get(i), second.get(i)));
+    }
+
+    private static List<ItemStack> copies(Inventory inventory) {
+        List<ItemStack> copies = new ArrayList<>();
+        for (ItemStack stack : inventory) {
+            copies.add(stack.copy());
+        }
+        return copies;
+    }
+
+    @GameTest
+    public void aShiftClickWithPageOneFullFillsPageTwo(GameTestHelper helper) {
+        Scene scene = holdScene(helper, TWO_PAGES);
+        try {
+            PodEntity pod = scene.pod();
+            stow(pod, 0, PodMenu.HOLD_WINDOW, Items.STICK, 64);
+            scene.player().getInventory().add(new ItemStack(Items.TORCH, 5));
+            PodMenu menu = open(helper, scene.player(), pod);
+            predictedShiftClick(helper, menu, scene, Items.TORCH);
+            expect(
+                    helper,
+                    pod.cargo().stackAt(PodMenu.HOLD_WINDOW).getCount() == 5
+                            && held(scene.player(), Items.TORCH) == 0
+                            && menu.page() == 0,
+                    "the torches go to the first slot of page 2 and the page stays: %s, %s in the pack, page %s",
+                    pod.cargo().stackAt(PodMenu.HOLD_WINDOW),
+                    held(scene.player(), Items.TORCH),
+                    menu.page());
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    @GameTest
+    public void aStartedStackOnPageTwoFillsBeforeAnEmptySlot(GameTestHelper helper) {
+        Scene scene = holdScene(helper, TWO_PAGES);
+        try {
+            PodEntity pod = scene.pod();
+            stow(pod, PodMenu.HOLD_WINDOW + 1, PodMenu.HOLD_WINDOW + 2, Items.TORCH, 60);
+            scene.player().getInventory().add(new ItemStack(Items.TORCH, 10));
+            PodMenu menu = open(helper, scene.player(), pod);
+            predictedShiftClick(helper, menu, scene, Items.TORCH);
+            expect(
+                    helper,
+                    pod.cargo().stackAt(PodMenu.HOLD_WINDOW + 1).getCount() == 64
+                            && pod.cargo().stackAt(0).getCount() == 6,
+                    "the started stack on page 2 takes 4 and the page shown the other 6: %s and %s",
+                    pod.cargo().stackAt(PodMenu.HOLD_WINDOW + 1),
+                    pod.cargo().stackAt(0));
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    @GameTest
+    public void thePageOnShowFillsBeforeTheOthers(GameTestHelper helper) {
+        Scene scene = holdScene(helper, TWO_PAGES);
+        try {
+            scene.player().getInventory().add(new ItemStack(Items.TORCH, 5));
+            PodMenu menu = open(helper, scene.player(), scene.pod());
+            expect(helper, menu.clickMenuButton(scene.player(), PodMenu.NEXT_PAGE), "there should be a page 2");
+            shiftClickFromInventory(menu, scene.player(), Items.TORCH);
+            expect(
+                    helper,
+                    scene.pod().cargo().stackAt(PodMenu.HOLD_WINDOW).getCount() == 5,
+                    "with page 2 on show, its first slot takes the torches, not page 1's");
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    @GameTest
+    public void aHoldFullOnEveryPageStaysSilent(GameTestHelper helper) {
+        Scene scene = holdScene(helper, TWO_PAGES);
+        try {
+            PodEntity pod = scene.pod();
+            stow(pod, 0, TWO_PAGES, Items.STICK, 64);
+            scene.player().getInventory().add(new ItemStack(Items.TORCH, 5));
+            PodMenu menu = open(helper, scene.player(), pod);
+            predictedShiftClick(helper, menu, scene, Items.TORCH);
+            expect(
+                    helper,
+                    held(scene.player(), Items.TORCH) == 5
+                            && inHold(pod, Items.TORCH) == 0
+                            && menu.refusal().isEmpty(),
+                    "a full hold takes nothing and says nothing: %s in the pack, refusal %s",
+                    held(scene.player(), Items.TORCH),
+                    menu.refusal());
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    @GameTest
+    public void aShiftClickPutsNothingIntoAHoldOverItsSize(GameTestHelper helper) {
+        Scene scene = holdScene(helper, 10);
+        try {
+            PodEntity pod = scene.pod();
+            stow(pod, PodMenu.HOLD_WINDOW, PodMenu.HOLD_WINDOW + 10, Items.STICK, 64);
+            scene.player().getInventory().add(new ItemStack(Items.TORCH, 5));
+            PodMenu menu = open(helper, scene.player(), pod);
+            predictedShiftClick(helper, menu, scene, Items.TORCH);
+            expect(
+                    helper,
+                    held(scene.player(), Items.TORCH) == 5 && inHold(pod, Items.TORCH) == 0,
+                    "ten stacks held in a hold of ten leave no room, though its first slots are empty");
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    @GameTest
+    public void twoViewersShiftClickingIntoTheLastSlotLoseAndMakeNothing(GameTestHelper helper) {
+        Scene scene = holdScene(helper, TWO_PAGES);
+        MockPlayer second = join(helper);
+        try {
+            TestCharters.join(helper, helper.getLevel().getServer(), scene.charter(), scene.player(), second.player());
+            standBy(second, scene.pod());
+            PodEntity pod = scene.pod();
+            stow(pod, 0, TWO_PAGES - 1, Items.STICK, 64);
+            scene.player().getInventory().add(new ItemStack(Items.TORCH, 5));
+            second.player().getInventory().add(new ItemStack(Items.DIRT, 7));
+            PodMenu first = open(helper, scene.player(), pod);
+            PodMenu other = open(helper, second.player(), pod);
+            shiftClickFromInventory(first, scene.player(), Items.TORCH);
+            shiftClickFromInventory(other, second.player(), Items.DIRT);
+            expect(
+                    helper,
+                    inHold(pod, Items.TORCH) == 5
+                            && inHold(pod, Items.DIRT) == 0
+                            && held(second.player(), Items.DIRT) == 7,
+                    "the first takes the last slot and the second keeps the stack: %s torches, %s dirt, %s kept",
+                    inHold(pod, Items.TORCH),
+                    inHold(pod, Items.DIRT),
+                    held(second.player(), Items.DIRT));
+            helper.succeed();
+        } finally {
+            second.leave();
+            scene.clean();
+        }
+    }
+
+    private static ItemStack drillUnit(int tier) {
+        ItemStack unit = new ItemStack(PartUnits.unit(ComponentTrack.DRILL));
+        if (tier > 1) {
+            unit.set(PartUnits.UNIT_TIER, new UnitTier(tier));
+        }
+        return unit;
+    }
+
+    /** The pod's charter's player with a tier 1 drill fitted on the pod. */
+    private static Scene drilled(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        PodComponents.installAndDropReplaced(
+                scene.pod(),
+                ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.DRILL, 1, scene.charter()));
+        return scene;
+    }
+
+    private static int drillTier(Scene scene) {
+        return PodComponents.partOf(scene.pod(), ComponentTrack.DRILL, scene.charter())
+                .map(PartLabel::tier)
+                .orElse(0);
+    }
+
+    @GameTest
+    public void aBetterUnitSwapsInByClickShiftClickAndNumberKey(GameTestHelper helper) {
+        for (ContainerInput input : List.of(ContainerInput.PICKUP, ContainerInput.QUICK_MOVE, ContainerInput.SWAP)) {
+            Scene scene = drilled(helper);
+            try {
+                ServerPlayer player = scene.player();
+                player.getInventory().setItem(0, drillUnit(2));
+                PodMenu menu = open(helper, player, scene.pod());
+                int part = menu.partSlot(ComponentTrack.DRILL).index;
+                int pack = SlotClicks.inventorySlot(menu, PartUnits.unit(ComponentTrack.DRILL)).index;
+                if (input == ContainerInput.PICKUP) {
+                    click(menu, player, pack, ContainerInput.PICKUP);
+                }
+                if (input == ContainerInput.QUICK_MOVE) {
+                    predictedShiftClick(helper, menu, scene, PartUnits.unit(ComponentTrack.DRILL));
+                } else {
+                    menu.clicked(part, 0, input, player);
+                }
+                expect(
+                        helper,
+                        drillTier(scene) == 2
+                                && held(player, PartUnits.unit(ComponentTrack.DRILL)) == 0
+                                && menu.getCarried().isEmpty()
+                                && menu.refusal().isEmpty(),
+                        "a tier 2 unit should fit over tier 1 by %s: tier %s, cursor %s, refusal %s",
+                        input,
+                        drillTier(scene),
+                        menu.getCarried(),
+                        menu.refusal());
+            } finally {
+                scene.clean();
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aUnitThatWouldNotFitOverThePartSaysWhyAndIsKept(GameTestHelper helper) {
+        Scene scene = drilled(helper);
+        try {
+            ServerPlayer player = scene.player();
+            player.getInventory().setItem(0, drillUnit(3));
+            PodMenu menu = open(helper, player, scene.pod());
+            Optional<Component> why = PartFitting.check(player, scene.pod(), ComponentTrack.DRILL, 3)
+                    .map(refusal -> refusal.message(ComponentTrack.DRILL, 3));
+            predictedShiftClick(helper, menu, scene, PartUnits.unit(ComponentTrack.DRILL));
+            expect(
+                    helper,
+                    why.isPresent() && menu.refusal().equals(why) && drillTier(scene) == 1,
+                    "a tier 3 unit on a tier 1 drill says %s, said %s",
+                    why,
+                    menu.refusal());
+            int pack = SlotClicks.inventorySlot(menu, PartUnits.unit(ComponentTrack.DRILL)).index;
+            click(menu, player, pack, ContainerInput.PICKUP);
+            click(menu, player, menu.partSlot(ComponentTrack.DRILL).index, ContainerInput.PICKUP);
+            expect(
+                    helper,
+                    menu.refusal().equals(why) && !menu.getCarried().isEmpty() && drillTier(scene) == 1,
+                    "a click says the same and keeps the unit on the cursor, says %s",
+                    menu.refusal());
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
     // ---- the strongbox (#1878) ----
 
     /** {@code pod} with a colony strongbox fitted for {@code charter}. */
@@ -1287,6 +1601,10 @@ public class PodScreenTest {
         }
     }
 
+    private static boolean offPage(PodMenu menu, Slot slot) {
+        return menu.isHold(slot) && slot.getContainerSlot() >= PodMenu.HOLD_WINDOW;
+    }
+
     /** No slot of the screen sits on another: the offhand fits between the pack and the hold. */
     @GameTest
     public void noTwoSlotsOfTheScreenOverlap(GameTestHelper helper) {
@@ -1297,7 +1615,11 @@ public class PodScreenTest {
             for (int i = 0; i < menu.slots.size(); i++) {
                 Slot a = menu.slots.get(i);
                 for (Slot b : menu.slots.subList(i + 1, menu.slots.size())) {
-                    if (Math.abs(a.x - b.x) < SLOT_INSIDE && Math.abs(a.y - b.y) < SLOT_INSIDE) {
+                    // The hold's other pages lie under the one shown.
+                    if (!offPage(menu, a)
+                            && !offPage(menu, b)
+                            && Math.abs(a.x - b.x) < SLOT_INSIDE
+                            && Math.abs(a.y - b.y) < SLOT_INSIDE) {
                         overlaps.add(a.index + " at " + a.x + "," + a.y + " and " + b.index + " at " + b.x + "," + b.y);
                     }
                 }
