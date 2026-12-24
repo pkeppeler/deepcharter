@@ -468,6 +468,45 @@ public class WreckTest {
         }
     }
 
+    /** #2407: a started stack of coal in a full hold has room, so the click stows the coal and refuses nothing. */
+    @GameTest
+    public void aShiftClickAtAWreckTopsUpAStartedStackInAFullHold(GameTestHelper helper) {
+        PodEntity pod = spawnOnFloor(helper);
+        MockPlayer mock = MockPlayers.join(helper, "wreck-top-up");
+        try {
+            ServerPlayer player = mock.player();
+            player.setGameMode(GameType.SURVIVAL);
+            mock.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
+            wreck(pod);
+            PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 2));
+            player.getInventory().add(new ItemStack(Items.COAL, 3));
+            if (PodMenu.open(player, pod).isPresent() || !(player.containerMenu instanceof PodMenu menu)) {
+                throw failure(helper, "the pod screen of a wreck should open");
+            }
+            menu.holdSlot(0).set(new ItemStack(Items.COAL, 1));
+            for (int i = 1; i < PodStats.of(pod).cargoSlots(); i++) {
+                menu.holdSlot(i).set(new ItemStack(Items.STICK, 64));
+            }
+            menu.clicked(SlotClicks.inventorySlot(menu, Items.COAL).index, 0, ContainerInput.QUICK_MOVE, player);
+            ItemStack slot = PodFuelSlot.container(pod).getItem(0);
+            ItemStack stowed = menu.holdSlot(0).getItem();
+            if (slot.getCount() != 2 || stowed.getCount() != 4 || menu.refusal().isPresent()) {
+                throw failure(
+                        helper,
+                        "the slot holds %s, the hold %s, refusal %s, not 2, 4 and none",
+                        slot,
+                        stowed,
+                        menu.refusal());
+            }
+            player.closeContainer();
+            helper.succeed();
+        } finally {
+            mock.leave();
+            pod.discard();
+            clearFloor(helper);
+        }
+    }
+
     /** #2372: the fuel slot of a wreck keeps what lies in it, and none of it reaches the tank. */
     @GameTest(maxTicks = IDLE_TICKS + 20)
     public void aWreckBurnsNothingFromItsFuelSlot(GameTestHelper helper) {

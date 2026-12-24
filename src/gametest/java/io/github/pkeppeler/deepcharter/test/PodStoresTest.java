@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -173,6 +174,28 @@ public class PodStoresTest {
                 "both should be back in the pack, %s dirt and %s brick there",
                 packed(player, Items.DIRT),
                 packed(player, SlagBrick.item()));
+        helper.succeed();
+    }
+
+    /** #2407: with no room in the hopper or the hold, a shift-click of rock names the store it was meant for. */
+    @GameTest
+    public void rockShiftClickedWithTheHopperAndTheHoldFullNamesTheHopper(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        ServerPlayer player = scene.player();
+        player.getInventory().add(new ItemStack(Items.STONE, 2));
+        PodMenu menu = open(helper, player, scene.pod());
+        menu.hopperSlot(0).set(new ItemStack(Items.STONE, HOPPER_LIMIT));
+        for (int i = 0; i < PodStats.of(scene.pod()).cargoSlots(); i++) {
+            menu.holdSlot(i).set(new ItemStack(Items.STICK, 64));
+        }
+        shiftFromPack(menu, player, Items.STONE);
+        Component full = Component.translatable("deepcharter.pod.screen.refusal.hopper_full", HOPPER_LIMIT);
+        expect(
+                helper,
+                packed(player, Items.STONE) == 2 && menu.refusal().equals(Optional.of(full)),
+                "the rock should stay and the full hopper be named, pack %s, refusal %s",
+                packed(player, Items.STONE),
+                menu.refusal());
         helper.succeed();
     }
 
