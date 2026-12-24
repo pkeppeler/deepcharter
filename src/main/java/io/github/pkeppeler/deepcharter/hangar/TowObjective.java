@@ -72,7 +72,8 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
         Optional<PodEntity> tower = wreck.flatMap(PodTowing::tower);
         if (tower.isPresent()) {
             if (riding.equals(tower)) {
-                return line(hangarPlace(server), "climb", key("key.jump"));
+                return line(
+                        hangarPlace(server), Hangar.colonyHasHatch(server) ? "climb_hatch" : "climb", key("key.jump"));
             }
             return riding.isEmpty() && ownTug.equals(tower)
                     ? line(at(tower.get()), "board", key("key.use"))
