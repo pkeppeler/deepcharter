@@ -42,6 +42,9 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
     private static final int TWO_PIXELS = 4;
     private static final int TEXTURED = 8;
 
+    /** Cubes along and up of the ground taken in as four boxes of the best scanner side by side. */
+    private static final int BOX_CUBES = 20;
+
     /** The most pieces one frame works out. */
     private static final int MOST_PIECES = 192;
 
@@ -175,6 +178,28 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
         }
     }
 
+    /**
+     * Ground known through and through, as a scanner that reads all round the pod leaves it (#2291): a drawing works
+     * out the same pieces as on the sheets of a lesser one.
+     */
+    private static void theBestScannersGround(ClientGameTestContext context, ExploredPictureProbe side) {
+        timed(context, "taking in the ground of four boxes", () -> {
+            long start = System.nanoTime();
+            side.fillAllRound(BOX_CUBES);
+            return new double[] {(System.nanoTime() - start) / 1.0e6, 0, 0};
+        });
+        context.waitTicks(REDRAW_TICKS);
+        double[] opened = timed(context, "a box, its first frame", () -> side.draw(0, 0, 0, TWO_PIXELS));
+        require(opened[2] <= MOST_PIECES, "one frame over a box worked out " + opened[2] + " pieces");
+        settle(context, "a box", () -> side.draw(0, 0, 0, TWO_PIXELS));
+        expectWork(
+                timed(context, "a pan over a box", () -> side.draw(1, 0, 0, TWO_PIXELS)),
+                1,
+                0,
+                "a pan over a box that is known");
+        warm(context, "a step of the cut through a box", i -> side.draw(0, 0, i, TWO_PIXELS));
+    }
+
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
@@ -223,6 +248,7 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
                         1,
                         0,
                         "a pan over pieces that are known");
+                theBestScannersGround(context, side);
                 context.runOnClient(client -> side.damaged());
             } finally {
                 context.runOnClient(client -> side.close());

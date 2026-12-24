@@ -2121,11 +2121,27 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 
 Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
 
+**What the best scanners add (#2291).** Tiers 1 to 3 put one sheet in the map, along the way the pod faces. Tier 4 ($5,000) scans a second sheet at right angles, so both side views fill in without turning the pod. Tier 5 ($25,000, no pod takes it yet) scans its whole box, so the view from above and every cut within 72 blocks fill in too. What a pilot sees of it follows the map parts: Map memory alone shows the one side view along the way the pod faces, and it takes Map above to see the other side and the view from above without turning. The tier 4 and 5 rows of the terminal say so in their tooltips. The cockpit window and the `LIVE SCAN` frame show one sheet at every tier, and ranges and prices are as they were.
+
+Ore blocks in reach of a pod that stands still, counted in the campaign sample at one spot in the middle of each layer (measured, one seed; caves of the spot included). A side view shows 9 blocks of the box at a time.
+
+| Tier | What it reads | Layer 1 | Layer 2 | Layer 3 | Layer 4 |
+|---|---|---|---|---|---|
+| 1 | a sheet of 143 blocks | 7 | 5 | 0 | 1 |
+| 2 | a sheet of 2,009 | 97 | 88 | 23 | 14 |
+| 3 | a sheet of 4,453 | 201 | 168 | 39 | 22 |
+| 4 before | a sheet of 8,118 | 380 | 293 | 56 | 47 |
+| 4 now | two sheets, 16,154 | 747 | 655 | 91 | 97 |
+| 5 before | a sheet of 17,545 | 802 | 670 | 135 | 66 |
+| 5 now | a box of 2,544,025 | 117,352 | 106,369 | 8,375 | 11,363 |
+
+So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balance model states what a scanner shows and does not measure it ([balance.md](balance.md)), so its answers do not move.
+
 **What counts as explored.** What the scanner showed, where the player or their pod has been, what they dug, and lit surfaces in their line of sight. In the dark a player makes out rock from space within 8 blocks, and an ore there is remembered as rock. Never a guess: unexplored ground is black, and zones deeper than the player has explored are not named. The storage is in [ADR 0219](../adr/0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md).
 
 **Trade-offs.** The parts cost money that a drill, a hull or a better scanner would also take. They change no scan range, tier or dig speed.
 
-**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 8 in the dark, 192 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `ExploredPictureClientTest` (what a drawing works out on a campaign's map), `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `BalanceModelTest` (the prices, in minutes of play).
+**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 8 in the dark, 192 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). `ScannerTuning.crossTier` and `allRoundTier`, `ExploredRecorder.BOX_BUDGET` (what the scans all round may cost a tick). Guards: `ExploredMapTest`, `WideScanTest` (tiers 4 and 5, and the cost of five pods at once), `ExploredViewClientTest`, `ExploredPictureClientTest` (what a drawing works out on a campaign's map), `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `BalanceModelTest` (the prices, in minutes of play).
 
 **Tunnels on top (user decision, 2026-12-23).** In a cut, open space is drawn over ore, and ore over rock. A few specks of ore go where a tunnel runs in front of them, and moving the cut brings them back.
 

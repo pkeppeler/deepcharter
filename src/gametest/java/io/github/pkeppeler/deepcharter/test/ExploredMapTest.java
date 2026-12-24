@@ -441,7 +441,7 @@ public class ExploredMapTest {
                 if (random.nextBoolean()) {
                     map.stoodIn(pos, 0);
                 } else {
-                    map.sawRock(pos, 0);
+                    map.saw(pos, new Reading(Kind.ROCK, Blocks.STONE.defaultBlockState()), 0);
                 }
             }
         }
@@ -545,30 +545,53 @@ public class ExploredMapTest {
         helper.succeed();
     }
 
-    /** A full map stays under its limit: solid rock goes before anything dug, and the longest unseen goes first. */
+    /**
+     * A full map stays under its limit: solid rock goes first, then a cave the player only saw, and what they dug or
+     * walked last; the longest unseen goes first of each.
+     */
     @GameTest
-    public void aFullMapDropsRockBeforeTunnelsAndTheOldestFirst(GameTestHelper helper) {
-        int limit = 40_000;
-        ExploredProbe map = ExploredProbe.holding(helper.getLevel(), limit);
+    public void aFullMapDropsRockThenCavesThenTunnels(GameTestHelper helper) {
+        int cubes = 100;
+        ExploredProbe all = ExploredProbe.empty(helper.getLevel());
         BlockPos first = helper.absolutePos(BlockPos.ZERO);
-        int cubes = 150;
-        for (int i = 0; i < cubes; i++) {
-            map.stoodIn(first.above(16 * (i % 8)).east(16 * (i / 8)), i);
-        }
-        for (int i = 0; i < cubes; i++) {
-            map.sawRock(first.south(16).above(16 * (i % 8)).east(16 * (i / 8)), cubes + i);
-        }
+        fillThreeKinds(all, first, cubes);
+        all.packAll(10_000);
+        // Room for the tunnels, and some of what comes next to last.
+        int limit = (int) (all.packedBytes() / 2);
+        ExploredProbe map = ExploredProbe.holding(helper.getLevel(), limit);
+        fillThreeKinds(map, first, cubes);
         map.packAll(10_000);
         expect(helper, map.packedBytes() <= limit, "%d bytes are held, the limit is %d", map.packedBytes(), limit);
-        expect(helper, map.at(first).isPresent(), "a tunnel, though the longest unseen, should outlast rock");
         int last = cubes - 1;
         expect(
                 helper,
-                map.at(first.south(16)).isEmpty()
-                        && map.at(first.south(16).above(16 * (last % 8)).east(16 * (last / 8)))
-                                .isPresent(),
-                "of the rock the first seen should be gone and the last kept");
+                map.at(cube(first, 0)).isPresent() && map.at(cube(first, last)).isPresent(),
+                "the tunnels, though the longest unseen, should outlast the rest");
+        expect(
+                helper,
+                map.at(cube(first.south(16), 0)).isEmpty()
+                        && map.at(cube(first.south(16), last)).isPresent(),
+                "of the caves the first seen should be gone and the last kept");
+        expect(helper, map.at(cube(first.south(32), last)).isEmpty(), "the rock should go before any cave");
         helper.succeed();
+    }
+
+    /** The {@code i}-th cube of a wall of them. */
+    private static BlockPos cube(BlockPos first, int i) {
+        return first.above(16 * (i % 8)).east(16 * (i / 8));
+    }
+
+    /** Rock seen last, caves before it and tunnels first of all; a map packs what was written first, so the rock. */
+    private static void fillThreeKinds(ExploredProbe map, BlockPos first, int cubes) {
+        for (int i = 0; i < cubes; i++) {
+            map.saw(cube(first.south(32), i), new Reading(Kind.ROCK, Blocks.STONE.defaultBlockState()), 2 * cubes + i);
+        }
+        for (int i = 0; i < cubes; i++) {
+            map.saw(cube(first.south(16), i), Reading.OPEN, cubes + i);
+        }
+        for (int i = 0; i < cubes; i++) {
+            map.stoodIn(cube(first, i), i);
+        }
     }
 
     /**

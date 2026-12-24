@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import it.unimi.dsi.fastutil.HashCommon;
 import java.nio.ByteBuffer;
 import java.util.function.Supplier;
 import java.util.zip.DataFormatException;
@@ -24,6 +25,12 @@ public final class ExploredSection {
     /** The game time a scan or a step last touched the cube: the oldest go first when a map is full. */
     private long seenAt;
 
+    /**
+     * The {@link #mark} of what the last scan all round showed of this cube, or 0 when it is not known to be as that
+     * scan left it. It is not saved.
+     */
+    private long scanMark;
+
     ExploredSection(long seenAt) {
         this.open = new short[BLOCKS];
         this.seenAt = seenAt;
@@ -46,6 +53,35 @@ public final class ExploredSection {
         seenAt = gameTime;
     }
 
+    long scanMark() {
+        return scanMark;
+    }
+
+    void scanMark(long mark) {
+        scanMark = mark;
+    }
+
+    /** A number that differs for cells that differ, all but surely. */
+    static long mark(short[] cells) {
+        long mark = 1;
+        for (short cell : cells) {
+            mark = HashCommon.mix(mark + cell);
+        }
+        return mark;
+    }
+
+    /** The cells to read and write: the cube's own while it is unpacked, else a copy for {@link #repack}. */
+    short[] cells() {
+        return open == null ? readable(bytes()) : open;
+    }
+
+    /** Packs {@code cells} in place of a packed cube's own, and answers how many bytes it grew. */
+    int repack(short[] cells) {
+        int before = packedSize();
+        packed = pack(cells);
+        return packed.length - before;
+    }
+
     boolean isOpen() {
         return open != null;
     }
@@ -54,8 +90,10 @@ public final class ExploredSection {
         return open()[index];
     }
 
+    /** Writes a cell on its own. The cube is no longer as the last scan all round left it, so the next one reads it. */
     void set(int index, int number) {
         open()[index] = (short) number;
+        scanMark = 0;
     }
 
     private short[] open() {

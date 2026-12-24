@@ -67,5 +67,5 @@ A full campaign, modelled and set high: 56 hours (8 layers of 7 hours), half of 
 
 - With eight players online the high case holds 130 MB of the server's memory.
 - Marks past the scan's cells (the find set's, the vault) are not ground and are not remembered. Marks on the map (#2160, #2262) need their own store.
-- **Wider scans later (#2291).** Both planes at tier 4 about double what a block of travel adds. The whole box at tier 5 is 2.5 million blocks round one spot: by estimate it fills the 32 MB within some thousands of blocks of travel, so that issue must thin what it keeps or raise the limit.
+- **Wider scans (#2291)** came with [ADR 0238](0238-the-best-scanner-reads-its-box-by-the-cube-on-one-budget-for-the-server.md): both planes at tier 4 and the whole box at tier 5, how they are cut up, and what a full map drops first now. The numbers above are for one sheet.
 - Ground scanned before this change is not in the map: it starts empty in an old world.
