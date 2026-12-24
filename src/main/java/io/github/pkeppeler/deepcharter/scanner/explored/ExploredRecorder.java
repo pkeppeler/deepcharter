@@ -42,7 +42,7 @@ final class ExploredRecorder {
     private static final int MOVED_SHARE = 8;
 
     /** A pod that scans all round and has not moved since is scanned again this often. */
-    static final int BOX_RESCAN_TICKS = 100;
+    private static final int BOX_RESCAN_TICKS = 100;
 
     /**
      * What all the scans all round the pods together may spend in one tick, in the units of {@link BoxScan#READ_COST},
@@ -88,14 +88,15 @@ final class ExploredRecorder {
         }
     }
 
-    /** Where a pod was scanned. */
-    private record Pose(ResourceKey<Level> level, BlockPos origin, Direction.Axis along, int pod) {
+    /** Where a pod was scanned, and by which scanner. */
+    private record Pose(ResourceKey<Level> level, BlockPos origin, Direction.Axis along, int pod, int tier) {
         /** Whether a scan here shows the same plane as one at {@code other}. */
         boolean samePlane(Pose other) {
             Direction.Axis across = along == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
             return level == other.level
                     && along == other.along
                     && pod == other.pod
+                    && tier == other.tier
                     && origin.get(across) == other.origin.get(across);
         }
     }
@@ -127,18 +128,21 @@ final class ExploredRecorder {
 
     private static void tick(MinecraftServer server) {
         work = new Work(0, 0);
-        long boxes = LAST.values().stream()
-                .filter(last -> last.scan.orElse(null) instanceof BoxScan)
-                .count();
-        int boxBudget = Math.max(1, BOX_BUDGET / (int) Math.max(1, boxes));
+        int boxes = 0;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Last last = LAST.get(player);
+            boxes += last != null && counts(player) && last.scan.orElse(null) instanceof BoxScan ? 1 : 0;
+        }
+        int boxBudget = Math.max(1, BOX_BUDGET / Math.max(1, boxes));
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ExploredMaps.readable(server, player.getUUID()).ifPresent(map -> {
                 long now = player.level().getGameTime();
                 if (counts(player)) {
                     Last last = LAST.computeIfAbsent(player, any -> new Last());
                     body(map, player, last, now);
-                    startScan(player, last, now);
+                    // A scan begun now is read from the next tick on, when it is among those the budget is shared by.
                     goOnScanning(map, player, last, boxBudget, now);
+                    startScan(player, last, now);
                     last.sight.look(map, player, now);
                 }
                 map.tick(now);
@@ -194,8 +198,9 @@ final class ExploredRecorder {
                 player.level().dimension(),
                 pod.blockPosition(),
                 pod.getDirection().getAxis(),
-                pod.getId());
-        if (!isDue(pose, tier, last, since)) {
+                pod.getId(),
+                tier);
+        if (!isDue(pose, last, since)) {
             return;
         }
         last.pose = Optional.of(pose);
@@ -216,12 +221,13 @@ final class ExploredRecorder {
     }
 
     /** Whether a pod at {@code pose} is to be scanned, {@code since} ticks after its last scan began. */
-    private static boolean isDue(Pose pose, int tier, Last last, long since) {
-        if (ScannerTuning.DEFAULT.scansAllRound(tier)) {
+    private static boolean isDue(Pose pose, Last last, long since) {
+        if (ScannerTuning.DEFAULT.scansAllRound(pose.tier())) {
             // Which way the pod faces is nothing to it.
             boolean stood = last.pose
                     .filter(before -> before.level() == pose.level()
                             && before.pod() == pose.pod()
+                            && before.tier() == pose.tier()
                             && before.origin().equals(pose.origin()))
                     .isPresent();
             return since >= (stood ? BOX_RESCAN_TICKS : RESCAN_TICKS);
@@ -229,7 +235,7 @@ final class ExploredRecorder {
         boolean covered = last.pose
                 .filter(pose::samePlane)
                 .filter(before -> before.origin().distManhattan(pose.origin()) * MOVED_SHARE
-                        < ScannerTuning.DEFAULT.area(tier).columns())
+                        < ScannerTuning.DEFAULT.area(pose.tier()).columns())
                 .isPresent();
         return !covered || since >= RESCAN_TICKS;
     }

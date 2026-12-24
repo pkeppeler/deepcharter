@@ -581,11 +581,16 @@ public class ExploredMapTest {
         return first.above(16 * (i % 8)).east(16 * (i / 8));
     }
 
+    /** Rock seen last, caves before it and tunnels first of all; a map packs what was written first, so the rock. */
     private static void fillThreeKinds(ExploredProbe map, BlockPos first, int cubes) {
         for (int i = 0; i < cubes; i++) {
-            map.stoodIn(cube(first, i), i);
-            map.saw(cube(first.south(16), i), Reading.OPEN, cubes + i);
             map.saw(cube(first.south(32), i), new Reading(Kind.ROCK, Blocks.STONE.defaultBlockState()), 2 * cubes + i);
+        }
+        for (int i = 0; i < cubes; i++) {
+            map.saw(cube(first.south(16), i), Reading.OPEN, cubes + i);
+        }
+        for (int i = 0; i < cubes; i++) {
+            map.stoodIn(cube(first, i), i);
         }
     }
 

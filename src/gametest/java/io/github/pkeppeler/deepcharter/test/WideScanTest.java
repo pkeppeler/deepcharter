@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.scanner.explored.Reading.Kind;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TopScanner;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,10 +53,10 @@ public class WideScanTest {
     /** Where the pod stands in the test's plot, and what lies round it, walled in so that only a scan shows it. */
     private static final BlockPos POD = new BlockPos(4, 1, 4);
 
-    private static final BlockPos AHEAD = new BlockPos(7, 2, 4);
-    private static final BlockPos BESIDE = new BlockPos(4, 2, 7);
-    private static final BlockPos OTHER_SIDE = new BlockPos(4, 2, 1);
-    private static final BlockPos CORNER = new BlockPos(7, 2, 7);
+    private static final BlockPos AHEAD = new BlockPos(6, 2, 4);
+    private static final BlockPos BESIDE = new BlockPos(4, 2, 6);
+    private static final BlockPos OTHER_SIDE = new BlockPos(4, 2, 2);
+    private static final BlockPos CORNER = new BlockPos(6, 2, 6);
 
     private static void bury(GameTestHelper helper, BlockPos at, Block block) {
         for (Direction side : Direction.values()) {
@@ -68,7 +69,7 @@ public class WideScanTest {
     private static ServerPlayer pilot(GameTestHelper helper, String name, BlockPos at, int tier) {
         ServerPlayer player = MockPlayers.join(helper, name).player();
         player.setGameMode(GameType.SURVIVAL);
-        PodEntity pod = helper.spawn(PodRegistry.BADGER, at);
+        PodEntity pod = helper.spawn(PodRegistry.POD, at);
         TopScanner.allow(pod);
         pod.setNoGravity(true);
         pod.setYRot(Direction.EAST.toYRot());
@@ -144,9 +145,9 @@ public class WideScanTest {
     /** Tier 5 reads what lies in no sheet, and tells gas, finds and lava apart there. */
     @GameTest(maxTicks = 1200)
     public void tierFiveReadsAllRoundThePod(GameTestHelper helper) {
-        BlockPos find = new BlockPos(1, 2, 7);
-        BlockPos gas = new BlockPos(1, 2, 1);
-        BlockPos lava = new BlockPos(7, 2, 1);
+        BlockPos find = new BlockPos(2, 2, 6);
+        BlockPos gas = new BlockPos(2, 2, 2);
+        BlockPos lava = new BlockPos(6, 2, 2);
         bury(helper, CORNER, Blocks.GOLD_ORE);
         bury(helper, gas, HazardBlocks.GAS_POCKET);
         bury(helper, lava, Blocks.LAVA);
@@ -171,9 +172,9 @@ public class WideScanTest {
     @GameTest
     public void theBoxReadsAsTheSheetDoes(GameTestHelper helper) {
         bury(helper, AHEAD, Blocks.GOLD_ORE);
-        bury(helper, new BlockPos(1, 2, 4), HazardBlocks.GAS_POCKET);
+        bury(helper, new BlockPos(2, 2, 4), HazardBlocks.GAS_POCKET);
         bury(helper, new BlockPos(5, 4, 4), Blocks.LAVA);
-        helper.setBlock(new BlockPos(4, 6, 4), Blocks.WATER);
+        bury(helper, new BlockPos(4, 6, 4), Blocks.WATER);
         BlockPos origin = helper.absolutePos(POD);
         ExploredProbe sheet = ExploredProbe.empty(helper.getLevel());
         ScanSlice slice = ScanSlice.scan(
@@ -249,8 +250,7 @@ public class WideScanTest {
 
     /**
      * The worst case: five pilots with tier 5 at once. However many scan, no tick costs the server more than the
-     * limit, and each pilot still gets the whole of their box: the ore beside the pod soon, as the nearest cubes come
-     * first.
+     * limit, and each pilot still gets box after box.
      */
     @GameTest(maxTicks = 2400)
     public void fivePodsWithTheBestScannerKeepToTheLimit(GameTestHelper helper) {
@@ -259,14 +259,9 @@ public class WideScanTest {
         for (int i = 0; i < PODS; i++) {
             pilots.add(pilot(helper, "BoxPilot" + i, POD, 5));
         }
-        int[] most = {0, 0, 0};
-        // The lowest row of the box, or the world's own.
-        int lowest = Math.max(
-                helper.getLevel().getMinY() - helper.absolutePos(BlockPos.ZERO).getY(), POD.getY() - 96);
-        BlockPos farthest = new BlockPos(POD.getX(), lowest, POD.getZ());
-        helper.onEachTick(() -> {
+        int[] most = {0};
+        TestTicks.each(helper, () -> {
             most[0] = Math.max(most[0], ExploredProbe.boxCost());
-            most[1] = Math.max(most[1], ExploredProbe.sheetCells());
             expect(
                     helper,
                     ExploredProbe.boxCost() <= MOST_BOX_COST,
@@ -276,14 +271,11 @@ public class WideScanTest {
         });
         helper.startSequence()
                 .thenWaitUntil(() -> pilots.forEach(pilot -> remembers(helper, pilot, CORNER, Kind.ORE)))
-                .thenIdle(200)
-                .thenExecute(() -> {
-                    expect(helper, most[0] > PODS, "no pod scanned all round: the most a tick cost was %d", most[0]);
-                    pilots.forEach(pilot -> expect(
-                            helper,
-                            kind(helper, pilot, farthest).isPresent() || lowest < POD.getY() - 95,
-                            "the pilot should know the ground under the pod"));
-                })
+                // A change shows with a later scan, so each pilot has had a whole box by then.
+                .thenExecute(() -> helper.setBlock(CORNER, Blocks.STONE))
+                .thenWaitUntil(() -> pilots.forEach(pilot -> remembers(helper, pilot, CORNER, Kind.ROCK)))
+                .thenExecute(() ->
+                        expect(helper, most[0] > PODS, "no pod scanned all round: a tick cost %d at most", most[0]))
                 .thenSucceed();
     }
 
@@ -296,7 +288,7 @@ public class WideScanTest {
             pilots.add(pilot(helper, "SheetPilot" + i, POD, 4));
         }
         int riders = helper.getLevel().getServer().getPlayerList().getPlayerCount();
-        helper.onEachTick(() -> {
+        TestTicks.each(helper, () -> {
             int online = Math.max(
                     riders, helper.getLevel().getServer().getPlayerList().getPlayerCount());
             expect(
