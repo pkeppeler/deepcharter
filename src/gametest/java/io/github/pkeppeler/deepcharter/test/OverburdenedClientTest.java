@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
 import io.github.pkeppeler.deepcharter.ore.LoadTooltip;
@@ -117,6 +118,18 @@ public class OverburdenedClientTest implements FabricClientGameTest {
                             "Won't stack. Haul it in your pod's cargo bay.")),
                     "an ore tooltip should give its mass, its price, say it is heavy and where to haul it, listed "
                             + lines);
+            // The can's heavy line is added by a client hook, so only a client sees it (#2372).
+            ItemStack can = new ItemStack(FuelRegistry.FUEL_CAN);
+            List<String> canLines = context.computeOnClient(client ->
+                    can
+                            .getTooltipLines(Item.TooltipContext.of(client.level), client.player, TooltipFlag.NORMAL)
+                            .stream()
+                            .map(Component::getString)
+                            .toList());
+            require(
+                    canLines.contains(
+                            Component.translatable("deepcharter.fuel.can.heavy").getString()),
+                    "a fuel can's tooltip should say it is heavy, listed " + canLines);
             // #1669: every ore's price sits beside its mass, on the tooltip the player sees.
             for (OreType type : OreType.values()) {
                 ItemStack each = OreRegistry.stack(type);

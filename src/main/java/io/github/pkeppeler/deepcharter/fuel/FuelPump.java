@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -122,6 +124,10 @@ public final class FuelPump {
             return Optional.of(Component.translatable("message.deepcharter.fuel.no_pod"));
         }
         PodEntity pod = parked.get();
+        if (Wrecks.isWreck(pod)) {
+            // action-bar: message.deepcharter.fuel.wreck
+            return Optional.of(PodFuel.wreckRefusal());
+        }
         float full = PodTuning.DEFAULT.shell().fullFuel();
         float tank = PodStats.of(pod).tankLitres();
         float room = tank - litres(pod);
@@ -149,8 +155,7 @@ public final class FuelPump {
         if (refusal.isPresent()) {
             return Optional.of(refusal.get().message());
         }
-        pod.setFuel(Math.min(full, pod.fuel() + sold / tank * full));
-        pod.setStranded(false);
+        PodFuel.fillTo(pod, pod.fuel() + sold / tank * full);
         return Optional.empty();
     }
 }

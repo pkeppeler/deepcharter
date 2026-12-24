@@ -288,6 +288,7 @@ message.deepcharter.fuel.no_coolant_system
 message.deepcharter.fuel.no_pod
 message.deepcharter.fuel.no_room  90
 message.deepcharter.fuel.tank_full
+message.deepcharter.fuel.wreck
 deepcharter.upgrade.refusal.*
 deepcharter.upgrade.refusal.over_cap  2 | 3 | @deepcharter.chassis.prospector
 deepcharter.upgrade.refusal.over_cap.none  3 | 6

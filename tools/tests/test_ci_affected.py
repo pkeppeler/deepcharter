@@ -554,7 +554,8 @@ class ResourceTest(unittest.TestCase):
         ogg = "src/main/resources/assets/deepcharter/sounds/ui/hum.ogg"
         hum = plan([ogg], files={self.SOUNDS: sounds, ogg: "x"}, old={})
         self.assertEqual([], names(hum, "server"), "HUM plays ui/hum; no test uses HUM")
-        self.assertEqual("false", hum["client-full"])
+        self.assertEqual("true", hum["client-full"], "no client test uses HUM either (#2376)")
+        self.assertIn("no client test refers to their packages", hum["why-full"])
 
     def test_an_asset_reaches_the_members_that_name_it_and_one_nothing_names_runs_the_client_suite(self):
         sprite = "src/main/resources/assets/deepcharter/textures/gui/sprites/hud/fuel.png"
@@ -562,6 +563,98 @@ class ResourceTest(unittest.TestCase):
         self.assertEqual(["DeltaTest"], names(plan([sprite], old={}, files={f"{PKG}/DeltaTest.java": f'public class DeltaTest {{ {GAME_TEST} {{ String s = "assets/x/y.png"; }} }}\n'}), "server"))
         unnamed = plan(["src/main/resources/assets/deepcharter/textures/block/rock.png"], old={})
         self.assertEqual(("true", "false"), (unnamed["client-full"], unnamed["server-full"]))
+
+
+class RepeatedWordsTest(unittest.TestCase):
+    """A test that repeats words of a changed lang value runs, though it names no key (#2374)."""
+
+    LANG = "src/lang/en_us/pod.json"
+    OLD = '{"deepcharter.pod.hint": "Stow the load in your pod to walk freely"}'
+
+    def select(self, new: str, extra: dict[str, str]) -> list[str]:
+        return names(plan([self.LANG], files={self.LANG: new, **extra}, old={self.LANG: self.OLD}), "server")
+
+    def test_a_test_with_the_old_words_runs_wrapped_or_not(self):
+        words = 'String s = "Stow the load in your pod " + "to walk freely";'
+        files = {f"{PKG}/WordsTest.java": f"public class WordsTest {{ {GAME_TEST} {{ {words} }} }}\n"}
+        self.assertIn("WordsTest", self.select(self.OLD.replace("Stow the load", "Put it all"), files))
+
+    def test_a_value_with_a_sentence_added_still_runs_the_test_that_repeats_it(self):
+        files = {f"{PKG}/WordsTest.java": f'public class WordsTest {{ {GAME_TEST} {{ String s = "Stow the load in your pod to walk freely"; }} }}\n'}
+        self.assertIn("WordsTest", self.select(self.OLD.replace("freely", "freely. Or tow it."), files))
+
+    def test_words_in_a_test_helper_run_the_tests_that_use_it(self):
+        files = {
+            f"{PKG}/support/Words.java": 'public class Words { public static String tip() { return "Stow the load in your pod to walk freely"; } }\n',
+            f"{PKG}/UsesWordsTest.java": f"public class UsesWordsTest {{ {GAME_TEST} {{ Words.tip(); }} }}\n",
+        }
+        self.assertIn("UsesWordsTest", self.select(self.OLD.replace("Stow the load", "Put it all"), files))
+
+
+class UnseenAssetTest(unittest.TestCase):
+    """An asset whose naming files reach no client test runs the client tests of their packages (#2376)."""
+
+    ASSETS = "src/main/resources/assets/deepcharter"
+    # Look names the assets and Draw, a hub, is all that uses them, as PanelLook.BUTTON is drawn through CrtDraw.
+    FILES = {
+        f"{CLIENT}/theme/Look.java": 'public class Look { static final String BUTTON = "panel/button"; static final String AREA = "theme/panel"; }\n',
+        f"{CLIENT}/draw/Draw.java": "public class Draw { static void draw() { String a = Look.BUTTON + Look.AREA; Sounds s = Sounds.BEEP; } }\n",
+        **{f"{CLIENT}/draw/User{i}.java": f"public class User{i} {{ void u() {{ Draw.draw(); }} }}\n" for i in range(4)},
+        f"{MAIN}/sound/Other.java": "public class Other {}\n",
+        f"{PKG}/LookClientTest.java": "public class LookClientTest implements FabricClientGameTest { void runTest() { Look l; Other o; } }\n",
+    }
+
+    def select(self, asset: str, contents: str = "x", old: str | None = None) -> tuple[dict[str, str], list[str]]:
+        path = f"{self.ASSETS}/{asset}"
+        lines: list[str] = []
+        with mock.patch.object(ci_reach, "HUB_FAN_IN", 3):
+            result = plan([path], files={**self.FILES, path: contents}, old={} if old is None else {path: old}, log=lines.append)
+        return result, lines
+
+    def assert_fallback(self, result: dict[str, str], lines: list[str], asset: str):
+        self.assertEqual(("false", ["LookClientTest"]), (result["client-full"], names(result, "client")))
+        self.assertIn(f"{asset}: the files that name it", result["why-full"])
+        self.assertTrue(any(line.startswith(f"{asset}: the files that name it") and "reach no client test" in line for line in lines), lines)
+
+    def test_a_gui_sprite(self):
+        asset = "textures/gui/sprites/panel/button.png"
+        self.assert_fallback(*self.select(asset), asset)
+
+    def test_a_theme_file(self):
+        self.assert_fallback(*self.select("theme/panel.json", "{}"), "theme/panel.json")
+
+    def test_a_sound(self):
+        sounds = '{"ui.beep": {"sounds": ["deepcharter:ui/beep"]}}'
+        self.assert_fallback(*self.select("sounds.json", sounds, sounds.replace("ui/beep", "ui/old")), "sounds.json event ui.beep")
+
+    def test_a_sounds_json_that_changes_no_event_runs_nothing(self):
+        sounds = '{"ui.beep": {"sounds": ["deepcharter:ui/beep"]}, "ui.hum": {"sounds": ["deepcharter:ui/hum"]}}'
+        moved = '{\n  "ui.hum": {"sounds": ["deepcharter:ui/hum"]},\n  "ui.beep": {"sounds": ["deepcharter:ui/beep"]}\n}'
+        result, _ = self.select("sounds.json", moved, sounds)
+        self.assertEqual(("false", "0", ""), (result["client-full"], result["client-count"], result["why-full"]))
+
+    def test_a_seen_event_hides_no_unseen_one_of_the_same_change(self):
+        sounds = '{"ui.beep": {"sounds": ["deepcharter:ui/beep"]}, "ui.hum": {"sounds": ["deepcharter:ui/hum"]}}'
+        seen = f"{PKG}/HumClientTest.java"
+        files = {seen: 'public class HumClientTest implements FabricClientGameTest { void runTest() { Sounds s = Sounds.HUM; } }\n'}
+        files["gradle/client-test-weights.txt"] = FILES["gradle/client-test-weights.txt"] + "LookClientTest 1\nHumClientTest 1\n"
+        with mock.patch.dict(self.FILES, files):
+            result, _ = self.select("sounds.json", sounds, sounds.replace("ui/beep", "ui/a").replace("ui/hum", "ui/b"))
+        self.assertEqual(["HumClientTest", "LookClientTest"], names(result, "client"))
+        self.assertIn("sounds.json event ui.beep: the files that name it", result["why-full"])
+        self.assertNotIn("event ui.hum", result["why-full"])
+
+    def test_no_client_test_anywhere_above_runs_the_client_suite(self):
+        path = f"{self.ASSETS}/textures/gui/sprites/hud/gone.png"
+        files = {f"{CLIENT}/Name.java": 'public class Name { String s = "hud/gone"; }\n', path: "x"}
+        with mock.patch.dict(FILES, {n: "public class Empty { }\n" for n in FILES if n.endswith("ClientTest.java")}):
+            result = plan([path], files=files, old={})
+        self.assertEqual("true", result["client-full"])
+        self.assertIn("no client test refers to their packages", result["why-full"])
+
+    def test_an_asset_a_client_test_sees_runs_no_fallback(self):
+        result = plan([f"{self.ASSETS}/textures/gui/sprites/hud/fuel.png"], old={})
+        self.assertEqual((["OneClientTest"], ""), (names(result, "client"), result["why-full"]))
 
 
 class BuildNeededTest(unittest.TestCase):
@@ -776,6 +869,12 @@ class RealTreeTest(unittest.TestCase):
         self.assertIn("SoundWiringClientTest", names(result, "client"))
         self.assertEqual(("false", "false"), (result["server-full"], result["client-full"]))
         self.assertLessEqual(int(result["client-count"]) + int(result["server-count"]), 6)
+
+    def test_the_panel_button_sprite_runs_client_tests(self):
+        result = self.real(["src/main/resources/assets/deepcharter/textures/gui/sprites/panel/button.png"])
+        self.assertEqual("false", result["client-full"])
+        self.assertIn("UiThemeClientTest", names(result, "client"))
+        self.assertIn("reach no client test", result["why-full"])
 
     def test_every_listed_class_exists_and_the_matrix_matches_the_count(self):
         server, client, _ = affected.scanned(REPO)

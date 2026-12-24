@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -869,6 +870,32 @@ public class UpgradeTerminalTest {
                         PodComponents.effectiveTier(scene.pod(), ComponentTrack.SCANNER));
                 if (!drops(helper, scene).isEmpty()) {
                     throw failure(helper, "the tier 1 scanner is traded in, but %s dropped", drops(helper, scene));
+                }
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /** #2372: a fuel tank fitted to a wreck, bought or by hand, brings no fuel with it. */
+    @GameTest
+    public void aTankPartPutsNoFuelIntoAWreck(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            try {
+                PodEntity pod = scene.pod();
+                fitUnit(helper, scene, ComponentTrack.FUEL_TANK);
+                pod.setFuel(5f);
+                pod.setStranded(true);
+                pod.damageHull(pod.maxHull());
+                float before = FuelPump.litres(pod);
+                expectDone(helper, buy(scene, ComponentTrack.FUEL_TANK, 2), "buying a tank for a wreck");
+                expectEqual(helper, "litres after a bought tank", before, FuelPump.litres(pod));
+                PartFitting.fit(scene.player(), pod, ComponentTrack.FUEL_TANK, 3);
+                expectEqual(helper, "litres after a fitted tank", before, FuelPump.litres(pod));
+                if (!pod.stranded()) {
+                    throw failure(helper, "the wreck is no longer stranded");
                 }
                 helper.succeed();
             } finally {

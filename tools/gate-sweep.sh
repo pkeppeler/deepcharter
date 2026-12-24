@@ -184,7 +184,9 @@ run_tool() {
   local args=() ok=1
   case $1 in
     py)
-      [[ $2 != tools/comment_length_gate.py ]] || args=(--base "$base" --head HEAD)
+      case $2 in
+        tools/comment_length_gate.py | tools/lang_repeat_gate.py) args=(--base "$base" --head HEAD) ;;
+      esac
       tool_out=$(cd "$tree" && tools/py "$2" ${args[@]+"${args[@]}"} 2>&1) || ok=
       ;;
     unittest)

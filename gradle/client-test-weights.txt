@@ -8,7 +8,7 @@ ActionBarFitClientTest 1
 AmbienceClientTest 52
 BeamsClientTest 23
 BlockReadoutClientTest 39
-BoreTripsClientTest 101
+BoreTripsClientTest 80
 BreachCrossingClientTest 30
 BreachFadeHoldClientTest 18
 BreachHudTest 28
