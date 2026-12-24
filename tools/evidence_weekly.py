@@ -384,7 +384,8 @@ def main() -> None:
             if unknown:
                 raise SystemExit(f"no evidence scenario is named {', '.join(unknown)}")
             result, deadline = args.out / "results-0.json", float("inf")
-            known = weights()
+            # Far above any scenario, so only a real hang is ended.
+            known = dict.fromkeys(names, 600)
         run(names, classes, known, deadline, result, args.out / "logs")
     else:
         expected = sorted(set(scenarios()) - set(skipped()))
