@@ -113,9 +113,15 @@ public record ColonyLayout(
      *
      * @param glowLevel the light of the dim glow that stands in a dark room
      * @param buildings the sites of the buildings with breakers of their own, by {@link Building#id}
+     * @param retired   lamps a colony built earlier has and a new one does not, which the power still switches there
      */
     public record Power(
-            BlockPos breaker, BlockPos fuseRack, int glowLevel, List<Light> lights, Map<String, Site> buildings) {
+            BlockPos breaker,
+            BlockPos fuseRack,
+            int glowLevel,
+            List<Light> lights,
+            Map<String, Site> buildings,
+            List<Light> retired) {
         private static final Codec<Power> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         BlockPos.CODEC.fieldOf("breaker").forGetter(Power::breaker),
                         BlockPos.CODEC.fieldOf("fuse_rack").forGetter(Power::fuseRack),
@@ -124,12 +130,17 @@ public record ColonyLayout(
                         // Optional, so a data pack's layout from before #2205 still reads: no building has a breaker.
                         Codec.unboundedMap(Codec.STRING, Site.CODEC)
                                 .optionalFieldOf("buildings", Map.of())
-                                .forGetter(Power::buildings))
+                                .forGetter(Power::buildings),
+                        Light.CODEC
+                                .listOf()
+                                .optionalFieldOf("retired_lights", List.of())
+                                .forGetter(Power::retired))
                 .apply(instance, Power::new));
 
         public Power {
             lights = List.copyOf(lights);
             buildings = Map.copyOf(buildings);
+            retired = List.copyOf(retired);
         }
     }
 
