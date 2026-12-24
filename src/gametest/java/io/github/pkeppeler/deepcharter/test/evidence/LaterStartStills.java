@@ -14,10 +14,12 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -25,13 +27,20 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Later starts (#2345) as a crew of four first sees them: the crew's lines, the pods in the bay, then the seat and the
  * screen of the pod the first player drives. Two scenarios share it, since a recording has five minutes.
  */
 record LaterStartStills(EvidenceScenario scenario) {
+    private static final Logger LOGGER = LoggerFactory.getLogger("LaterStart");
+
     private static final int CREW = 4;
+
+    /** Ticks for which the camera is held still for the pods to be drawn: 5 s. */
+    private static final int STILL_LOOKS = 100;
 
     /** The lines of a player's arrival. */
     private static final int ARRIVAL_LINES = 3;
@@ -58,17 +67,11 @@ record LaterStartStills(EvidenceScenario scenario) {
             }
         });
         context.waitTicks(100); // tick-wait: the chunks round the new player draw
+        long lit = System.nanoTime();
         server.runCommand("deepcharter start " + stage.getSerializedName());
         fittedOut(context, server, CREW);
-        context.waitTicks(20); // tick-wait: the lamps' light is worked out and sent, which has the town meshed anew
-        List<BlockPos> stand = server.computeOnServer(
-                running -> pods(running).map(PodEntity::blockPosition).toList());
-        // A pod is drawn only once the section it stands in is built, so an earlier still shows an empty bay.
-        ClientWait.until(
-                context,
-                "the pods in the bay drawn",
-                client -> client.levelRenderer.hasRenderedAllSections()
-                        && stand.stream().anyMatch(at -> client.levelRenderer.isSectionCompiledAndVisible(at, 1L)));
+        thePodsAreDrawn(context, stage, lit);
+        context.waitTicks(20); // tick-wait: the lamps' light is worked out, sent and meshed before the still
         for (int i = 0; i < 10; i++) {
             scenario.frame(context);
         }
@@ -125,6 +128,43 @@ record LaterStartStills(EvidenceScenario scenario) {
                                 && started.unfitted().isEmpty())
                         .isPresent()),
                 () -> "still waiting");
+    }
+
+    /**
+     * Waits until the client draws a pod in the bay, and logs how long that is after the lines that speak of it. An
+     * earlier recording once showed an empty bay: so first with the camera still, then with it turned a little, which
+     * has the client look anew at what is in view. Fails when neither helps.
+     */
+    private static void thePodsAreDrawn(ClientGameTestContext context, Stage stage, long lit) {
+        long told = System.nanoTime();
+        int looks = 0;
+        while (looks < STILL_LOOKS && !context.computeOnClient(LaterStartStills::drawsAPod)) {
+            context.waitTick();
+            looks++;
+        }
+        boolean turned = looks == STILL_LOOKS;
+        if (turned) {
+            context.runOnClient(client -> Objects.requireNonNull(client.player).turn(20, 0));
+            ClientWait.until(context, "a pod in the bay drawn", LaterStartStills::drawsAPod);
+        }
+        long now = System.nanoTime();
+        LOGGER.info(
+                "[later-starts] {}: a pod is drawn {} ms after the command, {} ms and {} ticks after the lines{}",
+                stage.getSerializedName(),
+                (now - lit) / 1_000_000,
+                (now - told) / 1_000_000,
+                looks,
+                turned ? ", and only once the camera turned" : "");
+    }
+
+    private static boolean drawsAPod(Minecraft client) {
+        for (Entity entity : Objects.requireNonNull(client.level).entitiesForRendering()) {
+            if (entity instanceof PodEntity
+                    && client.levelRenderer.isSectionCompiledAndVisible(entity.blockPosition(), 1L)) {
+                return client.levelRenderer.hasRenderedAllSections();
+            }
+        }
+        return false;
     }
 
     /** The last lines that {@code mock} was sent, shown again in the one chat there is to see. */
