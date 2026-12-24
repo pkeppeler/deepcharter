@@ -1217,7 +1217,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     99999,
                     IncidentReportPayload.Kind.values()[i % IncidentReportPayload.Kind.values().length]));
         }
-        return new IncidentReportPayload(1, 99999, lines, 99, List.of(VisitCause.values()));
+        return new IncidentReportPayload(1, 99999, lines, 99, 99, List.of(VisitCause.values()));
     }
 
     private static Waypoint farthestWaypoint() {

@@ -16,11 +16,13 @@ import net.minecraft.util.ByIdMap;
  *
  * @param outpost the outpost's layer, which is the number the game calls it by
  * @param visits  visits met while nobody was near
- * @param lines   what the visits took or broke, by item
+ * @param lines   what the visits took or broke, by item, the biggest first
+ * @param more    how many more such lines there were than the report holds
  * @param heaps   salvage heaps a broken storage block left
  * @param causes  why the visits came, one line of the report for each
  */
-public record IncidentReportPayload(int outpost, int visits, List<Line> lines, int heaps, List<VisitCause> causes)
+public record IncidentReportPayload(
+        int outpost, int visits, List<Line> lines, int more, int heaps, List<VisitCause> causes)
         implements CustomPacketPayload {
     public static final Type<IncidentReportPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "incident_report"));
@@ -58,6 +60,8 @@ public record IncidentReportPayload(int outpost, int visits, List<Line> lines, i
             IncidentReportPayload::visits,
             Line.CODEC.apply(ByteBufCodecs.list(MAX_LINES)),
             IncidentReportPayload::lines,
+            ByteBufCodecs.VAR_INT,
+            IncidentReportPayload::more,
             ByteBufCodecs.VAR_INT,
             IncidentReportPayload::heaps,
             VisitCause.STREAM_CODEC.apply(ByteBufCodecs.list(VisitCause.MAX)),
