@@ -133,6 +133,7 @@ deepcharter:part_radiator
 deepcharter:part_map_memory
 deepcharter:part_map_above
 deepcharter:part_map_outlines
+deepcharter:part_map_crew
 deepcharter:part_return_gauge
 deepcharter:part_scanner
 deepcharter:part_sounder

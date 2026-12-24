@@ -6,5 +6,6 @@ public final class WaypointClientInit {
 
     public static void init() {
         WaypointHud.init();
+        ClientCrewWaypoints.init();
     }
 }

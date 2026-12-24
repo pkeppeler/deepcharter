@@ -549,13 +549,16 @@ public final class ProgressionModel {
     }
 
     /**
-     * The cheapest thing the pilot can use and does not have, of what their kind buys first while there is any; the
-     * first of {@link Buy#all} at the same price.
+     * The cheapest thing the pilot can use and does not have, of what their kind buys first while there is any. At the
+     * same price it is a restore, else the first of {@link Buy#all}.
      */
     private Optional<Buy> next(Pod pod, Pod lead, List<Buy> wares) {
         return wares.stream()
                 .filter(buy -> wants(pod, buy) && (pod == lead || lead.owned.contains(buy.id())))
-                .min(Comparator.comparing((Buy buy) -> !shopper.leads(buy)).thenComparingDouble(whatIf::price));
+                .min(Comparator.comparing((Buy buy) -> !shopper.leads(buy))
+                        .thenComparingDouble(whatIf::price)
+                        // (A) Of two at one price the next chassis, which takes them deeper, before any part.
+                        .thenComparing(buy -> !(buy instanceof Buy.Restore)));
     }
 
     /** What the hopper costs that {@code buy} is of no use without: a pilot buys the two at one stop. */

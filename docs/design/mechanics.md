@@ -2117,6 +2117,7 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 2. **Map memory, $250.** The view shows everything explored, in the side view along the way the pod faces. Turning the pod gives the other side view.
 3. **Map above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
 4. **Map outlines, $1,000, over Map above.** Explored space up to 32 m off a side view's cut, with its distance.
+5. **Crew map, $2,500, over Map outlines.** What the rest of the charter explored, where they are, and the waypoints they share: [the crew map](#the-crew-map-2290-user-decisions-and-a).
 
 Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
 
@@ -2159,7 +2160,7 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 **The ladder.**
 1. **By hand.** The player's own wreck, which the game marks for everyone (#2262), and whatever they remember.
 2. **Map memory, $250** (user decision, 2026-12-23: no part of its own). Being aboard a pod that has it once opens waypoints for good ([ADR 0224](../adr/0224-a-players-waypoints-are-an-attachment-on-the-player-sent-to-them-alone.md)).
-3. **Later:** sharing one with the crew, with the crew map (#2290).
+3. **Crew map, $2,500.** The waypoints that crewmates share: [the crew map](#the-crew-map-2290-user-decisions-and-a).
 
 **In the world.**
 - **An icon at the true place,** seen through rock, always 9 pixels. It fades from 64 blocks to 1,000 and never goes under 160 of 255. A wedge over it says that the place lies above the player, one under it below. The followed one does not fade and has brackets round it. An icon that steps aside from the crosshair keeps its shape.
@@ -2175,9 +2176,31 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 
 **The list.** M where no map opens, and a `WAYPOINTS` button on the scan and on the explored map. The wreck is the first row. Each row has SHOW or HIDE and TRACK, which follows it, and an underlined name opens its screen, to rename or remove it. `NEW HERE` marks where the player stands. Where it cannot, the list says why. A quest popup waits until it closes, as it does for the maps.
 
-**Trade-offs.** 32 for each player. The marks are private, so a crew has to say a place aloud until #2290. No teleport and nothing about creatures: pads and the listener do those.
+**Trade-offs.** 32 for each player. A mark is private until its owner shares it. No teleport and nothing about creatures: pads and the listener do those.
 
 **Knobs.** `WaypointState.MOST`, `Waypoint.MAX_NAME`, `theme/waypoint.json` (colours, the column, how near one is named), `theme/marker.json` (size and fade, shared with the wreck). Guards: `WaypointTest`, `WaypointHudClientTest`, `WaypointMapClientTest`, `WreckMarkerClientTest`, `ScreenLayoutClientTest`.
+
+## The crew map (#2290, user decisions and A)
+
+**Problem.** Five players dig one mine and each has a map of their own part of it. A crew cannot see what has been dug already, where a mate is, or the vein a mate told them about.
+
+**The ladder.**
+1. **By hand.** Say a place aloud, or read out its coordinates and level.
+2. **Crew map, $2,500, over Map outlines** (the user's price). One pilot's buy is enough for that pilot to see everything: sharing costs nobody a part, so nobody waits for the others to buy.
+
+**Whose ground is whose (A).** Ground that only the crew explored has slanted lines over it, in every view, and `your crew's` after its name under the pointer. Zoomed out, where a block is under three pixels, it is coloured through and through. The hints under the map name the lines, or the colour, at every window size and zoom. A tunnel off the cut that only the crew knows has a dashed outline in the crew's colour, and its line under the pointer says `your crew's` too. What the player explored too is drawn as theirs. Where a mate dug through rock the player remembers, the mate's tunnel shows. The map does not say whose of the crew a tunnel is.
+
+**Where they are (A).** Each crewmate in play is a small figure with their name over or under them, clear of the tunnel they dig, solid in the cut or level shown, else hollow with how far off: `Riggs, 45 M DOWN`. It moves twice a second. One who is offline has no figure, and their ground stays.
+
+**Shared waypoints (A).** A waypoint is private. SHARE on its own screen shows it to the crew, and SHARED takes it back. Mates with the crew map see it on the map, in the list as `Gold vein, by Riggs`, and in the world. HIDE hides it from the one who presses it. KEEP takes a copy into the player's own list, to track, rename or keep when the original goes. It hides the original from them and reads KEPT after.
+
+**Leaving.** Who leaves the charter or is removed keeps their own map and their own waypoints. The crew loses sight of both within seconds, and they of the crew's. Whoever had looked at that ground is told in chat (`Riggs's ground and waypoints are off your map.`).
+
+**A pilot alone (A).** With nobody else on the charter the part shows nothing new. The terminal still sells it, but the first press only says so, and the second buys.
+
+**Trade-offs.** It costs as much as a passive listener and tells nothing that nobody in the crew has seen: no creatures, no other charters, no teleport, and not a mate's wreck.
+
+**Knobs.** `UpgradeTuning` (the price), `CrewFeed` (what goes out in a tick, how long changes are gathered), `theme/scanner.json` `mapCrew…` (the colour, the lines and their spacing). Storage, traffic and their limits: [ADR 0237](../adr/0237-a-crews-maps-are-laid-over-each-other-as-they-are-sent-and-never-stored-together.md). Guards: `CrewMapTest`, `CrewWaypointTest`, `CrewMapClientTest`.
 
 ## Crafted first-tier parts (#536, A)
 
