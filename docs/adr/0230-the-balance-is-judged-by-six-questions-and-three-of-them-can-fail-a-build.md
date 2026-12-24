@@ -24,7 +24,9 @@ The model measured one thing: how long until everything is bought. The user (202
 - **Core is measured:** a track is core for a layer when a player who cannot buy it is ready later.
 - **What today's game misses is a `miss` line in `balance/limits.txt`, with how far.** A new miss fails, so does one that grows past its figure, and so does a line that is mended. Nobody adds a line, widens a range or changes an `Assumption` to pass: change the price, the effect or the place, or ask the user.
 - **An upgrade that does nothing is a miss** whatever the range says.
-- **A tool that is kept is an extra.** The model buys it once every upgrade is bought, so it delays no layer. Suits are bought with the parts.
+- **A tool that is kept is an extra.** The model buys it once every upgrade is bought, so it delays no layer.
+- **A thing is bought once what it needs is there.** A spoil hopper comes with the first liner or heat shield, for its brick is of no use before. A suit tier is bought on the way to the first layer whose ratings ask for it, and one that no built layer asks for is an extra. A test fails on a purchase that only makes the next dives worse.
+- **A mended or smaller miss needs no user decision.** The merge gate wants a link for any other change of `balance/limits.txt`.
 
 ## Considered options
 

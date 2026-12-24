@@ -5,8 +5,7 @@ import java.util.Map;
 
 /**
  * The numbers of the progression model that are judgments and not the game's: how a person plays. A number that the
- * game holds is never here: the model reads it. docs/design/balance.md lists them all and says how far each moves the
- * curve.
+ * game holds is never here: the model reads it. balance/snapshot.txt says how far each moves the climb.
  *
  * <p>These are the ones a pilot can differ in. The judgments that are the same for every pilot stand beside what they
  * decide, and this is the whole list:

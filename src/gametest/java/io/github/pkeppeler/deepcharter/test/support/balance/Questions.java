@@ -23,8 +23,8 @@ public final class Questions {
     private static final double NOTHING = 0.005;
 
     static final String ADD_NOTHING =
-            " Do not add a miss to balance/limits.txt, nor move a line of it: change the price, the"
-                    + " effect or the place, or ask the user.";
+            " Do not add a miss to balance/limits.txt, nor move a line of it, nor mark an upgrade as stated:"
+                    + " change the price, the effect or the place, or ask the user.";
     static final List<Shopper> BUILDS = List.of(Shopper.HAUL_FIRST, Shopper.REACH_FIRST, Shopper.SURVIVE_FIRST);
 
     private final WhatIf whatIf;
@@ -127,13 +127,39 @@ public final class Questions {
         return ordered;
     }
 
+    /** The pod with what was bought on it; the hopper comes with a part that is of no use without. */
     private static RealPods.Fit after(RealPods.Fit before, Buy buy) {
         return switch (buy) {
-            case Buy.Part part -> before.with(part.track(), part.tier());
+            case Buy.Part part ->
+                (Buy.USE_BRICK.contains(part.track()) ? before.with(ComponentTrack.SPOIL_HOPPER, 1) : before)
+                        .with(part.track(), part.tier());
             case Buy.Suit suit -> before;
             case Buy.Tool tool -> before;
             case Buy.Restore restore -> RealPods.fit(restore.chassis(), before.tiers());
         };
+    }
+
+    /**
+     * What a pilot of any build, alone or in a crew, bought and had only harm of over the layer they bought it for.
+     * Empty when every purchase is one a player could want.
+     */
+    public List<String> regretted() {
+        List<String> regretted = new ArrayList<>();
+        for (int crew : new int[] {1, 4}) {
+            for (Shopper shopper : Shopper.values()) {
+                for (ProgressionModel.Bought bought : climb(crew, shopper).buys()) {
+                    if (bought.buy() instanceof Buy.Part part) {
+                        Effect effect =
+                                Effect.of(bought.before(), after(bought.before(), part), ground(bought.layer()));
+                        if (effect.most() < NOTHING && effect.least() < -NOTHING) {
+                            regretted.add("%s, a crew of %d, layer %d, %s: %s"
+                                    .formatted(shopper, crew, bought.layer(), part.id(), effect.words()));
+                        }
+                    }
+                }
+            }
+        }
+        return regretted;
     }
 
     /**
@@ -144,6 +170,11 @@ public final class Questions {
         RealPods.Fit pod = Dives.bestPod(2).with(ComponentTrack.SPOIL_HOPPER, 1);
         return Effect.of(pod.with(track, 0), pod.with(track, pod.chassis().tierCap()), ground(2))
                 .haul();
+    }
+
+    /** True for an upgrade whose most is under {@code least}, and for one that does nothing, whatever the range. */
+    public static boolean isMiss(double most, double least) {
+        return most < Math.max(least, NOTHING);
     }
 
     /** Every hard range that is not kept, by what misses it and which way. */
@@ -176,7 +207,7 @@ public final class Questions {
         double least = Limits.value("payoff_least");
         payoffs.forEach((buy, payoff) -> {
             double most = payoff.effect().most();
-            if (most < least) {
+            if (isMiss(most, least)) {
                 misses.put(
                         "payoff " + buy.id(),
                         new Miss(

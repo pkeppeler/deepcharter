@@ -68,6 +68,8 @@ fails_first() {
 case "$method $path" in
   "GET "*/pulls/*/files*)
     fails_first FILES
+    # What a PR changes in balance/limits.txt (#2316): the patch alone, as the gate's --jq prints it.
+    if [[ $jq == *.patch* ]]; then printf '%s' "${STUB_LIMITS_PATCH-}"; exit; fi
     printf '%s' "${STUB_FILES-}" ;;
   "GET "*/contents/docs/feature-map/map.json*)
     # STUB_MAP_FAIL: 404 (no map at that head) or 500 (unreadable). STUB_MAP_STALE: the lines the gate's --jq prints.
@@ -1506,6 +1508,24 @@ for who in mark merge preflight; do
   gs_run "$who" 7 "" "STUB_FILES=$(files added:balance/limits.txt)"
   bl_allowed "$who: the first limits need no decision"
 done
+# A known miss that is mended or shrinks needs no decision (#2316); every other change to the file does.
+bl_patch() { # <allowed|refused> <name> <changed line>...
+  local want=$1 name=$2 patch='@@ -1,3 +1,3 @@ limits' line
+  shift 2
+  for line in ' # a comment' "$@" ' payoff_least 0.05'; do patch+=$nl$line; done
+  gs_run mark 7 "" "$bl_limits" "STUB_LIMITS_PATCH=$patch"
+  if [[ $want == allowed ]]; then bl_allowed "$name"; else gs_refused "$name" "no 'User decision:"; fi
+}
+bl_patch allowed "a mended miss needs no decision" '-miss payoff engine 1: 0.04'
+bl_patch allowed "a payoff nearer its range needs none" '-miss payoff engine 1: 0.04' '+miss payoff engine 1: 0.045'
+bl_patch allowed "a pace less too soon needs none" '-miss pace layer 2, too soon: 30' '+miss pace layer 2, too soon: 40'
+bl_patch allowed "a loss less too dear needs none" '-miss stakes layer 3, a tow, too dear: 10.3' '+miss stakes layer 3, a tow, too dear: 9'
+bl_patch refused "a payoff further from its range" '-miss payoff engine 1: 0.04' '+miss payoff engine 1: 0.03'
+bl_patch refused "a loss that is dearer" '-miss stakes layer 3, a tow, too dear: 9' '+miss stakes layer 3, a tow, too dear: 10.3'
+bl_patch refused "a new miss" '+miss payoff engine 2: 0.01'
+bl_patch refused "a miss under another name" '-miss payoff engine 1: 0.04' '+miss payoff engine 2: 0.04'
+bl_patch refused "a mended miss beside a wider range" '-miss payoff engine 1: 0.04' '-payoff_least 0.05' '+payoff_least 0.03'
+bl_patch refused "a changed comment" '-# the user' '+# anyone'
 # The rules of the balance model and the list of where money moves (#2315): a PR that changes one says why.
 br_rules=src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance/Rules.java
 br_allowed() { # <name>

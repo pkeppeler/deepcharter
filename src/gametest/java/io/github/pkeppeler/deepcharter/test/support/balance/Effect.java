@@ -16,8 +16,6 @@ import java.util.Optional;
  * @param survive the change in how many dives' harm the hull takes, as a share; 0 where nothing harms it
  */
 record Effect(double haul, double reach, double survive) {
-    static final Effect NONE = new Effect(0, 0, 0);
-
     /** What {@code ground} becomes when a pod goes from {@code before} to {@code after}. */
     static Effect of(RealPods.Fit before, RealPods.Fit after, Digging.Ground ground) {
         Digging.Work was = Digging.wholeLayer(before, ground);
@@ -41,6 +39,11 @@ record Effect(double haul, double reach, double survive) {
     /** The largest of the three. */
     double most() {
         return Math.max(haul, Math.max(reach, survive));
+    }
+
+    /** The smallest of the three. */
+    double least() {
+        return Math.min(haul, Math.min(reach, survive));
     }
 
     /** Each ability at the better of the two. */

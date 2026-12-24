@@ -390,11 +390,32 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** One upgrade broken on purpose (#2315): a first cargo bay so dear that it holds layer 2 back past its range. */
+    /** One upgrade broken on purpose (#2315): a first hull so dear that it holds layer 2 back past its range. */
     @GameTest
     public void anUpgradeThatHoldsTheNextLayerBackIsNamed(GameTestHelper helper) {
         Prices dear = Prices.AS_THEY_ARE.with(Entries.of("part/hull_1"), 50_000);
         expectMiss(helper, WhatIf.AS_IT_IS.withPrices(dear), "pace layer 2, too late", "too dear");
+        helper.succeed();
+    }
+
+    /** A part is bought once what it needs is there: none does only harm, as a hopper with no liner did. */
+    @GameTest
+    public void noPurchaseMakesTheNextDivesWorse(GameTestHelper helper) {
+        List<String> regretted = new Questions(WhatIf.AS_IT_IS).regretted();
+        expect(
+                helper,
+                regretted.isEmpty(),
+                "the model buys what no player would. Say in Buy.java when it is wanted:\n%s",
+                String.join("\n", regretted));
+        helper.succeed();
+    }
+
+    /** With no range at all, an upgrade that does nothing is still a miss. */
+    @GameTest
+    public void doingNothingIsAMissWhateverTheRange(GameTestHelper helper) {
+        expect(helper, Questions.isMiss(0, 0), "with a range of 0, doing nothing passes");
+        expect(helper, !Questions.isMiss(0.01, 0), "with a range of 0, a hundredth more is a miss");
+        expect(helper, Questions.isMiss(0.04, 0.05), "4%% passes a range of 5%%");
         helper.succeed();
     }
 
@@ -447,7 +468,8 @@ public class BalanceModelTest {
             double without = harmless.haulInLayerTwo(track);
             LOGGER.info("[balance] {} adds {} of a layer 2 Mole's haul, {} with no danger", track.id(), pays, without);
             expect(helper, pays > 0.01, "a %s adds %s of the haul in layer 2: the model has no danger", track, pays);
-            expect(helper, Math.abs(without) < 1e-9, "with no danger a %s still adds %s", track, without);
+            // A shield's bricks are weight all the same, so it may even cost some.
+            expect(helper, without < 1e-9, "with no danger a %s still adds %s", track, without);
         }
         helper.succeed();
     }

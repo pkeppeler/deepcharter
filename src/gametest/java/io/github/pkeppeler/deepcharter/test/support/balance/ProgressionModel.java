@@ -36,6 +36,8 @@ public final class ProgressionModel {
     /** A climb longer than this means that something can never be bought. */
     private static final double MOST_SECONDS = 1_000 * 3600.0;
 
+    private static final Buy.Part HOPPER = new Buy.Part(ComponentTrack.SPOIL_HOPPER, 1);
+
     /** What a pilot saves for. */
     public enum Shopper {
         /** Everything their pod can use, the cheapest first. */
@@ -345,7 +347,15 @@ public final class ProgressionModel {
         Buy.CORE.forEach(track -> pod.tiers.put(track, Math.min(track.maxTier(), cap)));
         goal.ifPresent(buy -> {
             switch (buy) {
-                case Buy.Part part -> pod.tiers.put(part.track(), part.tier() - 1);
+                case Buy.Part part -> {
+                    pod.tiers.put(part.track(), part.tier() - 1);
+                    // What it is of no use without is on the pod already.
+                    if (Buy.USE_BRICK.contains(part.track())) {
+                        pod.tiers.put(ComponentTrack.SPOIL_HOPPER, 1);
+                    } else if (part.track() == ComponentTrack.SPOIL_HOPPER) {
+                        pod.tiers.put(ComponentTrack.LINER, 1);
+                    }
+                }
                 case Buy.Suit suit -> {
                     if (suit.tier() > 1) {
                         pod.owned.add(new Buy.Suit(suit.track(), suit.tier() - 1).id());
@@ -440,7 +450,7 @@ public final class ProgressionModel {
             List<String> basket = new ArrayList<>();
             boolean home = Dive.outpost(layer) == 0;
             for (Optional<Buy> want = next(pod, lead, wares);
-                    want.isPresent() && whatIf.price(want.get()) <= account;
+                    want.isPresent() && whatIf.price(want.get()) + hopperFor(pod, want.get()) <= account;
                     want = next(pod, lead, wares)) {
                 if (!home) {
                     pod.clock += tripHome(pod);
@@ -496,7 +506,24 @@ public final class ProgressionModel {
                 .min(Comparator.comparing((Buy buy) -> !shopper.leads(buy)).thenComparingDouble(whatIf::price));
     }
 
+    /** What the hopper costs that {@code buy} is of no use without: a pilot buys the two at one stop. */
+    private double hopperFor(Pod pod, Buy buy) {
+        return buy instanceof Buy.Part part
+                        && Buy.USE_BRICK.contains(part.track())
+                        && pod.tier(ComponentTrack.SPOIL_HOPPER) == 0
+                ? whatIf.price(HOPPER)
+                : 0;
+    }
+
     private boolean wants(Pod pod, Buy buy) {
+        if (buy.equals(HOPPER) && Buy.USE_BRICK.stream().allMatch(part -> pod.tier(part) == 0)) {
+            return false;
+        }
+        if (buy instanceof Buy.Part part
+                && Buy.USE_BRICK.contains(part.track())
+                && whatIf.unsold() == ComponentTrack.SPOIL_HOPPER) {
+            return false;
+        }
         if (pod.owned.contains(buy.id()) || (buy.fromLayer() > pod.layer() && !shopper.leads(buy))) {
             return false;
         }

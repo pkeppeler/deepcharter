@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
+import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
@@ -13,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
 /** One lasting thing a pilot saves for: a part, a suit tier, a tool or a chassis. */
@@ -44,7 +47,8 @@ sealed interface Buy {
 
     /** True for what no pilot needs: they buy it once nothing else is left, so it holds no layer back. */
     default boolean isExtra() {
-        return this instanceof Tool;
+        return this instanceof Tool
+                || (this instanceof Suit suit && suit.askedBy().isEmpty());
     }
 
     record Part(ComponentTrack track, int tier) implements Buy {
@@ -60,7 +64,13 @@ sealed interface Buy {
 
         @Override
         public int fromLayer() {
-            return PART_FROM_LAYER.getOrDefault(track, 1);
+            // A hopper's bricks are for a liner or a shield.
+            return track == ComponentTrack.SPOIL_HOPPER
+                    ? USE_BRICK.stream()
+                            .mapToInt(part -> PART_FROM_LAYER.getOrDefault(part, 1))
+                            .min()
+                            .orElseThrow()
+                    : PART_FROM_LAYER.getOrDefault(track, 1);
         }
     }
 
@@ -75,9 +85,31 @@ sealed interface Buy {
             return Entries.of("suit/" + track.id() + "_" + tier);
         }
 
+        /**
+         * (A) A tier is bought on the way to the first layer whose row asks for it ({@link DepthRatings}), in the layer
+         * above; one that no built layer asks for is an extra, for the end.
+         */
         @Override
         public int fromLayer() {
-            return 2;
+            return askedBy().orElse(CampaignBands.lastLayer() + 1) - 1;
+        }
+
+        /**
+         * The first built layer that asks for this tier. The air track holds against flooding, and more air is worth
+         * having anywhere on foot: (A) a tier past what flooding asks is for the next layer down, from layer 2 on.
+         */
+        OptionalInt askedBy() {
+            RatingAxis axis = switch (track) {
+                case HEAT -> RatingAxis.HEAT;
+                case PRESSURE -> RatingAxis.PRESSURE;
+                case AIR -> RatingAxis.FLOODING;
+            };
+            OptionalInt asked = IntStream.rangeClosed(2, CampaignBands.lastLayer())
+                    .filter(layer -> DepthRatings.forLayer(layer).orElseThrow().of(axis) >= tier)
+                    .findFirst();
+            return asked.isEmpty() && track == SuitTrack.AIR && tier < CampaignBands.lastLayer()
+                    ? OptionalInt.of(tier + 1)
+                    : asked;
         }
     }
 
@@ -137,6 +169,9 @@ sealed interface Buy {
             ComponentTrack.LOCATOR, 2,
             ComponentTrack.RETURN_GAUGE, 2,
             ComponentTrack.LISTENER, 3);
+
+    /** The parts that do nothing without slag brick, which only a pod with a spoil hopper has. */
+    List<ComponentTrack> USE_BRICK = List.of(ComponentTrack.LINER, ComponentTrack.HEAT_SHIELD);
 
     /** (A) Of two parts at one price, the pilot buys the one that is earlier here: what digs and hauls comes first. */
     List<ComponentTrack> FIRST = List.of(

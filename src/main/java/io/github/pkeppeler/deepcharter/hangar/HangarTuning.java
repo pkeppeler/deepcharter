@@ -173,8 +173,9 @@ public record HangarTuning(
     }
 
     /**
-     * True for a pod that a charter with no money gets back at once: the hangar restores it on debt, and its owner can
-     * write it off for a bare one. The console and the balance model (#2316) both ask here.
+     * True for a pod that a charter with no money gets back at once, because the hangar restores it on debt. The
+     * console and the balance model (#2316) both ask here. A write-off asks nothing: it takes the pod that holds a player's
+     * place ({@link HangarData.Slot}), and only a Mole does.
      */
     public static boolean comesBackOnDebt(Chassis chassis) {
         return chassis.equals(Chassis.MOLE);

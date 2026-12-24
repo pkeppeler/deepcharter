@@ -11,11 +11,11 @@ import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 
 /**
  * What the rock does to one pod on one dive (#2316). How often it strikes is the survey's ({@link CaveOre.Danger}).
@@ -40,7 +40,8 @@ final class Hazards {
     /** Blocks of spoil in the hopper's bay. */
     private double spoil;
 
-    private final boolean hopper;
+    /** True with a hopper and a part that takes its bricks. With no such part the pilot dumps the spoil. */
+    private final boolean brickMade;
 
     Hazards(Pilot pilot, RealPods.Fit fit) {
         this.pilot = pilot;
@@ -48,8 +49,9 @@ final class Hazards {
         this.pod = fit.pod();
         this.hull = new HullChance(fit.stats().maxHull());
         // Bricks are pressed from the spoil that only a hopper keeps.
-        hopper = PodComponents.effectiveTier(pod, ComponentTrack.SPOIL_HOPPER) > 0;
-        bricks = hopper ? PodLiningTuning.DEFAULT.brickCapacity() : 0;
+        brickMade = PodLining.hasHopper(pod)
+                && Buy.USE_BRICK.stream().anyMatch(part -> PodComponents.effectiveTier(pod, part) > 0);
+        bricks = brickMade ? PodLiningTuning.DEFAULT.brickCapacity() : 0;
         quenches = PodCoolant.capacity(pod);
         hull.hit(1, pilot.get(Assumption.HULL_LOST));
     }
@@ -64,7 +66,7 @@ final class Hazards {
         return spoil * lining.spoilMass() + bricks * lining.brickMass();
     }
 
-    /** The drill has bored {@code blocks} of waste rock: a hopper keeps them while its bay has room. */
+    /** The drill has bored {@code blocks} of waste rock: a hopper keeps them for brick while its bay has room. */
     void spoil(double blocks) {
         spoil += kept(blocks);
     }
@@ -75,7 +77,7 @@ final class Hazards {
     }
 
     private double kept(double blocks) {
-        return hopper ? Math.min(blocks, PodLiningTuning.DEFAULT.spoilCapacity() - spoil) : 0;
+        return brickMade ? Math.min(blocks, PodLiningTuning.DEFAULT.spoilCapacity() - spoil) : 0;
     }
 
     /** Lava cells quenched so far, for the pump's bill. */
