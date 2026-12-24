@@ -124,8 +124,6 @@ LOAD_VIOLATIONS = {
     "getChunkNow in succeedWhen": ("@GameTest(maxTicks = 100)", POLL_LOADED, ""),
     "getChunkNow in thenWaitUntil at the default maxTicks": (
         "@GameTest", f"helper.startSequence().thenWaitUntil(() -> {{ {LOADED} }});", ""),
-    "an entity-ticking check in a poll": (
-        "@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> level.isPositionEntityTicking(pos));", ""),
     "a load check in a poll's helper": (
         "@GameTest(maxTicks = 100)",
         "helper.succeedWhen(() -> loaded(helper));",
@@ -141,12 +139,11 @@ LOAD_VIOLATIONS = {
         "poll(helper);",
         f"    private static void poll(GameTestHelper helper) {{\n        {POLL_LOADED}\n    }}\n",
     ),
-    "isEntityTicking in a poll": ("@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> source.isEntityTicking(0L));", ""),
     "an entity-ticking check by method reference": (
         "@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> spots.forEach(level::isPositionEntityTicking));", ""),
-    "areEntitiesLoaded in a poll": ("@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> level.areEntitiesLoaded(0L));", ""),
-    "hasChunk in a poll": ("@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> source.hasChunk(0, 0));", ""),
-    "isLoaded in a poll": ("@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> level.isLoaded(pos));", ""),
+    **{f"{check} in a poll": ("@GameTest(maxTicks = 100)", f"helper.succeedWhen(() -> {check});", "") for check in (
+        "level.isPositionEntityTicking(pos)", "source.isEntityTicking(0L)", "level.areEntitiesLoaded(0L)",
+        "source.hasChunk(0, 0)", "level.isLoaded(pos)")},
     "a player's arrival": ("@GameTest(maxTicks = 600)", ARRIVE, ""),
     "a player's arrival by method reference": (
         "@GameTest(maxTicks = 100)", "names.forEach(MockPlayers::arrive);", ""),

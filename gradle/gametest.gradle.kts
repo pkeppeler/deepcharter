@@ -311,10 +311,9 @@ object GametestScan {
 	// (test/support) other than FarChunks' waiters, nor one held in a `var` set from anything but `FarChunks.deadline(...)`.
 	//
 	// A test with no such wait can still wait for a chunk to load in ticks (#2341): a thenWaitUntil or succeedWhen, its own or a same-file
-	// helper's, that reaches a load check (getChunkNow, isEntityTicking, isPositionEntityTicking, areEntitiesLoaded, hasChunk, isLoaded),
-	// or a call of MockPlayers.arrive anywhere the test reaches, whose arrival is polled through the Supplier it returns. It needs the same maxTicks, or the same marker with a
-	// reason, which here passes a short or unset maxTicks too. It goes by name, so a load behind another class's helper slips through,
-	// and it reads no other poll: one in TestTicks.each, onEachTick or runAfterDelay is not seen.
+	// helper's, that reaches a LOAD_CHECKS name, or a MockPlayers.arrive anywhere the test reaches (its arrival is polled through the
+	// Supplier it returns). It needs the same maxTicks or marker, and here the marker's reason passes a short or unset maxTicks too.
+	// It goes by name, so a load behind another class's helper is not seen, nor one in a TestTicks.each, onEachTick or runAfterDelay poll.
 	private const val AWAIT_BUDGET_MARKER = "// await-budget-ok:"
 	private const val AWAIT_BUDGET = "AWAIT_BUDGET_TICKS"
 	private val intConstant = Regex("""\bstatic\s+final\s+(?:int|long|short)\s+(\w+)\s*=\s*([^;]+);|\bfinal\s+static\s+(?:int|long|short)\s+(\w+)\s*=\s*([^;]+);""")
@@ -326,7 +325,8 @@ object GametestScan {
 	private val waiterCall = Regex("""\b(?:FarChunks\s*\.\s*)?($FAR_CHUNKS_WAITERS)\s*\(""")
 	private val typeDeclaration = Regex("""\b(?:class|record|enum|interface)\s+(\w+)""")
 	private val annotationName = Regex("""@\s*\w+(?:\s*\.\s*\w+)*""")
-	private val loadCheck = Regex("""(?:\b(?=(?:getChunkNow|isEntityTicking|isPositionEntityTicking|areEntitiesLoaded|hasChunk|isLoaded)\s*\()|::\s*(?=(?:getChunkNow|isEntityTicking|isPositionEntityTicking|areEntitiesLoaded|hasChunk|isLoaded)\b))""")
+	private const val LOAD_CHECKS = "getChunkNow|isEntityTicking|isPositionEntityTicking|areEntitiesLoaded|hasChunk|isLoaded"
+	private val loadCheck = Regex("""(?:\b(?=(?:$LOAD_CHECKS)\s*\()|::\s*(?=(?:$LOAD_CHECKS)\b))""")
 	private val arriveCall = Regex("""\bMockPlayers\s*(?:\.|::)\s*arrive\b""")
 	private val budgetToken = Regex("""\s*(?:(\d[\d_]*)[lL]?|([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)|([-+*/()]))""")
 
@@ -545,7 +545,7 @@ object GametestScan {
 			val at = "(line ${lineOf(text, waitAt) + 1}${helper?.let { ", in $it" } ?: ""})"
 			if (awaits == null) {
 				if ((budget == null || budget.budgets < 1 || budget.ticks < 0) && !marked(markedNear, rawLines, line, AWAIT_BUDGET_MARKER)) {
-					problems.add("$className.$methodName (line ${line + 1}) waits for a chunk to load $at, and its maxTicks (${expression ?: "the GameTest default"}) does not reach FarChunks.AWAIT_BUDGET_TICKS; a load takes wall-clock time, and a fast server spends a short limit before it lands (#2341); set maxTicks = FarChunks.AWAIT_BUDGET_TICKS + <the ticks of the test's own work>, or, where no load is waited for, mark the annotation with '$AWAIT_BUDGET_MARKER <why>'. This gate goes by name (getChunkNow, isEntityTicking, isPositionEntityTicking, areEntitiesLoaded, hasChunk or isLoaded in a thenWaitUntil or succeedWhen, and MockPlayers.arrive), so a load behind another class's helper slips through, and so does a poll in TestTicks.each, onEachTick or runAfterDelay")
+					problems.add("$className.$methodName (line ${line + 1}) waits for a chunk to load $at, and its maxTicks (${expression ?: "the GameTest default"}) does not reach FarChunks.AWAIT_BUDGET_TICKS; a load takes wall-clock time, and a fast server spends a short limit before it lands (#2341); set maxTicks = FarChunks.AWAIT_BUDGET_TICKS + <the ticks of the test's own work>, or, where no load is waited for, mark the annotation with '$AWAIT_BUDGET_MARKER <why>'. This gate goes by name (${LOAD_CHECKS.substringBeforeLast('|').replace("|", ", ")} or ${LOAD_CHECKS.substringAfterLast('|')} in a thenWaitUntil or succeedWhen, and MockPlayers.arrive), so a load behind another class's helper slips through, and so does a poll in TestTicks.each, onEachTick or runAfterDelay")
 				}
 				continue
 			}

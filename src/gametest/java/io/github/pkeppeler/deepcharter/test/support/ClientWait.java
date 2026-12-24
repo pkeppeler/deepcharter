@@ -101,8 +101,7 @@ public final class ClientWait {
     /**
      * Waits until the world is drawn round the player: no screen open, the player's own section compiled and visible,
      * then every queued section rendered. Call it before a picture, or before reading what the level draws:
-     * {@code hasRenderedAllSections} alone is true before anything is queued (#2341). It covers only that precondition;
-     * a test still judges several frames in a row (tests.md).
+     * {@code hasRenderedAllSections} alone is true before anything is queued (#2341).
      */
     public static void worldDrawn(ClientGameTestContext context) {
         until(
