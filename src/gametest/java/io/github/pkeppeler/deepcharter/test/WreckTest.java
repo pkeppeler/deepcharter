@@ -141,6 +141,19 @@ public class WreckTest {
         pod.damageHull(pod.maxHull());
     }
 
+    private static PodMenu openWreckWithCoalInSlotAndPack(GameTestHelper helper, MockPlayer mock, PodEntity pod) {
+        ServerPlayer player = mock.player();
+        player.setGameMode(GameType.SURVIVAL);
+        mock.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
+        wreck(pod);
+        PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 2));
+        player.getInventory().add(new ItemStack(Items.COAL, 3));
+        if (PodMenu.open(player, pod).isPresent() || !(player.containerMenu instanceof PodMenu menu)) {
+            throw failure(helper, "the pod screen of a wreck should open");
+        }
+        return menu;
+    }
+
     private static int oreInInventory(MockPlayer mock) {
         int count = 0;
         for (ItemStack stack : mock.player().getInventory()) {
@@ -393,14 +406,7 @@ public class WreckTest {
         MockPlayer mock = MockPlayers.join(helper, "wreck-merge");
         try {
             ServerPlayer player = mock.player();
-            player.setGameMode(GameType.SURVIVAL);
-            mock.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
-            wreck(pod);
-            PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 2));
-            player.getInventory().add(new ItemStack(Items.COAL, 3));
-            if (PodMenu.open(player, pod).isPresent() || !(player.containerMenu instanceof PodMenu menu)) {
-                throw failure(helper, "the pod screen of a wreck should open");
-            }
+            PodMenu menu = openWreckWithCoalInSlotAndPack(helper, mock, pod);
 
             // The client's menu predicts the click first: its copy of the slot must not gain either.
             PodMenu predicting = new PodMenu(7, player.getInventory(), new PodMenu.Opening(pod.getId(), false));
@@ -439,14 +445,7 @@ public class WreckTest {
         MockPlayer mock = MockPlayers.join(helper, "wreck-full");
         try {
             ServerPlayer player = mock.player();
-            player.setGameMode(GameType.SURVIVAL);
-            mock.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
-            wreck(pod);
-            PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 2));
-            player.getInventory().add(new ItemStack(Items.COAL, 3));
-            if (PodMenu.open(player, pod).isPresent() || !(player.containerMenu instanceof PodMenu menu)) {
-                throw failure(helper, "the pod screen of a wreck should open");
-            }
+            PodMenu menu = openWreckWithCoalInSlotAndPack(helper, mock, pod);
             for (int i = 0; i < PodStats.of(pod).cargoSlots(); i++) {
                 menu.holdSlot(i).set(new ItemStack(Items.STICK, 64));
             }
@@ -475,14 +474,7 @@ public class WreckTest {
         MockPlayer mock = MockPlayers.join(helper, "wreck-top-up");
         try {
             ServerPlayer player = mock.player();
-            player.setGameMode(GameType.SURVIVAL);
-            mock.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
-            wreck(pod);
-            PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 2));
-            player.getInventory().add(new ItemStack(Items.COAL, 3));
-            if (PodMenu.open(player, pod).isPresent() || !(player.containerMenu instanceof PodMenu menu)) {
-                throw failure(helper, "the pod screen of a wreck should open");
-            }
+            PodMenu menu = openWreckWithCoalInSlotAndPack(helper, mock, pod);
             menu.holdSlot(0).set(new ItemStack(Items.COAL, 1));
             for (int i = 1; i < PodStats.of(pod).cargoSlots(); i++) {
                 menu.holdSlot(i).set(new ItemStack(Items.STICK, 64));
