@@ -176,21 +176,68 @@ check_gate_sweep() {
     || refuse "has a 'Gate sweep ($swept)' line for a commit that is not an ancestor of the head $sha (compare: $status): the branch was rebased or reset since the sweep; run tools/gate-sweep.sh $pr again and update the line"
 }
 
+# cost_code_untouched <old rev> <new rev> <path>...: 0 only when tools/semantic_diff.py proves that neither a listed path
+# nor any other worldgen path that differs between the two revisions differs in more than comments (#2219, ADR 0247). The
+# other paths come from git, so once GitHub lists one worldgen path, what its list leaves out is still judged. Returns 1 on any doubt, the reason in $cost_doubt.
+cost_code_untouched() {
+  local old=$1 new=$2 changed path out tools errors reason status=0
+  local -a paths
+  shift 2
+  paths=("$@")
+  tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+  changed=$(git -c core.quotePath=false diff --name-only --no-renames "$old" "$new" --) \
+    || { cost_doubt="git could not list what changed from $old to $new"; return 1; }
+  while IFS= read -r path; do
+    # git quotes a name with a quote or a control character in it, which no glob would match.
+    [[ $path != \"* ]] || { cost_doubt="a changed path has a name git quotes: $path"; return 1; }
+    ! is_cost_path "$path" || paths+=("$path")
+  done <<<"$changed"
+  # stdout is the verdict and stderr the reason: apart, so a warning from uv cannot spoil a verdict.
+  errors=$(mktemp) || { cost_doubt="could not create a temporary file"; return 1; }
+  out=$("$tools/py" "$tools/semantic_diff.py" "$old" "$new" "${paths[@]}" 2>"$errors") || status=$?
+  reason=$(grep '^semantic change: ' "$errors" || tail -n 1 "$errors")
+  rm -f "$errors"
+  [[ $status -eq 0 ]] || { cost_doubt=${reason:-tools/semantic_diff.py exited $status}; return 1; }
+  [[ $out == comment-only ]] || { cost_doubt="tools/semantic_diff.py did not answer 'comment-only': ${out:-$reason}"; return 1; }
+}
+
+# cost_pr_untouched <path>...: cost_code_untouched between the PR head $sha and its merge base with origin/main, which is
+# the PR's own change: main's tip would add what others landed. Fetches both without writing FETCH_HEAD, which a running
+# tools/merge-batch.sh reads, and names origin/main's refspec, since a clone's own may not cover main. A shallow clone (a
+# cloud session's) has no merge base to trust, so it gets its history first, which can take minutes. Needs $pr and $sha.
+cost_pr_untouched() {
+  local base
+  local -a deepen=()
+  [[ $(git rev-parse --is-shallow-repository 2>/dev/null) != true ]] || deepen=(--unshallow)
+  git fetch -q --no-write-fetch-head ${deepen[@]+"${deepen[@]}"} origin \
+    +refs/heads/main:refs/remotes/origin/main "refs/pull/$pr/head" >/dev/null 2>&1 \
+    || { cost_doubt="could not fetch origin/main and the PR head${deepen[0]+ with the older history of this shallow clone}"; return 1; }
+  [[ $(git rev-parse --is-shallow-repository 2>/dev/null) != true ]] \
+    || { cost_doubt="this clone is still shallow, so its merge base cannot be trusted"; return 1; }
+  base=$(git merge-base --all origin/main "$sha" 2>/dev/null) || base=
+  [[ $base =~ ^[0-9a-f]{40}$ ]] || { cost_doubt="found no single merge base of origin/main and $sha"; return 1; }
+  cost_code_untouched "$base" "$sha" "$@"
+}
+
 # A PR that changes worldgen (tools/cost-paths.txt says which paths) must carry the paired cost gate's verdict (ADR 0124): a
 # body line `Cost pair (<sha>): every band within, N pairs against <base sha>` as tools/cost-pair.sh prints it, or, for a
 # cost the PR means to add, `Cost pair (<sha>): over, accepted: <why>` with a reason of three words or more for the reviewer
 # to judge. <sha> is the head the gate measured; it must be an ancestor of (or be) the current head, and no worldgen path
-# may change between the two. The line is a prompt to measure, not proof the run happened. A PR numbered below
-# COST_PAIR_FIRST_PR was open before the rule and is exempt. Needs $pr_files, $pr, $sha and $body.
+# may change between the two. A worldgen change that is only comments counts as none, both for the PR as a whole, which
+# then owes no line, and after the measured sha (cost_code_untouched). The line is a prompt to measure, not proof the run
+# happened. A PR numbered below COST_PAIR_FIRST_PR was open before the rule and is exempt. Needs $pr_files, $pr, $sha and
+# $body.
 COST_PAIR_FIRST_PR=1738
 check_cost_pair() {
-  local cost_file= path previous line measured verdict answer status
+  local path previous line measured verdict answer status cost_doubt=
+  local -a cost_files=() later=()
   [[ $pr -ge $COST_PAIR_FIRST_PR ]] || return 0
   while IFS=$'\t' read -r _ path previous; do
-    if is_cost_path "$path"; then cost_file=$path; break; fi
-    if is_cost_path "$previous"; then cost_file=$previous; break; fi
+    ! is_cost_path "$path" || cost_files+=("$path")
+    ! is_cost_path "$previous" || cost_files+=("$previous")
   done <<<"$pr_files"
-  [[ -n $cost_file ]] || return 0
+  [[ ${#cost_files[@]} -gt 0 ]] || return 0
+  ! cost_pr_untouched "${cost_files[@]}" || return 0
   line=$(grep -E '^Cost pair \([0-9a-f]{7,40}\): ' <<<"$body" | head -1 | tr -d '\r' || true)
   measured=$(sed -nE 's/^Cost pair \(([0-9a-f]{7,40})\): .*/\1/p' <<<"$line")
   verdict=${line#*): }
@@ -200,7 +247,7 @@ check_cost_pair() {
     measured=
   fi
   [[ -n $measured ]] \
-    || refuse "changes worldgen ($cost_file) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints"
+    || refuse "changes worldgen (${cost_files[0]}) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints (a change that is only comments needs none, but this one is not proved so: $cost_doubt)"
   # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
   answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files // [] | length), (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
   status=$(head -1 <<<"$answer")
@@ -212,9 +259,11 @@ check_cost_pair() {
   [[ $(sed -n 2p <<<"$answer") -lt 300 ]] \
     || refuse "has a 'Cost pair ($measured)' line, but there are too many files since it to verify: run tools/cost-pair.sh again at the head and update the line"
   while IFS= read -r path; do
-    ! is_cost_path "$path" \
-      || refuse "has a 'Cost pair ($measured)' line, but the worldgen path $path changed after it: run tools/cost-pair.sh again at the head and update the line"
+    ! is_cost_path "$path" || later+=("$path")
   done < <(tail -n +3 <<<"$answer")
+  [[ ${#later[@]} -gt 0 ]] || return 0
+  cost_code_untouched "$measured" "$sha" "${later[@]}" \
+    || refuse "has a 'Cost pair ($measured)' line, but the worldgen path ${later[0]} changed after it: run tools/cost-pair.sh again at the head and update the line (not proved to be only comments: $cost_doubt)"
 }
 
 # A PR that moves the game's balance says so (#2294, ADR 0222). balance/snapshot.txt is the progression model's answer, so a
@@ -306,20 +355,42 @@ changes_file() {
   return 1
 }
 
+# The body, label and file checks, in the order tools/mark-review-passed.sh runs them. check_closing_reference comes first: it
+# sets $branch, $issue and $body. PR_LATER_CHECK is the one that is not due until after the last review cycle.
+PR_BODY_CHECKS=(check_closing_reference check_signoff check_demo check_map_change check_map_fresh check_px_review
+  check_gate_sweep check_cost_pair check_balance_change check_balance_limits check_balance_rules)
+PR_LATER_CHECK=check_px_review
+
+# What the merge would refuse on the body, labels and files as they are now, for tools/mark-ready.sh (#2219): every check
+# of PR_BODY_CHECKS but PR_LATER_CHECK, each in a subshell so one refusal does not hide the next. Prints the REFUSED lines,
+# and an "UNCHECKED: <check>: <output>" line for a check that failed without refusing. Needs $repo, $pr and $sha.
+preview_body_checks() {
+  local check out
+  load_labels
+  load_pr_files
+  body=$(pr_field '.body // ""') || refuse "has no readable body"
+  branch=$(pr_field .head.ref) || refuse "has no readable head branch"
+  issue=
+  [[ ! $branch =~ ^([0-9]+)- ]] || issue=${BASH_REMATCH[1]}
+  for check in "${PR_BODY_CHECKS[@]}"; do
+    [[ $check != "$PR_LATER_CHECK" ]] || continue
+    # No issue to read: check_closing_reference refuses the branch, and check_map_fresh asks about the PR alone.
+    [[ $check != check_signoff || -n $issue ]] || continue
+    if out=$("$check" 2>&1) || [[ $out == *"REFUSED: PR #$pr "* ]]; then
+      printf '%s\n' "$out"
+    else
+      echo "UNCHECKED: $check: $(tr '\n' ' ' <<<"$out")"
+    fi
+  done
+}
+
 # All the body and label checks, for a caller that does not need them interleaved with others
 # (tools/mark-review-passed.sh). Needs $sha.
 check_pr_body_and_labels() {
-  check_closing_reference
-  check_signoff
+  local check
   load_labels
   load_pr_files
-  check_demo
-  check_map_change
-  check_map_fresh
-  check_px_review
-  check_gate_sweep
-  check_cost_pair
-  check_balance_change
-  check_balance_limits
-  check_balance_rules
+  for check in "${PR_BODY_CHECKS[@]}"; do
+    "$check"
+  done
 }
