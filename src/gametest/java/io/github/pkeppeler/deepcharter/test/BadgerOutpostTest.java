@@ -143,9 +143,7 @@ public class BadgerOutpostTest {
         }
     }
 
-    /**
-     * Drops a Badger into {@code drop}'s hall and expects it to pass the floor and stop, or pass, {@code depth} below.
-     */
+    /** Drops a Badger into {@code drop}'s hall and expects it to get more than {@code depth} below the floor block. */
     private static void throughTheFloor(GameTestHelper helper, Drop drop, Runnable build, int depth) {
         // On the middle of the hatch, half a block off the middle of any slab 4 wide: the drill slides it over.
         drop.whenReady(build, 0.5, 0.5);

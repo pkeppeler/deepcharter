@@ -29,7 +29,7 @@ public final class OutpostFloor {
         return hallAt(level, slab.getFirst())
                 .filter(hall -> slab.stream().allMatch(pos -> inRow(hall, pos) && hall.overWayDown(pos)))
                 .filter(hall -> slab.stream()
-                                .filter(pos -> out(hall, pos) <= OutpostBuilder.PIT)
+                                .filter(pos -> OutpostBuilder.out(hall.centre(), pos) <= OutpostBuilder.PIT)
                                 .count()
                         == PIT_CELLS)
                 .isPresent();
@@ -77,9 +77,5 @@ public final class OutpostFloor {
 
     private static boolean inRow(Outpost hall, BlockPos pos) {
         return pos.getY() == hall.centre().getY();
-    }
-
-    private static int out(Outpost hall, BlockPos pos) {
-        return OutpostBuilder.out(hall.centre(), pos);
     }
 }

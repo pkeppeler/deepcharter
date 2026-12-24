@@ -71,12 +71,11 @@ public final class PadPlates {
             return line("not_your_hall");
         }
         // The middle of the hall's floor is the way down for the next dive, and no drill takes a plate on it.
-        BlockPos middle = hall.get().centre();
         if (hall.get().overWayDown(pos)) {
             return line("pit");
         }
         // The kit stands the pump here (OutpostBuilder): a plate out of its reach could not be pressed from.
-        BlockPos pump = middle.offset(-2, 1, -4);
+        BlockPos pump = hall.get().centre().offset(-2, 1, -4);
         double dx = pos.getX() - pump.getX();
         double dz = pos.getZ() - pump.getZ();
         if (Math.sqrt(dx * dx + dz * dz) > PadTuning.DEFAULT.plateFromPump()) {

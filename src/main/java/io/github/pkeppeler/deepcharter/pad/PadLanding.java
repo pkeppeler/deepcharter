@@ -17,7 +17,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Where an arrival stands: the first spot round the plate, or round the town's apron, where it clears blocks, liquid,
- * pods and people and has a floor under all of it. Nobody arrives inside rock or in another crew.
+ * pods and people and has a floor under it ({@link #inHall} says how much). Nobody arrives inside rock or in another
+ * crew.
  */
 final class PadLanding {
     /** Offsets from the town's middle spot, nearest first. */
@@ -42,10 +43,10 @@ final class PadLanding {
      * half of its cells, so that it rests there. Loads the chunks it looks at.
      */
     static Optional<Vec3> inHall(ServerLevel level, Entity traveller, BlockPos plate, Outpost hall) {
-        Optional<Vec3> whole = near(level, traveller, plate, HALL, hall::encloses, _ -> false);
-        return whole.isPresent() || !(traveller instanceof PodEntity)
-                ? whole
-                : near(level, traveller, plate, HALL, hall::encloses, hall::overWayDown);
+        return near(level, traveller, plate, HALL, hall::encloses, _ -> false)
+                .or(() -> traveller instanceof PodEntity
+                        ? near(level, traveller, plate, HALL, hall::encloses, hall::overWayDown)
+                        : Optional.empty());
     }
 
     private static Optional<Vec3> near(

@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes.Hall;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +72,7 @@ public class PadLandingTest {
                                 "a %s finds no spot by the plate at %s with the hole %s open",
                                 pod.chassis().id(),
                                 plate.subtract(hall.floor()),
-                                List.of(hole[0], hole[1], hole[2], hole[3]));
+                                Arrays.toString(hole));
                         last.put(type, spot.orElseThrow());
                     }
                 }

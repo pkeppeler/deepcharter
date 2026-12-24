@@ -260,9 +260,9 @@ public final class PodDrill {
          * a cell that cannot change without loading a chunk (breaking a block tells its four sides, so a bore at the edge of the
          * loaded chunks waits until the next one is loaded; a pilot's view keeps the chunks around a bore loaded).
          * Also a {@link DrillProof} block that holds something: a plinth with a find on it (#1878).
-         * The one unbreakable block a drill takes is an outpost's hazard band, under a pod wider than the pit inside it
-         * ({@link OutpostFloor}, #2355), and not where a pad plate lies on it: a plate has no collision, so the pod
-         * stands on the floor and would cut it from under the plate.
+         * The one unbreakable block a drill takes is an outpost's hazard band, where {@link OutpostFloor#opensFor} says
+         * (#2355), and not where a pad plate lies on it: a plate has no collision, so the pod stands on the floor and
+         * would cut it from under the plate.
          */
         boolean allowed(PodEntity pod) {
             LoadedBlocks blocks = blocks();
