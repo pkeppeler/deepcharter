@@ -40,4 +40,3 @@ status: accepted
 - A pod in a corrupted chunk is gone with no line: noticing it would need a list of every logged pod and a look into chunks that are not loaded.
 - A world started at a later stage (#2345) is not told apart here; its own change marks it.
 - The report's "nothing they could buy" is an account under the next tier of every part, at the model's prices.
-- The market and the repair station each gained an event (`MarketEvents`, `RepairEvents.TELEPORTED`), so that the log is told what emptied a hold and does not guess.

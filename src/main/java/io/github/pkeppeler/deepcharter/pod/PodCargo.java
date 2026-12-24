@@ -467,7 +467,7 @@ public final class PodCargo {
     }
 
     /** The ore and finds in the hold, by the name the play log gives them. */
-    private Map<String, Integer> wares() {
+    public Map<String, Integer> wares() {
         Map<String, Integer> wares = new HashMap<>();
         held().forEach(stack -> OreRegistry.typeOf(stack)
                 .map(type -> type.itemId().getPath())

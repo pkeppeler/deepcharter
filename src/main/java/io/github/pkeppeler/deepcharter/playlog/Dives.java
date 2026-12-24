@@ -370,14 +370,12 @@ final class Dives {
         if (!cargo.isReadable()) {
             return otherwise;
         }
-        Map<String, Integer> ores = new HashMap<>();
         long colony = 0;
         long outpost = 0;
         for (PodCargo.Entry entry : cargo.entries()) {
             Optional<OreType> ore = OreRegistry.typeOf(entry.stack());
             if (ore.isPresent()) {
                 int count = entry.stack().getCount();
-                ores.merge(ore.get().itemId().getPath(), count, Integer::sum);
                 colony += OutpostRates.colonyOrePrice(ore.get()) * count;
                 outpost += OutpostRates.outpostOrePrice(ore.get()) * count;
             }
@@ -386,10 +384,9 @@ final class Dives {
             var kind = FindRegistry.findOf(find).orElseThrow().kind();
             colony += OutpostRates.colonyFindPrice(kind) * find.getCount();
             outpost += OutpostRates.outpostFindPrice(kind) * find.getCount();
-            ores.merge("finds", find.getCount(), Integer::sum);
         }
         return new PlayLogData.Hold(
-                ores,
+                cargo.wares(),
                 colony,
                 outpost,
                 cargo.occupied() >= PodStats.of(pod).cargoSlots(),

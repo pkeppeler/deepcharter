@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.SavedState;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -400,12 +401,21 @@ public final class PlayLogData extends SavedData {
                     player, Optional.empty(), 0, 0, 0, new Reach(0, "", 0), Optional.empty(), Optional.empty());
         }
 
-        Person came(long now, long money, long owed) {
-            return new Person(player, Optional.of(now), now, money, owed, reach, pod, last);
+        /** A stay begins. A player outside a charter has nothing and owes nothing. */
+        Person came(long now, Optional<Charter> charter) {
+            return new Person(player, Optional.of(now), now, account(charter), debt(charter), reach, pod, last);
         }
 
-        Person looked(long now, long money, long owed, Reach deepest, Optional<Build> piloted) {
-            return new Person(player, since, now, money, owed, deepest, piloted, last);
+        Person looked(long now, Optional<Charter> charter, Reach deepest, Optional<Build> piloted) {
+            return new Person(player, since, now, account(charter), debt(charter), deepest, piloted, last);
+        }
+
+        private static long account(Optional<Charter> charter) {
+            return charter.map(Charter::account).orElse(0L);
+        }
+
+        private static long debt(Optional<Charter> charter) {
+            return charter.map(Charter::debt).orElse(0L);
         }
 
         Person gone() {

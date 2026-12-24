@@ -129,7 +129,7 @@ public final class PlayLog {
             // A command or the void, not the pod door: a chunk that unloads destroys nothing.
             if (reason != null && reason.shouldDestroy() && !Pods.writes(pod)) {
                 pod(PodReason.DESTROYED, pod.chassis());
-                state(level.getServer()).ifPresent(state -> Holds.write(level.getServer(), state, pod.getUUID()));
+                podGone(pod);
             }
             if (reason == Entity.RemovalReason.DISCARDED) {
                 Losses.scrapped(level.getServer(), pod.getUUID());

@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -34,7 +33,6 @@ import io.github.pkeppeler.deepcharter.pad.PadTerminals;
 import io.github.pkeppeler.deepcharter.pad.PadTravel;
 import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pad.PadView;
-import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.DrillProof;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -52,6 +50,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.PlayLogLines;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -59,10 +58,6 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -878,7 +873,7 @@ public class PadTest {
             MockPlayer mate = MockPlayers.join(helper, "padder-mate");
             mate.player().setGameMode(GameType.SURVIVAL);
             TestCharters.join(helper, stage.server(), stage.charter(), stage.player(), mate.player());
-            long from = logged(stage.server());
+            long from = PlayLogLines.end(stage.server());
 
             // Part of the fare in the account for the first, nothing left for the second.
             TestMoney.spend(stage.server(), stage.charter(), stage.account() - 1);
@@ -896,7 +891,7 @@ public class PadTest {
             long debt = Charters.findOrThrow(stage.server(), stage.charter())
                     .orElseThrow()
                     .debt();
-            List<JsonObject> fares = linesSince(stage.server(), from).stream()
+            List<JsonObject> fares = PlayLogLines.after(stage.server(), from).stream()
                     .filter(line -> line.get("type").getAsString().equals("money")
                             && line.toString().contains("\"entry\":\"pad/trip\""))
                     .toList();
@@ -914,29 +909,6 @@ public class PadTest {
     /** What a {@code money} line says was paid, from the account and on the debt together. */
     private static long paid(JsonObject line) {
         return line.get("debt_change").getAsLong() - line.get("account_change").getAsLong();
-    }
-
-    private static long logged(MinecraftServer server) {
-        try {
-            return Files.exists(PlayLog.path(server)) ? Files.size(PlayLog.path(server)) : 0;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    private static List<JsonObject> linesSince(MinecraftServer server, long from) {
-        if (logged(server) == from) {
-            return List.of();
-        }
-        try {
-            byte[] all = Files.readAllBytes(PlayLog.path(server));
-            return new String(all, (int) from, (int) (all.length - from), StandardCharsets.UTF_8)
-                    .lines()
-                    .map(text -> JsonParser.parseString(text).getAsJsonObject())
-                    .toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 
     @GameTest(maxTicks = MAX_TICKS)

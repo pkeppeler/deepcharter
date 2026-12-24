@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -22,8 +23,7 @@ final class Sessions {
             PlayLog.number(server, state, id);
             PlayLogData.Person person = person(state, id);
             write(server, state, person);
-            Money money = money(server, id);
-            keep(server, state, person.came(PlayLog.playTime(player), money.account(), money.debt()));
+            keep(server, state, person.came(PlayLog.playTime(player), Charters.readableCharterOf(server, id)));
         });
     }
 
@@ -53,8 +53,8 @@ final class Sessions {
                 && !Wrecks.isWreck(ridden)) {
             pod = Optional.of(Dives.build(ridden));
         }
-        Money money = money(server, player.getUUID());
-        keep(server, state, person.looked(PlayLog.playTime(player), money.account(), money.debt(), reach, pod));
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        keep(server, state, person.looked(PlayLog.playTime(player), charter, reach, pod));
     }
 
     /** The log has just written of {@code player}: {@code at} is their play time when it happened. */
@@ -69,15 +69,6 @@ final class Sessions {
     private static void keep(MinecraftServer server, PlayLogData.State state, PlayLogData.Person person) {
         state.people.put(person.player(), person);
         PlayLogData.get(server).changed();
-    }
-
-    /** What the player's charter has and owes: nothing and nothing outside one. */
-    private record Money(long account, long debt) {}
-
-    private static Money money(MinecraftServer server, UUID player) {
-        return Charters.readableCharterOf(server, player)
-                .map(charter -> new Money(charter.account(), charter.debt()))
-                .orElse(new Money(0, 0));
     }
 
     /** Writes the line of the stay of {@code person}, when one is running. */

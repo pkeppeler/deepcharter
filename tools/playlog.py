@@ -46,9 +46,8 @@ OPTIONAL = {
 # Kinds the game wrote once and writes no longer: an old log still reads.
 RETIRED = {"purchase": {"kind": str, "what": str}}
 PART = {"entry": str, "units": NUMBER, "dollars": int, "list": int}
-UPGRADE = re.compile(r"^upgrade (\S+) (\d+): \$[\d,]+, (.*)$")
+UPGRADE = re.compile(r"^upgrade (\S+) (\d+): \$([\d,]+), (.*)$")
 DIVE = re.compile(r"^dive (\S+): ([\d.]+) minutes, \d+ ores for (\$[\d,]*\d)")
-PRICE = re.compile(r"^upgrade (\S+) (\d+): \$([\d,]+),")
 
 
 def read(log: Path) -> tuple[list[dict], int, int]:
@@ -100,18 +99,21 @@ def of_a_newer_kind(text: str) -> bool:
     return line is not None and isinstance(line.get("type"), str) and line["type"] not in FIELDS.keys() | RETIRED.keys()
 
 
-def model(snapshot: Path) -> tuple[dict[str, str], dict[str, str]]:
-    """The model's figures by part (`drill_1`) and by zone, empty when there is no snapshot."""
+def model(snapshot: Path) -> tuple[dict[str, str], dict[str, str], dict[tuple[str, int], int]]:
+    """The model's figures by part (`drill_1`) and by zone, and the price of each tier of each part, all empty when
+    there is no snapshot."""
     upgrades: dict[str, str] = {}
+    prices: dict[tuple[str, int], int] = {}
     dives: dict[str, str] = {}
     if snapshot.is_file():
         for text in snapshot.read_text(encoding="utf-8").splitlines():
             if found := UPGRADE.match(text):
-                times = [part for part in found[3].split(", ") if not part.startswith("straight down")]
+                times = [part for part in found[4].split(", ") if not part.startswith("straight down")]
+                prices[(found[1], int(found[2]))] = int(found[3].replace(",", ""))
                 upgrades[f"{found[1]}_{found[2]}"] = re.sub(r" \([^)]*\)", "", ", ".join(times))
             elif found := DIVE.match(text):
                 dives[found[1]] = f"{found[2]} min, {found[3]}"
-    return upgrades, dives
+    return upgrades, dives, prices
 
 
 def beside(figure: str | None) -> str:
@@ -265,20 +267,6 @@ def loss_lines(lines: list[dict], dives: list[dict]) -> list[str]:
     return out
 
 
-def part_prices(snapshot: Path) -> dict[tuple[str, int], int]:
-    """The price of each tier of each part, empty when there is no snapshot."""
-    found: dict[tuple[str, int], int] = {}
-    if snapshot.is_file():
-        for text in snapshot.read_text(encoding="utf-8").splitlines():
-            if match := PRICE.match(text):
-                found[(match[1], int(match[2]))] = dollars(match[3])
-    return found
-
-
-def dollars(text: str) -> int:
-    return int(text.replace(",", ""))
-
-
 def pod_lines(lines: list[dict]) -> list[str]:
     """What happened to pods: made, removed, wrecked and brought back."""
     pods = Counter((line["chassis"], line["why"]) for line in lines if line["type"] == "pod")
@@ -360,14 +348,14 @@ def session_lines(lines: list[dict], prices: dict[tuple[str, int], int]) -> list
 
 def report(log: Path, snapshot: Path) -> str:
     lines, skipped, unknown = read(log)
-    upgrades, zones = model(snapshot)
+    upgrades, zones, prices = model(snapshot)
     bought = purchases(lines)
     dives = [line for line in lines if line["type"] == "dive"]
     newer = f", and {unknown} of a kind it does not know" if unknown else ""
     out = [f"{count(len(lines), 'line')} read, skipped {count(skipped, 'line')}{newer}"]
     for part in (upgrade_lines(bought, upgrades), between_lines(bought), dive_lines(dives, zones), hull_lines(dives),
                  loss_lines(lines, dives), money_lines(lines), ore_lines(lines), pod_lines(lines),
-                 session_lines(lines, part_prices(snapshot))):
+                 session_lines(lines, prices)):
         out += ["", *part]
     return "\n".join(out)
 

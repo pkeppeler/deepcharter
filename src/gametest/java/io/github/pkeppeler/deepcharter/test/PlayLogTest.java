@@ -307,8 +307,7 @@ public class PlayLogTest {
             if (TestMoney.borrow(server, charter, 100_000).isPresent()) {
                 throw failure(helper, "borrowing should succeed");
             }
-            expectDone(
-                    stage, miner, Terminals.act(miner.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));
+            sell(stage, miner, processor);
             long dollars =
                     2 * OutpostRates.outpostOrePrice(OreType.IRONIUM) + OutpostRates.outpostOrePrice(OreType.BRONZIUM);
             JsonObject dive = one(stage, from, "dive");
