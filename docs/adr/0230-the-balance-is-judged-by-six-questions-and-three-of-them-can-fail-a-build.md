@@ -20,9 +20,11 @@ The model measured one thing: how long until everything is bought. The user (202
 - **A pilot goes a layer deeper when ready,** and no longer when five parts are at their best.
 - **Payoff is the most an upgrade does** to haul, reach or survive: as bought in any of four builds, taken off the layer's finished pod, or alone on the layer's own pod. One that only looks poor beside a cheaper part is a warning under choice.
 - **Stakes is a list of losses.** Each is priced in minutes of digging in its layer, and names its range or is only reported.
-- **What the model cannot measure is stated:** sight, time on foot and slag brick. The report says so on each line.
+- **What the model cannot measure is stated:** sight, time on foot, tools, slag brick, the breach crust and lava past the next slab. The report says so on each line.
 - **Core is measured:** a track is core for a layer when a player who cannot buy it is ready later.
-- **What today's game misses is a list in the test, `MENDED_BY_2267`.** A new miss fails, and so does an entry that no longer misses. Nobody widens a range or changes an `Assumption` to pass.
+- **What today's game misses is a `miss` line in `balance/limits.txt`, with how far.** A new miss fails, so does one that grows past its figure, and so does a line that is mended. Nobody adds a line, widens a range or changes an `Assumption` to pass: change the price, the effect or the place, or ask the user.
+- **An upgrade that does nothing is a miss** whatever the range says.
+- **A tool that is kept is an extra.** The model buys it once every upgrade is bought, so it delays no layer. Suits are bought with the parts.
 
 ## Considered options
 
