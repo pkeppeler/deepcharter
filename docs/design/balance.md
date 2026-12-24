@@ -6,7 +6,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
 
 ## The six questions
 
-[ADR 0230](../adr/0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md) has the reasons. Pace, payoff and stakes are hard: a build fails outside their range in [`balance/limits.txt`](../../balance/limits.txt), but for the known misses listed there, which #2267 mends. Pace is the user's range. Those of payoff and stakes are placeholders.
+[ADR 0230](../adr/0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md) has the reasons. Pace, payoff and stakes are hard: a build fails outside their range in [`balance/limits.txt`](../../balance/limits.txt), but for the known misses listed there, which #2267 mends. The ranges are the user's ([#2316](https://github.com/pkeppeler/deepcharter/issues/2316)). Pace has none below layer 2 yet.
 
 1. **Pace: when is a player ready for the next layer?** Ready means that an average dive over the whole layer brings home half of what the layer's best pod would with nothing to hurt it, lands with 30% of the tank and wrecks at most one time in twenty.
    - **So ready means earning, not safe.** The wreck test never decides it today, and the average hides the worst zones: in Shift Change and Prospectors Run about 9 dives in 10 turn back early, even with the best main parts.

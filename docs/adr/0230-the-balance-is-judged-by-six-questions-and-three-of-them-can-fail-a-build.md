@@ -36,6 +36,6 @@ The model measured one thing: how long until everything is bought. The user (202
 
 ## Consequences
 
-- The user decided the range for layer 2 (45 to 75 minutes). The ranges for payoff and stakes are placeholders until the user has seen them, and pace has no range below layer 2 yet.
+- The user decided the ranges: layer 2 (2026-12-23), payoff and stakes (2026-12-24, #2316). Pace has no range below layer 2 yet.
 - Tests that hold a price to `Dives` now read an income with danger in it.
 - Terrain that changes where gas or lava lies fails the survey, as ore does.
