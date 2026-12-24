@@ -19,6 +19,10 @@ public final class BalanceFiles {
     public static final String SNAPSHOT = "snapshot.txt";
     /** Every method where money moves, kept by hand. */
     public static final String MONEY_MOVES = "money-moves.txt";
+    /** What a crew owns at each later start: a data file of the mod, so it lies with the mod's data (#2345). */
+    public static final String STAGES = "start_stages.json";
+
+    private static final String MOD_DATA = "src/main/resources/data/deepcharter";
 
     /** Set by {@code tools/balance.sh}: the names of the files to write and not compare, with commas. */
     private static final String WRITE = "deepcharter.balance.write";
@@ -48,7 +52,7 @@ public final class BalanceFiles {
         }
         String shown = String.join("\n  ", changes.subList(0, Math.min(MOST_SHOWN, changes.size())));
         String more = changes.size() > MOST_SHOWN ? "\n  and " + (changes.size() - MOST_SHOWN) + " more" : "";
-        return Optional.of("the balance moved: this code does not give what balance/" + name
+        return Optional.of("the balance moved: this code does not give what " + name
                 + " says (- committed, + now). If you meant it, run tools/balance.sh"
                 + (name.equals(CAVE_ORE) ? " --survey" : "")
                 + ", commit the file and say why on a"
@@ -79,10 +83,19 @@ public final class BalanceFiles {
         return changes;
     }
 
-    /** What a line is about: the words before its colon, or before its last word when it has none. */
+    /**
+     * What a line is about: the words before its colon, or before its last word when it has none. A single word,
+     * such as a brace, is about itself.
+     */
     private static String fact(String line) {
-        int end = line.indexOf(':');
-        return line.substring(0, end >= 0 ? end : Math.max(0, line.lastIndexOf(' ')));
+        int colon = line.indexOf(':');
+        int end = colon >= 0 ? colon : line.lastIndexOf(' ');
+        return end > 0 ? line.substring(0, end) : line;
+    }
+
+    private static Path file(String name) {
+        Path balance = folder();
+        return name.equals(STAGES) ? balance.resolveSibling(MOD_DATA).resolve(name) : balance.resolve(name);
     }
 
     private static void write(String name, List<String> lines) {
@@ -90,14 +103,14 @@ public final class BalanceFiles {
                 all(name).stream().takeWhile(line -> line.startsWith("#")).toList());
         out.addAll(lines);
         try {
-            Files.write(folder().resolve(name), out);
+            Files.write(file(name), out);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
     private static List<String> all(String name) {
-        Path file = folder().resolve(name);
+        Path file = file(name);
         try {
             return Files.isRegularFile(file) ? Files.readAllLines(file) : List.of();
         } catch (IOException e) {

@@ -441,6 +441,17 @@ public final class TownLights {
         });
     }
 
+    /**
+     * Draws the town again as the saved state says, where it is loaded, at the end of this tick; the rest is drawn as
+     * it loads. For a change of the saved state that no light runs outward from (#2345).
+     */
+    public static void redraw(MinecraftServer server) {
+        plan(server).ifPresent(found -> {
+            STALE.add(ChunkPos.containing(found.breaker()));
+            found.lights().forEach(light -> STALE.add(ChunkPos.containing(light.pos())));
+        });
+    }
+
     /** Stands the breakers, the fuse box and the buildings' terminals, and draws the power on the whole colony. */
     private static void standAndDraw(MinecraftServer server) {
         plan = null;
