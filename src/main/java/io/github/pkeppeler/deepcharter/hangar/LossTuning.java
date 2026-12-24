@@ -17,9 +17,9 @@ public record LossTuning(List<Point> givenUp, double towedShare) {
      * What giving a wreck up costs at one depth.
      *
      * @param depth   metres under sea level
-     * @param dollars what goes on the debt
+     * @param owed  what goes on the debt, in dollars
      */
-    public record Point(int depth, long dollars) {}
+    public record Point(int depth, long owed) {}
 
     /** To the nearest of these the console asks. */
     private static final long GIVEN_UP_STEP = 100;
@@ -46,7 +46,7 @@ public record LossTuning(List<Point> givenUp, double towedShare) {
         }
         for (int i = 1; i < givenUp.size(); i++) {
             if (givenUp.get(i).depth() <= givenUp.get(i - 1).depth()
-                    || givenUp.get(i).dollars() < givenUp.get(i - 1).dollars()) {
+                    || givenUp.get(i).owed() < givenUp.get(i - 1).owed()) {
                 throw new IllegalArgumentException("a deeper wreck costs no less to give up: " + givenUp);
             }
         }
@@ -71,15 +71,15 @@ public record LossTuning(List<Point> givenUp, double towedShare) {
     private double exactAt(int depth) {
         Point above = givenUp.getFirst();
         if (depth <= above.depth()) {
-            return above.dollars();
+            return above.owed();
         }
         for (Point below : givenUp) {
             if (depth <= below.depth()) {
                 double way = (depth - above.depth()) / (double) Math.max(1, below.depth() - above.depth());
-                return above.dollars() * Math.pow(below.dollars() / (double) above.dollars(), way);
+                return above.owed() * Math.pow(below.owed() / (double) above.owed(), way);
             }
             above = below;
         }
-        return above.dollars();
+        return above.owed();
     }
 }
