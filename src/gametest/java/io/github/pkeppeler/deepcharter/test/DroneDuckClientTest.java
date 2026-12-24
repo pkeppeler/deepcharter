@@ -131,6 +131,7 @@ public class DroneDuckClientTest implements FabricClientGameTest {
             context.runOnClient(client ->
                     TransmissionOverlay.enqueue(new TransmissionPayload(sent, "Duck Test Charter", "the Director", 0)));
             awaitDrone(context, heard, "the drone ducked before the crossing", SoundTuning.DEFAULT.voiceDuck());
+            // fixed-pos: nothing is staged in the Nether, the test only has to be in another dimension
             singleplayer
                     .getServer()
                     .runOnServer(server -> server.getPlayerList()
