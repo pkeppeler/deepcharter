@@ -403,7 +403,7 @@ def main() -> None:
             names = sorted(set(classes) - set(skipped())) if args.scenarios == "all" else args.scenarios.split(",")
             result = args.out / "results-0.json"
             # Far above any scenario, so only a real hang is ended.
-            known = dict.fromkeys(names, 600)
+            known = dict.fromkeys(names, 100)
         else:
             deadline = float(os.environ["JOB_START"]) + ci_shards.budgets()["client-deadline-seconds"]
             if args.alone:
