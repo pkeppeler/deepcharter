@@ -7,18 +7,14 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 /** What the fuel pump and an engine's service cost a charter. */
 public final class FuelPrices {
     /** At the colony; {@code OutpostRates} has what an outpost's pump asks. */
-    static final Cost.Rate LITRE =
-            Economy.rate("fuel/litre", Cost.Kind.RUNNING, "litre", FuelTuning.DEFAULT.pricePerLitre());
+    static final Cost.Rate LITRE = Economy.rate("fuel/litre", Cost.Kind.RUNNING, FuelTuning.DEFAULT.pricePerLitre());
 
     /** Soot comes only from solid fuel, which a pilot burns by choice. */
     static final Cost.Rate SOOT_LITRE = Economy.rate(
-            "fuel/soot_litre",
-            Cost.Kind.CHOICE,
-            "litre of soot",
-            FuelTuning.DEFAULT.soot().servicePerLitre());
+            "fuel/soot_litre", Cost.Kind.CHOICE, FuelTuning.DEFAULT.soot().servicePerLitre());
 
-    static final Cost.Rate COOLANT_CANISTER = Economy.rate(
-            "fuel/coolant_canister", Cost.Kind.CHOICE, "canister", PodCoolantTuning.DEFAULT.canisterPrice());
+    static final Cost.Rate COOLANT_CANISTER =
+            Economy.rate("fuel/coolant_canister", Cost.Kind.CHOICE, PodCoolantTuning.DEFAULT.canisterPrice());
 
     private FuelPrices() {}
 

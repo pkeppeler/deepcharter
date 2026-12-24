@@ -128,12 +128,27 @@ public final class CharterSidebar {
         return ScoreHolder.forNameOnly(charter.id().value().toString());
     }
 
+    /** The fewest charters the sidebar is shown for (#2266): a score with one entry compares nothing. */
+    public static final int FEWEST_CHARTERS = 2;
+
+    private static final String DEBT_SUFFIX = "~debt";
+
+    /** Whether the row of holder {@code owner} is a charter's own, not the row under it that says what it owes. */
+    public static boolean isCharterRow(String owner) {
+        return !owner.endsWith(DEBT_SUFFIX);
+    }
+
     /**
      * The holder of the second row of a charter in debt. Vanilla orders rows of one score by holder, so it stands
      * right under the charter's own.
      */
     public static ScoreHolder debtHolder(Charter charter) {
-        return ScoreHolder.forNameOnly(charter.id().value() + "~debt");
+        return ScoreHolder.forNameOnly(debtRow(holder(charter).getScoreboardName()));
+    }
+
+    /** The holder of the debt row under the charter's own row, whose holder is {@code row}. */
+    public static String debtRow(String row) {
+        return row + DEBT_SUFFIX;
     }
 
     /**
@@ -194,6 +209,12 @@ public final class CharterSidebar {
     /** The balance as the row shows it, "$12,345". */
     public static Component money(long balance) {
         return Component.translatable(MONEY_KEY, Money.format(balance)).withStyle(ChatFormatting.GREEN);
+    }
+
+    /** What a charter owes without the word, "-$100,000", for a money line too narrow for {@link #debt}. */
+    public static Component debtShort(long owed) {
+        return Component.translatable("hud.deepcharter.account_debt_short", Money.format(owed))
+                .withStyle(ChatFormatting.RED);
     }
 
     /** What a charter owes, as the row under it shows it: "owes $2,000". */

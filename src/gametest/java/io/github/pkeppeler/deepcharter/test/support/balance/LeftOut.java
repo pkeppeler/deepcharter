@@ -72,10 +72,24 @@ public final class LeftOut {
         List<String> problems = new ArrayList<>();
         rules.forEach((entry, rule) -> {
             if (rule instanceof Rule.Even even) {
-                uneven(entry.id().toString(), entry.dollars(), even).ifPresent(problems::add);
+                if (ofItsOrder(entry, even)) {
+                    uneven(entry.id().toString(), entry.dollars(), even).ifPresent(problems::add);
+                } else {
+                    problems.add(entry.id() + " is said to be even with " + even
+                            + ", and only a work order's pay for its own" + " ore is." + FIX);
+                }
             }
         });
         return problems;
+    }
+
+    /** True when {@code pay} is a work order's and {@code even} names the ore that this order takes. */
+    private static boolean ofItsOrder(EconomyEntry pay, Rule.Even even) {
+        try {
+            return even.same(Rule.Even.order(pay));
+        } catch (IllegalArgumentException noOrder) {
+            return false;
+        }
     }
 
     /**

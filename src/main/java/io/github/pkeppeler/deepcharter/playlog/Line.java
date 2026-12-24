@@ -40,13 +40,14 @@ public sealed interface Line {
             implements Line {}
 
     /**
-     * Money in or out of a charter's account or debt. {@code player} and {@code minutes} are who did it and when, and
-     * are left out for what nobody did, such as a message's bonus. An income is {@code accountChange - debtChange}, a
-     * price the other way about.
+     * Money in or out of a charter's account or debt. {@code way} is {@code in}, {@code out} or {@code refund}, which
+     * is money a charter paid coming back and no income. {@code player} and {@code minutes} are who did it and when,
+     * and are left out for what nobody did, such as a message's bonus or a refund.
      */
     record Money(
             Optional<Integer> player,
             Optional<Double> minutes,
+            String way,
             List<Item> parts,
             long accountChange,
             long debtChange,
@@ -140,6 +141,7 @@ public sealed interface Line {
             case Money money -> {
                 money.player().ifPresent(player -> json.addProperty("player", player));
                 money.minutes().ifPresent(minutes -> json.addProperty("minutes", minutes));
+                json.addProperty("way", money.way());
                 JsonArray parts = new JsonArray();
                 money.parts().forEach(item -> {
                     JsonObject part = new JsonObject();

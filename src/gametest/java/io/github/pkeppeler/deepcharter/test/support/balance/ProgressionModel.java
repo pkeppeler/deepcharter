@@ -372,12 +372,17 @@ public final class ProgressionModel {
                         .transmission()
                         .map(TransmissionCatalog::require)
                         .filter(heard::add)
-                        .flatMap(Transmission::bonus)
-                        .map(bonus -> whatIf.prices().of(Entries.of("bonus/" + bonus.getSerializedName())))
+                        .map(this::paidBy)
                         .orElse(0.0);
             }
         }
         return 0;
+    }
+
+    private double paidBy(Transmission message) {
+        return message.bonus()
+                .map(bonus -> whatIf.prices().of(Entries.of("bonus/" + bonus.getSerializedName())))
+                .orElse(0.0);
     }
 
     /** What the messages first heard in this zone, or on the way into its layer, pay the charter. */
@@ -388,9 +393,7 @@ public final class ProgressionModel {
         double paid = 0;
         for (Transmission message : here) {
             if (heard.add(message)) {
-                paid += message.bonus()
-                        .map(bonus -> whatIf.prices().of(Entries.of("bonus/" + bonus.getSerializedName())))
-                        .orElse(0.0);
+                paid += paidBy(message);
             }
         }
         return paid;

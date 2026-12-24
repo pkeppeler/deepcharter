@@ -8,7 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
-import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
+import io.github.pkeppeler.deepcharter.client.market.LinesButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
@@ -433,7 +433,7 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             // needs a 12 pixel button for a clear row
             // above and below it, and a two line label (the work orders, which sit 2 and 10 pixels down) a 20
             // pixel one.
-            int needed = button instanceof OrderRowButton
+            int needed = button instanceof LinesButton
                     ? MIN_TWO_LINE_BUTTON
                     : face ? MIN_BUTTON_HEIGHT : Minecraft.getInstance().font.lineHeight + 2;
             if (!face && button.getWidth() < width) {

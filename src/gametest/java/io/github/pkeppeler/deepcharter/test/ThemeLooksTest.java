@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.ContinuityLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
+import io.github.pkeppeler.deepcharter.client.theme.MarkerLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.theme.PlinthLook;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.theme.TowChainLook;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
+import io.github.pkeppeler.deepcharter.client.theme.WreckMarkerLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
@@ -239,7 +241,17 @@ public class ThemeLooksTest {
                                 0xFFFFC857,
                                 0xFF66F0D0,
                                 0xFF66F0D0),
-                        new ScannerLook.Cavity(0x60FFB020, 0xFFFFB020, 0xFFFFB020, 0x40C0C8D4, 0xC0C0C8D4)),
+                        new ScannerLook.Cavity(0x60FFB020, 0xFFFFB020, 0xFFFFB020, 0x40C0C8D4, 0xC0C0C8D4),
+                        new ScannerLook.Explored(
+                                0xFFFFC857,
+                                10,
+                                5,
+                                0xFFF4E8F0,
+                                0xFFC06CE0,
+                                0xFF4A6CFF,
+                                0x48000000,
+                                0xC07CE0FF,
+                                0xA838F06E)),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,
@@ -257,7 +269,8 @@ public class ThemeLooksTest {
                         0xFF7FE8FF,
                         4,
                         0xFFFFFFFF,
-                        4,
+                        // #2272: 3, not 4, so a five-figure "owes" row stays left of the status rows at 320 wide.
+                        3,
                         // #1919: under chat's lowest line.
                         2,
                         // #1642: lowered from 0.5; only for a GUI too narrow for the line under chat since #1919.
@@ -386,6 +399,12 @@ public class ThemeLooksTest {
                         8,
                         10.0),
                 ContinuityLook.of(area("continuity", null)));
+        expect(
+                helper,
+                "marker",
+                new MarkerLook(9, 2, 0xFFE8E8F0, 0xFF000000, 64, 1000, 160),
+                MarkerLook.of(area("marker", null)));
+        expect(helper, "wreck_marker", new WreckMarkerLook(0xFFFF7A2A), WreckMarkerLook.of(area("wreck_marker", null)));
         helper.succeed();
     }
 
@@ -859,6 +878,8 @@ public class ThemeLooksTest {
                 "sonar",
                 "suit",
                 "continuity",
+                "marker",
+                "wreck_marker",
                 "plinth")) {
             areas.put(name, area(name, null));
         }

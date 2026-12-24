@@ -210,14 +210,29 @@ public class EconomyBalanceTest {
         EconomyEntry iron = OreType.IRONIUM.sale();
         expectRefused(helper, "a thing is even with itself", () -> Rules.evenOrder(iron));
         expectRefused(helper, "a bounty is a work order", () -> Rules.evenOrder(Entries.of("tow_job")));
-        expectRefused(helper, "a restore takes ironium", () -> Rules.evenRestore(Chassis.PROSPECTOR, iron));
-        expectRefused(helper, "a Mole's restore takes a catalyst", () -> Rules.evenRestore(Chassis.MOLE, iron));
-        // The order's ore sells for $600: too little for a prize of $1,000, and more than anyone would give for $100.
+        expectRefused(helper, "a restore takes ironium", () -> Sources.evenRestore(Chassis.PROSPECTOR, iron));
+        expectRefused(helper, "a Mole's restore takes a catalyst", () -> Sources.evenRestore(Chassis.MOLE, iron));
+        expectRefused(helper, "a bounty is bought", () -> Sources.evenPurchase(Entries.of("tow_job")));
+        expectRefused(helper, "the shop sells ironium", () -> Sources.evenPurchase(iron));
+        // What is even for a thing found is not for a thing paid, and one order's ore is not another payment's.
+        EconomyEntry einsteinium = OreType.EINSTEINIUM.sale();
+        EconomyEntry prize = LooseEntries.payout("prize", Often.NO_LIMIT, 2_000);
+        for (Rule rule : List.of(
+                Sources.evenRestore(Chassis.PROSPECTOR, einsteinium),
+                Sources.evenPurchase(einsteinium),
+                Rules.evenOrder(hands))) {
+            for (EconomyEntry entry : List.of(prize, einsteinium)) {
+                List<String> problems = LeftOut.uneven(Map.of(entry, rule));
+                expect(helper, problems.size() == 1, "%s passes as %s", entry, rule);
+                expectSays(helper, problems.getFirst(), entry.id().toString(), WHERE, COMMAND);
+            }
+        }
+        // The order's ore sells for $600: too little for a pay of $1,000, and more than anyone would give for $100.
         for (long dollars : new long[] {1_000, 100}) {
-            EconomyEntry prize = LooseEntries.payout("prize", Often.NO_LIMIT, dollars);
-            List<String> problems = LeftOut.uneven(Map.of(prize, Rules.evenOrder(hands)));
+            EconomyEntry pay = LooseEntries.payout("order/founders_hands", Often.NO_LIMIT, dollars);
+            List<String> problems = LeftOut.uneven(Map.of(pay, Rules.evenOrder(hands)));
             expect(helper, problems.size() == 1, "$%s for ore worth $600 passes as even", dollars);
-            expectSays(helper, problems.getFirst(), "deepcharter:prize", "deepcharter:ore/bronzium", WHERE, COMMAND);
+            expectSays(helper, problems.getFirst(), "not even", "deepcharter:ore/bronzium", WHERE, COMMAND);
         }
         helper.succeed();
     }

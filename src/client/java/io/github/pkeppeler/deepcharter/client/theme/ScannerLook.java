@@ -56,6 +56,7 @@ import java.util.Map;
  * @param locator the wreck locator's panel beside the scanner (#1676)
  * @param finds how the scanner draws a find (#1659)
  * @param cavity how the scanner draws a cavity under the pod (#1392)
+ * @param explored how the explored map draws its crosshair and its depths (#2264)
  */
 public record ScannerLook(
         int cellPixels,
@@ -97,7 +98,8 @@ public record ScannerLook(
         int rockGrainLevels,
         Locator locator,
         Finds finds,
-        Cavity cavity) {
+        Cavity cavity,
+        Explored explored) {
     /**
      * How the scanner draws the gaps it senses under the pod (#1392): the open cells the pod would fall through,
      * under its column, washed and edged, and the nearest hard fall's depth at the bottom of the map.
@@ -219,6 +221,43 @@ public record ScannerLook(
         }
     }
 
+    /**
+     * The explored map (#2264). Its frames and its type are the terminals' ({@code theme/crt.json}).
+     *
+     * @param crosshairColor the crosshair, the place the three views share
+     * @param crosshairPixels GUI pixels the crosshair's marks reach in from a view's edges
+     * @param crosshairBoxPixels GUI pixels from the crosshair's middle to the box round it
+     * @param shallowColor the shallowest open space in the view from above, at all depths
+     * @param middleColor open space half way down
+     * @param deepColor the deepest
+     * @param rememberedShadeColor laid over what the map only remembers, so the scan of now stands out of it
+     * @param scanColor the frame round the scan of now, and the line where it crosses another view
+     * @param podAwayColor the hollow mark of a pod that is not in the level or cut shown, and its label
+     */
+    public record Explored(
+            int crosshairColor,
+            int crosshairPixels,
+            int crosshairBoxPixels,
+            int shallowColor,
+            int middleColor,
+            int deepColor,
+            int rememberedShadeColor,
+            int scanColor,
+            int podAwayColor) {
+        static Explored of(ThemeData d) {
+            return new Explored(
+                    d.color("mapCrosshairColor"),
+                    d.integer("mapCrosshairPixels", 0, 40),
+                    d.integer("mapCrosshairBoxPixels", 1, 20),
+                    d.color("mapShallowColor"),
+                    d.color("mapMiddleColor"),
+                    d.color("mapDeepColor"),
+                    d.color("mapRememberedShadeColor"),
+                    d.color("mapScanColor"),
+                    d.color("mapPodAwayColor"));
+        }
+    }
+
     public static ScannerLook current() {
         return UiTheme.current().scanner();
     }
@@ -268,6 +307,7 @@ public record ScannerLook(
                 d.integer("rockGrainLevels", 0, 32),
                 Locator.of(d),
                 Finds.of(d),
-                Cavity.of(d));
+                Cavity.of(d),
+                Explored.of(d));
     }
 }

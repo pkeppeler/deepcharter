@@ -130,6 +130,11 @@ public final class FindSets {
         return done;
     }
 
+    /** Whether finds glint on {@code player}'s scanners from tier 1: their charter's layer 1 set is whole. */
+    public static boolean hasFindPerk(MinecraftServer server, UUID player) {
+        return completedFor(server, player).contains(FindKind.CLAIM_TOOLS);
+    }
+
     /**
      * Why {@code player} may not stand a plinth at {@code pos}: it stands only on the colony's pad, from its ground up
      * to the height the pad is cleared to, and for a player on a charter. Empty when it may.

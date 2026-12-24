@@ -3,7 +3,7 @@ package io.github.pkeppeler.deepcharter.economy;
 import java.util.List;
 
 /** Money that moves a charter's account, and what it is for. */
-public sealed interface Payment permits Income, Price {
+public sealed interface Payment permits Income, Price, Refund {
     /**
      * What one entry has in a payment.
      *

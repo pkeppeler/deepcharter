@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.economy.Payment;
 import io.github.pkeppeler.deepcharter.economy.Price;
+import io.github.pkeppeler.deepcharter.economy.Refund;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -329,7 +330,16 @@ public final class CharterData extends SavedData {
      * refused.
      */
     Optional<CharterRefusal> deposit(CharterId id, Income income) {
-        long amount = income.dollars();
+        return credit(id, income);
+    }
+
+    /** Gives {@code refund} back to the account, under the rules of {@link #deposit}. */
+    Optional<CharterRefusal> refund(CharterId id, Refund refund) {
+        return credit(id, refund);
+    }
+
+    private Optional<CharterRefusal> credit(CharterId id, Payment payment) {
+        long amount = payment.dollars();
         if (amount <= 0) {
             return Optional.of(CharterRefusal.INVALID_AMOUNT);
         }
@@ -337,7 +347,7 @@ public final class CharterData extends SavedData {
         if (charter.isPresent() && charter.get().account() > Long.MAX_VALUE - amount) {
             return Optional.of(CharterRefusal.ACCOUNT_FULL);
         }
-        return move(id, income, found -> found.withAccount(found.account() + amount));
+        return move(id, payment, found -> found.withAccount(found.account() + amount));
     }
 
     /**
@@ -381,25 +391,24 @@ public final class CharterData extends SavedData {
     }
 
     /**
-     * Credits a sale for {@code income}, which must be positive: half of it, rounded up, pays the debt until that is
-     * clear, and the rest goes to the account.
+     * Credits a sale for {@code income}, which must be positive, to the debt and the account as {@link SaleSplit}
+     * divides it.
      */
     Optional<CharterRefusal> sell(CharterId id, Income income) {
         long amount = income.dollars();
         if (amount <= 0) {
             return Optional.of(CharterRefusal.INVALID_AMOUNT);
         }
-        long half = (amount + 1) / 2;
         Optional<Charter> charter = find(id);
-        if (charter.isPresent()) {
-            long toAccount = amount - Math.min(charter.get().debt(), half);
-            if (charter.get().account() > Long.MAX_VALUE - toAccount) {
-                return Optional.of(CharterRefusal.ACCOUNT_FULL);
-            }
+        if (charter.isPresent()
+                && charter.get().account()
+                        > Long.MAX_VALUE
+                                - SaleSplit.of(amount, charter.get().debt()).toAccount()) {
+            return Optional.of(CharterRefusal.ACCOUNT_FULL);
         }
         return move(id, income, found -> {
-            long toDebt = Math.min(found.debt(), half);
-            return found.withAccount(found.account() + amount - toDebt).withDebt(found.debt() - toDebt);
+            SaleSplit split = SaleSplit.of(amount, found.debt());
+            return found.withAccount(found.account() + split.toAccount()).withDebt(split.stillOwed());
         });
     }
 

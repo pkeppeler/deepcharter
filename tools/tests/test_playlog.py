@@ -181,9 +181,10 @@ class PlayLog(unittest.TestCase):
         self.assertNotIn("could buy", text)
         self.assertIn("1 player: a hint, not proof", text)
 
-    def money(self, parts: list, way: int = 1, **more: object) -> dict:
+    def money(self, parts: list, way: str = "in", **more: object) -> dict:
         dollars = sum(part[2] for part in parts)
-        line = {"v": 1, "type": "money", "account_change": way * dollars, "debt_change": 0, "account": 500, "debt": 0,
+        sign = -1 if way == "out" else 1
+        line = {"v": 1, "type": "money", "way": way, "account_change": sign * dollars, "debt_change": 0, "account": 500, "debt": 0,
                 "parts": [dict(zip(("entry", "units", "dollars", "list"), part)) for part in parts]}
         line.update(more)
         return line
@@ -192,17 +193,19 @@ class PlayLog(unittest.TestCase):
         self.write([self.money([("ore/ironium", 3.0, 90, 30), ("ore/bronzium", 1.0, 60, 60)]),
                     self.money([("ore/ironium", 2.0, 48, 30)]),
                     self.money([("bonus/b1", 1.0, 100, 100)]),
-                    self.money([("part/drill_1", 1.0, 200, 200)], way=-1, player=1, minutes=9.0),
-                    self.money([("operator/deposit", 1.0, 500, 500)])])
+                    self.money([("part/drill_1", 1.0, 200, 200)], way="out", player=1, minutes=9.0),
+                    self.money([("operator/deposit", 1.0, 500, 500)]),
+                    self.money([("hangar/tug", 1.0, 100, 100)], way="refund")])
         text = self.report()
         self.assertIn("in ore/ironium: 2 times, 5 units, $138 | model: $30 each\n", text)
         self.assertIn("in bonus/b1: 1 time, 1 units, $100 | model: $100 each\n", text)
         self.assertIn("in operator/deposit: 1 time, 1 units, $500, put in by hand\n", text)
         self.assertIn("out part/drill_1: 1 time, 1 units, $200 | model: $200 each\n", text)
-        self.assertIn("in: $798\nout: $200\n", text)
+        self.assertIn("refund hangar/tug: 1 time, 1 units, $100 | model: $100 each\n", text)
+        self.assertIn("in: $798\nout: $200\nrefund: $100\n", text)
 
     def test_a_part_on_a_money_line_counts_toward_the_minutes_to_each_upgrade(self) -> None:
-        self.write([dive(1, 8.0, 180), self.money([("part/drill_1", 1.0, 200, 200)], way=-1, player=1, minutes=9.0)])
+        self.write([dive(1, 8.0, 180), self.money([("part/drill_1", 1.0, 200, 200)], way="out", player=1, minutes=9.0)])
         self.assertIn("drill_1: player 1 at 4.0 min", self.report())
 
     def test_a_money_line_with_a_broken_part_is_skipped(self) -> None:

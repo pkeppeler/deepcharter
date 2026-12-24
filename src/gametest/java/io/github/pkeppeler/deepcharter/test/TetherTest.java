@@ -337,26 +337,20 @@ public class TetherTest {
         });
     }
 
-    /** A tether clipped to a rescue tug hooks a wreck and refuses a working pod, as the tow cable does (#1627). */
+    /** A tether clipped to a rescue tug hooks a working pod, as the tow cable does (#2276). */
     @GameTest
-    public void aTetherClippedToATugTowsOnlyAWreck(GameTestHelper helper) {
+    public void aTetherClippedToATugHooksAWorkingPod(GameTestHelper helper) {
         PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(5.5, 2, 1.5));
         PodEntity working = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 6.5));
-        PodEntity wreck = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 6.5));
         MockPlayer person = onFoot(helper);
         PodComponents.register(tug, charterOf(helper, person));
-        wreck.setHull(0f);
         PodTether.clip(person.player(), tug);
         expect(
                 helper,
-                use(person.player(), working) == InteractionResult.FAIL && !PodTowing.isTowed(working),
-                "a tug on a tether must not hook a pod that still works");
-        expect(
-                helper,
-                use(person.player(), wreck).consumesAction()
-                        && Optional.of(tug.getUUID()).equals(PodTowing.towerId(wreck)),
-                "a tug on a tether hooks a wreck, its tower is %s",
-                PodTowing.towerId(wreck));
+                use(person.player(), working).consumesAction()
+                        && Optional.of(tug.getUUID()).equals(PodTowing.towerId(working)),
+                "a tug on a tether hooks a working pod, its tower is %s",
+                PodTowing.towerId(working));
         helper.succeed();
     }
 

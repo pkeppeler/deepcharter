@@ -303,6 +303,10 @@ public class PlayLogTest {
                 throw failure(helper, "a haul waits for its sale, the log added %s", linesAfter(stage, from));
             }
             BlockPos processor = terminal(stage, 0, TerminalTypes.ORE_PROCESSOR);
+            // Half of this sale pays the debt: the line still carries the whole sale, once (#2272).
+            if (TestMoney.borrow(server, charter, 100_000).isPresent()) {
+                throw failure(helper, "borrowing should succeed");
+            }
             expectDone(
                     stage, miner, Terminals.act(miner.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));
             long dollars =
@@ -819,7 +823,7 @@ public class PlayLogTest {
             has(
                     stage,
                     one(stage, from, "money"),
-                    "{\"v\":1,\"account_change\":120,\"debt_change\":0,\"account\":" + account
+                    "{\"v\":1,\"way\":\"in\",\"account_change\":120,\"debt_change\":0,\"account\":" + account
                             + ",\"parts\":[{\"entry\":\"test/made_up_ware\",\"units\":3.0,\"dollars\":120,\"list\":40}]}");
             Price price = LooseEntries.charge("test/made_up_charge", Cost.Kind.CHOICE, Often.NO_LIMIT, 25)
                     .price();
@@ -830,7 +834,7 @@ public class PlayLogTest {
             has(
                     stage,
                     one(stage, from, "money"),
-                    "{\"account_change\":-25,\"parts\":[{\"entry\":\"test/made_up_charge\",\"units\":1.0,"
+                    "{\"way\":\"out\",\"account_change\":-25,\"parts\":[{\"entry\":\"test/made_up_charge\",\"units\":1.0,"
                             + "\"dollars\":25,\"list\":25}]}");
         });
     }
@@ -935,6 +939,18 @@ public class PlayLogTest {
             TestMoney.deposit(server, charter, 5);
             nobody(stage, from);
 
+            // A refund inside another player's action is nobody's, and is no income.
+            from = size(stage);
+            PlayLog.acting(
+                    miner.player(),
+                    () -> Charters.refund(
+                            server,
+                            charter,
+                            LooseEntries.charge("test/refunded", Cost.Kind.CHOICE, Often.NO_LIMIT, 30)
+                                    .refund()));
+            nobody(stage, from);
+            has(stage, one(stage, from, "money"), "{\"way\":\"refund\",\"account_change\":30}");
+
             // A message's bonus that an action sets off is nobody's.
             from = size(stage);
             PlayLog.acting(miner.player(), () -> {
@@ -964,7 +980,7 @@ public class PlayLogTest {
     @GameTest
     public void aPartOfAPaymentIsWrittenWithTheKeysOfItsRecord(GameTestHelper helper) {
         Line money = new Line.Money(
-                Optional.empty(), Optional.empty(), List.of(new Line.Item("x", 1.0, 1L, 1L)), 1L, 0L, 1L, 0L);
+                Optional.empty(), Optional.empty(), "in", List.of(new Line.Item("x", 1.0, 1L, 1L)), 1L, 0L, 1L, 0L);
         Set<String> written = new TreeSet<>(JsonParser.parseString(Line.write(money))
                 .getAsJsonObject()
                 .getAsJsonArray("parts")

@@ -25,7 +25,7 @@ FIELDS = {
     "dive": {"player": int, "crew": list, "minutes": NUMBER, "start_minutes": NUMBER, "seconds": int, "chassis": str,
              "parts": dict, "layer": int, "zone": str, "depth": int, "litres": NUMBER, "hull": dict, "ores": dict,
              "dollars": int, "carried": int, "result": str},
-    "money": {"parts": list, "account_change": int, "debt_change": int, "account": int, "debt": int},
+    "money": {"way": str, "parts": list, "account_change": int, "debt_change": int, "account": int, "debt": int},
     "loss": {"player": int, "minutes": NUMBER, "chassis": str, "parts": dict, "layer": int, "zone": str, "depth": int,
              "at_home": bool, "dollars_lost": int},
     "back": {"player": int, "minutes": NUMBER, "chassis": str, "layer": int, "zone": str, "at_home": bool,
@@ -152,7 +152,7 @@ def money_lines(lines: list[dict]) -> list[str]:
     for line in lines:
         if line["type"] != "money":
             continue
-        way = "in" if line["account_change"] - line["debt_change"] > 0 else "out"
+        way = line["way"]
         for part in line["parts"]:
             total = totals.setdefault((way, part["entry"]), [0, 0.0, 0, part["list"]])
             total[0] += 1
@@ -166,7 +166,7 @@ def money_lines(lines: list[dict]) -> list[str]:
         # An operator's amount is its own list price, which says nothing.
         figure = ", put in by hand" if entry.startswith("operator/") else f" | model: ${listed:,} each"
         out.append(f"{way} {entry}: {count(times, 'time')}, {units:g} units, ${paid:,}{figure}")
-    for way in ("in", "out"):
+    for way in ("in", "out", "refund"):
         out.append(f"{way}: ${sum(total[2] for (of, _), total in totals.items() if of == way):,}")
     return out
 

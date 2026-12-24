@@ -3,7 +3,10 @@ package io.github.pkeppeler.deepcharter.playlog;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.economy.Cost;
+import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.economy.Payment;
+import io.github.pkeppeler.deepcharter.economy.Price;
+import io.github.pkeppeler.deepcharter.economy.Refund;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
@@ -174,25 +177,32 @@ public final class PlayLog {
                             part.dollars(),
                             part.entry().dollars()))
                     .toList();
-            ServerPlayer payer = actor;
+            // A refund can come inside another player's purchase, which is not theirs to be given.
+            String way = switch (payment) {
+                case Income income -> "in";
+                case Price price -> "out";
+                case Refund refund -> "refund";
+            };
+            ServerPlayer payer = payment instanceof Refund ? null : actor;
             Optional<PlayLogData.State> state =
                     payer == null ? Optional.empty() : state(payer.level().getServer());
             if (payer == null || state.isEmpty()) {
                 write(new Line.Money(
-                        Optional.empty(), Optional.empty(), parts, accountChange, debtChange, account, debt));
+                        Optional.empty(), Optional.empty(), way, parts, accountChange, debtChange, account, debt));
                 return;
             }
             MinecraftServer server = payer.level().getServer();
             write(new Line.Money(
                     Optional.of(number(server, state.get(), payer.getUUID())),
                     Optional.of(minutesOf(playTime(payer))),
+                    way,
                     parts,
                     accountChange,
                     debtChange,
                     account,
                     debt));
             // Bought, when a price was paid: what a loss costs is told by the loss and the way back.
-            boolean bought = accountChange - debtChange < 0
+            boolean bought = payment instanceof Price
                     && payment.parts().stream()
                             .noneMatch(
                                     part -> part.entry() instanceof Cost cost && cost.kind() == Cost.Kind.AFTER_LOSS);

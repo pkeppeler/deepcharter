@@ -1,7 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.client.market.AccountHud;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.MoneyLine;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.List;
@@ -20,7 +21,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -58,7 +58,7 @@ public class OreProcessorScenario extends EvidenceScenario {
             });
 
             ClientWait.until(
-                    context, "the account line", client -> AccountHud.text().isPresent());
+                    context, "the account line", client -> ClientCharter.view().isPresent());
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen screen =
@@ -71,11 +71,8 @@ public class OreProcessorScenario extends EvidenceScenario {
             ClientWait.until(
                     context,
                     "an account line ending $" + cargo,
-                    client -> AccountHud.text()
-                            .map(text -> text.getString().replace(",", "").endsWith("$" + cargo))
-                            .orElse(false),
-                    client -> "the account line "
-                            + AccountHud.text().map(Component::getString).orElse("(none)"));
+                    client -> MoneyLine.read(client).replace(",", "").endsWith("$" + cargo),
+                    client -> "the account line " + MoneyLine.read(client));
             still(context, "processor-after-cargo-sale");
 
             long total = cargo + OreType.IRONIUM.value() + OreType.SILVERIUM.value();
@@ -83,11 +80,8 @@ public class OreProcessorScenario extends EvidenceScenario {
             ClientWait.until(
                     context,
                     "an account line ending $" + total,
-                    client -> AccountHud.text()
-                            .map(text -> text.getString().replace(",", "").endsWith("$" + total))
-                            .orElse(false),
-                    client -> "the account line "
-                            + AccountHud.text().map(Component::getString).orElse("(none)"));
+                    client -> MoneyLine.read(client).replace(",", "").endsWith("$" + total),
+                    client -> "the account line " + MoneyLine.read(client));
             still(context, "processor-after-inventory-sale");
 
             // #1445: the withdraw list runs from the dearest ore down, as the price column does. The ore goes into the

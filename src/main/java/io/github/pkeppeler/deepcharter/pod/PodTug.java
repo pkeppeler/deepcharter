@@ -20,8 +20,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The rescue tug's own rules (#1627, ADR 0129), beside the ones the parts it shares with every pod ask of it: its tank
- * and what it carries here; no drill in {@link PodDrill}; a cable for wrecks only in {@link PodTowing}; only a fuel
- * tank part in {@link Chassis#takes}; lost, not wrecked, in the wreck feature; bought, capped and docked at the hangar.
+ * and what it carries here; no drill in {@link PodDrill}; one tow load for every pod in {@link PodTowing}; only a fuel
+ * tank part in {@link Chassis#takes}; lost, not wrecked, in the wreck feature; bought and docked at the hangar.
  * It burns fuel as any pod does and strands when it runs dry.
  */
 public final class PodTug {
@@ -82,6 +82,32 @@ public final class PodTug {
         spill(tug);
         PodTowing.releaseTowed(tug);
         RETIRING.putIfAbsent(tug, why);
+    }
+
+    /** Whether the tug's tow cable is still in its hold: without it the tug is not paid back (#2271). */
+    public static boolean hasCable(PodEntity tug) {
+        return tug.cargo().holds(PodRegistry.TOW_CABLE);
+    }
+
+    /** Whether the tug leaves the world at the end of this tick: it has docked or been lost. */
+    public static boolean retiring(PodEntity tug) {
+        return RETIRING.containsKey(tug);
+    }
+
+    /**
+     * Server only: the hangar takes a parked, empty tug back (#2271). Its tow cable goes with it, so that a tug paid
+     * back leaves nothing to keep; whatever else it carries drops where it stood. It is removed at once, so its place
+     * is free in the same tick.
+     */
+    public static void takeBack(PodEntity tug) {
+        if (!tug.chassis().isTug() || tug.level().isClientSide()) {
+            throw new IllegalArgumentException("only a server's rescue tug is taken back: " + tug);
+        }
+        if (tug.cargo().isReadable()) {
+            tug.cargo().takeOne(tug, HoldReason.GEAR, PodRegistry.TOW_CABLE);
+        }
+        spill(tug);
+        Pods.remove(tug, PodReason.TAKEN_BACK);
     }
 
     /**
