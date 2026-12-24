@@ -19,6 +19,9 @@ import stable_floats  # noqa: E402
 SOURCES = ("drifter.py", "drifter_forms/*.py")
 # What IEEE 754 or the arithmetic fixes to the last digit, so the nudge leaves it.
 EXACT = ("ceil", "degrees", "floor", "inf", "pi", "radians", "sqrt")
+# A power that calls libm past the nudge: `**` with an exponent that is not a whole number literal, or the built-in pow. It
+# does not see a float base raised to a large whole number, which libm may also round either way.
+PAST_THE_NUDGE = re.compile(r"\*\*(?! *\d+(?![\d.]))|(?<![.\w])pow\(")
 # Hand-kept files that hold such numbers: no generator writes them.
 HAND_KEPT = {
     "src/gametest/resources/data/deepcharter/worldgen/noise_settings/campaign_sample.json",
@@ -41,8 +44,7 @@ class Sources(unittest.TestCase):
                 with self.subTest(path=path.name):
                     self.assertNotIn("from math import", text, "call math.name, so the nudge reaches it")
                     self.assertFalse(set(re.findall(r"\bmath\.(\w+)", text)) - set(libm_nudge.NUDGED) - set(EXACT))
-                    # `**` calls libm's pow past the nudge.
-                    self.assertFalse(re.findall(r"\*\* *\d*\.\d+", text), "use math.pow for a fractional power")
+                    self.assertFalse(PAST_THE_NUDGE.findall(text), "use math.pow for any power but a whole number literal")
 
 
 class Committed(unittest.TestCase):
@@ -51,7 +53,11 @@ class Committed(unittest.TestCase):
             ["git", "ls-files", "-z", "--", "src/*.json"], cwd=ROOT, env=git_env.clean_env(ROOT), capture_output=True, text=True, check=True
         )
         raw = {name for name in listed.stdout.split("\0") if name and RAW_FLOAT.search((ROOT / name).read_text())}
-        self.assertEqual(sorted(HAND_KEPT), sorted(raw), "a generator writes its JSON with stable_floats.dumps")
+        self.assertEqual(
+            sorted(HAND_KEPT), sorted(raw),
+            "a file only on the right holds a raw float: if generated, write it with stable_floats.dumps, if hand-written, add it "
+            "to HAND_KEPT. A file only on the left holds no such number any more: remove it from HAND_KEPT",
+        )
 
 
 class Stable(unittest.TestCase):

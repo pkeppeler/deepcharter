@@ -30,6 +30,8 @@ def stale(name: str, direction: int) -> list[str]:
     """The files the generator `name` builds that differ from the committed ones, with libm moved up (1) or down (-1)."""
     run = subprocess.run(
         [sys.executable, "-c", RUN, str(TOOLS), name, str(direction), *NUDGED],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True,
     )
+    if run.returncode:
+        raise AssertionError(f"{name} failed with libm nudged {direction:+}:\n{run.stderr}")
     return json.loads(run.stdout)
