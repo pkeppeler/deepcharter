@@ -1029,7 +1029,7 @@ public final class PodMenu extends SlottedMenu {
 
         @Override
         public ItemStack getItem(int window) {
-            return gone() ? ItemStack.EMPTY : owner.cargo().stackAt(holdIndex(window));
+            return gone() ? ItemStack.EMPTY : owner.cargo().liveStackAt(holdIndex(window));
         }
 
         @Override

@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.Cost;
@@ -82,6 +83,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -780,26 +782,40 @@ public class PlayLogTest {
         });
     }
 
+    /** A record as version 1 saved it: a player, a dive still out and a loss, and neither stays nor hold counts. */
+    private static final String VERSION_1 = """
+            {version:1,log:{
+              players:["00000000-0000-0000-0000-000000000007"],
+              dives:[{pilot:"00000000-0000-0000-0000-000000000007",pod:"00000000-0000-0000-0000-000000000008",
+                crew:[],start:100L,seen:200L,aboard:100L,arrived:0b,teleported:0b,
+                build:{chassis:"mole",parts:{}},reach:{layer:1,zone:"stone_benches",depth:90},
+                before:{ores:{},colony_dollars:0L,outpost_dollars:0L,full:0b,heavy:0b},
+                hold:{ores:{ironium:2},colony_dollars:60L,outpost_dollars:48L,full:0b,heavy:0b},
+                burn:{litres:1.0f,in_tank:9.0f,stranded:0b},hull:{}}],
+              losses:[{pod:"00000000-0000-0000-0000-000000000009",pilot:"00000000-0000-0000-0000-000000000007",
+                at:50L,chassis:"mole",layer:1,zone:"stone_benches",at_home:0b,cost:0L}]}}
+            """;
+
     /** A record of the version before this one keeps its players and is written back as this one. */
     @GameTest
     public void aRecordFromTheVersionBeforeStillLoads(GameTestHelper helper) {
-        CompoundTag body = new CompoundTag();
-        net.minecraft.nbt.ListTag players = new net.minecraft.nbt.ListTag();
-        players.add(net.minecraft.nbt.StringTag.valueOf("00000000-0000-0000-0000-000000000007"));
-        body.put("players", players);
-        body.put("dives", new net.minecraft.nbt.ListTag());
-        body.put("losses", new net.minecraft.nbt.ListTag());
-        CompoundTag saved = new CompoundTag();
-        saved.putInt("version", 1);
-        saved.put("log", body);
+        CompoundTag saved;
+        try {
+            saved = TagParser.parseCompoundFully(VERSION_1);
+        } catch (CommandSyntaxException e) {
+            throw new IllegalStateException("the version 1 record is not SNBT", e);
+        }
         CompoundTag again = (CompoundTag) PlayLogData.CODEC
                 .encodeStart(
                         NbtOps.INSTANCE,
                         PlayLogData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
                 .getOrThrow();
+        CompoundTag log = again.getCompoundOrEmpty("log");
         if (again.getIntOr("version", 0) != PlayLogData.VERSION
                 || PlayLogData.VERSION == 1
-                || again.getCompoundOrEmpty("log").getListOrEmpty("players").size() != 1) {
+                || log.getListOrEmpty("players").size() != 1
+                || log.getListOrEmpty("dives").size() != 1
+                || log.getListOrEmpty("losses").size() != 1) {
             throw failure(helper, "a version 1 record should be read and kept, wrote %s", again);
         }
         helper.succeed();

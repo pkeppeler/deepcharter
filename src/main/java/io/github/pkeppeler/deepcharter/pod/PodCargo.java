@@ -360,11 +360,19 @@ public final class PodCargo {
     }
 
     /**
-     * The stack in slot {@code index} itself, not a copy, for the pod screen's container; empty for an empty slot, one
-     * past the hold's reach, or while the saved cargo is unreadable. A change to it is the caller's to report with
-     * {@link #changed}.
+     * The stack in slot {@code index}, a copy; empty for an empty slot, one past the hold's reach, or while the saved
+     * cargo is unreadable. To change the hold, use a verb that takes a {@link HoldReason}.
      */
     public ItemStack stackAt(int index) {
+        return liveStackAt(index).copy();
+    }
+
+    /**
+     * As {@link #stackAt}, but the hold's own stack, for the pod screen's container, which changes it in place as
+     * vanilla's menus do. Whoever changes it reports that with {@link #changed}, or the play log does not see it until
+     * the next change.
+     */
+    ItemStack liveStackAt(int index) {
         if (unreadable != null || index < 0 || index >= slots.size()) {
             return ItemStack.EMPTY;
         }
@@ -392,7 +400,7 @@ public final class PodCargo {
      * slot.
      */
     public ItemStack removeAt(PodEntity pod, HoldReason why, int index, int amount) {
-        ItemStack there = stackAt(index);
+        ItemStack there = liveStackAt(index);
         if (there.isEmpty() || amount <= 0) {
             return ItemStack.EMPTY;
         }
