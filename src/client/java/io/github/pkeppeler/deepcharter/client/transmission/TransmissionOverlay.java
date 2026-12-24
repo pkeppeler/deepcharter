@@ -269,6 +269,11 @@ public final class TransmissionOverlay {
         return current != null;
     }
 
+    /** The arrival sound of the transmission or radio line on screen, whether or not the engine plays it. */
+    public static Optional<SoundInstance> voice() {
+        return current == null ? Optional.empty() : Optional.ofNullable(arrival);
+    }
+
     /** The transmission on screen, if any. A radio line of Hal's is none. */
     public static Optional<Transmission> transmission() {
         return Optional.ofNullable(current).map(Current::transmission);

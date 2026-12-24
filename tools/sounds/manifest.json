@@ -36,8 +36,8 @@
     "pcm_sha256": "fd1673f9ccf52fda7a1cd18c0e1a92f35a1af40d9a913218e520a610f1694b15"
   },
   "ambient/layer_2_loop": {
-    "ogg_sha256": "034d8021650262a41f1cdbbd77e9aae4bf90a830ad0d7428add1b83d8fd42ff8",
-    "pcm_sha256": "cd3c9e43f346820b48e6b37843f1e70b6da2e221f9b8b4cdd0e866d40ad8c53d"
+    "ogg_sha256": "4595d7d6eb74d2640000d0e765c2ee2d48ff89fe9771522ed89bd58e661b593c",
+    "pcm_sha256": "2247bdf5bf51564d3b97472adc8625bd937eeaf470ad7a2d2a34e26ea6189031"
   },
   "ambient/surface_groan": {
     "ogg_sha256": "458b376f16a80098252bb985c0a49ad5fa2d160e5b5ad7c9cde43806dceb7bb7",

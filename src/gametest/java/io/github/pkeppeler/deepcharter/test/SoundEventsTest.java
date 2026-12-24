@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.DreadLevel;
+import io.github.pkeppeler.deepcharter.sound.DroneShare;
 import io.github.pkeppeler.deepcharter.sound.SoundTuning;
 import io.github.pkeppeler.deepcharter.sound.phonograph.Recording;
 import java.io.IOException;
@@ -505,6 +506,40 @@ public class SoundEventsTest {
                 dreadNear(half, 1f - (1f - duck) / 2),
                 "the drone keeps %s under a bed heard at half, expected half the duck",
                 half);
+        helper.succeed();
+    }
+
+    /** The duck under voices falls to full within its fall and comes back within its rise, a step a tick (#2304). */
+    @GameTest
+    public void theDroneFallsUnderAVoiceAndComesBack(GameTestHelper helper) {
+        float level = 0f;
+        for (int t = 0; t < DREAD_TUNING.voiceDuckFallTicks(); t++) {
+            float next = DroneShare.voiceLevel(DREAD_TUNING, level, true);
+            expect(helper, next > level, "the duck went from %s to %s under a voice", level, next);
+            level = next;
+        }
+        expect(helper, dreadNear(level, 1f), "the duck at %s after its fall, expected all the way in", level);
+        for (int t = 0; t < DREAD_TUNING.voiceDuckRiseTicks(); t++) {
+            float next = DroneShare.voiceLevel(DREAD_TUNING, level, false);
+            expect(helper, next < level, "the duck went from %s to %s with no voice", level, next);
+            level = next;
+        }
+        expect(helper, dreadNear(level, 0f), "the duck at %s after its rise, expected gone", level);
+        helper.succeed();
+    }
+
+    /** The drone keeps the lowest share asked of it, never the two multiplied (#2304). */
+    @GameTest
+    public void theDroneKeepsTheLowestShareAskedOfIt(GameTestHelper helper) {
+        float voice = DREAD_TUNING.voiceDuck();
+        float bed = DREAD_TUNING.droneDuck();
+        float none = DroneShare.lowest(DREAD_TUNING, 1f, 0f);
+        expect(helper, dreadNear(none, 1f), "the drone keeps %s with nothing asking, expected all of it", none);
+        float spoken = DroneShare.lowest(DREAD_TUNING, 1f, 1f);
+        expect(helper, dreadNear(spoken, voice), "the drone keeps %s under a voice, expected %s", spoken, voice);
+        float both = DroneShare.lowest(DREAD_TUNING, bed, 1f);
+        float lower = Math.min(bed, voice);
+        expect(helper, dreadNear(both, lower), "the drone keeps %s under both, expected %s", both, lower);
         helper.succeed();
     }
 

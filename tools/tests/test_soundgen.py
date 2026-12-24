@@ -387,15 +387,15 @@ class SurfaceWindTest(unittest.TestCase):
         return float(re.search(r"float SOUND_VOLUME = ([\d.]+)f;", source.read_text())[1])
 
     @staticmethod
-    def as_played(event, instance_volume=1.0):
+    def as_played(event, instance_volume=1.0, filters=""):
         """A Level for each file of the event: integrated LUFS, loudness range (LU), loudest 0.4 s (LUFS), true peak (dBFS), by ffmpeg's ebur128.
-        A file is repeated, because a click is shorter than the 0.4 s the meter needs."""
+        A file is repeated, because a click is shorter than the 0.4 s the meter needs. `filters` go before the meter, each ending in a comma."""
         sounds = json.loads((SOUNDS.parent.parent / "src/main/resources/assets/deepcharter/sounds.json").read_text())
         levels = []
         for entry in sounds[event]["sounds"]:
             ogg = soundgen.OUT / f"{entry['name'].removeprefix('deepcharter:')}.ogg"
             report = subprocess.run(
-                ["ffmpeg", "-nostdin", "-hide_banner", "-stream_loop", "9", "-i", str(ogg), "-af", "ebur128=peak=true", "-f", "null", "-"],
+                ["ffmpeg", "-nostdin", "-hide_banner", "-stream_loop", "9", "-i", str(ogg), "-af", f"{filters}ebur128=peak=true", "-f", "null", "-"],
                 check=True, capture_output=True, text=True,
             ).stderr
             gain = 20 * math.log10(entry.get("volume", 1.0) * instance_volume)
@@ -430,6 +430,75 @@ class SurfaceWindTest(unittest.TestCase):
         self.assertTrue(2 <= wind.spread <= 5, wind.spread)
         # Quiet, not gone: a silent surface would lose its place.
         self.assertGreater(wind.integrated, -40)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class LayerDroneTest(unittest.TestCase):
+    """#2304: with every slider at 100% each layer's drone sits under the pod's loops and over the surface wind, and ducked under a voice or a
+    terminal's hum it sits under those too. Levels are measured as SurfaceWindTest measures them."""
+
+    LAYERS = (1, 2)
+    VOICES = ("radio.hal", "music.terminal")
+    SMALL_SPEAKERS = "highpass=f=120,"
+
+    def level(self, event, filters=""):
+        [level] = SurfaceWindTest.as_played(event, filters=filters)
+        return level
+
+    @staticmethod
+    def voice_duck_db():
+        """The gain in dB of the drone's share under a voice, read from SoundTuning."""
+        source = SOUNDS.parent.parent / "src/main/java/io/github/pkeppeler/deepcharter/sound/SoundTuning.java"
+        return 20 * math.log10(float(re.search(r"float VOICE_DUCK = ([\d.]+)f;", source.read_text())[1]))
+
+    def test_every_biomes_loop_is_the_winds_or_a_drone_measured_here(self):
+        loops = set()
+        for biome in (SOUNDS.parent.parent / "src/main/resources/data/deepcharter/worldgen/biome").glob("*.json"):
+            ambient = json.loads(biome.read_text()).get("attributes", {}).get("minecraft:audio/ambient_sounds", {})
+            if "loop" in ambient:
+                loops.add(ambient["loop"].removeprefix("deepcharter:"))
+        self.assertEqual(loops, {SurfaceWindTest.WIND, *(f"ambient.layer_{layer}_loop" for layer in self.LAYERS)})
+
+    def test_at_rest_each_drones_loudest_swell_is_well_under_every_pod_loop(self):
+        for event in (loop for loop in SurfaceWindTest.LOOPS if loop.startswith("pod.")):
+            quietest = min(level.loudest for level in SurfaceWindTest.as_played(event))
+            for layer in self.LAYERS:
+                with self.subTest(layer=layer, under=event):
+                    self.assertLess(self.level(f"ambient.layer_{layer}_loop").loudest, quietest - 6)
+
+    def test_ducked_each_drones_loudest_swell_is_well_under_speech_and_the_terminals_hum(self):
+        duck = self.voice_duck_db()
+        for event in self.VOICES:
+            instance_volume = SurfaceWindTest.transmission_volume() if event == "radio.hal" else 1.0
+            quietest = min(level.integrated for level in SurfaceWindTest.as_played(event, instance_volume))
+            for layer in self.LAYERS:
+                with self.subTest(layer=layer, under=event):
+                    self.assertLess(self.level(f"ambient.layer_{layer}_loop").loudest + duck, quietest - 6)
+
+    def test_each_drone_is_no_quieter_than_the_surface_wind_on_small_speakers(self):
+        # A 120 Hz high-pass stands in for a laptop's speakers, which play little of a drone's lowest tones.
+        wind = self.level(SurfaceWindTest.WIND, filters=self.SMALL_SPEAKERS)
+        for layer in self.LAYERS:
+            with self.subTest(layer=layer):
+                drone = self.level(f"ambient.layer_{layer}_loop", filters=self.SMALL_SPEAKERS)
+                self.assertGreaterEqual(drone.loudest, wind.loudest)
+
+    def test_each_drone_is_heavier_than_the_surface_wind_ducked_or_not(self):
+        wind = self.level(SurfaceWindTest.WIND)
+        duck = self.voice_duck_db()
+        for layer in self.LAYERS:
+            with self.subTest(layer=layer):
+                drone = self.level(f"ambient.layer_{layer}_loop")
+                self.assertGreater(drone.integrated + duck, wind.integrated)
+                self.assertGreater(drone.loudest + duck, wind.loudest)
+
+    def test_the_creak_and_the_knock_stand_a_little_over_their_drone(self):
+        for layer in self.LAYERS:
+            drone = self.level(f"ambient.layer_{layer}_loop")
+            for shot in ("creak", "knock"):
+                with self.subTest(layer=layer, shot=shot):
+                    over = self.level(f"ambient.layer_{layer}_{shot}").loudest - drone.loudest
+                    self.assertTrue(0 < over <= 6, over)
 
 
 if __name__ == "__main__":
