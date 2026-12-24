@@ -104,7 +104,15 @@ public final class StageFile {
                     .count();
             suit.add("\"%s\": %d".formatted(track.id(), tier));
         }
-        return "{\"chassis\": \"%s\", \"parts\": {%s}, \"suit\": {%s}}"
-                .formatted(rig.chassis().id(), parts, String.join(", ", suit));
+        String tools = Buy.all().stream()
+                .filter(buy -> buy instanceof Buy.Tool && rig.owned().contains(buy.id()))
+                .map(buy -> "\"" + buy.id() + "\"")
+                .collect(Collectors.joining(", "));
+        return "{\"chassis\": \"%s\", \"parts\": {%s}, \"suit\": {%s}%s}"
+                .formatted(
+                        rig.chassis().id(),
+                        parts,
+                        String.join(", ", suit),
+                        tools.isEmpty() ? "" : ", \"tools\": [" + tools + "]");
     }
 }

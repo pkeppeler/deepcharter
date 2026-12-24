@@ -58,7 +58,7 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
                 }
                 return mock;
             });
-            server.runCommand("deepcharter start layer_3");
+            server.runCommand("deepcharter start layer_4");
             ClientWait.until(
                     context,
                     "the shafts dug as far as they can be, and everybody signed on with a Mole",
@@ -73,14 +73,14 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
                     () -> server.computeOnServer(running -> started(running).toString()));
             context.waitTicks(60); // tick-wait: two more looks for room, which must not repeat the line
             server.runOnServer(running -> {
-                require(started(running).unfitted().size() == CREW, "a Prospector stands in a full hangar");
+                require(started(running).unfitted().size() == CREW, "a bigger pod stands in a full hangar");
                 heard(operator, "The hangar has no room for your Prospector", 1);
                 heard(operator, "Later start: something built is in the way", 1);
                 filled.forEach(pos -> running.overworld().removeBlock(pos, false));
             });
             ClientWait.until(
                     context,
-                    "the Prospectors, once there is room",
+                    "the bigger pods, once there is room",
                     () -> server.computeOnServer(
                             running -> started(running).unfitted().isEmpty()),
                     () -> server.computeOnServer(running -> started(running).toString()));

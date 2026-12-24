@@ -14,20 +14,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The ore a pilot passes on cave walls, measured on real terrain (#2294): the one input of the progression model that
- * no table holds. It sends pilots down {@link CaveSurvey#PATCHES} patches of the campaign world and holds what they met
- * to {@code balance/cave-ore.txt}, which the model reads.
+ * The ore a pilot passes on cave walls and the danger they meet, measured on real terrain (#2294, #2316): the inputs
+ * of the progression model that no table holds. It sends pilots down {@link CaveSurvey#PATCHES} patches of the campaign
+ * world and holds what they met to {@code balance/cave-ore.txt}, which the model reads.
  */
 public class CaveOreSurveyTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(CaveOreSurveyTest.class);
     private static final String CAMPAIGN = "deepcharter:campaign_sample";
-    /** Seeded charters whose spread the test logs for docs/design/balance.md. */
+    /** Seeded charters whose spread the test logs. */
     private static final int LUCKY_CHARTERS = 200;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2000;
 
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
-    public void theOreOnCaveWallsIsWhatTheCommittedSurveySays(GameTestHelper helper) {
+    public void theOreAndTheDangerOfTheRockAreWhatTheCommittedSurveySays(GameTestHelper helper) {
         CaveSurvey survey = new CaveSurvey(helper.getLevel());
         List<FarChunks.At> chunks = survey.chunks();
         int[] next = {0};
@@ -61,10 +61,10 @@ public class CaveOreSurveyTest {
                                 (read[0] - loaded[0]) / 1_000_000,
                                 (System.nanoTime() - read[0]) / 1_000_000);
                         lines.forEach(line -> LOGGER.info("[balance] {}", line));
-                        survey.luck(LUCKY_CHARTERS).forEach(fact -> LOGGER.info("[balance] {}", fact));
                         BalanceFiles.check(BalanceFiles.CAVE_ORE, lines).ifPresent(problem -> {
                             throw failure(helper, "%s", problem);
                         });
+                        survey.luck(LUCKY_CHARTERS).forEach(fact -> LOGGER.info("[balance] {}", fact));
                         helper.succeed();
                     });
         });

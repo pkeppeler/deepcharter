@@ -5,7 +5,7 @@
 #
 # The progression model (docs/design/balance.md, ADR 0222). Run it after a change that means to move the balance, read
 # `git diff balance/`, commit it, and give the PR a `Balance change: <what and why>` line.
-# What the balance should be comes with #2316.
+# The hard questions are not in the file: BalanceModelTest holds them (ADR 0230).
 set -euo pipefail
 
 # Only the tests that write a file: another of the class may well fail on a balance that is about to be judged.

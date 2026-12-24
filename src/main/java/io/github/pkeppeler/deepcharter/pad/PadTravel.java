@@ -310,14 +310,10 @@ public final class PadTravel {
         if (!traveller.canUsePortal(true) || !traveller.canTeleport(from, to)) {
             return refused("blocked");
         }
-        Optional<Vec3> spot = PadLanding.near(
-                to,
-                traveller,
-                feet.get(),
-                cell -> home
-                        || outposts.containing(plate.get().layer(), feet.get())
-                                .map(hall -> hall.encloses(cell))
-                                .orElse(false));
+        Optional<Vec3> spot = home
+                ? PadLanding.inTown(to, traveller, feet.get())
+                : outposts.containing(plate.get().layer(), feet.get())
+                        .flatMap(hall -> PadLanding.inHall(to, traveller, feet.get(), hall));
         if (spot.isEmpty()) {
             return refused(home ? "apron_full" : "no_room");
         }

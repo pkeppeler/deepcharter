@@ -36,6 +36,8 @@ import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.rampup.RampUp;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.start.StartData.Started;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
@@ -71,6 +73,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -286,7 +289,14 @@ public final class LaterStart {
                     Depth.of(server.overworld(), StageShaft.foot(server.overworld(), started.stage())));
         }
         data.add(id);
-        wear(player, rigOf(data, id).suit());
+        StageKits.Rig rig = rigOf(data, id);
+        wear(player, rig.suit());
+        for (Consumable tool : rig.tools()) {
+            ItemStack stack = new ItemStack(RepairRegistry.item(tool));
+            if (!player.getInventory().add(stack)) {
+                player.spawnAtLocation(player.level(), stack);
+            }
+        }
     }
 
     /**
@@ -496,7 +506,7 @@ public final class LaterStart {
     /** The first place on the dig ground whose shafts meet nothing built; the middle when none is so. */
     private static Optional<BlockPos> chooseMouth(
             MinecraftServer server, ServerLevel level, Stage stage, StageKits.Kit kit) {
-        BlockPos middle = StageShaft.mouth(ObjectiveLines.digGround(server).orElseThrow(), kit);
+        BlockPos middle = ObjectiveLines.digGround(server).orElseThrow();
         if (!loaded(level, middle)) {
             return Optional.empty();
         }

@@ -61,10 +61,13 @@ public final class OutpostBuilder {
     static final int HEIGHT = 5;
     /** The shell's distance from the middle: the walls stand this far out. */
     static final int EDGE = RADIUS_BLOCKS + 1;
-    /** The breach under the floor stays open this many blocks out from the middle (a 3 by 3 pit). */
-    private static final int PIT = 1;
+    /**
+     * The breach under the floor stays open this many blocks out from the middle (a 3 by 3 pit). A pod wider than that
+     * takes the hazard band round it too ({@link OutpostFloor}).
+     */
+    static final int PIT = 1;
     /** The ceiling stays as it was this many blocks out from the middle (5 by 5), so any shaft up to 3 wide that the click lies in stays open. */
-    private static final int HATCH = 2;
+    static final int HATCH = 2;
     /** How many cells further out than the wall the overflow looks for a place to lie. */
     private static final int SEARCH = 4;
     /** Blocks set tell the clients and wake nothing, as a layer carve does. */
@@ -187,7 +190,7 @@ public final class OutpostBuilder {
 
     /** The part of the shell of the hall whose floor middle is {@code centre} that {@code pos} is in. */
     static ShellPart partOf(BlockPos centre, BlockPos pos) {
-        int out = Math.max(Math.abs(pos.getX() - centre.getX()), Math.abs(pos.getZ() - centre.getZ()));
+        int out = out(centre, pos);
         int dy = pos.getY() - centre.getY();
         if (dy == 0 && out <= PIT) {
             return ShellPart.FLOOR_MIDDLE;
@@ -196,6 +199,11 @@ public final class OutpostBuilder {
             return ShellPart.CEILING_HATCH;
         }
         return ShellPart.PLATING;
+    }
+
+    /** Blocks from the middle {@code centre} out to {@code pos}, across the ground, in square rings. */
+    static int out(BlockPos centre, BlockPos pos) {
+        return Math.max(Math.abs(pos.getX() - centre.getX()), Math.abs(pos.getZ() - centre.getZ()));
     }
 
     /** Why {@code entity} refuses the kit of {@code builders}, or empty if it is swept. */

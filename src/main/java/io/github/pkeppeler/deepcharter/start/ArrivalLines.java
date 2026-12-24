@@ -66,8 +66,7 @@ final class ArrivalLines {
                         words("next."
                                 + (lacksProspector
                                         ? "in_a_mole"
-                                        : started.stage().getSerializedName())),
-                        words(started.stage().layer() == 4 ? "shaft.wide" : "shaft"))
+                                        : started.stage().getSerializedName())))
                 .append(" ")
                 .append(words(started.isDug() ? "shaft.ready" : "shaft.digging"));
     }

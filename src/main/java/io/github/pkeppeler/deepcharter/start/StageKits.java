@@ -7,6 +7,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.io.IOException;
@@ -15,6 +16,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -37,6 +39,14 @@ public final class StageKits {
                     .orElseGet(() -> DataResult.error(() -> "no chassis " + id)),
             Chassis::id);
 
+    private static final Codec<Consumable> TOOL = Codec.STRING.comapFlatMap(
+            path -> Arrays.stream(Consumable.values())
+                    .filter(item -> item.itemId().getPath().equals(path))
+                    .findFirst()
+                    .map(DataResult::success)
+                    .orElseGet(() -> DataResult.error(() -> "no tool " + path)),
+            item -> item.itemId().getPath());
+
     /**
      * A crew at a stage.
      *
@@ -58,18 +68,20 @@ public final class StageKits {
         }
     }
 
-    /** One pilot's pod, the tiers of the parts on it, and their suit. */
-    public record Rig(Chassis chassis, Map<ComponentTrack, Integer> parts, SuitTracks suit) {
+    /** One pilot's pod, the tiers of the parts on it, their suit, and the tools they carry. */
+    public record Rig(Chassis chassis, Map<ComponentTrack, Integer> parts, SuitTracks suit, List<Consumable> tools) {
         private static final Codec<Rig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         CHASSIS.fieldOf("chassis").forGetter(Rig::chassis),
                         Codec.unboundedMap(ComponentTrack.CODEC, Codec.INT)
                                 .fieldOf("parts")
                                 .forGetter(Rig::parts),
-                        SuitTracks.BODY.codec().fieldOf("suit").forGetter(Rig::suit))
+                        SuitTracks.BODY.codec().fieldOf("suit").forGetter(Rig::suit),
+                        TOOL.listOf().optionalFieldOf("tools", List.of()).forGetter(Rig::tools))
                 .apply(instance, Rig::new));
 
         public Rig {
             parts = Map.copyOf(parts);
+            tools = List.copyOf(tools);
         }
     }
 

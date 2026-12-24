@@ -3,23 +3,29 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
+import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
+import io.github.pkeppeler.deepcharter.test.support.balance.HullChance;
 import io.github.pkeppeler.deepcharter.test.support.balance.Prices;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.WhatIf;
+import io.github.pkeppeler.deepcharter.test.support.balance.Questions;
 import io.github.pkeppeler.deepcharter.test.support.balance.RealPods;
 import io.github.pkeppeler.deepcharter.test.support.balance.Snapshot;
 import io.github.pkeppeler.deepcharter.test.support.balance.StageFile;
@@ -51,9 +57,20 @@ public class BalanceModelTest {
     /** About this long after their first part, the operator said that they could buy "all the upgrades". */
     private static final double PLAYED_TO_ALL_UPGRADES = 12 * 60 + 8;
 
-    /** What "all the upgrades" is read as: the main tracks at the best tier a Mole takes. */
-    private static final List<String> A_MOLES_BEST =
-            List.of("cargo_bay 2", "drill 2", "fuel_tank 2", "hull 2", "engine 2");
+    /** What "all the upgrades" is read as: the main tracks at the best tier a Mole takes, and those before. */
+    private static final List<String> A_MOLES_BEST = List.of(
+            "scanner 1",
+            "cargo_bay 1",
+            "drill 1",
+            "fuel_tank 1",
+            "hull 1",
+            "engine 1",
+            "cargo_bay 2",
+            "drill 2",
+            "fuel_tank 2",
+            "hull 2",
+            "engine 2");
+
     /**
      * What those parts cost and layer 1's ores sold for on the day of the playtest, over the part traded in: $3,350 in
      * all with the scanner. Literals on purpose: a new price does not change what was played.
@@ -98,7 +115,7 @@ public class BalanceModelTest {
     /** Rule 2 of #2294, broken on purpose: one figure that is not the committed one is named with both its values. */
     @GameTest
     public void aBalanceThatMovedIsNamedLineByLine(GameTestHelper helper) {
-        List<String> lines = new Snapshot().lines();
+        List<String> lines = BalanceFiles.read(BalanceFiles.SNAPSHOT);
         List<String> moved = new ArrayList<>(lines);
         String gold = lines.stream()
                 .filter(line -> line.startsWith("ore goldium: "))
@@ -164,11 +181,12 @@ public class BalanceModelTest {
      * Two marks of one session. The first is no proof: {@link Assumption#AIM_SECONDS} was chosen to land near it, and
      * it is here so that the model does not drift away from it. The second was not fitted. Nobody wrote down how many
      * shared the account, so what was played has to lie between a crew of four's time and one player's. The prices are
-     * that day's and there is no tow job, which came later, so a new price cannot fail this.
+     * that day's for the parts and layer 1's ores, and there is no tow job, which came later. Fuel, repairs, charges,
+     * finds and message bonuses are read as they are now.
      */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {
-        WhatIf thatDay = new WhatIf(1, true, false, 1, null, thatDaysDollars());
+        WhatIf thatDay = WhatIf.AS_IT_IS.withoutTowJob().withLayers(1).withPrices(thatDaysDollars());
         Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN, thatDay);
         double sale = solo.dives().getFirst().dive().toSale();
         LOGGER.info("[balance] first sale {} s after layer 1, played {} s", sale, PLAYED_TO_FIRST_SALE);
@@ -179,33 +197,37 @@ public class BalanceModelTest {
                 sale,
                 PLAYED_TO_FIRST_SALE);
         double played = PLAYED_TO_FIRST_SALE + PLAYED_TO_ALL_UPGRADES;
-        double alone = bestMoleSeconds(solo);
-        double four = bestMoleSeconds(ProgressionModel.climb(4, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN, thatDay));
+        double needed = A_MOLES_BEST.stream()
+                .mapToDouble(ProgressionModel.pricesOf(thatDay))
+                .sum();
+        double alone = solo.earnedForTheFirstPod(played);
+        double four = ProgressionModel.climb(4, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN, thatDay)
+                .earnedForTheFirstPod(played);
         LOGGER.info(
-                "[balance] a Mole's best parts: a crew of 4 {} s, played {} s, one player {} s", four, played, alone);
+                "[balance] by {} s: one player earned ${}, a crew of 4 ${} for its first pod, and all the upgrades are ${}",
+                played,
+                Math.round(alone),
+                Math.round(four),
+                Math.round(needed));
         expect(
                 helper,
-                four <= played && played <= alone,
-                "a Mole's best parts take a crew of four %.0f s after reaching layer 1 and one player %.0f s, and the"
-                        + " playtest's %.0f s is not between them: the model is wrong",
-                four,
+                alone <= needed && needed <= four,
+                "%.0f s after reaching layer 1 the playtest had money for all the upgrades, $%.0f. The model's one player"
+                        + " has earned $%.0f by then and its crew of four $%.0f for the first pod, and that is not between"
+                        + " them: the model is wrong. If you changed how a dive goes on purpose (ore, power, fuel,"
+                        + " repair), that playtest no longer describes this game: drop this mark or take a newer play from"
+                        + " the log, and say so. Never tune an Assumption to get back",
+                played,
+                needed,
                 alone,
-                played);
+                four);
         helper.succeed();
     }
 
-    private static double bestMoleSeconds(Climb climb) {
-        return A_MOLES_BEST.stream()
-                        .mapToDouble(id -> climb.first(id).orElseThrow())
-                        .max()
-                        .orElseThrow()
-                * 60;
-    }
-
     /**
-     * What dearer parts would do, for docs/design/balance.md: layer 1's at 1, 1.4, 2 and 4 times their price. It logs
-     * each. None of it is a target. It holds only that dearer parts never finish the Mole sooner, but for the one dive
-     * that purchases can shift by when they fall on other landings.
+     * What dearer parts would do: layer 1's at 1, 1.4, 2 and 4 times their price. It logs each. None of it is a
+     * target. It holds only that dearer parts never finish the Mole sooner, but for the one dive that purchases can
+     * shift by when they fall on other landings.
      */
     @GameTest
     public void dearerLayerOnePartsNeverFinishTheMoleSooner(GameTestHelper helper) {
@@ -216,11 +238,12 @@ public class BalanceModelTest {
         for (Shopper shopper : Shopper.values()) {
             double cheaper = 0;
             for (double times : new double[] {1, 1.4, 2, 4}) {
-                WhatIf dearer = WhatIf.layerOnePricesTimes(times);
+                WhatIf dearer = WhatIf.AS_IT_IS.withLayerOnePricesTimes(times);
                 Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, shopper, dearer);
                 Climb crew = ProgressionModel.climb(4, Pilot.TYPICAL, shopper, dearer);
                 LOGGER.info(
-                        "[balance] curve x{} {}: Mole {} min, {} upgrades in {} dives, longest wait {}, in the first hour {},"
+                        "[balance] curve x{} {}: Mole {} min, {} upgrades in {} dives, longest wait {}, in the first hour {}, ready for"
+                                + " layer 2 at {}, and the last of four at {},"
                                 + " Prospector {}, Badger {}, engine 4 {}, crew's Moles {} {} {} {}",
                         times,
                         shopper,
@@ -233,6 +256,8 @@ public class BalanceModelTest {
                         solo.bought().values().stream()
                                 .filter(at -> at.getFirst() <= 3600)
                                 .count(),
+                        solo.readyFor(2, 0).map(Math::round).orElse(-1L),
+                        crew.readyFor(2, 3).map(Math::round).orElse(-1L),
                         Math.round(solo.first("prospector restore").orElseThrow()),
                         Math.round(solo.first("badger restore").orElseThrow()),
                         Math.round(solo.first("engine 4").orElseThrow()),
@@ -295,11 +320,7 @@ public class BalanceModelTest {
         for (int picky : new int[] {1, 2, 3, 4, 6, 8, 10, 15}) {
             Pilot pilot = Pilot.TYPICAL.with(Assumption.SEEN_PER_TAKEN, picky / seen);
             Climb gold = ProgressionModel.climb(1, pilot, Shopper.EVERYTHING, WhatIf.AS_IT_IS);
-            Climb none = ProgressionModel.climb(
-                    1,
-                    pilot,
-                    Shopper.EVERYTHING,
-                    new WhatIf(1, false, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE));
+            Climb none = ProgressionModel.climb(1, pilot, Shopper.EVERYTHING, WhatIf.AS_IT_IS.withoutWallGold());
             double with = gold.moleFinished(0);
             double without = none.moleFinished(0);
             LOGGER.info(
@@ -315,9 +336,233 @@ public class BalanceModelTest {
                     helper,
                     none.dives().getFirst().dive().gross()
                             != gold.dives().getFirst().dive().gross(),
-                    "for a pilot who takes one ore in %s, no gold on walls changes nothing: the question is not asked",
+                    "for a pilot who takes one ore in %s, no gold on walls changes nothing: the question is not asked."
+                            + " If your change takes all Goldium and Platinium off the top zone's walls, delete this test",
                     picky);
         }
+        helper.succeed();
+    }
+
+    /** Pace, payoff and stakes (#2316) hold, but for what {@code balance/limits.txt} says that #2267 mends. */
+    @GameTest
+    public void theHardQuestionsHoldButForWhatTheReworkMends(GameTestHelper helper) {
+        Questions game = new Questions(WhatIf.AS_IT_IS);
+        game.misses().forEach((what, miss) -> LOGGER.info("[balance] missed, {}: {}", what, miss.why()));
+        List<String> problems = game.problems();
+        expect(helper, problems.isEmpty(), "the balance misses a hard range:\n  %s", String.join("\n  ", problems));
+        helper.succeed();
+    }
+
+    /** Pace broken on purpose, both ways from prices at which it holds. */
+    @GameTest
+    public void aPaceOutsideItsRangeSaysWhichWay(GameTestHelper helper) {
+        WhatIf holds = WhatIf.AS_IT_IS.withLayerOnePricesTimes(2.5);
+        expectNone(helper, holds, "pace");
+        expectMiss(helper, WhatIf.AS_IT_IS, "pace layer 2, too soon", "too gentle");
+        expectMiss(helper, holds.withLayerOnePricesTimes(40), "pace layer 2, too late", "too harsh");
+        helper.succeed();
+    }
+
+    /** Payoff broken on purpose: with no danger, what only guards against it does nothing. */
+    @GameTest
+    public void anUpgradeThatDoesNothingIsNamed(GameTestHelper helper) {
+        for (String part : List.of("hull 1", "radiator 1", "heat_shield 1", "liner 1", "sounder 1", "coolant 1")) {
+            expectNone(helper, WhatIf.AS_IT_IS, "payoff " + part);
+            expectMiss(helper, WhatIf.AS_IT_IS.withoutDanger(), "payoff " + part, "does nothing");
+        }
+        helper.succeed();
+    }
+
+    /** Stakes broken on purpose in layer 1, where they hold: each loss at ten times its price, and at a tenth. */
+    @GameTest
+    public void aLossThatCostsTooMuchOrTooLittleIsNamed(GameTestHelper helper) {
+        expectNone(helper, WhatIf.AS_IT_IS, "stakes layer 1");
+        for (double times : new double[] {10, 0.1}) {
+            Prices prices = Prices.AS_THEY_ARE;
+            for (EconomyEntry loss :
+                    List.of(Entries.of("hangar/tug"), Entries.of("hangar/write_off"), Entries.of("restore/mole"))) {
+                prices = prices.with(loss, loss.dollars() * times);
+            }
+            WhatIf broken = WhatIf.AS_IT_IS.withPrices(prices);
+            for (String loss : List.of("a wreck towed home", "a wreck given up")) {
+                expectMiss(
+                        helper,
+                        broken,
+                        "stakes layer 1, %s, %s".formatted(loss, times > 1 ? "too dear" : "too cheap"),
+                        "minutes of digging in layer 1");
+            }
+        }
+        helper.succeed();
+    }
+
+    /** The way back broken on purpose: a hangar that takes on no debt. */
+    @GameTest
+    public void aPodThatCannotComeBackOnDebtIsNamed(GameTestHelper helper) {
+        expectNone(helper, WhatIf.AS_IT_IS, "stakes layer 1, no way back");
+        expectMiss(helper, WhatIf.AS_IT_IS.withoutDebt(), "stakes layer 1, no way back on debt", "mole");
+        helper.succeed();
+    }
+
+    /** One upgrade broken on purpose (#2315): a first hull so dear that it holds layer 2 back past its range. */
+    @GameTest
+    public void anUpgradeThatHoldsTheNextLayerBackIsNamed(GameTestHelper helper) {
+        Prices dear = Prices.AS_THEY_ARE.with(Entries.of("part/hull_1"), 50_000);
+        expectMiss(helper, WhatIf.AS_IT_IS.withPrices(dear), "pace layer 2, too late", "too dear");
+        helper.succeed();
+    }
+
+    /** A part is bought once what it needs is there: no purchase does only harm. */
+    @GameTest
+    public void noPurchaseMakesTheNextDivesWorse(GameTestHelper helper) {
+        List<String> regretted = new Questions(WhatIf.AS_IT_IS).regretted();
+        expect(
+                helper,
+                regretted.isEmpty(),
+                "the model buys what no player would. Say in Buy.java when it is wanted:\n%s",
+                String.join("\n", regretted));
+        helper.succeed();
+    }
+
+    /** The case that rule was made for, and cannot see: a hopper with nothing to feed is emptied, so does no harm. */
+    @GameTest
+    public void aHopperComesWithWhatItFeeds(GameTestHelper helper) {
+        Questions game = new Questions(WhatIf.AS_IT_IS);
+        List<String> found = game.hoppersWithNothingToFeed();
+        expect(helper, found.isEmpty(), "a spoil hopper is bought with no liner and no shield to feed: %s", found);
+        double changes = game.loneHopper();
+        expect(helper, changes == 0, "a hopper with nothing to feed changes a dive by %s: dump its spoil", changes);
+        helper.succeed();
+    }
+
+    /** A suit tier is bought in the layer above the first that asks for it, and one that none asks for is an extra. */
+    @GameTest
+    public void aSuitTierIsBoughtForTheLayerThatAsksForIt(GameTestHelper helper) {
+        Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING);
+        int asked = 0;
+        for (SuitTrack track : SuitTrack.values()) {
+            RatingAxis axis = switch (track) {
+                case HEAT -> RatingAxis.HEAT;
+                case PRESSURE -> RatingAxis.PRESSURE;
+                case AIR -> RatingAxis.FLOODING;
+            };
+            for (int tier = 1; tier <= track.maxTier(); tier++) {
+                String id = "suit_" + track.id() + " " + tier;
+                double bought = solo.first(id).orElseThrow() * 60;
+                int layer = 1;
+                while (layer <= CampaignBands.lastLayer()
+                        && DepthRatings.forLayer(layer).orElseThrow().of(axis) < tier) {
+                    layer++;
+                }
+                if (layer > CampaignBands.lastLayer()) {
+                    expect(helper, bought > solo.upgraded(), "no built layer asks for %s, and it is no extra", id);
+                } else {
+                    asked++;
+                    double from = solo.wentTo().getOrDefault(layer, 0.0);
+                    expect(
+                            helper,
+                            bought <= from,
+                            "layer %s asks for %s, bought %s s too late",
+                            layer,
+                            id,
+                            bought - from);
+                    double above = solo.wentTo().getOrDefault(layer - 1, 0.0);
+                    expect(
+                            helper,
+                            bought >= above,
+                            "layer %s asks for %s, bought %s s before the pilot was in the layer above it",
+                            layer,
+                            id,
+                            above - bought);
+                }
+            }
+        }
+        expect(helper, asked > 0, "no layer asks for a suit, so this checks nothing");
+        helper.succeed();
+    }
+
+    /** With no range at all, an upgrade that does nothing is still a miss. */
+    @GameTest
+    public void doingNothingIsAMissWhateverTheRange(GameTestHelper helper) {
+        expect(helper, Questions.isMiss(0, 0), "with a range of 0, doing nothing passes");
+        expect(helper, !Questions.isMiss(0.01, 0), "with a range of 0, a hundredth more is a miss");
+        expect(helper, Questions.isMiss(0.04, 0.05), "4%% passes a range of 5%%");
+        helper.succeed();
+    }
+
+    /** A known miss may shrink and never grow, and is taken off the list once it is mended. */
+    @GameTest
+    public void aKnownMissThatGrowsOrIsMendedIsNamed(GameTestHelper helper) {
+        Map<String, Questions.Miss> misses = Map.of(
+                "too little", new Questions.Miss(24, true, "why"), "too much", new Questions.Miss(8, false, "why"));
+        expect(
+                helper,
+                Questions.problems(misses, Map.of("too little", 24.0, "too much", 9.0))
+                        .isEmpty(),
+                "a miss that did not grow fails");
+        for (Map<String, Double> known : List.of(
+                Map.of("too little", 25.0, "too much", 8.0),
+                Map.of("too little", 24.0, "too much", 7.0),
+                Map.of("too little", 24.0),
+                Map.of("too little", 24.0, "too much", 8.0, "mended", 1.0))) {
+            List<String> problems = Questions.problems(misses, known);
+            expect(helper, problems.size() == 1, "with %s known, these are wrong: %s", known, problems);
+        }
+        helper.succeed();
+    }
+
+    private static void expectMiss(GameTestHelper helper, WhatIf broken, String what, String says) {
+        Questions.Miss miss = new Questions(broken).misses().get(what);
+        expect(
+                helper,
+                miss != null && miss.why().contains(says) && miss.why().contains("ask the user"),
+                "broken on purpose, '%s' reads: %s",
+                what,
+                miss);
+    }
+
+    private static void expectNone(GameTestHelper helper, WhatIf game, String what) {
+        List<String> found = new Questions(game)
+                .misses().keySet().stream()
+                        .filter(miss -> miss.startsWith(what))
+                        .toList();
+        expect(helper, found.isEmpty(), "before it is broken, '%s' misses already: %s", what, found);
+    }
+
+    /** Three parts that looked worthless while nothing hurt a pod: each pays in layer 2, and only for its danger. */
+    @GameTest
+    public void hullRadiatorAndHeatShieldPayOnlyWhereThereIsDanger(GameTestHelper helper) {
+        Questions game = new Questions(WhatIf.AS_IT_IS);
+        Questions harmless = new Questions(WhatIf.AS_IT_IS.withoutDanger());
+        for (ComponentTrack track : List.of(ComponentTrack.HULL, ComponentTrack.RADIATOR, ComponentTrack.HEAT_SHIELD)) {
+            double pays = game.haulInLayerTwo(track);
+            double without = harmless.haulInLayerTwo(track);
+            LOGGER.info("[balance] {} adds {} of a layer 2 Mole's haul, {} with no danger", track.id(), pays, without);
+            expect(helper, pays > 0.01, "a %s adds %s of the haul in layer 2: the model has no danger", track, pays);
+            // A shield's bricks are weight all the same, so it may even cost some.
+            expect(helper, without < 1e-9, "with no danger a %s still adds %s", track, without);
+        }
+        helper.succeed();
+    }
+
+    /** The sum behind every wreck here, on a hull of 100 that two blows of 60 may each strike with even odds. */
+    @GameTest
+    public void theChanceOfAWreckIsWorkedOutAndNotRolled(GameTestHelper helper) {
+        HullChance hull = new HullChance(100);
+        hull.hit(0.5, 60);
+        hull.hit(0.5, 60);
+        double wrecked = hull.takeWrecked();
+        HullChance.Leaving none = hull.turnBack(0.4);
+        HullChance.Leaving hurt = hull.turnBack(0.4);
+        HullChance.Leaving whole = hull.leave();
+        expect(helper, Math.abs(wrecked - 0.25) < 1e-9, "both blows strike in %s of the dives, not a quarter", wrecked);
+        expect(helper, none.share() == 0, "%s of the pilots were on their way home before they could decide", none);
+        expect(
+                helper,
+                Math.abs(hurt.share() - 0.5) < 1e-9 && Math.abs(hurt.hullLost() - 30) < 1e-9,
+                "one blow strikes in %s of the dives and takes %s hull, not half and 30",
+                hurt.share(),
+                hurt.hullLost());
+        expect(helper, Math.abs(whole.share() - 0.25) < 1e-9, "%s of the dives are whole, not a quarter", whole);
         helper.succeed();
     }
 }

@@ -9,7 +9,7 @@ import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.outpost.OutpostFloor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -21,25 +21,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * What a crew has dug by a {@link Stage}: shafts as wide as the pods that dug them, from the dig ground down to where
+ * What a crew has dug by a {@link Stage}: a shaft as wide as its widest pod, from the dig ground down to where
  * the next dive begins, and the outposts they pass. Open air with bare walls, as a bore leaves it, with what would flow
  * in walled off ({@link RoomSeal}). The plan follows from the world's seed, the stage and the shaft's mouth alone, so a
  * world that stops half way goes on where it was.
  *
- * <p>A crew's first shaft is as wide as its Prospector and runs through the hall on layer 1's floor. A Badger is wider
- * than the pit in a hall's floor, so its shaft goes down beside that hall, drops into the one on layer 3's floor, and
- * goes on round it to the rock, or the crust, it dives through next.
+ * <p>The shaft goes through the middle of each hall on its way. A Badger is wider than the pit there and takes the
+ * hazard band round it too, as its own drill does ({@link OutpostFloor}).
  */
 final class StageShaft {
-    /** Blocks from the first shaft's middle to the Badger's, clear of the hall round the first. */
-    private static final int BESIDE = 9;
-
-    /** The layer from which only the Badger's shaft goes on, with the outpost on its floor at that shaft's foot. */
-    private static final int BADGER_ALONE = 3;
-
-    /** Blocks above a hall's floor at which a shaft goes round the hall, clear of its roof. */
-    private static final int OVER_HALL = 9;
-
     /** Rows of a level passage: every pod's bore is three high. */
     private static final int PASSAGE_ROWS = 3;
 
@@ -89,56 +79,29 @@ final class StageShaft {
 
     private StageShaft() {}
 
-    /** Where the first shaft's mouth goes round {@code yard}: back from it when a second one lies beside. */
-    static BlockPos mouth(BlockPos yard, StageKits.Kit kit) {
-        return widest(kit) > Chassis.PROSPECTOR.boreWidth() ? yard.offset(0, 0, -BESIDE / 2) : yard;
-    }
-
-    private static int widest(StageKits.Kit kit) {
-        return kit.pods().stream()
+    /** The pieces, in the order they are dug, with the shaft's mouth in the pad's ground at {@code mouth}. */
+    static List<Step> plan(ServerLevel level, Stage stage, StageKits.Kit kit, BlockPos mouth) {
+        List<Step> steps = new ArrayList<>();
+        int width = kit.pods().stream()
                 .mapToInt(rig -> rig.chassis().boreWidth())
                 .max()
                 .orElseThrow();
-    }
-
-    /** The pieces, in the order they are dug, with the first shaft's mouth in the pad's ground at {@code mouth}. */
-    static List<Step> plan(ServerLevel level, Stage stage, StageKits.Kit kit, BlockPos mouth) {
-        List<Step> steps = new ArrayList<>();
-        int widest = widest(kit);
-        int first = Math.min(widest, Chassis.PROSPECTOR.boreWidth());
-        boolean second = widest > first;
         int down = stage.bottom() ? stage.layer() : stage.layer() - 1;
         int foot = foot(level, stage);
-        // Past layer 2 the crew follows its Badger.
-        int firstDown = second ? BADGER_ALONE - 1 : down;
         int from = mouth.getY();
-        for (int layer = 1; layer <= firstDown; layer++) {
+        for (int layer = 1; layer <= down; layer++) {
             boolean stops = layer == down;
             int to = stops ? foot : crustTop(layer) + 1;
-            steps.add(shaft(mouth, first, from, to));
+            steps.add(shaft(mouth, width, from, to));
             if (OutpostBuilder.takesKit(layer) && !(stops && stage.bottom())) {
                 steps.add(new Step.Hall(mouth.atY(crustTop(layer))));
             }
             from = to - 1;
         }
-        if (second) {
-            badger(steps, mouth.offset(0, 0, BESIDE), widest, foot);
-        }
         if (stage == Stage.WRECK_FOUND) {
-            LayerStructures.prospector(level).ifPresent(site -> toWreck(steps, mouth.atY(foot), first, site));
+            LayerStructures.prospector(level).ifPresent(site -> toWreck(steps, mouth.atY(foot), width, site));
         }
         return List.copyOf(steps);
-    }
-
-    private static void badger(List<Step> steps, BlockPos at, int width, int foot) {
-        int floor = crustTop(BADGER_ALONE);
-        steps.add(shaft(at, width, at.getY(), floor + 1));
-        steps.add(new Step.Hall(at.atY(floor)));
-        // Round the hall: along over its roof, and down beside it.
-        BlockPos turn = at.atY(floor + OVER_HALL);
-        BlockPos beside = turn.offset(BESIDE + 1, 0, 0);
-        steps.add(passage(turn, beside, width));
-        steps.add(shaft(beside, width, turn.getY() - 1, foot));
     }
 
     /** From the foot of the shaft to the open floor before the wreck's nose, round the end of its scar. */
@@ -238,15 +201,21 @@ final class StageShaft {
                 max = new BlockPos(max.getX(), max.getY(), at.getZ());
             }
         }
+        List<BlockPos> cells =
+                BlockPos.betweenClosedStream(min, max).map(BlockPos::immutable).toList();
+        boolean band = OutpostFloor.opensFor(level, cells);
         RoomSeal.seal(level, min, max);
         Optional<BlockPos> inTheWay = Optional.empty();
-        for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+        for (BlockPos pos : cells) {
             BlockState state = level.getBlockState(pos);
             if (isBuilt(level, pos, state)) {
-                inTheWay = inTheWay.or(() -> Optional.of(pos.immutable()));
+                inTheWay = inTheWay.or(() -> Optional.of(pos));
             } else if (!state.isAir()) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
+        }
+        if (band) {
+            OutpostFloor.repaintBand(level, cells);
         }
         if (slab == cut.slabs() - 1) {
             LightSync.holdSendUntilLit(level, cut.min(), cut.max());

@@ -945,6 +945,11 @@ public class PadTest {
             if (overPit.isEmpty()) {
                 throw failure(helper, "a plate must not go over the drill pit");
             }
+            // The band round the pit goes with it under a Badger (#2355).
+            use(stage, overPit, stage.floor().offset(2, 0, -1));
+            if (overPit.isEmpty()) {
+                throw failure(helper, "a plate must not go on the hazard band");
+            }
             setPlate(helper, stage);
             BlockPos plate = stage.floor().offset(PLATE);
             BlockState state = stage.level().getBlockState(plate);
