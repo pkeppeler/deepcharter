@@ -49,7 +49,10 @@ public final class VisitBreaks {
     /** A change that no neighbour hears of yet and that drops nothing. */
     private static final int SILENTLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
-    /** What a run of visits broke: what was lost by item (by block for a block with no item), the heaps made, and the box round every cell changed. */
+    /**
+     * What a run of visits broke: what was lost by item (by block for a block with no item), the heaps made, and the box
+     * round every cell changed.
+     */
     public record Broken(Map<Identifier, Integer> lost, int heaps, Optional<BoundingBox> changed) {}
 
     /** What one break did: the heaps it made, and each cell it emptied or spilled, with the state that stood there. */

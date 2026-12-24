@@ -561,7 +561,7 @@ public class DrifterOutpostTest {
         });
     }
 
-    /** #2305: one break takes at most 64 fixed blocks: of a stack of 66 carpets, the top two fall as vanilla drops them. */
+    /** #2305: a break takes at most 64 fixed blocks: of 66 carpets stacked on it, vanilla drops the top two. */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
     public void aBreakTakesNoMoreThanItsBoundOfFixedBlocks(GameTestHelper helper) {
         Room room = SettlingRooms.stage(helper, 67, SettlingRooms.nobody(), 3);

@@ -39,8 +39,8 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * Evidence scenario "eaten-block-report" for #2305: a visit eats four stalk planks that hold a torch, a wall sign, a door
- * and a painting, and the outpost's pump shows the incident report of it, as the server sends it.
+ * Evidence scenario "eaten-block-report" for #2305: a visit eats four stalk planks that hold a torch, a wall sign, a
+ * door and a painting, and the outpost's pump shows the incident report of it, as the server sends it.
  */
 public class EatenBlockReportScenario extends EvidenceScenario {
     private static final int TYPING_FRAMES = 60;
