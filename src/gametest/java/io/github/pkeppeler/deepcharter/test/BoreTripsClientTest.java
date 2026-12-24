@@ -124,11 +124,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
             Map<String, Integer> layerTickets,
             long heapMb) {}
 
-    /**
-     * A short view. No count reads a chunk past the arrival area, and at the default distance of 10 the first settle
-     * waited 18 s for both layers to generate out to it (#2324). The settle and the ring count follow the simulation
-     * distance ({@link #tickingRadius}).
-     */
+    /** A short view: no count reads a chunk past the arrival area (#2324). */
     private static Properties server() {
         Properties properties = new Properties();
         properties.setProperty("view-distance", Integer.toString(VIEW_DISTANCE));
