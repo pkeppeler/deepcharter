@@ -30,6 +30,7 @@ import net.minecraft.sounds.SoundEvent;
  *       subtitle (#2193)
  *   <li>a building's shutter rolling up, {@code town.shutter}: the file of {@code town.lamps}, with its own subtitle
  *       (#2205)
+ *   <li>the cab starting to flood and its air running low, {@code pod.cab_leak} and {@code pod.air_low} (#2171)
  * </ul>
  */
 public enum DeepSound {
@@ -51,6 +52,10 @@ public enum DeepSound {
     POD_GLAZE_BURN("pod.glaze_burn"),
     POD_COOLANT_QUENCH("pod.coolant_quench"),
     POD_SEEP_HISS("pod.seep_hiss"),
+    /** Water coming in: a rider's cab starting to leak (#2171). */
+    POD_CAB_LEAK("pod.cab_leak"),
+    /** A rider's air line turning red (#2171). */
+    POD_AIR_LOW("pod.air_low"),
     POD_SIGNAL_CRACKLE("pod.signal_crackle"),
     POD_SIGNAL_LOST("pod.signal_lost"),
     CREATURE_APPROACH("creature.approach"),

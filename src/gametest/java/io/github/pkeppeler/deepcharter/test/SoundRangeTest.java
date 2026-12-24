@@ -79,6 +79,9 @@ public class SoundRangeTest {
                 List.of(DeepSound.UI_TYPEWRITER, DeepSound.TRANSMISSION_INCOMING, DeepSound.TRANSMISSION_MENACE)) {
             AT_EARS.put(sound, "TypewriterSound and TransmissionOverlay, SimpleSoundInstance.forUI");
         }
+        for (DeepSound sound : List.of(DeepSound.POD_CAB_LEAK, DeepSound.POD_AIR_LOW)) {
+            AT_EARS.put(sound, "PodSeals, SoundPackets.playTo each rider of the pod, bound to them");
+        }
         AT_EARS.put(DeepSound.RADIO_HAL, "TransmissionOverlay, forUI: the pod's own radio");
         for (DeepSound sound : List.of(DeepSound.UI_PURCHASE, DeepSound.UI_SALE, DeepSound.UI_ERROR)) {
             AT_EARS.put(sound, "TerminalSounds, SoundPackets.playTo the player at the terminal, bound to them");

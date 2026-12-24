@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.outpost.RatingTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Map;
 import java.util.Optional;
@@ -46,8 +47,10 @@ public final class PodSeals {
     /** Ticks between two looks at where a pod is, for the warning. */
     private static final int WARN_TICKS = 20;
 
-    /** The pods whose cab leaked on a submerged rider last tick, so the hiss plays once per leak. Server only. */
-    private static final Map<PodEntity, Boolean> LEAKING = new WeakHashMap<>();
+    /** The game time each pod's cab last leaked on a submerged rider. Server only. */
+    private static final Map<PodEntity, Long> LEAKED_AT = new WeakHashMap<>();
+    /** The game time each rider's air line was last red. Server only. */
+    private static final Map<ServerPlayer, Long> AIR_RED_AT = new WeakHashMap<>();
 
     private PodSeals() {}
 
@@ -108,6 +111,34 @@ public final class PodSeals {
         return false;
     }
 
+    /** The seconds of air {@code rider} has left at a leaking cab's rate, rounded up: what the HUD's air line counts. */
+    public static int airSecondsLeft(LivingEntity rider) {
+        return (int) Math.ceil(rider.getAirSupply() / PodWaterTuning.DEFAULT.leakAirShare() / 20.0);
+    }
+
+    /** Whether so little air is left that the HUD's air line is red. */
+    public static boolean airUrgent(LivingEntity rider) {
+        return airSecondsLeft(rider) <= PodWaterTuning.DEFAULT.urgentAirSeconds();
+    }
+
+    /**
+     * Notes that {@code key}'s condition holds at {@code now}, and says whether its cue plays: the first time, and again
+     * only after {@link PodWaterTuning#cueQuietSeconds} without it, so a pod that bobs at the surface cues once.
+     */
+    private static <K> boolean newlyTrue(Map<K, Long> lastTrue, K key, long now) {
+        Long before = lastTrue.put(key, now);
+        return before == null || now - before > PodWaterTuning.DEFAULT.cueQuietSeconds() * 20L;
+    }
+
+    /** Heard in the cab only: each rider's own client plays it at their ears, and no one outside is sent it. */
+    private static void playAboard(PodEntity pod, DeepSound sound) {
+        for (Entity passenger : pod.getPassengers()) {
+            if (passenger instanceof ServerPlayer player) {
+                SoundPackets.playTo(player, sound, SoundSource.NEUTRAL);
+            }
+        }
+    }
+
     /** The pod ticks before its riders, whose tick then takes a breath: top up, or give back the unleaked share. */
     private static void afterTick(PodEntity pod) {
         if (pod.tickCount % WARN_TICKS == 0) {
@@ -115,17 +146,10 @@ public final class PodSeals {
         }
         Leak leak = riderUnderWater(pod) ? leak(pod) : Leak.SEALED;
         boolean leaking = leak != Leak.SEALED;
-        if (leaking && !LEAKING.getOrDefault(pod, false)) {
-            pod.level()
-                    .playSound(
-                            null,
-                            pod.getX(),
-                            pod.getY(),
-                            pod.getZ(),
-                            DeepSound.POD_SEEP_HISS.event(),
-                            SoundSource.NEUTRAL);
+        long now = pod.level().getGameTime();
+        if (leaking && newlyTrue(LEAKED_AT, pod, now)) {
+            playAboard(pod, DeepSound.POD_CAB_LEAK);
         }
-        LEAKING.put(pod, leaking);
         for (Entity passenger : pod.getPassengers()) {
             if (!(passenger instanceof LivingEntity rider) || !rider.isUnderWater()) {
                 continue;
@@ -134,10 +158,13 @@ public final class PodSeals {
                 rider.setAirSupply(rider.getMaxAirSupply());
                 continue;
             }
-            if (rider.getAirSupply() > 0 && givesBack(pod.level().getGameTime())) {
+            if (rider.getAirSupply() > 0 && givesBack(now)) {
                 rider.setAirSupply(Math.min(rider.getMaxAirSupply(), rider.getAirSupply() + 1));
             }
             if (rider instanceof ServerPlayer player) {
+                if (airUrgent(player) && newlyTrue(AIR_RED_AT, player, now)) {
+                    SoundPackets.playTo(player, DeepSound.POD_AIR_LOW, SoundSource.NEUTRAL);
+                }
                 explainFirstLeak(player, leak);
             }
         }
