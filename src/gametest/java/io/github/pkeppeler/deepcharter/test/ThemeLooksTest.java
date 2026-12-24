@@ -904,7 +904,8 @@ public class ThemeLooksTest {
                 "marker",
                 "wreck_marker",
                 "waypoint",
-                "plinth")) {
+                "plinth",
+                "xray")) {
             areas.put(name, area(name, null));
         }
         return areas;

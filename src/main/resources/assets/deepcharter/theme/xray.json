@@ -1,0 +1,14 @@
+{
+  "backColor": "#050A06",
+  "tunnelColor": "#7CFC9A",
+  "crewColor": "#FFA34D",
+  "lavaColor": "#FF4A20",
+  "caveColor": "#703FA060",
+  "shellColor": "#262E7A45",
+  "topPercent": 100,
+  "sidePercent": 72,
+  "otherSidePercent": 56,
+  "bottomPercent": 40,
+  "pointPixels": 3,
+  "pointGlowPercent": 200
+}
