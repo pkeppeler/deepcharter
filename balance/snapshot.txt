@@ -101,6 +101,7 @@ price air_canister: $150
 price hand_drill: $2,500
 price rock_drill: $12,500
 price tow_cable: $90
+price fuel_can: $50
 dive topsoil_claims: 3.1 minutes, 9 ores for $700, $27 spent, home on weight
 dive stone_benches: 3.8 minutes, 10 ores for $700, $89 spent, home on weight
 dive deep_claim: 4.0 minutes, 10 ores for $740, $90 spent, home on weight
