@@ -45,10 +45,11 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
- * Server GameTests for #797 (campaign world plan, #214; ADR 0062): in a campaign level the layers' zone biomes are applied after the
- * surface's sky timeline and the weather, so a layer keeps its own fog, light and dust while the surface band reads exactly what the flat
- * overworld reads. Everything runs in {@code deepcharter:campaign_sample}, the test dimension of the shipped campaign type. The unbuilt
- * depth under the last layer is underground too, and its biome is held to the same rules (#1192).
+ * Server GameTests for #797 (campaign world plan, #214; ADR 0062): in a campaign level the layers' zone biomes are
+ * applied after the surface's sky timeline and the weather, so a layer keeps its own fog, light and dust while the
+ * surface band reads exactly what the flat overworld reads. Everything runs in {@code deepcharter:campaign_sample},
+ * the test dimension of the shipped campaign type. The unbuilt depth under the last layer is underground too, and its
+ * biome is held to the same rules (#1192).
  */
 public class CampaignAtmosphereTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
@@ -63,8 +64,9 @@ public class CampaignAtmosphereTest {
     private static final double EYE_HEIGHT = 1.62;
 
     /**
-     * What a player sees or hears underground, and that a timeline of the type drives: the biome must set each. The sky is among them: the
-     * shared type draws it, and a cavern shows it wherever a line of sight runs past the render distance (#1161).
+     * What a player sees or hears underground, and that a timeline of the type drives: the biome must set each. The
+     * sky is among them: the shared type draws it, and a cavern shows it wherever a line of sight runs past the
+     * render distance (#1161).
      */
     private static final List<EnvironmentAttribute<?>> UNDERGROUND = List.of(
             EnvironmentAttributes.FOG_COLOR,
@@ -100,8 +102,9 @@ public class CampaignAtmosphereTest {
             EnvironmentAttributes.WATER_FOG_END_DISTANCE);
 
     /**
-     * The angle that puts the sun and the moon straight down. Below the horizon the client draws a dark disc over them (vanilla's
-     * {@code SkyRenderer.renderDarkDisc}, under y 63 in a level that is not flat), which a sky fog end of 0 turns to the fog colour.
+     * The angle that puts the sun and the moon straight down. Below the horizon the client draws a dark disc over
+     * them (vanilla's {@code SkyRenderer.renderDarkDisc}, under y 63 in a level that is not flat), which a sky fog
+     * end of 0 turns to the fog colour.
      */
     private static final float NADIR = 180f;
 
@@ -112,8 +115,9 @@ public class CampaignAtmosphereTest {
     private static final int VANILLA_WATER = 0x3f76e4;
 
     /**
-     * The visual and audio attributes a timeline of the type drives that no underground player can see or hear, each with why. A new
-     * one in a timeline fails {@link #everyTimelineAttributeIsSeenOrAcknowledged} until it is listed here or in {@link #UNDERGROUND}.
+     * The visual and audio attributes a timeline of the type drives that no underground player can see or hear, each
+     * with why. A new one in a timeline fails {@link #everyTimelineAttributeIsSeenOrAcknowledged} until it is listed
+     * here or in {@link #UNDERGROUND}.
      */
     private static final Map<EnvironmentAttribute<?>, String> NOT_UNDERGROUND = Map.ofEntries(
             Map.entry(EnvironmentAttributes.CLOUD_COLOR, "the timeline's clouds are clear, and far above every layer"),
@@ -286,9 +290,9 @@ public class CampaignAtmosphereTest {
     }
 
     /**
-     * A cavern shows the sky wherever a line of sight runs past the render distance, so each layer biome and the unbuilt depth's turn the
-     * sky into their fog (#1161, #1192): the sky's colour is the fog colour, the sky dome is all fog, no sunset glow, no stars, and the sun
-     * and the moon straight down.
+     * A cavern shows the sky wherever a line of sight runs past the render distance, so each layer biome and the
+     * unbuilt depth's turn the sky into their fog (#1161, #1192): the sky's colour is the fog colour, the sky dome is
+     * all fog, no sunset glow, no stars, and the sun and the moon straight down.
      */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void everyUndergroundBiomeTurnsTheSkyIntoItsFog(GameTestHelper helper) {
@@ -343,10 +347,10 @@ public class CampaignAtmosphereTest {
     }
 
     /**
-     * The eyes adjusting lift a water fog colour to full brightness unless a channel is exactly 0, so every biome of the
-     * level sets a dark water fog with a zero channel, and two biomes one above the other share a zero channel (ADR 0062,
-     * note of #1187). The surface counts too: the camera blends it into the water at the top of layer 1 (#1213). Under the
-     * surface the water fog also ends where the air fog ends.
+     * The eyes adjusting lift a water fog colour to full brightness unless a channel is exactly 0, so every biome of
+     * the level sets a dark water fog with a zero channel, and two biomes one above the other share a zero channel
+     * (ADR 0062, note of #1187). The surface counts too: the camera blends it into the water at the top of layer 1
+     * (#1213). Under the surface the water fog also ends where the air fog ends.
      */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void everyBiomeSetsADarkWaterFogTheEyesCannotLift(GameTestHelper helper) {
@@ -392,8 +396,8 @@ public class CampaignAtmosphereTest {
     }
 
     /**
-     * A water block takes its biome's tint, and vanilla's is a bright blue the art direction has none of (#1213), so every
-     * biome of the level states its own.
+     * A water block takes its biome's tint, and vanilla's is a bright blue the art direction has none of (#1213), so
+     * every biome of the level states its own.
      */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void everyBiomeStatesItsOwnWaterColour(GameTestHelper helper) {
@@ -408,9 +412,9 @@ public class CampaignAtmosphereTest {
     }
 
     /**
-     * Night vision brightens the air fog to a full channel, which turns a layer's near-black into bright haze and snaps to
-     * black where the fog is black (#1201), so every biome under the surface turns that off, and no surface biome does
-     * (ADR 0248).
+     * Night vision brightens the air fog to a full channel, which turns a layer's near-black into bright haze and
+     * snaps to black where the fog is black (#1201), so every biome under the surface turns that off, and no surface
+     * biome does (ADR 0248).
      */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void nightVisionLiftsNoFogUnderTheSurface(GameTestHelper helper) {
@@ -437,10 +441,11 @@ public class CampaignAtmosphereTest {
     }
 
     /**
-     * The unbuilt depth's fog (#1192) is darker than every layer's and starts and ends no farther out, so it is at least as thick at every
-     * distance. Night vision scales a fog colour's brightest channel to full but leaves one with a channel of 0 alone
-     * ({@code FogRenderer.computeFogColor} in 26.3), so the abyss stays dark under the potion. Its water fog is black (#1187): unset, it
-     * would be vanilla's blue, which the camera blends into the water within about 12 blocks of the last layer's floor.
+     * The unbuilt depth's fog (#1192) is darker than every layer's and starts and ends no farther out, so it is at
+     * least as thick at every distance. Night vision scales a fog colour's brightest channel to full but leaves one
+     * with a channel of 0 alone ({@code FogRenderer.computeFogColor} in 26.3), so the abyss stays dark under the
+     * potion. Its water fog is black (#1187): unset, it would be vanilla's blue, which the camera blends into the
+     * water within about 12 blocks of the last layer's floor.
      */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void theUnbuiltDepthsFogIsTheDarkestAndNearestAndNightVisionCannotLiftIt(GameTestHelper helper) {
@@ -517,10 +522,11 @@ public class CampaignAtmosphereTest {
     }
 
     /**
-     * The camera blends biomes over some blocks, so the sky light factor of layer 1 is a fraction of what the surface above reads (#744,
-     * art-direction section 6: 0.32 at the edge, 0 twelve blocks in). That table is a player's eye 1.62 above the feet named, with the
-     * layer biome filled through the block {@code edge}, whose 4-block cell ends 4 blocks above it; the fraction is of the surface's own
-     * factor, which is the sky timeline's here and was 1.0 there.
+     * The camera blends biomes over some blocks, so the sky light factor of layer 1 is a fraction of what the surface
+     * above reads (#744, art-direction section 6: 0.32 at the edge, 0 twelve blocks in). That table is a player's eye
+     * 1.62 above the feet named, with the layer biome filled through the block {@code edge}, whose 4-block cell ends
+     * 4 blocks above it; the fraction is of the surface's own factor, which is the sky timeline's here and was 1.0
+     * there.
      */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE)
     public void theEdgeOfLayerOneBlendsAsMeasuredInTheLayerAtmosphereStudy(GameTestHelper helper) {

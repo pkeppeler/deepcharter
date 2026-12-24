@@ -22,10 +22,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client GameTest for #1201 and #1213, in air and water of the campaign level past the fog's end. Under the surface night
- * vision changes the fog by no more than the render rounds, mid layer and where the camera blends the last layer into the
- * unbuilt depth; over the surface it still brightens it. Water placed at the top of layer 1, where the camera blends the
- * surface in, stays dark once the eyes have adjusted.
+ * Client GameTest for #1201 and #1213, in air and water of the campaign level past the fog's end. Under the surface
+ * night vision changes the fog by no more than the render rounds, mid layer and where the camera blends the last
+ * layer into the unbuilt depth; over the surface it still brightens it. Water placed at the top of layer 1, where the
+ * camera blends the surface in, stays dark once the eyes have adjusted.
  */
 public class NightVisionFogClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(NightVisionFogClientTest.class);

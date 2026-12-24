@@ -8,8 +8,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Night vision brightens the air fog's colour to a full channel. Under the surface that turns a near-black fog into bright
- * haze, and snaps to black where the fog is black, so the place says how much of it is left (#1201, ADR 0248).
+ * Night vision brightens the air fog's colour to a full channel. Under the surface that turns a near-black fog into
+ * bright haze, and snaps to black where the fog is black, so the place says how much of it is left (#1201, ADR 0248).
  */
 @Mixin(FogRenderer.class)
 public class FogRendererNightVisionMixin {
