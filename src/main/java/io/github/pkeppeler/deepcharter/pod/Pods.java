@@ -8,7 +8,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 
 /**
- * The one door through which the mod makes a pod and takes one out of the world, each with its {@link PodReason}, which
+ * The one door through which the mod makes a pod and takes one out of the world, each with a {@link PodReason}, which
  * the play log writes (ADR 0231). {@code checkPodDoorGate} fails the build on a pod made or removed anywhere else. A
  * pod that only leaves the loaded world, or is saved and loaded, is neither made nor removed.
  */
