@@ -141,7 +141,15 @@ LOAD_VIOLATIONS = {
         "poll(helper);",
         f"    private static void poll(GameTestHelper helper) {{\n        {POLL_LOADED}\n    }}\n",
     ),
+    "isEntityTicking in a poll": ("@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> source.isEntityTicking(0L));", ""),
+    "an entity-ticking check by method reference": (
+        "@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> spots.forEach(level::isPositionEntityTicking));", ""),
+    "areEntitiesLoaded in a poll": ("@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> level.areEntitiesLoaded(0L));", ""),
+    "hasChunk in a poll": ("@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> source.hasChunk(0, 0));", ""),
+    "isLoaded in a poll": ("@GameTest(maxTicks = 100)", "helper.succeedWhen(() -> level.isLoaded(pos));", ""),
     "a player's arrival": ("@GameTest(maxTicks = 600)", ARRIVE, ""),
+    "a player's arrival by method reference": (
+        "@GameTest(maxTicks = 100)", "names.forEach(MockPlayers::arrive);", ""),
     "a player's arrival in a helper": (
         "@GameTest",
         "join(helper);",

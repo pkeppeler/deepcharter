@@ -109,11 +109,16 @@ public final class ClientWait {
                 context,
                 "the world round the player drawn",
                 client -> client.gui.screen() == null
-                        && client.levelRenderer.isSectionCompiledAndVisible(
-                                ClientSession.player(client).blockPosition(),
-                                Util.toMillis(
-                                        client.options.chunkSectionFadeInTime().get()))
-                        && client.levelRenderer.hasRenderedAllSections());
+                        && ownSectionDrawn(client)
+                        && client.levelRenderer.hasRenderedAllSections(),
+                client -> "own section compiled and visible: " + ownSectionDrawn(client) + ", all sections rendered: "
+                        + client.levelRenderer.hasRenderedAllSections() + ", " + describe(client));
+    }
+
+    private static boolean ownSectionDrawn(Minecraft client) {
+        return client.levelRenderer.isSectionCompiledAndVisible(
+                ClientSession.player(client).blockPosition(),
+                Util.toMillis(client.options.chunkSectionFadeInTime().get()));
     }
 
     /**
