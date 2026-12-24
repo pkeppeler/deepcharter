@@ -210,6 +210,11 @@ public final class PlayLog {
         });
     }
 
+    /** Writes that this world was started late: see {@link Line.Start}. */
+    public static void startedAt(String stage, int crew, int minutes) {
+        guard("later start", () -> write(new Line.Start(stage, crew, minutes)));
+    }
+
     /** The log of the running world. */
     public static Path path(MinecraftServer server) {
         return server.getWorldPath(LevelResource.ROOT).resolve(FILE_NAME);

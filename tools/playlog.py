@@ -8,6 +8,9 @@ The older file beside it (`.1`) is read first. Every minute in the report is a p
 counted from the start of their first dive, which is where the model's clock starts. The model's figures come from
 `balance/snapshot.txt` and are left out when it is not there. The line format is ADR 0231. "Nothing they could buy"
 means the account is under the price of the next tier of every part, as the model prices them.
+
+A world started at a later stage (`/deepcharter start`, ADR 0232) says so first. Its clock then starts at the minute the
+model gives a crew to get to that stage, so that "at N min" still stands beside the model's.
 """
 import argparse
 import json
@@ -34,6 +37,7 @@ FIELDS = {
                 "debt": int, "chassis": str, "parts": dict, "last": str},
     "pod": {"why": str, "chassis": str},
     "moved": {"in": dict, "out": dict},
+    "start": {"stage": str, "crew": int, "model_minutes": int},
 }
 # Keys a kind has gained since it was first written, which an old log's lines lack.
 ADDED = {"dive": {"in": dict, "out": dict}}
@@ -173,7 +177,8 @@ def money_lines(lines: list[dict]) -> list[str]:
     return out
 
 
-def upgrade_lines(lines: list[dict], figures: dict[str, str]) -> list[str]:
+def upgrade_lines(lines: list[dict], figures: dict[str, str], ahead: float) -> list[str]:
+    """`ahead` is how many of the model's minutes lie before the world's own beginning."""
     started: dict[int, float] = {}
     for line in lines:
         if line["type"] == "dive":
@@ -181,7 +186,8 @@ def upgrade_lines(lines: list[dict], figures: dict[str, str]) -> list[str]:
     bought: dict[str, dict[int, float]] = defaultdict(dict)
     for line in lines:
         if line["type"] == "purchase" and line["kind"] == "part" and line["player"] in started:
-            bought[line["what"]].setdefault(line["player"], max(0.0, line["minutes"] - started[line["player"]]))
+            bought[line["what"]].setdefault(
+                line["player"], ahead + max(0.0, line["minutes"] - started[line["player"]]))
     out = ["## Minutes to each upgrade, from the first dive"]
     for part, times in sorted(bought.items(), key=lambda item: min(item[1].values())):
         each = ", ".join(f"player {player} at {at:.1f} min" for player, at in sorted(times.items()))
@@ -353,7 +359,16 @@ def report(log: Path, snapshot: Path) -> str:
     dives = [line for line in lines if line["type"] == "dive"]
     newer = f", and {unknown} of a kind it does not know" if unknown else ""
     out = [f"{count(len(lines), 'line')} read, skipped {count(skipped, 'line')}{newer}"]
-    for part in (upgrade_lines(bought, upgrades), between_lines(bought), dive_lines(dives, zones), hull_lines(dives),
+    start = next((line for line in lines if line["type"] == "start"), None)
+    ahead = start["model_minutes"] if start else 0.0
+    if start:
+        out.append(f"started at {start['stage']} by a crew of {start['crew']}: every minute below counts from the model's"
+                   f" minute {ahead:.0f}, and nobody's first quarter hour is in here")
+    elif Path(f"{log}.1").is_file():
+        # The game keeps two files, so the first lines of a long log are gone, a `start` line among them.
+        out.append("the log was rotated and has no start line: if this world was started late, its minutes below are"
+                   " too low, and they count from the first dive still in the log")
+    for part in (upgrade_lines(bought, upgrades, ahead), between_lines(bought), dive_lines(dives, zones), hull_lines(dives),
                  loss_lines(lines, dives), money_lines(lines), ore_lines(lines), pod_lines(lines),
                  session_lines(lines, prices)):
         out += ["", *part]

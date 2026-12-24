@@ -702,15 +702,29 @@ public final class Hangar {
      * The pods that {@code ignored} accepts count as gone.
      */
     private static Optional<Vec3> freeTugSlot(ServerLevel level, BlockPos anchor, Predicate<PodEntity> ignored) {
+        return placesBesideMoles(level, anchor, Chassis.TUG, HangarTuning.DEFAULT.molePlacesKeptFromTugs(), ignored)
+                .findFirst();
+    }
+
+    /** {@link #freeSlot} among the places {@code wanted} accepts that leave room for one more Mole (#2345). */
+    public static Optional<Vec3> freeSlotBesideAMole(
+            ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<Vec3> wanted) {
+        return placesBesideMoles(level, anchor, chassis, 1, pod -> false)
+                .filter(wanted)
+                .findFirst();
+    }
+
+    /** The {@link #freePlaces} that leave at least {@code kept} places a Mole could stand in. */
+    private static Stream<Vec3> placesBesideMoles(
+            ServerLevel level, BlockPos anchor, Chassis chassis, int kept, Predicate<PodEntity> ignored) {
         List<AABB> molePlaces = freePlaces(level, anchor, Chassis.MOLE, ignored)
                 .map(slot -> boxAt(slot, Chassis.MOLE))
                 .toList();
-        return freePlaces(level, anchor, Chassis.TUG, ignored)
+        return freePlaces(level, anchor, chassis, ignored)
                 .filter(slot -> molePlaces.stream()
-                                .filter(mole -> !mole.intersects(boxAt(slot, Chassis.TUG)))
+                                .filter(mole -> !mole.intersects(boxAt(slot, chassis)))
                                 .count()
-                        >= HangarTuning.DEFAULT.molePlacesKeptFromTugs())
-                .findFirst();
+                        >= kept);
     }
 
     /**
@@ -866,7 +880,7 @@ public final class Hangar {
     }
 
     /** {@link #freeSlot} among the places {@code wanted} accepts: it looks on past one that is turned down. */
-    static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<Vec3> wanted) {
+    public static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<Vec3> wanted) {
         return freePlaces(level, anchor, chassis, pod -> false).filter(wanted).findFirst();
     }
 
