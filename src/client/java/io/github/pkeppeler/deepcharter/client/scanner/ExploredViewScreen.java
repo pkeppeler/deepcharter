@@ -139,10 +139,24 @@ public final class ExploredViewScreen extends Screen {
     private boolean dragsLarge;
 
     /** The labels of the large view in the last frame, by where they are. */
-    private Map<ScreenRectangle, String> written = Map.of();
+    private Map<ScreenRectangle, Written> written = Map.of();
 
-    /** The ticks from those labels to their outlines. */
+    /** A label's text and colour. */
+    // test-seam: the client test reads the labels
+    public record Written(String text, int colour) {}
+
+    /** The ticks from those labels to their outlines, in the pieces that were drawn. */
     private List<ScreenRectangle> ticks = List.of();
+
+    /** A distance with a place: the text, where, and its tick in pieces. */
+    private record Placed(Component text, ScreenPosition at, List<ScreenRectangle> tick) {}
+
+    /** All that the places of a view's distances follow from: they are kept until it changes. */
+    private record Scene(int drawing, Pane pane, Optional<ScreenRectangle> frame, List<ScreenRectangle> taken) {}
+
+    private record Kept(Scene scene, List<Placed> placed) {}
+
+    private final Map<MapPlane, Kept> kept = new EnumMap<>(MapPlane.class);
 
     /** A view's place on the screen, in GUI pixels, under its title. */
     private record Pane(MapPlane plane, int left, int top, int width, int height) {
@@ -447,13 +461,15 @@ public final class ExploredViewScreen extends Screen {
     /** The controls, in two lines that fit the smallest GUI; a wider one also names the frame round the scan. */
     private List<Component> hints() {
         Component key = ScannerViewKeys.OPEN.getTranslatedKeyMessage();
-        String view = !features.fromAbove() ? "memory" : large == MapPlane.ABOVE ? "above" : "side";
+        boolean above = large == MapPlane.ABOVE;
+        String view = !features.fromAbove() ? "memory" : above ? "above" : "side";
+        String keys = !above ? view : allDepths ? "above_all" : "above_level";
         String hint = "screen.deepcharter.explored.hint.";
         Component first = Component.translatable(hint + view + ".1", ScannerViewScreen.CENTRE_KEY_NAME, key);
-        Component wide = Component.translatable(hint + "with_scan", first);
+        Component wide = Component.translatable(hint + (above ? "with_scan_above" : "with_scan"), first);
         return List.of(
                 font.width(type(wide)) <= width - 2 * MARGIN ? wide : first,
-                Component.translatable(hint + view + ".2", key));
+                Component.translatable(hint + keys + ".2", key));
     }
 
     private Component zoom() {
@@ -652,7 +668,7 @@ public final class ExploredViewScreen extends Screen {
     /** The labels the large view wrote last. */
     // test-seam: the client test reads which distances are named at the zoom the map opens on
     public Collection<String> labels() {
-        return written.values();
+        return written.values().stream().map(Written::text).toList();
     }
 
     /** Whether every distance the large view wrote has its own outline nearest. */
@@ -662,8 +678,9 @@ public final class ExploredViewScreen extends Screen {
         ExploredPicture picture = picture(large);
         return written.entrySet().stream()
                 .allMatch(entry -> picture.labels().stream()
-                        .filter(label ->
-                                large.offset(label.distance()).getString().equals(entry.getValue()))
+                        .filter(label -> large.offset(label.distance())
+                                .getString()
+                                .equals(entry.getValue().text()))
                         .findFirst()
                         .map(label -> readsAs(
                                 pane,
@@ -689,15 +706,20 @@ public final class ExploredViewScreen extends Screen {
     /** Whether a label of the large view lies on the block at ({@code pos}). */
     // test-seam: the client test holds the labels off a find
     public boolean isLabelled(BlockPos pos) {
+        return written.keySet().stream().anyMatch(onScreen(pos)::overlaps);
+    }
+
+    /** Where the large view draws the block at {@code pos}. */
+    // test-seam: the client test holds the ticks off an ore
+    public ScreenRectangle onScreen(BlockPos pos) {
         Pane pane = panes().getFirst();
         int left = screenX(pane, large.across(pos));
         int top = screenY(pane, large.down(pos));
-        ScreenRectangle block = new ScreenRectangle(
+        return new ScreenRectangle(
                 left,
                 top,
                 Math.max(1, screenX(pane, large.across(pos) + 1) - left),
                 Math.max(1, screenY(pane, large.down(pos) + 1) - top));
-        return written.keySet().stream().anyMatch(block::overlaps);
     }
 
     /**
@@ -717,7 +739,7 @@ public final class ExploredViewScreen extends Screen {
         int over = frame.top() + 1 - LETTERS - 2 * CLEAR;
         int top = over > pane.top() ? over : Math.max(frame.top(), pane.top()) + 2 * CLEAR;
         int first = Math.clamp(frame.left() + 1, pane.left() + 1, pane.right() - width - 1);
-        int last = Math.clamp(frame.right() - 1 - width, first, Math.max(first, pane.right() - width - 1));
+        int last = Math.clamp(frame.right() - width / 2, first, Math.max(first, pane.right() - width - 1));
         int left = IntStream.rangeClosed(first, last)
                 .filter(x -> labels.isFree(name, x, top))
                 .findFirst()
@@ -734,7 +756,7 @@ public final class ExploredViewScreen extends Screen {
 
     /** Where each label of the large view is. */
     // test-seam: as scanFrame
-    public Map<ScreenRectangle, String> placed() {
+    public Map<ScreenRectangle, Written> placed() {
         return Map.copyOf(written);
     }
 
@@ -950,12 +972,31 @@ public final class ExploredViewScreen extends Screen {
      */
     private List<ScreenRectangle> distances(
             GuiGraphicsExtractor graphics, Pane pane, ExploredPicture picture, MapLabels labels, ScannerLook look) {
-        List<ScreenRectangle> drawn = new ArrayList<>();
         if (scale().blocks() > 1) {
             // A tunnel is under a pixel wide: a label would name nothing that can be made out.
-            return drawn;
+            return List.of();
         }
-        Optional<ScreenRectangle> frame = frame(pane);
+        Scene scene = new Scene(picture.drawings(), pane, frame(pane), labels.taken());
+        Kept before = kept.get(pane.plane());
+        List<Placed> placed;
+        if (before != null && before.scene().equals(scene)) {
+            placed = before.placed();
+            placed.forEach(distance -> labels.write(distance.text(), distance.at()));
+        } else {
+            placed = place(pane, picture, labels, scene.frame());
+            kept.put(pane.plane(), new Kept(scene, placed));
+        }
+        List<ScreenRectangle> pieces =
+                placed.stream().flatMap(distance -> distance.tick().stream()).toList();
+        for (ScreenRectangle piece : pieces) {
+            graphics.fill(piece.left(), piece.top(), piece.right(), piece.bottom(), look.rulerLabelColor());
+        }
+        return pieces;
+    }
+
+    /** Finds each distance its place and writes it there. */
+    private List<Placed> place(Pane pane, ExploredPicture picture, MapLabels labels, Optional<ScreenRectangle> frame) {
+        List<Placed> placed = new ArrayList<>();
         Set<Integer> named = new HashSet<>();
         for (Label label : picture.labels()) {
             Component text = pane.plane().offset(label.distance());
@@ -976,17 +1017,15 @@ public final class ExploredViewScreen extends Screen {
                 continue;
             }
             named.add(label.distance());
-            own.stream()
+            Optional<ScreenRectangle> tick = own.stream()
                     .filter(spot -> spot.at().equals(found.get()))
                     .findFirst()
-                    .flatMap(Spot::tick)
-                    .ifPresent(tick -> {
-                        tick(graphics, pane, tick, look);
-                        labels.keepClear(tick);
-                        drawn.add(tick);
-                    });
+                    .flatMap(Spot::tick);
+            tick.ifPresent(labels::keepClear);
+            placed.add(new Placed(
+                    text, found.get(), tick.map(whole -> pieces(pane, whole)).orElse(List.of())));
         }
-        return drawn;
+        return placed;
     }
 
     /** Whether a distance at {@code spot} is well inside {@code frame} or well out of it, so it is no title of it. */
@@ -1005,15 +1044,18 @@ public final class ExploredViewScreen extends Screen {
                 .orElse(true);
     }
 
-    /** A line from a distance to its outline, broken where the scan shows more than plain rock or space. */
-    private void tick(GuiGraphicsExtractor graphics, Pane pane, ScreenRectangle tick, ScannerLook look) {
+    /** The pixels of a line from a distance to its outline that hide nothing of the scan but plain rock and space. */
+    private List<ScreenRectangle> pieces(Pane pane, ScreenRectangle tick) {
+        List<ScreenRectangle> pieces = new ArrayList<>();
         for (int x = tick.left(); x < tick.right(); x++) {
             for (int y = tick.top(); y < tick.bottom(); y++) {
-                if (hidden(pane, new ScreenRectangle(x, y, 1, 1)) == MapLabels.Hidden.NOTHING) {
-                    graphics.fill(x, y, x + 1, y + 1, look.rulerLabelColor());
+                ScreenRectangle pixel = new ScreenRectangle(x, y, 1, 1);
+                if (hidden(pane, pixel) == MapLabels.Hidden.NOTHING) {
+                    pieces.add(pixel);
                 }
             }
         }
+        return pieces;
     }
 
     /** A place for a distance: at its outline, or past the scan's frame with a tick from there to the outline. */
@@ -1048,7 +1090,10 @@ public final class ExploredViewScreen extends Screen {
                 }
             }
         }
-        for (int y = line.top() + 1; y < line.bottom() - 1; y += SLIDE) {
+        // From the middle row outward, so the tick does not run along the frame's own edge.
+        int half = line.height() / 2 - 1;
+        for (int step = 0; step <= 2 * Math.max(0, half / SLIDE); step++) {
+            int y = line.top() + line.height() / 2 + (step % 2 == 0 ? 1 : -1) * ((step + 1) / 2) * SLIDE;
             if (line.left() - edge.left() <= NEAR_FRAME) {
                 int x = edge.left() - gap - width;
                 int from = x + width + 1;

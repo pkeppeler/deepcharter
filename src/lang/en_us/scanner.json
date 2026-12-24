@@ -47,7 +47,7 @@
   "screen.deepcharter.explored.offset.up": "%s M UP",
   "screen.deepcharter.explored.offset.down": "%s M DOWN",
   "screen.deepcharter.explored.pod_away": "POD %s",
-  "screen.deepcharter.explored.scan": "SCAN NOW",
+  "screen.deepcharter.explored.scan": "LIVE SCAN",
   "screen.deepcharter.explored.north": "N",
   "screen.deepcharter.explored.depth": "%s M",
   "screen.deepcharter.explored.loading": "LOADING MAP",
@@ -59,8 +59,10 @@
   "screen.deepcharter.explored.hint.side.1": "Drag pans · Scroll zooms · Click marks · %1$s pod",
   "screen.deepcharter.explored.hint.side.2": "Shift+scroll next slice · 1 2 3 views · %s/Esc close",
   "screen.deepcharter.explored.hint.above.1": "Drag pans · Scroll zooms · Click marks · %1$s pod",
-  "screen.deepcharter.explored.hint.above.2": "L all · Up/Dn level · PgUp/Dn zone · %s/Esc close",
+  "screen.deepcharter.explored.hint.above_all.2": "L level · Up/Dn · PgUp/Dn · 1 2 3 · %s/Esc close",
+  "screen.deepcharter.explored.hint.above_level.2": "L all · Up/Dn · PgUp/Dn · 1 2 3 · %s/Esc close",
   "screen.deepcharter.explored.hint.memory.1": "Drag pans · Scroll zooms · %1$s pod · %2$s/Esc close",
   "screen.deepcharter.explored.hint.memory.2": "Shows the way the pod faces. Close to turn her.",
-  "screen.deepcharter.explored.hint.with_scan": "%s · Framed: scan now"
+  "screen.deepcharter.explored.hint.with_scan": "%s · Framed: live scan",
+  "screen.deepcharter.explored.hint.with_scan_above": "%s · Blue line: live scan"
 }

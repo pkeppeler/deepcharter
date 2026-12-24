@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen.Written;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import java.util.ArrayList;
@@ -35,7 +36,7 @@ final class MapLabels {
     private final ScannerLook look;
     private final ScreenRectangle view;
     private final List<ScreenRectangle> taken = new ArrayList<>();
-    private final Map<ScreenRectangle, String> written = new HashMap<>();
+    private final Map<ScreenRectangle, Written> written = new HashMap<>();
 
     MapLabels(
             GuiGraphicsExtractor graphics,
@@ -105,6 +106,11 @@ final class MapLabels {
         return best;
     }
 
+    /** Writes {@code text} in {@code spot}, where an earlier frame found it a place. */
+    void write(Component text, ScreenPosition spot) {
+        write(text, box(text, spot.x(), spot.y()));
+    }
+
     /** Writes {@code text} at ({@code left}, {@code top}) in {@code colour}, whatever it lies on. */
     void write(Component text, int left, int top, int colour) {
         write(text, box(text, left, top), colour);
@@ -125,8 +131,13 @@ final class MapLabels {
     }
 
     /** The labels written, with where. */
-    Map<ScreenRectangle, String> written() {
+    Map<ScreenRectangle, Written> written() {
         return written;
+    }
+
+    /** What later labels keep off so far. */
+    List<ScreenRectangle> taken() {
+        return List.copyOf(taken);
     }
 
     /** Whether {@code box} is whole in the view and clear of all that is taken. */
@@ -160,7 +171,7 @@ final class MapLabels {
 
     private void write(Component text, ScreenRectangle box, int colour) {
         taken.add(box);
-        written.put(box, text.getString());
+        written.put(box, new Written(text.getString(), colour));
         graphics.fill(box.left(), box.top(), box.right(), box.bottom(), look.rulerLabelBackColor());
         graphics.text(font, type(text), box.left() + 1, box.top() + 1, colour, false);
     }

@@ -602,7 +602,7 @@
   "deepcharter.handbook.controls.scanner.title": "Scanner",
   "deepcharter.handbook.controls.scanner.view": "%s opens the full view. Land first: she takes no keys.",
   "deepcharter.handbook.controls.scanner.move": "Drag and scroll move it; C centres.",
-  "deepcharter.handbook.controls.scanner.map": "Without map memory it shows the scan now; with it, all you explored. A thin outline is a tunnel beside the scan, with how far.",
+  "deepcharter.handbook.controls.scanner.map": "Without map memory it shows the live scan; with it, all you explored. A thin outline is a tunnel beside the scan, with how far.",
   "deepcharter.handbook.controls.scanner.views": "Map above: 1, 2, 3 swap views; a click marks a place in all.",
   "deepcharter.handbook.controls.scanner.levels": "L shows one level; Up and Down move it, Page Up and Page Down by a zone. Shift + scroll: next slice.",
   "deepcharter.handbook.controls.tow.title": "Towing",

@@ -5,8 +5,10 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen.Written;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
+import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -19,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -31,7 +34,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Client GameTest for the explored map (#2264): what M opens with each map part, that Map memory shows what was
@@ -268,6 +274,10 @@ public class ExploredViewClientTest implements FabricClientGameTest {
      * of the pod.
      */
     private static void digBeside(TestServerContext server, int ahead, int beside) {
+        digBeside(server, ahead, beside, 8);
+    }
+
+    private static void digBeside(TestServerContext server, int ahead, int beside, int deep) {
         server.runOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
             PodEntity pod = pod(player);
@@ -276,7 +286,7 @@ public class ExploredViewClientTest implements FabricClientGameTest {
             ExploredProbe.dug(
                     player,
                     BlockPos.betweenClosed(
-                            middle.relative(facing).below(8),
+                            middle.relative(facing).below(deep),
                             middle.relative(facing, -1).below(1)));
         });
     }
@@ -298,14 +308,17 @@ public class ExploredViewClientTest implements FabricClientGameTest {
     private static void requireFrameNamed(ClientGameTestContext context, ExploredViewScreen screen, String where) {
         context.runOnClient(client -> {
             ScreenRectangle frame = screen.scanFrame().orElseThrow();
-            Map<ScreenRectangle, String> placed = screen.placed();
+            Map<ScreenRectangle, Written> placed = screen.placed();
+            int blue = ARGB.opaque(ScannerLook.current().explored().scanColor());
             require(
                     placed.entrySet().stream()
-                            .anyMatch(label -> label.getValue().equals("SCAN NOW")
+                            .anyMatch(label -> label.getValue().equals(new Written("LIVE SCAN", blue))
                                     && Math.abs(label.getKey().bottom() - frame.top()) <= AT_EDGE
                                     && Math.abs(label.getKey().left() - frame.left()) <= AT_EDGE),
-                    where + ", the scan's frame " + frame + " should have its name at its top left: " + placed);
-            placed.forEach((box, text) -> {
+                    where + ", the scan's frame " + frame
+                            + " should have its name, in its own colour, at its top left: " + placed);
+            placed.forEach((box, written) -> {
+                String text = written.text();
                 boolean inside = box.left() > frame.left()
                         && box.right() < frame.right()
                         && box.top() > frame.top()
@@ -339,6 +352,87 @@ public class ExploredViewClientTest implements FabricClientGameTest {
             requireFrameNamed(context, screen, "with Map memory alone, at scale " + step);
         }
         close(context);
+    }
+
+    /** With gold in every other block round the pod, a tick crosses some: it is drawn over none of it. */
+    private static void aTickBreaksOverOre(ClientGameTestContext context, TestServerContext server) {
+        // Its ends are inside the frame, so its tick goes over some of the scan.
+        digBeside(server, 4, 3, 5);
+        Map<BlockPos, BlockState> before = server.computeOnServer(minecraftServer -> {
+            PodEntity pod = pod(minecraftServer.getPlayerList().getPlayers().getFirst());
+            Map<BlockPos, BlockState> replaced = new HashMap<>();
+            for (int ahead = -6; ahead <= 6; ahead++) {
+                // Over the ground too, where the tick comes in, but not on the pod.
+                for (int down = Math.abs(ahead) < 3 ? 1 : -2; down <= 8; down++) {
+                    BlockPos pos = pod.blockPosition()
+                            .relative(pod.getDirection(), ahead)
+                            .below(down);
+                    if (Math.floorMod(ahead + down, 2) == 0) {
+                        replaced.put(pos, pod.level().getBlockState(pos));
+                        pod.level().setBlockAndUpdate(pos, Blocks.GOLD_ORE.defaultBlockState());
+                    }
+                }
+            }
+            return replaced;
+        });
+        context.waitTicks(30);
+        ExploredViewScreen screen = open(context);
+        context.runOnClient(client -> screen.zoomTo(8));
+        context.waitTicks(20);
+        context.takeScreenshot("explored-map-tick-over-gold");
+        context.runOnClient(client -> {
+            List<ScreenRectangle> ticks = screen.ticks();
+            require(!ticks.isEmpty(), "the shaft beside the scan should have a tick to cross the gold");
+            before.keySet()
+                    .forEach(gold -> require(
+                            ticks.stream().noneMatch(screen.onScreen(gold)::overlaps),
+                            "a tick is drawn over the gold at " + gold));
+        });
+        server.runOnServer(minecraftServer -> {
+            PodEntity pod = pod(minecraftServer.getPlayerList().getPlayers().getFirst());
+            before.forEach(pod.level()::setBlockAndUpdate);
+        });
+        close(context);
+        context.waitTicks(30);
+    }
+
+    /** The frame's name steps aside for the crosshair, and goes inside the frame when its top is out of view. */
+    private static void theFrameNameFindsAPlace(ClientGameTestContext context, ExploredViewScreen screen) {
+        BlockPos pod = context.computeOnClient(client -> screen.crosshair());
+        context.runOnClient(client -> {
+            ScreenRectangle frame = screen.scanFrame().orElseThrow();
+            screen.moveTo(screen.blockAt(frame.left() + 10, frame.top() - 6).orElseThrow());
+        });
+        context.waitTicks(3);
+        context.runOnClient(client -> {
+            ScreenRectangle frame = screen.scanFrame().orElseThrow();
+            ScreenRectangle name = frameName(screen);
+            require(
+                    Math.abs(name.bottom() - frame.top()) <= AT_EDGE && name.left() > frame.left() + AT_EDGE,
+                    "the name should have moved along " + frame + " from the crosshair, it is at " + name);
+            screen.moveTo(pod);
+            screen.zoomTo(10);
+            screen.look(pod.getX() + 0.5, pod.getY() - 12, pod.getZ() + 0.5);
+        });
+        context.waitTicks(3);
+        context.runOnClient(client -> {
+            ScreenRectangle frame = screen.scanFrame().orElseThrow();
+            ScreenRectangle name = frameName(screen);
+            require(
+                    frame.top() < name.top() - 2 * AT_EDGE
+                            && screen.blockAt(name.left(), name.top()).isPresent()
+                            && name.bottom() < frame.bottom()
+                            && name.left() >= frame.left(),
+                    "with its top out of view the name should be inside " + frame + ", it is at " + name);
+        });
+    }
+
+    private static ScreenRectangle frameName(ExploredViewScreen screen) {
+        return screen.placed().entrySet().stream()
+                .filter(label -> label.getValue().text().equals("LIVE SCAN"))
+                .findFirst()
+                .orElseThrow()
+                .getKey();
     }
 
     /** A level tunnel wider than the view, at the crosshair's height, where no scan is: its distance has a place. */
@@ -385,6 +479,7 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         context.runOnClient(client -> screen.zoomTo(8));
         context.waitTicks(3);
         requireFrameNamed(context, screen, where + ", at 8 pixels a block");
+        theFrameNameFindsAPlace(context, screen);
         close(context);
     }
 
@@ -504,6 +599,7 @@ public class ExploredViewClientTest implements FabricClientGameTest {
                     minecraftServer.getPlayerList().getPlayers().getFirst().setGameMode(GameType.CREATIVE));
             withoutTheParts(context);
             mapMemory(context, server, gold);
+            aTickBreaksOverOre(context, server);
             theFrameIsNamedWithMapMemoryAlone(context, server);
             fromAbove(context, server);
             fit(server, ComponentTrack.MAP_OUTLINES);
@@ -528,6 +624,12 @@ public class ExploredViewClientTest implements FabricClientGameTest {
                 context.waitTicks(5);
                 ExploredViewScreen screen = open(context);
                 fits(context, screen, "at a 320-wide GUI");
+                context.getInput().pressKey(InputConstants.KEY_3);
+                context.waitTick();
+                fits(context, screen, "from above at a 320-wide GUI");
+                context.getInput().pressKey(InputConstants.KEY_L);
+                context.waitTick();
+                fits(context, screen, "one level at a 320-wide GUI");
                 close(context);
             } finally {
                 context.getInput().resizeWindow(854, 480);

@@ -297,6 +297,11 @@ final class ExploredPicture {
                 .getPixel(x, y);
     }
 
+    /** How often the picture has been drawn: what follows from it holds while this does not change. */
+    int drawings() {
+        return drawings;
+    }
+
     double lastMillis() {
         return lastMillis;
     }

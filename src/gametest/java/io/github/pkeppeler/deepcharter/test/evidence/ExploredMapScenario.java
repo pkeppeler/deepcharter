@@ -447,6 +447,8 @@ public class ExploredMapScenario extends EvidenceScenario {
         shot(context, "15-a-shaft-beside-the-scan", 5, screen -> screen.zoomTo(8));
         context.getInput().resizeWindow(640, 480);
         shot(context, "12-small-window", 5, screen -> screen.zoomTo(4));
+        shot(context, "16-small-window-from-above", 5, screen -> screen.enlarge(3));
+        context.runOnClient(client -> screen(client.gui.screen()).enlarge(1));
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(5);
         context.runOnClient(client -> screen(client.gui.screen()).moveTo(middle));
