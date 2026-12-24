@@ -44,16 +44,20 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.WallSignBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for live breaking (#926, ADR 0179): an outpost's machine heard through its shell draws a Drifter
@@ -449,6 +453,133 @@ public class DrifterOutpostTest {
         });
     }
 
+    /** #2305: a torch on the eaten block, on its top and on its side, goes with it and drops nothing. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aTorchOnAnEatenBlockGoesWithItAndDropsNothing(GameTestHelper helper) {
+        eatenSupport(
+                helper,
+                60,
+                List.of(
+                        new Fixed(new BlockPos(0, 1, 0), Blocks.TORCH.defaultBlockState()),
+                        new Fixed(
+                                new BlockPos(1, 0, 0),
+                                Blocks.WALL_TORCH
+                                        .defaultBlockState()
+                                        .setValue(WallTorchBlock.FACING, Direction.EAST))));
+    }
+
+    /** #2305: a wall sign on the eaten block goes with it and drops nothing. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aWallSignOnAnEatenBlockGoesWithItAndDropsNothing(GameTestHelper helper) {
+        eatenSupport(
+                helper,
+                61,
+                List.of(new Fixed(
+                        new BlockPos(1, 0, 0),
+                        Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.EAST))));
+    }
+
+    /** #2305: a door standing on the eaten block goes whole with it and drops nothing. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aDoorOnAnEatenBlockGoesWholeWithItAndDropsNothing(GameTestHelper helper) {
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState();
+        eatenSupport(
+                helper,
+                62,
+                List.of(
+                        new Fixed(new BlockPos(0, 1, 0), door),
+                        new Fixed(
+                                new BlockPos(0, 2, 0),
+                                door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER))));
+    }
+
+    /** #2305: what stands on what was fixed goes too: a carpet on a torch on the eaten block. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aChainOnAnEatenBlockGoesWithItAndDropsNothing(GameTestHelper helper) {
+        eatenSupport(
+                helper,
+                63,
+                List.of(
+                        new Fixed(new BlockPos(0, 1, 0), Blocks.TORCH.defaultBlockState()),
+                        new Fixed(new BlockPos(0, 2, 0), Blocks.CARPET.white().defaultBlockState())));
+    }
+
+    /** #2305: a painting hung on the eaten block goes with it: it would otherwise drop itself a little later. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aPaintingOnAnEatenBlockGoesWithItAndDropsNothing(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 64, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos plank = room.floor().offset(-2, 1, 0);
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            for (boolean visit : List.of(false, true)) {
+                level.setBlock(plank, planks().defaultBlockState(), UNSHAPED);
+                Painting painting = Painting.create(level, plank.east(), Direction.EAST)
+                        .orElseThrow(() -> failure(helper, "no painting fits the plank"));
+                level.addFreshEntity(painting);
+                eat(helper, room, plank, visit);
+                expect(helper, painting.isRemoved(), "the painting goes with its wall, visit %s", visit);
+                expectNoItems(helper, room);
+            }
+            helper.succeed();
+        });
+    }
+
+    /** A block fixed to the eaten plank, directly or through another, and where it stands from the plank. */
+    private record Fixed(BlockPos from, BlockState state) {}
+
+    /**
+     * Stands a stalk plank in the hall with {@code fixed} on it, has a burst and then a visit eat the plank, and
+     * expects every fixed block gone, nothing dropped, and the visit's loss and shell to hold them.
+     */
+    private static void eatenSupport(GameTestHelper helper, int slot, List<Fixed> fixed) {
+        Room room = SettlingRooms.stage(helper, slot, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos plank = room.floor().offset(-2, 1, 0);
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            for (boolean visit : List.of(false, true)) {
+                level.setBlock(plank, planks().defaultBlockState(), UNSHAPED);
+                for (Fixed block : fixed) {
+                    level.setBlock(plank.offset(block.from()), block.state(), UNSHAPED);
+                }
+                Eaten eaten = eat(helper, room, plank, visit);
+                String by = visit ? "a visit" : "a burst";
+                for (Fixed block : fixed) {
+                    BlockPos at = plank.offset(block.from());
+                    expect(helper, level.getBlockState(at).isAir(), "%s leaves %s", by, level.getBlockState(at));
+                    if (eaten.shell() != null) {
+                        expect(helper, eaten.shell().isOutside(at), "the shell knows %s is open", at);
+                        Identifier id =
+                                BuiltInRegistries.BLOCK.getKey(block.state().getBlock());
+                        expect(helper, eaten.lost().containsKey(id), "a visit counts %s: %s", id, eaten.lost());
+                    }
+                }
+                expectNoItems(helper, room);
+            }
+            helper.succeed();
+        });
+    }
+
+    /** What a visit knows after it ate: a burst has no shell and counts nothing. */
+    private record Eaten(OutpostShell.@Nullable Shell shell, Map<Identifier, Integer> lost) {}
+
+    private static Eaten eat(GameTestHelper helper, Room room, BlockPos plank, boolean visit) {
+        ServerLevel level = room.level();
+        if (!visit) {
+            List<BlockPos> burst = BurstBreaks.apply(level, Vec3.atCenterOf(plank.west()), RADIUS, 1);
+            expect(helper, burst.equals(List.of(plank)), "the burst takes the plank: %s", burst);
+            return new Eaten(null, Map.of());
+        }
+        OutpostShell.Shell shell = OutpostSettling.shell(level, room.outpost(), room.zone());
+        List<BlockPos> candidates = shell.candidates();
+        int pick = candidates.indexOf(plank);
+        expect(helper, pick >= 0, "a visit may take the plank: %s", candidates);
+        VisitBreaks.Broken broken = VisitBreaks.apply(level, shell, 1, 1, picking(pick, candidates.size()));
+        expect(helper, level.getBlockState(plank).isAir(), "the visit takes the plank");
+        return new Eaten(shell, broken.lost());
+    }
+
     /**
      * #2270: a powered button a visit breaks lets go of what it powers, as one broken by hand does: the lamp on the
      * other side of its stone goes out.
@@ -500,8 +631,13 @@ public class DrifterOutpostTest {
 
     /** A random source whose first pick of two is {@code index}. */
     private static RandomSource picking(int index) {
+        return picking(index, 2);
+    }
+
+    /** A source whose first pick of {@code among} is {@code index}. */
+    private static RandomSource picking(int index, int among) {
         for (long seed = 0; ; seed++) {
-            if (RandomSource.create(seed).nextInt(2) == index) {
+            if (RandomSource.create(seed).nextInt(among) == index) {
                 return RandomSource.create(seed);
             }
         }

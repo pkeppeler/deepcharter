@@ -2,35 +2,51 @@ package io.github.pkeppeler.deepcharter.outpost;
 
 import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
 import io.github.pkeppeler.deepcharter.wreck.SalvageHeaps;
-import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 
 /**
  * What a Sleeper's visit breaks (ADR 0072, 0079, 0135): a few blocks of the outpost's zone that the depth does not
  * rate, that a creature can reach, and that are not in {@code deepcharter:never_settled} ({@link OutpostShell} finds
  * them). A storage block spills what it holds, and its own item, into a salvage heap ({@link SalvageHeaps}); any other
- * block is removed and drops nothing, so a visit never litters the hall with items. A door is one block of two cells
+ * block is removed and drops nothing, so a visit never litters the hall with items. What was fixed to it (a torch, a
+ * sign, a door or a carpet on it, a painting on its side), and what was fixed to that, is gone with it in the same way:
+ * it drops nothing and goes to no heap, and each such block is counted as lost. A door is one block of two cells
  * ({@link #cellsOf}).
  */
 public final class VisitBreaks {
+    /**
+     * The most blocks fixed to one eaten block that go with it: far past what a hall holds, so a break is never an
+     * unbounded walk. What is left past it falls as vanilla has it fall.
+     */
+    private static final int MAX_FIXED = 64;
+
     /** What a run of visits broke: what was lost by block, the heaps made, and the box round every cell changed. */
     public record Broken(Map<Identifier, Integer> lost, int heaps, Optional<BoundingBox> changed) {}
+
+    /** What one break did: the heaps it made, and each cell it emptied or spilled, with the state that stood there. */
+    record Break(int heaps, Map<BlockPos, BlockState> gone) {}
 
     private VisitBreaks() {}
 
@@ -51,11 +67,13 @@ public final class VisitBreaks {
                     break;
                 }
                 BlockPos pos = candidates.get(random.nextInt(candidates.size()));
-                List<BlockPos> cells = cellsOf(level, pos);
-                heaps += breakOne(level, pos, lost);
-                cells.forEach(shell::opened);
-                BoundingBox cell =
-                        BoundingBox.encapsulatingPositions(cells).orElseThrow().inflatedBy(1);
+                Break done = breakOne(level, pos, lost);
+                heaps += done.heaps();
+                done.gone().keySet().forEach(shell::opened);
+                BoundingBox cell = BoundingBox.encapsulatingPositions(
+                                done.gone().keySet())
+                        .orElseThrow()
+                        .inflatedBy(1);
                 changed = changed == null
                         ? cell
                         : BoundingBox.encapsulatingBoxes(List.of(changed, cell)).orElseThrow();
@@ -80,28 +98,88 @@ public final class VisitBreaks {
 
     /**
      * Breaks the block at {@code pos} as a creature does: a storage block spills what it holds, and its own item, into
-     * a heap; any other block becomes air in all its cells ({@link #cellsOf}), drops nothing and is counted once in
-     * {@code lost}. Returns how many heaps it made.
+     * a heap; any other block becomes air in all its cells ({@link #cellsOf}) with everything that cannot stay without
+     * it, drops nothing, and each of those blocks is counted once in {@code lost}.
      */
-    static int breakOne(ServerLevel level, BlockPos pos, Map<Identifier, Integer> lost) {
+    static Break breakOne(ServerLevel level, BlockPos pos, Map<Identifier, Integer> lost) {
         BlockState state = level.getBlockState(pos);
         if (level.getBlockEntity(pos) instanceof Container) {
-            return SalvageHeaps.spill(level, pos, List.of(new ItemStack(state.getBlock())));
+            // A heap is a whole block, so what was fixed to the storage block stays on it.
+            return new Break(
+                    SalvageHeaps.spill(level, pos, List.of(new ItemStack(state.getBlock()))), Map.of(pos, state));
         }
-        lost.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), 1, Integer::sum);
-        BlockState air = Blocks.AIR.defaultBlockState();
-        List<BlockPos> others = new ArrayList<>(cellsOf(level, pos));
-        others.remove(pos);
-        // The other half goes silently first: half a door that hears its other half go drops the door.
-        for (BlockPos cell : others) {
-            level.setBlock(cell, air, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+        Map<BlockPos, BlockState> gone = new LinkedHashMap<>();
+        Deque<BlockPos> next = new ArrayDeque<>();
+        remove(level, pos, lost, gone, next);
+        for (int fixed = 0; fixed < MAX_FIXED && !next.isEmpty(); ) {
+            BlockPos at = next.remove();
+            // Gone already as the other half of a door that was queued twice.
+            if (!gone.containsKey(at)) {
+                remove(level, at, lost, gone, next);
+                fixed++;
+            }
         }
-        // Removed as vanilla removes it, so a button or a lever lets go of what it powers.
-        level.setBlock(pos, air, Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
-        for (BlockPos cell : others) {
-            level.updateNeighborsAt(cell, state.getBlock());
-            air.updateNeighbourShapes(level, cell, Block.UPDATE_CLIENTS);
+        // Only now do the neighbours hear of it, as vanilla tells them: sooner, and what was fixed would drop itself.
+        gone.forEach((cell, was) -> {
+            // So a button or a lever lets go of what it powers.
+            was.affectNeighborsAfterRemoval(level, cell, false);
+            level.updateNeighborsAt(cell, was.getBlock());
+            if (was.hasAnalogOutputSignal()) {
+                level.updateNeighbourForOutputSignal(cell, was.getBlock());
+            }
+            level.getBlockState(cell).updateNeighbourShapes(level, cell, Block.UPDATE_CLIENTS);
+        });
+        takePaintings(level, gone.keySet());
+        return new Break(0, gone);
+    }
+
+    /**
+     * Silently empties the cells of the block at {@code pos} into {@code gone}, counts it in {@code lost}, and adds to
+     * {@code next} each neighbour that could stay while the block stood and cannot now.
+     */
+    private static void remove(
+            ServerLevel level,
+            BlockPos pos,
+            Map<Identifier, Integer> lost,
+            Map<BlockPos, BlockState> gone,
+            Deque<BlockPos> next) {
+        List<BlockPos> cells = cellsOf(level, pos);
+        lost.merge(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()), 1, Integer::sum);
+        Set<BlockPos> stood = new LinkedHashSet<>();
+        for (BlockPos cell : cells) {
+            for (Direction face : Direction.values()) {
+                BlockPos beside = cell.relative(face);
+                BlockState there = level.getBlockState(beside);
+                if (!cells.contains(beside) && !there.isAir() && there.canSurvive(level, beside)) {
+                    stood.add(beside);
+                }
+            }
         }
-        return 0;
+        for (BlockPos cell : cells) {
+            BlockState was = level.getBlockState(cell);
+            gone.put(cell, was);
+            // A waterlogged block leaves its water.
+            level.setBlock(
+                    cell,
+                    was.getFluidState().createLegacyBlock(),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+        }
+        for (BlockPos beside : stood) {
+            if (!level.getBlockState(beside).canSurvive(level, beside)) {
+                next.add(beside);
+            }
+        }
+    }
+
+    /** Takes down, with no item, each painting that lost its wall with {@code cells}; left, it would drop itself. */
+    private static void takePaintings(ServerLevel level, Set<BlockPos> cells) {
+        AABB round =
+                AABB.of(BoundingBox.encapsulatingPositions(cells).orElseThrow()).inflate(0.5);
+        // entity-query: a hall with a player's painting in it is loaded round its visitor; one not yet ticking is left
+        for (Painting painting : level.getEntitiesOfClass(Painting.class, round)) {
+            if (!painting.survives()) {
+                painting.discard();
+            }
+        }
     }
 }
