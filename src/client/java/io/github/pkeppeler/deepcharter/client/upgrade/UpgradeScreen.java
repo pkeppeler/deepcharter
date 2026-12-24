@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -470,13 +471,21 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
      * A row for sale over a part of the charter's carries the list price, the credit and what is paid in its tooltip,
      * whatever its label had room for. An engine row also says what the part lifts (#1544) at the tier the pod works
      * it at, and when no wording leaves it room the lift goes to the tooltip. A tier the account cannot pay for says
-     * how much it lacks (#2195), and a locked row too narrow to say why gives it in the tooltip.
+     * how much it lacks (#2195), and a locked row too narrow to say why gives it in the tooltip. A scanner tier that
+     * scans more than one slice says so in its tooltip, whatever its state (#2291).
      */
     private Row row(TrackOffer offer, TrackOffer.Row shown, long price, long missing, int tierWidth) {
         int tier = shown.tier();
         int held = offer.held();
         List<Component> wordings = new ArrayList<>();
         List<Component> tips = new ArrayList<>();
+        if (offer.track() == ComponentTrack.SCANNER) {
+            if (ScannerTuning.DEFAULT.scansAllRound(tier)) {
+                tips.add(Component.translatable("screen.deepcharter.upgrade.scan_all_round.tip"));
+            } else if (ScannerTuning.DEFAULT.scansAcross(tier)) {
+                tips.add(Component.translatable("screen.deepcharter.upgrade.scan_across.tip"));
+            }
+        }
         switch (shown.state()) {
             case FOR_SALE -> {
                 if (held > 0) {
