@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
@@ -13,11 +14,15 @@ import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.Pods;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -315,9 +320,23 @@ public final class Wrecks {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
+            // Asked before the salvage, which may put something else in the hand.
+            boolean bringsFuel = isFuel(player.getItemInHand(hand));
             salvage(serverPlayer, pod);
+            if (bringsFuel) {
+                // action-bar: message.deepcharter.fuel.wreck
+                serverPlayer.sendOverlayMessage(PodFuel.wreckRefusal());
+            }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** What a player holds to fuel a pod with: solid fuel, a can, a Reserve Tank or a Reserve Fuel Tank. */
+    private static boolean isFuel(ItemStack stack) {
+        return stack.is(PodFuelItems.TAG)
+                || stack.is(FuelRegistry.FUEL_CAN)
+                || stack.is(FuelRegistry.RESERVE_TANK)
+                || stack.is(RepairRegistry.item(Consumable.RESERVE_FUEL_TANK));
     }
 
     /** False only for saved state of a version this build cannot read. A pod that never had the state is readable. */

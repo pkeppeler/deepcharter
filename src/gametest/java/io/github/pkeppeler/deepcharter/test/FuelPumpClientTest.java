@@ -2,15 +2,18 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
@@ -20,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
@@ -37,11 +41,16 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -55,6 +64,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Client GameTest for #69: the pump screen shows the account and the parked pod's tank, its buttons are live only when a press
@@ -175,7 +186,12 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                     "a purchase with an empty account must not fuel the pod, fuel is " + afterRefusal);
             coolantRow(context, singleplayer, screen, scene);
             canButton(context, singleplayer, screen);
-            debtAtTheSmallestGui(context, singleplayer, screen, scene);
+            wreckAtThePump(context, singleplayer, screen, scene);
+            debtAtTheSmallestGui(
+                    context,
+                    singleplayer,
+                    context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class)),
+                    scene);
             context.setScreen(() -> null);
         }
     }
@@ -294,6 +310,21 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                         .equals("The fuel can is full"),
                 "a full can greys FILL CAN and says so");
         rowFits(context, screen, "CAN FULL");
+        // #2372: a can another version saved is no can: the button sells a new one, which it then fills.
+        singleplayer.getServer().runOnServer(server -> {
+            for (ItemStack stack :
+                    server.getPlayerList().getPlayers().getFirst().getInventory()) {
+                if (stack.is(FuelRegistry.FUEL_CAN)) {
+                    stack.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(UnreadableChecks.futureData()));
+                }
+            }
+        });
+        ClientWait.until(
+                context,
+                "'" + buy + "' offered to a player with only an unreadable can",
+                client -> screen.canButton().active
+                        && screen.canButton().getMessage().getString().equals(buy),
+                client -> screen.canButton().getMessage().getString() + ", live " + screen.canButton().active);
         long paid = before
                 - context.computeOnClient(client -> ClientCharter.view().get().balance());
         long due = price + FuelTuning.DEFAULT.can().shownLitres() * FuelTuning.DEFAULT.pricePerLitre();
@@ -305,6 +336,77 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                         .getFirst()
                         .getInventory()
                         .clearContent());
+    }
+
+    /**
+     * #2372: a wreck at the pump greys every fuel button, whose tips say why, and its fuel slot refuses coal with the
+     * same line, drawn inside the screen at the window's GUI and the narrowest. Puts the pod back as it was.
+     */
+    private static void wreckAtThePump(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, FuelPumpScreen screen, Scene scene) {
+        String line = Component.translatable("message.deepcharter.fuel.wreck").getString();
+        float hull = singleplayer.getServer().computeOnServer(server -> {
+            PodEntity pod = pod(server);
+            float full = pod.hull();
+            pod.setFuel(START_FUEL_PERCENT);
+            TestMoney.deposit(server, scene.charter(), 1_000);
+            pod.damageHull(pod.maxHull());
+            return full;
+        });
+        ClientWait.until(
+                context, "FILL UP greyed on a wreck", client -> !ClientChecks.button(screen, "FILL UP").active);
+        for (String label : List.of("BUY 1 L", "BUY 5 L", "BUY 10 L", "FILL UP")) {
+            require(!live(context, screen, label), label + " is greyed on a wreck");
+            require(
+                    context.computeOnClient(client -> ((CrtButton) ClientChecks.button(screen, label))
+                                    .about()
+                                    .map(Component::getString)
+                                    .orElse(""))
+                            .equals(line),
+                    label + " says why it is greyed");
+        }
+        context.setScreen(() -> null);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.getInventory().add(new ItemStack(Items.COAL, 3));
+            require(PodMenu.open(player, pod(server)).isEmpty(), "the pod screen should open");
+        });
+        ClientWait.screen(context, PodScreen.class);
+        PodScreen pod = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
+        SlotClicks.click(context, pod, SlotClicks.inventorySlot(context, pod, Items.COAL));
+        for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+            context.runOnClient(client -> pod.resize(size[0], size[1]));
+            context.waitTicks(2);
+            SlotClicks.click(context, pod, pod.getMenu().fuelSlot());
+            ClientWait.until(
+                    context,
+                    "the refusal on the pod screen",
+                    client -> pod.getMenu().refusal().isPresent());
+            context.waitTicks(2);
+            // The pod screen draws its lines in capitals, and wraps them.
+            List<DrawnText.Drawn> drawn = context.computeOnClient(client -> DrawnText.of(pod));
+            String joined = drawn.stream().map(DrawnText.Drawn::text).collect(Collectors.joining(" "));
+            String said = line.toUpperCase(Locale.ROOT);
+            require(
+                    joined.replace(" ", "").contains(said.replace(" ", "")),
+                    "the pod screen says '" + said + "' at " + size[0] + ", it draws '" + joined + "'");
+            context.runOnClient(client -> drawn.stream()
+                    .filter(text -> said.contains(text.text()))
+                    .forEach(text -> ClientChecks.textLeavesScreen(
+                                    pod,
+                                    "the refusal",
+                                    text.box().x(),
+                                    text.box().y(),
+                                    text.text())
+                            .ifPresent(problem -> require(false, problem))));
+        }
+        context.setScreen(() -> null);
+        singleplayer.getServer().runOnServer(server -> {
+            Wrecks.restore(pod(server), hull);
+            server.getPlayerList().getPlayers().getFirst().getInventory().clearContent();
+        });
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
+        ClientWait.screen(context, FuelPumpScreen.class);
     }
 
     private static void rowFits(ClientGameTestContext context, FuelPumpScreen screen, String can) {

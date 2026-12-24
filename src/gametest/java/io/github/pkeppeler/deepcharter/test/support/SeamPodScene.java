@@ -198,6 +198,32 @@ public final class SeamPodScene {
      */
     public static Before holdArea(
             ClientGameTestContext context, TwoPlayerServer two, UUID clientId, Site site, PodEntity pod) {
+        awaitHeldArea(context, two, clientId, site, pod);
+        // The server resends a chunk whose light it is settling, a seam's or a structure's: let those settle, so what
+        // the crossing sends again is the pocket's and nothing else.
+        ClientWait.until(
+                context,
+                "the light of the arrival area to settle on the server",
+                () -> two.server().computeOnServer(server -> watched(site).isEmpty()),
+                () -> "watched chunks " + two.server().computeOnServer(server -> watched(site)));
+        context.waitTicks(LIGHT_DRAIN_TICKS);
+        UUID mockId = two.mock().player().getUUID();
+        return context.computeOnClient(client -> new Before(
+                Objects.requireNonNull(client.player),
+                Objects.requireNonNull(vehicleOf(client)),
+                Objects.requireNonNull(vehicleOf(client)).getId(),
+                Objects.requireNonNull(vehicleOf(client)).getUUID(),
+                Objects.requireNonNull(levelOf(client).getPlayerByUUID(mockId)),
+                levelOf(client),
+                SeamClient.background().orElseThrow()));
+    }
+
+    /**
+     * Waits until the held level has the area and both riders are ready to swap: enough to cross, for a test that does
+     * not compare what the client holds before and after ({@link #holdArea}).
+     */
+    public static void awaitHeldArea(
+            ClientGameTestContext context, TwoPlayerServer two, UUID clientId, Site site, PodEntity pod) {
         int area = AREA_SIDE * AREA_SIDE;
         ClientWait.until(
                 context,
@@ -220,23 +246,6 @@ public final class SeamPodScene {
                                 && (!answersAccept
                                         || SeamSender.readyToSwap(two.mock().player(), site.two(), site.centre()))),
                 () -> "server pod at " + pod.position());
-        // The server resends a chunk whose light it is settling, a seam's or a structure's: let those settle, so what
-        // the crossing sends again is the pocket's and nothing else.
-        ClientWait.until(
-                context,
-                "the light of the arrival area to settle on the server",
-                () -> two.server().computeOnServer(server -> watched(site).isEmpty()),
-                () -> "watched chunks " + two.server().computeOnServer(server -> watched(site)));
-        context.waitTicks(LIGHT_DRAIN_TICKS);
-        UUID mockId = two.mock().player().getUUID();
-        return context.computeOnClient(client -> new Before(
-                Objects.requireNonNull(client.player),
-                Objects.requireNonNull(vehicleOf(client)),
-                Objects.requireNonNull(vehicleOf(client)).getId(),
-                Objects.requireNonNull(vehicleOf(client)).getUUID(),
-                Objects.requireNonNull(levelOf(client).getPlayerByUUID(mockId)),
-                levelOf(client),
-                SeamClient.background().orElseThrow()));
     }
 
     private static List<ChunkPos> watched(Site site) {
