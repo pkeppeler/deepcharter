@@ -241,6 +241,8 @@ public final class LaterStart {
             return;
         }
         guard(server, "shafts", () -> dig(server, data, started.get()));
+        // Every tick: a pilot can be through and up again within a second.
+        guard(server, "goal", () -> lookForGoals(server, data, started.get()));
         if (server.getTickCount() % CHECK_TICKS != 0) {
             return;
         }
@@ -260,7 +262,6 @@ public final class LaterStart {
                 RoadArrival.toTown(server, player, () -> guard(server, "sign_on", () -> signOn(server, data, player)));
             }
         }
-        guard(server, "goal", () -> lookForGoals(server, data, started.get()));
         for (UUID id : started.get().unfitted()) {
             guard(server, "pod", () -> fitOut(server, data, id));
         }
@@ -360,7 +361,12 @@ public final class LaterStart {
 
     /** Notes who has driven a bigger pod than the Mole they came in, or been down past the shaft's foot. */
     private static void lookForGoals(MinecraftServer server, StartData data, Started started) {
-        int through = StageShaft.foot(server.overworld(), started.stage()) - CampaignBands.crustRows();
+        if (server.getPlayerList().getPlayers().stream().noneMatch(player -> hasGoal(started, player.getUUID()))) {
+            return;
+        }
+        // The shaft ends over a crust, but at the bottom stage in the rock they came to mine.
+        int through = StageShaft.foot(server.overworld(), started.stage())
+                - (started.stage().bottom() ? 0 : CampaignBands.crustRows());
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!hasGoal(started, player.getUUID())) {
                 continue;
