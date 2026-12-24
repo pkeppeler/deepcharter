@@ -240,8 +240,11 @@ public class ArrivalPathTest {
         if (path.ticks == 0) {
             path.mock().teleportTo(level, Vec3.atBottomCenterOf(bay.relative(Direction.SOUTH, 5)), 180f, 0f);
             // With the hauler's full can, which slows the walker (#2275).
-            path.seconds += walk(road.hauler().pos(), bay)
+            double free = walk(road.hauler().pos(), bay);
+            double laden = free
                     / (1 - OreTuning.DEFAULT.slowdown(FuelTuning.DEFAULT.can().fullMass()));
+            LOGGER.info("[arrival-path] hauler to motor pool: {} s with a full can, {} s without", laden, free);
+            path.seconds += laden;
         }
         Optional<PodEntity> pod = HangarData.get(server(helper))
                 .slotOf(player.getUUID())
@@ -272,6 +275,7 @@ public class ArrivalPathTest {
         UseEntityCallback.EVENT
                 .invoker()
                 .interact(player, level, InteractionHand.MAIN_HAND, pod, new EntityHitResult(pod));
+        expect(helper, player.getMainHandItem().is(FuelRegistry.FUEL_CAN), "the poured can is kept in the hand");
         float left = FuelCan.litres(player.getMainHandItem());
         expect(helper, left < 2, "one press pours the hauler's can, %s L stay in it", left);
         expect(helper, litres(pod) >= 9, "the Mole holds %s L after the hauler's can", litres(pod));

@@ -444,7 +444,13 @@ public class ObjectiveLineTest {
         scene(helper, scene -> {
             scene.seat();
             scene.mole().setStranded(true);
-            scene.expect(ObjectiveState.DRIVING_DRY, "out_of_fuel", "dry");
+            scene.player().getInventory().clearContent();
+            scene.expect(ObjectiveState.DRIVING_DRY, "out_of_fuel", "dry, nothing in the pack");
+            scene.player().getInventory().add(FuelCan.full());
+            scene.expect(ObjectiveState.DRIVING_DRY, "out_of_fuel_can", "dry, a full can in the pack");
+            scene.player().getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, 4));
+            scene.expect(ObjectiveState.DRIVING_DRY, "out_of_fuel_carried", "dry, biofuel and a can: the slot first");
+            scene.player().getInventory().clearContent();
             scene.mole().setStranded(false);
             ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
             scene.sink(40);
@@ -562,7 +568,7 @@ public class ObjectiveLineTest {
             TestMoney.deposit(scene.server(), scene.charter().id(), 1);
             scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "$1 buys no can");
             scene.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
-            scene.expect(ObjectiveState.FOOT_DRY, "dry.can", "$1 puts a litre in the empty can in the pack");
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.fill_can", "$1 puts a litre in the empty can in the pack");
             scene.player().getInventory().clearContent();
             scene.player().getInventory().add(FuelCan.full());
             scene.expect(ObjectiveState.FOOT_DRY, "dry.hand", "a filled can in the pack");

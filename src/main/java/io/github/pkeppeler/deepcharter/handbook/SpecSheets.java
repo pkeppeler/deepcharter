@@ -57,7 +57,9 @@ public final class SpecSheets {
         return new SpecSheet(
                 item,
                 Component.translatable(KEY + (company ? "kind.company" : "kind.stock")),
-                Component.translatable(KEY + (company ? "item." + id.getPath() : "stock")),
+                Component.translatable(
+                        KEY + (company ? "item." + id.getPath() : "stock"),
+                        Consumable.byItemId(id).map(Consumable::lineArgs).orElseGet(() -> new Object[0])),
                 ratings);
     }
 

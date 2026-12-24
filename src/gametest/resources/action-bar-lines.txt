@@ -273,9 +273,9 @@ message.deepcharter.suit.top_tier
 message.deepcharter.suit.tracks_unreadable
 message.deepcharter.suit.unknown_track
 message.deepcharter.fuel.bad_amount
-message.deepcharter.fuel.can_empty
 message.deepcharter.fuel.can_full
 message.deepcharter.fuel.can_poured  10.0 | 10.0
+message.deepcharter.fuel.can_poured_last  10.0
 message.deepcharter.fuel.can_seated  Right Shift
 message.deepcharter.fuel.no_can
 message.deepcharter.fuel.cannot_pay  180

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.Often;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.Arrays;
@@ -173,6 +174,11 @@ public enum Consumable {
     /** What one purchase costs a charter. */
     Cost.Charge sale() {
         return sale;
+    }
+
+    /** The figures in the item's line, {@code deepcharter.spec.item.<path>}, which its terminal and its sheet show. */
+    public Object[] lineArgs() {
+        return this == FUEL_CAN ? new Object[] {FuelTuning.DEFAULT.can().shownLitres()} : new Object[0];
     }
 
     /** Items the station hands over for one purchase: a pack of bolts, otherwise one. */

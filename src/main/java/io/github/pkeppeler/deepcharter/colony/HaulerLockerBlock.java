@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
-import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
@@ -100,8 +99,6 @@ final class HaulerLockerBlock extends KitFacingBlock {
             worn.ifPresent(FuelCan::topUp);
         }
         share.forEach(player.getInventory()::add);
-        // A full can is heavy, and nothing they chose to load.
-        OreEncumbrance.givenByTheCompany(player, ItemStack.EMPTY);
         String line = "message.deepcharter.haul_road.took_fuse";
         if (supplies) {
             data.get().supply(player.getUUID());

@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelCan;
+import io.github.pkeppeler.deepcharter.fuel.FuelLitres;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
@@ -29,6 +30,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -97,18 +100,62 @@ public class FuelCanTest {
     }
 
     @GameTest
-    public void anEmptyCanFuelsNothingAndSaysSoOnADryPod(GameTestHelper helper) {
+    public void anEmptyCanFuelsNothingAndLetsItsPlayerBoard(GameTestHelper helper) {
         PodEntity pod = pod(helper, PodRegistry.POD);
         pod.setFuel(0);
         pod.setStranded(true);
         MockPlayer pourer = holding(helper, "can-empty", new ItemStack(FuelRegistry.FUEL_CAN));
 
-        expect(helper, use(pourer, pod) == InteractionResult.FAIL, "a dry pod refuses an empty can");
+        expect(helper, use(pourer, pod) == InteractionResult.PASS, "a dry pod is boarded with an empty can in hand");
         expect(helper, pod.stranded() && pod.fuel() == 0, "and stays dry");
         pod.setFuel(FULL / 2);
         pod.setStranded(false);
-        expect(helper, use(pourer, pod) == InteractionResult.PASS, "a pod that runs is boarded with one in hand");
+        expect(helper, use(pourer, pod) == InteractionResult.PASS, "and so is a pod that runs");
         helper.succeed();
+    }
+
+    /** ADR 0226: poured from outside, so not from the seat of another pod either. */
+    @GameTest
+    public void aCanIsNotPouredFromAnotherPodsSeat(GameTestHelper helper) {
+        PodEntity dry = pod(helper, PodRegistry.POD);
+        dry.setFuel(0);
+        dry.setStranded(true);
+        PodEntity ridden = pod(helper, PodRegistry.POD);
+        MockPlayer pourer = holding(helper, "can-seated", FuelCan.full());
+        expect(helper, pourer.player().startRiding(ridden, true, false), "sits in a pod of their own");
+
+        expect(helper, use(pourer, dry) == InteractionResult.FAIL, "the pour is refused");
+        expect(helper, dry.stranded() && dry.fuel() == 0, "the dry pod stays dry");
+        expect(helper, FuelCan.litres(held(pourer)) == CAN, "and the can full");
+
+        pourer.player().stopRiding();
+        use(pourer, dry);
+        expect(helper, !dry.stranded(), "out of the seat it pours");
+        helper.succeed();
+    }
+
+    /** The disk refuses what no can holds, and such a can reads as empty; the wire and the code throw. */
+    @GameTest
+    public void aCanHoldsNoMoreThanItCanAndNoLessThanSome(GameTestHelper helper) {
+        for (float bad : new float[] {0f, -1f, Float.NaN, CAN + 1f, Float.POSITIVE_INFINITY}) {
+            CompoundTag body = new CompoundTag();
+            body.putFloat("litres", bad);
+            expect(helper, FuelLitres.BODY.codec().parse(NbtOps.INSTANCE, body).isError(), "%s L from the disk", bad);
+            ByteBuf wire = Unpooled.buffer();
+            wire.writeFloat(bad);
+            expect(helper, refused(() -> FuelLitres.STREAM_CODEC.decode(wire)), "%s L from the wire", bad);
+        }
+        expect(helper, new FuelLitres(CAN).litres() == CAN, "a full can is fine");
+        helper.succeed();
+    }
+
+    private static boolean refused(Runnable make) {
+        try {
+            make.run();
+            return false;
+        } catch (IllegalArgumentException e) {
+            return true;
+        }
     }
 
     /** As coal: nobody is asked whose pod it is, and a stranded tug or an ownerless derelict takes it too. */

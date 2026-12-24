@@ -128,7 +128,7 @@
   "message.deepcharter.fuse.unreadable": "This world's buildings are from another version of the mod",
   "message.deepcharter.fuse_find.has": "%s has the %s fuse",
   "message.deepcharter.haul_road.already": "You have had your share of this one.",
-  "message.deepcharter.haul_road.can_wait": "Hauler: another can in %s min.",
+  "message.deepcharter.haul_road.can_wait": "Hauler: more fuel in %s min.",
   "message.deepcharter.haul_road.pack_full": "Your pack is full. Slots to free: %s.",
   "message.deepcharter.haul_road.refilled": "Hauler: another fuel can.",
   "message.deepcharter.haul_road.refilled_fuse": "Hauler: another fuel can and the gate fuse.",

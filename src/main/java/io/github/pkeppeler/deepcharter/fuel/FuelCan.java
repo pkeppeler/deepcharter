@@ -136,7 +136,10 @@ public final class FuelCan {
         if (litres < NOTHING) {
             can.remove(FuelRegistry.FUEL_LITRES);
         } else {
-            can.set(FuelRegistry.FUEL_LITRES, Versioned.of(new FuelLitres(litres)));
+            can.set(
+                    FuelRegistry.FUEL_LITRES,
+                    Versioned.of(new FuelLitres(
+                            Math.min(litres, FuelTuning.DEFAULT.can().litres()))));
         }
     }
 
@@ -151,12 +154,14 @@ public final class FuelCan {
         }
         float held = litres(can);
         if (held <= 0f) {
-            // On a pod that runs, an empty can is only what the hand holds as its player climbs aboard.
-            if (!pod.stranded()) {
-                return InteractionResult.PASS;
-            }
-            say(player, Component.translatable("message.deepcharter.fuel.can_empty"));
-            return InteractionResult.FAIL;
+            // An empty can pours nothing, and its player boards with it in hand as with any other item.
+            return InteractionResult.PASS;
+        }
+        if (player.getVehicle() instanceof PodEntity) {
+            // The client answers SUCCESS so that the click reaches the server, which refuses it and says why.
+            return useSeated(player, can) && !pod.level().isClientSide()
+                    ? InteractionResult.FAIL
+                    : InteractionResult.SUCCESS;
         }
         // The pod's fuel and its parts are synced, so both sides answer the same.
         float tank = PodStats.of(pod).tankLitres();
@@ -174,7 +179,11 @@ public final class FuelCan {
         float left = player.hasInfiniteMaterials() ? held : held - poured;
         setLitres(can, left);
         pod.level().playSound(null, pod.blockPosition(), DeepSound.FUEL_REFUEL.event(), SoundSource.BLOCKS, 1f, 1f);
-        say(player, Component.translatable("message.deepcharter.fuel.can_poured", shown(poured), shown(left)));
+        say(
+                player,
+                litres(can) > 0f
+                        ? Component.translatable("message.deepcharter.fuel.can_poured", shown(poured), shown(left))
+                        : Component.translatable("message.deepcharter.fuel.can_poured_last", shown(poured)));
         return InteractionResult.SUCCESS;
     }
 
@@ -189,7 +198,7 @@ public final class FuelCan {
 
     private static void say(Player player, Component line) {
         if (player instanceof ServerPlayer serverPlayer) {
-            // action-bar: message.deepcharter.fuel.can_empty message.deepcharter.fuel.can_poured
+            // action-bar: message.deepcharter.fuel.can_poured message.deepcharter.fuel.can_poured_last
             // action-bar: message.deepcharter.fuel.can_seated
             serverPlayer.sendOverlayMessage(line);
         }

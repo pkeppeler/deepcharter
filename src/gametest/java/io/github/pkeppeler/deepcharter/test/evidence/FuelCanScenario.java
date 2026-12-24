@@ -13,6 +13,8 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -22,7 +24,10 @@ import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -37,15 +42,22 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "fuel-can" for #2275: the objective line of a dry Mole in the hangar's bay; a can bought and filled
- * at the town's pump; the can in the inventory with its tooltip; then a pod run dry in layer 1, what its readout and
- * its charter's chat line say, and a can poured into it from outside.
+ * Evidence scenario "fuel-can" for #2275: the objective line of a dry Mole in the hangar's bay, and the line its
+ * owner gets when one is towed there; a can bought and filled at the town's pump; the can in the inventory with its
+ * tooltip; then a pod run dry in layer 1, what its readout and its charter's chat line say, and a can poured into it
+ * from outside.
  */
 public class FuelCanScenario extends EvidenceScenario {
     private static final int X = 400;
     private static final int Z = 400;
     private static final int FLOOR_Y = LAYER_ROOM_Y;
     private static final int SETTLE_TICKS = 30;
+    /** Blocks over the bay's floor the tug is carried to, from where it sinks onto the floor and docks. */
+    private static final int OVER_THE_BAY = 3;
+    /** A window the narrowest GUI, 320 x 240, comes out of at scale 2. */
+    private static final int NARROW_WINDOW_WIDTH = 640;
+
+    private static final int NARROW_WINDOW_HEIGHT = 480;
     private static final float NORTH = 180f;
 
     @Override
@@ -62,6 +74,7 @@ public class FuelCanScenario extends EvidenceScenario {
             awaitWorld(context);
             EvidenceWorld.pin(context, singleplayer);
             dryInTheBay(context, singleplayer);
+            towedHome(context, singleplayer);
             atThePump(context, singleplayer);
             inThePack(context);
             strandedDeep(context, singleplayer);
@@ -116,6 +129,47 @@ public class FuelCanScenario extends EvidenceScenario {
         screenshot(context, "dry-mole-in-the-bay-objective-line");
     }
 
+    /** The dry Mole on a tug's cable, carried over the bay: the tug docks, and its owner gets the hangar's line. */
+    private void towedHome(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        UUID tugId = singleplayer.getServer().computeOnServer(server -> {
+            ServerLevel level = server.overworld();
+            ServerPlayer player = player(server);
+            Vec3 bay = Vec3.atBottomCenterOf(
+                    Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow());
+            PodEntity mole = RescueTugScenario.pod(
+                    server,
+                    HangarData.get(server)
+                            .slotOf(player.getUUID())
+                            .orElseThrow()
+                            .pod());
+            PodEntity tug = TestEntities.create(PodRegistry.TUG, level);
+            tug.setPos(mole.position().add(0, OVER_THE_BAY, 0));
+            level.addFreshEntity(tug);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            UseEntity.on(player, level, InteractionHand.MAIN_HAND, tug);
+            UseEntity.on(player, level, InteractionHand.MAIN_HAND, mole);
+            if (!PodTowing.towerId(mole).equals(Optional.of(tug.getUUID()))) {
+                throw new AssertionError("the tug did not hook the dry Mole");
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            if (!player.startRiding(tug, true, false)) {
+                throw new AssertionError("the player could not board the tug");
+            }
+            PodTug.markLaunched(tug);
+            tug.setPos(bay.add(0, OVER_THE_BAY, 0));
+            mole.setPos(bay.add(0, 2 * OVER_THE_BAY, 0));
+            return tug.getUUID();
+        });
+        RescueTugScenario.await(
+                context, singleplayer, server -> server.overworld().getEntity(tugId) == null);
+        context.waitTicks(4); // tick-wait: the chat line is drawn
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        screenshot(context, "towed-home-dry-the-hangars-line");
+        singleplayer
+                .getServer()
+                .runOnServer(server -> player(server).getInventory().clearContent());
+    }
+
     private void atThePump(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         BlockPos pump = singleplayer
                 .getServer()
@@ -129,6 +183,11 @@ public class FuelCanScenario extends EvidenceScenario {
         FuelPumpScreen screen = context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class));
         typeOut(context, () -> screen.typewriter().done());
         still(context, "pump-sells-a-can");
+        context.getInput().resizeWindow(NARROW_WINDOW_WIDTH, NARROW_WINDOW_HEIGHT);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the window resizes
+        resizedStill(context, "pump-at-320-by-240");
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: and back
         context.clickScreenButton("CAN $50");
         ClientWait.until(context, "a can in the pack", client -> FuelCan.carriesOne(ClientSession.player(client)));
         still(context, "pump-offers-to-fill-it");

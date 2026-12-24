@@ -77,6 +77,9 @@ public class SpareFuelHudClientTest implements FabricClientGameTest {
             problems.addAll(context.computeOnClient(SpareFuelHudClientTest::fitProblems));
             tank(singleplayer, 0f);
             expectLines(context, "a stranded pod with a full can in the pack", List.of(STRANDED_CAN));
+            // Solid fuel goes in from the seat, so it comes first: the same rule as the objective line's.
+            server(singleplayer, player -> player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, 4)));
+            expectLines(context, "a stranded pod with a full can and biofuel", List.of(STRANDED));
             problems.addAll(context.computeOnClient(SpareFuelHudClientTest::fitProblems));
             server(singleplayer, player -> player.getInventory().clearContent());
             expectLines(context, "a stranded pod with nothing in the pack", List.of(STRANDED_BRING));
