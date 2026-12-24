@@ -347,9 +347,7 @@ public class WaypointMapClientTest implements FabricClientGameTest {
         WreckMarkerScene.openList(context);
         context.runOnClient(client -> {
             WaypointsScreen screen = ClientSession.screen(client, WaypointsScreen.class);
-            Component widest = Component.translatable(
-                    "screen.deepcharter.waypoints.yours_shared",
-                    Component.translatable("hud.deepcharter.marker.down", 2000, 2000));
+            Component widest = Component.translatable("hud.deepcharter.marker.down", 2000, 2000);
             for (int width : new int[] {NARROW_WIDTH, client.getWindow().getGuiScaledWidth()}) {
                 require(
                         WaypointsScreen.rowFit(client.font, Component.empty(), widest, screen.contentWidthOn(width))

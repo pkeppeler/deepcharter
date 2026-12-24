@@ -222,18 +222,26 @@ public final class WaypointsScreen extends CrtScreen {
     }
 
     /**
-     * The name of {@code entry} as it fits its row. One of the player's own is whole on its own screen. A crewmate's
-     * has none, so there the waypoint's name is cut and not whose it is.
+     * The name of {@code entry} as it fits its row, with a shared one of the player's own marked. One of their own is
+     * whole on its own screen. A crewmate's has none, so there the waypoint's name is cut and not whose it is.
      */
     private String cut(WaypointRow entry) {
         int room = wordsRoom(contentWidth(MARGIN));
         String whole = entry.name().getString();
+        if (entry.shared()) {
+            return yoursShared(CrtText.cut(font, whole, room - CrtText.width(font, yoursShared(""))));
+        }
         if (entry.keep().isEmpty() || CrtText.width(font, whole) <= room) {
             return CrtText.cut(font, whole, room);
         }
         WaypointRow.Keep crews = entry.keep().get();
         String name = CrtText.cut(font, crews.waypoint(), room - CrtText.width(font, by("", crews.owner())));
         return by(name, crews.owner());
+    }
+
+    private static String yoursShared(String waypoint) {
+        return Component.translatable("screen.deepcharter.waypoints.yours_shared", waypoint)
+                .getString();
     }
 
     private static String by(String waypoint, String owner) {
@@ -298,10 +306,9 @@ public final class WaypointsScreen extends CrtScreen {
     }
 
     private static Component whereabouts(WaypointRow entry) {
-        Component where = entry.target()
+        return entry.target()
                 .map(PlaceMarker.Target::distance)
                 .orElseGet(() -> Component.translatable("screen.deepcharter.waypoints.elsewhere"));
-        return entry.shared() ? Component.translatable("screen.deepcharter.waypoints.yours_shared", where) : where;
     }
 
     @Override

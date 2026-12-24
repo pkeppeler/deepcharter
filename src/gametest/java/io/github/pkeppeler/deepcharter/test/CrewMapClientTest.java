@@ -183,7 +183,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
             // From the sixth size on a block is three pixels or more.
             boolean lines = zoom >= 5;
             require(
-                    all.contains("Slanted or dashed: your crew's") == lines
+                    all.contains("Slants/dashes: your crew's") == lines
                             && all.contains("Orange: your crew's") == !lines,
                     "the hint at size " + zoom + ": " + all);
         }
