@@ -132,14 +132,17 @@ object GametestScan {
 	private val oneShotCheck = Regex("""\bthrow\b|\bfail\s*\(|\bassert\w*\s*\(|\bexpect\w*\s*\(\s*helper\b""")
 
 	// Block light is made on Util.backgroundExecutor(), which other tests' chunk work can fill, so a server GameTest that counts ticks for light flakes
-	// (#1042, #1048). A light read (getBrightness(LightLayer..., getLightEngine) in a server GameTest class is flagged when it sits inside a
+	// (#1042, #1048). A light read (a name in lightRead below) in a server GameTest class is flagged when it sits inside a
 	// thenWaitUntil or succeedWhen call, which counts ticks, or in an @GameTest method that never awaits a Deadline (`.await(` on a name declared with a `Deadline` type in the file, a
 	// `[n]` index of one included, or on `FarChunks.deadline()` inline). Wait under a Deadline, polled from TestTicks.each. A read that is not a wait (an assertion after a deadline-based wait,
 	// a call from a helper the method's deadline covers) carries the comment below, with a reason, on its statement or the comment line above it.
 	// Heuristic: a read in a helper method outside every @GameTest method is only flagged inside a poll call of its own; an await on a Deadline anywhere in the method counts,
 	// even one that guards another wait.
+	// lightRead names every 26.3 method that answers from the light engine: BlockAndLightGetter's getBrightness, getRawBrightness and canSeeSky,
+	// LevelReader's and Entity's methods built on them, and getLightEngine with its listeners' getLightValue (#2379). A light read behind a
+	// method of the mod's own (ExploredSight reads getMaxLocalRawBrightness inside a scanner look) is not seen.
 	private const val LIGHT_WAIT_MARKER = "// light-wait-ok:"
-	private val lightRead = Regex("""\bgetBrightness\s*\(\s*LightLayer\b|\bgetLightEngine\b""")
+	private val lightRead = Regex("""\b(?:getBrightness|getRawBrightness|getMaxLocalRawBrightness|getEffectiveSkyBrightness|canSeeSky|canSeeSkyFromBelowWater|getLightLevelDependentMagicValue|getPathfindingCostFromLightLevels|getLightValue|getLightEngine)\b""")
 	private val deadlineName = Regex("""\bDeadline\s*(?:\[\s*]\s*)*(\w+)""")
 	private val inlineDeadlineAwait = Regex("""\bFarChunks\s*\.\s*deadline\s*\([^)]*\)\s*\.\s*await\s*\(""")
 
@@ -292,7 +295,7 @@ object GametestScan {
 			val line = lineOf(text, at)
 			if ((inPoll || noDeadline) && !marked(markedNear, rawLines, line, LIGHT_WAIT_MARKER)) {
 				val where = if (inPoll) "inside thenWaitUntil or succeedWhen, which count ticks" else "in a test method that awaits no FarChunks.Deadline"
-				problems.add("$className:${line + 1} reads block light $where, and the light engine runs on Util.backgroundExecutor(), which other tests' chunk work can starve; wait for it under FarChunks.Deadline (poll from TestTicks.each, see #1042 and #1048), or mark a read that is not a wait with '$LIGHT_WAIT_MARKER <reason>'")
+				problems.add("$className:${line + 1} reads light $where, and the light engine runs on Util.backgroundExecutor(), which other tests' chunk work can starve; wait for it under FarChunks.Deadline (poll from TestTicks.each, see #1042 and #1048), or mark a read that is not a wait with '$LIGHT_WAIT_MARKER <reason>'")
 			}
 		}
 		return problems

@@ -1,4 +1,4 @@
-"""Tests the light-wait gate in gradle/gametest.gradle.kts: a block-light read (getBrightness(LightLayer, getLightEngine) in a server GameTest class fails the build
+"""Tests the light-wait gate in gradle/gametest.gradle.kts: a light read (each name in LIGHT_READS) in a server GameTest class fails the build
 when it sits inside a thenWaitUntil or succeedWhen call, or in an @GameTest method that never awaits a FarChunks.Deadline.
 
 Its fixture trees go through the scan of generateGametestModJson in one Gradle run (gate_checks.py, gate_batch.py), so it needs the
@@ -98,7 +98,10 @@ public class MentionsTest {
     public void passes(GameTestHelper helper) {
         String text = "level.getBrightness(LightLayer.BLOCK, pos) and getLightEngine()";
         helper.startSequence().thenWaitUntil(() -> helper.assertBlockPresent(Blocks.STONE, pos));
-        int brightness = level.getRawBrightness(pos, 0);
+        // Named like light reads, but answered by block state, time of day or weather, not by the light engine.
+        int emission = level.getLightEmission(pos);
+        int darken = level.getSkyDarken();
+        float moon = level.getMoonBrightness(pos);
     }
 }
 """,
@@ -187,6 +190,27 @@ VIOLATIONS = {
 }
 
 
+# One 26.3 light read each, as a test method would call it. getBrightness and getLightEngine have their own cases above.
+LIGHT_READS = {
+    "getBrightness": "int light = level.getBrightness(layer, pos);",
+    "getRawBrightness": "int light = level.getRawBrightness(pos, 0);",
+    "getMaxLocalRawBrightness": "int light = level.getMaxLocalRawBrightness(pos);",
+    "getEffectiveSkyBrightness": "int light = level.getEffectiveSkyBrightness(pos);",
+    "canSeeSky": "boolean open = level.canSeeSky(pos);",
+    "canSeeSkyFromBelowWater": "boolean open = level.canSeeSkyFromBelowWater(pos);",
+    "getLightLevelDependentMagicValue": "float light = entity.getLightLevelDependentMagicValue();",
+    "getPathfindingCostFromLightLevels": "float cost = level.getPathfindingCostFromLightLevels(pos);",
+    "getLightValue": "int light = listener.getLightValue(pos);",
+    "getLightEngine": "var engine = level.getLightEngine();",
+}
+for read, statement in LIGHT_READS.items():
+    VIOLATIONS[f"read {read}"] = (statement, "", 5)
+VIOLATIONS["read by method reference, in a poll"] = (
+    "helper.startSequence().thenWaitUntil(() -> positions.forEach(level::getMaxLocalRawBrightness));",
+    "",
+    5,
+)
+
 # Labels whose @GameTest carries arguments, which the scan skips to reach the method body.
 ANNOTATED = {"no deadline, with annotation arguments": "@GameTest(maxTicks = 5)"}
 
@@ -226,7 +250,7 @@ class LightWaitGateTest(unittest.TestCase):
             with self.subTest(label):
                 result = outcome(label)
                 self.assertFalse(result.ok, f"the gate should fail the build for {label}")
-                self.assertIn(f"LightsTest:{line} reads block light", result.message)
+                self.assertIn(f"LightsTest:{line} reads light", result.message)
                 self.assertIn("FarChunks.Deadline", result.message)
                 self.assertIn("#1048", result.message)
                 for path in CLEAN:
