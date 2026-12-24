@@ -11,6 +11,7 @@
   "deepcharter.start.hours": "%s h %s min",
   "deepcharter.start.minutes": "%s min",
   "deepcharter.start.next": "Later start, %1$s in. Next: %2$s, down %3$s on the dig ground north of the HANGAR.",
+  "deepcharter.start.next.in_a_mole": "fetch a Prospector",
   "deepcharter.start.next.layer_2": "breach layer 2",
   "deepcharter.start.next.layer_3": "breach layer 3",
   "deepcharter.start.next.layer_4": "breach layer 4",

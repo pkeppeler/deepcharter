@@ -567,6 +567,10 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     own.contains("is a spare") == !chassis.equals(Chassis.MOLE),
                     "a spare Mole is told of wrongly: " + own);
             require(said.get(1).getString().startsWith("Later start, "), "no line on the stage: " + said);
+            require(
+                    said.get(1).getString().contains("fetch a Prospector")
+                            == (stage.layer() > 2 && chassis.equals(Chassis.MOLE)),
+                    "the next step is not this player's: " + said);
             String more = said.getLast().getString();
             require(
                     more.contains("For a Prospector") == (stage.layer() > 2 && chassis.equals(Chassis.MOLE))
