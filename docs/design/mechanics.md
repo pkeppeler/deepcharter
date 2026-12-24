@@ -2120,7 +2120,7 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 
 Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
 
-**What the best scanners add (#2291).** Tiers 1 to 3 put one sheet in the map, along the way the pod faces. Tier 4 ($5,000) scans a second sheet at right angles, so both side views fill in without turning the pod. Tier 5 ($25,000, no pod takes it yet) scans its whole box, so the view from above and every cut within 72 blocks fill in too. The cockpit window and the `LIVE SCAN` frame show one sheet at every tier, and ranges and prices are as they were.
+**What the best scanners add (#2291).** Tiers 1 to 3 put one sheet in the map, along the way the pod faces. Tier 4 ($5,000) scans a second sheet at right angles, so both side views fill in without turning the pod. Tier 5 ($25,000, no pod takes it yet) scans its whole box, so the view from above and every cut within 72 blocks fill in too. What a pilot sees of it follows the map parts: Map memory alone shows the one side view along the way the pod faces, and it takes Map above to see the other side and the view from above without turning. The tier 4 and 5 rows of the terminal say so in their tooltips. The cockpit window and the `LIVE SCAN` frame show one sheet at every tier, and ranges and prices are as they were.
 
 Ore blocks in reach of a pod that stands still, counted in the campaign sample at one spot in the middle of each layer (measured, one seed; caves of the spot included). A side view shows 9 blocks of the box at a time.
 

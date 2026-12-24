@@ -10,12 +10,13 @@ Issue [#2291](https://github.com/pkeppeler/deepcharter/issues/2291), a step of t
 
 - **Tier 4 reads two sheets** (`SheetScan`), 1,200 cells a tick for each player as before. A whole scan takes 16 ticks, inside the 20 between two scans. The column that both sheets hold is read with the first one only: a cell is marked as beside lava for its own sheet, and the two would write over each other for ever.
 - **Tier 5 reads the whole box** (`BoxScan`), nothing of it cut. It goes by the 16-block cube, the nearest to the pod first, 800 to 900 of them.
-- **One budget for the server, not one for each pod.** All the boxes under way share 30 units a tick (`ExploredRecorder.BOX_BUDGET`): a cube costs 1 to read and 4 more to write. So the server pays about 1 ms a tick whether one pod or five scan all round, and with more pods each waits longer. A pod always gets at least one cube a tick, and may finish the cube it is on, so the most is 50 with five pods.
-- **Only what changed is written.** Each cube of the map keeps a mark of what the last box showed there. A cube that shows the same is read and compared, and not unpacked, written, saved or sent.
-- **A pod that stands still is scanned again after 5 seconds,** one that has moved as soon as its last scan is done.
+- **One budget for the server, not one for each pod.** All the boxes under way share 30 units a tick (`ExploredRecorder.BOX_BUDGET`): a cube costs 1 to read and 4 more to write. The last cube of a tick may go over by up to 4, and the next tick has that much less, so no tick costs more than 34 however many pods scan. The pods read the longest ago go first, so none is left out, and with more pods each waits longer.
+- **Only what changed is written.** Each cube of the map keeps a mark of what the last box showed there. A cube that shows the same is read and compared, and not unpacked, written, saved or sent. Anything else that writes to the cube (digging, standing, sight, a sheet) takes the mark away, so the next box reads it against the map again.
+- **A pod that stands still is scanned again after 5 seconds.** One that has moved is scanned again once its last scan is done, and at least a second after that one began.
+- **A scan ends with the ride.** It is dropped, sheet or box, when the player leaves the pod it was begun in or its scanner is changed.
 - **A cube the box writes stays packed** unless the player is in it. Unpacked, a box would hold 7 MB for each player.
-- **The box marks lava, not the rock beside it.** That warning says how near lava lies to the one sheet a pod digs in. The box shows the lava itself, wherever it is. The cockpit still shows the warning.
-- **A Tally's echo is left out of the box** as it is out of a sheet, so the map cannot tell which ore the cockpit shows is false.
+- **The box marks lava, not the rock beside it,** and takes away such a mark that a lesser scanner left. That warning says how near lava lies to the one sheet a pod digs in. The box shows the lava itself, wherever it is, and a mark it kept would stay after the lava has gone. The cockpit still shows the warning.
+- **A Tally's echo is left out of the box** as it is out of a sheet, from where the Tally is in the tick a cube is read, so the map cannot tell which ore the cockpit shows is false.
 - **A full map drops in three steps:** solid ground first, then caves the player only saw, then what they dug or walked, the longest unseen first of each. There were two, with caves and tunnels in one: a box is full of caves, and they would have pushed out old tunnels.
 - **The format of the store, the file and the payload is unchanged.** The cockpit's scan, the live scan on the map, the ranges and the prices are unchanged too.
 

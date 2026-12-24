@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.Level;
 
 /**
  * One look of a scanner that reads sheets a block thick: the one the cockpit shows, along the way the pod faces, and
@@ -25,7 +23,6 @@ final class SheetScan implements Scan {
     /** The columns {@code from} to {@code to} ahead of the pod, along {@code facing}. */
     private record Run(Direction facing, int from, int to) {}
 
-    private final ResourceKey<Level> level;
     private final BlockPos origin;
     private final int tier;
     private final Chassis chassis;
@@ -40,7 +37,6 @@ final class SheetScan implements Scan {
     private int next;
 
     SheetScan(
-            ResourceKey<Level> level,
             BlockPos origin,
             Direction facing,
             int tier,
@@ -48,7 +44,6 @@ final class SheetScan implements Scan {
             Set<Long> marked,
             boolean findPerk,
             Set<BlockPos> echoes) {
-        this.level = level;
         this.origin = origin;
         this.tier = tier;
         this.chassis = chassis;
@@ -65,11 +60,6 @@ final class SheetScan implements Scan {
                 ? List.of(ahead, new Run(side, 1, half), new Run(side, -half, -1))
                 : List.of(ahead);
         this.next = -half;
-    }
-
-    @Override
-    public ResourceKey<Level> level() {
-        return level;
     }
 
     @Override

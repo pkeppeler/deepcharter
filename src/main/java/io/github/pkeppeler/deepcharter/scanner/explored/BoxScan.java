@@ -32,7 +32,6 @@ final class BoxScan implements Scan {
     private final ResourceKey<Level> level;
     private final int tier;
     private final BoundingBox box;
-    private final Set<BlockPos> echoes;
 
     /** The cubes of the box, the nearest first, as {@link SectionPos#asLong}. */
     private final long[] cubes;
@@ -47,7 +46,7 @@ final class BoxScan implements Scan {
 
     private final short[] seen = new short[ExploredSection.BLOCKS];
 
-    BoxScan(ResourceKey<Level> level, BlockPos origin, int tier, Set<BlockPos> echoes) {
+    BoxScan(ResourceKey<Level> level, BlockPos origin, int tier) {
         ScanArea area = ScannerTuning.DEFAULT.area(tier);
         this.level = level;
         this.tier = tier;
@@ -58,7 +57,6 @@ final class BoxScan implements Scan {
                 origin.getX() + area.halfWidth(),
                 origin.getY() + area.up(),
                 origin.getZ() + area.halfWidth());
-        this.echoes = echoes;
         this.cubes = SectionPos.betweenClosedStream(
                         box.minX() >> 4,
                         box.minY() >> 4,
@@ -72,17 +70,15 @@ final class BoxScan implements Scan {
     }
 
     @Override
-    public ResourceKey<Level> level() {
-        return level;
-    }
-
-    @Override
     public boolean done() {
         return next == cubes.length;
     }
 
-    /** Reads the next cubes into {@code map} until {@code budget} is spent, and answers what was spent. */
-    int goOn(ExploredMap map, LoadedChunks blocks, int budget, long now) {
+    /**
+     * Reads the next cubes into {@code map} until {@code budget} is spent, and answers what was spent: up to {@link
+     * #WRITE_COST} more, to finish a cube. The blocks at {@code echoes}, where a Tally is now, are left out.
+     */
+    int goOn(ExploredMap map, LoadedChunks blocks, Set<BlockPos> echoes, int budget, long now) {
         int spent = 0;
         while (spent < budget && !done()) {
             SectionPos at = SectionPos.of(cubes[next++]);
@@ -90,14 +86,15 @@ final class BoxScan implements Scan {
             if (cube.isEmpty()) {
                 continue;
             }
-            read(map, blocks, at, cube.get());
+            read(map, blocks, echoes, at, cube.get());
             boolean written = map.rememberCube(level, at, seen, tier, now);
             spent += READ_COST + (written ? WRITE_COST : 0);
         }
         return spent;
     }
 
-    private void read(ExploredMap map, LoadedChunks blocks, SectionPos at, LevelChunkSection cube) {
+    private void read(
+            ExploredMap map, LoadedChunks blocks, Set<BlockPos> echoes, SectionPos at, LevelChunkSection cube) {
         Arrays.fill(seen, (short) ReadingTable.UNKNOWN);
         int[] sky = skies.computeIfAbsent(
                 ChunkPos.pack(at.x(), at.z()), any -> blocks.skyFrom(new ChunkPos(at.x(), at.z())));

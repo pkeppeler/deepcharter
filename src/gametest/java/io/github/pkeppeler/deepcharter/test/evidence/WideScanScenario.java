@@ -1,14 +1,24 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TopScanner;
+import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Set;
@@ -17,6 +27,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -50,6 +61,8 @@ public class WideScanScenario extends EvidenceScenario {
     private static final int FILL_FRAMES = 80;
 
     private static final int TICKS_A_FRAME = 2;
+
+    private static final int TUNNEL_BLOCKS = 40;
 
     @Override
     protected String name() {
@@ -105,7 +118,75 @@ public class WideScanScenario extends EvidenceScenario {
             context.waitTicks(SHEET_TICKS);
             shot(context, "00-cockpit-tier-5");
             shots(context, "tier-5", stand);
+            tunnelThroughTheBox(context, server, stand);
         }
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            terminal(context, singleplayer.getServer());
+        }
+    }
+
+    /** Digs a tunnel east and a shaft down from its end, and shoots the map from above at all depths. */
+    private void tunnelThroughTheBox(ClientGameTestContext context, TestServerContext server, BlockPos stand) {
+        for (int step = 1; step <= 2 * TUNNEL_BLOCKS; step++) {
+            BlockPos at = stand.offset(Math.min(step, TUNNEL_BLOCKS), -Math.max(0, step - TUNNEL_BLOCKS), 0);
+            server.runOnServer(minecraft -> {
+                ServerPlayer player = minecraft.getPlayerList().getPlayers().getFirst();
+                bore(player.level(), at);
+                TestEntities.vehicle(player, PodEntity.class).setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            });
+            context.waitTick();
+        }
+        context.waitTicks(3 * SHEET_TICKS);
+        open(context, screen -> {
+            screen.enlarge(3);
+            screen.showAllDepths(true);
+            screen.zoomTo(6);
+            screen.moveTo(stand);
+        });
+        shot(context, "tier-5-4-all-depths-with-a-tunnel");
+        close(context);
+    }
+
+    /** The upgrade terminal at a 320 by 240 GUI with a Badger at tier 3, the rows of tiers 4 and 5 hovered in turn. */
+    private void terminal(ClientGameTestContext context, TestServerContext server) {
+        UpgradeTerminalClientTest.Scene scene = server.computeOnServer(UpgradeTerminalClientTest::setUp);
+        server.runOnServer(minecraft -> {
+            ServerLevel level = minecraft.overworld();
+            PodEntity mole = TestEntities.require(level, scene.pod(), PodEntity.class);
+            CharterId charter = PodComponents.registration(mole).orElseThrow().owner();
+            PodEntity badger = TestEntities.create(PodRegistry.BADGER, level);
+            badger.setPos(mole.position());
+            mole.discard();
+            level.addFreshEntity(badger);
+            PodComponents.register(badger, charter);
+            PodComponents.install(badger, ComponentItems.mint(minecraft, ComponentTrack.SCANNER, 3, charter));
+        });
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(5);
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
+        ClientWait.screen(context, UpgradeScreen.class);
+        UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+        ClientWait.until(
+                context,
+                "the upgrade screen finished typing",
+                client -> screen.typewriter().done());
+        context.clickScreenButton("SCANNER  T3");
+        ClientWait.until(
+                context, "the scanner track chosen", client -> UpgradeShown.isChosen(screen, ComponentTrack.SCANNER));
+        for (int tier : new int[] {4, 5}) {
+            CrtButton row = context.computeOnClient(client -> screen.children().stream()
+                    .filter(CrtButton.class::isInstance)
+                    .map(CrtButton.class::cast)
+                    .filter(button -> button.getMessage().getString().contains("TIER " + tier))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no row for tier " + tier)));
+            ClientCursor.moveTo(context, row.getX() + row.getWidth() / 2.0, row.getY() + row.getHeight() / 2.0);
+            context.waitTicks(10);
+            context.takeScreenshot(TestScreenshotOptions.of("terminal-tier-" + tier)
+                    .withSize(640, 480)
+                    .withDestinationDir(screenshotsDir()));
+        }
+        context.setScreen(() -> null);
     }
 
     private static PodEntity clientPod(int id) {
@@ -119,9 +200,7 @@ public class WideScanScenario extends EvidenceScenario {
     private static int board(ServerPlayer player, BlockPos stand) {
         ServerLevel level = player.level();
         PodEntity pod = TestEntities.create(PodRegistry.BADGER, level);
-        for (BlockPos pos : BlockPos.betweenClosed(stand.offset(-2, 0, -2), stand.offset(2, 3, 2))) {
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-        }
+        bore(level, stand);
         pod.setPos(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
         pod.setYRot(Direction.EAST.toYRot());
         pod.setFuel(100f);
@@ -139,6 +218,12 @@ public class WideScanScenario extends EvidenceScenario {
             throw new AssertionError("the player could not mount the pod");
         }
         return pod.getId();
+    }
+
+    private static void bore(ServerLevel level, BlockPos feet) {
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-2, 0, -2), feet.offset(2, 3, 2))) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
     }
 
     private static void fit(ServerPlayer player, int tier) {

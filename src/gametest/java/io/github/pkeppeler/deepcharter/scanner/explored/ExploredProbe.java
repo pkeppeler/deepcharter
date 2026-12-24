@@ -67,8 +67,13 @@ public final class ExploredProbe {
      * recorder's budget.
      */
     public int scanAllRound(BlockPos origin, Set<BlockPos> echoes, long gameTime) {
-        BoxScan scan = new BoxScan(level.dimension(), origin, ComponentTrack.SCANNER.maxTier(), echoes);
-        return scan.goOn(map, new LoadedChunks(level), Integer.MAX_VALUE, gameTime);
+        BoxScan scan = new BoxScan(level.dimension(), origin, ComponentTrack.SCANNER.maxTier());
+        return scan.goOn(map, new LoadedChunks(level), echoes, Integer.MAX_VALUE, gameTime);
+    }
+
+    /** Whether a scan of the pod {@code player} rode is on its way into their map. */
+    public static boolean isScanning(ServerPlayer player) {
+        return ExploredRecorder.isScanning(player);
     }
 
     /** The cells of sheets that every player's scan read in the last tick. */

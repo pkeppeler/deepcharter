@@ -40,15 +40,19 @@ import net.minecraft.world.level.block.Blocks;
  */
 public class WideScanTest {
     /**
-     * The most that the scans all round every pod may cost the server in one tick, whoever is aboard. A cube costs 1
-     * to read, about 33 us, and 4 more to write, so this is under 2 ms. Raise it only with a new measurement.
+     * The most that the scans all round every pod may cost the server in one tick, however many there are: the budget
+     * of 30, and 4 to finish a cube. A cube costs 1 to read, about 33 us, and 4 more to write. Raise it only with a new
+     * measurement.
      */
-    private static final int MOST_BOX_COST = 50;
+    private static final int MOST_BOX_COST = 34;
 
     /** The most cells one pod's sheets may be read for in a tick, about 0.4 ms. */
     private static final int MOST_SHEET_CELLS = 1200;
 
     private static final int PODS = 5;
+
+    /** More pods than a budget of single cubes shares out evenly. */
+    private static final int MANY_PODS = 12;
 
     /** Where the pod stands in the test's plot, and what lies round it, walled in so that only a scan shows it. */
     private static final BlockPos POD = new BlockPos(4, 1, 4);
@@ -232,6 +236,48 @@ public class WideScanTest {
         helper.succeed();
     }
 
+    /** What was dug or built since the last look shows with the next, also where the look before it showed the same. */
+    @GameTest
+    public void aBlockPutBackShowsWithTheNextBox(GameTestHelper helper) {
+        bury(helper, CORNER, Blocks.STONE);
+        BlockPos origin = helper.absolutePos(POD);
+        BlockPos at = helper.absolutePos(CORNER);
+        ExploredProbe map = ExploredProbe.empty(helper.getLevel());
+        map.scanAllRound(origin, Set.of(), 0);
+        map.stoodIn(at, 1);
+        map.scanAllRound(origin, Set.of(), 2);
+        expectKind(helper, map, at, Kind.ROCK, "stone put back where the player had dug");
+
+        helper.setBlock(CORNER, Blocks.AIR);
+        map.scanAllRound(origin, Set.of(), 3);
+        map.saw(at, new Reading(Kind.ROCK, Blocks.STONE.defaultBlockState()), 4);
+        map.scanAllRound(origin, Set.of(), 5);
+        expectKind(helper, map, at, Kind.OPEN, "a block built and blown up again");
+        helper.succeed();
+    }
+
+    private static void expectKind(GameTestHelper helper, ExploredProbe map, BlockPos at, Kind kind, String what) {
+        Optional<Kind> read = map.at(at).map(Reading::kind);
+        expect(helper, read.equals(Optional.of(kind)), "%s should be %s, it is %s", what, kind, read);
+    }
+
+    /** A scan ends with the ride: what changes round the pod after the pilot has left does not reach their map. */
+    @GameTest(maxTicks = 1200)
+    public void aScanEndsWhenThePilotLeaves(GameTestHelper helper) {
+        bury(helper, CORNER, Blocks.GOLD_ORE);
+        ServerPlayer player = pilot(helper, "LeavesEarly", POD, 5);
+        helper.startSequence()
+                .thenWaitUntil(() -> remembers(helper, player, CORNER, Kind.ORE))
+                .thenExecute(() -> {
+                    expect(helper, ExploredProbe.isScanning(player), "the first box should still be under way");
+                    player.stopRiding();
+                })
+                .thenIdle(2)
+                .thenExecute(
+                        () -> expect(helper, !ExploredProbe.isScanning(player), "the box should end with the ride"))
+                .thenSucceed();
+    }
+
     /** A Tally's echo off the cockpit's sheet is left out too, or the map would tell that the ore it shows is false. */
     @GameTest
     public void anEchoIsLeftOutOfTheBox(GameTestHelper helper) {
@@ -254,10 +300,20 @@ public class WideScanTest {
      */
     @GameTest(maxTicks = 2400)
     public void fivePodsWithTheBestScannerKeepToTheLimit(GameTestHelper helper) {
+        keepsToTheLimit(helper, PODS);
+    }
+
+    /** The limit is the server's: with more pods each waits longer, and none is left out. */
+    @GameTest(maxTicks = 4800)
+    public void manyPodsWithTheBestScannerKeepToTheSameLimit(GameTestHelper helper) {
+        keepsToTheLimit(helper, MANY_PODS);
+    }
+
+    private static void keepsToTheLimit(GameTestHelper helper, int pods) {
         bury(helper, CORNER, Blocks.GOLD_ORE);
         List<ServerPlayer> pilots = new ArrayList<>();
-        for (int i = 0; i < PODS; i++) {
-            pilots.add(pilot(helper, "BoxPilot" + i, POD, 5));
+        for (int i = 0; i < pods; i++) {
+            pilots.add(pilot(helper, "Box" + pods + "Pilot" + i, POD, 5));
         }
         int[] most = {0};
         TestTicks.each(helper, () -> {
@@ -274,8 +330,8 @@ public class WideScanTest {
                 // A change shows with a later scan, so each pilot has had a whole box by then.
                 .thenExecute(() -> helper.setBlock(CORNER, Blocks.STONE))
                 .thenWaitUntil(() -> pilots.forEach(pilot -> remembers(helper, pilot, CORNER, Kind.ROCK)))
-                .thenExecute(() ->
-                        expect(helper, most[0] > PODS, "no pod scanned all round: a tick cost %d at most", most[0]))
+                .thenExecute(
+                        () -> expect(helper, most[0] > 0, "no pod scanned all round: a tick cost %d at most", most[0]))
                 .thenSucceed();
     }
 
