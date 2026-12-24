@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.ToDoubleFunction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -81,6 +83,7 @@ public final class ProgressionModel {
      * @param luck           what each ore off a wall is; null for the average
      * @param prices         what everything costs and pays
      * @param danger         false for rock that hurts no pod
+     * @param debt           false when nothing lost comes back on debt
      * @param unsold         a track that nobody sells; null for none
      */
     public record WhatIf(
@@ -91,40 +94,52 @@ public final class ProgressionModel {
             @Nullable Luck luck,
             Prices prices,
             boolean danger,
+            boolean debt,
             @Nullable ComponentTrack unsold) {
         /** The game as it is. */
         public static final WhatIf AS_IT_IS =
-                new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE, true, null);
+                new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE, true, true, null);
 
-        /** The game but for the first six. */
-        public WhatIf(
-                double layerOnePrices,
-                boolean wallGold,
-                boolean towJob,
-                int layers,
-                @Nullable Luck luck,
-                Prices prices) {
-            this(layerOnePrices, wallGold, towJob, layers, luck, prices, true, null);
+        /** Layer 1's parts, all but the first scanner, at {@code times} their price. */
+        public WhatIf withLayerOnePricesTimes(double times) {
+            return new WhatIf(times, wallGold, towJob, layers, luck, prices, danger, debt, unsold);
         }
 
-        /** The game with rock that hurts no pod. */
-        public static WhatIf withoutDanger() {
-            return new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE, false, null);
+        public WhatIf withoutWallGold() {
+            return new WhatIf(layerOnePrices, false, towJob, layers, luck, prices, danger, debt, unsold);
         }
 
-        /** The game with no part of {@code track} for sale. */
-        static WhatIf without(ComponentTrack track) {
-            return new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE, true, track);
+        public WhatIf withoutTowJob() {
+            return new WhatIf(layerOnePrices, wallGold, false, layers, luck, prices, danger, debt, unsold);
         }
 
-        /** The game at other prices. */
-        public static WhatIf at(Prices prices) {
-            return new WhatIf(1, true, true, CampaignBands.lastLayer(), null, prices);
+        public WhatIf withLayers(int most) {
+            return new WhatIf(layerOnePrices, wallGold, towJob, most, luck, prices, danger, debt, unsold);
         }
 
-        /** The game with layer 1's parts, all but the first scanner, at {@code times} their price. */
-        public static WhatIf layerOnePricesTimes(double times) {
-            return new WhatIf(times, true, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE);
+        WhatIf withLuck(Luck drawn) {
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, drawn, prices, danger, debt, unsold);
+        }
+
+        public WhatIf withPrices(Prices others) {
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, others, danger, debt, unsold);
+        }
+
+        public WhatIf withoutDanger() {
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, false, debt, unsold);
+        }
+
+        public WhatIf withoutDebt() {
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, danger, false, unsold);
+        }
+
+        WhatIf without(ComponentTrack track) {
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, danger, debt, track);
+        }
+
+        /** True when a crew with no money gets a lost pod of {@code chassis} back at once. */
+        boolean comesBackOnDebt(Chassis chassis) {
+            return debt && HangarTuning.comesBackOnDebt(chassis);
         }
 
         double price(Buy buy) {
@@ -151,8 +166,19 @@ public final class ProgressionModel {
         }
     }
 
+    /** What {@link #ground} was asked: reading a layer's files again for every climb took longer than the climbs. */
+    private record Asked(Pilot pilot, int layer, boolean wallGold, boolean danger, Prices prices) {}
+
+    private static final Map<Asked, Digging.Ground> GROUNDS = new HashMap<>();
+
     /** {@code layer} as {@code whatIf} has it. */
     static Digging.Ground ground(Pilot pilot, int layer, WhatIf whatIf) {
+        return GROUNDS.computeIfAbsent(
+                new Asked(pilot, layer, whatIf.wallGold(), whatIf.danger(), whatIf.prices()),
+                asked -> readGround(pilot, layer, whatIf));
+    }
+
+    private static Digging.Ground readGround(Pilot pilot, int layer, WhatIf whatIf) {
         List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
         List<ZoneOre> zones = EarlyRunModel.zoneNames(layer).stream()
                 .map(name -> ZoneOre.load(name, survey, whatIf.prices()))
@@ -185,6 +211,25 @@ public final class ProgressionModel {
         /** The minutes at which the first pilot has it, empty when no built chassis takes it. */
         public Optional<Double> first(String id) {
             return Optional.ofNullable(bought.get(id)).map(times -> times.getFirst() / 60);
+        }
+
+        /**
+         * The dollars that could have gone on the first pilot's pod by {@code seconds}: what every pod had earned, less
+         * what the others had bought. A dive that is under way counts for the share of it that is done, so this grows
+         * and does not step as purchases do.
+         */
+        public double earnedForTheFirstPod(double seconds) {
+            double dollars = 0;
+            Map<Integer, Double> began = new HashMap<>();
+            for (Logged dive : dives) {
+                double from = began.getOrDefault(dive.pilot(), 0.0);
+                began.put(dive.pilot(), dive.endSeconds());
+                dollars += dive.earned() * Math.clamp((seconds - from) / (dive.endSeconds() - from), 0, 1);
+                if (dive.pilot() != 0 && dive.endSeconds() <= seconds) {
+                    dollars -= dive.spent();
+                }
+            }
+            return dollars;
         }
 
         /** The dives of {@code pilot} in layer 1, where they fit out the Mole. */
@@ -231,8 +276,12 @@ public final class ProgressionModel {
     /** One purchase, and the pod and layer it was made for. */
     record Bought(Buy buy, RealPods.Fit before, int layer) {}
 
-    /** One dive of the log: when it ended, whose it was, in which layer, and what was bought after it. */
-    public record Logged(double endSeconds, int pilot, int layer, Dive dive, List<String> bought) {}
+    /**
+     * One dive of the log: when it ended, whose it was, in which layer, what was bought after it, and the dollars that
+     * came in with it and went out on that.
+     */
+    public record Logged(
+            double endSeconds, int pilot, int layer, Dive dive, List<String> bought, double earned, double spent) {}
 
     /** One pilot and their pod. */
     private static final class Pod {
@@ -284,7 +333,11 @@ public final class ProgressionModel {
      */
     static Climb stretch(int layer, Optional<Buy> goal, Prices prices) {
         ProgressionModel model = new ProgressionModel(
-                Pilot.TYPICAL, Shopper.EVERYTHING, new WhatIf(1, true, layer == 1, layer, null, prices));
+                Pilot.TYPICAL,
+                Shopper.EVERYTHING,
+                (layer == 1 ? WhatIf.AS_IT_IS : WhatIf.AS_IT_IS.withoutTowJob())
+                        .withLayers(layer)
+                        .withPrices(prices));
         Pod pod = new Pod(0, new Digging(model.layers.get(layer - 1)));
         pod.chassis = CaveSurvey.podOf(layer);
         int cap = layer == 1 ? 0 : CaveSurvey.podOf(layer - 1).tierCap();
@@ -360,12 +413,15 @@ public final class ProgressionModel {
                 account += whatIf.prices().of(HangarPrices.TOW_JOB);
             }
             int layer = pod.layer();
+            double before = account;
             account += bonuses(layer, pod.digging.zone(), heard);
             Dive dive = pod.digging.dive(pod.fit(), whatIf.luck());
             // The clock starts as the first dive reaches the layer: the way there is the opening's.
             pod.clock +=
                     log.size() < pods.size() ? dive.seconds() - Dive.downSeconds(Dive.rowsAbove(1)) : dive.seconds();
             account += dive.net();
+            double earned = account - before;
+            double spentBefore = spent;
             List<String> basket = new ArrayList<>();
             boolean home = Dive.outpost(layer) == 0;
             for (Optional<Buy> want = next(pod, lead, wares);
@@ -385,7 +441,7 @@ public final class ProgressionModel {
                 bought.computeIfAbsent(buy.id(), id -> new ArrayList<>()).add(pod.clock);
                 basket.add(buy.id());
             }
-            log.add(new Logged(pod.clock, pod.number, layer, dive, List.copyOf(basket)));
+            log.add(new Logged(pod.clock, pod.number, layer, dive, List.copyOf(basket), earned, spent - spentBefore));
             while (isReady(pod, pod.readyFor + 1)) {
                 pod.readyFor++;
                 ready.computeIfAbsent(pod.readyFor, deeper -> new ArrayList<>()).add(pod.clock);
@@ -461,6 +517,13 @@ public final class ProgressionModel {
             }
         }
         return 0;
+    }
+
+    /** What each thing a pilot saves for costs in {@code whatIf}, by its id. */
+    public static ToDoubleFunction<String> pricesOf(WhatIf whatIf) {
+        Map<String, Double> dollars = new HashMap<>();
+        Buy.all().forEach(buy -> dollars.put(buy.id(), whatIf.price(buy)));
+        return id -> Objects.requireNonNull(dollars.get(id), id);
     }
 
     /** What the messages first heard in this zone, or on the way into its layer, pay the charter. */

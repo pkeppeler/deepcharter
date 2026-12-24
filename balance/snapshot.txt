@@ -190,72 +190,72 @@ pace crew of 4: their Moles are finished at 18, 26, 32, 32 min
 answer pace layer 2: one player is ready after 30 min, 30 since they began on the layer above, a crew of 4 after 18 to 32
 answer pace layer 3: one player is ready after 140 min, 110 since they began on the layer above, a crew of 4 after 125 to 180
 answer pace layer 4: one player is ready after 220 min, 80 since they began on the layer above, a crew of 4 after 210 to 240
-answer crew layer 2: the last of 4 is ready 15 min after the first, WARNING: over half as long again
+answer crew layer 2: the last of 4 is ready 15 min after the first, WARNING: over 1.5 times as long
 answer crew layer 3: the last of 4 is ready 52 min after the first
 answer crew layer 4: the last of 4 is ready 36 min after the first
-answer payoff cargo_bay 1: in layer 1, haul +7%, reach +0%, survive -13%
-answer payoff drill 1: in layer 2, haul +16%, reach +0%, survive -7%
-answer payoff fuel_tank 1: in layer 1, haul -1%, reach +30%, survive -1%
-answer payoff hull 1: in layer 1, haul +7%, reach +0%, survive +112%
-answer payoff engine 1: in layer 1, haul +4%, reach +0%, survive -6%
-answer payoff cargo_bay 2: in layer 1, haul +0%, reach +0%, survive +0%
-answer payoff drill 2: in layer 2, haul +10%, reach +0%, survive +0%
-answer payoff fuel_tank 2: in layer 1, haul +0%, reach +31%, survive +0%
-answer payoff hull 2: in layer 1, haul +3%, reach +0%, survive +126%
-answer payoff engine 2: in layer 1, haul +5%, reach +0%, survive -7%
-answer payoff sounder 1: in layer 1, haul +0%, reach +0%, survive +93%
-answer payoff coolant 1: in layer 1, haul +1%, reach +0%, survive +226%
-answer payoff coolant 2: in layer 2, haul +5%, reach +0%, survive +89%
-answer payoff radiator 1: in layer 2, haul +5%, reach +0%, survive +16%
-answer payoff liner 1: in layer 2, haul +18%, reach +0%, survive +51%
-answer payoff heat_shield 1: in layer 2, haul +19%, reach +0%, survive +43%
-answer payoff liner 2: in layer 2, haul +1%, reach +0%, survive +27%
-answer payoff sounder 2: in layer 2, haul +0%, reach +0%, survive +92%
-answer payoff heat_shield 2: in layer 2, haul +3%, reach +0%, survive +15%
-answer payoff radiator 2: in layer 2, haul +7%, reach +0%, survive +28%
-answer payoff cargo_bay 3: in layer 3, haul +0%, reach +0%, survive +0%
-answer payoff drill 3: in layer 2, haul +4%, reach +0%, survive +0%
-answer payoff fuel_tank 3: in layer 3, haul +0%, reach +29%, survive +0%
-answer payoff hull 3: in layer 2, haul +43%, reach +0%, survive +91%
-answer payoff engine 3: in layer 3, haul +6%, reach +0%, survive -6%
-answer payoff heat_shield 3: in layer 3, haul +0%, reach +0%, survive +0%
-answer payoff radiator 3: in layer 3, haul +1%, reach +0%, survive +25%
-answer payoff cargo_bay 4: in layer 4, haul +0%, reach +0%, survive +0%
-answer payoff drill 4: in layer 4, haul +3%, reach +0%, survive +0%
-answer payoff fuel_tank 4: in layer 4, haul +0%, reach +36%, survive +0%
-answer payoff hull 4: in layer 3, haul +6%, reach +0%, survive +60%
-answer payoff engine 4: in layer 4, haul +5%, reach +0%, survive -5%
-answer payoff radiator 4: in layer 4, haul +1%, reach +0%, survive +50%
-answer payoff scanner 1: in layer 1, sight, stated and not measured
-answer payoff spoil_hopper 1: in layer 1, slag brick, stated and not measured
-answer payoff lights 1: in layer 1, sight, stated and not measured
-answer payoff brace 1: in layer 1, the breach crust, stated and not measured
-answer payoff lights 2: in layer 1, sight, stated and not measured
-answer payoff scanner 2: in layer 1, sight, stated and not measured
-answer payoff console 1: in layer 2, sight, stated and not measured
-answer payoff locator 1: in layer 2, sight, stated and not measured
-answer payoff console 2: in layer 2, sight, stated and not measured
-answer payoff suit_heat 1: in layer 2, time on foot, stated and not measured
-answer payoff suit_pressure 1: in layer 2, time on foot, stated and not measured
-answer payoff return_gauge 1: in layer 2, sight, stated and not measured
-answer payoff suit_air 1: in layer 2, time on foot, stated and not measured
-answer payoff locator 2: in layer 2, sight, stated and not measured
-answer payoff suit_heat 2: in layer 2, time on foot, stated and not measured
-answer payoff suit_pressure 2: in layer 2, time on foot, stated and not measured
-answer payoff return_gauge 2: in layer 2, sight, stated and not measured
-answer payoff suit_air 2: in layer 2, time on foot, stated and not measured
-answer payoff suit_heat 3: in layer 2, time on foot, stated and not measured
-answer payoff suit_pressure 3: in layer 2, time on foot, stated and not measured
-answer payoff prospector restore: in layer 2, the next layer, stated and not measured
-answer payoff scanner 3: in layer 3, sight, stated and not measured
-answer payoff coolant 3: in layer 3, lava past the next slab, stated and not measured
-answer payoff console 3: in layer 3, sight, stated and not measured
-answer payoff lights 3: in layer 3, sight, stated and not measured
-answer payoff listener 1: in layer 3, sight, stated and not measured
-answer payoff suit_air 3: in layer 3, time on foot, stated and not measured
-answer payoff badger restore: in layer 3, the next layer, stated and not measured
-answer payoff lights 4: in layer 4, sight, stated and not measured
-answer payoff scanner 4: in layer 4, sight, stated and not measured
+answer payoff cargo_bay 1: in layer 1, haul +7.2%, reach 0%, survive -13%, in a crew of 4 0% at most
+answer payoff cargo_bay 2: in layer 1, haul 0%, reach 0%, survive 0%, in a crew of 4 0% at most
+answer payoff cargo_bay 3: in layer 3, haul 0%, reach 0%, survive 0%, in a crew of 4 0% at most
+answer payoff cargo_bay 4: in layer 4, haul 0%, reach 0%, survive 0%, in a crew of 4 0% at most
+answer payoff drill 1: in layer 2, haul +16%, reach 0%, survive -7.5%, in a crew of 4 +5.8% at most
+answer payoff drill 2: in layer 2, haul +10%, reach 0%, survive 0%, in a crew of 4 +4.3% at most
+answer payoff drill 3: in layer 2, haul +3.8%, reach 0%, survive 0%, in a crew of 4 +1.9% at most
+answer payoff drill 4: in layer 4, haul +3.1%, reach 0%, survive 0%, in a crew of 4 +3.1% at most
+answer payoff fuel_tank 1: in layer 1, haul -1.1%, reach +30%, survive -1.4%, in a crew of 4 +30% at most
+answer payoff fuel_tank 2: in layer 1, haul 0%, reach +31%, survive +0.4%, in a crew of 4 +31% at most
+answer payoff fuel_tank 3: in layer 3, haul 0%, reach +29%, survive 0%, in a crew of 4 +29% at most
+answer payoff fuel_tank 4: in layer 4, haul 0%, reach +36%, survive 0%, in a crew of 4 +36% at most
+answer payoff hull 1: in layer 1, haul +7.1%, reach 0%, survive +112%, in a crew of 4 +105% at most
+answer payoff hull 2: in layer 1, haul +3.3%, reach 0%, survive +126%, in a crew of 4 +110% at most
+answer payoff hull 3: in layer 2, haul +43%, reach 0%, survive +91%, in a crew of 4 +68% at most
+answer payoff hull 4: in layer 3, haul +6.3%, reach 0%, survive +60%, in a crew of 4 +60% at most
+answer payoff engine 1: in layer 1, haul +4.1%, reach 0%, survive -5.8%, in a crew of 4 +4.1% at most
+answer payoff engine 2: in layer 1, haul +5.3%, reach 0%, survive -7.4%, in a crew of 4 +5.3% at most
+answer payoff engine 3: in layer 3, haul +5.7%, reach 0%, survive -5.8%, in a crew of 4 +5.7% at most
+answer payoff engine 4: in layer 4, haul +4.6%, reach 0%, survive -5.4%, in a crew of 4 +4.6% at most
+answer payoff radiator 1: in layer 2, haul +5.5%, reach 0%, survive +16%, in a crew of 4 +16% at most
+answer payoff radiator 2: in layer 2, haul +6.7%, reach 0%, survive +28%, in a crew of 4 +28% at most
+answer payoff radiator 3: in layer 3, haul +1.3%, reach 0%, survive +25%, in a crew of 4 +25% at most
+answer payoff radiator 4: in layer 4, haul +1.4%, reach 0%, survive +50%, in a crew of 4 +50% at most
+answer payoff liner 1: in layer 2, haul +18%, reach 0%, survive +51%, in a crew of 4 +51% at most
+answer payoff liner 2: in layer 2, haul +1.0%, reach 0%, survive +27%, in a crew of 4 +27% at most
+answer payoff sounder 1: in layer 1, haul +0.4%, reach 0%, survive +93%, in a crew of 4 +75% at most
+answer payoff sounder 2: in layer 2, haul +0.2%, reach 0%, survive +92%, in a crew of 4 +92% at most
+answer payoff heat_shield 1: in layer 2, haul +19%, reach 0%, survive +43%, in a crew of 4 +43% at most
+answer payoff heat_shield 2: in layer 2, haul +3.0%, reach 0%, survive +15%, in a crew of 4 +15% at most
+answer payoff heat_shield 3: in layer 3, haul 0%, reach 0%, survive +0.2%, in a crew of 4 +0.2% at most
+answer payoff coolant 1: in layer 1, haul +1.4%, reach 0%, survive +226%, in a crew of 4 +88% at most
+answer payoff coolant 2: in layer 2, haul +5.4%, reach 0%, survive +89%, in a crew of 4 +77% at most
+answer payoff scanner 1: sight, stated and not measured
+answer payoff scanner 2: sight, stated and not measured
+answer payoff scanner 3: sight, stated and not measured
+answer payoff scanner 4: sight, stated and not measured
+answer payoff lights 1: sight, stated and not measured
+answer payoff lights 2: sight, stated and not measured
+answer payoff lights 3: sight, stated and not measured
+answer payoff lights 4: sight, stated and not measured
+answer payoff spoil_hopper 1: slag brick, stated and not measured
+answer payoff brace 1: the breach crust, stated and not measured
+answer payoff coolant 3: lava past the next slab, stated and not measured
+answer payoff console 1: sight, stated and not measured
+answer payoff console 2: sight, stated and not measured
+answer payoff console 3: sight, stated and not measured
+answer payoff locator 1: sight, stated and not measured
+answer payoff locator 2: sight, stated and not measured
+answer payoff listener 1: sight, stated and not measured
+answer payoff return_gauge 1: sight, stated and not measured
+answer payoff return_gauge 2: sight, stated and not measured
+answer payoff suit_heat 1: time on foot, stated and not measured
+answer payoff suit_heat 2: time on foot, stated and not measured
+answer payoff suit_heat 3: time on foot, stated and not measured
+answer payoff suit_pressure 1: time on foot, stated and not measured
+answer payoff suit_pressure 2: time on foot, stated and not measured
+answer payoff suit_pressure 3: time on foot, stated and not measured
+answer payoff suit_air 1: time on foot, stated and not measured
+answer payoff suit_air 2: time on foot, stated and not measured
+answer payoff suit_air 3: time on foot, stated and not measured
+answer payoff prospector restore: the next layer, stated and not measured
+answer payoff badger restore: the next layer, stated and not measured
 answer stakes layer 1, one player: minutes of digging for a wreck towed home 1.1, a wreck given up 11.5, its main parts bought again 18.6, a dry tank 0.6, a lost hold 3.7, a gas pocket 0.2, lava 0.1
 answer stakes layer 1, a crew of 4: minutes of digging for a wreck towed home 0.3, a wreck given up 2.9, its main parts bought again 4.7, a dry tank 0.1, a lost hold 0.9, a gas pocket 0.1, lava 0.0
 answer stakes layer 2, one player: minutes of digging for a wreck towed home 0.8, a wreck given up 8.4, its main parts bought again 13.7, a dry tank 0.4, a lost hold 2.8, a gas pocket 0.3, lava 0.1
@@ -264,22 +264,25 @@ answer stakes layer 3, one player: minutes of digging for a wreck towed home 10.
 answer stakes layer 3, a crew of 4: minutes of digging for a wreck towed home 2.6, a dry tank 0.0, a lost hold 1.0, a gas pocket 0.1, lava 0.0
 answer stakes layer 4, one player: minutes of digging for a wreck towed home 5.4, a dry tank 0.0, a lost hold 2.3, a gas pocket 0.1, lava 0.0
 answer stakes layer 4, a crew of 4: minutes of digging for a wreck towed home 1.3, a dry tank 0.0, a lost hold 0.6, a gas pocket 0.0, lava 0.0
-answer choice layer 2, one player: ready after haul first 22, reach first 22, survive first 6 min, WARNING: over half as long again
+answer choice layer 2, one player: ready after haul first 22, reach first 22, survive first 6 min, WARNING: over 1.5 times as long
 answer choice layer 3, one player: ready after haul first 54, reach first 54, survive first 75 min
 answer choice layer 4, one player: ready after haul first 120, reach first 120, survive first 130 min
-answer choice layer 2, a crew of 4: ready after haul first 20, reach first 24, survive first 9 min, WARNING: over half as long again
-answer choice layer 3, a crew of 4: ready after haul first 56, reach first 52, survive first 85 min, WARNING: over half as long again
+answer choice layer 2, a crew of 4: ready after haul first 20, reach first 24, survive first 9 min, WARNING: over 1.5 times as long
+answer choice layer 3, a crew of 4: ready after haul first 56, reach first 52, survive first 85 min, WARNING: over 1.5 times as long
 answer choice layer 4, a crew of 4: ready after haul first 135, reach first 145, survive first 130 min
 answer choice engine 2: WARNING: hull 1 costs no more, does no less of anything and more of something
-answer choice sounder 1: WARNING: hull 1 costs no more, does no less of anything and more of something
 answer choice radiator 1: WARNING: liner 1 costs no more, does no less of anything and more of something
-answer choice liner 2: WARNING: coolant 2 costs no more, does no less of anything and more of something
-answer choice heat_shield 2: WARNING: coolant 2 costs no more, does no less of anything and more of something
-answer choice radiator 2: WARNING: liner 1 costs no more, does no less of anything and more of something
+answer choice radiator 2: WARNING: hull 3 costs no more, does no less of anything and more of something
 answer choice radiator 3: WARNING: hull 4 costs no more, does no less of anything and more of something
-answer extras core for layer 2: hull; every other track is an extra
-answer extras core for layer 3: drill, fuel_tank; every other track is an extra
-answer extras core for layer 4: drill, engine, fuel_tank; every other track is an extra
+answer choice liner 2: WARNING: heat_shield 1 costs no more, does no less of anything and more of something
+answer choice sounder 1: WARNING: hull 1 costs no more, does no less of anything and more of something
+answer choice heat_shield 2: WARNING: radiator 1 costs no more, does no less of anything and more of something
+answer extras core for layer 2, one player: hull; every other track is an extra
+answer extras core for layer 3, one player: drill, fuel_tank; every other track is an extra
+answer extras core for layer 4, one player: drill, engine, fuel_tank; every other track is an extra
+answer extras core for layer 2, a crew of 4: hull; every other track is an extra
+answer extras core for layer 3, a crew of 4: drill, fuel_tank; every other track is an extra
+answer extras core for layer 4, a crew of 4: drill, engine, fuel_tank, radiator; every other track is an extra
 answer extras everything: 280 min for one player, 290 for a crew of 4
 assumption aim_seconds: 8, a third off moves the climb by about 10%
 assumption seen_per_taken: 2, a third off moves the climb by about 30%: worth measuring

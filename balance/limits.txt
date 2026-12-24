@@ -22,3 +22,26 @@ given_up_least 9
 given_up_most 18
 towed_home_least 0.5
 towed_home_most 3
+
+# What today's game misses of the hard questions, and how far. #2267 mends each and takes its line out.
+# A miss may shrink and never grow past its figure. Never add one to pass.
+#
+# Minutes.
+miss pace layer 2, too soon: 30
+# Does nothing: weight ends every dive before a bigger bay is full, and a tier 2 rack outlasts the lava of a dive in layer 3.
+miss payoff cargo_bay 2: 0
+miss payoff cargo_bay 3: 0
+miss payoff cargo_bay 4: 0
+miss payoff heat_shield 3: 0
+# Works, but too weakly to feel: the share it adds to a minute's haul.
+miss payoff engine 1: 0.04
+miss payoff engine 4: 0.045
+miss payoff drill 3: 0.037
+miss payoff drill 4: 0.03
+# Minutes of digging.
+miss stakes layer 2, a wreck given up, too cheap: 8.3
+miss stakes layer 3, a wreck towed home, too dear: 10.3
+miss stakes layer 4, a wreck towed home, too dear: 5.5
+# A Prospector or a Badger can be neither given up nor restored on debt.
+miss stakes layer 3, no way back on debt: 0
+miss stakes layer 4, no way back on debt: 0

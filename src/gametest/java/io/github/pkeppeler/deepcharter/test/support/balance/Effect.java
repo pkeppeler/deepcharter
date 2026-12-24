@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * What one upgrade changes about what a pod can do (#2316), over a whole layer.
@@ -55,39 +56,43 @@ record Effect(double haul, double reach, double survive) {
                 && haul + reach + survive < other.haul + other.reach + other.survive;
     }
 
+    /** Whole percents, and a tenth more finely near the line that an upgrade has to reach. */
+    static String percent(double share) {
+        double percent = share * 100;
+        return Math.abs(percent) >= 0.05 && Math.abs(percent) < 10
+                ? String.format(Locale.ROOT, "%+.1f%%", percent)
+                : Math.abs(percent) < 0.05 ? "0%" : String.format(Locale.ROOT, "%+.0f%%", percent);
+    }
+
     String words() {
-        return String.format(
-                Locale.ROOT,
-                "haul %+d%%, reach %+d%%, survive %+d%%",
-                Math.round(haul * 100),
-                Math.round(reach * 100),
-                Math.round(survive * 100));
+        return "haul %s, reach %s, survive %s".formatted(percent(haul), percent(reach), percent(survive));
     }
 
     /**
-     * What a track gives that the model cannot put a number on, in a word; empty for one that it measures. A better
+     * What a track gives that the model cannot put a number on, in words; empty for one that it measures. A better
      * tier of these counts as a payoff because its own number is better, and the report says that it is not measured.
      */
-    static String stated(Buy buy) {
+    static Optional<String> stated(Buy buy) {
         return switch (buy) {
             case Buy.Part part
             when part.track() == ComponentTrack.COOLANT && part.tier() == 3 ->
                 // A tier 2 rack quenches all the lava that a dive here opens. In the bore bot some got past it, and
                 // almost none past tier 3, which looks two slabs further.
-                "lava past the next slab";
+                Optional.of("lava past the next slab");
             case Buy.Part part ->
                 switch (part.track()) {
-                    case SCANNER, LIGHTS, CONSOLE, LOCATOR, LISTENER, RETURN_GAUGE, FOSSIL_SENSOR -> "sight";
-                    case STRONGBOX -> "keeping";
+                    case SCANNER, LIGHTS, CONSOLE, LOCATOR, LISTENER, RETURN_GAUGE, FOSSIL_SENSOR ->
+                        Optional.of("sight");
+                    case STRONGBOX -> Optional.of("keeping");
                     // It feeds a liner and a shield here, and the pilot's own lining and building, which are not.
-                    case SPOIL_HOPPER -> "slag brick";
+                    case SPOIL_HOPPER -> Optional.of("slag brick");
                     // It patches a hull for the crust, and no dive here crosses one.
-                    case BRACE -> "the breach crust";
+                    case BRACE -> Optional.of("the breach crust");
                     case DRILL, HULL, ENGINE, FUEL_TANK, RADIATOR, CARGO_BAY, LINER, SOUNDER, HEAT_SHIELD, COOLANT ->
-                        "";
+                        Optional.empty();
                 };
-            case Buy.Suit suit -> "time on foot";
-            case Buy.Restore restore -> "the next layer";
+            case Buy.Suit suit -> Optional.of("time on foot");
+            case Buy.Restore restore -> Optional.of("the next layer");
         };
     }
 }

@@ -750,7 +750,7 @@ public final class HangarTerminal {
         // the refusal names both, so a player does not learn the second only after fixing the first.
         Optional<HangarTuning.Catalyst> catalyst = cost.catalyst();
         // A Mole restore sells on debt (#2196): only a bigger chassis can be short of money.
-        boolean onDebt = wreck.chassis().equals(Chassis.MOLE);
+        boolean onDebt = HangarTuning.comesBackOnDebt(wreck.chassis());
         boolean moneyShort = !onDebt && charter.account() < price.dollars();
         boolean catalystShort = catalyst.isPresent()
                 && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))

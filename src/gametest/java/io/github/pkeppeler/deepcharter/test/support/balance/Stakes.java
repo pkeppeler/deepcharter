@@ -4,9 +4,9 @@ import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairPrices;
+import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.WhatIf;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,15 +27,10 @@ public final class Stakes {
      * @param minutes of digging to earn it back
      * @param range   the name of its range in {@code balance/limits.txt}; empty for one that is only reported
      */
-    record Loss(String what, double minutes, String range) {
-        boolean isInRange() {
-            return range.isEmpty()
-                    || (minutes >= Limits.value(range + "_least") && minutes <= Limits.value(range + "_most"));
-        }
-    }
+    record Loss(String what, double minutes, String range) {}
 
     /** Every loss that can happen in {@code ground}. A new kind is a new line here. */
-    static List<Loss> in(Digging.Ground ground) {
+    static List<Loss> in(Digging.Ground ground, WhatIf whatIf) {
         Prices prices = ground.prices();
         RealPods.Fit pod = Dives.bestPod(ground.layer());
         Digging.Work work = Digging.wholeLayer(pod, ground);
@@ -46,7 +41,7 @@ public final class Stakes {
         double inLava = ground.pilot().get(Assumption.LAVA_SECONDS);
         List<Loss> losses = new ArrayList<>();
         losses.add(new Loss("a wreck towed home", Dive.towedHome(pod.chassis(), prices) / minute, "towed_home"));
-        if (canBeGivenUp(pod.chassis())) {
+        if (whatIf.comesBackOnDebt(pod.chassis())) {
             losses.add(new Loss("a wreck given up", prices.of(HangarPrices.WRITE_OFF) / minute, "given_up"));
             losses.add(new Loss("its main parts bought again", mainParts(pod, prices) / minute, ""));
         }
@@ -69,22 +64,13 @@ public final class Stakes {
     }
 
     /**
-     * The hangar writes off a player's own Mole and restores one on debt; a bigger chassis is neither ({@code
-     * HangarTerminal}). A crew that loses one has to earn its restore in another pod first.
-     */
-    static boolean canBeGivenUp(Chassis chassis) {
-        return chassis.equals(Chassis.MOLE);
-    }
-
-    /**
      * The minutes that {@code entry} takes to earn back, by layer, from the first where it happens. The range is held
      * on the losses of {@link #in}, which add up what one takes.
      */
     public static Map<Integer, Double> minutes(EconomyEntry entry, Rule.Loss loss) {
         Map<Integer, Double> minutes = new TreeMap<>();
         for (int layer = loss.layer(); layer <= CampaignBands.lastLayer(); layer++) {
-            Digging.Ground ground =
-                    ProgressionModel.ground(Assumption.Pilot.TYPICAL, layer, ProgressionModel.WhatIf.AS_IT_IS);
+            Digging.Ground ground = ProgressionModel.ground(Assumption.Pilot.TYPICAL, layer, WhatIf.AS_IT_IS);
             Digging.Work work = Digging.wholeLayer(Dives.bestPod(layer), ground);
             minutes.put(layer, entry.dollars() / work.dollarsAMinute());
         }

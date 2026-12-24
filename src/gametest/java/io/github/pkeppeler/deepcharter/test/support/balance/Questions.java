@@ -1,68 +1,94 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.WhatIf;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 /**
- * The six questions of #2316 and what the model answers. Pace, payoff and stakes are held to a range ({@link
- * #misses}); choice and crew warn in the report; extras is only reported.
+ * The three questions of #2316 that can fail a build: pace, payoff and stakes, each held to its range in {@code
+ * balance/limits.txt}. {@link Report} has all six answers.
  */
 public final class Questions {
-    /** (A) Builds that are ready this many times as late as the quickest are not a choice. */
-    private static final double CHOICE_MOST = 1.5;
-    /** (A) The last of a crew is ready at most this many times as late as the first. */
-    private static final double CREW_MOST = 1.5;
-    /** (A) Without a core track, a pod is ready this much later. */
-    private static final double CORE_DELAY = 1.05;
+    /** Under this an upgrade does nothing at all; from here to its line it works and is too weak to feel. */
+    private static final double NOTHING = 0.005;
 
-    private static final int CREW = 4;
-    private static final List<Shopper> BUILDS = List.of(Shopper.HAUL_FIRST, Shopper.REACH_FIRST, Shopper.SURVIVE_FIRST);
+    static final String ADD_NOTHING =
+            " Do not add a miss to balance/limits.txt, nor move a line of it: change the price, the"
+                    + " effect or the place, or ask the user.";
+    static final List<Shopper> BUILDS = List.of(Shopper.HAUL_FIRST, Shopper.REACH_FIRST, Shopper.SURVIVE_FIRST);
 
     private final WhatIf whatIf;
     private final Climb solo;
-    /** What each upgrade that the model measures does, in the layer where a build gets the most from it. */
-    private final Map<Buy, Payoff> effects = new LinkedHashMap<>();
-    /** The layer of each upgrade that it cannot measure ({@link Effect#stated}). */
-    private final Map<Buy, Integer> stated = new LinkedHashMap<>();
+    /** What each upgrade that the model measures does, in the order of {@link Buy#all}. */
+    private final Map<Buy, Payoff> payoffs;
 
-    private record Payoff(int layer, Effect effect) {}
+    /** What an upgrade does, in the layer where a build gets the most from it. */
+    record Payoff(int layer, Effect effect) {}
+
+    /**
+     * A hard range that is not kept.
+     *
+     * @param figure what it is
+     * @param low    true when the figure is under its range, false when over
+     * @param why    what is wrong and what to do
+     */
+    public record Miss(double figure, boolean low, String why) {
+        /** True when this is no worse than {@code known}. */
+        boolean within(double known) {
+            return low ? figure >= known : figure <= known;
+        }
+    }
 
     /** The game as {@code whatIf} has it. */
     public Questions(WhatIf whatIf) {
         this.whatIf = whatIf;
         this.solo = climb(1, Shopper.EVERYTHING);
-        payoffs();
+        List<Climb> climbs = new ArrayList<>(List.of(solo));
+        BUILDS.forEach(build -> climbs.add(climb(1, build)));
+        this.payoffs = payoffs(climbs);
     }
 
-    private Climb climb(int crew, Shopper shopper) {
+    Climb solo() {
+        return solo;
+    }
+
+    Map<Buy, Payoff> payoffs() {
+        return payoffs;
+    }
+
+    Climb climb(int crew, Shopper shopper) {
         return ProgressionModel.climb(crew, Pilot.TYPICAL, shopper, whatIf);
+    }
+
+    Climb climbWithout(int crew, ComponentTrack track) {
+        return ProgressionModel.climb(crew, Pilot.TYPICAL, Shopper.EVERYTHING, whatIf.without(track));
     }
 
     private Digging.Ground ground(int layer) {
         return ProgressionModel.ground(Pilot.TYPICAL, layer, whatIf);
     }
 
+    List<Stakes.Loss> losses(int layer) {
+        return Stakes.in(ground(layer), whatIf);
+    }
+
     /**
      * What each upgrade does at its best: for the pod it is bought for in any build, for the finished pod of that layer
      * when it is taken off again (a hopper feeds a liner that comes later), and alone on the layer's own pod (a shield
-     * has little left to do beside coolant, which {@link #worse} tells and is no fault of the shield).
+     * has little left to do beside coolant, which {@link Report} tells and is no fault of the shield).
      */
-    private void payoffs() {
-        List<Climb> climbs = new ArrayList<>(List.of(solo));
-        BUILDS.forEach(build -> climbs.add(climb(1, build)));
+    Map<Buy, Payoff> payoffs(List<Climb> climbs) {
+        Map<String, Payoff> best = new HashMap<>();
         for (Climb climb : climbs) {
             Map<Integer, RealPods.Fit> finished = new LinkedHashMap<>();
             for (ProgressionModel.Bought bought : climb.buys()) {
@@ -70,8 +96,7 @@ public final class Questions {
             }
             for (ProgressionModel.Bought bought : climb.buys()) {
                 Buy buy = bought.buy();
-                if (!Effect.stated(buy).isEmpty()) {
-                    stated.putIfAbsent(buy, bought.layer());
+                if (Effect.stated(buy).isPresent()) {
                     continue;
                 }
                 Digging.Ground ground = ground(bought.layer());
@@ -86,12 +111,20 @@ public final class Questions {
                     effect = effect.orBetter(Effect.of(
                             alone.with(part.track(), part.tier() - 1), alone.with(part.track(), part.tier()), ground));
                 }
-                effects.merge(
-                        buy,
+                best.merge(
+                        buy.id(),
                         new Payoff(bought.layer(), effect),
                         (kept, next) -> next.effect().most() > kept.effect().most() ? next : kept);
             }
         }
+        Map<Buy, Payoff> ordered = new LinkedHashMap<>();
+        for (Buy buy : Buy.all()) {
+            Payoff payoff = best.get(buy.id());
+            if (payoff != null) {
+                ordered.put(buy, payoff);
+            }
+        }
+        return ordered;
     }
 
     private static RealPods.Fit after(RealPods.Fit before, Buy buy) {
@@ -112,33 +145,52 @@ public final class Questions {
                 .haul();
     }
 
-    /** Every hard range that is not kept: what it is about, and a sentence that says what is wrong and what to do. */
-    public Map<String, String> misses() {
-        Map<String, String> misses = new LinkedHashMap<>();
-        Optional<Double> ready = solo.readyFor(2, 0);
-        double least = Limits.value("ready_for_layer_2_least");
-        double most = Limits.value("ready_for_layer_2_most");
-        double payoffLeast = Limits.value("payoff_least");
-        if (ready.isEmpty() || ready.get() < least || ready.get() > most) {
+    /** Every hard range that is not kept, by what misses it and which way. */
+    public Map<String, Miss> misses() {
+        Map<String, Miss> misses = new LinkedHashMap<>();
+        double never = Double.POSITIVE_INFINITY;
+        double ready = solo.readyFor(2, 0).orElse(never);
+        String pace = "one player is ready for layer 2 %s, and it should take %s to %s minutes of digging."
+                .formatted(
+                        ready == never ? "never" : "after %.0f minutes".formatted(ready),
+                        Limits.value("ready_for_layer_2_least"),
+                        Limits.value("ready_for_layer_2_most"));
+        if (ready < Limits.value("ready_for_layer_2_least")) {
             misses.put(
-                    "pace layer 2",
-                    "one player is ready for layer 2 %s, and it should take %.0f to %.0f minutes of digging. %s"
-                            .formatted(
-                                    ready.map("after %.0f minutes"::formatted).orElse("never, whatever they buy"),
-                                    least,
-                                    most,
-                                    ready.isPresent() && ready.get() < least
-                                            ? "Layer 1 pays too much, its parts cost too little or layer 2 hurts too little."
-                                            : "Layer 1 pays too little, its parts cost too much or layer 2 hurts too much."));
+                    "pace layer 2, too soon",
+                    new Miss(
+                            ready,
+                            true,
+                            pace + " Layer 1 pays too well, its parts are too cheap or layer 2 is too gentle."
+                                    + ADD_NOTHING));
+        } else if (ready > Limits.value("ready_for_layer_2_most")) {
+            misses.put(
+                    "pace layer 2, too late",
+                    new Miss(
+                            ready,
+                            false,
+                            pace + " Layer 1 pays too badly, its parts are too dear or layer 2 is too harsh."
+                                    + ADD_NOTHING));
         }
-        effects.forEach((buy, payoff) -> {
-            Effect effect = payoff.effect();
-            if (effect.most() < payoffLeast) {
+        double least = Limits.value("payoff_least");
+        payoffs.forEach((buy, payoff) -> {
+            double most = payoff.effect().most();
+            if (most < least) {
                 misses.put(
                         "payoff " + buy.id(),
-                        "%s does nothing a player notices in layer %d (%s): each upgrade changes one of these by %.0f in"
-                                        .formatted(buy.id(), payoff.layer(), effect.words(), payoffLeast * 100)
-                                + " 100. Make it do more, or do not sell it.");
+                        new Miss(
+                                most,
+                                true,
+                                "%s %s in layer %d (%s): an upgrade changes one of these by %s at least."
+                                                .formatted(
+                                                        buy.id(),
+                                                        most < NOTHING
+                                                                ? "does nothing"
+                                                                : "works, but too weakly to feel,",
+                                                        payoff.layer(),
+                                                        payoff.effect().words(),
+                                                        Effect.percent(least))
+                                        + ADD_NOTHING));
             }
         });
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
@@ -147,167 +199,61 @@ public final class Questions {
         return misses;
     }
 
-    private void stakes(int layer, Map<String, String> misses) {
-        for (Stakes.Loss loss : Stakes.in(ground(layer))) {
-            if (!loss.isInRange()) {
-                misses.put(
-                        "stakes layer %d, %s".formatted(layer, loss.what()),
-                        "%s costs %.1f minutes of digging in layer %d, and it should cost %s to %s. Change its price there."
-                                .formatted(
-                                        loss.what(),
-                                        loss.minutes(),
-                                        layer,
-                                        Limits.value(loss.range() + "_least"),
-                                        Limits.value(loss.range() + "_most")));
-            }
-        }
-        if (!Stakes.canBeGivenUp(CaveSurvey.podOf(layer))) {
-            misses.put(
-                    "stakes layer %d, way back".formatted(layer),
-                    "a %s lost in layer %d can be neither given up nor restored on debt: its crew has to earn the restore in another pod first."
-                            .formatted(CaveSurvey.podOf(layer).id(), layer));
-        }
-    }
-
-    /** The six answers for the report, a fact a line. */
-    List<String> lines() {
-        List<String> lines = new ArrayList<>();
-        Climb crew = climb(CREW, Shopper.EVERYTHING);
-        paceAndCrew(lines, crew);
-        effects.forEach((buy, payoff) -> lines.add("answer payoff %s: in layer %d, %s"
-                .formatted(buy.id(), payoff.layer(), payoff.effect().words())));
-        stated.forEach((buy, layer) -> lines.add("answer payoff %s: in layer %d, %s, stated and not measured"
-                .formatted(buy.id(), layer, Effect.stated(buy))));
-        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
-            List<Stakes.Loss> losses = Stakes.in(ground(layer));
-            for (int pods : new int[] {1, CREW}) {
-                lines.add("answer stakes layer %d, %s: minutes of digging for %s"
-                        .formatted(
-                                layer,
-                                pods == 1 ? "one player" : "a crew of " + pods,
-                                losses.stream()
-                                        .map(loss -> loss.what() + " " + tenths(loss.minutes() / pods))
-                                        .collect(Collectors.joining(", "))));
-            }
-        }
-        choice(lines, 1);
-        choice(lines, CREW);
-        worse(lines);
-        extras(lines, crew);
-        return lines;
-    }
-
-    private void paceAndCrew(List<String> lines, Climb crew) {
-        for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
-            Optional<Double> alone = solo.readyFor(layer, 0);
-            lines.add(
-                    "answer pace layer %d: one player is ready after %s min, %s since they began on the layer above, a crew of %d after %s to %s"
-                            .formatted(
-                                    layer,
-                                    minutes(alone),
-                                    minutes(alone.map(at -> at - startOf(solo, at))),
-                                    CREW,
-                                    minutes(crew.readyFor(layer, 0)),
-                                    minutes(crew.readyFor(layer, CREW - 1))));
-        }
-        for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
-            Optional<Double> first = crew.readyFor(layer, 0);
-            Optional<Double> last = crew.readyFor(layer, CREW - 1);
-            boolean apart = last.isEmpty() || last.get() > first.orElse(0.0) * CREW_MOST;
-            lines.add("answer crew layer %d: the last of %d is ready %s min after the first%s"
-                    .formatted(
-                            layer,
-                            CREW,
-                            minutes(last.map(at -> at - first.orElse(0.0))),
-                            apart ? ", WARNING: over half as long again" : ""));
-        }
-    }
-
-    /** The minutes at which the pilot of {@code climb} began on the layer they are in at {@code minutes}. */
-    private static double startOf(Climb climb, double minutes) {
-        return climb.wentTo().values().stream()
-                .mapToDouble(at -> at / 60)
-                .filter(at -> at < minutes)
-                .max()
-                .orElse(0);
-    }
-
-    private void choice(List<String> lines, int crew) {
-        Map<Shopper, Climb> builds = new EnumMap<>(Shopper.class);
-        BUILDS.forEach(build -> builds.put(build, climb(crew, build)));
-        for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
-            int to = layer;
-            List<Double> times = builds.values().stream()
-                    .map(climb -> climb.readyFor(to, crew - 1).orElse(Double.POSITIVE_INFINITY))
-                    .toList();
-            double quickest = times.stream().mapToDouble(at -> at).min().orElseThrow();
-            double slowest = times.stream().mapToDouble(at -> at).max().orElseThrow();
-            lines.add("answer choice layer %d, %s: ready after %s min%s"
-                    .formatted(
-                            layer,
-                            crew == 1 ? "one player" : "a crew of " + crew,
-                            builds.entrySet().stream()
-                                    .map(build -> words(build.getKey()) + " "
-                                            + minutes(build.getValue().readyFor(to, crew - 1)))
-                                    .collect(Collectors.joining(", ")),
-                            slowest > quickest * CHOICE_MOST ? ", WARNING: over half as long again" : ""));
-        }
-    }
-
-    /** Upgrades with a cheaper or equal one in the same layer that does more of everything. */
-    private void worse(List<String> lines) {
-        effects.forEach((buy, payoff) -> effects.entrySet().stream()
-                .filter(other -> payoff.effect().most() >= Limits.value("payoff_least")
-                        && other.getValue().layer() == payoff.layer()
-                        && track(other.getKey()) != track(buy)
-                        && other.getKey().price() <= buy.price()
-                        && payoff.effect().isUnder(other.getValue().effect()))
-                .findFirst()
-                .ifPresent(other -> lines.add(
-                        "answer choice %s: WARNING: %s costs no more, does no less of anything and more of something"
-                                .formatted(buy.id(), other.getKey().id()))));
-    }
-
-    private static ComponentTrack track(Buy measured) {
-        return ((Buy.Part) measured).track();
-    }
-
-    /** Which tracks each layer cannot do without, by taking each off the shelves, and how long it all takes. */
-    private void extras(List<String> lines, Climb crew) {
-        Map<Integer, List<String>> core = new LinkedHashMap<>();
-        for (ComponentTrack track : ComponentTrack.values()) {
-            if (track.source() != ComponentTrack.Source.SOLD) {
+    private void stakes(int layer, Map<String, Miss> misses) {
+        for (Stakes.Loss loss : losses(layer)) {
+            if (loss.range().isEmpty()) {
                 continue;
             }
-            Climb without = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING, WhatIf.without(track));
-            for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
-                double with = solo.readyFor(layer, 0).orElse(Double.POSITIVE_INFINITY);
-                if (without.readyFor(layer, 0).orElse(Double.POSITIVE_INFINITY) > with * CORE_DELAY) {
-                    core.computeIfAbsent(layer, in -> new ArrayList<>()).add(track.id());
-                }
+            double least = Limits.value(loss.range() + "_least");
+            double most = Limits.value(loss.range() + "_most");
+            boolean low = loss.minutes() < least;
+            if (low || loss.minutes() > most) {
+                misses.put(
+                        "stakes layer %d, %s, %s".formatted(layer, loss.what(), low ? "too cheap" : "too dear"),
+                        new Miss(
+                                loss.minutes(),
+                                low,
+                                "%s costs %.1f minutes of digging in layer %d, and it should cost %s to %s."
+                                                .formatted(loss.what(), loss.minutes(), layer, least, most)
+                                        + ADD_NOTHING));
             }
         }
-        for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
-            lines.add("answer extras core for layer %d: %s; every other track is an extra"
-                    .formatted(layer, String.join(", ", core.getOrDefault(layer, List.of("none")))));
+        Chassis pod = CaveSurvey.podOf(layer);
+        if (!whatIf.comesBackOnDebt(pod)) {
+            misses.put(
+                    "stakes layer %d, no way back on debt".formatted(layer),
+                    new Miss(
+                            0,
+                            true,
+                            "a %s lost in layer %d can be neither given up nor restored on debt: its crew has to earn the restore in another pod first."
+                                            .formatted(pod.id(), layer)
+                                    + ADD_NOTHING));
         }
-        lines.add("answer extras everything: %s min for one player, %s for a crew of %d"
-                .formatted(minutes(Optional.of(end(solo))), minutes(Optional.of(end(crew))), CREW));
     }
 
-    private static double end(Climb climb) {
-        return climb.dives().getLast().endSeconds() / 60;
+    /**
+     * What is wrong: a miss that {@code balance/limits.txt} does not know or that has grown, and a known one that is
+     * mended. Empty when all is as the file says.
+     */
+    public static List<String> problems(Map<String, Miss> misses, Map<String, Double> known) {
+        List<String> problems = new ArrayList<>();
+        misses.forEach((what, miss) -> {
+            Double was = known.get(what);
+            if (was == null) {
+                problems.add(what + ": " + miss.why());
+            } else if (!miss.within(was)) {
+                problems.add("%s: a known miss that has grown from %s to %.3f. %s"
+                        .formatted(what, was, miss.figure(), miss.why()));
+            }
+        });
+        known.keySet().stream()
+                .filter(what -> !misses.containsKey(what))
+                .forEach(what -> problems.add(what + ": it holds now, so take its line out of balance/limits.txt"));
+        return problems;
     }
 
-    private static String words(Shopper build) {
-        return build.name().toLowerCase(Locale.ROOT).replace('_', ' ');
-    }
-
-    private static String minutes(Optional<Double> at) {
-        return at.map(minutes -> Integer.toString(Snapshot.rounded(minutes))).orElse("never");
-    }
-
-    private static String tenths(double minutes) {
-        return String.format(Locale.ROOT, "%.1f", minutes);
+    /** As {@link #problems(Map, Map)}, with the misses that {@code balance/limits.txt} knows. */
+    public List<String> problems() {
+        return problems(misses(), Limits.misses());
     }
 }

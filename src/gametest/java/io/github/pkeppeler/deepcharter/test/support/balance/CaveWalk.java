@@ -62,10 +62,16 @@ final class CaveWalk {
     private final short[] near;
     /** The gas that this pilot has set off and the lava they have opened: neither hurts twice. */
     private final Set<Integer> spent = new HashSet<>();
-    /** The blocks this pilot has drilled away, and the lava that a coolant system would have quenched. */
-    private final Set<Integer> dug = new HashSet<>();
-
+    /** The lava that a coolant system would have quenched for this pilot. */
     private final Set<Integer> quenched = new HashSet<>();
+    /** The number of the pilot who drilled each block away last. A new number clears them all. */
+    private final int[] dug;
+
+    private int pilot;
+    /** The search of {@link #stands} that looked at each place last. */
+    private final int[] looked;
+
+    private int search;
     /** The Goldium of the zone that lies in a seam. */
     private final Set<Integer> goldSeams = new HashSet<>();
 
@@ -81,6 +87,8 @@ final class CaveWalk {
         this.seen = new int[cells.length];
         this.loot = new boolean[cells.length];
         this.near = new short[cells.length];
+        this.dug = new int[cells.length];
+        this.looked = new int[cells.length];
     }
 
     /** One cave as one pilot flew it. */
@@ -126,7 +134,7 @@ final class CaveWalk {
     void descend(int x, int z, int top, int bottom, Tally tally) {
         List<Integer> taken = new ArrayList<>();
         spent.clear();
-        dug.clear();
+        pilot++;
         quenched.clear();
         tally.rows += top - bottom + 1;
         int px = x;
@@ -187,10 +195,11 @@ final class CaveWalk {
         for (int y = y0; y <= y1; y++) {
             for (int z = z0; z <= z1; z++) {
                 for (int x = x0; x <= x1; x++) {
-                    if (outside(x, y, z) || open(x, y, z) || !dug.add(index(x, y, z))) {
+                    if (outside(x, y, z) || open(x, y, z) || dug[index(x, y, z)] == pilot) {
                         continue;
                     }
                     solid = true;
+                    dug[index(x, y, z)] = pilot;
                     if (cells[index(x, y, z)] == GAS && !spent.contains(index(x, y, z))) {
                         danger.gas++;
                         blast(x, y, z);
@@ -251,7 +260,7 @@ final class CaveWalk {
     /** Places that a pod at {@code cell} flies to in a few blocks, the nearest first: where it can take an ore from. */
     private List<Integer> stands(int cell) {
         List<Integer> stands = new ArrayList<>(List.of(cell));
-        Set<Integer> looked = new HashSet<>(stands);
+        looked[cell] = ++search;
         int ring = 1;
         int from = 0;
         while (ring <= REACH + podWidth && from < stands.size()) {
@@ -261,20 +270,21 @@ final class CaveWalk {
                 int y = at / (side * side);
                 int z = at / side % side;
                 int x = at % side;
-                stand(x - 1, y, z, stands, looked);
-                stand(x + 1, y, z, stands, looked);
-                stand(x, y - 1, z, stands, looked);
-                stand(x, y + 1, z, stands, looked);
-                stand(x, y, z - 1, stands, looked);
-                stand(x, y, z + 1, stands, looked);
+                stand(x - 1, y, z, stands);
+                stand(x + 1, y, z, stands);
+                stand(x, y - 1, z, stands);
+                stand(x, y + 1, z, stands);
+                stand(x, y, z - 1, stands);
+                stand(x, y, z + 1, stands);
             }
             ring++;
         }
         return stands;
     }
 
-    private void stand(int x, int y, int z, List<Integer> stands, Set<Integer> looked) {
-        if (fits(x, y, z) && looked.add(index(x, y, z))) {
+    private void stand(int x, int y, int z, List<Integer> stands) {
+        if (!outside(x, y, z) && looked[index(x, y, z)] != search && fits(x, y, z)) {
+            looked[index(x, y, z)] = search;
             stands.add(index(x, y, z));
         }
     }
@@ -368,7 +378,7 @@ final class CaveWalk {
         for (int y = y0; y <= y0 + lane.tall(); y++) {
             for (int z = z0; z <= z0 + lane.deep(); z++) {
                 for (int x = x0; x <= x0 + lane.wide(); x++) {
-                    if (!outside(x, y, z) && !open(x, y, z) && !dug.contains(index(x, y, z))) {
+                    if (!outside(x, y, z) && !open(x, y, z) && dug[index(x, y, z)] != pilot) {
                         return true;
                     }
                 }
