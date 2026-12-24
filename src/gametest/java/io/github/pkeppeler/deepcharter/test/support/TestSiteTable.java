@@ -753,6 +753,9 @@ final class TestSiteTable {
         // One area for all the sites: each site's wrecks lie up to 262 blocks off it, and no other test's wreck may
         // be in a locator's reach (256).
         claim("WreckLocatorTest", 1, -1520, 5120, -5520, -4880);
+        // The wreck site nobody visits, and the chunk that is saved to disk.
+        claim("WreckLocatorTest", 2, 46080, 46463, -46080, -45697);
+        claim("WreckLocatorTest", 1, -30000, -29985, -30000, -29985);
         claim("TransmissionsTest", 1, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28576, 28639, 28576, 28639);

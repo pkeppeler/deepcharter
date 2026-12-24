@@ -2,14 +2,20 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
+import io.github.pkeppeler.deepcharter.layer.TestSiteChunks;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -23,19 +29,25 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.WreckHold;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for the wreck locator (#1676), in layer 1. Each test has its own X, at least 700 blocks from the
@@ -82,7 +94,7 @@ public class WreckLocatorTest {
     }
 
     /** A wrecked Mole at the offset from the site's middle, registered to {@code owner} (null for nobody's). */
-    private static PodEntity wreck(ServerLevel level, int x, BlockPos offset, CharterId owner) {
+    private static PodEntity wreck(ServerLevel level, int x, BlockPos offset, @Nullable CharterId owner) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setPos(x + offset.getX() + 0.5, FEET + offset.getY(), Z + offset.getZ() + 0.5);
         pod.setNoGravity(true);
@@ -258,7 +270,7 @@ public class WreckLocatorTest {
     // ---- tier 1 against tier 2: reach and ownership ----
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
-    public void tierOneFindsOnlyTheChartersOwnWrecksAndTierTwoFindsAny(GameTestHelper helper) {
+    public void tierOneFindsOwnAndUnownedWrecksAndTierTwoFindsAny(GameTestHelper helper) {
         int x = 800;
         BlockPos foreignNear = new BlockPos(10, 0, 0);
         BlockPos ownFar = new BlockPos(-40, -5, 20);
@@ -271,9 +283,152 @@ public class WreckLocatorTest {
             made.add(tierOne);
             made.add(wreck(level, x, foreignNear, charterOf(helper, stranger)));
             made.add(wreck(level, x, ownFar, charterOf(helper, owner)));
-            expectFound(helper, WreckLocator.locate(level, tierOne), ownFar);
+            expectWhose(helper, level, tierOne, ownFar, WreckLocator.Whose.OWN);
+            PodEntity nobodys = wreck(level, x, new BlockPos(0, 0, 25), null);
+            made.add(nobodys);
+            expectWhose(helper, level, tierOne, new BlockPos(0, 0, 25), WreckLocator.Whose.NOBODY);
+            if (WreckLocator.locate(level, tierOne).hold().isPresent()) {
+                throw failure(helper, "a tier 1 locator reads no hold");
+            }
             ScannerPods.fit(helper.getLevel().getServer(), owner.player(), tierOne, ComponentTrack.LOCATOR, 2);
-            expectFound(helper, WreckLocator.locate(level, tierOne), foreignNear);
+            expectWhose(helper, level, tierOne, foreignNear, WreckLocator.Whose.OTHER);
+        });
+    }
+
+    private static void expectWhose(
+            GameTestHelper helper, ServerLevel level, PodEntity pod, BlockPos offset, WreckLocator.Whose whose) {
+        WreckLocator.Reading reading = WreckLocator.locate(level, pod);
+        expectFound(helper, reading, offset);
+        if (reading.whose() != whose) {
+            throw failure(helper, "the wreck at %s is %s, the locator reads %s", offset, whose, reading.whose());
+        }
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void tierTwoReadsTheHoldOfAWreckAndKeepsItWhenTheChunkUnloads(GameTestHelper helper) {
+        int x = 400;
+        BlockPos offset = new BlockPos(20, 0, 0);
+        MockPlayer owner = owner(helper);
+        site(helper, x, List.of(offset), (level, made) -> {
+            PodEntity pod = locating(helper, level, x, 2, owner);
+            made.add(pod);
+            PodEntity lost = wreck(level, x, offset, charterOf(helper, owner));
+            made.add(lost);
+            expectHold(helper, level, pod, new WreckHold(true, List.of(), 0));
+            for (OreType ore : List.of(OreType.IRONIUM, OreType.IRONIUM, OreType.GOLDIUM, OreType.BRONZIUM)) {
+                lost.cargo().tryAdd(lost, HoldReason.MINED, OreRegistry.stack(ore));
+            }
+            // Goldium is worth the most, then the two Ironium; Bronzium is the one more.
+            WreckHold full = new WreckHold(true, List.of(kind(OreType.GOLDIUM, 1), kind(OreType.IRONIUM, 2)), 1);
+            expectHold(helper, level, pod, full);
+            lost.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            expectHold(helper, level, pod, full);
+        });
+    }
+
+    private static WreckHold.Kind kind(OreType ore, int count) {
+        return new WreckHold.Kind(
+                BuiltInRegistries.ITEM.getKey(OreRegistry.stack(ore).getItem()), count);
+    }
+
+    private static void expectHold(GameTestHelper helper, ServerLevel level, PodEntity pod, WreckHold hold) {
+        Optional<WreckHold> read = WreckLocator.locate(level, pod).hold();
+        if (!read.equals(Optional.of(hold))) {
+            throw failure(helper, "the hold reads %s, not %s", read, hold);
+        }
+    }
+
+    /**
+     * A wreck site nobody has been to is found from the world's seed without generating it; once its chunk is drawn
+     * only the pod the server has counts, so one that is gone is not found where it was. PROSPECTOR-0002 is never
+     * found. Logs what a reading costs.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS * 2 + 40)
+    public void aWreckSiteNobodyHasVisitedIsFoundAndForgottenOnceItsWreckIsGone(GameTestHelper helper) {
+        int layer = StructureKind.WRECK.layer();
+        ServerLevel level = TestLayers.level(helper, layer);
+        LayerChain.Band band = TestLayers.band(level, layer);
+        BlockPos conduit = Colony.anchor(level.getServer(), ColonyAnchor.CONDUIT)
+                .orElseThrow(() -> failure(helper, "the colony was not built"));
+        // A cell no other test goes to.
+        BlockPos origin = StructureSite.in(
+                        level.getSeed(), StructureKind.WRECK, band.minY(), band.height(), 120, -120, conduit)
+                .origin();
+        ChunkPos chunk = ChunkPos.containing(origin);
+        MockPlayer owner = owner(helper);
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        pod.setPos(origin.getX() - 100 + 0.5, origin.getY(), origin.getZ() + 0.5);
+        ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod, ComponentTrack.LOCATOR, 1);
+        boolean[] drawing = {false};
+        TestTicks.each(helper, () -> {
+            if (drawing[0]) {
+                return;
+            }
+            WreckLocator.Reading reading = WreckLocator.locate(level, pod);
+            if (!reading.found()) {
+                return;
+            }
+            drawing[0] = true;
+            expectFound(helper, reading, new BlockPos(100, 0, 0));
+            if (reading.whose() != WreckLocator.Whose.NOBODY
+                    || level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
+                throw failure(helper, "the site is nobody's and its chunk is left ungenerated, it reads %s", reading);
+            }
+            long start = System.nanoTime();
+            for (int i = 0; i < 1000; i++) {
+                WreckLocator.locate(level, pod);
+            }
+            DeepCharter.LOGGER.info("A locator reading takes {} us", (System.nanoTime() - start) / 1_000_000.0);
+            StructureSite famous = LayerStructures.prospector(level)
+                    .orElseThrow(() -> failure(helper, "there is a PROSPECTOR-0002 site"));
+            if (LayerStructures.unvisitedWrecks(level, famous.origin(), 256).contains(famous.origin())) {
+                throw failure(helper, "PROSPECTOR-0002 is left to the Notes");
+            }
+            FarChunks.force(helper, level, chunk.x(), chunk.z());
+        });
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        TestTicks.each(helper, () -> {
+            if (!drawing[0] || helper.getTick() == 0) {
+                return;
+            }
+            List<PodEntity> placed =
+                    level.getEntitiesOfClass(PodEntity.class, new AABB(origin).inflate(2), Wrecks::isWreck);
+            if (placed.isEmpty()) {
+                deadline.await(helper, level, false, () -> "the site's Prospector was not placed at " + origin);
+                return;
+            }
+            expectFound(helper, WreckLocator.locate(level, pod), new BlockPos(100, 0, 0));
+            placed.getFirst().discard();
+            if (WreckLocator.locate(level, pod).found()) {
+                throw failure(helper, "a wreck that is gone is not found where the seed put it");
+            }
+            helper.succeed();
+        });
+    }
+
+    /** What an earlier run left on disk: a finished chunk is told from one never generated, without loading either. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS * 2 + 40)
+    public void aSavedChunkIsToldFromOneNeverGenerated(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        ChunkPos saved = ChunkPos.containing(new BlockPos(-30_000, 0, -30_000));
+        ChunkPos never = ChunkPos.containing(new BlockPos(-40_000, 0, -40_000));
+        boolean[] loaded = {false};
+        // sync-load: one far chunk, generated here so that it is saved when it unloads
+        level.getChunk(saved.x(), saved.z());
+        TestTicks.each(helper, () -> {
+            if (level.getChunkSource().getChunkNow(saved.x(), saved.z()) != null) {
+                return;
+            }
+            Optional<Boolean> there = TestSiteChunks.isFinished(level, saved);
+            Optional<Boolean> absent = TestSiteChunks.isFinished(level, never);
+            if (there.isEmpty() || absent.isEmpty() || loaded[0]) {
+                return;
+            }
+            loaded[0] = true;
+            if (!there.get() || absent.get()) {
+                throw failure(helper, "the saved chunk reads %s and the ungenerated one %s", there, absent);
+            }
+            helper.succeed();
         });
     }
 
@@ -440,10 +595,10 @@ public class WreckLocatorTest {
     public void theTiersHaveTheirPrices(GameTestHelper helper) {
         long one = UpgradeTuning.DEFAULT.price(ComponentTrack.LOCATOR, 1);
         long two = UpgradeTuning.DEFAULT.price(ComponentTrack.LOCATOR, 2);
-        if (one != 200 || two != 750 || ComponentTrack.LOCATOR.maxTier() != 2) {
+        if (one != 400 || two != 1500 || ComponentTrack.LOCATOR.maxTier() != 2) {
             throw failure(
                     helper,
-                    "the locator's tier 1 costs $200 and tier 2 costs $750 over 2 tiers, it costs $%s and $%s over %s",
+                    "the locator's tier 1 costs $400 and tier 2 costs $1,500 over 2 tiers, it costs $%s and $%s over %s",
                     one,
                     two,
                     ComponentTrack.LOCATOR.maxTier());

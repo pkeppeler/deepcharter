@@ -213,12 +213,12 @@ public class LaterStartKitTest {
         helper.succeed();
     }
 
-    /** Only a locator that finds a wreck of nobody's is told of, with its own reach. */
+    /** A locator is told of with its own reach, and no locator not at all. */
     @GameTest
     public void theFinderIsToldOfAsFarAsItReaches(GameTestHelper helper) {
         WreckTuning tuning = WreckTuning.DEFAULT;
         for (int tier = 0; tier <= tuning.locatorRanges().size(); tier++) {
-            boolean finds = tier > 0 && !tuning.locatorOwnOnly(tier);
+            boolean finds = tier > 0;
             String said =
                     TestArrivalLines.finder(tier).map(Component::getString).orElse("");
             expect(

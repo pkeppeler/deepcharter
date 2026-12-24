@@ -18,7 +18,7 @@
   "hud.deepcharter.wreck_locator.down": "DOWN %s m",
   "hud.deepcharter.wreck_locator.up": "UP %s m",
   "hud.deepcharter.wreck_locator.level": "LEVEL",
-  "hud.deepcharter.wreck_locator.none": "NO WRECK",
+  "hud.deepcharter.wreck_locator.none": "NO SIGNAL",
   "hud.deepcharter.wreck_locator.reach": "IN %s m",
   "hud.deepcharter.wreck_locator.point.n": "N",
   "hud.deepcharter.wreck_locator.point.ne": "NE",
@@ -28,7 +28,14 @@
   "hud.deepcharter.wreck_locator.point.sw": "SW",
   "hud.deepcharter.wreck_locator.point.w": "W",
   "hud.deepcharter.wreck_locator.point.nw": "NW",
-  "hud.deepcharter.wreck_locator.none_own": "NO OWN WRECK",
   "hud.deepcharter.wreck_locator.no_power": "NO POWER",
-  "hud.deepcharter.wreck_locator.no_reading": "NO READING"
+  "hud.deepcharter.wreck_locator.no_reading": "NO READING",
+  "hud.deepcharter.wreck_locator.whose.own": "YOURS",
+  "hud.deepcharter.wreck_locator.whose.nobody": "UNOWNED",
+  "hud.deepcharter.wreck_locator.whose.other": "OTHER CREW",
+  "hud.deepcharter.wreck_locator.hold": "HOLD %s %s",
+  "hud.deepcharter.wreck_locator.hold_also": "+ %s %s",
+  "hud.deepcharter.wreck_locator.hold_more": "+%s MORE KINDS",
+  "hud.deepcharter.wreck_locator.hold_empty": "HOLD EMPTY",
+  "hud.deepcharter.wreck_locator.hold_unknown": "HOLD UNKNOWN"
 }

@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.wreck;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -12,6 +14,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -19,28 +22,42 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
 
 /**
  * The wreck locator (#1676), a pod part that points to the nearest wreck in its reach: where it bears and how far up or
- * down it lies. Tier 1 finds only the wrecks of the pod's own charter, tier 2 any charter's (reaches in {@link
- * WreckTuning}). It never points to the story Prospector, PROSPECTOR-0002, which the Notes lead to.
+ * down it lies. Tier 1 finds the wrecks of the pod's own charter and nobody's, tier 2 any, and says what is in its hold
+ * (reaches in {@link WreckTuning}). It never points to the story Prospector, PROSPECTOR-0002, which the Notes lead to,
+ * nor to the wreck on the pod's own cable.
  *
- * <p>It reads only wrecks the server already has: the loaded ones, live, and the ones {@link WreckSightings} noted
- * where they were last seen. It never loads a chunk to look. With nothing in reach it says so ({@link Reading#NONE}).
+ * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
+ * were last seen, and the wreck sites in ground nobody has visited, which the world's seed places
+ * ({@link LayerStructures#unvisitedWrecks}). The Badger's shrine is not computed: it is found by going there, so a
+ * reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
  * cockpit's panel reads it on the client.
  */
 public final class WreckLocator {
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     private static final float FOUND_VOLUME = 0.5f;
     /** Above the sonar's ping (1), so the two are told apart. */
     private static final float FOUND_PITCH = 1.6f;
 
     private static final String[] POINTS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+
+    /** Whose wreck it is, to the pod that reads it. A charter that is gone or dormant owns nothing. */
+    public enum Whose {
+        OWN,
+        NOBODY,
+        OTHER;
+
+        static final StreamCodec<ByteBuf, Whose> STREAM =
+                ByteBufCodecs.idMapper(index -> values()[index], Whose::ordinal);
+    }
 
     /**
      * What the locator shows.
@@ -51,10 +68,13 @@ public final class WreckLocator {
      * @param dz blocks south (negative: north)
      * @param unpowered whether the pod has no power (stranded, out of fuel) and so took no reading: then nothing is
      *     known, which is not the same as nothing in reach
+     * @param whose whose wreck it is; {@link Whose#NOBODY} when none is found
+     * @param hold what is in it, for a locator that reads holds and a wreck found
      */
-    public record Reading(boolean found, int dx, int dy, int dz, boolean unpowered) {
+    public record Reading(
+            boolean found, int dx, int dy, int dz, boolean unpowered, Whose whose, Optional<WreckHold> hold) {
         public static final Reading NONE = new Reading(false, 0, 0, 0);
-        public static final Reading NO_POWER = new Reading(false, 0, 0, 0, true);
+        public static final Reading NO_POWER = new Reading(false, 0, 0, 0, true, Whose.NOBODY, Optional.empty());
         public static final StreamCodec<ByteBuf, Reading> STREAM = StreamCodec.composite(
                 ByteBufCodecs.BOOL,
                 Reading::found,
@@ -66,11 +86,15 @@ public final class WreckLocator {
                 Reading::dz,
                 ByteBufCodecs.BOOL,
                 Reading::unpowered,
+                Whose.STREAM,
+                Reading::whose,
+                ByteBufCodecs.optional(WreckHold.STREAM),
+                Reading::hold,
                 Reading::new);
 
-        /** A reading the powered locator took. */
+        /** A reading the powered locator took, of nobody's wreck and no hold. */
         public Reading(boolean found, int dx, int dy, int dz) {
-            this(found, dx, dy, dz, false);
+            this(found, dx, dy, dz, false, Whose.NOBODY, Optional.empty());
         }
 
         /** Metres across the ground to the wreck, one block to one metre (#1604). */
@@ -148,7 +172,7 @@ public final class WreckLocator {
 
     /**
      * Server only: the nearest wreck the pod's locator finds now, or {@link Reading#NONE}. Never loads a chunk: it
-     * reads the loaded wrecks and the noted places of the ones that are not loaded.
+     * reads the loaded wrecks, the noted places of the ones that are not loaded, and the sites not yet visited.
      */
     public static Reading locate(ServerLevel level, PodEntity pod) {
         int tier = tier(pod);
@@ -156,71 +180,80 @@ public final class WreckLocator {
             return Reading.NONE;
         }
         int range = WreckTuning.DEFAULT.locatorRange(tier);
+        boolean any = WreckTuning.DEFAULT.locatorFindsAny(tier);
+        MinecraftServer server = level.getServer();
         Optional<CharterId> own = PodComponents.registration(pod).map(PodComponents.Registration::owner);
-        boolean ownOnly = WreckTuning.DEFAULT.locatorOwnOnly(tier);
-        if (ownOnly && own.isEmpty()) {
-            return Reading.NONE;
-        }
         BlockPos from = pod.blockPosition();
-        Nearest nearest = new Nearest(from, (long) range * range);
+        Nearest nearest = new Nearest(from, (long) range * range, any);
         // entity-query: the locator reads only loaded wrecks by design (#1676) and the noted places below cover the
-        // rest; a miss reads as nothing in reach, which the panel says, and gates nothing
+        // rest; a miss reads as no signal, and gates nothing
         List<PodEntity> loaded =
                 level.getEntitiesOfClass(PodEntity.class, new AABB(from).inflate(range), Wrecks::isWreck);
         for (PodEntity wreck : loaded) {
             // A wreck on this pod's own cable is the one it is bringing home, not one to find.
             boolean onOurCable =
                     PodTowing.towerId(wreck).filter(pod.getUUID()::equals).isPresent();
-            if (wreck != pod
-                    && !onOurCable
-                    && finds(
-                            ownOnly,
-                            own,
-                            PodComponents.registration(wreck).map(PodComponents.Registration::owner),
-                            PodComponents.isFamousProspector(wreck))) {
-                nearest.consider(wreck.blockPosition());
+            if (wreck != pod && !onOurCable && !PodComponents.isFamousProspector(wreck)) {
+                Optional<CharterId> owner = PodComponents.registration(wreck).map(PodComponents.Registration::owner);
+                nearest.consider(wreck.blockPosition(), whose(server, own, owner), () -> WreckHold.of(wreck));
             }
         }
-        WreckSightings.readable(level.getServer()).ifPresent(sightings -> {
+        WreckSightings.readable(server).ifPresent(sightings -> {
             for (WreckSightings.Sighting sighting : sightings.in(level.dimension())) {
                 // entity-query: a loaded wreck is read live above, wherever it was towed since it was noted;
                 // for one not loaded, the note is the reading, so "not loaded" means just that here
-                if (level.getEntity(sighting.pod()) == null && finds(ownOnly, own, sighting.owner(), sighting.lore())) {
-                    nearest.consider(sighting.pos());
+                if (level.getEntity(sighting.pod()) == null && !sighting.lore()) {
+                    nearest.consider(sighting.pos(), whose(server, own, sighting.owner()), sighting::hold);
                 }
             }
         });
+        for (BlockPos site : LayerStructures.unvisitedWrecks(level, from, range)) {
+            nearest.consider(site, Whose.NOBODY, () -> WreckHold.UNKNOWN);
+        }
         return nearest.reading();
     }
 
-    private static boolean finds(
-            boolean ownOnly, Optional<CharterId> own, Optional<CharterId> owner, boolean storyProspector) {
-        return !storyProspector && (!ownOnly || (owner.isPresent() && owner.equals(own)));
+    private static Whose whose(MinecraftServer server, Optional<CharterId> own, Optional<CharterId> owner) {
+        Optional<CharterId> live = owner.filter(id -> Charters.readableFind(server, id)
+                .filter(charter -> !charter.dormant())
+                .isPresent());
+        if (live.isEmpty()) {
+            return Whose.NOBODY;
+        }
+        return live.equals(own) ? Whose.OWN : Whose.OTHER;
     }
 
-    /** The nearest place considered so far within the reach. */
+    /** The nearest wreck considered so far within the reach that the tier finds. */
     private static final class Nearest {
         private final BlockPos from;
+        private final boolean any;
         private long best;
-        private Optional<BlockPos> at = Optional.empty();
+        private Reading reading = Reading.NONE;
 
-        Nearest(BlockPos from, long reachSquared) {
+        Nearest(BlockPos from, long reachSquared, boolean any) {
             this.from = from;
             this.best = reachSquared;
+            this.any = any;
         }
 
-        void consider(BlockPos pos) {
+        /** {@code hold} is asked only for a wreck that becomes the nearest of a tier that reads holds. */
+        void consider(BlockPos pos, Whose whose, Supplier<WreckHold> hold) {
             long d = (long) from.distSqr(pos);
-            if (d <= best) {
+            if (d <= best && (any || whose != Whose.OTHER)) {
                 best = d;
-                at = Optional.of(pos.immutable());
+                reading = new Reading(
+                        true,
+                        pos.getX() - from.getX(),
+                        pos.getY() - from.getY(),
+                        pos.getZ() - from.getZ(),
+                        false,
+                        whose,
+                        any ? Optional.of(hold.get()) : Optional.empty());
             }
         }
 
         Reading reading() {
-            return at.map(pos -> new Reading(
-                            true, pos.getX() - from.getX(), pos.getY() - from.getY(), pos.getZ() - from.getZ()))
-                    .orElse(Reading.NONE);
+            return reading;
         }
     }
 

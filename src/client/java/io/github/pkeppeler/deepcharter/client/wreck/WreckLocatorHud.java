@@ -8,8 +8,8 @@ import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.wreck.WreckHold;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
-import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -20,14 +20,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * The wreck locator's panel (#1676), beside the scanner: in the cockpit left of the scanner's bezel, under the Ribbon;
  * on the plain HUD left of the scanner's map, or at top right with no scanner. Open, it holds a dial whose needle
  * points to the nearest wreck (up is the way the pod faces, marked by a tick), the compass point and the metres across
- * to it, and how many metres down or up it lies; with nothing in reach it says so and names the reach. Folded, it is a
+ * to it, whose it is, and how many metres down or up it lies, with what is in its hold under them for a locator that
+ * reads it; with nothing in reach it says there is no signal and names the reach. Folded, it is a
  * title tab. The title names the locator's key as the player has bound it ({@link WreckLocatorKeys}). Anyone aboard a
  * pod with a locator sees it, as everyone aboard sees the scanner.
  */
@@ -71,16 +74,14 @@ public final class WreckLocatorHud {
         return Component.translatable(KEY + "title", Component.keybind("key.deepcharter.wreck_locator"));
     }
 
-    /** The two lines under the dial, for {@code pod}'s reading. */
+    /** The lines beside the dial, for {@code pod}'s reading. */
     private static List<Component> body(PodEntity pod, WreckLocator.Reading reading) {
         if (reading.unpowered()) {
             return List.of(Component.translatable(KEY + "no_power"), Component.translatable(KEY + "no_reading"));
         }
         if (!reading.found()) {
-            // Tier 1 finds only the charter's own wrecks, so its "none" says so: a stranger's wreck may lie in reach.
-            boolean ownOnly = WreckTuning.DEFAULT.locatorOwnOnly(WreckLocator.tier(pod));
             return List.of(
-                    Component.translatable(KEY + (ownOnly ? "none_own" : "none")),
+                    Component.translatable(KEY + "none"),
                     Component.translatable(KEY + "reach", WreckLocator.reach(pod)));
         }
         Component point =
@@ -90,7 +91,34 @@ public final class WreckLocatorHud {
                 : reading.metresUp() > 0
                         ? Component.translatable(KEY + "up", reading.metresUp())
                         : Component.translatable(KEY + "level");
-        return List.of(Component.translatable(KEY + "across", point, reading.metresAcross()), depth);
+        return List.of(
+                Component.translatable(KEY + "whose." + reading.whose().name().toLowerCase(Locale.ROOT)),
+                Component.translatable(KEY + "across", point, reading.metresAcross()),
+                depth);
+    }
+
+    /** The lines under the dial: what is in the hold, for a locator that reads it. */
+    private static List<Component> hold(WreckLocator.Reading reading) {
+        return reading.hold().map(WreckLocatorHud::holdLines).orElse(List.of());
+    }
+
+    /** Public for the test that fits the longest line on the smallest GUI. */
+    public static List<Component> holdLines(WreckHold hold) {
+        if (!hold.known()) {
+            return List.of(Component.translatable(KEY + "hold_unknown"));
+        }
+        if (hold.best().isEmpty()) {
+            return List.of(Component.translatable(KEY + "hold_empty"));
+        }
+        List<Component> lines = new ArrayList<>();
+        for (WreckHold.Kind kind : hold.best()) {
+            Component name = new ItemStack(BuiltInRegistries.ITEM.getValue(kind.item())).getHoverName();
+            lines.add(Component.translatable(KEY + (lines.isEmpty() ? "hold" : "hold_also"), kind.count(), name));
+        }
+        if (hold.more() > 0) {
+            lines.add(Component.translatable(KEY + "hold_more", hold.more()));
+        }
+        return lines;
     }
 
     /** What the panel says now, the title first: the title alone when folded, and nothing when it is not shown. */
@@ -99,7 +127,9 @@ public final class WreckLocatorHud {
         pod(client).ifPresent(pod -> {
             lines.add(title());
             if (expanded()) {
-                lines.addAll(body(pod, WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE)));
+                WreckLocator.Reading reading = WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE);
+                lines.addAll(body(pod, reading));
+                lines.addAll(hold(reading));
             }
         });
         return lines;
@@ -116,13 +146,18 @@ public final class WreckLocatorHud {
         int inner = 1 + look.pad();
         int content = font.width(lines.getFirst());
         int height = 2 * inner + font.lineHeight - 1;
-        if (lines.size() > 1) {
-            int widest = 0;
-            for (Component line : lines.subList(1, lines.size())) {
-                widest = Math.max(widest, font.width(line));
+        Optional<PodEntity> ridden = pod(client);
+        if (lines.size() > 1 && ridden.isPresent()) {
+            WreckLocator.Reading reading = WreckLocator.reading(ridden.get()).orElse(WreckLocator.Reading.NONE);
+            List<Component> beside = body(ridden.get(), reading);
+            for (Component line : beside) {
+                content = Math.max(content, look.dialPixels() + look.gap() + font.width(line));
             }
-            content = Math.max(content, look.dialPixels() + look.gap() + widest);
-            height += 1 + bodyHeight(font, look);
+            List<Component> below = hold(reading);
+            for (Component line : below) {
+                content = Math.max(content, font.width(line));
+            }
+            height += 1 + bodyHeight(font, look, beside.size()) + below.size() * font.lineHeight;
         }
         int width = 2 * inner + content;
         int right;
@@ -140,8 +175,8 @@ public final class WreckLocatorHud {
         return Optional.of(new HudKeepClear.Rect("wreck locator", right - width, top, width, height));
     }
 
-    private static int bodyHeight(Font font, ScannerLook.Locator look) {
-        return Math.max(look.dialPixels(), 2 * font.lineHeight);
+    private static int bodyHeight(Font font, ScannerLook.Locator look, int lines) {
+        return Math.max(look.dialPixels(), lines * font.lineHeight);
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
@@ -169,13 +204,20 @@ public final class WreckLocatorHud {
         }
         WreckLocator.Reading reading = WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE);
         int bodyTop = top + font.lineHeight;
-        int dialTop = bodyTop + (bodyHeight(font, look) - look.dialPixels()) / 2;
+        List<Component> beside = body(pod, reading);
+        int bodyHeight = bodyHeight(font, look, beside.size());
+        int dialTop = bodyTop + (bodyHeight - look.dialPixels()) / 2;
         dial(graphics, look, reading, pod.getYRot(), left, dialTop);
         int colour = reading.found() ? look.textColor() : look.noneColor();
         int textLeft = left + look.dialPixels() + look.gap();
-        int textTop = bodyTop + (bodyHeight(font, look) - 2 * font.lineHeight) / 2 + 1;
-        for (Component line : body(pod, reading)) {
+        int textTop = bodyTop + (bodyHeight - beside.size() * font.lineHeight) / 2 + 1;
+        for (Component line : beside) {
             graphics.text(font, line, textLeft, textTop, colour);
+            textTop += font.lineHeight;
+        }
+        textTop = bodyTop + bodyHeight + 1;
+        for (Component line : hold(reading)) {
+            graphics.text(font, line, left, textTop, colour);
             textTop += font.lineHeight;
         }
     }
