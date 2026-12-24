@@ -18,8 +18,6 @@ import net.minecraft.world.entity.EntityType;
 public class PodScreenLayoutScenario extends EvidenceScenario {
     /** Where the cursor waits: off the window, so no slot shows a tooltip. */
     private static final double OFF_SCREEN = -10_000;
-    /** In front of each still's name. */
-    private static final String STAGE = "before-";
 
     @Override
     protected String name() {
@@ -55,11 +53,11 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                 context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
                 typeOut(context, () -> screen.typewriter().done());
                 context.runOnClient(client -> client.gui.toastManager().clear());
-                still(context, STAGE + pod);
+                still(context, pod);
 
                 context.getInput().resizeWindow(640, 480);
                 context.waitTicks(20);
-                resizedStill(context, STAGE + pod + "-320x240");
+                resizedStill(context, pod + "-320x240");
                 context.getInput().resizeWindow(854, 480);
                 context.waitTicks(10);
                 context.setScreen(() -> null);
