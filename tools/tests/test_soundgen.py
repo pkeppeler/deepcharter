@@ -432,5 +432,49 @@ class SurfaceWindTest(unittest.TestCase):
         self.assertGreater(wind.integrated, -40)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class LayerDroneTest(unittest.TestCase):
+    """#2304: with every slider at 100% each layer's drone sits under the pod, the terminals and speech, as the surface wind does
+    (SurfaceWindTest, whose levels these are measured with), and stays over that wind: the layers are heavier than the surface."""
+
+    LAYERS = (1, 2)
+
+    def level(self, event):
+        [level] = SurfaceWindTest.as_played(event)
+        return level
+
+    def test_every_biomes_loop_is_the_winds_or_a_drone_measured_here(self):
+        loops = set()
+        for biome in (SOUNDS.parent.parent / "src/main/resources/data/deepcharter/worldgen/biome").glob("*.json"):
+            ambient = json.loads(biome.read_text()).get("attributes", {}).get("minecraft:audio/ambient_sounds", {})
+            if "loop" in ambient:
+                loops.add(ambient["loop"].removeprefix("deepcharter:"))
+        self.assertEqual(loops, {SurfaceWindTest.WIND, *(f"ambient.layer_{layer}_loop" for layer in self.LAYERS)})
+
+    def test_each_drones_loudest_swell_is_well_under_the_pod_the_terminals_and_speech(self):
+        voices = [*((loop, 1.0) for loop in SurfaceWindTest.LOOPS), ("radio.hal", SurfaceWindTest.transmission_volume())]
+        for event, instance_volume in voices:
+            quietest = min(level.integrated for level in SurfaceWindTest.as_played(event, instance_volume))
+            for layer in self.LAYERS:
+                with self.subTest(layer=layer, under=event):
+                    self.assertLess(self.level(f"ambient.layer_{layer}_loop").loudest, quietest - 6)
+
+    def test_each_drone_is_heavier_than_the_surface_wind(self):
+        wind = self.level(SurfaceWindTest.WIND)
+        for layer in self.LAYERS:
+            with self.subTest(layer=layer):
+                drone = self.level(f"ambient.layer_{layer}_loop")
+                self.assertGreater(drone.integrated, wind.integrated)
+                self.assertGreater(drone.loudest, wind.loudest)
+
+    def test_the_creak_and_the_knock_stand_a_little_over_their_drone(self):
+        for layer in self.LAYERS:
+            drone = self.level(f"ambient.layer_{layer}_loop")
+            for shot in ("creak", "knock"):
+                with self.subTest(layer=layer, shot=shot):
+                    over = self.level(f"ambient.layer_{layer}_{shot}").loudest - drone.loudest
+                    self.assertTrue(0 < over <= 6, over)
+
+
 if __name__ == "__main__":
     unittest.main()
