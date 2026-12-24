@@ -46,13 +46,11 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
-import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.LongFunction;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
@@ -546,7 +544,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** Where their Mole is: the pod when it is loaded, else where it was last seen. */
         private Optional<GlobalPos> molePosition() {
+            // A wreck's place is the one its marker shows, which a tow by someone else moves and the memory misses.
+            Optional<GlobalPos> wreck =
+                    slot.filter(HangarData.Slot::wrecked).flatMap(held -> Hangar.wreckPosition(server, held.pod()));
             return mole.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition()))
+                    .or(() -> wreck)
                     .or(memory::moleAt);
         }
 
@@ -861,7 +863,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 Optional<HangarData.Slot> wreck = crewWreck();
                 if (wreck.isPresent()) {
                     return PodTowing.towed(tug).isEmpty()
-                            ? at(key("tug.fetch"), wreckPosition(wreck.get().pod()))
+                            ? at(
+                                    key("tug.fetch"),
+                                    Hangar.wreckPosition(server, wreck.get().pod()))
                             : at(key("tug.tow"), ObjectivePlace.HANGAR);
                 }
                 // Getting out of a tug in flight drops the pilot, and below ground leaves them there.
@@ -873,18 +877,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return riding.or(() -> mole).filter(Facts::holdFull).isPresent() ? sell() : dig();
         }
 
-        /** Where the wreck {@code pod} is: the pod when it is loaded, else where it was last seen. */
-        private Optional<GlobalPos> wreckPosition(UUID pod) {
-            return Hangar.podOf(server, pod)
-                    .map(found -> GlobalPos.of(found.level().dimension(), found.blockPosition()))
-                    .or(() -> WreckSightings.lastSeen(server, pod));
-        }
-
         /** A crewmate's wrecked Mole that a tug has to fetch: the console restores one in its reach. */
         private Optional<HangarData.Slot> crewWreck() {
             return charter.flatMap(crew -> hangar.flatMap(data -> data.state().moles().stream()
                     .filter(found -> found.wrecked() && crew.roster().contains(found.player()))
-                    .filter(found -> !byTheConsole(wreckPosition(found.pod())))
+                    .filter(found -> !byTheConsole(Hangar.wreckPosition(server, found.pod())))
                     .findFirst()));
         }
 

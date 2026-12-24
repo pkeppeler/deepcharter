@@ -308,6 +308,19 @@ public class WreckMarkerTest {
                                 .getBooleanOr("hidden", false),
                 "a version 1 sighting loads and saves as shown, got %s",
                 again);
+        // A hidden wreck saves as hidden, so a restart does not show it again.
+        CompoundTag hidden = again.copy();
+        hidden.getListOrEmpty("sightings").getCompoundOrEmpty(0).putBoolean("hidden", true);
+        CompoundTag kept = (CompoundTag) WreckSightings.CODEC
+                .encodeStart(
+                        NbtOps.INSTANCE,
+                        WreckSightings.CODEC.parse(NbtOps.INSTANCE, hidden).getOrThrow())
+                .getOrThrow();
+        expect(
+                helper,
+                kept.getListOrEmpty("sightings").getCompoundOrEmpty(0).getBooleanOr("hidden", false),
+                "a hidden sighting stays hidden through a save, got %s",
+                kept);
         helper.succeed();
     }
 

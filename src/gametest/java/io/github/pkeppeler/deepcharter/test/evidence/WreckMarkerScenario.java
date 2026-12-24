@@ -69,6 +69,13 @@ public class WreckMarkerScenario extends EvidenceScenario {
             still(context, "wreck-marker-away", NORTH);
             still(context, "wreck-marker-sideways", WEST);
             list(context);
+            BlockPos deep = WreckMarkerScene.molePos(singleplayer);
+            BlockPos level = town.south(SOUTH_OF_PLAYER);
+            WreckMarkerScene.move(context, singleplayer, level);
+            WreckMarkerScene.objectiveAt(context, singleplayer, "Hook her to your tug", level);
+            still(context, "wreck-marker-one-arrow", WEST);
+            WreckMarkerScene.move(context, singleplayer, deep);
+            WreckMarkerScene.objectiveAt(context, singleplayer, "Buy a rescue tug at the HANGAR", town.north(10));
             for (int step = 0; step <= TURN_FRAMES; step++) {
                 look(context, WEST + 360f * step / TURN_FRAMES, 0f);
                 tickFrames(context, 1);

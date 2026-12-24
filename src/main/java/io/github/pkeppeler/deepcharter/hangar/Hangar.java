@@ -42,6 +42,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
@@ -325,6 +326,16 @@ public final class Hangar {
      */
     public static boolean isHome(BlockPos console, Vec3 wreck) {
         return wreck.distanceTo(Vec3.atCenterOf(console)) <= HangarTuning.DEFAULT.wreckRadius();
+    }
+
+    /**
+     * Where the wreck {@code pod} is: the pod's block while it is loaded, else where it was last seen. The wreck marker
+     * and the objective line both ask this, so they never point at two places.
+     */
+    public static Optional<GlobalPos> wreckPosition(MinecraftServer server, UUID pod) {
+        return podOf(server, pod)
+                .map(found -> GlobalPos.of(found.level().dimension(), found.blockPosition()))
+                .or(() -> WreckSightings.lastSeen(server, pod));
     }
 
     /** Where the colony's console stands; empty before the colony is built. */

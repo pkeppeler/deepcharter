@@ -1,20 +1,26 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectivePayload;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -104,6 +110,47 @@ public final class WreckMarkerScene {
                                 pitch,
                                 true));
         ClientWait.arrived(context, singleplayer.getServer());
+    }
+
+    /**
+     * Sends the player an objective line that points at {@code target}, as the lines of a hook-up do at their wreck.
+     * It stands until the server's own line changes.
+     */
+    public static void objectiveAt(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, String words, BlockPos target) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> ServerPlayNetworking.send(
+                        player(server),
+                        new ObjectivePayload(
+                                Optional.of(new ObjectiveLine(Component.literal(words), Optional.of(target))))));
+        ClientWait.until(
+                context,
+                "the objective line saying " + words,
+                client -> ObjectiveHud.shown(client)
+                        .filter(line -> line.getString().endsWith(words))
+                        .isPresent());
+    }
+
+    /** Moves the wrecked Mole to {@code to}, and waits until its marker is there. */
+    public static void move(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos to) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity mole = mole(server);
+            // Something to rest on: a wreck falls, and would end up below the place asked for.
+            mole.level().setBlockAndUpdate(to.below(), Blocks.STONE.defaultBlockState());
+            mole.setPos(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+        });
+        ClientWait.until(
+                context,
+                "the marker at " + to.toShortString(),
+                client -> WreckMarkerHud.target(client)
+                        .filter(target -> BlockPos.containing(target.at()).equals(to))
+                        .isPresent());
+    }
+
+    /** Where the player's loaded Mole is. */
+    public static BlockPos molePos(TestSingleplayerContext singleplayer) {
+        return singleplayer.getServer().computeOnServer(server -> mole(server).blockPosition());
     }
 
     /** Seats the player in a new pod where they stand, and waits for the cockpit. */

@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.hangar;
 
 import io.github.pkeppeler.deepcharter.layer.Depth;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import java.util.HashMap;
@@ -113,24 +112,24 @@ public final class WreckMarkers {
 
     /** Where to mark the wreck {@code wreck}; empty when it is home, or nowhere on record. */
     private static Optional<WreckMarkerPayload.Spot> spotFor(MinecraftServer server, UUID wreck) {
-        Optional<PodEntity> pod = Hangar.podOf(server, wreck);
-        if (pod.isPresent() && pod.get().level() instanceof ServerLevel level) {
-            WreckSightings.note(level, pod.get());
-            return spot(server, level, pod.get().position());
-        }
-        return WreckSightings.find(server, wreck).flatMap(sighting -> {
-            ServerLevel level = server.getLevel(sighting.level());
-            return level == null ? Optional.empty() : spot(server, level, Vec3.atBottomCenterOf(sighting.pos()));
+        // A loaded wreck's place is noted as it is now, for when it unloads.
+        Hangar.podOf(server, wreck).ifPresent(pod -> {
+            if (pod.level() instanceof ServerLevel level) {
+                WreckSightings.note(level, pod);
+            }
+        });
+        return Hangar.wreckPosition(server, wreck).flatMap(where -> {
+            ServerLevel level = server.getLevel(where.dimension());
+            return level == null ? Optional.empty() : spot(server, level, where.pos());
         });
     }
 
-    /** The spot of a wreck at {@code at}; empty when it is home. */
-    private static Optional<WreckMarkerPayload.Spot> spot(MinecraftServer server, ServerLevel level, Vec3 at) {
+    /** The spot of a wreck at {@code pos}; empty when it is home. */
+    private static Optional<WreckMarkerPayload.Spot> spot(MinecraftServer server, ServerLevel level, BlockPos pos) {
         boolean home = level == server.overworld()
                 && Hangar.consolePos(server)
-                        .filter(console -> Hangar.isHome(console, at))
+                        .filter(console -> Hangar.isHome(console, Vec3.atBottomCenterOf(pos)))
                         .isPresent();
-        BlockPos pos = BlockPos.containing(at);
         return home
                 ? Optional.empty()
                 : Optional.of(new WreckMarkerPayload.Spot(pos.getX(), Depth.of(level, pos.getY()), pos.getZ()));

@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
@@ -141,6 +142,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             context.takeScreenshot("wreck-marker-crosshair");
 
             theListHidesAndShowsIt(context, singleplayer, ground);
+            oneArrowToTheWreck(context, singleplayer, ground);
             theTopMarginPushesAllOfItDown(context, singleplayer, ground);
 
             WreckMarkerScene.seat(context, singleplayer);
@@ -298,6 +300,49 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                     .box();
             require(line.y() >= HudTop.margin(client), when + ": " + line + " is under the margin");
         }
+    }
+
+    /**
+     * While the objective line draws an arrow to the wreck, the wreck's own line is left out and the cross stays; when
+     * the objective line gives only the way down to it, or points elsewhere, the wreck's line is there. A hidden HUD
+     * takes both away.
+     */
+    private static void oneArrowToTheWreck(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos ground) {
+        look(context, singleplayer, ground, NORTH, 0f);
+        BlockPos deep = WreckMarkerScene.molePos(singleplayer);
+        WreckMarkerScene.objectiveAt(context, singleplayer, "Hook her to your tug", deep);
+        context.runOnClient(client -> requireLine(client, "↓ " + ACROSS + " m", "the objective line says only down"));
+
+        BlockPos level = ground.south(ACROSS);
+        WreckMarkerScene.move(context, singleplayer, level);
+        WreckMarkerScene.objectiveAt(context, singleplayer, "Hook her up", level);
+        context.runOnClient(client -> {
+            for (int[] size : sizes(client)) {
+                require(
+                        WreckMarkerHud.line(client, size[0], size[1]).isEmpty(),
+                        "the objective line's arrow is the only one to the wreck");
+            }
+        });
+        context.takeScreenshot("wreck-marker-one-arrow");
+        look(context, singleplayer, ground, BESIDE_SOUTH, 0f);
+        context.runOnClient(client -> checkCross(client, "in view while the objective line points at it"));
+        look(context, singleplayer, ground, NORTH, 0f);
+        WreckMarkerScene.move(context, singleplayer, deep);
+        WreckMarkerScene.objectiveAt(context, singleplayer, "Buy a tug", ground.north(ACROSS));
+        look(context, singleplayer, ground, NORTH, 0f);
+        context.runOnClient(client -> requireLine(client, "↓ " + ACROSS + " m", "objective elsewhere"));
+        ClientChecks.withHudHidden(
+                context,
+                () -> context.runOnClient(client -> {
+                    for (int[] size : sizes(client)) {
+                        require(
+                                WreckMarkerHud.line(client, size[0], size[1]).isEmpty()
+                                        && WreckMarkerHud.marker(client, size[0], size[1])
+                                                .isEmpty(),
+                                "a hidden HUD has no line and no cross");
+                    }
+                }));
     }
 
     /** M on foot opens the list; its switch hides the line and the cross, and shows them again. */

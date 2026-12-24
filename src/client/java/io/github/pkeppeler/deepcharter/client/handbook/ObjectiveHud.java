@@ -67,6 +67,16 @@ public final class ObjectiveHud {
         ClientPlayNetworking.send(new ObjectiveTogglePayload());
     }
 
+    /**
+     * The place the line shown now draws an arrow to for {@code player}; empty while none is shown, or it gives only up
+     * or down, or the player is there.
+     */
+    public static Optional<BlockPos> arrowTarget(LocalPlayer player) {
+        return line.flatMap(ObjectiveLine::target)
+                .filter(to -> Math.abs(to.getY() - player.getBlockY()) <= ObjectiveLine.LEVEL_REACH
+                        && Math.hypot(to.getX() + 0.5 - player.getX(), to.getZ() + 0.5 - player.getZ()) >= THERE);
+    }
+
     /** The line as it reads for the local player now, or empty while none is shown. */
     // test-seam: the client test reads the words and the arrow, which reach the screen only as glyphs
     public static Optional<Component> shown(Minecraft client) {

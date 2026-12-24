@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
 import io.github.pkeppeler.deepcharter.hangar.WreckMarkerPayload;
 import io.github.pkeppeler.deepcharter.hangar.WreckMarkerTogglePayload;
+import io.github.pkeppeler.deepcharter.layer.Depth;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -18,7 +19,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -156,7 +159,7 @@ public final class WreckMarkerHud {
 
     /**
      * The line on a GUI {@code guiWidth} x {@code guiHeight}, directly under the objective line while there is one;
-     * empty while the cross shows, or nothing has room.
+     * empty while the cross shows, while the objective line itself draws an arrow to this wreck, or when nothing has room.
      */
     public static Optional<ObjectiveHud.Placed> line(Minecraft client, int guiWidth, int guiHeight) {
         LocalPlayer player = client.player;
@@ -167,12 +170,29 @@ public final class WreckMarkerHud {
         }
         List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(LINE_SOURCE, client, guiWidth, guiHeight);
         Optional<ObjectiveHud.Placed> objective = ObjectiveHud.place(client, guiWidth, guiHeight);
+        // One arrow to one place: the objective line's words say what to do there, so they stand.
+        if (objective.isPresent()
+                && ObjectiveHud.arrowTarget(player)
+                        .filter(to -> isTheWreck(client, to))
+                        .isPresent()) {
+            return Optional.empty();
+        }
         objective.ifPresent(found -> avoid.add(found.box()));
         int under = objective
                 .map(found -> found.box().bottom() + 1)
                 .orElse(HudLook.current().objectiveMargin());
         Component words = words(player, target.get());
         return ObjectiveHud.layOut(client.font, "wreck line", words, avoid, under, under, guiWidth, guiHeight);
+    }
+
+    /** Whether {@code pos}, in the player's own level, is the wreck's block. */
+    private static boolean isTheWreck(Minecraft client, BlockPos pos) {
+        ClientLevel level = client.level;
+        return level != null
+                && spot.filter(wreck -> wreck.x() == pos.getX()
+                                && wreck.z() == pos.getZ()
+                                && wreck.depth() == Depth.of(level, pos.getY()))
+                        .isPresent();
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
