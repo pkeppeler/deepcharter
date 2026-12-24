@@ -309,6 +309,7 @@ public final class Hangar {
             return;
         }
         keepStrongbox(pod);
+        // A write-off destroys what the wreck holds, the player's own choice on the second press, so nothing is taken.
         pod.discard();
         data.forgetCondemned(pod.getUUID());
     }

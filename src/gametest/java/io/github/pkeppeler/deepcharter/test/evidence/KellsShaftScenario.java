@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -111,7 +112,7 @@ public class KellsShaftScenario extends EvidenceScenario {
                 ScannerPods.fit(server, pilot.player(), pod, 2);
                 ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.SPOIL_HOPPER, 1);
                 pod.setFuel(100f);
-                PodLining.modify(pod, state -> new PodLining.State(0, BRICKS, 0, false, false));
+                PodLining.modify(pod, state -> LiningStocks.state(0, BRICKS, 0, false, false));
                 if (!pilot.player().startRiding(pod)) {
                     throw new AssertionError("the pilot could not mount the pod");
                 }

@@ -53,6 +53,7 @@ public final class SeatedHotbar {
     private static final HudKeepClear.Source HELD_NAME = SeatedHotbar::keepClearHeldName;
 
     static void init() {
+        SlagSlotHud.init();
         // hud-top-ok: the hotbar and held name sit at the bottom
         HudKeepClear.register(SeatedHotbar::keepClear);
         HudKeepClear.register(HELD_NAME);
@@ -86,12 +87,14 @@ public final class SeatedHotbar {
         if (player == null) {
             return List.of(bar(guiWidth, guiHeight));
         }
-        return slots(
+        List<HudKeepClear.Rect> slots = new ArrayList<>(slots(
                 player.getMainArm(),
                 !player.getOffhandItem().isEmpty(),
                 client.options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR,
                 guiWidth,
-                guiHeight);
+                guiHeight));
+        SlagSlotHud.rect(client, guiWidth, guiHeight).ifPresent(slots::add);
+        return slots;
     }
 
     /** {@link #slots(Minecraft, int, int)} for a player whose main arm is {@code mainArm}, with or without an off-hand item and the hotbar's attack indicator. */

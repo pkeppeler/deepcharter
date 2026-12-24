@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -946,6 +947,18 @@ public class MoleSlotTest {
                     PodEntity mole = take(helper, before, owner, console, "the Mole");
                     bringHome(helper, mole);
                     mole.damageHull(mole.maxHull());
+                    // A hopper and rack saved by a later build are refused the same way.
+                    Runnable mend = WreckStore.LINING.spoil(helper, mole);
+                    expectRefused(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.SCRAP_WRECK),
+                            "scrapping a wreck whose hopper cannot be read");
+                    told.add(new Told(owner, "wreck_unreadable", "the scrap of an unreadable hopper"));
+                    expect(
+                            helper,
+                            !mole.isRemoved() && WreckStore.LINING.keptUnread(mole),
+                            "the refused scrap leaves the wreck and its hopper as it was read");
+                    mend.run();
                     // Only a downgrade makes this: a pack saved by a later build, which this one cannot read.
                     CompoundTag raw = new CompoundTag();
                     raw.putString("future", "pack");
@@ -974,6 +987,7 @@ public class MoleSlotTest {
     private enum WreckStore {
         HOLD,
         STRONGBOX,
+        LINING,
         PACK;
 
         /**
@@ -990,6 +1004,7 @@ public class MoleSlotTest {
                     yield () -> loadCargo(helper, pod, readable);
                 }
                 case STRONGBOX -> spoilAttachment(pod, PodStrongbox.STATE);
+                case LINING -> spoilAttachment(pod, PodLining.STATE);
                 case PACK -> spoilAttachment(pod, WreckRegistry.PACK);
             };
         }
@@ -999,6 +1014,7 @@ public class MoleSlotTest {
             return switch (this) {
                 case HOLD -> !pod.cargo().isReadable();
                 case STRONGBOX -> keptUnread(pod, PodStrongbox.STATE);
+                case LINING -> keptUnread(pod, PodLining.STATE);
                 case PACK -> keptUnread(pod, WreckRegistry.PACK);
             };
         }

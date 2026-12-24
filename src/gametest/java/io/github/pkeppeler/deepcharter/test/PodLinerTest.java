@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
@@ -129,7 +130,7 @@ public class PodLinerTest {
         pod.setPos(at);
         level.addFreshEntity(pod);
         ScannerPods.fit(helper.getLevel().getServer(), owner(helper).player(), pod, ComponentTrack.LINER, tier);
-        PodLining.modify(pod, state -> new PodLining.State(0, rack, 0, false, false));
+        PodLining.modify(pod, state -> LiningStocks.state(0, rack, 0, false, false));
         return pod;
     }
 
@@ -514,7 +515,7 @@ public class PodLinerTest {
                 throw failure(helper, "the pilot could not mount the pod");
             }
             ScannerPods.fit(helper.getLevel().getServer(), pilot.player(), pod, ComponentTrack.LINER, 1);
-            PodLining.modify(pod, state -> new PodLining.State(0, 10, 0, false, false));
+            PodLining.modify(pod, state -> LiningStocks.state(0, 10, 0, false, false));
             PodLiner.Anchor due = new PodLiner.Anchor(FLOOR + 4, x - 1, Z - 1);
             pod.setAttached(PodLiner.STATE, Versioned.of(new PodLiner.State(Optional.of(due))));
             hold.accept(pod);
@@ -585,7 +586,7 @@ public class PodLinerTest {
                 throw failure(helper, "the pilot could not mount the pod");
             }
             ScannerPods.fit(helper.getLevel().getServer(), pilot.player(), pod, ComponentTrack.LINER, tier);
-            PodLining.modify(pod, state -> new PodLining.State(0, rack, 0, false, false));
+            PodLining.modify(pod, state -> LiningStocks.state(0, rack, 0, false, false));
             pilot.player().getInventory().add(new ItemStack(SlagBrick.item(), pack));
             pod.setAttached(
                     PodLiner.STATE,
@@ -797,7 +798,7 @@ public class PodLinerTest {
                     throw failure(helper, "the pilot could not mount the pod");
                 }
                 ScannerPods.fit(helper.getLevel().getServer(), pilot.player(), pod, ComponentTrack.LINER, tier);
-                PodLining.modify(pod, state -> new PodLining.State(0, PLENTY, 0, false, false));
+                PodLining.modify(pod, state -> LiningStocks.state(0, PLENTY, 0, false, false));
                 if (sprint) {
                     pilot.setInput(SPRINT);
                 }

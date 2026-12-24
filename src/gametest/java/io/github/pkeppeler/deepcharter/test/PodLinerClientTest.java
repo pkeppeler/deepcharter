@@ -2,12 +2,14 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.client.pod.SlagSlotHud;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.PodReadout;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -45,14 +47,14 @@ public class PodLinerClientTest implements FabricClientGameTest {
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the new pod");
                 }
-                PodLining.modify(pod, state -> new PodLining.State(0, RACK, 0, false, false));
+                PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
             });
             ClientWait.until(
                     context,
-                    "the stock line on the pod HUD",
-                    client -> client.player != null
-                            && client.player.getVehicle() instanceof PodEntity pod
-                            && keys(PodReadout.texts(client, pod)).contains("hud.deepcharter.pod.slag_only"));
+                    "the rack's bricks in the slot by the hotbar",
+                    client -> SlagSlotHud.reading(client)
+                            .filter(reading -> reading.bricks() == RACK)
+                            .isPresent());
             boolean shownWithoutPart = context.computeOnClient(client -> PodStatusHud.linerLine(
                             TestEntities.vehicle(ClientSession.player(client), PodEntity.class))
                     .isPresent());
@@ -96,13 +98,11 @@ public class PodLinerClientTest implements FabricClientGameTest {
                                     == RING_EVERY - SUNK);
             List<Component> lines = context.computeOnClient(client ->
                     PodReadout.texts(client, TestEntities.vehicle(ClientSession.player(client), PodEntity.class)));
-            boolean rackShown = lines.stream()
-                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                            && contents.getKey().equals("hud.deepcharter.pod.slag_only")
-                            && contents.getArgs()[0].equals(RACK));
-            if (!rackShown) {
-                throw new AssertionError("The stock line shows the rack's " + RACK
-                        + " bricks beside the liner line, the lines are " + keys(lines));
+            int racked = context.computeOnClient(client ->
+                    SlagSlotHud.reading(client).map(SlagSlotHud.Reading::bricks).orElse(-1));
+            if (racked != RACK) {
+                throw new AssertionError("The slot shows the rack's " + RACK
+                        + " bricks beside the liner line, it shows " + racked + ", lines " + keys(lines));
             }
         }
     }

@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
@@ -94,52 +95,55 @@ public class RecipeIngredientUnlockTest {
                     deadEnds.size(),
                     String.join("\n", deadEnds));
 
-            // The gate bites: without the lead's unlock line, the lead in the tow cable is a dead end (#1955).
-            Map<Item, List<Item>> withoutLead = new HashMap<>(unlockers);
-            withoutLead.remove(Items.LEAD);
-            List<String> mutated = recipes.deadEnds(states, carried, withoutLead);
+            // The gate bites: without the pump motor's unlock line, the motor in the outpost kit is a
+            // dead end (#1955). The lead no longer serves: everyone knows it (#2261).
+            Map<Item, List<Item>> withoutMotor = new HashMap<>(unlockers);
+            withoutMotor.remove(TerminalParts.PUMP_MOTOR);
+            List<String> mutated = recipes.deadEnds(states, carried, withoutMotor);
             expect(
                     helper,
                     mutated.stream()
-                            .anyMatch(line -> line.startsWith("deepcharter:tow_cable asks for minecraft:lead,")),
-                    "without the lead's unlock line the gate should name the tow cable and the lead. If the lead's"
-                            + " recipe is now known whenever the tow cable's is, point this check at another"
+                            .anyMatch(line ->
+                                    line.startsWith("deepcharter:outpost_kit asks for deepcharter:pump_motor,")),
+                    "without the pump motor's unlock line the gate should name the outpost kit and the motor. If the motor's"
+                            + " recipe is now known whenever the outpost kit's is, point this check at another"
                             + " ingredient; otherwise the gate no longer bites. Got:%n%s",
                     String.join("\n", mutated));
 
-            // The gate checks the line it trusts: a lead line naming an item whose carry teaches no lead recipe is
+            // The gate checks the line it trusts: a motor line naming an item whose carry teaches no motor recipe is
             // a dead end, named with that item (#2073).
             Item noTeacher = BuiltInRegistries.ITEM.stream()
-                    .filter(item -> item != Items.LEAD && ObtainableItems.isObtainable(new ItemStack(item)))
-                    .filter(item -> !recipes.teaches(carried, item, Items.LEAD))
+                    .filter(item ->
+                            item != TerminalParts.PUMP_MOTOR && ObtainableItems.isObtainable(new ItemStack(item)))
+                    .filter(item -> !recipes.teaches(carried, item, TerminalParts.PUMP_MOTOR))
                     .min(Comparator.comparing(item -> id(item).toString()))
                     .orElseThrow(() -> new IllegalStateException(
-                            "no obtainable item but the lead has a carrying probe that teaches no lead recipe"));
-            Map<Item, List<Item>> falseLead = new HashMap<>(unlockers);
-            falseLead.put(Items.LEAD, List.of(noTeacher));
-            expectNamesFalseLead(helper, recipes.deadEnds(states, carried, falseLead), noTeacher, "");
+                            "no obtainable item but the pump motor has a carrying probe that teaches no motor recipe"));
+            Map<Item, List<Item>> falseMotor = new HashMap<>(unlockers);
+            falseMotor.put(TerminalParts.PUMP_MOTOR, List.of(noTeacher));
+            expectNamesFalseLine(helper, recipes.deadEnds(states, carried, falseMotor), noTeacher, "");
 
-            // A carry is not credited with what the step a carrier sits on teaches: with the lead's recipe planted in
-            // the baseline and in that item's carry, as if the first step asked for a lead, the line is still false.
-            Set<Identifier> leadRecipes = recipes.producing().getOrDefault(Items.LEAD, Set.of());
-            Carried planted = carried.plant(noTeacher, leadRecipes);
-            expectNamesFalseLead(
+            // A carry is not credited with what the carrier's step teaches: with the motor's recipe planted in the
+            // baseline and in that item's carry, as if the first step asked for a motor, the line is still false.
+            Set<Identifier> motorRecipes = recipes.producing().getOrDefault(TerminalParts.PUMP_MOTOR, Set.of());
+            Carried planted = carried.plant(noTeacher, motorRecipes);
+            expectNamesFalseLine(
                     helper,
-                    recipes.deadEnds(states, planted, falseLead),
+                    recipes.deadEnds(states, planted, falseMotor),
                     noTeacher,
-                    " even with the lead's recipe in the empty-handed baseline");
+                    " even with the pump motor's recipe in the empty-handed baseline");
             helper.succeed();
         });
     }
 
-    private static void expectNamesFalseLead(GameTestHelper helper, List<String> deadEnds, Item named, String when) {
+    private static void expectNamesFalseLine(GameTestHelper helper, List<String> deadEnds, Item named, String when) {
         expect(
                 helper,
                 deadEnds.stream()
-                        .anyMatch(line -> line.startsWith("deepcharter:tow_cable asks for minecraft:lead,")
+                        .anyMatch(line -> line.startsWith("deepcharter:outpost_kit asks for deepcharter:pump_motor,")
                                 && line.contains("the catalogue names [" + id(named) + "]")),
-                "with the lead's unlock line naming only %s, whose carry teaches no lead recipe, the gate should name"
-                        + " the tow cable, the lead and %s%s. Got:%n%s",
+                "with the pump motor's unlock line naming only %s, whose carry teaches no motor recipe, the gate should name"
+                        + " the outpost kit, the motor and %s%s. Got:%n%s",
                 id(named),
                 id(named),
                 when,

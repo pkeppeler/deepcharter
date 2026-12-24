@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodLooseOre;
 import io.github.pkeppeler.deepcharter.pod.PodSeals;
@@ -57,8 +58,8 @@ public final class PodStatusHud {
     }
 
     /**
-     * The pod's own lines: the four values, the fuel's saying what the engine burns ({@link Kind#BASE}), then the slag
-     * the lining has, and whether the pod is stranded (#963). The hull is shown as points out of the most the pod's
+     * The pod's own lines: the four values, the fuel's saying what the engine burns ({@link Kind#BASE}), then the
+     * hopper's spoil, and whether the pod is stranded (#963). The hull is shown as points out of the most the pod's
      * parts allow: the client works the maximum out itself, from the synced component state ({@link
      * io.github.pkeppeler.deepcharter.pod.PodComponents#STATE}).
      */
@@ -89,14 +90,14 @@ public final class PodStatusHud {
                             Math.round((EngineSoot.burn(soot) - 1) * 100)),
                     look.podStatusColor()));
         }
-        PodLining.State lining = PodLining.of(pod);
+        // The rack's brick is the slot by the hotbar (SlagSlotHud); the plate carries the hopper.
         if (PodLining.hasHopper(pod)) {
             lines.add(new Line(
-                    Component.translatable("hud.deepcharter.pod.slag", lining.bricks(), lining.spoil()),
+                    Component.translatable(
+                            "hud.deepcharter.pod.spoil",
+                            PodLining.of(pod).spoil(),
+                            PodLiningTuning.DEFAULT.spoilCapacity()),
                     look.podStatusColor()));
-        } else if (lining.bricks() > 0 || PodLiner.tier(pod) > 0) {
-            lines.add(new Line(
-                    Component.translatable("hud.deepcharter.pod.slag_only", lining.bricks()), look.podStatusColor()));
         }
         if (pod.stranded()) {
             lines.add(new Line(Component.translatable("hud.deepcharter.pod.stranded"), look.podStatusColor()));
@@ -451,8 +452,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.burns_pump", Kind.BASE),
             Map.entry("hud.deepcharter.pod.burns_solid", Kind.BASE),
             Map.entry("hud.deepcharter.pod.tally_cargo", Kind.BASE),
-            Map.entry("hud.deepcharter.pod.slag", Kind.INFO),
-            Map.entry("hud.deepcharter.pod.slag_only", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.spoil", Kind.INFO),
             Map.entry("hud.deepcharter.pod.liner", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_lid", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),

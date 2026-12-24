@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -35,6 +36,8 @@ import net.minecraft.world.item.crafting.display.RecipeDisplayId;
  * 0093). A player on no charter has recipes of their own ({@link KnownRecipesData}), which {@link ProgressCarry} moves
  * into a charter they found or join. Unknown recipes still craft: nothing here limits crafting.
  *
+ * <p>The exception is the rescue gear ({@link #RESCUE_GEAR}, #2261), which everyone knows from the start.
+ *
  * <p>The player's server-side recipe book holds exactly the recipes their charter knows (their own on no charter), and
  * the vanilla recipe-book packets carry it to the client. The book is made to match when it is first sent
  * ({@link #conform}), when the set grows, and when the player joins, founds or leaves a charter. {@link #knownFor} also
@@ -44,6 +47,20 @@ import net.minecraft.world.item.crafting.display.RecipeDisplayId;
  * saved data is kept ({@link #readableData}).
  */
 public final class KnownRecipes {
+    /**
+     * The recipes of the way to tow a pod home, from empty hands: the tow cable, its lead, the string from salvage
+     * cloth, the iron from scrap, and the crafting table and furnace they are made at. A wreck can come long before the
+     * towing step, so these wait for no quest and no item (#2261). Added as the set is read and never saved, so a
+     * charter from an older save knows them too.
+     */
+    private static final Set<Identifier> RESCUE_GEAR = Set.of(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable"),
+            Identifier.withDefaultNamespace("lead"),
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "string_from_cloth"),
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_iron"),
+            Identifier.withDefaultNamespace("crafting_table"),
+            Identifier.withDefaultNamespace("furnace"));
+
     private KnownRecipes() {}
 
     /**
@@ -74,7 +91,8 @@ public final class KnownRecipes {
     }
 
     /**
-     * The ids of the recipes {@code player} knows: their charter's, or their own on no charter. Empty, and logged once, while the
+     * The ids of the recipes {@code player} knows: their charter's, or their own on no charter, and the
+     * {@link #RESCUE_GEAR}. Empty, and logged once, while the
      * saved charters or the saved known recipes are unreadable.
      */
     public static Set<Identifier> knownFor(MinecraftServer server, UUID player) {
@@ -82,9 +100,11 @@ public final class KnownRecipes {
         if (data.isEmpty()) {
             return Set.of();
         }
-        return Charters.readableCharterOf(server, player)
+        Set<Identifier> known = new LinkedHashSet<>(RESCUE_GEAR);
+        known.addAll(Charters.readableCharterOf(server, player)
                 .map(charter -> data.get().charter(charter.id()))
-                .orElseGet(() -> data.get().player(player));
+                .orElseGet(() -> data.get().player(player)));
+        return known;
     }
 
     /**

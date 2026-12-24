@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -241,7 +242,7 @@ public class PodLoadTest {
             }
             PodLining.modify(
                     rig.pod,
-                    state -> new PodLining.State(state.spoil(), state.bricks(), state.used(), true, state.dry()));
+                    state -> LiningStocks.state(state.spoil(), state.bricks(), state.used(), true, state.dry()));
             PodStats stats = PodStats.of(rig.pod);
             PodLoad load = PodLoad.of(rig.pod, stats);
             expect(
