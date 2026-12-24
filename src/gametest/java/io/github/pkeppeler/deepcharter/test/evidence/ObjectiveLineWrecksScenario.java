@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.hangar.TowJobData;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -303,7 +304,7 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             PodEntity tug = boughtTug(server);
-            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+            tug.cargo().takeOne(tug, HoldReason.BY_HAND, PodRegistry.TOW_CABLE);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
             player.teleportTo(
                     server.overworld(), out.x + ON_THE_CABLE / 2.0, out.y, out.z + 4, Set.of(), NORTH, 0f, true);

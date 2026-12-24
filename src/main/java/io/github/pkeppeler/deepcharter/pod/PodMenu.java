@@ -77,8 +77,13 @@ public final class PodMenu extends SlottedMenu {
     public static final int HOLD_COLUMNS = 9;
     /** Part slots in each row. */
     public static final int PART_COLUMNS = 7;
-    /** Where the first part slot sits in the screen's image: under the title and the line of intro. */
-    public static final int PARTS_Y = 35;
+    /**
+     * Rows of parts the screen has room for (#2361): with {@link #PART_COLUMNS}, the most part tracks it takes. Another
+     * row covers the refusal line and the pack's label.
+     */
+    public static final int PART_ROWS = 4;
+    /** Where the first part slot sits in the screen's image: just under the title's rule. */
+    public static final int PARTS_Y = 18;
 
     public static final int FUEL_X = 145;
     /** Where the inventory and the hold start, at the bottom of the screen. */
@@ -91,12 +96,12 @@ public final class PodMenu extends SlottedMenu {
     public static final int HOLD_X = 185;
 
     /**
-     * Where the colony strongbox's locked slots sit (#1878): a row of four above the hold's right end, under the
-     * readouts, shown only while a strongbox is fitted or they still hold something.
+     * Where the colony strongbox's locked slots sit (#1878): a row of four above the hold's right end, on the last row
+     * of parts and under the rack's, shown only while a strongbox is fitted or they still hold something.
      */
     public static final int STRONGBOX_X = HOLD_X + (HOLD_COLUMNS - PodStrongbox.SLOTS) * SLOT_SIZE;
 
-    public static final int STRONGBOX_Y = PARTS_Y + 2 * SLOT_SIZE;
+    public static final int STRONGBOX_Y = PARTS_Y + (PART_ROWS - 1) * SLOT_SIZE;
 
     /** The spoil hopper's slots sit right of the parts, in rows of this many. */
     public static final int HOPPER_COLUMNS = 6;
@@ -104,11 +109,13 @@ public final class PodMenu extends SlottedMenu {
     public static final int HOPPER_X = FRAME + PART_COLUMNS * SLOT_SIZE + 6;
     public static final int HOPPER_Y = PARTS_Y + SLOT_SIZE;
 
-    /**
-     * Where the first rack slot sits, on the strongbox's row, under the SLAG RACK readout and a gap short of the
-     * strongbox. A rack of more than one stack needs a new layout (#2311).
-     */
-    public static final int RACK_X = STRONGBOX_X - 8 - PodLining.rackSlots() * SLOT_SIZE;
+    /** Where the first rack slot sits, under the SLAG RACK readout: the rack grows to the right (#2311). */
+    public static final int RACK_X = HOPPER_X + HOPPER_COLUMNS * SLOT_SIZE + 8;
+
+    public static final int RACK_Y = PARTS_Y + 2 * SLOT_SIZE;
+    /** How many rack slots fit between {@link #RACK_X} and the hold's right edge. */
+    // test-seam: the layout test holds the rack to it, so a larger rack that does not fit fails there
+    public static final int RACK_ROOM = (HOLD_X + HOLD_COLUMNS * SLOT_SIZE - RACK_X) / SLOT_SIZE;
 
     /** The offhand slot, between the inventory and the hold on the hotbar's row, as the vanilla inventory has it. */
     public static final int OFFHAND_X = 165;
@@ -235,7 +242,7 @@ public final class PodMenu extends SlottedMenu {
                     hopperRule(i));
         }
         for (int i = 0; i < rackSlots.length; i++) {
-            rackSlots[i] = addRuleSlot(rack, i, RACK_X + i * SLOT_SIZE, STRONGBOX_Y, rackRule(i));
+            rackSlots[i] = addRuleSlot(rack, i, RACK_X + i * SLOT_SIZE, RACK_Y, rackRule(i));
         }
         for (int i = 0; i < HOLD_WINDOW; i++) {
             int x = HOLD_X + i % HOLD_COLUMNS * SLOT_SIZE;
@@ -544,19 +551,18 @@ public final class PodMenu extends SlottedMenu {
                     .holdingOne();
         }
         ItemStack unit = new ItemStack(PartUnits.unit(track));
-        return SlotRule.of(
-                        stack -> PartUnits.trackOf(stack).equals(Optional.of(track)), stack -> wrongPart(stack, track))
+        return SlotRule.of(stack -> PartUnits.trackOf(stack).equals(Optional.of(track)), stack -> wrongPart(track))
                 .checked(stack -> partRefusal(track, PartUnits.tierOf(stack)))
                 .ghost(unit, ghost)
                 .locking()
                 .holdingOne();
     }
 
-    private static Component wrongPart(ItemStack stack, ComponentTrack track) {
-        Component unit = Component.translatable(PartUnits.unit(track).getDescriptionId());
-        return PartUnits.trackOf(stack).isPresent()
-                ? Component.translatable("deepcharter.pod.screen.refusal.other_track", stack.getHoverName(), unit)
-                : Component.translatable("deepcharter.pod.screen.refusal.not_a_unit", unit);
+    /** Names the unit the slot takes and not the stack in hand, whose name a player can make any length. */
+    private static Component wrongPart(ComponentTrack track) {
+        return Component.translatable(
+                "deepcharter.pod.screen.refusal.not_a_unit",
+                Component.translatable(PartUnits.unit(track).getDescriptionId()));
     }
 
     /** Why a unit of {@code track} cannot go in now: the server's fitting rules, or on the client what it can see. */
@@ -1029,19 +1035,21 @@ public final class PodMenu extends SlottedMenu {
 
         @Override
         public ItemStack getItem(int window) {
-            return gone() ? ItemStack.EMPTY : owner.cargo().stackAt(holdIndex(window));
+            return gone() ? ItemStack.EMPTY : owner.cargo().liveStackAt(holdIndex(window));
         }
 
         @Override
         public ItemStack removeItem(int window, int count) {
-            return gone() ? ItemStack.EMPTY : owner.cargo().removeAt(owner, holdIndex(window), count);
+            return gone()
+                    ? ItemStack.EMPTY
+                    : owner.cargo().removeAt(owner, HoldReason.BY_HAND, holdIndex(window), count);
         }
 
         @Override
         public ItemStack removeItemNoUpdate(int window) {
             ItemStack there = getItem(window);
             if (!there.isEmpty()) {
-                owner.cargo().setAt(owner, holdIndex(window), ItemStack.EMPTY);
+                owner.cargo().setLiveAt(owner, HoldReason.BY_HAND, holdIndex(window), ItemStack.EMPTY);
             }
             return there;
         }
@@ -1049,14 +1057,14 @@ public final class PodMenu extends SlottedMenu {
         @Override
         public void setItem(int window, ItemStack stack) {
             if (!gone() && owner.cargo().isReadable()) {
-                owner.cargo().setAt(owner, holdIndex(window), stack);
+                owner.cargo().setLiveAt(owner, HoldReason.BY_HAND, holdIndex(window), stack);
             }
         }
 
         @Override
         public void setChanged() {
             if (!gone()) {
-                owner.cargo().changed(owner);
+                owner.cargo().changed(owner, HoldReason.BY_HAND);
             }
         }
 

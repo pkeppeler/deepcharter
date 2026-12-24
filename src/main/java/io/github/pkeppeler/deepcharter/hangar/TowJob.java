@@ -14,12 +14,15 @@ import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStores;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
@@ -226,7 +229,7 @@ public final class TowJob {
     }
 
     private static boolean takeCableFromHold(PodEntity tug) {
-        return tug.cargo().isReadable() && tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+        return tug.cargo().isReadable() && tug.cargo().takeOne(tug, HoldReason.GEAR, PodRegistry.TOW_CABLE);
     }
 
     private static boolean takeCableFromRider(List<Entity> riders) {
@@ -348,7 +351,7 @@ public final class TowJob {
         job.ifPresent(held -> {
             Optional<PodEntity> wreck = held.wreck().flatMap(id -> Hangar.podOf(server, id));
             data.put(held.reopened());
-            wreck.ifPresent(PodEntity::discard);
+            wreck.ifPresent(found -> Pods.remove(found, PodReason.TAKEN_BACK));
         });
         return job.isPresent();
     }
@@ -471,18 +474,20 @@ public final class TowJob {
         if (charter.isEmpty() || !Serials.get(server).isReadable()) {
             return;
         }
-        PodEntity wreck = roomForWreck(site) ? PodRegistry.POD.create(site.level(), EntitySpawnReason.TRIGGERED) : null;
-        if (wreck == null) {
+        if (!roomForWreck(site)) {
             data.put(job.reopened());
             tellCharter(server, charter.get(), Component.translatable("deepcharter.hangar.refusal.job_crowded"));
             return;
         }
-        wreck.setPos(site.wreckPos());
-        wreck.setHull(0f);
-        PodComponents.register(wreck, job.charter());
-        // Recorded before it is added, so that its load already finds the job.
-        data.put(job.laid(wreck.getUUID()));
-        if (!site.level().addFreshEntity(wreck)) {
+        Optional<PodEntity> wreck =
+                Pods.spawn(site.level(), PodRegistry.POD, EntitySpawnReason.TRIGGERED, PodReason.FOUND, made -> {
+                    made.setPos(site.wreckPos());
+                    made.setHull(0f);
+                    PodComponents.register(made, job.charter());
+                    // Recorded before it is added, so that its load already finds the job.
+                    data.put(job.laid(made.getUUID()));
+                });
+        if (wreck.isEmpty()) {
             data.put(job.reopened());
             tellCharter(server, charter.get(), Component.translatable("deepcharter.hangar.refusal.pod_failed"));
         }
@@ -586,10 +591,10 @@ public final class TowJob {
             PodTowing.detach(wreck);
         }
         // Anything a player stowed in her on the way is theirs, not the Company's.
-        for (ItemStack stowed : PodStores.takeAll(wreck)) {
+        for (ItemStack stowed : PodStores.takeAll(wreck, HoldReason.TAKEN_BACK)) {
             wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
         }
-        wreck.discard();
+        Pods.remove(wreck, PodReason.TAKEN_BACK);
         tellCharter(
                 server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty.dollars())));
         online(server, charter).forEach(member -> SoundPackets.playTo(member, DeepSound.UI_SALE));

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.pad.PadScreen;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -55,7 +56,10 @@ public class PadClientTest implements FabricClientGameTest {
             }
 
             // Ore goes in the hold behind the page's back: the press is refused, and the page shows why.
-            singleplayer.getServer().runOnServer(server -> pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM)));
+            singleplayer
+                    .getServer()
+                    .runOnServer(
+                            server -> pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM)));
             context.clickScreenButton(label);
             ClientWait.until(
                     context,
@@ -68,7 +72,7 @@ public class PadClientTest implements FabricClientGameTest {
 
             // A press the server refuses says why on the page, which covers the bar: mined goods in the pack first.
             singleplayer.getServer().runOnServer(server -> {
-                pod.cargo().takeAll(pod);
+                pod.cargo().takeAll(pod, HoldReason.DUMPED);
                 server.getPlayerList().getPlayers().getFirst().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
             });
             PadScene.openPads(context, scene.pump());

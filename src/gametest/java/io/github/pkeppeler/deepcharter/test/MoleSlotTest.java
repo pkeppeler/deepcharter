@@ -35,6 +35,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -349,7 +350,7 @@ public class MoleSlotTest {
                                     ComponentTrack.DRILL,
                                     2,
                                     charterOf(helper, owner).id()));
-                    mole.cargo().tryAdd(mole, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
+                    mole.cargo().tryAdd(mole, HoldReason.MINED, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
                     bringHome(helper, mole);
 
                     expectRefused(
@@ -432,7 +433,7 @@ public class MoleSlotTest {
                     expectRefused(
                             helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "a write-off with no Mole");
                     PodEntity mole = take(helper, before, owner, console, "the Mole");
-                    mole.cargo().tryAdd(mole, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
+                    mole.cargo().tryAdd(mole, HoldReason.MINED, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
                     PodComponents.install(
                             mole,
                             ComponentItems.mint(
@@ -1138,7 +1139,7 @@ public class MoleSlotTest {
                     back.setUUID(pod);
                     back.setHull(0f);
                     back.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
-                    back.cargo().tryAdd(back, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
+                    back.cargo().tryAdd(back, HoldReason.MINED, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
                     LogCapture log = LogCapture.start(pod.toString());
                     boolean added = false;
                     for (WreckStore store : WreckStore.values()) {

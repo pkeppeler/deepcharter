@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -163,10 +164,10 @@ public class PodStrainScenario extends EvidenceScenario {
     private static void set(PodEntity pod, OreType ore, int count) {
         int held = pod.cargo().count(ore);
         if (held > count) {
-            pod.cargo().take(pod, ore, held - count);
+            pod.cargo().take(pod, HoldReason.DUMPED, ore, held - count);
         }
         for (int i = held; i < count; i++) {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
         }
     }
 

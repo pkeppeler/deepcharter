@@ -509,6 +509,8 @@ Swap **(c)**.
 Opened by sneaking and using a pod, or with the inventory key from a seat (#1270, #1537), as on a horse: `PodEntity` is a `HasCustomInventoryScreen`. Source `client/pod/PodScreen.java`, on the CRT menu screen
 (`client/ui/CrtMenuScreen.java`) the terminals' slot screens use: the part slots, the fuel slot and its gauge, and a page of the hold beside the inventory. Vanilla: **no**.
 
+It has room for four rows of seven parts and five rack slots (#2361); one line under the parts says a refusal, what loose ore costs, or the intro. `PodScreenLayoutClientTest` fails when a part track or a rack slot has no room left, or when any two things on the screen overlap.
+
 Swap **(a)** the CRT theme, as for the terminals, **(c)** the layout, `pod/PodMenu.java` and `client/pod/PodScreen.java`.
 
 ### Inventory (vanilla)

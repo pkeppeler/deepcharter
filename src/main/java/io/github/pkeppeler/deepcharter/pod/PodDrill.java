@@ -326,7 +326,7 @@ public final class PodDrill {
                 } else {
                     OreRegistry.typeOf(state.getBlock()).ifPresent(ore -> {
                         if (pod.cargo().isReadable()) {
-                            pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+                            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
                         } else {
                             pod.cargo().logDiscardedOre(pod);
                         }
@@ -336,7 +336,7 @@ public final class PodDrill {
                     FindRegistry.kindOf(state.getBlock()).ifPresent(kind -> {
                         if (pod.cargo().isReadable()) {
                             ItemStack find = FindRegistry.roll(kind, level.getRandom());
-                            if (!pod.cargo().tryAddFind(pod, find)
+                            if (!pod.cargo().tryAddFind(pod, HoldReason.MINED, find)
                                     && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
                                 pilot.sendOverlayMessage(
                                         Component.translatable("deepcharter.find.lost_hold_full", find.getHoverName()));
@@ -385,7 +385,7 @@ public final class PodDrill {
             @Nullable ServerPlayer pilot = pod.getControllingPassenger() instanceof ServerPlayer player ? player : null;
             boolean kept = false;
             for (ItemStack drop : Block.getDrops(state, level, pos, null)) {
-                ItemStack lost = pod.cargo().tryAddScrap(pod, drop);
+                ItemStack lost = pod.cargo().tryAddScrap(pod, HoldReason.MINED, drop);
                 kept |= lost.getCount() < drop.getCount();
                 if (!lost.isEmpty() && pilot != null) {
                     pilot.sendOverlayMessage(

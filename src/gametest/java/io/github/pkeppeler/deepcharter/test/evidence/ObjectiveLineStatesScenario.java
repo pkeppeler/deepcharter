@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -188,14 +189,14 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
             PodEntity mole = ObjectiveLineStage.mole(server);
             mole.setFuel(PodTuning.DEFAULT.shell().fullFuel());
             for (int ore = 0; ore < PodStats.of(mole).cargoSlots(); ore++) {
-                mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
+                mole.cargo().tryAdd(mole, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             }
         });
         stage.shot("12-hold-full");
         singleplayer.getServer().runOnServer(server -> {
             PodEntity mole = ObjectiveLineStage.mole(server);
-            mole.cargo().takeAll(mole);
-            mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
+            mole.cargo().takeAll(mole, HoldReason.DUMPED);
+            mole.cargo().tryAdd(mole, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         });
         stage.shot("13-the-way-up");
 
@@ -203,7 +204,7 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.stopRiding();
             PodEntity mole = ObjectiveLineStage.mole(server);
-            mole.cargo().takeAll(mole);
+            mole.cargo().takeAll(mole, HoldReason.DUMPED);
             mole.setPos(Vec3.atBottomCenterOf(
                     Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow()));
             player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
@@ -251,9 +252,9 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
             player.getInventory().clearContent();
             PodEntity mole = ObjectiveLineStage.mole(server);
             mole.setPos(deep);
-            mole.cargo().takeAll(mole);
+            mole.cargo().takeAll(mole, HoldReason.DUMPED);
             for (int ore = 0; ore < 5; ore++) {
-                mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
+                mole.cargo().tryAdd(mole, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             }
             player.teleportTo(server.overworld(), deep.x, deep.y, deep.z, Set.of(), NORTH, 0f, true);
         });

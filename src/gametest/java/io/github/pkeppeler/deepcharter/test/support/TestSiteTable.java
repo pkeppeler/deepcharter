@@ -572,6 +572,15 @@ final class TestSiteTable {
         claim("PlayLogTest", 1, 52182, 52222, 2990, 3010);
         claim("PlayLogTest", 1, 52246, 52286, 2990, 3010);
         claim("PlayLogTest", 1, 52310, 52350, 2990, 3010);
+        claim("PlayLogTest", 1, 52374, 52414, 2990, 3010);
+        claim("PlayLogTest", 1, 52438, 52478, 2990, 3010);
+        claim("PlayLogTest", 1, 52502, 52542, 2990, 3010);
+        claim("PlayLogTest", 1, 52566, 52606, 2990, 3010);
+        claim("PlayLogTest", 1, 52630, 52670, 2990, 3010);
+        claim("PlayLogTest", 1, 52694, 52734, 2990, 3010);
+        claim("PlayLogTest", 1, 52758, 52798, 2990, 3010);
+        claim("PlayLogTest", 1, 52822, 52862, 2990, 3010);
+        claim("PlayLogTest", 1, 52886, 52926, 2990, 3010);
 
         claim("RampUpTest", 1, 46995, 47006, 2995, 3005);
         claim("RampUpTest", 1, 47059, 47070, 2995, 3005);
