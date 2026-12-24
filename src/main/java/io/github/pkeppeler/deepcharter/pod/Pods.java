@@ -16,8 +16,8 @@ public final class Pods {
     private Pods() {}
 
     /**
-     * Makes a pod, lets {@code prepare} place and fit it, and adds it to {@code level}. Empty, with nothing logged, when
-     * the pod is not made or the world refuses it.
+     * Makes a pod, lets {@code prepare} place and fit it, and adds it to {@code level}. Empty, with nothing logged,
+     * when the pod is not made or the world refuses it.
      */
     public static Optional<PodEntity> spawn(
             ServerLevel level,
