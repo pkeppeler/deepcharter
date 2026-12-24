@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -24,14 +25,15 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "outpost-badger" for #2355: the real player stands on foot in the south-west corner of a layer 1
  * outpost while a crewmate's Badger comes down its shaft through the hatch, lands on the floor, drills on through it
- * with sprint alone and leaves its hole, which the player then walks up to. The last still is a Mole's pilot on the
- * band, told where the drill goes.
+ * with sprint alone and leaves its hole, which the player then walks up to. The last stills are a Mole's pilot on the
+ * band, at a pad plate and at the wall, told each time why the drill stops.
  */
 public class OutpostBadgerScenario extends EvidenceScenario {
     private static final Input SPRINT = new Input(false, false, false, false, false, false, true);
     private static final int TICKS_PER_FRAME = 6;
     private static final int MAX_TICKS = 600;
     private static final float NORTH_EAST = -135f;
+    private static final float WEST = 90f;
 
     @Override
     protected String name() {
@@ -118,6 +120,31 @@ public class OutpostBadgerScenario extends EvidenceScenario {
             context.runOnClient(client -> TransmissionOverlay.reset());
             still(context, "outpost-badger-5-refusal-says-why");
             context.getInput().releaseKey(options -> options.keySprint);
+
+            // West: a rock with a pad plate beside it across the bore, and then, with both gone, the wall.
+            BlockPos rock = floor.offset(-4, 1, -1);
+            BlockPos plate = floor.offset(-4, 1, 0);
+            singleplayer.getServer().runOnServer(server -> {
+                ServerLevel one = TestLayers.level(server, 1);
+                one.setBlock(rock, Blocks.STONE.defaultBlockState(), 3);
+                one.setBlock(plate, PadRegistry.PLATE.defaultBlockState(), 3);
+                TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class)
+                        .setYRot(WEST);
+            });
+            context.runOnClient(client -> ClientSession.player(client).setYRot(WEST));
+            context.getInput().holdKey(options -> options.keyUp);
+            context.waitTicks(80);
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            still(context, "outpost-badger-6-plate-in-the-way");
+            singleplayer.getServer().runOnServer(server -> {
+                ServerLevel one = TestLayers.level(server, 1);
+                one.removeBlock(rock, false);
+                one.removeBlock(plate, false);
+            });
+            context.waitTicks(100);
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            still(context, "outpost-badger-7-wall");
+            context.getInput().releaseKey(options -> options.keyUp);
         }
     }
 

@@ -25,7 +25,8 @@ final class DrillRefusals {
     static void tell(PodEntity pod, ServerLevel level, List<BlockPos> slab) {
         if (pod.tickCount % EVERY == 0 && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
             // action-bar: deepcharter.ore.company_rock_cutter_hot deepcharter.ore.company_rock_refused
-            // action-bar: message.deepcharter.pad.plate.under_drill deepcharter.pod.drill.last_crust
+            // action-bar: message.deepcharter.pad.plate.under_drill message.deepcharter.pad.plate.in_drill_way
+            // action-bar: deepcharter.pod.drill.last_crust
             // action-bar: message.deepcharter.outpost.drill_floor message.deepcharter.outpost.drill_plating
             reason(pod, level, slab).ifPresent(pilot::sendOverlayMessage);
         }
@@ -40,8 +41,10 @@ final class DrillRefusals {
                             ? "deepcharter.ore.company_rock_cutter_hot"
                             : "deepcharter.ore.company_rock_refused"));
         }
-        if (any(blocks, slab, state -> state.is(PadRegistry.PLATE))
-                || (plateOver(blocks, slab) && OutpostFloor.opensFor(level, slab))) {
+        if (any(blocks, slab, state -> state.is(PadRegistry.PLATE))) {
+            return Optional.of(Component.translatable("message.deepcharter.pad.plate.in_drill_way"));
+        }
+        if (plateOver(blocks, slab) && OutpostFloor.opensFor(level, slab)) {
             return Optional.of(Component.translatable("message.deepcharter.pad.plate.under_drill"));
         }
         // The one crust a drill refuses is the last layer's.

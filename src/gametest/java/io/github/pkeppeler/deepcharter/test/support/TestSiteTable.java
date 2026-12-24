@@ -46,6 +46,7 @@ final class TestSiteTable {
         // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.
         claim("BadgerChassisTest", 3, -208, 207, -208, 207);
 
+        claim("PadLandingTest", 1, 8191, 8209, 9491, 9509);
         // The halls at the floors of layers 1, 3 and the last, and the rock a Badger bores on into.
         row("BadgerOutpostTest", 1, 7591, 7609, 60, 8, 9491, 9509);
         row("BadgerOutpostTest", 2, 7591, 7609, 60, 8, 9491, 9509);

@@ -59,7 +59,7 @@ public final class OutpostFloor {
             }
             Optional<Outpost> hall = hallAt(level, pos);
             if (hall.isPresent()) {
-                boolean floor = slab.stream().allMatch(cell -> inRow(hall.get(), cell));
+                boolean floor = slab.stream().anyMatch(cell -> inRow(hall.get(), cell));
                 return Optional.of(Component.translatable(
                         floor
                                 ? "message.deepcharter.outpost.drill_floor"
