@@ -428,15 +428,17 @@ class Graph:
     def _words(self, path: str) -> Counter[str]:
         return Counter(re.findall(r"\w+", self.sources[path].text))
 
-    def nearby_tests(self, path: str) -> list[str]:
+    def nearby_tests(self, path: str, among: frozenset[str] | None = None) -> list[str]:
         """The tests to run for a change in `path` that reaches none (#2332): its package's tests, and if it has none, those of the
         nearest package above that has any (subpackages included), in the same source root. The tests that name its type most often come
-        first, so a caller that can only take some takes the ones about it."""
-        found = self.package_tests(path)
+        first, so a caller that can only take some takes the ones about it. With `among`, only those tests count, so the walk up goes on
+        until it finds one of them."""
+        among = self.leaves if among is None else among
+        found = self.package_tests(path) & among
         directory = path.rpartition("/")[0]
         while not found and not directory.endswith("/java"):
             directory = directory.rpartition("/")[0]
-            found = set().union(*(t for d, t in self._tests_by_directory.items() if d == directory or d.startswith(f"{directory}/")))
+            found = set().union(*(t for d, t in self._tests_by_directory.items() if d == directory or d.startswith(f"{directory}/"))) & among
         stem = Path(path).stem
         return sorted(found, key=lambda t: (-self._words(t)[stem], t))
 
