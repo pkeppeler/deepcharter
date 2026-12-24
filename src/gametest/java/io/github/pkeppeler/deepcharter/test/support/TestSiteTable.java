@@ -768,6 +768,11 @@ final class TestSiteTable {
         row("LightTowerTest", 1, 150000, 150127, 160, 9, 150000, 150127);
         // The tower by unloaded chunks: the forced chunk (9500, 9375) and three rings round it.
         claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
+        // Wherever the suite puts the test's own structure: they wait on the columns just past it, and change nothing.
+        String pastStructure = "waits for the columns just past its own GameTest structure to take entities";
+        exempt("OreProcessorTest", pastStructure);
+        exempt("TerminalFrameworkTest", pastStructure);
+        exempt("UpgradeTerminalTest", pastStructure);
         exempt("FoundingMoleHangarTest", spawn);
         exempt("GateBreakerTest", spawn);
         exempt("HangarHatchTest", spawn);
