@@ -54,7 +54,7 @@ public class CrewMapTest {
     private static final long SESSION_LIMIT = 18L * 1024 * 1024;
 
     /** The most that four mates at work may send a second to one open map, in bytes. */
-    private static final int LIVE_LIMIT = 16 * 1024;
+    private static final int LIVE_LIMIT = 4 * 1024;
 
     private static final Optional<UUID> OWN = Optional.empty();
 

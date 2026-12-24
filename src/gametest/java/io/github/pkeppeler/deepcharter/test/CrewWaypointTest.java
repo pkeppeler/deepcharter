@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -276,6 +277,7 @@ public class CrewWaypointTest {
         }
         ByteArrayOutputStream file = new ByteArrayOutputStream();
         NbtIo.write(saved, new DataOutputStream(file));
+        DeepCharter.LOGGER.info("[crew-map] all that five players can share is {} B", file.size());
         expect(helper, file.size() <= 40 * 1024, "all that five players can share is %s bytes", file.size());
         helper.succeed();
     }
