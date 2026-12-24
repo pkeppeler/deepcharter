@@ -97,7 +97,7 @@ import net.minecraft.world.phys.Vec3;
  * TownPower} for its own duration ({@link #withStation}), and does all its work inside its first tick.
  */
 public class RepairStationTest {
-    /** The prices after issue 2267 (see EconomyAffordabilityTest for why), written out so that the code cannot move them. */
+    /** The prices after issue 2267 (see EconomyAffordabilityTest), written out so that the code cannot move them. */
     private static final Map<Consumable, Long> SHOP_PRICES = Map.ofEntries(
             Map.entry(Consumable.RESERVE_FUEL_TANK, 100L),
             Map.entry(Consumable.HULL_NANOBOTS, 345L),
