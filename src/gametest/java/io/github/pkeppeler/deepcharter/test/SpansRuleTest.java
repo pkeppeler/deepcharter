@@ -27,7 +27,7 @@ import net.minecraft.world.level.levelgen.material.rule.SequenceRule;
  * where the band table says is {@link CampaignTerrainTest}'s.
  */
 public class SpansRuleTest {
-    private static final int WORLD_FLOOR = -2032;
+    private static final int WORLD_FLOOR = CampaignBands.UNBUILT.minY();
 
     @GameTest
     public void spansRunTopFirst(GameTestHelper helper) {
