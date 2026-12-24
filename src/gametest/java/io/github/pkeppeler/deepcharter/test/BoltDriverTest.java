@@ -708,6 +708,128 @@ public class BoltDriverTest {
         });
     }
 
+    /** The rows of a bore 3 tall, as every pod bores one: air from the floor, and the roof over them. */
+    private static void raise(Corridor corridor) {
+        RoomCarver.carve(
+                corridor.level(),
+                corridor.x(),
+                corridor.x() + corridor.length() - 1,
+                corridor.floor(0).getY() + 2,
+                corridor.floor(0).getY() + 2,
+                corridor.floor(0).getZ(),
+                corridor.floor(0).getZ(),
+                Blocks.AIR);
+    }
+
+    /** Grows overgrowth over every column a cave-in at {@code along} reads, in the rows {@code from} to 2 of a raised bore. */
+    private static void grow(Corridor corridor, int along, int from) {
+        for (int at = along - CAVE_IN.stretchRadius(); at <= along + CAVE_IN.stretchRadius(); at++) {
+            for (int up = from; up <= 2; up++) {
+                corridor.level()
+                        .setBlock(
+                                corridor.floor(at).above(up),
+                                LayerBlocks.OVERGROWTH.defaultBlockState(),
+                                Block.UPDATE_ALL);
+            }
+        }
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void growthAgainstTheCeilingHoldsTheRoofAndACutLeavesItLooseAndBoltable(GameTestHelper helper) {
+        Corridor corridor = corridor(helper, LENGTH, 36);
+        raise(corridor);
+        int filled = 3;
+        int hung = 10;
+        grow(corridor, filled, 0);
+        grow(corridor, hung, 2);
+        ServerLevel level = corridor.level();
+        BlockPos roof = corridor.floor(hung).above(3);
+        BlockPos growth = roof.below();
+        MockPlayer walker = walker(helper, corridor, "bolt-growth", hung, EAST);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, corridor.ready().isPresent(), "the corridor is not ticking yet"))
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            CaveIns.looseRoof(level, BlockPos.containing(corridor.stand(filled)))
+                                    .isEmpty(),
+                            "a bore filled with growth has no loose roof");
+                    CaveIns.shake(level, BlockPos.containing(corridor.stand(filled)));
+                    CaveIns.blasted(level, point(corridor.stand(hung)), Optional.empty());
+                    arm(walker.player(), 2);
+                    // The click lands on the growth: it hides the rock.
+                    setBolt(walker.player(), growth);
+                })
+                .thenIdle(CAVE_IN.warnTicks() + MESSAGE_TICKS)
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            level.getBlockState(roof).is(Blocks.STONE)
+                                    && level.getBlockState(
+                                                    corridor.floor(filled).above(3))
+                                            .is(Blocks.STONE),
+                            "the roof that growth holds stands through a blast");
+                    expect(
+                            helper,
+                            !told(walker, "deepcharter.layer.cave_in_warn"),
+                            "no cave-in warns under a roof that growth holds");
+                    expect(
+                            helper,
+                            told(walker, "message.deepcharter.repair.bolt_growth") && bolts(walker.player()) == 2,
+                            "a bolt under growth is refused, says why and costs nothing, the driver said %s",
+                            walker.actionBarMessages());
+                    level.destroyBlock(growth, false);
+                    level.destroyBlock(corridor.floor(filled).above(2), false);
+                    expect(
+                            helper,
+                            CaveIns.looseRoof(level, BlockPos.containing(corridor.stand(hung)))
+                                    .contains(roof),
+                            "the roof over cut growth is loose");
+                    expect(
+                            helper,
+                            CaveIns.looseRoof(level, BlockPos.containing(corridor.stand(filled)))
+                                    .contains(corridor.floor(filled).above(3)),
+                            "the roof over a cut into a filled bore is loose");
+                    setBolt(walker.player(), roof);
+                    expect(
+                            helper,
+                            level.getBlockState(growth).is(LayerBlocks.ROOF_BOLT),
+                            "the cut cell takes a bolt, it holds %s",
+                            level.getBlockState(growth));
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void growthCutWhileTheRoofCreaksExposesRockThatFallsWithIt(GameTestHelper helper) {
+        Corridor corridor = corridor(helper, LENGTH, 37);
+        raise(corridor);
+        ServerLevel level = corridor.level();
+        BlockPos roof = corridor.floor(8).above(3);
+        BlockPos growth = roof.below();
+        level.setBlock(growth, LayerBlocks.OVERGROWTH.defaultBlockState(), Block.UPDATE_ALL);
+        walker(helper, corridor, "bolt-growth-creak", 6, EAST);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, corridor.ready().isPresent(), "the corridor is not ticking yet"))
+                .thenExecute(() -> {
+                    List<BlockPos> loose = CaveIns.looseRoof(level, BlockPos.containing(corridor.stand(6)));
+                    expect(
+                            helper,
+                            !loose.isEmpty() && !loose.contains(roof),
+                            "the test wants a loose roof beside one that growth holds, got %s",
+                            loose);
+                    CaveIns.blasted(level, point(corridor.stand(6)), Optional.empty());
+                })
+                .thenIdle(CAVE_IN.warnTicks() / 2)
+                .thenExecute(() -> level.destroyBlock(growth, false))
+                .thenIdle(CAVE_IN.warnTicks())
+                .thenExecute(() -> expect(
+                        helper,
+                        !level.getBlockState(roof).is(Blocks.STONE),
+                        "rock that a cut exposed during the creak falls with it"))
+                .thenSucceed();
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void aBoltSetWhileTheRoofCreaksSavesIt(GameTestHelper helper) {
         Corridor corridor = corridor(helper, LENGTH, 11);

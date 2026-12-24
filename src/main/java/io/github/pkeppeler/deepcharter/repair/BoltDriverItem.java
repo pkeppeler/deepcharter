@@ -87,6 +87,7 @@ public final class BoltDriverItem extends Item {
         // action-bar: message.deepcharter.repair.bolt_on_foot message.deepcharter.repair.bolt_none
         // action-bar: message.deepcharter.repair.bolt_forbidden message.deepcharter.repair.bolt_not_rock
         // action-bar: message.deepcharter.repair.bolt_no_room message.deepcharter.repair.bolt_already
+        // action-bar: message.deepcharter.repair.bolt_growth
         player.sendOverlayMessage(Component.translatable("message.deepcharter.repair." + reason));
         return InteractionResult.FAIL;
     }
