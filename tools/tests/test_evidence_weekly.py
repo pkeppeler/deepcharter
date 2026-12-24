@@ -168,7 +168,7 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
         self.assertEqual(["pass", "pass"], [results[n]["status"] for n in "bc"])
 
     def test_what_the_deadline_cuts_off_is_not_run(self):
-        def script(names):
+        def script(_names):
             return passes("a") + says("EVIDENCE START b") + "sleep 60"
 
         with mock.patch.object(weekly, "LAUNCH_SECONDS", 0):
@@ -176,7 +176,7 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
         self.assertEqual(["pass", "not-run", "not-run"], [results[n]["status"] for n in "abc"])
 
     def test_a_build_that_fails_leaves_every_scenario_not_run_and_is_not_repeated(self):
-        results, launches = self.play(lambda names: "echo '* What went wrong:'; echo 'Compilation failed'; exit 1")
+        results, launches = self.play(lambda _names: "echo '* What went wrong:'; echo 'Compilation failed'; exit 1")
         self.assertEqual({"not-run"}, {r["status"] for r in results.values()})
         self.assertEqual("What went wrong: Compilation failed", results["a"]["line"])
         self.assertEqual(1, len(launches))
