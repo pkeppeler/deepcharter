@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -114,6 +115,11 @@ public final class FuelCan {
         return player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN));
     }
 
+    /** Whether {@code player} carries a can whose litres this version reads, empty or not. */
+    public static boolean carriesReadableOne(Player player) {
+        return player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN) && isReadable(stack));
+    }
+
     /** The can {@link #FILL} fills: the one in hand when it has room, else the first in the pack that has. */
     public static Optional<ItemStack> toFill(Player player) {
         ItemStack held = player.getMainHandItem();
@@ -201,8 +207,7 @@ public final class FuelCan {
         }
         float full = PodTuning.DEFAULT.shell().fullFuel();
         float poured = Math.min(held, room);
-        pod.setFuel(poured == room ? full : pod.fuel() + poured / tank * full);
-        pod.setStranded(false);
+        PodFuel.fillTo(pod, poured == room ? full : pod.fuel() + poured / tank * full);
         float left = player.hasInfiniteMaterials() ? held : held - poured;
         setLitres(can, left);
         pod.level().playSound(null, pod.blockPosition(), DeepSound.FUEL_REFUEL.event(), SoundSource.BLOCKS, 1f, 1f);

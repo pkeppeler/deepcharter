@@ -50,11 +50,12 @@ object GametestScan {
 	private const val TICK_WAIT_MARKER = "// tick-wait:"
 	private val tickWaitCall = Regex("""\bwaitFor(?:Screen)?\s*\(""")
 	// LevelRenderer.hasRenderedAllSections is true before anything is queued, so a wait on it alone lets a client test look at the world
-	// before it is drawn (#2341). A call or method reference anywhere in src/gametest, outside support/ClientWait.java, is flagged: wait with
+	// before it is drawn (#2341). Fabric's waitForChunksRender ends in that same bare check (#2380). A call or method reference to either,
+	// anywhere in src/gametest outside support/ClientWait.java, is flagged: wait with
 	// ClientWait.worldDrawn, or put ClientWait.isWorldDrawn in a poll that waits for more. One that another check in the same condition
 	// covers carries the comment below, with a reason, on its statement or the comment line above it. The scan does not judge the reason.
 	private const val DRAWN_MARKER = "// drawn-ok:"
-	private val bareDrawnCheck = Regex("""\bhasRenderedAllSections\b""")
+	private val bareDrawnCheck = Regex("""\b(?:hasRenderedAllSections|waitForChunksRender)\b""")
 	// A server GameTest shares its world with every test beside it, so a clock write moves the sky or gameplay time under them, and a game-time or
 	// day-time write moves every arming window, due time and cooldown (#2120). It goes through TestClocks.paused or TestClocks.atGameTime (each restores
 	// in a finally on the same tick) or carries the marker below, with a reason, on its statement or the comment line above it.
@@ -132,14 +133,18 @@ object GametestScan {
 	private val oneShotCheck = Regex("""\bthrow\b|\bfail\s*\(|\bassert\w*\s*\(|\bexpect\w*\s*\(\s*helper\b""")
 
 	// Block light is made on Util.backgroundExecutor(), which other tests' chunk work can fill, so a server GameTest that counts ticks for light flakes
-	// (#1042, #1048). A light read (getBrightness(LightLayer..., getLightEngine) in a server GameTest class is flagged when it sits inside a
+	// (#1042, #1048). A light read (a name in lightRead below) in a server GameTest class is flagged when it sits inside a
 	// thenWaitUntil or succeedWhen call, which counts ticks, or in an @GameTest method that never awaits a Deadline (`.await(` on a name declared with a `Deadline` type in the file, a
 	// `[n]` index of one included, or on `FarChunks.deadline()` inline). Wait under a Deadline, polled from TestTicks.each. A read that is not a wait (an assertion after a deadline-based wait,
 	// a call from a helper the method's deadline covers) carries the comment below, with a reason, on its statement or the comment line above it.
 	// Heuristic: a read in a helper method outside every @GameTest method is only flagged inside a poll call of its own; an await on a Deadline anywhere in the method counts,
 	// even one that guards another wait.
+	// lightRead names every direct read of light in 26.3: BlockAndLightGetter's getBrightness, getRawBrightness and canSeeSky, LevelReader's
+	// and Entity's methods built on them, LightCoordsUtil's getLightCoords, and getLightEngine with its listeners' getLightValue and
+	// getDataLayerData (#2379). Not seen: vanilla methods built on light (checkSpawnRules, Monster.isDarkEnoughToSpawn, Biome.shouldSnow and
+	// shouldFreeze, Level.precipitationAt) and the mod's own readers (ExploredSight, what the player's eyes see, behind ExploredProbe.look).
 	private const val LIGHT_WAIT_MARKER = "// light-wait-ok:"
-	private val lightRead = Regex("""\bgetBrightness\s*\(\s*LightLayer\b|\bgetLightEngine\b""")
+	private val lightRead = Regex("""\b(?:getBrightness|getRawBrightness|getMaxLocalRawBrightness|getEffectiveSkyBrightness|canSeeSky|canSeeSkyFromBelowWater|getLightLevelDependentMagicValue|getPathfindingCostFromLightLevels|getLightValue|getDataLayerData|getLightCoords|getLightEngine)\b""")
 	private val deadlineName = Regex("""\bDeadline\s*(?:\[\s*]\s*)*(\w+)""")
 	private val inlineDeadlineAwait = Regex("""\bFarChunks\s*\.\s*deadline\s*\([^)]*\)\s*\.\s*await\s*\(""")
 
@@ -292,7 +297,7 @@ object GametestScan {
 			val line = lineOf(text, at)
 			if ((inPoll || noDeadline) && !marked(markedNear, rawLines, line, LIGHT_WAIT_MARKER)) {
 				val where = if (inPoll) "inside thenWaitUntil or succeedWhen, which count ticks" else "in a test method that awaits no FarChunks.Deadline"
-				problems.add("$className:${line + 1} reads block light $where, and the light engine runs on Util.backgroundExecutor(), which other tests' chunk work can starve; wait for it under FarChunks.Deadline (poll from TestTicks.each, see #1042 and #1048), or mark a read that is not a wait with '$LIGHT_WAIT_MARKER <reason>'")
+				problems.add("$className:${line + 1} reads light $where, and the light engine runs on Util.backgroundExecutor(), which other tests' chunk work can starve; wait for it under FarChunks.Deadline (poll from TestTicks.each, see #1042 and #1048), or mark a read that is not a wait with '$LIGHT_WAIT_MARKER <reason>'")
 			}
 		}
 		return problems
@@ -1034,7 +1039,8 @@ object GametestScan {
 				for (bare in bareDrawnCheck.findAll(text)) {
 					val line = lineOf(text, bare.range.first)
 					if (!marked(markedNear, rawLines, line, DRAWN_MARKER)) {
-						problems.add("$className:${line + 1} asks hasRenderedAllSections, which is true before anything is queued (#2341); wait with ClientWait.worldDrawn(context), or put ClientWait.isWorldDrawn(client) in a poll that waits for more, or mark a call that another check in the same condition covers with '$DRAWN_MARKER <reason>'")
+						val asks = if (bare.value == "waitForChunksRender") "waits with waitForChunksRender, whose last check is hasRenderedAllSections" else "asks hasRenderedAllSections"
+						problems.add("$className:${line + 1} $asks, which is true before anything is queued (#2341); wait with ClientWait.worldDrawn(context) (worldDrawn does not wait for the chunks in render distance: a picture of distant terrain calls waitForChunksDownload() first), or put ClientWait.isWorldDrawn(client) in a poll that waits for more, or mark a call that another check in the same condition covers with '$DRAWN_MARKER <reason>'")
 					}
 				}
 			}

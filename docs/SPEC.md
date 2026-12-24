@@ -321,6 +321,7 @@ The original's rules, in 3D.
 - **Tier 1 is bought like every tier (#2195).** The upgrade terminal sells the scanner from tier 1, stamped for the charter. Tiers are bought in order. A scanner unit from a deep crate, or one a player already holds, still fits by use ([ADR 0200](adr/0200-no-craft-stands-before-the-first-upgrade.md), which replaces the crafted scanner of [ADR 0048](adr/0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md)).
 - Upgrades extend range and detail. Later tiers reveal hazards such as gas pockets, otherwise invisible.
 - **Ranges (#1507, user decisions).** Tier 1 sees about 12 blocks across; each tier above takes the range the tier below it had before, up to a tier 5 no shipped chassis takes. Every tier fits a whole-pixel zoom of the cockpit window, so none shows an out-of-range band ([mechanics.md](design/mechanics.md#scanner-ranges-and-the-full-view-1507-a)).
+- **Directions ([#2291](https://github.com/pkeppeler/deepcharter/issues/2291), user decision of 2026-12-23).** Tiers 1 to 3 scan one sheet, along the way the pod faces. Tier 4 scans a second one at right angles to it, and tier 5 the whole box round the pod. The explored map takes all of it; the cockpit window shows one sheet at every tier ([ADR 0238](adr/0238-the-best-scanner-reads-its-box-by-the-cube-on-one-budget-for-the-server.md)).
 
 ### Camera
 
