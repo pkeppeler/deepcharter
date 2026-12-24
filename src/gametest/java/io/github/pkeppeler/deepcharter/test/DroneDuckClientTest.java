@@ -3,19 +3,17 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.client.sound.VoiceDuck;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundTuning;
-import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
+import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.Objects;
@@ -29,8 +27,6 @@ import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.GameType;
@@ -64,31 +60,19 @@ public class DroneDuckClientTest implements FabricClientGameTest {
             radio(context, heard);
 
             // A terminal's hum: ducked while its screen is open, back once it closes.
-            BlockPos[] pump = {BlockPos.ZERO};
-            singleplayer.getServer().runOnServer(server -> {
-                // A terminal opens only to a charter's member, in a powered town.
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                require(
-                        Charters.found(server, player.getUUID(), "Duck Test Charter")
-                                .isEmpty(),
-                        "founding should succeed");
-                TownPowers.switchOn(server);
-                ServerLevel level = player.level();
-                pump[0] = player.blockPosition().east(2);
-                TerminalBlock.place(
-                        level, pump[0], TerminalTypes.FUEL_PUMP.block().defaultBlockState(), 3);
-            });
+            // The layers are depth bands of the overworld, so a terminal stands beside the player down here.
+            BlockPos terminal = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpContract);
             ClientWait.until(
                     context,
-                    "the pump on the client",
+                    "the terminal on the client",
                     client -> Objects.requireNonNull(client.level)
-                            .getBlockState(pump[0])
-                            .is(TerminalTypes.FUEL_PUMP.block()));
+                            .getBlockState(terminal)
+                            .is(ContractTerminal.TYPE.block()));
             context.runOnClient(client -> {
                 client.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(0.0);
-                ClientPlayNetworking.send(new TerminalOpenPayload(pump[0]));
+                ClientPlayNetworking.send(new TerminalOpenPayload(terminal));
             });
-            ClientWait.until(context, "the pump's screen open", client -> client.gui.screen() != null);
+            ClientWait.until(context, "the terminal's screen open", client -> client.gui.screen() != null);
             context.waitTicks(QUIET_TICKS); // tick-wait: an absence has nothing to await, so it is given time to fail
             context.runOnClient(client -> {
                 require(drone(client, heard) >= FULL, "a muted hum ducked the drone to " + drone(client, heard));
