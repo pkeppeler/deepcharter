@@ -14,7 +14,6 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeUnlocks;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
-import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
@@ -41,18 +40,19 @@ import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Client GameTest for #1955: the parts catalogue never stops at an unexplained dead end. With the tow cable's recipe
- * known and no string ever carried, a real click on the lead in that recipe opens the lead, whose recipe the charter
- * does not know yet: the console says to carry string to learn it and shows the string, and a click on the string
- * follows the chain to salvage cloth, which no recipe makes, and says so, with a second line naming the salvage crate
- * it is found in (#1984). Every line sits inside the console's glass;
- * the widest lines keep their cell at the narrowest window; a recipe only its result teaches says to carry one. Once
- * string is carried, the lead's recipe is there, as the line promised.
+ * Client GameTest for #1955: the parts catalogue never stops at an unexplained dead end. With the pale stalk sign's
+ * recipe known and no fungal stalk ever carried, a real click on the planks in that recipe opens the planks, whose
+ * recipe the charter does not know yet: the console says to carry fungal stalk and shows it, and a click on the stalk
+ * follows the chain to its end, an item no recipe makes, and says so. Salvage cloth, which no recipe makes either, has
+ * a second line naming the salvage crate it is found in (#1984). Every line sits inside the console's glass; the widest
+ * lines keep their cell at the narrowest window; a recipe only its result teaches says to carry one. Once a stalk is
+ * carried, the planks' recipe is there, as the line promised.
  */
 public class CatalogueUnlockClientTest implements FabricClientGameTest {
-    private static final Item TOW_CABLE = PodRegistry.TOW_CABLE;
-    private static final Item SALVAGE_CLOTH =
-            BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", "salvage_cloth"));
+    private static final Item STALK_SIGN = item("stalk_sign");
+    private static final Item STALK_PLANKS = item("stalk_planks");
+    private static final Item FUNGAL_STALK = item("fungal_stalk");
+    private static final Item SALVAGE_CLOTH = item("salvage_cloth");
     /** The last slot of the main inventory, clear of what a new player is given. */
     private static final int SLOT = 35;
     /** The narrowest window the panels draw in (PartsCatalogueClientTest checks it is the edge). */
@@ -70,63 +70,67 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
             singleplayer
                     .getServer()
                     .runCommand("item replace entity @p container." + SLOT + " with "
-                            + BuiltInRegistries.ITEM.getKey(TOW_CABLE));
+                            + BuiltInRegistries.ITEM.getKey(STALK_SIGN));
             ClientWait.until(
                     context,
-                    "the tow cable's recipe, taught by holding one",
-                    client -> !known(client).recipesFor(TOW_CABLE).isEmpty());
+                    "the pale stalk sign's recipe, taught by holding one",
+                    client -> !known(client).recipesFor(STALK_SIGN).isEmpty());
             require(
-                    context.computeOnClient(client -> known(client).recipesFor(Items.LEAD))
+                    context.computeOnClient(client -> known(client).recipesFor(Items.STICK))
                             .isEmpty(),
-                    "no string carried yet, so the charter knows no lead recipe: this test needs it unknown");
+                    "no planks carried yet, so the charter knows no stick recipe: this test needs it unknown");
             context.runOnClient(client -> CatalogueScreens.resetState());
 
-            context.setScreen(() -> new RecipeConsoleScreen(null, TOW_CABLE, CatalogueState.Mode.RECIPES));
+            context.setScreen(() -> new RecipeConsoleScreen(null, STALK_SIGN, CatalogueState.Mode.RECIPES));
             ClientWait.screen(context, RecipeConsoleScreen.class);
             RecipeConsoleScreen console = context.computeOnClient(
                     client -> (RecipeConsoleScreen) Objects.requireNonNull(client.gui.screen()));
             context.waitTicks(2);
 
-            clickOn(context, console, Items.LEAD, "the lead in the tow cable's recipe");
-            requireLookup(context, console, Items.LEAD);
-            String carryString = carryLine(context, Items.STRING);
-            requireSays(context, console, carryString, "the lead's unknown recipe says what unlocks it");
-
-            clickOn(context, console, Items.STRING, "the string under the lead's unlock line");
-            requireLookup(context, console, Items.STRING);
+            clickOn(context, console, STALK_PLANKS, "the planks in the sign's recipe");
+            requireLookup(context, console, STALK_PLANKS);
             requireSays(
                     context,
                     console,
-                    carryLine(context, SALVAGE_CLOTH),
-                    "string's recipe, unknown until cloth is carried, says what unlocks it in turn");
+                    carryLine(context, FUNGAL_STALK),
+                    "the planks' unknown recipe says what unlocks it");
 
-            clickOn(context, console, SALVAGE_CLOTH, "the salvage cloth under string's unlock line");
-            requireLookup(context, console, SALVAGE_CLOTH);
+            clickOn(context, console, FUNGAL_STALK, "the stalk under the planks' unlock line");
+            requireLookup(context, console, FUNGAL_STALK);
             requireSays(
                     context,
                     console,
                     Component.translatable("deepcharter.catalogue.none.crafted").getString(),
-                    "cloth, which no recipe makes, says so: the chain ends explained");
-            List<Component> clothPlaces = context.computeOnClient(client -> clothPlaces(client));
+                    "a stalk, which no recipe makes, says so: the chain ends explained");
+
+            context.setScreen(() -> new RecipeConsoleScreen(null, SALVAGE_CLOTH, CatalogueState.Mode.RECIPES));
+            ClientWait.screen(context, RecipeConsoleScreen.class);
+            RecipeConsoleScreen cloth = context.computeOnClient(
+                    client -> (RecipeConsoleScreen) Objects.requireNonNull(client.gui.screen()));
+            context.waitTicks(2);
+            List<Component> clothPlaces = context.computeOnClient(client -> places(client));
             String crate = context.computeOnClient(
                     client -> SurfaceBlocks.SALVAGE_CRATE.getName().getString().toUpperCase(Locale.ROOT));
             String fromLine = context.computeOnClient(client -> CatalogueScene.fromLine(clothPlaces));
             require(
                     fromLine.contains(crate),
                     "salvage cloth's places name the " + crate + ", the line is '" + fromLine + "'");
-            requireSays(
-                    context, console, fromLine, "under NOT CRAFTED, a second line says where cloth is found (#1984)");
+            requireSays(context, cloth, fromLine, "under NOT CRAFTED, a second line says where cloth is found (#1984)");
 
             context.setScreen(() -> null);
             theLongestLinesKeepTheirCell(context);
             theLongestSourceLinesFit(context);
             aRecipeOnlyItsResultTeachesSaysToCarryOne(context);
-            singleplayer.getServer().runCommand("give @p minecraft:string 5");
+            singleplayer.getServer().runCommand("give @p deepcharter:fungal_stalk 1");
             ClientWait.until(
                     context,
-                    "the lead's recipe, once string is carried, as the line promised",
-                    client -> !known(client).recipesFor(Items.LEAD).isEmpty());
+                    "the planks' recipe, once a stalk is carried, as the line promised",
+                    client -> !known(client).recipesFor(STALK_PLANKS).isEmpty());
         }
+    }
+
+    private static Item item(String path) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", path));
     }
 
     private static PartsCatalogue known(Minecraft client) {
@@ -167,7 +171,7 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
         context.setScreen(() -> null);
     }
 
-    private static List<Component> clothPlaces(Minecraft client) {
+    private static List<Component> places(Minecraft client) {
         return RecipeUnlocks.of(SALVAGE_CLOTH, known(client)) instanceof RecipeUnlocks.Unlock.NotCrafted(var places)
                 ? places
                 : List.of();

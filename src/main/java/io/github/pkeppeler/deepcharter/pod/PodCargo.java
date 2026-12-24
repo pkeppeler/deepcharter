@@ -328,7 +328,7 @@ public final class PodCargo {
     /** The ore in the hold, in slot order, each slot's stack a copy; empty while the saved cargo is unreadable. */
     public List<Entry> entries() {
         return held().filter(stack -> OreRegistry.typeOf(stack).isPresent())
-                .map(stack -> new Entry(stack, OreEncumbrance.massOf(stack)))
+                .map(stack -> new Entry(stack, OreEncumbrance.podMassOf(stack)))
                 .toList();
     }
 
@@ -436,7 +436,7 @@ public final class PodCargo {
         int used = 0;
         for (ItemStack stack : slots) {
             if (!stack.isEmpty()) {
-                mass += OreEncumbrance.massOf(stack);
+                mass += OreEncumbrance.podMassOf(stack);
                 used++;
             }
         }

@@ -87,7 +87,9 @@ public class PodScreenClientTest implements FabricClientGameTest {
                     "the hold's two ore and their mass",
                     client -> screen.getMenu().holdSlot(0).getItem().is(OreRegistry.item(OreType.GOLDIUM))
                             && screen.getMenu().holdSlot(1).getItem().is(OreRegistry.item(OreType.EINSTEINIUM))
-                            && screen.getMenu().massTenths() == GOLDIUM_AND_EINSTEINIUM_TENTHS,
+                            && screen.getMenu().massTenths()
+                                    == GOLDIUM_AND_EINSTEINIUM_TENTHS
+                                            + OreEncumbrance.tenths(RACKED * PodLiningTuning.DEFAULT.brickMass()),
                     client -> "hold " + screen.getMenu().holdSlot(0).getItem() + ", "
                             + screen.getMenu().holdSlot(1).getItem() + ", mass "
                             + screen.getMenu().massTenths());
@@ -100,6 +102,7 @@ public class PodScreenClientTest implements FabricClientGameTest {
             showsTheRack(context, screen);
             weighsTheStrongbox(context, singleplayer, screen);
             movesThroughTheOffhand(context, singleplayer, screen);
+            movesDirtThroughTheHopper(context, singleplayer, screen);
             context.takeScreenshot("pod-screen-client");
 
             RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
@@ -291,6 +294,50 @@ public class PodScreenClientTest implements FabricClientGameTest {
                         && screen.getMenu().fuelTenths() > 0,
                 client -> "fuel slot " + screen.getMenu().fuelSlot().getItem() + ", gauge "
                         + screen.getMenu().fuelTenths() + "/" + screen.getMenu().tankTenths());
+    }
+
+    /**
+     * #2274: with a hopper fitted, a click drags dirt from the pack into a hopper slot, a shift-click sends it back,
+     * and a shift-click from the pack puts it in the hopper again, all with the real cursor.
+     */
+    private static void movesDirtThroughTheHopper(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = pod(server);
+            CharterId charter = PodComponents.registration(pod).orElseThrow().owner();
+            PodComponents.installAndDropReplaced(
+                    pod, ComponentItems.mint(server, ComponentTrack.SPOIL_HOPPER, 1, charter));
+        });
+        ClientWait.until(
+                context,
+                "the hopper's slots",
+                client -> screen.getMenu().hopperSlot(0).isActive()
+                        && screen.readouts().contains("SPOIL 0/" + PodLiningTuning.DEFAULT.spoilCapacity()));
+        SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.DIRT));
+        SlotClicks.click(context, screen, screen.getMenu().hopperSlot(0));
+        awaitHopper(context, singleplayer, 20, "a click puts the dirt in the hopper");
+        SlotClicks.shiftClick(context, screen, screen.getMenu().hopperSlot(0));
+        awaitHopper(context, singleplayer, 0, "a shift-click sends it back to the pack");
+        SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.AIR));
+        SlotClicks.shiftClick(context, screen, SlotClicks.inventorySlot(context, screen, Items.DIRT));
+        awaitHopper(context, singleplayer, 20, "a shift-click from the pack puts it in the hopper");
+    }
+
+    private static void awaitHopper(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, int blocks, String what) {
+        ClientWait.until(
+                context,
+                what,
+                () -> singleplayer
+                                .getServer()
+                                .computeOnServer(
+                                        server -> PodLining.of(pod(server)).spoil())
+                        == blocks,
+                () -> "hopper "
+                        + singleplayer
+                                .getServer()
+                                .computeOnServer(
+                                        server -> PodLining.of(pod(server)).spoil()));
     }
 
     /** #1649: the readouts name the brick rack and its size, so a fused brick has a place on screen. */

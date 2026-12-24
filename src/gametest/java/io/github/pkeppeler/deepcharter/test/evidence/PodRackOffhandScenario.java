@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -79,7 +80,7 @@ public class PodRackOffhandScenario extends EvidenceScenario {
                 PodComponents.register(pod, charter);
                 PodComponents.installAndDropReplaced(
                         pod, ComponentItems.mint(server, ComponentTrack.SPOIL_HOPPER, 1, charter));
-                PodLining.modify(pod, lining -> new PodLining.State(SPOIL, RACKED, 0, false, false));
+                PodLining.modify(pod, lining -> LiningStocks.state(SPOIL, RACKED, 0, false, false));
                 player.getInventory().add(new ItemStack(Items.TORCH, 8));
                 player.setShiftKeyDown(true);
                 UseEntity.on(player, player.level(), InteractionHand.MAIN_HAND, pod);

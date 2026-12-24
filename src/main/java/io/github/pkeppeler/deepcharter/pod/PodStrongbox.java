@@ -155,7 +155,7 @@ public record PodStrongbox(List<ItemStack> slots) {
         return readable(pod)
                 .map(box -> (float) box.slots().stream()
                         .filter(stack -> !stack.isEmpty())
-                        .mapToDouble(OreEncumbrance::massOf)
+                        .mapToDouble(OreEncumbrance::podMassOf)
                         .sum())
                 .orElse(0f);
     }

@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -171,7 +172,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // not charged.
             singleplayer
                     .getServer()
-                    .runOnServer(server -> PodLining.modify(parkedPod(server), state -> state.withSpoil(4)));
+                    .runOnServer(
+                            server -> PodLining.modify(parkedPod(server), state -> LiningStocks.withSpoil(state, 4)));
             context.clickScreenButton("MAKE SLAG BRICK");
             ClientWait.until(
                     context,
@@ -200,7 +202,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // #470: forty-eight spoil are two salvage crates in the pack, and the account is not charged.
             singleplayer
                     .getServer()
-                    .runOnServer(server -> PodLining.modify(parkedPod(server), state -> state.withSpoil(48)));
+                    .runOnServer(
+                            server -> PodLining.modify(parkedPod(server), state -> LiningStocks.withSpoil(state, 48)));
             context.clickScreenButton("PRESS CRATE");
             ClientWait.until(
                     context,

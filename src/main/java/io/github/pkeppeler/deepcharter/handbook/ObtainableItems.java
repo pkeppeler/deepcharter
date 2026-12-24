@@ -32,7 +32,30 @@ public final class ObtainableItems {
     public static final TagKey<Item> LISTED =
             TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "obtainable"));
 
+    /**
+     * Items from below layer 1, which the catalogue does not bring up unasked (#2261, ADR 0066): a search shows none
+     * of them greyed, and one is named as the thing to carry only when the charter knows its own recipe or nothing
+     * nearer teaches the recipe. The tag is synced, so the client reads it.
+     */
+    public static final TagKey<Item> CATALOGUE_UNNAMED =
+            TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "catalogue_unnamed"));
+
+    /**
+     * Items first found in layer 1, so the catalogue names a surface item to carry before one of these (#2261). Synced,
+     * as {@link #CATALOGUE_UNNAMED} is.
+     */
+    public static final TagKey<Item> CATALOGUE_LAYER_1 =
+            TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "catalogue_layer_1"));
+
     private ObtainableItems() {}
+
+    /** How deep a player goes for the stack's item: 0 the surface, 1 layer 1, 2 below it. */
+    public static int catalogueDepth(ItemStack stack) {
+        if (stack.is(CATALOGUE_UNNAMED)) {
+            return 2;
+        }
+        return stack.is(CATALOGUE_LAYER_1) ? 1 : 0;
+    }
 
     private static boolean isObtainable(Holder<Item> item) {
         return !BuiltInRegistries.ITEM.getKey(item.value()).getNamespace().equals(Identifier.DEFAULT_NAMESPACE)
