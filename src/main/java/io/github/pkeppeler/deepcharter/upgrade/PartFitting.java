@@ -55,10 +55,6 @@ public final class PartFitting {
         /** The world's saved serials are of a version this build cannot read, so no part can be numbered. */
         SERIALS_UNREADABLE;
 
-        public Component message(ComponentTrack track) {
-            return message(track, 1);
-        }
-
         /**
          * The line for a unit of {@code tier}: the part, the tier below and the unit's tier, so a refusal of a tiered
          * unit (#1653) names the tier it needs and how to fit it.

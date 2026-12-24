@@ -297,7 +297,7 @@ public class PodScreenTest {
     @GameTest
     public void aWrongUnitIsRefusedWithAReasonAndKept(GameTestHelper helper) {
         Scene scene = scene(helper);
-        Component already = PartFitting.Refusal.ALREADY_FITTED.message(ComponentTrack.HULL);
+        Component already = PartFitting.Refusal.ALREADY_FITTED.message(ComponentTrack.HULL, 1);
         scene.mock().announceChannel(MenuRefusalPayload.TYPE);
         Item drill = PartUnits.unit(ComponentTrack.DRILL);
         Item hull = PartUnits.unit(ComponentTrack.HULL);

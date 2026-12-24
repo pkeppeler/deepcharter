@@ -1159,13 +1159,7 @@ public final class PodMenu extends SlottedMenu {
      * i}. It hands out the hold's own stacks, so a click changes the hold and nothing else; a pod that is gone shows
      * nothing.
      */
-    private static final class HoldView implements Container {
-        private final PodEntity owner;
-
-        HoldView(PodEntity owner) {
-            this.owner = owner;
-        }
-
+    private record HoldView(PodEntity owner) implements Container {
         private boolean gone() {
             return owner.isRemoved();
         }
