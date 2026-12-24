@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TerminalTestTypes;
@@ -576,53 +577,59 @@ public class TerminalFrameworkTest {
         }
     }
 
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void aPodIsParkedWithinEightBlocksOfTheMiddleOfTheTerminalAndIsServedNearestFirst(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        MockPlayer member = charterMember(helper, "Parker");
-        MockPlayer other = charterMember(helper, "Stranger");
-        Charter ours =
-                Charters.charterOfOrThrow(server, member.player().getUUID()).orElseThrow();
         BlockPos terminal = helper.absolutePos(new BlockPos(2, 1, 2));
         Vec3 centre = Vec3.atCenterOf(terminal);
-        List<PodEntity> pods = new ArrayList<>();
-        try {
-            PodEntity far = pod(helper, centre.add(5, 0, 0), ours);
-            PodEntity near = pod(helper, centre.add(0, 0, 3), ours);
-            PodEntity edge = pod(helper, centre.add(0, 0, -7.9), ours);
-            PodEntity outside = pod(helper, centre.add(-8.1, 0, 0), ours);
-            PodEntity foreign = pod(
-                    helper,
-                    centre.add(1, 0, 0),
-                    Charters.charterOfOrThrow(server, other.player().getUUID()).orElseThrow());
-            pods.addAll(List.of(far, near, edge, outside, foreign));
+        // Two of the pods stand past the structure, where a chunk that does not take entities yet hides them.
+        List<BlockPos> past =
+                List.of(BlockPos.containing(centre.add(0, 0, -7.9)), BlockPos.containing(centre.add(-8.1, 0, 0)));
+        FarChunks.awaitAllEntityTicking(helper, helper.getLevel(), past, () -> {
+            MinecraftServer server = helper.getLevel().getServer();
+            MockPlayer member = charterMember(helper, "Parker");
+            MockPlayer other = charterMember(helper, "Stranger");
+            Charter ours =
+                    Charters.charterOfOrThrow(server, member.player().getUUID()).orElseThrow();
+            List<PodEntity> pods = new ArrayList<>();
+            try {
+                PodEntity far = pod(helper, centre.add(5, 0, 0), ours);
+                PodEntity near = pod(helper, centre.add(0, 0, 3), ours);
+                PodEntity edge = pod(helper, centre.add(0, 0, -7.9), ours);
+                PodEntity outside = pod(helper, centre.add(-8.1, 0, 0), ours);
+                PodEntity foreign = pod(
+                        helper,
+                        centre.add(1, 0, 0),
+                        Charters.charterOfOrThrow(server, other.player().getUUID())
+                                .orElseThrow());
+                pods.addAll(List.of(far, near, edge, outside, foreign));
 
-            List<PodEntity> parked = Terminals.parkedPods(helper.getLevel(), terminal);
-            if (!parked.equals(List.of(foreign, near, far, edge))) {
-                throw failure(
-                        helper,
-                        "pods parked at a terminal are those within 8 blocks, nearest first: expected the foreign pod, the near, the far and the edge pod, got %s",
-                        parked.stream()
-                                .map(pod -> pod.position().subtract(centre))
-                                .toList());
+                List<PodEntity> parked = Terminals.parkedPods(helper.getLevel(), terminal);
+                if (!parked.equals(List.of(foreign, near, far, edge))) {
+                    throw failure(
+                            helper,
+                            "pods parked at a terminal are those within 8 blocks, nearest first: expected the foreign pod, the near, the far and the edge pod, got %s",
+                            parked.stream()
+                                    .map(pod -> pod.position().subtract(centre))
+                                    .toList());
+                }
+                List<PodEntity> ownedByTheMember = Terminals.parkedPods(helper.getLevel(), terminal, Optional.of(ours));
+                if (!ownedByTheMember.equals(List.of(near, far, edge))) {
+                    throw failure(
+                            helper,
+                            "a charter is served only the pods PodComponents.mayAccess allows it, nearest first, got %s",
+                            ownedByTheMember.stream()
+                                    .map(pod -> pod.position().subtract(centre))
+                                    .toList());
+                }
+                if (!Terminals.parkedPods(helper.getLevel(), terminal, Optional.empty())
+                        .equals(List.of())) {
+                    throw failure(helper, "a player on no charter may use no pod that a charter owns");
+                }
+                helper.succeed();
+            } finally {
+                pods.forEach(PodEntity::discard);
             }
-            List<PodEntity> ownedByTheMember = Terminals.parkedPods(helper.getLevel(), terminal, Optional.of(ours));
-            if (!ownedByTheMember.equals(List.of(near, far, edge))) {
-                throw failure(
-                        helper,
-                        "a charter is served only the pods PodComponents.mayAccess allows it, nearest first, got %s",
-                        ownedByTheMember.stream()
-                                .map(pod -> pod.position().subtract(centre))
-                                .toList());
-            }
-            if (!Terminals.parkedPods(helper.getLevel(), terminal, Optional.empty())
-                    .equals(List.of())) {
-                throw failure(helper, "a player on no charter may use no pod that a charter owns");
-            }
-            helper.succeed();
-        } finally {
-            pods.forEach(PodEntity::discard);
-        }
+        });
     }
 
     @GameTest

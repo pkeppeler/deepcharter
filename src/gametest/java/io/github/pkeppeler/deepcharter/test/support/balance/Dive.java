@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -9,6 +10,7 @@ import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
@@ -26,15 +28,24 @@ import org.jspecify.annotations.Nullable;
  * and out of the bore until the hold is full, the pod can lift no more or the tank says go home, then up, sold, mended
  * and refuelled. It counts expected ore, so a dive holds fractions of one and the same code gives the same dive always.
  *
+ * <p>The rock strikes on the way ({@link Hazards}). At each step some share of dives has lost enough hull to go home
+ * with what is aboard, and some share is a wreck, which the pilot tows home and has restored, hold and all. So every
+ * number here is the average over what can happen, but {@code end} and {@code spare}, which are the dive that nothing
+ * cut short.
+ *
  * @param seconds   the whole dive, town included
  * @param toSale    seconds from reaching the layer to the sale
  * @param ores      ores and finds sold
  * @param gross     dollars they sold for
- * @param costs     dollars of fuel, hull repair and charges
+ * @param costs     dollars of fuel, hull repair, charges, coolant and wrecks brought back
  * @param litres    fuel burned
  * @param end       what ended it
  * @param rows      rows of the zone it went down
  * @param wallsLeft ores in sight that it left for the next dive
+ * @param spare     the share of the tank left on landing
+ * @param cutShort  the chance that the pilot went home early for the hull's sake
+ * @param wreck     the chance that it ended in a wreck
+ * @param harm      hull points that the rock takes on average from a dive that nothing cuts short
  */
 public record Dive(
         double seconds,
@@ -45,8 +56,13 @@ public record Dive(
         double litres,
         End end,
         double rows,
-        double wallsLeft) {
+        double wallsLeft,
+        double spare,
+        double cutShort,
+        double wreck,
+        double harm) {
     private static final double TICKS_PER_SECOND = 20;
+
     /** What sends a pilot home. */
     public enum End {
         HOLD_FULL("full hold"),
@@ -113,8 +129,7 @@ public record Dive(
      */
     static Dive run(
             Pilot pilot,
-            Chassis chassis,
-            PodStats stats,
+            RealPods.Fit fit,
             int layer,
             ZoneOre zone,
             double rowsBefore,
@@ -122,25 +137,13 @@ public record Dive(
             double walls,
             @Nullable Luck luck,
             Prices prices) {
+        Chassis chassis = fit.chassis();
+        PodStats stats = fit.stats();
         double shaft = rowsAbove(layer) + rowsBefore;
         double sale = outpost(layer) > 0 ? OutpostTuning.DEFAULT.sellPercent() / 100.0 : 1;
-        List<Ware> picked = zone.picked(pilot.get(Assumption.SEEN_PER_TAKEN));
-        double pickedValue = 0;
-        double pickedMass = 0;
-        for (Ware ware : picked) {
-            pickedValue += ware.share() * price(ware, layer, sale, prices);
-            pickedMass += ware.share() * ware.mass();
-        }
-        double boredPerRow = 0;
-        double boredValue = 0;
-        double boredMass = 0;
+        Aboard picked = Aboard.of(zone.picked(pilot.get(Assumption.SEEN_PER_TAKEN)), 1, layer, sale, prices);
         double yield = pilot.get(Assumption.BORE_YIELD) * zone.rockShare() * chassis.slabCells();
-        for (Ware ware : zone.inRock()) {
-            boredPerRow += yield * ware.share();
-            boredValue += yield * ware.share() * price(ware, layer, sale, prices);
-            boredMass += yield * ware.share() * ware.mass();
-        }
-        double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft));
+        Aboard bored = Aboard.of(zone.inRock(), yield, layer, sale, prices);
         double work = 0;
         double rows = 0;
         double ores = 0;
@@ -151,15 +154,21 @@ public record Dive(
         double moving = stats.movingLitresPerSecond() + stats.idleLitresPerSecond();
         double drilling = stats.drillingLitresPerSecond() + stats.idleLitresPerSecond();
         double leastClimb = pilot.get(Assumption.LEAST_CLIMB) * EarlyRunModel.climbSpeed(stats, 0f);
+        double waste = 1 - zone.chanceInRock();
+        double oreInSlab = 1 - Math.pow(waste, chassis.slabCells());
+        Hazards hazards = new Hazards(pilot, fit);
+        double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft), (float) hazards.extraMass());
+        double turnBack = pilot.get(Assumption.TURN_BACK);
+        Sum sum = new Sum(prices, layer, zone.companyRock() ? pilot.get(Assumption.CHARGES) : 0);
+        double cutShort = 0;
+        double wreck = 0;
         End end;
         while (true) {
             int depth = (int) Math.round(
                     LayerTuning.DEFAULT.seaLevel() - CampaignBands.layer(layer).topExclusive() + rowsBefore + rows);
             double fly;
             double drill;
-            double moreOres;
-            double moreValue;
-            double moreMass;
+            Aboard more;
             boolean fromWall = inSight >= 1;
             if (fromWall) {
                 fly = pilot.get(Assumption.AIM_SECONDS)
@@ -168,73 +177,214 @@ public record Dive(
                                 / (stats.horizontalSpeed()
                                         * (flooded(layer) ? PodWaterTuning.DEFAULT.driveShare() : 1)
                                         * TICKS_PER_SECOND);
-                drill = PodDrill.drillTicks(stats, oreHardness(), depth) / TICKS_PER_SECOND;
-                moreOres = 1;
+                // The slab with the ore in it, and those of plain rock on the way to it.
+                drill = (Math.min(1, zone.slabsPerOre()) * PodDrill.drillTicks(stats, oreHardness(), depth)
+                                + Math.max(0, zone.slabsPerOre() - 1)
+                                        * PodDrill.drillTicks(stats, rockHardness(), depth))
+                        / TICKS_PER_SECOND;
                 if (luck == null) {
-                    moreValue = pickedValue;
-                    moreMass = pickedMass;
+                    more = new Aboard(1, picked.value(), picked.mass());
                 } else {
                     Ware next = luck.next(zone, prices);
-                    moreValue = price(next, layer, sale, prices);
-                    moreMass = next.mass();
+                    more = new Aboard(1, price(next, layer, sale, prices), next.mass());
                 }
             } else if (rows >= rowsLeft) {
                 end = End.ZONE_DONE;
                 break;
             } else {
                 fly = (1 - zone.rockShare()) / (EarlyRunModel.DRIVE_DOWN_SINK * TICKS_PER_SECOND);
-                drill = zone.rockShare() * PodDrill.drillTicks(stats, rockHardness(), depth) / TICKS_PER_SECOND;
-                moreOres = boredPerRow;
-                moreValue = boredValue;
-                moreMass = boredMass;
+                // A slab takes as long as its hardest block.
+                drill = zone.rockShare()
+                        * (oreInSlab * PodDrill.drillTicks(stats, oreHardness(), depth)
+                                + (1 - oreInSlab) * PodDrill.drillTicks(stats, rockHardness(), depth))
+                        / TICKS_PER_SECOND;
+                more = bored;
             }
-            if (ores + moreOres > stats.cargoSlots()) {
-                end = End.HOLD_FULL;
-                break;
-            }
-            if (EarlyRunModel.climbSpeed(stats, (float) (mass + moreMass)) < leastClimb) {
-                end = End.TOO_HEAVY;
-                break;
-            }
-            double burned = litres + fly * moving + drill * drilling;
-            double home = upSeconds(stats, shaft + rows + 1, mass + moreMass) * moving;
-            if (burned + home + keep > stats.tankLitres()) {
-                end = End.FUEL;
-                break;
-            }
-            litres = burned;
-            work += fly + drill;
-            ores += moreOres;
-            gross += moreValue;
-            mass += moreMass;
+            double spoil = waste
+                    * (fromWall
+                            ? zone.slabsPerOre() * chassis.boreWidth() * chassis.boreHeight()
+                            : zone.rockShare() * chassis.slabCells());
+            Step step = new Step(more.ores(), more.mass() + hazards.spoilMass(spoil), fly * moving + drill * drilling);
+            Room room = new Room(
+                    stats.cargoSlots() - ores,
+                    mass + hazards.extraMass(),
+                    leastClimb,
+                    stats.tankLitres() - keep - litres,
+                    shaft + rows + 1,
+                    moving);
+            @Nullable End full = room.ends(stats, step, 1);
+            // The last ore or row counts for the share of it that still fits: a pilot picks a lighter ore, or stops
+            // halfway, and a part that lifts a little more shows.
+            double part = full == null ? 1 : room.most(stats, step);
+            litres += part * step.litres();
+            work += part * (fly + drill);
+            ores += part * more.ores();
+            gross += part * more.value();
+            mass += part * more.mass();
+            hazards.spoil(part * spoil);
             if (fromWall) {
-                inSight--;
+                inSight -= part;
+                hazards.ore(zone, depth, part);
             } else {
-                rows++;
-                inSight += zone.wallPerRow() / pilot.get(Assumption.SEEN_PER_TAKEN);
+                rows += part;
+                inSight += part * zone.wallPerRow() / pilot.get(Assumption.SEEN_PER_TAKEN);
+                hazards.row(zone, depth, part);
+            }
+            double pause = hazards.takePause();
+            work += pause;
+            litres += pause * stats.idleLitresPerSecond();
+            HullChance.Leaving hurt = hazards.hull().turnBack(turnBack);
+            double lost = hazards.hull().takeWrecked();
+            if (hurt.share() + lost > 0) {
+                double up = upSeconds(stats, shaft + rows, mass + hazards.extraMass());
+                Load load = new Load(ores, gross, rows, inSight, hazards.quenched());
+                sum.home(hurt.share(), work + up, litres + up * moving, hurt.hullLost(), load);
+                // The pilot rides back, and the tow takes the place of the climb.
+                sum.home(lost, work + pilot.get(Assumption.TOW_SECONDS), litres, 0, load);
+                sum.costs += lost * towedHome(chassis, prices);
+                cutShort += hurt.share();
+                wreck += lost;
+            }
+            if (full != null) {
+                end = full;
+                break;
             }
         }
-        double up = upSeconds(stats, shaft + rows, mass);
-        litres += up * moving;
-        double litrePrice = prices.of(Entries.of("fuel/litre"))
-                * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
-        double costs = litres * litrePrice
-                + pilot.get(Assumption.HULL_LOST) * prices.of(Entries.of("repair/hull_point"))
-                + (zone.companyRock()
-                        ? pilot.get(Assumption.CHARGES) * prices.of(Entries.of("item/blasting_charge"))
-                        : 0);
+        double up = upSeconds(stats, shaft + rows, mass + hazards.extraMass());
+        HullChance.Leaving whole = hazards.hull().leave();
+        sum.home(
+                whole.share(),
+                work + up,
+                litres + up * moving,
+                whole.hullLost(),
+                new Load(ores, gross, rows, inSight, hazards.quenched()));
         double town = pilot.get(Assumption.TOWN_SECONDS);
-        double inLayer = downSeconds(rowsBefore) + work + up;
         return new Dive(
-                downSeconds(shaft) + work + up + town,
-                inLayer + town / 2,
-                ores,
-                gross,
-                costs,
-                litres,
+                downSeconds(shaft) + sum.seconds + town,
+                downSeconds(rowsBefore) + sum.seconds + town / 2,
+                sum.ores,
+                sum.gross,
+                sum.costs,
+                sum.litres,
                 end,
-                rows,
-                inSight);
+                sum.rows,
+                sum.wallsLeft,
+                1 - (litres + up * moving) / stats.tankLitres(),
+                cutShort,
+                wreck,
+                hazards.harm());
+    }
+
+    /** What an ore off a wall or a row bored puts in the hold, on average, and what it sells for. */
+    private record Aboard(double ores, double value, double mass) {
+        /** {@code wares}, {@code count} of them in all, each by its share. */
+        private static Aboard of(List<Ware> wares, double count, int layer, double sale, Prices prices) {
+            double ores = 0;
+            double value = 0;
+            double mass = 0;
+            for (Ware ware : wares) {
+                ores += count * ware.share();
+                value += count * ware.share() * price(ware, layer, sale, prices);
+                mass += count * ware.share() * ware.mass();
+            }
+            return new Aboard(ores, value, mass);
+        }
+    }
+
+    /** What the next ore or row brings aboard and burns. */
+    private record Step(double ores, double mass, double litres) {}
+
+    /**
+     * What the pod has room for.
+     *
+     * @param ores    slots left in the hold
+     * @param mass    what it carries
+     * @param climb   the least climb its pilot settles for
+     * @param litres  what the tank has over its spare
+     * @param blocks  the way home
+     * @param burning litres a second on it
+     */
+    private record Room(double ores, double mass, double climb, double litres, double blocks, double burning) {
+        /** What stops the pod from taking {@code part} of {@code step}; null for nothing. */
+        private @Nullable End ends(PodStats stats, Step step, double part) {
+            if (part * step.ores() > ores) {
+                return End.HOLD_FULL;
+            }
+            double loaded = mass + part * step.mass();
+            if (EarlyRunModel.climbSpeed(stats, (float) loaded) < climb) {
+                return End.TOO_HEAVY;
+            }
+            return part * step.litres() + upSeconds(stats, blocks, loaded) * burning > litres ? End.FUEL : null;
+        }
+
+        /** The largest part of {@code step} that nothing stops, to a thousandth. */
+        private double most(PodStats stats, Step step) {
+            double fits = 0;
+            double not = 1;
+            while (not - fits > 0.001) {
+                double half = (fits + not) / 2;
+                if (ends(stats, step, half) == null) {
+                    fits = half;
+                } else {
+                    not = half;
+                }
+            }
+            return fits;
+        }
+    }
+
+    /** What a pod comes home with, and what it leaves behind. */
+    private record Load(double ores, double gross, double rows, double wallsLeft, double quenched) {}
+
+    /** The average over the ways one dive can go: each adds what it brought, times its share. */
+    private static final class Sum {
+        private final Prices prices;
+        private final double litrePrice;
+        private final double charges;
+        private double seconds;
+        private double ores;
+        private double gross;
+        private double costs;
+        private double litres;
+        private double rows;
+        private double wallsLeft;
+
+        private Sum(Prices prices, int layer, double charges) {
+            this.prices = prices;
+            this.litrePrice = prices.of(Entries.of("fuel/litre"))
+                    * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
+            this.charges = charges;
+        }
+
+        /** @param hullLost the hull to mend, already summed over the share */
+        private void home(double share, double seconds, double litres, double hullLost, Load load) {
+            this.seconds += share * seconds;
+            this.litres += share * litres;
+            ores += share * load.ores();
+            gross += share * load.gross();
+            rows += share * load.rows();
+            wallsLeft += share * load.wallsLeft();
+            costs += share * litres * litrePrice
+                    + hullLost * prices.of(Entries.of("repair/hull_point"))
+                    + share * charges * prices.of(Entries.of("item/blasting_charge"))
+                    + share
+                            * load.quenched()
+                            * prices.of(Entries.of("fuel/coolant_canister"))
+                            / PodCoolantTuning.DEFAULT.quenchesPerCanister();
+        }
+    }
+
+    /** Dollars to bring a wreck of {@code chassis} back to work: the tug that tows it, the restore and its catalyst. */
+    static double towedHome(Chassis chassis, Prices prices) {
+        return prices.of(Entries.of("hangar/tug"))
+                + prices.of(Entries.of("restore/" + chassis.id()))
+                + HangarTuning.DEFAULT
+                        .restoreCost(chassis)
+                        .catalyst()
+                        .map(catalyst -> catalyst.count()
+                                * prices.of(Entries.of(
+                                        "catalyst/" + catalyst.ore().itemId().getPath())))
+                        .orElse(0.0);
     }
 
     private static float oreHardness() {
