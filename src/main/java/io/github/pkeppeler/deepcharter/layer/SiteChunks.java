@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
@@ -29,11 +30,9 @@ final class SiteChunks {
 
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> answers = new Answers());
-    }
-
-    /** Records that {@code chunk} was just drawn. */
-    static void finished(ServerLevel level, ChunkPos chunk) {
-        answers.finished.put(key(level, chunk), true);
+        // A chunk read as unfinished that generates later. A chunk never asked about is read from disk when it is.
+        ServerChunkEvents.CHUNK_LOAD.register(
+                (level, chunk, newlyGenerated) -> answers.finished.replace(key(level, chunk.getPos()), true));
     }
 
     /** Whether {@code chunk} is finished; empty while its saved data is still being read. */

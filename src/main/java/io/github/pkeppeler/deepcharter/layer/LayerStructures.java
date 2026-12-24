@@ -43,7 +43,6 @@ public final class LayerStructures {
     private LayerStructures() {}
 
     public static void init() {
-        SiteChunks.init();
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, newlyGenerated) -> {
             if (newlyGenerated) {
                 draw(level, chunk);
@@ -210,9 +209,6 @@ public final class LayerStructures {
     /** A pod that cannot be made is logged and skips its own site only: it must not drop the blocks of the other sites in the chunk. */
     private static void placeWreck(ServerLevel level, StructureSite site, LevelChunk chunk, boolean famous) {
         try {
-            if (ChunkPos.containing(site.origin()).equals(chunk.getPos())) {
-                SiteChunks.finished(level, chunk.getPos());
-            }
             ProspectorWrecks.place(level, site, chunk.getPos(), famous);
         } catch (RuntimeException e) {
             DeepCharter.LOGGER.error(
@@ -243,46 +239,6 @@ public final class LayerStructures {
             }
         }
         return sites;
-    }
-
-    /**
-     * The places within {@code range} blocks of {@code from} where a Prospector wreck will lie once its site's chunk
-     * is first generated: they are drawn from the world's seed, so none is loaded to find them. A site whose chunk has
-     * been finished is left out, as its pod, if it still lies there, is the server's to know; so is PROSPECTOR-0002's.
-     * A site whose chunk has not been read yet is left out too, until it has ({@link SiteChunks}).
-     */
-    public static List<BlockPos> unvisitedWrecks(ServerLevel level, BlockPos from, int range) {
-        StructureKind kind = StructureKind.WRECK;
-        Optional<BlockPos> conduit = Colony.plannedAnchor(level.getServer(), ColonyAnchor.CONDUIT);
-        Optional<Band> band = layerBands(level).stream()
-                .filter(found -> found.layer() == kind.layer())
-                .findFirst();
-        if (conduit.isEmpty()
-                || band.isEmpty()
-                || from.getY() + range < band.get().minY()
-                || from.getY() - range > band.get().maxY()) {
-            return List.of();
-        }
-        int spacing = LayerTuning.DEFAULT.structureSpacing();
-        Optional<StructureSite> famous = prospector(level);
-        List<BlockPos> wrecks = new ArrayList<>();
-        for (int cellX = Math.floorDiv(from.getX() - range, spacing);
-                cellX <= Math.floorDiv(from.getX() + range, spacing);
-                cellX++) {
-            for (int cellZ = Math.floorDiv(from.getZ() - range, spacing);
-                    cellZ <= Math.floorDiv(from.getZ() + range, spacing);
-                    cellZ++) {
-                StructureSite site = StructureSite.in(
-                        level.getSeed(), kind, band.get().minY(), band.get().height(), cellX, cellZ, conduit.get());
-                if (site.origin().distSqr(from) <= (double) range * range
-                        && !famous.filter(site::equals).isPresent()
-                        && SiteChunks.isFinished(level, ChunkPos.containing(site.origin()))
-                                .equals(Optional.of(false))) {
-                    wrecks.add(site.origin());
-                }
-            }
-        }
-        return wrecks;
     }
 
     /** The site of {@code kind} nearest to {@code target} on the map (heights do not count), in the layer {@code kind} belongs to. */

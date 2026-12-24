@@ -4,7 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.layer.LayerStructures;
+import io.github.pkeppeler.deepcharter.layer.UnvisitedWrecks;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -35,7 +35,7 @@ import net.minecraft.world.phys.AABB;
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
  * were last seen, and the wreck sites in ground nobody has visited, which the world's seed places
- * ({@link LayerStructures#unvisitedWrecks}). The Badger's shrine is not computed: it is found by going there, so a
+ * ({@link UnvisitedWrecks}). The Badger's shrine is not computed: it is found by going there, so a
  * reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
@@ -202,7 +202,7 @@ public final class WreckLocator {
                 }
             }
         });
-        for (BlockPos site : LayerStructures.unvisitedWrecks(level, from, range)) {
+        for (BlockPos site : UnvisitedWrecks.within(level, from, range)) {
             nearest.consider(site, Whose.NOBODY, () -> WreckHold.UNKNOWN);
         }
         return nearest.reading();

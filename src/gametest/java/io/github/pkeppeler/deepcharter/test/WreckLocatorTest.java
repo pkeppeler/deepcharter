@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.TestSiteChunks;
+import io.github.pkeppeler.deepcharter.layer.UnvisitedWrecks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
@@ -382,7 +383,7 @@ public class WreckLocatorTest {
             DeepCharter.LOGGER.info("A locator reading takes {} us", (System.nanoTime() - start) / 1_000_000.0);
             StructureSite famous = LayerStructures.prospector(level)
                     .orElseThrow(() -> failure(helper, "there is a PROSPECTOR-0002 site"));
-            if (LayerStructures.unvisitedWrecks(level, famous.origin(), 256).contains(famous.origin())) {
+            if (UnvisitedWrecks.within(level, famous.origin(), 256).contains(famous.origin())) {
                 throw failure(helper, "PROSPECTOR-0002 is left to the Notes");
             }
             FarChunks.force(helper, level, chunk.x(), chunk.z());
