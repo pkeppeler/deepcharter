@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
@@ -46,13 +47,16 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int READOUT_X = GAUGE_X + GAUGE_WIDTH + 12;
 
     private static final int LINE = 9;
-    /** The refusal line, under the three rows of part slots. */
-    private static final int REFUSAL_Y = PodMenu.PARTS_Y + 3 * SLOT + 3;
+    /** The first readout: four lines end where the frame of the rack's slot starts, under the last one. */
+    private static final int READOUTS_Y = PodMenu.RACK_Y - 1 - 4 * LINE;
     /** The line over the hold and the inventory that names them. */
     private static final int LABEL_Y = PodMenu.INVENTORY_Y - 12;
 
-    /** The line over the pack's label that says what loose ore costs; a refusal takes the same place and wins. */
-    private static final int LOOSE_Y = LABEL_Y - 12;
+    /**
+     * The one line between the parts and the labels. It says a refusal, or else what loose ore costs while the seated
+     * player's pack holds some, or else the intro.
+     */
+    private static final int MESSAGE_Y = LABEL_Y - 12;
 
     private static final int PAGE_BUTTON = 14;
     /** The widest a ghost slot's tooltip line runs before it wraps: well inside the narrowest GUI's 320. */
@@ -116,7 +120,22 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     @Override
     protected int refusalTop(int below) {
-        return REFUSAL_Y;
+        return MESSAGE_Y;
+    }
+
+    @Override
+    protected int introTop() {
+        return MESSAGE_Y;
+    }
+
+    @Override
+    protected boolean introShown() {
+        return menu.refusal().isEmpty() && !looseOreShown();
+    }
+
+    /** Whether the message line says what loose ore costs: from a seat, with ore in the pack and no refusal to show. */
+    private boolean looseOreShown() {
+        return menu.seated() && menu.refusal().isEmpty() && packHoldsOre();
     }
 
     @Override
@@ -142,10 +161,16 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         readouts(graphics, tuning);
     }
 
+    /** Where the tank's gauge is on the screen. */
+    public ScreenRectangle gaugeBox() {
+        return new ScreenRectangle(leftPos + GAUGE_X, topPos + PodMenu.PARTS_Y + 1, GAUGE_WIDTH, GAUGE_HEIGHT);
+    }
+
     /** The tank's gauge: a frame and a bar as full as the tank. */
     private void gauge(GuiGraphicsExtractor graphics, CrtTuning tuning) {
-        int x = leftPos + GAUGE_X;
-        int y = topPos + PodMenu.PARTS_Y + 1;
+        ScreenRectangle box = gaugeBox();
+        int x = box.left();
+        int y = box.top();
         CrtDraw.border(graphics, x, y, x + GAUGE_WIDTH, y + GAUGE_HEIGHT, tuning.dimColor());
         int tank = Math.max(1, menu.tankTenths());
         int filled = Math.round((GAUGE_WIDTH - 2) * Math.min(1f, (float) menu.fuelTenths() / tank));
@@ -184,7 +209,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     /** The readouts, and the names over the hold and the pack. */
     private void readouts(GuiGraphicsExtractor graphics, CrtTuning tuning) {
-        int y = topPos + PodMenu.PARTS_Y + 1;
+        int y = topPos + READOUTS_Y;
         for (String line : readouts()) {
             CrtDraw.glowText(graphics, font, line, leftPos + READOUT_X, y, tuning.phosphorColor());
             y += LINE;
@@ -204,7 +229,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 leftPos + PodMenu.HOLD_X,
                 topPos + LABEL_Y,
                 tuning.phosphorColor());
-        if (menu.seated() && menu.refusal().isEmpty() && packHoldsOre()) {
+        if (looseOreShown()) {
             CrtDraw.glowText(
                     graphics,
                     font,
@@ -212,8 +237,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                                     "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor()))
                             .getString()
                             .toUpperCase(Locale.ROOT),
-                    leftPos + 1,
-                    topPos + LOOSE_Y,
+                    leftPos,
+                    topPos + MESSAGE_Y,
                     tuning.refusalColor());
         }
         CrtDraw.glowText(

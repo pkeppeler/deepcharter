@@ -785,7 +785,7 @@ public class PodScreenTest {
             for (int i = 0; i < 4; i++) {
                 expect(
                         helper,
-                        menu.strongboxSlot(i).x == 275 + 18 * i && menu.strongboxSlot(i).y == 71,
+                        menu.strongboxSlot(i).x == 275 + 18 * i && menu.strongboxSlot(i).y == 72,
                         "strongbox slot %s is at %s, %s",
                         i,
                         menu.strongboxSlot(i).x,
