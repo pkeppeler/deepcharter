@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.economy.LooseEntries;
 import io.github.pkeppeler.deepcharter.economy.Often;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.test.support.balance.LeftOut;
@@ -23,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Stakes;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -196,12 +198,26 @@ public class EconomyBalanceTest {
         expectRefused(helper, "a layer above the first", () -> new Rule.Aside(0, 1));
         expectRefused(helper, "a layer not built", () -> new Rule.Aside(CampaignBands.lastLayer() + 1, 1));
         expectRefused(helper, "a loss in a layer not built", () -> new Rule.Loss(CampaignBands.lastLayer() + 1));
-        EconomyEntry prize = LooseEntries.payout("prize", Often.NO_LIMIT, 1_000);
-        for (int count : new int[] {0, 3, 1_000}) {
-            // Ironium at $30: too little given up, still too little, and more than anyone would give.
-            List<String> problems = LeftOut.uneven(Map.of(prize, new Rule.Even(OreType.IRONIUM.sale(), count)));
-            expect(helper, problems.size() == 1, "$1,000 for %s ironium passes as even", count);
-            expectSays(helper, problems.getFirst(), "deepcharter:prize", "deepcharter:ore/ironium", WHERE, COMMAND);
+        expectRefused(helper, "a thousandth of it in a dive", () -> new Rule.Aside(1, 1e-3));
+        for (Constructor<?> constructor : Rule.Even.class.getDeclaredConstructors()) {
+            expect(
+                    helper,
+                    Modifier.isPrivate(constructor.getModifiers()),
+                    "%s: what is given up can be stated",
+                    constructor);
+        }
+        EconomyEntry hands = Entries.of("order/founders_hands");
+        EconomyEntry iron = OreType.IRONIUM.sale();
+        expectRefused(helper, "a thing is even with itself", () -> Rules.evenOrder(iron));
+        expectRefused(helper, "a bounty is a work order", () -> Rules.evenOrder(Entries.of("tow_job")));
+        expectRefused(helper, "a restore takes ironium", () -> Rules.evenRestore(Chassis.PROSPECTOR, iron));
+        expectRefused(helper, "a Mole's restore takes a catalyst", () -> Rules.evenRestore(Chassis.MOLE, iron));
+        // The order's ore sells for $600: too little for a prize of $1,000, and more than anyone would give for $100.
+        for (long dollars : new long[] {1_000, 100}) {
+            EconomyEntry prize = LooseEntries.payout("prize", Often.NO_LIMIT, dollars);
+            List<String> problems = LeftOut.uneven(Map.of(prize, Rules.evenOrder(hands)));
+            expect(helper, problems.size() == 1, "$%s for ore worth $600 passes as even", dollars);
+            expectSays(helper, problems.getFirst(), "deepcharter:prize", "deepcharter:ore/bronzium", WHERE, COMMAND);
         }
         helper.succeed();
     }
@@ -226,7 +242,7 @@ public class EconomyBalanceTest {
                 Sources.FEATURE + "deepcharter:new_vein",
                 // A zone the model digs, but its rock holds none.
                 Sources.FEATURE + "deepcharter:fill_topsoil_claims")) {
-            List<String> problems = Sources.problems(Map.of(dearest, Set.of(source)));
+            List<String> problems = Sources.problems(Map.of(dearest, Map.of(source, 1)));
             expect(helper, problems.size() == 1, "%s from %s passes: %s", dearest, source, problems);
             expectSays(
                     helper,
@@ -236,12 +252,41 @@ public class EconomyBalanceTest {
                     "support/balance/Sources.java",
                     "tools/gametest.sh 'obtainable_items_test*'");
         }
-        expect(
-                helper,
-                Sources.problems(Map.of(dearest, Set.of("the loot table deepcharter:chests/wreck_locker")))
-                                .size()
-                        == 1,
-                "a chest with the dearest ore in it is small enough to leave out");
+        String locker = "the loot table deepcharter:chests/wreck_locker";
+        Gain.Ware catalyst = OreType.EINSTEINIUM.sale();
+        Gain.Ware rest = OreType.CICATRIUM.sale();
+        for (Gain.Ware ware : List.of(catalyst, rest)) {
+            expect(
+                    helper,
+                    Sources.problems(Map.of(ware, Map.of(locker, 1))).isEmpty(),
+                    "one %s in a locker is too much",
+                    ware);
+            expect(
+                    helper,
+                    Sources.problems(Map.of(ware, Map.of(locker, 64))).size() == 1,
+                    "64 %s in a locker pass",
+                    ware);
+        }
+        String fill = Sources.FEATURE + "deepcharter:fill_garden";
+        expect(helper, Sources.problems(Map.of(rest, Map.of(fill, 1))).isEmpty(), "one a block is what the model digs");
+        expect(helper, Sources.problems(Map.of(rest, Map.of(fill, 3))).size() == 1, "three a block pass as one");
+        helper.succeed();
+    }
+
+    /** A thing that sells and is no item of the walk has no sources to check, so it is told. */
+    @GameTest
+    public void aThingThatSellsAndIsNowhereFails(GameTestHelper helper) {
+        Set<Gain.Ware> all = new HashSet<>();
+        Economy.entries().forEach(entry -> {
+            if (entry instanceof Gain.Ware ware) {
+                all.add(ware);
+            }
+        });
+        expect(helper, Sources.unseen(all).isEmpty(), "a thing that was found is told as unseen");
+        all.remove(OreType.IRONIUM.sale());
+        List<String> problems = Sources.unseen(all);
+        expect(helper, problems.size() == 1, "what sells and was not found is told as %s", problems);
+        expectSays(helper, problems.getFirst(), "deepcharter:ore/ironium", "ObtainableItemsTest");
         helper.succeed();
     }
 

@@ -44,8 +44,8 @@ public final class LeftOut {
         }
     }
 
-    /** (A) Nobody gives up more than this many times what they get. */
-    private static final int MOST_GIVEN_UP = 2;
+    private static final String FIX =
+            " Do not change balance/limits.txt to pass: its numbers are the user's." + Rules.FIX;
 
     private LeftOut() {}
 
@@ -84,7 +84,7 @@ public final class LeftOut {
      */
     static Optional<String> uneven(String name, long dollars, Rule.Even even) {
         long givenUp = even.givenUp().dollars() * even.count();
-        return givenUp >= dollars && givenUp <= MOST_GIVEN_UP * dollars
+        return givenUp >= dollars && givenUp <= Limits.read().mostGivenUp() * dollars
                 ? Optional.empty()
                 : Optional.of(
                         "%s is worth $%d and the balance model says that a player gives up %d of %s for it, worth $%d: those are not even, so count it."
@@ -94,7 +94,7 @@ public final class LeftOut {
                                                 even.count(),
                                                 even.givenUp().id(),
                                                 givenUp)
-                                + Rules.FIX);
+                                + FIX);
     }
 
     /** What of {@code items} is too much to leave out. */
@@ -108,14 +108,14 @@ public final class LeftOut {
                 once.add("%s (%.1f)".formatted(item.name(), item.dives()));
             } else if (item.gain()) {
                 problems.add(item.name() + " pays again and again, so the balance model has to count it, however little"
-                        + " it is." + Rules.FIX);
+                        + " it is." + FIX);
             } else {
                 double most = item.once() ? limits.keptChoiceDives() : limits.choiceShareOfDive();
                 if (item.dives() > most) {
                     problems.add(
                             "%s takes up to %.1f of what a dive in layer %d nets, and the balance model leaves it out: over %.1f it has to be counted, as a lasting thing or a running cost."
                                             .formatted(item.name(), item.dives(), item.layer(), most)
-                                    + Rules.FIX);
+                                    + FIX);
                 }
             }
         }
@@ -123,7 +123,7 @@ public final class LeftOut {
             problems.add(
                     "the one-time payments that the balance model leaves out are worth %.1f dives together, over %.1f: count one of %s."
                                     .formatted(onceDives, limits.onceIncomeDives(), String.join(", ", once))
-                            + Rules.FIX);
+                            + FIX);
         }
         return problems;
     }
