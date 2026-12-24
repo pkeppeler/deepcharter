@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -100,7 +101,8 @@ public final class ReserveTank {
 
     private static InteractionResult fit(Player player, InteractionHand hand, PodEntity pod) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!stack.is(FuelRegistry.RESERVE_TANK)) {
+        // A wreck takes no fuel, and a click on one salvages it (Wrecks), whatever is in the hand (#2372).
+        if (!stack.is(FuelRegistry.RESERVE_TANK) || Wrecks.isWreck(pod)) {
             return InteractionResult.PASS;
         }
         if (!(player instanceof ServerPlayer serverPlayer)) {

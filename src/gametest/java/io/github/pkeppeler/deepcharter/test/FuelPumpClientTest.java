@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
@@ -11,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
@@ -55,6 +57,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Client GameTest for #69: the pump screen shows the account and the parked pod's tank, its buttons are live only when a press
@@ -294,6 +297,32 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                         .equals("The fuel can is full"),
                 "a full can greys FILL CAN and says so");
         rowFits(context, screen, "CAN FULL");
+        // #2372: a can another version saved is greyed for that cause, not for being full.
+        singleplayer.getServer().runOnServer(server -> {
+            CompoundTag raw = new CompoundTag();
+            raw.putInt("v", 99);
+            for (ItemStack stack :
+                    server.getPlayerList().getPlayers().getFirst().getInventory()) {
+                if (stack.is(FuelRegistry.FUEL_CAN)) {
+                    stack.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(raw));
+                }
+            }
+        });
+        ClientWait.until(
+                context,
+                "CAN ERROR greyed for an unreadable can",
+                client -> !screen.canButton().active
+                        && screen.canButton().getMessage().getString().equals("CAN ERROR"),
+                client -> screen.canButton().getMessage().getString() + ", live " + screen.canButton().active);
+        require(
+                context.computeOnClient(client -> screen.canButton()
+                                .about()
+                                .map(Component::getString)
+                                .orElse(""))
+                        .equals(Component.translatable("message.deepcharter.fuel.can_unreadable")
+                                .getString()),
+                "CAN ERROR says why");
+        rowFits(context, screen, "CAN ERROR");
         long paid = before
                 - context.computeOnClient(client -> ClientCharter.view().get().balance());
         long due = price + FuelTuning.DEFAULT.can().shownLitres() * FuelTuning.DEFAULT.pricePerLitre();

@@ -4322,6 +4322,7 @@ A count that began late carries a mark, and the foot of the board says that earl
 **What it does.** The user signed it off on 2026-12-23. Why it is built this way is in [ADR 0226](../adr/0226-the-fuel-can-is-filled-at-the-pump-and-emptied-by-hand-and-no-slot-takes-it.md).
 
 - **The can.** Each new player has one from the hauler; a lost one is $50 at the FUEL PUMP, empty. The pump's CAN button sells one to a player with none and fills the one they carry, at the pump's price a litre. Right-click any pod to pour: it takes what fits, and the rest stays in the can. The tooltip gives the litres and the mass, and a bar under the icon shows a part-used one.
+- **A wreck takes no fuel** (#2372): no can, coal or Reserve Fuel Tank goes into one, so the click salvages it, and its fuel slot keeps its stack and burns none of it. The hauler counts a can saved by another version of the mod as no can, and gives a new one.
 - **Said where it is needed.** A stranded pod's readout says NEEDS FUEL CAN, COAL OR TOW, or how to use the can to a rider who has one. The line its charter gets names a filled Fuel Can and coal before the tow cable. The objective line and the hangar's line for a dry Mole in the bay name the can and the pump.
 
 **Ladder.** By hand: coal, charcoal and biofuel, found or made, sooty. Then the can: clean, ten litres, somebody has to bring it. The Reserve Fuel Tank is the pilot's own way out, from the seat. A tow brings home a pod that no fuel would.

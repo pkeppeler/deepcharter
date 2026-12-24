@@ -650,6 +650,30 @@ public class FuelPumpTest {
         }
     }
 
+    /** A tug takes no reserve tank (#1627), a stranded one included. */
+    @GameTest
+    public void aStrandedTugRefusesAReserveTankAndItStaysInTheHand(GameTestHelper helper) {
+        PodEntity tug = helper.spawn(PodRegistry.TUG, 2, 2, 2);
+        MockPlayer player = MockPlayers.join(helper, "reserve-tug");
+        player.player().setGameMode(GameType.SURVIVAL);
+        try {
+            tug.setFuel(0f);
+            tug.setStranded(true);
+            player.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FuelRegistry.RESERVE_TANK));
+            InteractionResult result = use(player.player(), tug);
+            if (result != InteractionResult.FAIL || ReserveTank.isInstalled(tug) || !tug.stranded()) {
+                throw failure(helper, "a stranded tug must refuse the reserve tank, got %s", result);
+            }
+            if (player.player().getItemInHand(InteractionHand.MAIN_HAND).getCount() != 1) {
+                throw failure(helper, "the refused reserve tank must stay in the hand");
+            }
+            helper.succeed();
+        } finally {
+            player.leave();
+            tug.discard();
+        }
+    }
+
     @GameTest
     public void anotherCharterCannotFitAReserveTank(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);

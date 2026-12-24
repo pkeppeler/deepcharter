@@ -45,6 +45,7 @@
   "screen.deepcharter.fuel_pump.about.fill_can": "Fills the fuel can in your pack, up to %s L, at the same price a litre. Use it on any pod.",
   "screen.deepcharter.fuel_pump.buy": "BUY %s L",
   "screen.deepcharter.fuel_pump.can": "CAN $%s",
+  "screen.deepcharter.fuel_pump.can_error": "CAN ERROR",
   "screen.deepcharter.fuel_pump.can_full": "CAN FULL",
   "screen.deepcharter.fuel_pump.coolant": "COOLANT %s / %s CANISTERS  $%s EACH",
   "screen.deepcharter.fuel_pump.coolant_greyed.full": "The coolant rack is full.",

@@ -13,6 +13,8 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.fuel.FuelCan;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.fuel.ReserveTank;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.Find;
@@ -23,6 +25,7 @@ import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -295,7 +298,36 @@ public class WreckTest {
         fuelInTheHandSalvages(helper, new ItemStack(Items.COAL, 3));
     }
 
-    /** #2275: a click on a wreck with {@code fuel} in hand salvages, and moves no fuel. */
+    @GameTest
+    public void aReserveTankInTheHandSalvagesAWreckAndIsNotFitted(GameTestHelper helper) {
+        fuelInTheHandSalvages(helper, new ItemStack(FuelRegistry.RESERVE_TANK));
+    }
+
+    /** #2372: the fuel slot of a wreck keeps what lies in it, and none of it reaches the tank. */
+    @GameTest(maxTicks = IDLE_TICKS + 20)
+    public void aWreckBurnsNothingFromItsFuelSlot(GameTestHelper helper) {
+        PodEntity pod = spawnOnFloor(helper);
+        // Room for a coal in the tank, so a working pod would take one.
+        pod.setFuel(5f);
+        wreck(pod);
+        PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 3));
+        float before = pod.fuel();
+        helper.runAfterDelay(IDLE_TICKS, () -> {
+            try {
+                ItemStack kept = PodFuelSlot.container(pod).getItem(0);
+                if (!kept.is(Items.COAL) || kept.getCount() != 3 || pod.fuel() != before) {
+                    throw failure(
+                            helper, "the slot holds %s and the tank went from %s to %s", kept, before, pod.fuel());
+                }
+                helper.succeed();
+            } finally {
+                pod.discard();
+                clearFloor(helper);
+            }
+        });
+    }
+
+    /** #2275, #2372: a click on a wreck with {@code fuel} in hand salvages, and moves no fuel. */
     private static void fuelInTheHandSalvages(GameTestHelper helper, ItemStack fuel) {
         PodEntity pod = spawnOnFloor(helper);
         MockPlayer mock = MockPlayers.join(helper, "wreck-fueller");
@@ -309,6 +341,9 @@ public class WreckTest {
             UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
             if (oreInInventory(mock) != 1 || !pod.cargo().entries().isEmpty()) {
                 throw failure(helper, "the click should salvage the ore, %d held", oreInInventory(mock));
+            }
+            if (ReserveTank.isInstalled(pod)) {
+                throw failure(helper, "a wreck was fitted with a reserve tank");
             }
             if (pod.fuel() != before) {
                 throw failure(helper, "the wreck's fuel went from %s to %s", before, pod.fuel());

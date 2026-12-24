@@ -254,8 +254,13 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
             return Component.translatable(
                     "screen.deepcharter.fuel_pump.can", Money.format(Consumable.FUEL_CAN.price()));
         }
+        if (canHasRoom()) {
+            return Component.translatable("screen.deepcharter.fuel_pump.fill_can");
+        }
+        // No carried can takes fuel: one with fuel in it is full, else what is carried cannot be read (#2372).
+        boolean full = FuelCan.carriesFuel(Objects.requireNonNull(minecraft.player, "a player carries it"));
         return Component.translatable(
-                canHasRoom() ? "screen.deepcharter.fuel_pump.fill_can" : "screen.deepcharter.fuel_pump.can_full");
+                full ? "screen.deepcharter.fuel_pump.can_full" : "screen.deepcharter.fuel_pump.can_error");
     }
 
     private Component canAbout() {
@@ -268,10 +273,10 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     private void refreshCan(CrtButton can) {
         boolean carried = carriesCan();
         long shortfall = (carried ? price() : Consumable.FUEL_CAN.price()) - balance();
-        boolean full = carried && !canHasRoom();
+        boolean refused = carried && !canHasRoom();
         can.setMessage(canLabel());
-        can.active = !full && shortfall <= 0;
-        if (full) {
+        can.active = !refused && shortfall <= 0;
+        if (refused) {
             can.about(FuelCan.whyNotFilled(Objects.requireNonNull(minecraft.player, "a player carries it")));
         } else if (shortfall > 0) {
             can.about(Component.translatable("screen.deepcharter.fuel_pump.spare_short", Money.format(shortfall)));

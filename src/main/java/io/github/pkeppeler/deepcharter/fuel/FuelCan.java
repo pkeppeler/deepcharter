@@ -114,6 +114,11 @@ public final class FuelCan {
         return player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN));
     }
 
+    /** Whether {@code player} carries a can whose litres this version reads, empty or not. */
+    public static boolean carriesReadableOne(Player player) {
+        return player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN) && isReadable(stack));
+    }
+
     /** The can {@link #FILL} fills: the one in hand when it has room, else the first in the pack that has. */
     public static Optional<ItemStack> toFill(Player player) {
         ItemStack held = player.getMainHandItem();
