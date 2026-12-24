@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayDeque;
@@ -41,6 +42,9 @@ import org.jspecify.annotations.Nullable;
  * the line with it, and {@code ItemSourcesTest} rolls every table named and fails on a place that does not yield the
  * item.
  *
+ * <p>An item's places are in the order a player reaches them, as far as that is known: the surface's salvage crate,
+ * which needs no pod, first, then the rest by table id (#2261).
+ *
  * <p>A <em>place</em> is a loot table of ours that the player meets: a block of ours that breaks into it (the block's
  * name), a creature of ours that drops it (the creature's name), or a table of ours that nothing else names, such as
  * the wreck's locker, named by its line {@code deepcharter.catalogue.place.<path>}, or by its id in words when a
@@ -61,9 +65,9 @@ public final class ItemSources {
     private ItemSources() {}
 
     /**
-     * Every obtainable item each place yields, each with its places in table order. Call on the server thread: it reads
-     * the server's resources, the block and creature registries' loot tables and the item tags {@link ObtainableItems}
-     * checks, which {@code /reload} rebinds there.
+     * Every obtainable item each place yields, each with its places, the salvage crate first and then in table order.
+     * Call on the server thread: it reads the server's resources, the block and creature registries' loot tables and
+     * the item tags {@link ObtainableItems} checks, which {@code /reload} rebinds there.
      */
     public static Map<Item, List<Place>> of(MinecraftServer server) {
         return of(read(server.getResourceManager()));
@@ -79,7 +83,12 @@ public final class ItemSources {
         Set<Identifier> named = new HashSet<>();
         tables.values().forEach(contents -> named.addAll(contents.tables()));
         Map<Item, List<Place>> sources = new HashMap<>();
-        for (Root root : roots(tables, named)) {
+        Optional<Identifier> crate = SurfaceBlocks.SALVAGE_CRATE.getLootTable().map(ResourceKey::identifier);
+        List<Root> nearestFirst = roots(tables, named).stream()
+                .sorted(Comparator.comparing(
+                        (Root root) -> !Optional.of(root.table()).equals(crate)))
+                .toList();
+        for (Root root : nearestFirst) {
             for (Item item : yieldOf(root.table(), tables)) {
                 if (item != root.self() && ObtainableItems.isObtainable(new ItemStack(item))) {
                     sources.computeIfAbsent(item, ignored -> new ArrayList<>()).add(root.place());

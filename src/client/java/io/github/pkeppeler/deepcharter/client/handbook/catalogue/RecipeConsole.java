@@ -626,8 +626,9 @@ final class RecipeConsole {
         if (choices.isEmpty()) {
             return ItemStack.EMPTY;
         }
+        List<ItemStack> shown = RecipeUnlocks.nearest(choices);
         long step = Util.getMillis() / CatalogueLook.current().cycleMillis();
-        return choices.get((int) (step % choices.size()));
+        return shown.get((int) (step % shown.size()));
     }
 
     /** The lines of the name strip of {@code item} on {@code glass}: its whole name, on as many lines as the glass needs. */
@@ -657,8 +658,18 @@ final class RecipeConsole {
      * line, and a third: it is never cut.
      */
     static void nameStrip(GuiGraphicsExtractor graphics, Font font, Rect glass, Hit hit) {
+        nameStrip(graphics, font, glass, hit, stripLines(font, hit.item(), glass));
+    }
+
+    /** {@link #nameStrip} of a greyed cell: its name, and that a click says how to learn its recipe (#2261). */
+    static void unknownStrip(GuiGraphicsExtractor graphics, Font font, Rect glass, Hit hit) {
+        List<String> lines = new ArrayList<>(stripLines(font, hit.item(), glass));
+        lines.addAll(stripLines(font, text("unknown.hover"), glass));
+        nameStrip(graphics, font, glass, hit, lines);
+    }
+
+    private static void nameStrip(GuiGraphicsExtractor graphics, Font font, Rect glass, Hit hit, List<String> lines) {
         CatalogueLook look = CatalogueLook.current();
-        List<String> lines = stripLines(font, hit.item(), glass);
         int inset = look.nameStripPad() + 1;
         int width = lines.stream().mapToInt(line -> termWidth(font, line)).max().orElse(0) + 2 * inset;
         int height = stripHeight(font, lines);
