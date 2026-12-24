@@ -147,9 +147,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
         };
     }
 
-    @Override
-    public void runTest(ClientGameTestContext context) {
-        ClientTestLog.start(this);
+    /** The whole test, for the concrete class's {@code runTest}. */
+    final void playTheStage(ClientGameTestContext context) {
         ClientTestWatchdog.shared().arm(getClass().getSimpleName(), LIMIT);
         // The road takes as long to make as the rest of the world, and matters to where a new player stands: one stage.
         HaulRoadPins.built = stage == Stage.LAYER_2;

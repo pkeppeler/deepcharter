@@ -91,7 +91,7 @@ public final class ContinuityEventScenario extends EvidenceScenario {
                             && client.player.getVehicle() instanceof PodEntity
                             && TestLayers.clientIsIn(client, 1));
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-            ClientWait.until(context, "the room drawn", client -> client.levelRenderer.hasRenderedAllSections());
+            ClientWait.worldDrawn(context);
             tickFrames(context, 40);
             screenshot(context, "1-in-the-pod");
 

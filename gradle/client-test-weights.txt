@@ -43,6 +43,7 @@ CrtUiKitClientTest 4
 DedicatedServerReleaseClientTest 14
 DeepCharterClientGameTest 19
 DreadBedClientTest 31
+DroneDuckClientTest 55
 DrifterClientTest 24
 FarChunksReleaseClientTest 19
 FloodlightBeamsClientTest 22

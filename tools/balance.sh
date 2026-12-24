@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # Only the tests that write a file: another of the class may well fail on a balance that is about to be judged.
-snapshot=balance_model_test_the_balance_is_what_the_committed*
+snapshot='balance_model_test_the_balance_is_what_the_committed*'
 files=snapshot.txt,start_stages.json
 filters=("$snapshot")
 case ${1-} in

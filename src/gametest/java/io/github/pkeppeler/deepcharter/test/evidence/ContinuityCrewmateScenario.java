@@ -85,7 +85,7 @@ public final class ContinuityCrewmateScenario extends EvidenceScenario {
                     "the crewmate in view in layer 1",
                     client -> TestLayers.clientIsIn(client, 1) && crewmateOf(client, crewmate) != null);
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
-            ClientWait.until(context, "the room drawn", client -> client.levelRenderer.hasRenderedAllSections());
+            ClientWait.worldDrawn(context);
             ClientChecks.withHudHidden(context, () -> {
                 tickFrames(context, ALIVE_FRAMES);
                 screenshot(context, "1-crewmate");
