@@ -192,8 +192,8 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
 
     /**
      * Why no typed slot takes {@code stack} by shift-click: the refusal of the first active slot it fits that refuses
-     * it, or, when it fits none, the first slot's reason. Empty when a slot takes it and has room, or when every slot it
-     * fits is merely full.
+     * it, or, when it fits none, the first slot's reason. Empty when a slot takes it and has room, or when every slot
+     * it fits is merely full.
      */
     private Optional<Component> quickMoveRefusal(ItemStack stack) {
         Optional<Component> refused = Optional.empty();
