@@ -3,7 +3,7 @@
   "deepcharter.debt.cleared": "$%s of that sale paid off the last of your debt.",
   "deepcharter.debt.for.mole": "a new Mole",
   "deepcharter.debt.for.pad": "a pad home",
-  "deepcharter.debt.for.restore": "a Mole restore",
+  "deepcharter.debt.for.restore": "a restore",
   "deepcharter.debt.for.tug": "a rescue tug",
   "deepcharter.debt.for.write_off": "a write-off",
   "deepcharter.debt.repaid": "$%s of that sale paid your debt. You still owe $%s.",

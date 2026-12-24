@@ -1,9 +1,12 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.hangar.LossTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -16,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -41,23 +45,18 @@ public class HangarClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             // Each state of the player's Mole has its own status line, which must fit as the others do.
-            record Shown(HangarView.MoleState mole, int armedTicksLeft, String key, int arguments) {}
+            record Shown(HangarView.MoleState mole, String key, int arguments) {}
             for (Shown shown : new Shown[] {
-                new Shown(HangarView.MoleState.NONE, 0, "screen.deepcharter.hangar.mole.none", 0),
-                new Shown(HangarView.MoleState.DUE, 0, "screen.deepcharter.hangar.mole.due", 0),
-                new Shown(HangarView.MoleState.WORKING, 0, "screen.deepcharter.hangar.mole.working", 0),
-                new Shown(HangarView.MoleState.WRECKED, 0, "screen.deepcharter.hangar.mole.wrecked", 2),
-                // Armed for five minutes, so the screen is still armed when the test has looked.
-                new Shown(HangarView.MoleState.WRECKED, 6_000, "screen.deepcharter.hangar.mole.armed", 1)
+                new Shown(HangarView.MoleState.NONE, "screen.deepcharter.hangar.mole.none", 0),
+                new Shown(HangarView.MoleState.DUE, "screen.deepcharter.hangar.mole.due", 0),
+                new Shown(HangarView.MoleState.WORKING, "screen.deepcharter.hangar.mole.working", 0),
+                new Shown(HangarView.MoleState.WRECKED, "screen.deepcharter.hangar.mole.wrecked", 2)
             }) {
                 TerminalView view = new TerminalView(
                         BlockPos.ZERO,
                         HangarTerminal.TYPE.id(),
-                        Optional.<TerminalFeature>of(new HangarView(
-                                shown.mole(),
-                                shown.armedTicksLeft(),
-                                HangarView.PaintOffer.NO_POD,
-                                HangarView.Job.NONE)),
+                        Optional.<TerminalFeature>of(
+                                HangarViews.of(shown.mole(), HangarView.PaintOffer.NO_POD, HangarView.Job.NONE)),
                         List.of(),
                         PodChoice.NONE);
                 for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -75,27 +74,32 @@ public class HangarClientTest implements FabricClientGameTest {
                             context.computeOnClient(client -> problem(screen, shown.key(), shown.arguments())));
                 }
             }
-            armingKeepsTheKeysOnWriteOff(context);
+            askingKeepsTheKeysOnWriteOff(context);
+            theWriteOffSaysItsTermsBeforeThePress(context);
+            theRestoreNamesThePriceOfTheWreckBesideTheConsole(context);
             context.setScreen(() -> null);
         }
     }
 
     /**
-     * The armed view rebuilds the screen: the keys stay on Write Off, now labelled as the confirm, so the second press
-     * is one more Enter (#2217).
+     * The first press rebuilds the screen: the keys stay on Write Off, now labelled as the confirm, so the second is
+     * one more Enter (#2217).
      */
-    private static void armingKeepsTheKeysOnWriteOff(ClientGameTestContext context) {
-        String cost = Money.format(HangarTuning.DEFAULT.writeOffCost());
-        context.setScreen(() -> new HangarScreen(wrecked(0)));
-        HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+    private static void askingKeepsTheKeysOnWriteOff(ClientGameTestContext context) {
+        HangarView.Lost mole = HangarViews.lost(Chassis.MOLE, "MOLE-0002", true);
+        HangarView before = HangarViews.losing(List.of(mole), Optional.empty());
+        String cost = Money.format(HangarPrices.writeOff(mole.depth()));
+        context.setScreen(() -> new HangarWriteOffScreen(view(before)));
+        HangarWriteOffScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
         String focused = context.computeOnClient(client -> {
-            String plain = Component.translatable("screen.deepcharter.hangar.write_off", cost)
+            String plain = Component.translatable("screen.deepcharter.hangar.write_off_for", cost)
                     .getString();
             screen.setFocused(ClientChecks.buttons(screen).stream()
                     .filter(button -> button.getMessage().getString().equals(plain))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("no " + plain + " button")));
-            screen.update(wrecked(HangarView.ARM_WINDOW_TICKS));
+            screen.update(view(HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS)));
             return screen.getFocused() instanceof Button button
                     ? button.getMessage().getString()
                     : String.valueOf(screen.getFocused());
@@ -106,22 +110,99 @@ public class HangarClientTest implements FabricClientGameTest {
         ClientChecks.require(focused.equals(confirm), "the keys should stay on '" + confirm + "', are on " + focused);
     }
 
-    private static TerminalView wrecked(int armedTicksLeft) {
+    /**
+     * The write-off says the pod, its depth, the debt and what is lost before the first press, whole at both sizes, and
+     * turning to the next pod shows that one's (#2419).
+     */
+    private static void theWriteOffSaysItsTermsBeforeThePress(ClientGameTestContext context) {
+        HangarView.Lost mole = HangarViews.lost(Chassis.MOLE, "MOLE-0002", true);
+        HangarView.Lost badger = HangarViews.lost(Chassis.BADGER, "BADGER-0001", false);
+        for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+            context.setScreen(
+                    () -> new HangarWriteOffScreen(view(HangarViews.losing(List.of(mole, badger), Optional.empty()))));
+            HangarWriteOffScreen screen =
+                    context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
+            context.runOnClient(client -> screen.resize(size[0], size[1]));
+            String at = " at " + size[0] + " by " + size[1];
+            for (HangarView.Lost pod : List.of(mole, badger)) {
+                ClientChecks.requireNone(
+                        "the write-off of " + pod.serial().orElseThrow() + at,
+                        context.computeOnClient(client -> termsProblem(screen, pod)));
+                context.clickScreenButton(">");
+            }
+            ClientChecks.requireNone(
+                    "the write-off turned past the last" + at,
+                    context.computeOnClient(client -> termsProblem(screen, mole)));
+        }
+    }
+
+    private static Optional<String> termsProblem(HangarWriteOffScreen screen, HangarView.Lost pod) {
+        List<Button> buttons = ClientChecks.buttons(screen);
+        List<DrawnText.Drawn> drawn = DrawnText.of(screen);
+        String said = String.join(" ", drawn.stream().map(DrawnText.Drawn::text).toList());
+        for (String part : List.of(
+                pod.serial().orElseThrow(),
+                pod.depth() + " M DOWN",
+                "$" + Money.format(HangarPrices.writeOff(pod.depth())),
+                "PARTS, HOLD, ROCK, BRICK",
+                "COAL",
+                "A BARE " + pod.chassis().id().toUpperCase(Locale.ROOT),
+                "$" + Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(pod.depth())))) {
+            if (!said.contains(part)) {
+                return Optional.of("it does not say '" + part + "': " + said);
+            }
+        }
+        for (Button button : buttons) {
+            Optional<String> problem =
+                    ClientChecks.buttonLeavesScreen(screen, button).or(() -> ClientChecks.labelClipped(button));
+            if (problem.isPresent()) {
+                return problem;
+            }
+        }
+        for (DrawnText.Drawn line : drawn) {
+            Optional<String> problem = ClientChecks.textLeavesScreen(
+                            screen, "a line", line.box().x(), line.box().y(), line.text())
+                    .or(() -> ClientChecks.textUnderButton(
+                            "a line", line.box().x(), line.box().y(), line.text(), buttons));
+            if (problem.isPresent()) {
+                return problem;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The price on the console's Restore is the one of the wreck beside it: the crew's own by its depth. */
+    private static void theRestoreNamesThePriceOfTheWreckBesideTheConsole(ClientGameTestContext context) {
+        for (HangarView.Restore wreck : List.of(
+                new HangarView.Restore(Chassis.PROSPECTOR, false, 500),
+                new HangarView.Restore(Chassis.PROSPECTOR, true, 700),
+                new HangarView.Restore(Chassis.BADGER, true, HangarViews.DEEP))) {
+            context.setScreen(() -> new HangarScreen(view(HangarViews.losing(List.of(), Optional.of(wreck)))));
+            long price = wreck.own()
+                    ? LossTuning.DEFAULT.restoredAt(wreck.depth())
+                    : HangarTuning.DEFAULT.restoreCost(wreck.chassis()).money();
+            String label = "RESTORE: $" + Money.format(price);
+            ClientChecks.require(
+                    context.computeOnClient(
+                            client -> ClientChecks.buttons(ClientSession.screen(client, HangarScreen.class)).stream()
+                                    .anyMatch(button ->
+                                            button.getMessage().getString().equals(label))),
+                    "no '" + label + "' for " + wreck);
+        }
+    }
+
+    private static TerminalView view(HangarView hangar) {
         return new TerminalView(
                 BlockPos.ZERO,
                 HangarTerminal.TYPE.id(),
-                Optional.<TerminalFeature>of(new HangarView(
-                        HangarView.MoleState.WRECKED,
-                        armedTicksLeft,
-                        HangarView.PaintOffer.NO_POD,
-                        HangarView.Job.NONE)),
+                Optional.<TerminalFeature>of(hangar),
                 List.of(),
                 PodChoice.NONE);
     }
 
     /**
      * Every button and price or Mole status line lies inside the screen, a button holds its whole label, no price line
-     * is under a button, and the prices are the hangar's: a Mole for money alone (#1609), a Prospector for money and
+     * is under a button, and the prices are the hangar's: the crew's own by depth (#2419), a Prospector for money and
      * Einsteinium with no Company advance (#1679).
      */
     private static Optional<String> problem(HangarScreen screen, String moleKey, int moleArguments) {
@@ -166,13 +247,13 @@ public class HangarClientTest implements FabricClientGameTest {
             return Optional.of("the screen shows no line for " + moleKey);
         }
         // A wreck's own line gives the prices of bringing it home, and the price list gives way to it.
-        boolean wreck = moleKey.endsWith(".wrecked") || moleKey.endsWith(".armed");
+        boolean wreck = moleKey.endsWith(".wrecked");
         if (priceLines.isEmpty() && !wreck) {
             return Optional.of("the screen shows no restore prices");
         }
         String prices =
                 String.join(" ", priceLines.stream().map(DrawnText.Drawn::text).toList());
-        HangarTuning.RestoreCost mole = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE);
+        String own = "FROM $" + Money.format(HangarPrices.restoringOwn(0));
         HangarTuning.RestoreCost prospector = HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR);
         String einsteinium = OreRegistry.stack(OreType.EINSTEINIUM)
                 .getHoverName()
@@ -181,13 +262,12 @@ public class HangarClientTest implements FabricClientGameTest {
         String cicatrium =
                 OreRegistry.stack(OreType.CICATRIUM).getHoverName().getString().toUpperCase(Locale.ROOT);
         if (!wreck
-                && (!prices.contains("MOLE $" + Money.format(mole.money()) + ",")
+                && (!prices.contains(own)
                         || !prices.contains("PROSPECTOR $" + Money.format(prospector.money()))
                         || !prices.contains(einsteinium)
                         || prices.contains(cicatrium))) {
-            return Optional.of("the restore prices read '" + prices + "', not a Mole for $"
-                    + Money.format(mole.money()) + " alone and a Prospector for $"
-                    + Money.format(prospector.money()) + " and " + einsteinium);
+            return Optional.of("the restore prices read '" + prices + "', not your own " + own
+                    + " and a Prospector for $" + Money.format(prospector.money()) + " and " + einsteinium);
         }
         if (DrawnText.of(screen).stream().anyMatch(line -> line.text().contains("ADVANCE"))) {
             return Optional.of("the screen still shows the Company's advance (#1679): " + DrawnText.of(screen));

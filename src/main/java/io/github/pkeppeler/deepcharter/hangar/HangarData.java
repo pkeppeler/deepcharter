@@ -436,11 +436,11 @@ public final class HangarData extends SavedData {
         }
 
         /** With the wreck {@code pod} condemned, written off by {@code writer}. */
-        private State condemning(UUID pod, UUID writer) {
+        private State condemning(UUID pod, Optional<UUID> writer) {
             List<UUID> wrecks = new ArrayList<>(condemned);
             wrecks.add(pod);
             List<Writer> by = new ArrayList<>(writers);
-            by.add(new Writer(pod, writer));
+            writer.ifPresent(player -> by.add(new Writer(pod, player)));
             return withCondemned(wrecks, by);
         }
 
@@ -481,7 +481,7 @@ public final class HangarData extends SavedData {
                 if (slot.filed().isEmpty() || !slot.wrecked()) {
                     continue;
                 }
-                state = state.condemning(slot.pod(), slot.player())
+                state = state.condemning(slot.pod(), Optional.of(slot.player()))
                         .withoutPlaceOf(slot.pod())
                         .notIssuedTo(slot.player());
             }
@@ -728,7 +728,7 @@ public final class HangarData extends SavedData {
     }
 
     /** Marks a written-off pod that was not loaded: it is destroyed when it loads. */
-    void condemn(UUID pod, UUID writer) {
+    void condemn(UUID pod, Optional<UUID> writer) {
         if (isCondemned(pod)) {
             return;
         }
@@ -739,7 +739,7 @@ public final class HangarData extends SavedData {
         return state().condemned().contains(pod);
     }
 
-    /** Who wrote off the condemned wreck {@code pod}; empty for one condemned by an older build. */
+    /** Who wrote off the condemned wreck {@code pod}; empty for a crew's pod, or one condemned by an older build. */
     Optional<UUID> writerOf(UUID pod) {
         return state().writers().stream()
                 .filter(writer -> writer.pod().equals(pod))

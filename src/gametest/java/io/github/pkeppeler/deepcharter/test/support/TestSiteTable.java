@@ -795,6 +795,7 @@ final class TestSiteTable {
         exempt("TerminalFrameworkTest", pastStructure);
         exempt("UpgradeTerminalTest", pastStructure);
         exempt("FoundingMoleHangarTest", spawn);
+        exempt("WriteOffTest", spawn);
         exempt("GateBreakerTest", spawn);
         exempt("HangarHatchTest", spawn);
         claim("HangarHatchTest", 0, 170000, 170031, 170000, 170015);

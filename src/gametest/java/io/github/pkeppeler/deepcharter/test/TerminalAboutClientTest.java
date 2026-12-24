@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import java.util.HashSet;
@@ -56,23 +57,16 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     private static final Set<String> NEEDS_A_POD =
             Set.of(RepairStation.ware(RepairStation.SERVICE_ENGINE), RepairStation.ware(RepairStation.SCRAPE_FLUE));
 
-    /** A write-off armed past its confirm delay, so the button takes presses and the terms stay up for the check. */
     private static final List<HangarView> HANGAR_STATES = List.of(
-            new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE),
-            new HangarView(
-                    HangarView.MoleState.WRECKED,
-                    HangarView.ARM_WINDOW_TICKS - HangarView.CONFIRM_DELAY_TICKS,
-                    HangarView.PaintOffer.NO_POD,
-                    HangarView.Job.NONE),
+            HangarViews.of(HangarView.MoleState.NONE, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE),
+            HangarViews.of(HangarView.MoleState.WRECKED, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE),
             // The first tow offered, its button where the new Mole's was, and taken with the tug free.
-            new HangarView(
+            HangarViews.of(
                     HangarView.MoleState.WORKING,
-                    0,
                     HangarView.PaintOffer.NO_POD,
                     new HangarView.Job(HangarView.JobState.OFFERED, 199, false, true)),
-            new HangarView(
+            HangarViews.of(
                     HangarView.MoleState.WORKING,
-                    0,
                     HangarView.PaintOffer.NO_POD,
                     new HangarView.Job(HangarView.JobState.TAKEN, 199, true, true)));
 
@@ -107,7 +101,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                                 // One button sells a can, then fills it: FuelPumpClientTest reads the second line.
                                 Set.of(FuelPump.ware(FuelCan.FILL)))));
 
-                // With no Mole yet, and with a write-off armed: its terms are the longest status the tip must spare.
+                // With no Mole yet, and with a wreck: its line is the longest status the tip must spare.
                 for (HangarView state : HANGAR_STATES) {
                     TerminalView console = new TerminalView(
                             BlockPos.ZERO,
@@ -126,7 +120,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                             ? Set.of(HangarTerminal.ware(HangarTerminal.TAKE_MOLE))
                             : Set.of();
                     ClientChecks.requireNone(
-                            "the hangar console (" + state.mole() + ", armed " + state.armedTicksLeft() + ")" + at,
+                            "the hangar console (" + state.mole() + ")" + at,
                             context.computeOnClient(client -> problem(
                                     hangar, hangar.tipBounds(), hangar.tipReadouts(), HangarTerminal.TYPE, hidden)));
                 }
@@ -156,8 +150,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         TerminalView shop = new TerminalView(
                 BlockPos.ZERO,
                 HangarTerminal.TYPE.id(),
-                Optional.<TerminalFeature>of(new HangarView(
-                        HangarView.MoleState.WORKING, 0, HangarView.PaintOffer.FREE, HangarView.Job.NONE)),
+                Optional.<TerminalFeature>of(
+                        HangarViews.of(HangarView.MoleState.WORKING, HangarView.PaintOffer.FREE, HangarView.Job.NONE)),
                 List.of(),
                 new PodChoice(List.of(pod), Optional.of(pod.id())));
         for (int[] size : SIZES) {

@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
-import io.github.pkeppeler.deepcharter.hangar.LossTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -387,12 +387,12 @@ public record Dive(
      */
     static double towedHome(int depth, Prices prices) {
         return prices.of(Entries.of("hangar/tug"))
-                + LossTuning.DEFAULT.restoredAt(depth) * prices.times(Entries.of("restore/mole"));
+                + HangarPrices.restoringOwn(depth) * prices.times(Entries.of("hangar/restore"));
     }
 
     /** Dollars of debt for giving up a wreck that lies {@code depth} metres down. */
     static double givenUp(int depth, Prices prices) {
-        return LossTuning.DEFAULT.givenUpAt(depth) * prices.times(Entries.of("hangar/write_off"));
+        return HangarPrices.writeOff(depth) * prices.times(Entries.of("hangar/write_off"));
     }
 
     private static float oreHardness() {

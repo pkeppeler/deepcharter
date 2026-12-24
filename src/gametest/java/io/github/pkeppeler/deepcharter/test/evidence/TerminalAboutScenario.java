@@ -3,10 +3,12 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -15,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.FuelPumpClientTest;
 import io.github.pkeppeler.deepcharter.test.RepairStationClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import java.util.List;
@@ -92,8 +95,8 @@ public class TerminalAboutScenario extends EvidenceScenario {
             TerminalView view = new TerminalView(
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
-                    Optional.<TerminalFeature>of(new HangarView(
-                            HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE)),
+                    Optional.<TerminalFeature>of(HangarViews.of(
+                            HangarView.MoleState.NONE, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE)),
                     List.of(),
                     PodChoice.NONE);
             context.setScreen(() -> new HangarScreen(view));
@@ -101,28 +104,29 @@ public class TerminalAboutScenario extends EvidenceScenario {
             typeOut(context, screen.typewriter()::done);
             focusRow(context, screen, "NEW MOLE");
             screenshot(context, "hangar-new-mole");
-            focusRow(context, screen, "RESTORE: $");
+            focusRow(context, screen, "RESTORE WRECK");
             screenshot(context, "hangar-restore");
             focusRow(context, screen, "SCRAP");
             screenshot(context, "hangar-scrap");
             focusRow(context, screen, "MOVE PARTS");
             screenshot(context, "hangar-move-parts");
             context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
-            focusRow(context, screen, "RESTORE: $");
+            focusRow(context, screen, "RESTORE WRECK");
             screenshot(context, "hangar-320-restore");
             focusRow(context, screen, "MOVE PARTS");
             screenshot(context, "hangar-320-move-parts");
-            // Armed for a minute: the write-off terms stand in the status line, and the tip must leave them clear.
-            TerminalView armed = new TerminalView(
+            // The write-off's own screen asks, with its terms in full.
+            HangarView.Lost mole = HangarViews.lost(Chassis.MOLE, "MOLE-0002", true);
+            TerminalView asked = new TerminalView(
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
-                    Optional.<TerminalFeature>of(new HangarView(
-                            HangarView.MoleState.WRECKED, 1200, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE)),
+                    Optional.<TerminalFeature>of(
+                            HangarViews.asked(HangarViews.losing(List.of(mole), Optional.empty()), mole, 1_200)),
                     List.of(),
                     PodChoice.NONE);
-            context.setScreen(() -> new HangarScreen(armed));
-            HangarScreen confirm = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-            typeOut(context, confirm.typewriter()::done);
+            context.setScreen(() -> new HangarWriteOffScreen(asked));
+            HangarWriteOffScreen confirm =
+                    context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
             focusRow(context, confirm, "CONFIRM: $");
             screenshot(context, "hangar-write-off-armed");
             context.runOnClient(client -> confirm.resize(SMALL_WIDTH, SMALL_HEIGHT));

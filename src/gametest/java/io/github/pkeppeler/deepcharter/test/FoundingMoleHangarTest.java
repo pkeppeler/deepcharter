@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.LostPods;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -162,6 +163,7 @@ public class FoundingMoleHangarTest {
         MinecraftServer server = server(helper);
         WorldData.swap(server)
                 .with(HangarData.TYPE, new HangarData())
+                .with(LostPods.TYPE, new LostPods())
                 .with(TownPower.TYPE, TownPowers.on())
                 .with(Serials.TYPE, new Serials())
                 .run(body);

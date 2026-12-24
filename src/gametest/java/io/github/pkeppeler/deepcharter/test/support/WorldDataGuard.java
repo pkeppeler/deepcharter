@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.handbook.NotesData;
 import io.github.pkeppeler.deepcharter.handbook.PencilPathsData;
 import io.github.pkeppeler.deepcharter.handbook.PersonalHandbookData;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.LostPods;
 import io.github.pkeppeler.deepcharter.hangar.TowJobData;
 import io.github.pkeppeler.deepcharter.layer.PendingStructures;
 import io.github.pkeppeler.deepcharter.market.WorkOrderData;
@@ -62,6 +63,7 @@ public final class WorldDataGuard implements ModInitializer {
             PencilPathsData.TYPE,
             PersonalHandbookData.TYPE,
             HangarData.TYPE,
+            LostPods.TYPE,
             TowJobData.TYPE,
             WorkOrderData.TYPE,
             PodLightLedger.TYPE,

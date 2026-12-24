@@ -232,6 +232,7 @@ public final class MoleIssue {
 
     /** Records {@code pod} as {@code owner}'s one Mole and {@code charter}'s pod, and answers its serial. */
     private static String record(HangarData data, Charter charter, ServerPlayer owner, PodEntity pod) {
+        LostPods.readable(owner.level().getServer()).ifPresent(lost -> lost.forgetLastMole(owner.getUUID()));
         Optional<String> serial = PodComponents.registration(pod).map(PodComponents.Registration::serial);
         data.claim(owner.getUUID(), pod.getUUID(), false, serial);
         data.hold(charter.id(), pod.getUUID());

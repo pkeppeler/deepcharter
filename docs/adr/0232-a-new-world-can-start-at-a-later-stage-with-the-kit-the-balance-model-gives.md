@@ -44,7 +44,7 @@ Every saved record and attachment. A new one belongs in this table.
 |---|---|
 | `ColonySite`, `WorldFormat`, `PendingStructures`, `ColonyDisplays` | the world's build |
 | `FuseFinds` | asked only of a shut building |
-| `WreckSightings` | notes wrecks by itself |
+| `WreckSightings`, `LostPods` | note wrecks by themselves |
 | `PadData`, `FindSetData`, `WorkOrderData`, `RecordsData` | by choice, outside the model |
 | `NotesData`, `PencilPathsData`, `KnownRecipesData`, `PersonalHandbookData` | found by looking |
 | the explored maps ([ADR 0219](0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md)) | what a player has seen, and nobody has seen the shafts: the full view is dark below the town until they drive down |

@@ -379,7 +379,7 @@ public class BalanceModelTest {
         for (double times : new double[] {10, 0.1}) {
             Prices prices = Prices.AS_THEY_ARE;
             for (EconomyEntry loss :
-                    List.of(Entries.of("hangar/tug"), Entries.of("hangar/write_off"), Entries.of("restore/mole"))) {
+                    List.of(Entries.of("hangar/tug"), Entries.of("hangar/write_off"), Entries.of("hangar/restore"))) {
                 prices = prices.with(loss, loss.dollars() * times);
             }
             WhatIf broken = WhatIf.AS_IT_IS.withPrices(prices);

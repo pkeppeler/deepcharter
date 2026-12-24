@@ -6,6 +6,8 @@ status: accepted
 
 Issue [#2196](https://github.com/pkeppeler/deepcharter/issues/2196), part of the redesigned opening ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), user decisions of 2026-12-22). Records the detail [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) leaves to it. The one place a player of [ADR 0117](0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md) stays.
 
+Amended 2026-12-24 (#2419, [ADR 0250](0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)): a write-off, a restore and a replacement Mole are priced by the depth of the loss, not $2,000 and $100, and every pod a crew had comes back on debt, not a Mole alone.
+
 ## Decision
 
 - **Debt is a figure on the charter,** saved with it, beside the account. It stays with the charter whoever leaves and through revival. The last member of a charter that owes cannot leave it until the debt is paid, so nobody sheds a debt by leaving and founding again. A member of a crew can still leave a debt behind with the crew.

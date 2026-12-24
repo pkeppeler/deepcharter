@@ -681,13 +681,14 @@ public class TowJobTest {
         near.setPos(Vec3.atBottomCenterOf(console.offset(3, 0, 0)));
         deposit(helper, hauler, 1_000);
         long funded = balance(helper, hauler);
-        for (var action : List.of(
-                HangarTerminal.RESTORE_WRECK,
-                HangarTerminal.SCRAP_WRECK,
-                HangarTerminal.WRITE_OFF,
-                HangarTerminal.MOVE_PARTS)) {
+        for (var action :
+                List.of(HangarTerminal.RESTORE_WRECK, HangarTerminal.SCRAP_WRECK, HangarTerminal.MOVE_PARTS)) {
             expectRefused(helper, act(hauler.player(), console, action), action.getPath() + " on the job's wreck");
         }
+        expectRefused(
+                helper,
+                MoleSlotTest.press(hauler, console, HangarTerminal.WRITE_OFF, near.getUUID()),
+                "writing off the job's wreck");
         expect(helper, Wrecks.isWreck(near) && !near.isRemoved(), "she is still a wreck");
         expect(helper, balance(helper, hauler) == funded, "and nothing was paid for");
         expect(helper, HoldLoads.add(near, OreRegistry.stack(OreType.IRONIUM)), "a stowed stack");

@@ -21,13 +21,10 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
-import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -38,16 +35,13 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The online screen of the hangar console: buy a bare Mole for a player who has none (free when one is due), restore or
- * scrap the wreck nearest the console, write off the player's own wreck, move the charter's parts to its bigger parked
- * pod, or open the paint shop ({@link HangarPaintScreen}) for the parked pod the header's switch names. The prices are
- * the tuning's, and the server decides every press. A line under the prices says where the player's Mole stands. The
- * server's answer to an action is a new view, which this screen takes in place.
+ * scrap the wreck nearest the console, give up a lost pod ({@link HangarWriteOffScreen}), move the charter's parts to
+ * its bigger parked pod, or open the paint shop ({@link HangarPaintScreen}) for the parked pod the header's switch
+ * names. The prices are the tuning's, and the server decides every press. A line under the prices says where the
+ * player's Mole stands. The server's answer to an action is a new view, which this screen takes in place.
  */
 public final class HangarScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
@@ -55,28 +49,17 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 4;
     private static final int CLOSE_WIDTH = 56;
-    private static final int MILLIS_PER_TICK = 50;
     /** One wrapped line of the restore prices or the Mole's status, where it is drawn. */
     private record PriceLine(String text, int x, int y) {}
 
     private TerminalView view;
     private List<PriceLine> priceLines = List.of();
     private List<PriceLine> moleLines = List.of();
-    /** The wall-clock time at which the armed Write Off lapses, 0 when it is not armed. */
-    private long armedUntilMillis;
-
-    /** Whether the armed Write Off still takes no second press, as last laid out. */
-    private boolean confirmLocked;
-
-    /** The write-off button of the last layout; null before the first. */
-    private @Nullable CrtButton writeOffButton;
-
     private final Typewriter typewriter;
 
     public HangarScreen(TerminalView view) {
         super(Component.translatable(HangarTerminal.TYPE.block().getDescriptionId()));
         this.view = view;
-        this.armedUntilMillis = armedUntil(view);
         this.typewriter = typewriter(
                 () -> AccountText.greeting(Component.translatable("screen.deepcharter.hangar.welcome")),
                 new TypewriterSound());
@@ -90,7 +73,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     @Override
     public void update(TerminalView newer) {
         view = newer;
-        armedUntilMillis = armedUntil(newer);
         rebuildWidgets();
     }
 
@@ -122,7 +104,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 button -> onClose()));
         HangarView hangar = view.feature(HangarView.class).orElse(HangarView.noMole(HangarView.PaintOffer.NO_POD));
         boolean wrecked = hangar.mole() == HangarView.MoleState.WRECKED;
-        confirmLocked = locked();
         // Move Parts and the paint shop share the Close row: a third row of buttons would reach the header on the
         // smallest GUI. Each takes its label's width and half the room left.
         Component move = Component.translatable("screen.deepcharter.hangar.move_parts");
@@ -155,7 +136,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 tuning.restoreCost(Chassis.BADGER).catalyst().orElseThrow();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
-                        Money.format(HangarPrices.restoring(Chassis.MOLE)),
+                        Money.format(HangarPrices.restoringOwn(0)),
                         Money.format(HangarPrices.restoring(Chassis.PROSPECTOR)),
                         catalyst.count(),
                         oreName(catalyst),
@@ -194,17 +175,19 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             Component take = hangar.mole() == HangarView.MoleState.DUE
                     ? Component.translatable("screen.deepcharter.hangar.take_mole_free")
                     : Component.translatable(
-                            "screen.deepcharter.hangar.take_mole", Money.format(HangarPrices.newMole()));
+                            "screen.deepcharter.hangar.take_mole",
+                            Money.format(HangarPrices.newMole(hangar.lastMole())));
             upper.add(rowButton(take, button -> send(HangarTerminal.TAKE_MOLE))
                     .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.TAKE_MOLE))));
         }
-        // The server restores the nearest wreck, so the button names that one's price.
-        long restoreMoney =
-                HangarPrices.restoring(nearestWreck().map(PodEntity::chassis).orElse(Chassis.MOLE));
+        // The price is the one of the wreck that the server would restore; with none in reach there is none to name.
         upper.add(rowButton(
-                        Component.translatable("screen.deepcharter.hangar.restore", Money.format(restoreMoney)),
+                        hangar.restore()
+                                .map(wreck -> Component.translatable(
+                                        "screen.deepcharter.hangar.restore", Money.format(wreck.dollars())))
+                                .orElseGet(() -> Component.translatable("screen.deepcharter.hangar.restore_none")),
                         button -> send(HangarTerminal.RESTORE_WRECK))
-                .about(restoreAbout()));
+                .about(restoreAbout(hangar.restore())));
         upper.add(rowButton(
                         job.freeTug()
                                 ? Component.translatable("screen.deepcharter.hangar.buy_tug_free")
@@ -229,10 +212,12 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             x += width + GAP;
         }
         Component scrap = Component.translatable("screen.deepcharter.hangar.scrap");
-        boolean confirms = armed();
-        Component off = Component.translatable(
-                confirms ? "screen.deepcharter.hangar.write_off_confirm" : "screen.deepcharter.hangar.write_off",
-                Money.format(HangarPrices.writeOff()));
+        List<HangarView.Lost> lost = hangar.lost();
+        Component off = lost.size() == 1
+                ? Component.translatable(
+                        "screen.deepcharter.hangar.write_off_for",
+                        Money.format(HangarPrices.writeOff(lost.getFirst().depth())))
+                : Component.translatable("screen.deepcharter.hangar.write_off");
         // Each takes its label's width and half the room left: the write-off names its debt and is the longer.
         int scrapText = CrtText.width(font, scrap.getString());
         int scrapWidth = scrapText + (BUTTON_WIDTH - GAP - scrapText - CrtText.width(font, off.getString())) / 2;
@@ -240,35 +225,24 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         left, lowerY, scrapWidth, BUTTON_HEIGHT, scrap, button -> send(HangarTerminal.SCRAP_WRECK))
                 // Scrap pays nothing and costs nothing, so it is no ware; the row still says what it does.
                 .about(Component.translatable("screen.deepcharter.hangar.about.scrap_wreck")));
-        CrtButton writeOff = new CrtButton(
+        addRenderableWidget(new CrtButton(
                         left + scrapWidth + GAP,
                         lowerY,
                         BUTTON_WIDTH - scrapWidth - GAP,
                         BUTTON_HEIGHT,
                         off,
-                        button -> send(confirms ? HangarTerminal.CONFIRM_WRITE_OFF : HangarTerminal.WRITE_OFF))
-                .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF)));
-        writeOff.active = !confirmLocked;
-        addRenderableWidget(writeOff);
-        writeOffButton = writeOff;
+                        button -> minecraft.gui.setScreen(new HangarWriteOffScreen(view)))
+                .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF))));
     }
 
-    /**
-     * Keeps the keys where they were, which vanilla drops on a rebuild: on the write-off button, whose label changes
-     * when it arms, else on the button with the same label. Without it the second press of a write-off lands on the
-     * first widget.
-     */
+    /** Keeps the keys on the button with the same label, which vanilla drops on a rebuild. */
     @Override
     protected void rebuildWidgets() {
         GuiEventListener before = getFocused();
-        boolean onWriteOff = before != null && before == writeOffButton;
-        Optional<String> other = !onWriteOff && before instanceof Button button
+        Optional<String> other = before instanceof Button button
                 ? Optional.of(button.getMessage().getString())
                 : Optional.empty();
         super.rebuildWidgets();
-        if (onWriteOff) {
-            setFocused(writeOffButton);
-        }
         other.ifPresent(label -> children().stream()
                 .filter(child -> child instanceof Button button
                         && button.getMessage().getString().equals(label))
@@ -304,21 +278,10 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         return new CrtButton(0, 0, 0, BUTTON_HEIGHT, label, press);
     }
 
-    /** True while the armed Write Off is still too new for its second press. */
-    private boolean locked() {
-        long unlockAt = armedUntilMillis
-                - (HangarView.ARM_WINDOW_TICKS - HangarView.CONFIRM_DELAY_TICKS) * (long) MILLIS_PER_TICK;
-        return armed() && System.currentTimeMillis() < unlockAt;
-    }
-
     /**
      * One sentence on where the player's Mole stands, so a refused button has its reason on the screen.
      */
     private String moleLine(HangarView hangar) {
-        if (armed()) {
-            return Component.translatable("screen.deepcharter.hangar.mole.armed", Money.format(HangarPrices.writeOff()))
-                    .getString();
-        }
         return switch (hangar.mole()) {
             case NONE ->
                 Component.translatable("screen.deepcharter.hangar.mole.none").getString();
@@ -332,22 +295,19 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             case WRECKED ->
                 Component.translatable(
                                 "screen.deepcharter.hangar.mole.wrecked",
-                                Money.format(HangarPrices.restoring(Chassis.MOLE)),
+                                Money.format(HangarPrices.restoringOwn(ownDepth(hangar))),
                                 Money.format(HangarPrices.tug()))
                         .getString();
         };
     }
 
-    /** The wall-clock time at which the armed Write Off in {@code shown} lapses, 0 when it is not armed. */
-    private static long armedUntil(TerminalView shown) {
-        int ticks =
-                shown.feature(HangarView.class).map(HangarView::armedTicksLeft).orElse(0);
-        return ticks > 0 ? System.currentTimeMillis() + ticks * (long) MILLIS_PER_TICK : 0;
-    }
-
-    /** True from the first press on Write Off until the second must come: the screen then shows the terms. */
-    private boolean armed() {
-        return armedUntilMillis > System.currentTimeMillis();
+    /** How deep the viewer's own Mole was lost. */
+    private static int ownDepth(HangarView hangar) {
+        return hangar.lost().stream()
+                .filter(HangarView.Lost::own)
+                .mapToInt(HangarView.Lost::depth)
+                .findFirst()
+                .orElse(0);
     }
 
     private List<String> wrap(String text) {
@@ -393,8 +353,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     }
 
     /**
-     * The readouts the tip must not cover: the account line, the price lines and the Mole's status (the write-off
-     * terms while it is armed), as they stand once the welcome has typed out.
+     * The readouts the tip must not cover: the account line, the price lines and the Mole's status, as they stand once
+     * the welcome has typed out.
      */
     public List<AboutTip.Rect> tipReadouts() {
         List<AboutTip.Rect> readouts = new ArrayList<>();
@@ -411,14 +371,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        if (confirmLocked && !locked()) {
-            rebuildWidgets();
-        }
-        if (armedUntilMillis != 0 && !armed()) {
-            // The window lapsed: the button and the status go back to what they were.
-            armedUntilMillis = 0;
-            rebuildWidgets();
-        }
         CrtTuning tuning = CrtTuning.current();
         CrtDraw.header(
                 graphics,
@@ -461,13 +413,11 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
 
     /**
      * The restore button's tooltip: what it does, and when the wreck the console would restore is a Badger, what a
-     * Badger is (#2164), since no other screen says. The nearest wreck in the console's reach is the one the server
-     * restores; the client finds it among the pods it has loaded, and the line is left out when it finds none.
+     * Badger is (#2164), since no other screen says.
      */
-    private Component restoreAbout() {
+    private static Component restoreAbout(Optional<HangarView.Restore> wreck) {
         Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.RESTORE_WRECK));
-        Optional<PodEntity> nearest = nearestWreck();
-        if (nearest.isEmpty() || !nearest.get().chassis().equals(Chassis.BADGER)) {
+        if (wreck.filter(near -> near.chassis().equals(Chassis.BADGER)).isEmpty()) {
             return about;
         }
         Chassis badger = Chassis.BADGER;
@@ -481,24 +431,5 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         badger.tierCap(),
                         badger.boreWidth(),
                         faster));
-    }
-
-    /** The wreck in the console's reach that the server would restore, among the pods the client has loaded. */
-    private Optional<PodEntity> nearestWreck() {
-        if (minecraft == null || minecraft.level == null) {
-            return Optional.empty();
-        }
-        Vec3 console = Vec3.atCenterOf(view.pos());
-        double reach = HangarTuning.DEFAULT.wreckRadius();
-        // entity-query: a price and a tooltip line; the console's reach is in the chunks round the player at it, and a
-        // miss only shows the Mole's price and leaves the line out
-        return minecraft
-                .level
-                .getEntitiesOfClass(
-                        PodEntity.class,
-                        new AABB(view.pos()).inflate(reach),
-                        pod -> Wrecks.isWreck(pod) && pod.position().distanceTo(console) <= reach)
-                .stream()
-                .min(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(console)));
     }
 }

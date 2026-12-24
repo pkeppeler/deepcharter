@@ -68,11 +68,12 @@ price fuel: $1 a litre, $2 at an outpost
 price coolant canister: $30
 price hull repair: $1 a point
 price soot service: $10 a litre
-price new mole: $100
+price new mole: from $100
 price mole restore: $100
+price own pod restore: from $100
 price rescue tug: $100
 price repaint: $25
-price write-off: $2,000 of debt
+price write-off: from $2,000 of debt
 price catalyst einsteinium: $3,000
 price catalyst fermium: $4,500
 price pad plate: $5,000
