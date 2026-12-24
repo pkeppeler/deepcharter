@@ -17,6 +17,8 @@ import java.util.Optional;
 public final class BalanceFiles {
     public static final String CAVE_ORE = "cave-ore.txt";
     public static final String SNAPSHOT = "snapshot.txt";
+    /** Every method where money moves, kept by hand. */
+    public static final String MONEY_MOVES = "money-moves.txt";
     /** What a crew owns at each later start: a data file of the mod, so it lies with the mod's data (#2345). */
     public static final String STAGES = "start_stages.json";
 

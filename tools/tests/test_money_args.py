@@ -16,7 +16,8 @@ What it reads:
   there every slot is money and none can be the wrong one. Any other key needs a call the gate can read.
 
 Every `$%s` key must be reached by a read call or a marker, so a new key, or an old one moved behind a variable, fails
-until its call is readable or marked. Blind spots: a money figure in a lang line with no `$` before it (the gate finds
+until its call is readable or marked. A `$` with a digit after it, in any lang value, is a price written out: it fails, because it stays
+behind when the price changes (#2315). Blind spots: a money figure in a lang line with no `$` before it (the gate finds
 money by the `$`: write the `$` into the line); a variable key with no marker that also has a readable call elsewhere;
 a value formatted earlier and passed through a variable (it fails: write `Money.format(` at the call); and
 `src/gametest` (tests build lines with chosen figures; the fit tests take their widest real ones by hand).
@@ -66,6 +67,16 @@ def money_keys(root: Path) -> dict[str, tuple[list[int], int]]:
         if positions:
             keys[key] = (positions, placeholder_count(value))
     return keys
+
+
+def written_out(root: Path) -> list[str]:
+    """Each lang value with a price in it, and what to do."""
+    return [
+        f"{key} has a price written out ({found.group(0)}): write $%s there and give the line Money.format(...) of the entry's dollars"
+        " (HangarPrices.tug() and the like), as HandbookScreen.chapterText does"
+        for key, value in sorted(lang_values(root).items())
+        if (found := re.search(r"\$\d[\d,]*", value))
+    ]
 
 
 def ternary(expression: str) -> tuple[str, str] | None:
@@ -226,6 +237,9 @@ class RepoTest(unittest.TestCase):
     def test_every_money_figure_goes_through_the_formatter(self):
         self.assertEqual([], problems(ROOT))
 
+    def test_no_lang_line_has_a_price_written_out(self):
+        self.assertEqual([], written_out(ROOT))
+
 
 class PositionsTest(unittest.TestCase):
     def test_sequential_and_explicit_dollar_positions(self):
@@ -259,6 +273,12 @@ class FixtureTest(unittest.TestCase):
     def unreached(self) -> str:
         return ("a.unit.dollars: shows money but no call the gate can read passes it; use a literal or constant key, "
                 "or mark the call `// money: <key>`")
+
+    def test_a_price_written_out_fails_and_says_what_to_do(self):
+        self.write("src/lang/en_us/b.json", json.dumps({"b.fee": "Costs $2,000 a go", "b.note": "Costs $%s or $%1$s"}))
+        wrong = written_out(self.root)
+        self.assertEqual(1, len(wrong))
+        self.assertIn("b.fee has a price written out ($2,000): write $%s there", wrong[0])
 
     def test_formatted_money_passes(self):
         self.java('void f() {\n  t(Component.translatable("a.sold", n, Money.format(total)));\n'

@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -150,7 +151,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();
-        require(Charters.deposit(server, charter, 20).isEmpty(), "the deposit should succeed");
+        require(TestMoney.deposit(server, charter, 20).isEmpty(), "the deposit should succeed");
         BlockPos at = player.blockPosition();
         BlockPos pump = terminal(server, TerminalTypes.FUEL_PUMP, at.relative(Direction.EAST, 2));
         BlockPos processor = terminal(

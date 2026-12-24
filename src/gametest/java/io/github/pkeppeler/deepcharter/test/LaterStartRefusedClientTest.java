@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.rampup.RampUpData;
 import io.github.pkeppeler.deepcharter.rampup.RampUpMark;
@@ -78,8 +79,10 @@ public class LaterStartRefusedClientTest implements FabricClientGameTest {
         CharterData paid = new CharterData();
         CharterId id = CharterId.random();
         paid.found(player, "Paid", id);
-        paid.deposit(id, 5);
-        WorldData.with(server, CharterData.TYPE, paid, () -> refusedAs(server, "played"));
+        WorldData.with(server, CharterData.TYPE, paid, () -> {
+            require(TestMoney.deposit(server, id, 5).isEmpty(), "the deposit is refused");
+            refusedAs(server, "played");
+        });
         server.getCommands()
                 .performPrefixedCommand(
                         server.createCommandSourceStack().withPermission(PermissionSet.NO_PERMISSIONS),

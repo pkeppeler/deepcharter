@@ -30,7 +30,8 @@ the change and the test), and:
     package; if there are none, its side's suites whole (main: both, client: the client's);
   - a lang key runs the tests that reach the Java members whose literals name it (the key, a dotted prefix or a dotted tail), plus the
     tests that read the language wholesale; a key that is still in the file and that no Java file names runs both suites whole;
-  - a change under src/main or balance/ always runs BalanceModelTest, which holds the game's balance (ADR 0222);
+  - a change under src/main or balance/ always runs BalanceModelTest, EconomyBalanceTest and EconomyTest, which hold the game's balance (ADR 0222,
+    ADR 0229), the last from the class files;
   - a sound event (sounds.json), a sound file (through the events that play it) and any other asset run the tests that reach the Java
     members naming it, plus the server classes that name an asset path; one no Java file names runs the whole client suite.
 
@@ -77,9 +78,9 @@ _LANG = re.compile(r"^src/lang/[a-z_]+/[\w-]+\.json$")
 _COMPILED_JAVA = re.compile(r"^src/(main|client|gametest)/java/.+\.java$")
 _JAVA = re.compile(r"^src/(main|client|gametest)/java/.*/([A-Za-z0-9_-]+)\.java$")
 # The progression model (#2294, ADR 0222) reads values from all over the game, further than the graph follows: any change to the game or to
-# a committed balance file runs the class that holds the balance, and the survey file runs its measurement too.
+# a committed balance file runs the classes that hold the balance, and the survey file runs its measurement too.
 _BALANCE = re.compile(r"^(src/main/(?!resources/assets/)|balance/)")
-_BALANCE_TEST = "BalanceModelTest"
+_BALANCE_TESTS = ("BalanceModelTest", "EconomyBalanceTest", "EconomyTest")
 _SURVEY = "balance/cave-ore.txt"
 _SURVEY_TEST = "CaveOreSurveyTest"
 _PACKAGE_INFO = re.compile(r"/package-info\.java$")
@@ -308,8 +309,8 @@ def plan(
         reached = set()
     reached_names = {Path(p).stem for p in reached}
     if not everything and any(_BALANCE.match(p) and not _PACKAGE_INFO.search(p) for p in changed):
-        reached_names.add(_BALANCE_TEST)
-        log(f"{_BALANCE_TEST} (the game or a balance file changed)")
+        reached_names.update(_BALANCE_TESTS)
+        log(f"{', '.join(_BALANCE_TESTS)} (the game or a balance file changed)")
     if _SURVEY in changed or any(_places_rock_or_ore(p, root) for p in changed):
         reached_names.add(_SURVEY_TEST)
 

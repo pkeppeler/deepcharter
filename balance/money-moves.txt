@@ -1,0 +1,72 @@
+# Every method of the game that makes or moves money, and the entries of the economy it names (ADR 0229).
+# EconomyTest reads the class files and fails on a line that is new or gone. A new thing that pays or costs gets an entry of its own.
+# Add a line for an entry that is here already only when it is the same sale of the same thing.
+charter.Charter.Fields.toCharter: Charter.<init>
+charter.Charter.founded: Charter.<init>(0, 0, 0, 1, 0)
+charter.Charter.revivedBy: Charter.<init>
+charter.Charter.withAccount: Charter.<init>
+charter.Charter.withApplication: Charter.<init>
+charter.Charter.withDebt: Charter.<init>
+charter.Charter.withDeepestPoint: Charter.<init>
+charter.Charter.withNewCrew: Charter.<init>
+charter.Charter.withOpen: Charter.<init>
+charter.Charter.withOutpostsShared: Charter.<init>
+charter.Charter.withoutApplication: Charter.<init>
+charter.Charter.withoutPlayer: Charter.<init> x3
+charter.CharterData.borrow: Charter.withDebt
+charter.CharterData.credit: Charter.withAccount
+charter.CharterData.sell: Charter.withAccount, Charter.withDebt
+charter.CharterData.spend: Charter.withAccount
+charter.CharterData.spendOnDebt: Charter.withAccount, Charter.withDebt
+charter.Charters.borrow: CharterData.borrow
+charter.Charters.deposit: CharterData.deposit
+charter.Charters.refund: CharterData.refund
+charter.Charters.sell: CharterData.sell
+charter.Charters.spend: CharterData.spend
+charter.Charters.spendOnDebt: CharterData.spendOnDebt
+client.fuel.FuelPumpScreen.coolantGreyed: CoolantPump.price(1)
+client.repair.RepairStationScreen.sootRows: EngineSoot.ServiceQuote.cost x2
+colony.FuseSale.buy: Charters.spend, Cost.Charge.price of colony.Building.fuseSale
+colony.plinth.FirstColonyVault.open: Charters.deposit, Gain.Payout.income of colony.plinth.FindSetPrices.VAULT
+economy.AccountCommands.income: Gain.Payout.income
+economy.AccountCommands.init: AccountCommands.income, AccountCommands.price, Charters.deposit, Charters.spend
+economy.AccountCommands.price: Cost.Charge.price
+economy.LaterStartMoney.put: Charters.borrow, Charters.deposit, Cost.Charge.price, Gain.Payout.income
+fuel.CoolantPump.load: Charters.spend, CoolantPump.price x2, CoolantPump.price(1)
+fuel.CoolantPump.price: Cost.Rate.priceOfParts of fuel.FuelPrices.COOLANT_CANISTER
+fuel.EngineSoot.quote: Cost.Rate.price, EngineSoot.serviceCost of fuel.FuelPrices.SOOT_LITRE
+fuel.EngineSoot.serviceCost: Cost.Rate.priceOf of fuel.FuelPrices.SOOT_LITRE
+fuel.FuelPump.sell: Charters.spend, Cost.Rate.price of fuel.FuelPrices.LITRE
+hangar.CatalystShop.buy: Charters.spend, Cost.Charge.price of hangar.HangarPrices.catalyst
+hangar.Hangar.takeBack: Charters.refund, Cost.Charge.refund of hangar.HangarPrices.TUG
+hangar.HangarTerminal.buyOnDebt: Charters.spendOnDebt
+hangar.HangarTerminal.buyTug: Cost.Charge.price of hangar.HangarPrices.TUG
+hangar.HangarTerminal.paintPod: Charters.spend, Cost.Charge.price of hangar.HangarPrices.REPAINT
+hangar.HangarTerminal.restoreWreck: Charters.spend, Cost.Charge.price of hangar.HangarPrices.restore
+hangar.HangarTerminal.takeMole: Cost.Charge.price of hangar.HangarPrices.NEW_MOLE
+hangar.HangarTerminal.writeOff: Charters.borrow, Cost.Charge.price of hangar.HangarPrices.WRITE_OFF
+hangar.TowJob.deliver: Charters.sell, Gain.Payout.income of hangar.HangarPrices.TOW_JOB
+market.OreProcessor.credit: Charters.sell, OreProcessor.Tally.income
+market.OreProcessor.sale: OutpostRates.sale of a cast to Gain.Ware, ore.FindKind.sale, ore.OreType.sale
+market.OreProcessor.tallyHolds: Income.sum, OreProcessor.sale x2
+market.OreProcessor.tallyPack: Income.sum, OreProcessor.sale x2
+market.WorkOrders.deliver: Charters.sell, Gain.Payout.income of market.WorkOrder.pay
+outpost.OutpostRates.orePrice: OutpostRates.sale(1) of ore.OreType.sale
+outpost.OutpostRates.outpostFindPrice: OutpostRates.outpostSale(1) of ore.FindKind.sale
+outpost.OutpostRates.outpostOrePrice: OutpostRates.outpostSale(1) of ore.OreType.sale
+outpost.OutpostRates.outpostSale: Gain.Ware.income
+outpost.OutpostRates.sale: Gain.Ware.income, OutpostRates.outpostSale
+pad.PadFare.of: Cost.Rate.price of pad.PadPrices.TRIP
+pad.PadTerminals.buyPlate: Charters.spend, Cost.Charge.price of pad.PadPrices.PLATE
+pad.PadTravel.fare: Cost.Rate.price(0), PadFare.of of pad.PadPrices.TRIP
+pad.PadTravel.go: Charters.spend, Charters.spendOnDebt, PadTravel.Plan.Trip.fare
+pad.PadTravel.plan: PadTravel.fare
+pad.PadTravel.view: PadTravel.fare x2
+repair.RepairPrices.mending: Cost.Rate.priceOf of repair.RepairPrices.HULL_POINT
+repair.RepairStation.buy: Charters.spend, Cost.Charge.price of repair.Consumable.sale
+repair.RepairStation.repair: Charters.spend, Cost.Rate.priceOfParts(1000) of repair.RepairPrices.HULL_POINT
+repair.RepairStation.serviceEngine: Charters.spend, EngineSoot.ServiceQuote.cost
+suit.SuitShop.buy: Charters.spend, Cost.Charge.price of suit.SuitTrack.sale
+transmission.Transmissions.credit: Charters.deposit, Gain.Payout.income of transmission.Transmission.Bonus.pay
+transmission.Transmissions.payPending: Charters.deposit, Gain.Payout.income of transmission.Transmission.Bonus.pay
+upgrade.UpgradeTerminal.buy: Charters.spend, Cost.Charge.price of upgrade.UpgradePrices.part

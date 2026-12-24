@@ -47,7 +47,7 @@ public final class PadTerminals {
                 BUY_PLATE,
                 BUY_PLATE.getPath(),
                 "screen.deepcharter.hoist_house.about.plate",
-                Money.format(PadTuning.DEFAULT.platePrice()));
+                Money.format(PadPrices.plate()));
     }
 
     private static Optional<Component> send(TerminalAction.Context context) {
@@ -68,7 +68,7 @@ public final class PadTerminals {
             return Optional.of(Component.translatable("message.deepcharter.pad.desk." + why.get()));
         }
         Optional<CharterRefusal> refused =
-                Charters.spend(context.server(), charter.get().id(), PadTuning.DEFAULT.platePrice());
+                Charters.spend(context.server(), charter.get().id(), PadPrices.PLATE.price());
         if (refused.isPresent()) {
             return Optional.of(refused.get().message());
         }

@@ -37,6 +37,7 @@ import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -816,7 +817,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
-            require(Charters.deposit(server, charter, BALANCE).isEmpty(), "the deposit should succeed");
+            require(TestMoney.deposit(server, charter, BALANCE).isEmpty(), "the deposit should succeed");
         });
         ClientWait.until(
                 context,
@@ -854,7 +855,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
-            require(Charters.borrow(server, charter, BALANCE).isEmpty(), "borrowing should succeed");
+            require(TestMoney.borrow(server, charter, BALANCE).isEmpty(), "borrowing should succeed");
         });
         ClientWait.until(
                 context,

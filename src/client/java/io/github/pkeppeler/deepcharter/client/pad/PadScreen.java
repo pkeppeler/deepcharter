@@ -15,9 +15,9 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.market.Money;
+import io.github.pkeppeler.deepcharter.pad.PadPrices;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pad.PadTerminals;
-import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -154,7 +154,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                     closeY,
                     BUY_WIDTH,
                     BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.pad.buy", Money.format(PadTuning.DEFAULT.platePrice())),
+                    Component.translatable("screen.deepcharter.pad.buy", Money.format(PadPrices.plate())),
                     button -> ClientPlayNetworking.send(
                             new TerminalActionPayload(view.pos(), PadTerminals.BUY_PLATE, new CompoundTag()))));
             buy.about(why.orElseGet(

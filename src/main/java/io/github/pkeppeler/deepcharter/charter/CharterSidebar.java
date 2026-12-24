@@ -57,7 +57,7 @@ public final class CharterSidebar {
     public static void init() {
         ServerLifecycleEvents.SERVER_STARTED.register(CharterSidebar::rebuild);
         CharterEvents.FOUNDED.register(CharterSidebar::show);
-        CharterEvents.ACCOUNT_CHANGED.register((server, charter, delta) -> show(server, charter));
+        CharterEvents.ACCOUNT_CHANGED.register((server, charter, change) -> show(server, charter));
     }
 
     /**

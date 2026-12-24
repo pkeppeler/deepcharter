@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.pad.PadScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -220,7 +221,7 @@ public class PadTripScenario extends EvidenceScenario {
             throw new AssertionError("the player should join another crew as its guest");
         }
         Charters.charterOfOrThrow(server, player.getUUID())
-                .ifPresent(charter -> Charters.deposit(server, charter.id(), 10_000));
+                .ifPresent(charter -> TestMoney.deposit(server, charter.id(), 10_000));
     }
 
     /** Opens the pump at {@code pump}, presses PADS and the first destination, taking a still named {@code still}. */

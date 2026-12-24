@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.economy.LaterStartMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
@@ -348,10 +349,7 @@ public final class LaterStart {
 
     /** The one place a stage's money comes from. */
     private static void setAccount(MinecraftServer server, CharterId charter, StageKits.Kit kit) {
-        requireDone(Charters.deposit(server, charter, kit.dollars()));
-        if (kit.debt() > 0) {
-            requireDone(Charters.borrow(server, charter, kit.debt()));
-        }
+        requireDone(LaterStartMoney.put(server, charter, kit));
     }
 
     private static void requireDone(Optional<CharterRefusal> refusal) {

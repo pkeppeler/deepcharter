@@ -182,7 +182,7 @@ public class FuelWeightSootTest {
                     clean.horizontalSpeed(),
                     sooted.maxClimbSpeed(),
                     clean.maxClimbSpeed(),
-                    EngineSoot.serviceCost(pod));
+                    EngineSoot.serviceCost(pod).dollars());
             near(helper, "the output one litre past the grace", 1 - 0.5 / 9, EngineSoot.output(4f));
             near(helper, "the burn one litre past the grace", 1 + 0.5 / 9, EngineSoot.burnMultiplier(pod));
             near(
@@ -199,10 +199,10 @@ public class FuelWeightSootTest {
             expect(helper, !EngineSoot.isLimp(pod), "4 L of soot is not limp mode");
             expect(
                     helper,
-                    EngineSoot.serviceCost(pod) == 4 * soot.servicePerLitre(),
+                    EngineSoot.serviceCost(pod).dollars() == 4 * soot.servicePerLitre(),
                     "a service of 4 L should cost $%s a litre, got $%s",
                     soot.servicePerLitre(),
-                    EngineSoot.serviceCost(pod));
+                    EngineSoot.serviceCost(pod).dollars());
             // Past the limit: limp mode, which burns double and moves at 30%, and still climbs.
             for (int i = 0; i < 10; i++) {
                 EngineSoot.refuelled(pod, 1f, 1f, Identifier.withDefaultNamespace("charcoal"));

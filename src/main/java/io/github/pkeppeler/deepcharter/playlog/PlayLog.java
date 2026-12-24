@@ -6,7 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
@@ -112,15 +112,12 @@ public final class PlayLog {
         HangarEvents.RESTORED.register((server, player, pod) -> guard(
                 "restore",
                 () -> Losses.recovered(
-                        server,
-                        pod.getUUID(),
-                        PlayLogData.Outcome.RESTORED,
-                        HangarTuning.DEFAULT.restoreCost(pod.chassis()).money())));
+                        server, pod.getUUID(), PlayLogData.Outcome.RESTORED, HangarPrices.restoring(pod.chassis()))));
     }
 
     private static void purchases() {
-        CharterEvents.ACCOUNT_CHANGED.register(
-                (server, charter, delta) -> guard("account", () -> Purchases.accountChanged(delta, charter.account())));
+        CharterEvents.ACCOUNT_CHANGED.register((server, charter, change) ->
+                guard("account", () -> Purchases.accountChanged(change.account(), charter.account())));
         UpgradeEvents.BOUGHT.register(
                 (server, player, pod, track, tier) -> guard("part", () -> Purchases.part(track, tier)));
         PadEvents.BILLED.register((server, presser, charter, fare) ->

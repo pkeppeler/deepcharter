@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -133,7 +134,7 @@ public class AccountSpotScenario extends EvidenceScenario {
             ScannerPods.fit(server, player, pod, 1);
             this.pod[0] = pod.getUUID();
             Charters.readableCharterOf(server, player.getUUID())
-                    .ifPresent(charter -> Charters.deposit(server, charter.id(), BALANCE));
+                    .ifPresent(charter -> TestMoney.deposit(server, charter.id(), BALANCE));
         });
         ClientWait.until(
                 context,

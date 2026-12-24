@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Tally;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -289,7 +290,7 @@ public class OutpostTest {
             try {
                 PodComponents.register(pod, stage.charter());
                 pod.setFuel(0f);
-                Charters.deposit(server, stage.charter(), 1000);
+                TestMoney.deposit(server, stage.charter(), 1000);
                 stage.mock()
                         .teleportTo(
                                 stage.level(),
@@ -411,7 +412,7 @@ public class OutpostTest {
             try {
                 PodComponents.register(pod, other.charter());
                 pod.setFuel(0f);
-                Charters.deposit(server, other.charter(), 1000);
+                TestMoney.deposit(server, other.charter(), 1000);
                 for (int i = 0; i < 3; i++) {
                     other.player().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
                 }
@@ -459,7 +460,7 @@ public class OutpostTest {
                     PodComponents.register(ownPod, owner.charter());
                     ownPod.setFuel(0f);
                     pod.discard();
-                    Charters.deposit(server, owner.charter(), 1000);
+                    TestMoney.deposit(server, owner.charter(), 1000);
                     owner.mock()
                             .teleportTo(
                                     owner.level(),
@@ -492,8 +493,8 @@ public class OutpostTest {
             try {
                 PodComponents.register(pod, guest.charter());
                 pod.setFuel(0f);
-                Charters.deposit(server, guest.charter(), 1000);
-                Charters.deposit(server, owner.charter(), 1000);
+                TestMoney.deposit(server, guest.charter(), 1000);
+                TestMoney.deposit(server, owner.charter(), 1000);
                 BlockPos pump = owner.floor().offset(PUMP);
                 if (Charters.findOrThrow(server, owner.charter()).orElseThrow().outpostsShared()) {
                     throw failure(helper, "a charter's outposts are closed to others by default");
@@ -620,7 +621,7 @@ public class OutpostTest {
         whenReady(helper, stage, () -> {
             BlockPos pump = stage.floor().offset(3, 1, 3);
             stage.level().setBlock(pump, TerminalTypes.FUEL_PUMP.block().defaultBlockState(), Block.UPDATE_CLIENTS);
-            Charters.deposit(helper.getLevel().getServer(), stage.charter(), 1000);
+            TestMoney.deposit(helper.getLevel().getServer(), stage.charter(), 1000);
             String said = keyOf(OutpostAccess.refusal(contextAt(stage, pump)));
             if (!said.equals(NOT_YOURS)) {
                 throw failure(helper, "an unowned pump at depth should refuse with %s, it said %s", NOT_YOURS, said);
@@ -1140,7 +1141,7 @@ public class OutpostTest {
                         if (!useKit(stage, stage.floor(), Direction.UP).consumesAction()) {
                             throw failure(helper, "the kit should build");
                         }
-                        Charters.deposit(server, stage.charter(), 100);
+                        TestMoney.deposit(server, stage.charter(), 100);
                         PodEntity pod = TestEntities.create(PodRegistry.POD, stage.level());
                         pod.setPos(
                                 stage.floor().getX() + 1.0,

@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyRations;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
@@ -109,7 +110,7 @@ public class FuelPumpTest {
         CharterId charter = Charters.charterOfOrThrow(server, mock.player().getUUID())
                 .orElseThrow()
                 .id();
-        if (balance > 0 && Charters.deposit(server, charter, balance).isPresent()) {
+        if (balance > 0 && TestMoney.deposit(server, charter, balance).isPresent()) {
             throw failure(helper, "the deposit should succeed");
         }
         Vec3 centre = Vec3.atCenterOf(pump);

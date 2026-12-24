@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.market.DebtNotices;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -227,7 +228,7 @@ public final class HangarTerminal {
         if (free) {
             SoundPackets.playTo(player, DeepSound.UI_CONFIRM);
         } else {
-            buyOnDebt(server, player, charter, HangarTuning.DEFAULT.newMolePrice(), "mole");
+            buyOnDebt(server, player, charter, HangarPrices.NEW_MOLE.price(), "mole");
             SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
         }
         return Optional.empty();
@@ -237,7 +238,7 @@ public final class HangarTerminal {
      * Takes {@code price} from the charter, on debt for what its account cannot cover, and says what was borrowed.
      */
     private static void buyOnDebt(
-            MinecraftServer server, ServerPlayer player, Charter charter, long price, String what) {
+            MinecraftServer server, ServerPlayer player, Charter charter, Price price, String what) {
         Optional<CharterRefusal> refusal = Charters.spendOnDebt(server, charter.id(), price);
         if (refusal.isPresent()) {
             throw new IllegalStateException("a purchase on debt was refused: " + refusal.get());
@@ -272,7 +273,6 @@ public final class HangarTerminal {
             return refuse("job_first");
         }
         boolean free = TowJob.owesTug(server, charter.id());
-        long price = free ? 0 : HangarTuning.DEFAULT.tugPrice();
         ServerLevel level = server.overworld();
         Optional<Hangar.TugPlace> place = Hangar.tugPlace(server, data.get(), anchor.get());
         if (place.isEmpty()) {
@@ -299,7 +299,7 @@ public final class HangarTerminal {
         if (free) {
             TowJob.useFreeTug(server, charter.id(), tug.getUUID());
         } else {
-            buyOnDebt(server, context.player(), charter, price, "tug");
+            buyOnDebt(server, context.player(), charter, HangarPrices.TUG.price(), "tug");
         }
         data.get().holdTug(context.player().getUUID(), tug.getUUID(), free);
         String serial = PodComponents.registration(tug).orElseThrow().serial();
@@ -308,7 +308,8 @@ public final class HangarTerminal {
                 .sendOverlayMessage(
                         free
                                 ? Component.translatable("deepcharter.hangar.tug_free", serial)
-                                : Component.translatable("deepcharter.hangar.tug_bought", serial, Money.format(price)));
+                                : Component.translatable(
+                                        "deepcharter.hangar.tug_bought", serial, Money.format(HangarPrices.tug())));
         return Optional.empty();
     }
 
@@ -348,11 +349,12 @@ public final class HangarTerminal {
             return refuse(
                     "paint_same", serial, Component.translatable(paint.get().nameKey()));
         }
-        long price = offer == HangarView.PaintOffer.FREE ? 0 : HangarTuning.DEFAULT.repaintPrice();
-        if (charter.account() < price) {
-            return refuseFunds(price);
+        boolean free = offer == HangarView.PaintOffer.FREE;
+        Price price = HangarPrices.REPAINT.price();
+        if (!free && charter.account() < price.dollars()) {
+            return refuseFunds(price.dollars());
         }
-        if (price > 0) {
+        if (!free) {
             Optional<CharterRefusal> refusal = Charters.spend(context.server(), charter.id(), price);
             if (refusal.isPresent()) {
                 throw new IllegalStateException("a repaint that passed the funds check was refused: " + refusal.get());
@@ -361,7 +363,7 @@ public final class HangarTerminal {
         PodCoat.paint(pod, paint.get());
         context.player()
                 .sendOverlayMessage(
-                        price == 0
+                        free
                                 ? Component.translatable(
                                         "deepcharter.hangar.painted_free",
                                         serial,
@@ -370,7 +372,7 @@ public final class HangarTerminal {
                                         "deepcharter.hangar.painted",
                                         serial,
                                         Component.translatable(paint.get().nameKey()),
-                                        Money.format(price)));
+                                        Money.format(price.dollars())));
         return Optional.empty();
     }
 
@@ -567,7 +569,7 @@ public final class HangarTerminal {
             return Optional.empty();
         }
         ARMED.remove(player.getUUID());
-        long cost = HangarTuning.DEFAULT.writeOffCost();
+        Price cost = HangarPrices.WRITE_OFF.price();
         // The debt first: a refused one then leaves the wreck as it was.
         Optional<CharterRefusal> refusal = Charters.borrow(server, charter.id(), cost);
         if (refusal.isPresent()) {
@@ -576,7 +578,8 @@ public final class HangarTerminal {
         Hangar.destroyWreck(server, data.get(), held.get().pod(), player.getUUID());
         data.get().release(held.get().pod());
         data.get().forgetIssue(player.getUUID());
-        player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(cost)));
+        player.sendOverlayMessage(
+                Component.translatable("deepcharter.hangar.written_off", Money.format(cost.dollars())));
         DebtNotices.tellBorrowed(server, player, charter, "write_off");
         SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
         // The bare Mole arrives now; with no place for it, it stays due and the console or the next check brings it.
@@ -737,6 +740,7 @@ public final class HangarTerminal {
                 .findFirst()
                 .orElseThrow();
         HangarTuning.RestoreCost cost = tuning.restoreCost(wreck.chassis());
+        Price price = HangarPrices.restore(wreck.chassis()).price();
         // A wreck nobody owns is registered to the charter that restores it. The lore wreck keeps its own serial; any
         // other takes one.
         boolean unowned = PodComponents.registration(wreck).isEmpty();
@@ -752,7 +756,7 @@ public final class HangarTerminal {
         Optional<HangarTuning.Catalyst> catalyst = cost.catalyst();
         // A Mole restore sells on debt (#2196): only a bigger chassis can be short of money.
         boolean onDebt = wreck.chassis().equals(Chassis.MOLE);
-        boolean moneyShort = !onDebt && charter.account() < cost.money();
+        boolean moneyShort = !onDebt && charter.account() < price.dollars();
         boolean catalystShort = catalyst.isPresent()
                 && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))
                         < catalyst.get().count();
@@ -763,12 +767,12 @@ public final class HangarTerminal {
                     shrine
                             ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
                             : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
-                    Money.format(cost.money()),
+                    Money.format(price.dollars()),
                     catalyst.get().count(),
                     oreName(catalyst.get())));
         }
         if (moneyShort) {
-            return refuseFunds(cost.money());
+            return refuseFunds(price.dollars());
         }
         if (catalystShort) {
             return refuse(
@@ -799,18 +803,21 @@ public final class HangarTerminal {
         handBackPack(server, wreck, holder);
         catalyst.ifPresent(taken -> take(player.getInventory(), OreRegistry.item(taken.ore()), taken.count()));
         if (onDebt) {
-            buyOnDebt(server, player, charter, cost.money(), "restore");
+            buyOnDebt(server, player, charter, price, "restore");
             // A player with nothing must be able to earn again: a Mole leaves the console with a full tank (#2196).
             PodFuel.fillTank(wreck);
         } else {
-            Optional<CharterRefusal> refusal = Charters.spend(server, charter.id(), cost.money());
+            Optional<CharterRefusal> refusal = Charters.spend(server, charter.id(), price);
             if (refusal.isPresent()) {
                 throw new IllegalStateException("a restore that passed the funds check was refused: " + refusal.get());
             }
         }
         player.sendOverlayMessage(catalyst.map(taken -> Component.translatable(
-                        "deepcharter.hangar.restored_with", Money.format(cost.money()), taken.count(), oreName(taken)))
-                .orElseGet(() -> Component.translatable("deepcharter.hangar.restored", Money.format(cost.money()))));
+                        "deepcharter.hangar.restored_with",
+                        Money.format(price.dollars()),
+                        taken.count(),
+                        oreName(taken)))
+                .orElseGet(() -> Component.translatable("deepcharter.hangar.restored", Money.format(price.dollars()))));
         cost.transmission().ifPresent(transmission -> Transmissions.fire(server, charter.id(), transmission));
         HangarEvents.RESTORED.invoker().onRestored(server, player, wreck);
         return Optional.empty();

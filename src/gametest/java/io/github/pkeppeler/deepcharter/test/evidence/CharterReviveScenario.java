@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -51,7 +52,7 @@ public class CharterReviveScenario extends EvidenceScenario {
                 real.level().setBlock(at, ContractTerminal.TYPE.block().defaultBlockState(), 3);
                 // The real player founds and leaves OURS; the stranger founds and leaves THEIRS. Both go dormant.
                 Charters.found(server, real.getUUID(), OURS);
-                Charters.deposit(
+                TestMoney.deposit(
                         server, Charters.findByName(server, OURS).orElseThrow().id(), ACCOUNT);
                 Charters.leave(server, real.getUUID());
                 UUID stranger = UUID.randomUUID();
