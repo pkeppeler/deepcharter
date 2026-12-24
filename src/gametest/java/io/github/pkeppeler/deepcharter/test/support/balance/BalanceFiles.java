@@ -81,10 +81,14 @@ public final class BalanceFiles {
         return changes;
     }
 
-    /** What a line is about: the words before its colon, or before its last word when it has none. */
+    /**
+     * What a line is about: the words before its colon, or before its last word when it has none. A single word,
+     * such as a brace, is about itself.
+     */
     private static String fact(String line) {
-        int end = line.indexOf(':');
-        return line.substring(0, end >= 0 ? end : Math.max(0, line.lastIndexOf(' ')));
+        int colon = line.indexOf(':');
+        int end = colon >= 0 ? colon : line.lastIndexOf(' ');
+        return end > 0 ? line.substring(0, end) : line;
     }
 
     private static Path file(String name) {

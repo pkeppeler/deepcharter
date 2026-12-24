@@ -11,12 +11,15 @@ import io.github.pkeppeler.deepcharter.start.StartData;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
@@ -75,6 +78,14 @@ public class LaterStartsScenario extends EvidenceScenario {
             frame(context);
         }
         screenshot(context, stage.getSerializedName() + "-arrival");
+        // The same place with the chat gone, turned to the pods it hides.
+        BlockPos pods = server.computeOnServer(LaterStartsScenario::middleOfThePods);
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+        context.getInput().lookAt(pods);
+        for (int i = 0; i < 10; i++) {
+            frame(context);
+        }
+        screenshot(context, stage.getSerializedName() + "-pods");
         // arrived-ok: a few blocks across the bay they stand by
         server.runOnServer(running -> {
             ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
@@ -90,12 +101,22 @@ public class LaterStartsScenario extends EvidenceScenario {
         context.runOnClient(client -> client.gui.setScreen(null));
     }
 
-    /** The biggest pod of the crew with the lowest serial: the first player's. */
-    private static PodEntity best(MinecraftServer server) {
+    private static BlockPos middleOfThePods(MinecraftServer server) {
+        List<Vec3> at = pods(server).map(Entity::position).toList();
+        return BlockPos.containing(
+                at.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / at.size()).add(0, 1, 0));
+    }
+
+    private static Stream<PodEntity> pods(MinecraftServer server) {
         return HangarData.get(server)
                 .held(StartData.get(server).started().orElseThrow().charter().orElseThrow())
                 .stream()
-                .flatMap(id -> Hangar.podOf(server, id).stream())
+                .flatMap(id -> Hangar.podOf(server, id).stream());
+    }
+
+    /** The biggest pod of the crew with the lowest serial: the first player's. */
+    private static PodEntity best(MinecraftServer server) {
+        return pods(server)
                 .max(Comparator.comparingInt((PodEntity pod) -> pod.chassis().tierCap())
                         .thenComparing(
                                 pod -> PodComponents.registration(pod)
