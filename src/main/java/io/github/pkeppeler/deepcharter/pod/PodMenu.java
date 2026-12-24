@@ -551,19 +551,18 @@ public final class PodMenu extends SlottedMenu {
                     .holdingOne();
         }
         ItemStack unit = new ItemStack(PartUnits.unit(track));
-        return SlotRule.of(
-                        stack -> PartUnits.trackOf(stack).equals(Optional.of(track)), stack -> wrongPart(stack, track))
+        return SlotRule.of(stack -> PartUnits.trackOf(stack).equals(Optional.of(track)), stack -> wrongPart(track))
                 .checked(stack -> partRefusal(track, PartUnits.tierOf(stack)))
                 .ghost(unit, ghost)
                 .locking()
                 .holdingOne();
     }
 
-    private static Component wrongPart(ItemStack stack, ComponentTrack track) {
-        Component unit = Component.translatable(PartUnits.unit(track).getDescriptionId());
-        return PartUnits.trackOf(stack).isPresent()
-                ? Component.translatable("deepcharter.pod.screen.refusal.other_track", stack.getHoverName(), unit)
-                : Component.translatable("deepcharter.pod.screen.refusal.not_a_unit", unit);
+    /** Names the unit the slot takes and not the stack in hand, whose name a player can make any length. */
+    private static Component wrongPart(ComponentTrack track) {
+        return Component.translatable(
+                "deepcharter.pod.screen.refusal.not_a_unit",
+                Component.translatable(PartUnits.unit(track).getDescriptionId()));
     }
 
     /** Why a unit of {@code track} cannot go in now: the server's fitting rules, or on the client what it can see. */

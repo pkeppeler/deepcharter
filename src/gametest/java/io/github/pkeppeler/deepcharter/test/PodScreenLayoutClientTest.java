@@ -3,9 +3,13 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields.intField;
 
+import com.google.gson.JsonParser;
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -16,16 +20,27 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
+import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.Slot;
 
@@ -33,6 +48,8 @@ import net.minecraft.world.inventory.Slot;
  * Client GameTest for #2361: on the pod screen no slot, label, gauge or button lies on another, on a Mole, a
  * Prospector, a Badger and a tug with every part they take, at the default window and at the 320 x 240 GUI. The line
  * between the parts and the labels is checked with each thing it says: the intro, a refusal and what loose ore costs.
+ *
+ * <p>Each thing that line can say ends inside the content at the default window, and a hidden intro does not type.
  *
  * <p>The part slots and rack slots the screen has room for but does not use yet are checked as if they were there, so
  * the room is real; and more part tracks or rack slots than that fail with what to do.
@@ -45,6 +62,16 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
     private static final int SLOT = PodMenu.SLOT_SIZE;
     /** A step that types out the intro in one go. */
     private static final double TYPING_SECONDS = 3600;
+
+    /** Ticks a hidden intro is watched: many letters' worth. */
+    private static final int HIDDEN_TICKS = 20;
+    /** The widest number a refusal names: more slots than the biggest bay has. */
+    private static final String WIDEST_NUMBER = "120";
+
+    private static final String REFUSALS = "deepcharter.pod.screen.refusal.";
+    /** The refusals that name a number; any other argument is a part or its unit. */
+    private static final Set<String> NUMBERED =
+            Set.of(REFUSALS + "hold_full", REFUSALS + "hopper_full", REFUSALS + "rack_full", REFUSALS + "past_the_bay");
 
     /** Something the screen draws, and where. */
     private record Drawn(String what, Box box) {}
@@ -60,7 +87,9 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 problems.addAll(problemsOn(context, singleplayer, type));
             }
         }
-        require(problems.isEmpty(), problems.size() + " overlap(s) on the pod screen:\n" + String.join("\n", problems));
+        require(
+                problems.isEmpty(),
+                problems.size() + " layout problem(s) on the pod screen:\n" + String.join("\n", problems));
     }
 
     private static void thePartsAndTheRackFitTheirRoom() {
@@ -90,6 +119,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 "the " + pod + " on the client",
                 client -> ClientSession.player(client).level().getEntity(id) instanceof PodEntity);
         PodScreen onFoot = open(context, singleplayer, id);
+        context.runOnClient(client -> onFoot.typewriter().advance(TYPING_SECONDS));
         List<String> problems = new ArrayList<>(overlaps(context, onFoot, pod + ", intro", "TERMINAL."));
         context.runOnClient(client -> onFoot.getMenu().refusedByServer(PodMenu.fittedForGood()));
         problems.addAll(overlaps(
@@ -97,6 +127,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 onFoot,
                 pod + ", refusal",
                 context.computeOnClient(client -> PodMenu.fittedForGood().getString())));
+        problems.addAll(tooWide(context, onFoot, pod));
         close(context);
 
         singleplayer.getServer().runOnServer(server -> {
@@ -110,9 +141,15 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity
                         && ClientSession.player(client).getInventory().countItem(OreRegistry.item(OreType.GOLDIUM))
                                 == 1);
+        PodScreen seated = open(context, singleplayer, id);
+        context.waitTicks(HIDDEN_TICKS);
+        int typed = context.computeOnClient(client -> seated.typewriter().revealed());
+        require(
+                typed == 0,
+                "the intro is hidden behind the loose-ore line on the " + pod + ", yet it typed " + typed + " letters");
         problems.addAll(overlaps(
                 context,
-                open(context, singleplayer, id),
+                seated,
                 pod + ", loose ore",
                 context.computeOnClient(client -> Component.translatable("screen.deepcharter.pod.loose", "")
                         .getString()
@@ -150,7 +187,6 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 "the pod's numbers on its screen",
                 client -> screen.getMenu().tankTenths() > 0
                         && screen.getMenu().partSlot(ComponentTrack.FUEL_TANK).hasItem());
-        context.runOnClient(client -> screen.typewriter().advance(TYPING_SECONDS));
         return screen;
     }
 
@@ -182,6 +218,94 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             screen.resize(WIDTHS[0], HEIGHT);
             return found;
         });
+    }
+
+    /**
+     * What the message line can say that runs past the content's right edge at the default window: the intro, the
+     * loose-ore line, and each refusal with its widest real arguments.
+     */
+    private static List<String> tooWide(ClientGameTestContext context, PodScreen screen, String pod) {
+        return context.computeOnClient(client -> {
+            List<Component> lines = new ArrayList<>(refusals(client));
+            lines.add(Component.translatable("screen.deepcharter.pod.intro"));
+            lines.add(Component.translatable(
+                    "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor())));
+            int right = screen.width - PanelLook.current().content().right();
+            List<String> found = new ArrayList<>();
+            for (Component line : lines) {
+                screen.getMenu().refusedByServer(line);
+                String said = line.getString().toUpperCase(Locale.ROOT);
+                Box box = DrawnText.of(screen).stream()
+                        .filter(text -> text.text().equals(said))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("the screen does not say '" + said + "'"))
+                        .box();
+                if (box.right() > right) {
+                    found.add(pod + ": '" + said + "' ends " + (box.right() - right) + " px past the content");
+                }
+            }
+            return found;
+        });
+    }
+
+    /** Every refusal the pod screen can show, those of a part slot's fitting rules too, with the widest arguments. */
+    private static List<Component> refusals(Minecraft client) {
+        List<Component> lines = new ArrayList<>();
+        for (String key : langKeys(client)) {
+            if (key.startsWith(REFUSALS)) {
+                lines.add(Component.translatable(
+                        key, NUMBERED.contains(key) ? WIDEST_NUMBER : widest(client, nameKeys(key))));
+            }
+        }
+        require(!lines.isEmpty(), "the lang file has no line under " + REFUSALS);
+        for (PartFitting.Refusal refusal : PartFitting.Refusal.values()) {
+            for (ComponentTrack track : ComponentTrack.values()) {
+                if (track.hasUnit() && refuses(refusal, track)) {
+                    lines.add(refusal.message(track, track.maxTier()));
+                }
+            }
+        }
+        return lines;
+    }
+
+    /** Whether {@code refusal} can be about a unit of {@code track}. */
+    private static boolean refuses(PartFitting.Refusal refusal, ComponentTrack track) {
+        return switch (refusal) {
+            case NEEDS_TIER_BELOW, OVER_CHASSIS_CAP -> track.maxTier() > 1;
+            case NO_NAVIGATOR_SEAT -> track.navigators();
+            case TUG_TANK_ONLY -> track != ComponentTrack.FUEL_TANK;
+            case CHARTERS_UNREADABLE, NO_CHARTER, NOT_REGISTERED, NOT_YOUR_POD, ALREADY_FITTED, SERIALS_UNREADABLE ->
+                true;
+        };
+    }
+
+    /** The names a refusal {@code key} can take: the parts with no unit for the sold ones, the units for the rest. */
+    private static List<String> nameKeys(String key) {
+        boolean sold = key.equals(REFUSALS + "sold_part");
+        return Arrays.stream(ComponentTrack.values())
+                .filter(track -> track.hasUnit() != sold)
+                .map(track -> sold
+                        ? "item.deepcharter.part_" + track.id()
+                        : PartUnits.unit(track).getDescriptionId())
+                .toList();
+    }
+
+    private static Component widest(Minecraft client, List<String> keys) {
+        return keys.stream()
+                .<Component>map(Component::translatable)
+                .max(Comparator.comparingInt(name -> client.font.width(name)))
+                .orElseThrow();
+    }
+
+    private static Set<String> langKeys(Minecraft client) {
+        Resource lang = client.getResourceManager()
+                .getResource(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lang/en_us.json"))
+                .orElseThrow();
+        try (Reader reader = lang.openAsReader()) {
+            return JsonParser.parseReader(reader).getAsJsonObject().keySet();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** All that has a place of its own on the screen: slots with their frames, text, the gauge and the buttons. */

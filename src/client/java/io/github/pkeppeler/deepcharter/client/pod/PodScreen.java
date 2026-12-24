@@ -237,7 +237,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                                     "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor()))
                             .getString()
                             .toUpperCase(Locale.ROOT),
-                    leftPos + 1,
+                    leftPos,
                     topPos + MESSAGE_Y,
                     tuning.refusalColor());
         }

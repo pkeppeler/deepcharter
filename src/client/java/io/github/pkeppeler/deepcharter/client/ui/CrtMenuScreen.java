@@ -79,7 +79,10 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
     @Override
     protected void containerTick() {
         super.containerTick();
-        intro.advance(SECONDS_PER_TICK);
+        // A hidden intro waits: else it would type, and sound, with nothing on the screen.
+        if (introShown()) {
+            intro.advance(SECONDS_PER_TICK);
+        }
     }
 
     /** A click anywhere off the content area, not only off the inventory, drops what the cursor holds. */
