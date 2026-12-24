@@ -6,11 +6,14 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -21,14 +24,18 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
-/** How the two objective-line scenarios stage and take their stills, in one world of one player. */
+/** How the objective-line scenarios stage and take their stills, in one world of one player. */
 record ObjectiveLineStage(
         ClientGameTestContext context,
         TestSingleplayerContext singleplayer,
         Runnable frame,
         Consumer<String> screenshot) {
     static final int SETTLE_TICKS = 40;
-    static final int FRAME_EVERY = 4;
+    private static final int FRAME_EVERY = 4;
+    private static final int SMALL_WIDTH = 640;
+    private static final int SMALL_HEIGHT = 480;
+    private static final int WINDOW_WIDTH = 854;
+    private static final int WINDOW_HEIGHT = 480;
 
     void watch(int ticks) {
         for (int tick = 0; tick < ticks; tick++) {
@@ -73,6 +80,50 @@ record ObjectiveLineStage(
         return singleplayer
                 .getServer()
                 .computeOnServer(server -> Colony.anchor(server, anchor).orElseThrow());
+    }
+
+    /** The window at its 320-wide GUI, until {@link #restoreWindow}. */
+    void narrowWindow() {
+        resize(SMALL_WIDTH, SMALL_HEIGHT);
+    }
+
+    void restoreWindow() {
+        resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    }
+
+    private void resize(int width, int height) {
+        context.getInput().resizeWindow(width, height);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the new size
+    }
+
+    /** Puts the fuse in the breaker and waits for the town to light. */
+    void powerTown() {
+        singleplayer.getServer().runOnServer(server -> {
+            if (!Terminals.powerOn(server.getPlayerList().getPlayers().getFirst())) {
+                throw new AssertionError("the power should go on");
+            }
+        });
+        context.waitTicks(singleplayer.getServer().computeOnServer(TownLights::lightingTicks)
+                + SETTLE_TICKS); // tick-wait: the light runs out from the breaker over a fixed time
+    }
+
+    /** The middle of the dig yard, {@code up} blocks over its ground. */
+    Vec3 digGround(int up) {
+        return singleplayer
+                .getServer()
+                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
+                        .digYard()
+                        .orElseThrow()
+                        .middle(Colony.placed(server).orElseThrow().center())
+                        .above(up)));
+    }
+
+    /** Off the pod, which stays where it is. */
+    void stand() {
+        singleplayer
+                .getServer()
+                .runOnServer(
+                        server -> server.getPlayerList().getPlayers().getFirst().stopRiding());
     }
 
     /** Ticks each of {@code steps} for the player's charter, as doing them would. */

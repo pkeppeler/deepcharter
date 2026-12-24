@@ -7,9 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
-import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
@@ -52,10 +50,6 @@ import net.minecraft.world.phys.Vec3;
 public class ObjectiveLineWrecksScenario extends EvidenceScenario {
     private static final float NORTH = 180f;
     private static final float WEST = 90f;
-    private static final int SMALL_WIDTH = 640;
-    private static final int SMALL_HEIGHT = 480;
-    private static final int WINDOW_WIDTH = 854;
-    private static final int WINDOW_HEIGHT = 480;
     /** East of the hangar, past where its console restores a wreck. */
     private static final int AWAY = 40;
 
@@ -110,14 +104,7 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
             player.getInventory().add(new ItemStack(TownFuse.ITEM));
         });
         ClientWait.arrived(context, singleplayer.getServer());
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            if (!Terminals.powerOn(player)) {
-                throw new AssertionError("the power should go on");
-            }
-        });
-        context.waitTicks(singleplayer.getServer().computeOnServer(TownLights::lightingTicks)
-                + SETTLE_TICKS); // tick-wait: the light runs out from the breaker over a fixed time
+        stage.powerTown();
         stage.done(
                 "back_online/power_town",
                 "meet_the_mole/board_mole",
@@ -172,11 +159,9 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
             ServerPlayerEvents.AFTER_RESPAWN.invoker().afterRespawn(player, player, false);
         });
         stage.shot("20-free-tug");
-        context.getInput().resizeWindow(SMALL_WIDTH, SMALL_HEIGHT);
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the new size
+        stage.narrowWindow();
         resizedStill(context, "21-wreck-320-wide");
-        context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the old size again
+        stage.restoreWindow();
     }
 
     /** A bare Mole in a crew that has fitted a scanner, and a tug with nothing it can do. */
@@ -219,14 +204,8 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
         ClientGameTestContext context = stage.context();
         TestSingleplayerContext singleplayer = stage.singleplayer();
         // Open ground, out of the bay and past where the console restores a wreck.
-        Vec3 out = singleplayer
-                .getServer()
-                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
-                        .digYard()
-                        .orElseThrow()
-                        .middle(Colony.placed(server).orElseThrow().center())
-                        .above()));
-        stand(singleplayer);
+        Vec3 out = stage.digGround(1);
+        stage.stand();
         singleplayer.getServer().runOnServer(server -> {
             PodEntity mole = ObjectiveLineStage.mole(server);
             mole.setPos(out);
@@ -246,7 +225,7 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
             player.startRiding(tug);
         });
         stage.shot("26-tug-to-a-dry-pod");
-        stand(singleplayer);
+        stage.stand();
         BlockPos console = singleplayer
                 .getServer()
                 .computeOnServer(server -> Hangar.consolePos(server).orElseThrow());
@@ -300,7 +279,7 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
                 .runOnServer(
                         server -> server.getPlayerList().getPlayers().getFirst().startRiding(boughtTug(server)));
         stage.shot("26b-beside-the-dry-pod");
-        stand(singleplayer);
+        stage.stand();
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             PodEntity tug = boughtTug(server);
@@ -322,7 +301,7 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
                 .runOnServer(server -> PodTowing.attach(boughtTug(server), ObjectiveLineStage.mole(server)));
         stage.shot("27-tug-tows-a-dry-pod");
         singleplayer.getServer().runOnServer(server -> PodTowing.detach(ObjectiveLineStage.mole(server)));
-        stand(singleplayer);
+        stage.stand();
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             PodEntity mole = ObjectiveLineStage.mole(server);
@@ -354,13 +333,5 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
                 .orElseThrow()
                 .pod();
         return Hangar.podOf(server, tug).orElseThrow();
-    }
-
-    /** Off the pod, which stays where it is. */
-    private static void stand(TestSingleplayerContext singleplayer) {
-        singleplayer
-                .getServer()
-                .runOnServer(
-                        server -> server.getPlayerList().getPlayers().getFirst().stopRiding());
     }
 }

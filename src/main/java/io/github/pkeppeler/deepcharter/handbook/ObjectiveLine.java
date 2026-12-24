@@ -219,7 +219,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                 case SOLID -> line("out_of_fuel_carried", bound("key.inventory"));
                                 case CAN -> line("out_of_fuel_can", bound("key.sneak"));
                                 case NONE ->
-                                    line(road().isPresent() && ownMole(driven) ? "road.dry_aboard" : "out_of_fuel");
+                                    line(
+                                            road().isPresent()
+                                                            && driven.filter(pod -> ownMole(pod.getUUID()))
+                                                                    .isPresent()
+                                                    ? "road.dry_aboard"
+                                                    : "out_of_fuel");
                             });
                 case DRIVING_LOW_CARRYING ->
                     when(
@@ -241,11 +246,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case DRIVING_HOLD_FULL ->
                     when(state, below() && driven.filter(Facts::holdFull).isPresent(), line("hold_full"));
                 case TUG_TO_MOLE ->
-                    inTug()
-                                    && driven.isPresent()
-                                    && lowInTown().isEmpty()
-                                    && slot.isPresent()
-                                    && (moleBelow() || !moleHere())
+                    tugFreeToFetch(driven) && slot.isPresent() && (moleBelow() || !moleHere())
                             ? verdict(state, Optional.of(toTheMole()))
                             : Optional.empty();
                 case DRIVING_NEVER_FLOWN ->
@@ -261,9 +262,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     road().filter(verdict -> verdict.state() == state);
                 case REPAIR_IN_TOWN -> damagedInTown().flatMap(found -> verdict(state, Optional.of(found)));
                 case LOW_IN_TOWN -> lowInTown().flatMap(found -> verdict(state, Optional.of(found)));
-                // A tug low on fuel in town fills up first: it would strand beside the pod.
                 case TUG_RESCUE ->
-                    inTug() && driven.isPresent() && lowInTown().isEmpty()
+                    tugFreeToFetch(driven)
                             ? rescue().flatMap(found -> verdict(state, Optional.of(found)))
                             : Optional.empty();
                 case FOOT_WRECK ->
@@ -294,9 +294,17 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             };
         }
 
-        private boolean ownMole(Optional<PodEntity> pod) {
-            return slot.flatMap(found -> pod.filter(ridden -> ridden.getUUID().equals(found.pod())))
-                    .isPresent();
+        private boolean ownMole(UUID pod) {
+            return slot.filter(held -> held.pod().equals(pod)).isPresent();
+        }
+
+        /** Driving a tug that need not fill up first: one low on fuel in town would strand beside what it fetches. */
+        private boolean tugFreeToFetch(Optional<PodEntity> driven) {
+            return inTug() && driven.isPresent() && lowInTown().isEmpty();
+        }
+
+        private boolean landed() {
+            return riding.filter(PodEntity::onGround).isPresent();
         }
 
         /** False while the saved power cannot be read: this runs on a tick, where nothing may throw. */
@@ -417,7 +425,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             ObjectivePlace place = has ? ObjectivePlace.BREAKER : ObjectivePlace.FUSE_RACK;
             // A seat is not always within reach of the box or the breaker, and getting out in flight drops the pilot.
             if (riding.isPresent()) {
-                if (riding.get().onGround()) {
+                if (landed()) {
                     return at(key(has ? "road.out_to_fit" : "road.out_to_take", bound("key.sneak")), place);
                 }
                 String words = has ? "road.land_to_fit" : "road.land_to_take";
@@ -583,9 +591,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             // A wreck's place is the one its marker shows, which a tow by someone else moves and the memory misses.
             Optional<GlobalPos> wreck =
                     slot.filter(HangarData.Slot::wrecked).flatMap(held -> Hangar.wreckPosition(server, held.pod()));
-            return mole.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition()))
-                    .or(() -> wreck)
-                    .or(memory::moleAt);
+            return mole.flatMap(Facts::positionOf).or(() -> wreck).or(memory::moleAt);
         }
 
         private boolean moleHere() {
@@ -731,7 +737,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 if (townDark() || !PodTowing.towed(pod).isEmpty()) {
                     return at(key("dry.fuel"), at);
                 }
-                if (tugOut().isPresent() && !Hangar.allTugsDry(server, player)) {
+                if (tugMayFly()) {
                     return at(key("dry.away_tug"), at);
                 }
                 return at(
@@ -807,8 +813,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
          * that may fly.
          */
         private Optional<Component> tugOffer() {
-            boolean mayFly = tugOut().isPresent() && !Hangar.allTugsDry(server, player);
-            if (charter.isEmpty() || !moleWrecked() || !townLit() || byTheConsole() || mayFly) {
+            if (charter.isEmpty() || !moleWrecked() || !townLit() || byTheConsole() || tugMayFly()) {
                 return Optional.empty();
             }
             return Optional.of(
@@ -831,18 +836,23 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                     && (player.distanceTo(pod) <= PodTowing.reach()
                                             || player.distanceTo(mole.get()) <= PodTowing.reach()))
                             .isPresent();
-            Optional<GlobalPos> tugAt = rig.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition()));
             if (!atHand) {
                 // With none to point to, one of theirs that is loaded is dry: the one to board is another.
                 boolean dryBeside = Hangar.usefulTug(server, player).isEmpty()
                         && Hangar.nearestTug(server, player).isPresent();
-                return at(key(dryBeside ? "wreck.board_fuelled" : "wreck.board", use()), tugAt);
+                return at(
+                        key(dryBeside ? "wreck.board_fuelled" : "wreck.board", use()), rig.flatMap(Facts::positionOf));
             }
+            return cableOnFoot(rig.orElseThrow(), "wreck.hook_tug", wreck);
+        }
+
+        /** On foot with the cable: hook {@code name}'s two at {@code where}; without it, take it from {@code tug}. */
+        private ObjectiveLine cableOnFoot(PodEntity tug, String name, Optional<GlobalPos> where) {
             if (hasCable()) {
-                return at(key("wreck.hook_tug", use()), wreck);
+                return at(key(name, use()), where);
             }
-            return rig.filter(PodTug::hasCable).isPresent()
-                    ? at(key("wreck.take_from_hold", bound("key.sneak"), use()), tugAt)
+            return PodTug.hasCable(tug)
+                    ? at(key("wreck.take_from_hold", bound("key.sneak"), use()), positionOf(tug))
                     : plain(key("wreck.no_cable"));
         }
 
@@ -860,6 +870,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     .or(() -> data.tugOf(player.getUUID())));
         }
 
+        /** Whether a tug of theirs is out that is not known to be dry. */
+        private boolean tugMayFly() {
+            return tugOut().isPresent() && !Hangar.allTugsDry(server, player);
+        }
+
         /** Their Mole from the tug's seat: get out where a cable would reach it, else fly to it. */
         private ObjectiveLine toTheMole() {
             return moleInReach() ? getOutToHook() : away();
@@ -867,8 +882,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** Out of the tug's seat, to work the cable: getting out in flight drops the pilot. */
         private ObjectiveLine getOutToHook() {
-            boolean landed = riding.filter(PodEntity::onGround).isPresent();
-            return plain(key(landed ? "wreck.get_out" : "wreck.land_get_out", bound("key.sneak")));
+            return plain(key(landed() ? "wreck.get_out" : "wreck.land_get_out", bound("key.sneak")));
         }
 
         /** Whether their Mole is within a cable's reach of the pod they ride. */
@@ -932,8 +946,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** The way there from the tug's seat; on the ground it names the key that lifts off. */
         private ObjectiveLine fly(String name, Optional<GlobalPos> where) {
-            boolean landed = riding.filter(PodEntity::onGround).isPresent();
-            return at(landed ? key(name + "_ground", bound("key.jump")) : key(name), where);
+            return at(landed() ? key(name + "_ground", bound("key.jump")) : key(name), where);
         }
 
         private Optional<ObjectiveLine> openStep() {
@@ -1006,9 +1019,14 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private record Stuck(UUID id, Optional<GlobalPos> where, Optional<PodEntity> pod, boolean wreck) {
             /** Whether a cable takes it: not while it tows a pod itself, nor a dry one too heavy to climb. */
             boolean hookable() {
-                return pod.filter(found -> !PodTowing.towed(found).isEmpty()
-                                || (!wreck && PodLoad.of(found).cannotClimb()))
-                        .isEmpty();
+                return !tows()
+                        && (wreck
+                                || pod.filter(found -> PodLoad.of(found).cannotClimb())
+                                        .isEmpty());
+            }
+
+            boolean tows() {
+                return pod.filter(found -> !PodTowing.towed(found).isEmpty()).isPresent();
             }
         }
 
@@ -1080,21 +1098,17 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     .isPresent()) {
                 return Optional.of(cableFromTheSeat());
             }
-            boolean own = slot.filter(held -> held.pod().equals(found.id())).isPresent();
-            String name = found.wreck() ? "tug.fetch" : own ? "tug.fetch_mine" : "tug.fetch_dry";
+            String name = found.wreck() ? "tug.fetch" : ownMole(found.id()) ? "tug.fetch_mine" : "tug.fetch_dry";
             return Optional.of(fly(name, found.where()));
         }
 
         private ObjectiveLine beyondATug(Stuck found) {
-            boolean tows =
-                    found.pod().filter(pod -> !PodTowing.towed(pod).isEmpty()).isPresent();
             // A wreck takes no fuel; freeing what it tows lets a tug take both.
             if (found.wreck()) {
                 return at(key("tug.unhook"), found.where());
             }
-            boolean own = slot.filter(held -> held.pod().equals(found.id())).isPresent();
-            String why = tows ? "tug.towing" : "tug.heavy";
-            return at(key(why + (own ? "_mine" : "_dry")), found.where());
+            String why = found.tows() ? "tug.towing" : "tug.heavy";
+            return at(key(why + (ownMole(found.id()) ? "_mine" : "_dry")), found.where());
         }
 
         /**
@@ -1121,15 +1135,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                     && (atTug || player.distanceTo(pod) <= PodTowing.reach()))
                             .isPresent())
                     .findFirst()
-                    .map(found -> {
-                        if (hasCable()) {
-                            return at(
-                                    key(found.wreck() ? "wreck.hook_tug" : "wreck.hook_tug_pod", use()), found.where());
-                        }
-                        return PodTug.hasCable(tug)
-                                ? at(key("wreck.take_from_hold", bound("key.sneak"), use()), positionOf(tug))
-                                : plain(key("wreck.no_cable"));
-                    });
+                    .map(found ->
+                            cableOnFoot(tug, found.wreck() ? "wreck.hook_tug" : "wreck.hook_tug_pod", found.where()));
         }
 
         /** What an open step waits for, and whether that is got in town. */

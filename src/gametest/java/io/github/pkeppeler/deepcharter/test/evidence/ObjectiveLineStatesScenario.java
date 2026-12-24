@@ -7,10 +7,8 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
-import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
@@ -22,7 +20,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
 import java.util.Set;
@@ -43,10 +40,6 @@ import net.minecraft.world.phys.Vec3;
 public class ObjectiveLineStatesScenario extends EvidenceScenario {
     private static final float NORTH = 180f;
 
-    private static final int SMALL_WIDTH = 640;
-    private static final int SMALL_HEIGHT = 480;
-    private static final int WINDOW_WIDTH = 854;
-    private static final int WINDOW_HEIGHT = 480;
     /** How far under the dig ground the states of the mine are shown, and the room cleared there. */
     private static final int DEEP = 30;
 
@@ -105,9 +98,9 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
             // The pool may have issued it already.
             MoleIssue.issue(server, player);
             PodEntity mole = ObjectiveLineStage.mole(server);
-            SpareFuel.hand(server, player);
             mole.setFuel(PodTuning.DEFAULT.shell().fullFuel());
             mole.setPos(high);
+            SpareFuel.hand(server, player);
             player.teleportTo(server.overworld(), high.x, high.y, high.z, Set.of(), NORTH, 0f, true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
@@ -136,16 +129,12 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
                     server.overworld(), pad.getX() + 0.5, pad.getY(), pad.getZ() + 0.5, Set.of(), NORTH, 0f, true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
+        stage.powerTown();
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            if (!Terminals.powerOn(player)) {
-                throw new AssertionError("the power should go on");
-            }
             player.getInventory().clearContent();
             ObjectiveMemory.change(player, memory -> memory.withWalked());
         });
-        context.waitTicks(singleplayer.getServer().computeOnServer(TownLights::lightingTicks)
-                + SETTLE_TICKS); // tick-wait: the light runs out from the breaker over a fixed time
         stage.done("back_online/power_town", "meet_the_mole/board_mole");
     }
 
@@ -153,14 +142,7 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
     private void laterStates(ObjectiveLineStage stage) {
         ClientGameTestContext context = stage.context();
         TestSingleplayerContext singleplayer = stage.singleplayer();
-        // Well under the dig ground.
-        Vec3 deep = singleplayer
-                .getServer()
-                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
-                        .digYard()
-                        .orElseThrow()
-                        .middle(Colony.placed(server).orElseThrow().center())
-                        .below(DEEP)));
+        Vec3 deep = stage.digGround(-DEEP);
         stage.done("fuel_is_life/fly_mole", "fuel_is_life/drill_down");
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -240,8 +222,8 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
         ClientGameTestContext context = stage.context();
         TestSingleplayerContext singleplayer = stage.singleplayer();
         stage.done("seeing_below/install_scanner");
-        stand(singleplayer);
-        Vec3 deep = underTheDigGround(singleplayer);
+        stage.stand();
+        Vec3 deep = stage.digGround(-DEEP);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             Charter charter = ObjectiveLineStage.charter(server);
@@ -264,19 +246,12 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
                 .runOnServer(server ->
                         server.getPlayerList().getPlayers().getFirst().startRiding(ObjectiveLineStage.mole(server)));
         stage.shot("29-in-debt");
-        context.getInput().resizeWindow(SMALL_WIDTH, SMALL_HEIGHT);
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the new size
+        stage.narrowWindow();
         stage.clear();
         resizedStill(context, "29b-debt-320-wide");
-        stand(singleplayer);
+        stage.stand();
         // Dry on open ground with no tug out, on foot beside her: the line prices the tug.
-        Vec3 out = singleplayer
-                .getServer()
-                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
-                        .digYard()
-                        .orElseThrow()
-                        .middle(Colony.placed(server).orElseThrow().center())
-                        .above()));
+        Vec3 out = stage.digGround(1);
         singleplayer.getServer().runOnServer(server -> {
             PodEntity mole = ObjectiveLineStage.mole(server);
             mole.setPos(out);
@@ -294,30 +269,11 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
         stage.clear();
         context.waitTicks(SETTLE_TICKS); // tick-wait: the frame after the overlays are gone
         resizedStill(context, "30-dry-away-320-wide");
-        context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the old size again
-    }
-
-    private static Vec3 underTheDigGround(TestSingleplayerContext singleplayer) {
-        return singleplayer
-                .getServer()
-                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
-                        .digYard()
-                        .orElseThrow()
-                        .middle(Colony.placed(server).orElseThrow().center())
-                        .below(DEEP)));
+        stage.restoreWindow();
     }
 
     private static void press(ClientGameTestContext context) {
         context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
         context.waitTicks(2); // tick-wait: the key is consumed on the next client tick
-    }
-
-    /** Off the pod, which stays where it is. */
-    private static void stand(TestSingleplayerContext singleplayer) {
-        singleplayer
-                .getServer()
-                .runOnServer(
-                        server -> server.getPlayerList().getPlayers().getFirst().stopRiding());
     }
 }
