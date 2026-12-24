@@ -166,9 +166,6 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         button -> can())
                 .about(canAbout()));
         // The reserve tank (#2205), in the close row's last column: the pilot's way to carry fuel out of reach of it.
-        CompoundTag spare = new CompoundTag();
-        spare.putString(
-                RepairStation.ITEM_KEY, Consumable.RESERVE_FUEL_TANK.itemId().toString());
         spareButton = addRenderableWidget(new CrtButton(
                         contentLeft(MARGIN) + 3 * (buttonWidth + GAP),
                         closeY,
@@ -177,8 +174,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         Component.translatable(
                                 "screen.deepcharter.fuel_pump.spare",
                                 Money.format(Consumable.RESERVE_FUEL_TANK.price())),
-                        button -> ClientPlayNetworking.send(
-                                new TerminalActionPayload(view.pos(), RepairStation.BUY, spare)))
+                        button -> buyItem(Consumable.RESERVE_FUEL_TANK))
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK))));
         // The pads (#2208) are pressed here from the seat, on every pump once the Hoist House runs them.
         padsButton = view.feature(PadView.class).filter(PadView::awake).isPresent()
@@ -235,8 +231,12 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
             ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelCan.FILL, new CompoundTag()));
             return;
         }
+        buyItem(Consumable.FUEL_CAN);
+    }
+
+    private void buyItem(Consumable item) {
         CompoundTag args = new CompoundTag();
-        args.putString(RepairStation.ITEM_KEY, Consumable.FUEL_CAN.itemId().toString());
+        args.putString(RepairStation.ITEM_KEY, item.itemId().toString());
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), RepairStation.BUY, args));
     }
 

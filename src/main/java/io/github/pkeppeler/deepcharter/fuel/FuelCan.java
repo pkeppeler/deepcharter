@@ -65,7 +65,7 @@ public final class FuelCan {
     /** A new can, filled to the brim. */
     public static ItemStack full() {
         ItemStack can = new ItemStack(FuelRegistry.FUEL_CAN);
-        setLitres(can, FuelTuning.DEFAULT.can().litres());
+        topUp(can);
         return can;
     }
 
