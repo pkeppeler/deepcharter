@@ -16,6 +16,8 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -25,6 +27,10 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointState;
+import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -39,7 +45,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -167,6 +175,42 @@ public class WreckMarkerTest {
                         told(crew.owner()));
                 helper.succeed();
             });
+        });
+    }
+
+    /** The line of a tracked waypoint: a new wreck takes it, a tow home gives it back, and out again leaves it. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWreckTakesTheLineOnceAndGivesItBack(GameTestHelper helper) {
+        inTheHangar(helper, before -> {
+            Crew crew = Crew.of(helper);
+            withFreshWorld(helper, () -> {
+                PodEntity mole = crew.takeMole(helper, before);
+                MinecraftServer server = server(helper);
+                ServerPlayer owner = crew.owner().player();
+                Waypoint own = new Waypoint(7, "Mine", WaypointMark.RING, new Waypoint.Spot(0, 40, 0), true);
+                owner.setAttached(
+                        WaypointState.TYPE,
+                        Versioned.of(new WaypointState(
+                                true, 8, List.of(own), Optional.of(7), Optional.empty(), Optional.empty())));
+                mole.damageHull(mole.maxHull());
+                WreckMarkers.check(server);
+                expect(helper, Waypoints.of(owner).followed().isEmpty(), "a new wreck takes the line");
+                Vec3 away = mole.position();
+                mole.setPos(Vec3.atBottomCenterOf(hangarAnchor(helper)));
+                WreckMarkers.check(server);
+                expect(helper, Waypoints.of(owner).followed().equals(Optional.of(7)), "home, it gives the line back");
+                mole.setPos(away);
+                WreckMarkers.check(server);
+                expect(helper, Waypoints.of(owner).followed().equals(Optional.of(7)), "towed out, it takes nothing");
+                // Restored and wrecked again with no check between, as while the owner is away.
+                Wrecks.restore(mole, mole.maxHull());
+                mole.damageHull(mole.maxHull());
+                WreckMarkers.check(server);
+                expect(helper, Waypoints.of(owner).followed().isEmpty(), "wrecked again, it is a new wreck");
+                WreckMarkers.toggle(server, owner);
+                expect(helper, Waypoints.of(owner).followed().equals(Optional.of(7)), "hidden, it leads nowhere");
+            });
+            helper.succeed();
         });
     }
 
@@ -322,6 +366,59 @@ public class WreckMarkerTest {
                 "a hidden sighting stays hidden through a save, got %s",
                 kept);
         helper.succeed();
+    }
+
+    /** Version 2 is what a world has from before a wreck had an id of its own. */
+    @GameTest
+    public void aHiddenSightingOfVersionTwoStaysHiddenAndHasItsPodsId(GameTestHelper helper) {
+        UUID pod = UUID.fromString("00000000-0000-0001-0000-000000000002");
+        CompoundTag saved = snbt("""
+                {version: 2, sightings: [{pod: [I; 0, 1, 0, 2], level: "minecraft:overworld", pos: [I; 5, -40, 7],
+                lore: 0b, hidden: 1b}]}""");
+        CompoundTag again = (CompoundTag) WreckSightings.CODEC
+                .encodeStart(
+                        NbtOps.INSTANCE,
+                        WreckSightings.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
+                .getOrThrow();
+        CompoundTag sighting = again.getListOrEmpty("sightings").getCompoundOrEmpty(0);
+        expect(
+                helper,
+                again.getIntOr("version", 0) == WreckSightings.VERSION
+                        && sighting.getBooleanOr("hidden", false)
+                        && sighting.read("pod", UUIDUtil.CODEC).equals(Optional.of(pod))
+                        && sighting.read("wreck", UUIDUtil.CODEC).equals(Optional.of(pod)),
+                "a version 2 sighting stays hidden and its wreck has its pod's id, got %s",
+                again);
+        helper.succeed();
+    }
+
+    /** Without its id a wreck would be a new one after a restart, and take the line from a waypoint again. */
+    @GameTest
+    public void aWrecksOwnIdSurvivesASave(GameTestHelper helper) {
+        CompoundTag saved = snbt("""
+                {version: 3, sightings: [{pod: [I; 0, 1, 0, 2], level: "minecraft:overworld", pos: [I; 5, -40, 7],
+                lore: 0b, hidden: 0b, wreck: [I; 0, 3, 0, 4]}]}""");
+        CompoundTag again = (CompoundTag) WreckSightings.CODEC
+                .encodeStart(
+                        NbtOps.INSTANCE,
+                        WreckSightings.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
+                .getOrThrow();
+        Optional<UUID> wreck =
+                again.getListOrEmpty("sightings").getCompoundOrEmpty(0).read("wreck", UUIDUtil.CODEC);
+        expect(
+                helper,
+                wreck.equals(Optional.of(UUID.fromString("00000000-0000-0003-0000-000000000004"))),
+                "the wreck keeps its own id, not its pod's, got %s",
+                again);
+        helper.succeed();
+    }
+
+    private static CompoundTag snbt(String text) {
+        try {
+            return TagParser.parseCompoundFully(text);
+        } catch (CommandSyntaxException e) {
+            throw new IllegalArgumentException(text, e);
+        }
     }
 
     private static WreckMarkerPayload.Spot spotOf(GameTestHelper helper, PodEntity pod) {

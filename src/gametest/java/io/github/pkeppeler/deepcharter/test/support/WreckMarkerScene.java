@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
+import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
@@ -19,8 +20,10 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -92,6 +95,27 @@ public final class WreckMarkerScene {
         ClientWait.arrived(context, singleplayer.getServer());
         ClientWait.chunksAround(context, feet.getX(), feet.getZ(), 2);
         return feet;
+    }
+
+    /** Kills the player and brings them back, in creative as they were. */
+    public static void dieAndRespawn(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        LocalPlayer dead = context.computeOnClient(ClientSession::player);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            player.setGameMode(GameType.SURVIVAL);
+            player.kill(player.level());
+            if (!player.isDeadOrDying()) {
+                throw new AssertionError("the player should be dead");
+            }
+            player.connection.handleClientCommand(
+                    new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        });
+        ClientWait.until(
+                context,
+                "the player back",
+                client -> client.player != null && client.player != dead && client.player.isAlive());
+        context.runOnClient(client -> client.gui.setScreen(null));
+        singleplayer.getServer().runOnServer(server -> player(server).setGameMode(GameType.CREATIVE));
     }
 
     /** Teleports the player to the middle of the block {@code at}, facing {@code yaw} and {@code pitch}. */
@@ -187,7 +211,7 @@ public final class WreckMarkerScene {
         ClientWait.until(
                 context,
                 shown ? "the row switched on" : "the row switched off",
-                client -> WreckMarkerHud.waypoints().getFirst().shown() == shown);
+                client -> ClientWaypoints.rows(client).getFirst().shown() == shown);
     }
 
     /** Puts the Mole {@code down} blocks under {@code feet} and {@code south} of it, and wrecks it. */

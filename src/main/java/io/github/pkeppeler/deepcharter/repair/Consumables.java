@@ -69,6 +69,7 @@ final class Consumables {
                     THROWN_CHARGE,
                     TETHER,
                     TOW_CABLE,
+                    FUEL_CAN,
                     BOLT_DRIVER,
                     BOLT,
                     AIR_CANISTER,

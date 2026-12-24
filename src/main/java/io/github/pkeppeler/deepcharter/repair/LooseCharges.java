@@ -55,7 +55,8 @@ public final class LooseCharges {
                     AIR_CANISTER,
                     HAND_DRILL,
                     ROCK_DRILL,
-                    TOW_CABLE -> false;
+                    TOW_CABLE,
+                    FUEL_CAN -> false;
         };
     }
 

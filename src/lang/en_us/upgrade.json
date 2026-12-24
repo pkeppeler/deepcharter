@@ -207,7 +207,7 @@
   "screen.deepcharter.upgrade.note.return_gauge": "PRICED STRAIGHT UP ON THE ROTOR.\nA SPRINT, DRILL OR CAVE-IN COSTS MORE.",
   "deepcharter.upgrade.track.map_memory": "MAP MEMORY",
   "item.deepcharter.part_map_memory": "Map memory part",
-  "screen.deepcharter.upgrade.about.map_memory": "PRESS %s: ALL YOU HAVE EXPLORED, ONE SIDE VIEW ALONG THE WAY THE POD FACES. EARLIER DIGGING TOO.",
+  "screen.deepcharter.upgrade.about.map_memory": "PRESS %s: ALL YOU EVER EXPLORED, SEEN ALONG THE WAY THE POD FACES. ALSO WAYPOINTS: MARK YOUR OWN PLACES.",
   "deepcharter.upgrade.track.map_above": "MAP ABOVE",
   "item.deepcharter.part_map_above": "Map above part",
   "screen.deepcharter.upgrade.about.map_above": "VIEW FROM ABOVE AND BOTH SIDES. NEEDS MAP MEMORY.",

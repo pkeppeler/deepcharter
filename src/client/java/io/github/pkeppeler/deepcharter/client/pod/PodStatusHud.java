@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.fuel.CarriedFuel;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
@@ -14,7 +15,6 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
-import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -138,17 +138,27 @@ public final class PodStatusHud {
     }
 
     /**
-     * The warning line shown, in the burning colour, while the tank is low or the pod is stranded and {@code player}
-     * carries pod fuel (#2254): the key that opens the pod screen, and the slot to put it in.
+     * The warning line shown, in the burning colour, while the tank is low or the pod is stranded. To a {@code player}
+     * who carries pod fuel (#2254) it names the key that opens the pod screen, and the slot; to one with fuel in a can
+     * (#2275), getting out to pour it; and in a stranded pod with neither, what a crewmate can bring.
      */
     public static Optional<Component> refuelLine(LocalPlayer player, PodEntity pod) {
-        if (!(PodFuel.isLow(pod.fuel()) || pod.stranded())
-                || !player.getInventory().contains(PodFuelItems.TAG)) {
+        if (!PodFuel.isLow(pod.fuel()) && !pod.stranded()) {
             return Optional.empty();
         }
-        return Optional.of(Component.translatable(
-                pod.stranded() ? "hud.deepcharter.pod.no_fuel_carried" : "hud.deepcharter.pod.low_fuel_carried",
-                Component.keybind("key.inventory")));
+        boolean dry = pod.stranded();
+        return switch (CarriedFuel.of(player)) {
+            case SOLID ->
+                Optional.of(Component.translatable(
+                        dry ? "hud.deepcharter.pod.no_fuel_carried" : "hud.deepcharter.pod.low_fuel_carried",
+                        Component.keybind("key.inventory")));
+            case CAN ->
+                Optional.of(Component.translatable(
+                        dry ? "hud.deepcharter.pod.no_fuel_can" : "hud.deepcharter.pod.low_fuel_can",
+                        Component.keybind("key.sneak")));
+            case NONE ->
+                dry ? Optional.of(Component.translatable("hud.deepcharter.pod.no_fuel_bring")) : Optional.empty();
+        };
     }
 
     /** The warning line shown, in the burning colour, while lava touches a pod with a heat shield (#482): the bricks it has left to burn, or that they are spent. */
@@ -465,6 +475,9 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.burning", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.low_fuel_carried", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.no_fuel_carried", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.low_fuel_can", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.no_fuel_can", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.no_fuel_bring", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.overloaded", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.overloaded_falls", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.loose", Kind.ALERT),

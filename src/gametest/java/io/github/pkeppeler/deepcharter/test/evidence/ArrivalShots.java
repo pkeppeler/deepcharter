@@ -132,15 +132,16 @@ record ArrivalShots(ClientGameTestContext context, TestSingleplayerContext singl
      * objective line and the popups then run over the shipped chapters only.
      */
     void finishTheTestChapter() {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            Charter charter =
-                    Charters.readableCharterOf(server, player.getUUID()).orElseThrow();
-            HandbookChapters.all(server).stream()
-                    .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
-                    .flatMap(chapter -> chapter.value().directives().stream())
-                    .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
-        });
+        singleplayer.getServer().runOnServer(ArrivalShots::finishTheTestChapter);
+    }
+
+    static void finishTheTestChapter(MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        Charter charter = Charters.readableCharterOf(server, player.getUUID()).orElseThrow();
+        HandbookChapters.all(server).stream()
+                .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
     }
 
     /** The first player's pool Mole, once the Company has parked it. */

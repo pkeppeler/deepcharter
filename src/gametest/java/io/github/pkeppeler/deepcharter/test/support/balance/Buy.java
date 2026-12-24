@@ -117,7 +117,7 @@ sealed interface Buy {
         @Override
         public int fromLayer() {
             return switch (item) {
-                case TETHER, TOW_CABLE -> 1;
+                case TETHER, TOW_CABLE, FUEL_CAN -> 1;
                 case BOLT_DRIVER, HAND_DRILL -> 2;
                 case ROCK_DRILL -> 3;
                 // enum-default: refuses a new tool, and no other item is a Buy.Tool.
