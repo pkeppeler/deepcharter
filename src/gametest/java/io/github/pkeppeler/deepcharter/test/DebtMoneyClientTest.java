@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -133,7 +134,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
     private static void noFigureShowsTwice(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         singleplayer.getServer().runOnServer(server -> {
             require(Charters.found(server, UUID.randomUUID(), "Day Shift").isEmpty(), "founding should succeed");
-            require(Charters.borrow(server, charter(server).id(), 7).isEmpty(), "borrowing should succeed");
+            require(TestMoney.borrow(server, charter(server).id(), 7).isEmpty(), "borrowing should succeed");
         });
         ClientWait.until(context, "three rows again", client -> rows(client) == 3);
         ClientWait.until(
@@ -168,8 +169,8 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         expectSidebar(context, true, "without the player's charter");
         // Pays the $7 and puts every row back.
         singleplayer.getServer().runOnServer(server -> {
-            require(Charters.sell(server, charter(server).id(), 14).isEmpty(), "selling should succeed");
-            require(Charters.spend(server, charter(server).id(), 7).isEmpty(), "spending should succeed");
+            require(TestMoney.sell(server, charter(server).id(), 14).isEmpty(), "selling should succeed");
+            require(TestMoney.spend(server, charter(server).id(), 7).isEmpty(), "spending should succeed");
         });
         ClientWait.until(context, "the rows back", client -> rows(client) == 3);
     }
@@ -194,7 +195,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         singleplayer
                 .getServer()
                 .runOnServer(server -> require(
-                        Charters.borrow(server, charter(server).id(), 100_000).isEmpty(), "borrowing should succeed"));
+                        TestMoney.borrow(server, charter(server).id(), 100_000).isEmpty(), "borrowing should succeed"));
         ClientWait.until(
                 context,
                 "the six-figure debt",
@@ -226,8 +227,8 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
             }
             for (Charter other : Charters.allOrThrow(server)) {
                 if (!other.name().equals(NAME)) {
-                    require(Charters.deposit(server, other.id(), 1_000_000).isEmpty(), "depositing should succeed");
-                    require(Charters.borrow(server, other.id(), 1).isEmpty(), "borrowing should succeed");
+                    require(TestMoney.deposit(server, other.id(), 1_000_000).isEmpty(), "depositing should succeed");
+                    require(TestMoney.borrow(server, other.id(), 1).isEmpty(), "borrowing should succeed");
                 }
             }
         });
@@ -258,7 +259,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         singleplayer
                 .getServer()
                 .runOnServer(server -> require(
-                        Charters.borrow(server, charter(server).id(), DEBT).isEmpty(), "borrowing should succeed"));
+                        TestMoney.borrow(server, charter(server).id(), DEBT).isEmpty(), "borrowing should succeed"));
         String owes = "owes $" + Money.format(DEBT);
         ClientWait.until(
                 context,
@@ -351,7 +352,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
             ServerPlayer player = player(server);
             Charter charter = charter(server);
             require(
-                    Charters.sell(server, charter.id(), 2 * (charter.debt() - 100))
+                    TestMoney.sell(server, charter.id(), 2 * (charter.debt() - 100))
                             .isEmpty(),
                     "selling");
             for (int i = 0; i < 8; i++) {

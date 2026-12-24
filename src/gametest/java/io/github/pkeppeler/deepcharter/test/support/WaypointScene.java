@@ -43,7 +43,7 @@ public final class WaypointScene {
                     .toList();
             boolean wreckLies = Waypoints.of(player).wreckLies();
             player.setAttached(
-                    Waypoints.STATE,
+                    WaypointState.TYPE,
                     Versioned.of(new WaypointState(true, places.size() + 1, waypoints, Optional.empty(), wreckLies)));
         });
         ClientWait.until(

@@ -54,6 +54,7 @@ HandBreakClientTest 52
 HandBreakIronClientTest 41
 HandbookControlsClientTest 16
 HandbookPageFlowClientTest 17
+HandbookPricesClientTest 1
 HandbookScreenClientTest 20
 HangarClientTest 38
 HotHullClientTest 35

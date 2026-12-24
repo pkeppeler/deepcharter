@@ -3,13 +3,19 @@ package io.github.pkeppeler.deepcharter.waypoint;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 
 /**
  * One player's waypoints (#2289, ADR 0224).
@@ -49,6 +55,17 @@ public record WaypointState(
             ByteBufCodecs.BOOL,
             WaypointState::wreckLies,
             WaypointState::new);
+
+    /** On the player: saved with them, kept through a death, and sent to their own client alone. */
+    public static final AttachmentType<Versioned<WaypointState>> TYPE = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "waypoints"),
+            builder -> builder.persistent(Versioned.codec(VERSION, BODY))
+                    .copyOnDeath()
+                    .initializer(() -> Versioned.of(NONE))
+                    .syncWith(Versioned.streamCodec(VERSION, STREAM), AttachmentSyncPredicate.targetOnly()));
+
+    /** Loads the class, which registers the attachment. */
+    static void register() {}
 
     public WaypointState {
         waypoints = List.copyOf(waypoints);

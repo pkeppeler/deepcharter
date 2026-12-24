@@ -31,9 +31,9 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.TrackOffer;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -480,7 +480,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         switch (shown.state()) {
             case FOR_SALE -> {
                 if (held > 0) {
-                    long credit = UpgradeTuning.DEFAULT.tradeInCredit(offer.track(), held);
+                    long credit = UpgradePrices.tradeIn(offer.track(), held);
                     for (Component note : List.of(
                             Component.translatable("screen.deepcharter.upgrade.trade_in", held, Money.format(credit)),
                             Component.translatable(
@@ -586,7 +586,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 : List.of(Component.translatable(
                         "screen.deepcharter.upgrade.trade_in_short",
                         held,
-                        Money.format(UpgradeTuning.DEFAULT.tradeInCredit(offer.track(), held))));
+                        Money.format(UpgradePrices.tradeIn(offer.track(), held))));
     }
 
     /**

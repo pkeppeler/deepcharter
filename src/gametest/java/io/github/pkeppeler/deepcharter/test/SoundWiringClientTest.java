@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.continuity.RecentSoundsProbe;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -593,7 +594,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
         var charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();
-        require(Charters.deposit(server, charter, 20).isEmpty(), "the deposit should succeed");
+        require(TestMoney.deposit(server, charter, 20).isEmpty(), "the deposit should succeed");
         TownPowers.switchOn(server);
         BlockPos pump = player.blockPosition().relative(Direction.EAST, 2);
         BlockPos processor = player.blockPosition().relative(Direction.SOUTH, 2);

@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.waypoint;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -13,14 +12,10 @@ import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Remove;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Request;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Show;
 import java.util.function.UnaryOperator;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -38,18 +33,10 @@ public final class Waypoints {
     /** As far as the world goes, in blocks east or south. */
     private static final int WORLD_EDGE = Level.MAX_LEVEL_SIZE;
 
-    public static final AttachmentType<Versioned<WaypointState>> STATE = AttachmentRegistry.create(
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "waypoints"),
-            builder -> builder.persistent(Versioned.codec(WaypointState.VERSION, WaypointState.BODY))
-                    .copyOnDeath()
-                    .initializer(() -> Versioned.of(WaypointState.NONE))
-                    .syncWith(
-                            Versioned.streamCodec(WaypointState.VERSION, WaypointState.STREAM),
-                            AttachmentSyncPredicate.targetOnly()));
-
     private Waypoints() {}
 
     static void register() {
+        WaypointState.register();
         PayloadTypeRegistry.serverboundPlay().register(WaypointRequestPayload.TYPE, WaypointRequestPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(
                 WaypointRequestPayload.TYPE, (payload, context) -> handle(context.player(), payload.request()));
@@ -62,14 +49,14 @@ public final class Waypoints {
 
     /** {@code player}'s waypoints, on either side; none when they cannot be read. Never throws. */
     public static WaypointState of(Player player) {
-        return Versioned.readable(player, STATE).orElse(WaypointState.NONE);
+        return Versioned.readable(player, WaypointState.TYPE).orElse(WaypointState.NONE);
     }
 
     /** Opens them to a player aboard a pod with Map memory, and says so the first time. */
     private static void unlockAboard(ServerPlayer player) {
         if (player.getVehicle() instanceof PodEntity pod
                 && MapFeatures.of(pod).memory()
-                && Versioned.readable(player, STATE)
+                && Versioned.readable(player, WaypointState.TYPE)
                         .filter(state -> !state.unlocked())
                         .isPresent()) {
             change(player, WaypointState::withUnlocked);
@@ -122,10 +109,10 @@ public final class Waypoints {
     }
 
     private static void change(ServerPlayer player, UnaryOperator<WaypointState> change) {
-        Versioned.readable(player, STATE).ifPresent(before -> {
+        Versioned.readable(player, WaypointState.TYPE).ifPresent(before -> {
             WaypointState after = change.apply(before);
             if (!after.equals(before)) {
-                player.setAttached(STATE, Versioned.of(after));
+                player.setAttached(WaypointState.TYPE, Versioned.of(after));
             }
         });
     }

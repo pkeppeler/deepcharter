@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
+import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.market.DebtNotices;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -87,7 +88,7 @@ public final class PadTravel {
             homePlate(outposts, data, layer.getAsInt(), pos)
                     .filter(plate -> OutpostAccess.mayUse(server, viewer, plate.charter()))
                     .ifPresent(plate -> {
-                        long fare = fare(server, plate, mass);
+                        long fare = fare(server, plate, mass).dollars();
                         destinations.add(new PadView.Destination(
                                 true, 0, plate.charter().value(), "", fare, !onDebt && account < fare));
                     });
@@ -98,7 +99,7 @@ public final class PadTravel {
                                     (PadData.Plate plate) -> !plate.charter().equals(viewer))
                             .thenComparingInt(PadData.Plate::layer))
                     .forEach(plate -> {
-                        long fare = fare(server, plate, mass);
+                        long fare = fare(server, plate, mass).dollars();
                         String name = plate.charter().equals(viewer)
                                 ? ""
                                 : Charters.readableFind(server, plate.charter())
@@ -115,9 +116,11 @@ public final class PadTravel {
         return new PadView(true, departing, destinations, blocked, serial, aboard, desk);
     }
 
-    private static long fare(MinecraftServer server, PadData.Plate plate, int mass) {
+    private static Price fare(MinecraftServer server, PadData.Plate plate, int mass) {
         ServerLevel level = server.getLevel(plate.dimension());
-        return level == null ? 0 : PadFare.of(Depth.of(level, plate.pos().getY()), mass);
+        return level == null
+                ? PadPrices.TRIP.price(0)
+                : PadFare.of(Depth.of(level, plate.pos().getY()), mass);
     }
 
     /** The players who go with {@code traveller}: the pilot and passengers of a pod, or the person on foot. */
@@ -204,7 +207,7 @@ public final class PadTravel {
                 Entity traveller,
                 ServerLevel to,
                 Vec3 spot,
-                long fare,
+                Price fare,
                 CharterId viewer,
                 boolean onDebt,
                 Optional<PadData.Plate> departFrom)
@@ -319,14 +322,15 @@ public final class PadTravel {
             return refused(home ? "apron_full" : "no_room");
         }
 
-        long fare = fare(server, plate.get(), mass(traveller));
-        if (shown.isPresent() && shown.getAsLong() != fare) {
-            return new Plan.Refused(Component.translatable("message.deepcharter.pad.fare_changed", Money.format(fare)));
+        Price fare = fare(server, plate.get(), mass(traveller));
+        if (shown.isPresent() && shown.getAsLong() != fare.dollars()) {
+            return new Plan.Refused(
+                    Component.translatable("message.deepcharter.pad.fare_changed", Money.format(fare.dollars())));
         }
         // A person with no pod has no other way home, so their fare home may go on the charter's debt.
         boolean onDebt = home && !inPod;
-        if (!onDebt && charter.get().account() < fare) {
-            return new Plan.Refused(cannotPay(fare));
+        if (!onDebt && charter.get().account() < fare.dollars()) {
+            return new Plan.Refused(cannotPay(fare.dollars()));
         }
         return new Plan.Trip(traveller, to, spot.get(), fare, viewer, onDebt, home ? plate : Optional.empty());
     }
@@ -395,7 +399,8 @@ public final class PadTravel {
         Vec3 spot = trip.spot();
         ServerLevel from = (ServerLevel) traveller.level();
         MinecraftServer server = from.getServer();
-        long fare = trip.fare();
+        Price price = trip.fare();
+        long fare = price.dollars();
         // Read now: the account may have changed since the press.
         Optional<Charter> before = Charters.readableFind(server, trip.viewer());
         if (before.isEmpty()) {
@@ -410,8 +415,8 @@ public final class PadTravel {
             return Optional.of(line("blocked"));
         }
         Optional<CharterRefusal> unpaid = trip.onDebt()
-                ? Charters.spendOnDebt(server, trip.viewer(), fare)
-                : Charters.spend(server, trip.viewer(), fare);
+                ? Charters.spendOnDebt(server, trip.viewer(), price)
+                : Charters.spend(server, trip.viewer(), price);
         unpaid.ifPresentOrElse(
                 refusal -> LOGGER.error(
                         "A pad trip went unbilled: {} of {} was refused: {}", fare, trip.viewer(), refusal),

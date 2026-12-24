@@ -215,7 +215,7 @@ public record Charter(
                 debt);
     }
 
-    public Charter withAccount(long newAccount) {
+    Charter withAccount(long newAccount) {
         return new Charter(
                 id,
                 name,
@@ -230,7 +230,7 @@ public record Charter(
                 debt);
     }
 
-    public Charter withDebt(long newDebt) {
+    Charter withDebt(long newDebt) {
         return new Charter(
                 id,
                 name,

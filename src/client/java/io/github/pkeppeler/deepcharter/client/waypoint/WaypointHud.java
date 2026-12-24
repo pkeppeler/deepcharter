@@ -48,7 +48,7 @@ public final class WaypointHud {
     private static final int OPAQUE = 255;
 
     /** The most GUI pixels between an icon and its name. */
-    private static final int LABEL_REACH = 12;
+    private static final int LABEL_REACH = 30;
 
     private static final HudKeepClear.Source LINE_SOURCE = WaypointHud::keepClear;
 

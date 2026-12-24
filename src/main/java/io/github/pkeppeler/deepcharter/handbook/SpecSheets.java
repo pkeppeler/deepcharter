@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItem;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
@@ -105,16 +106,17 @@ public final class SpecSheets {
             if (tier == 0 && !tuning.hasStock(track)) {
                 continue;
             }
-            Component label = tier == 0 ? Component.translatable(KEY + "tier.stock") : tierLabel(track, tier, tuning);
+            Component label = tier == 0 ? Component.translatable(KEY + "tier.stock") : tierLabel(track, tier);
             ratings.add(new SpecSheet.Rating(label, tierFigure(track, tier)));
         }
     }
 
     /** A part tier's label: a find set's (#1878), or bought at its price. */
-    private static Component tierLabel(ComponentTrack track, int tier, UpgradeTuning tuning) {
+    private static Component tierLabel(ComponentTrack track, int tier) {
         return switch (track.source()) {
             case FIND_SET -> Component.translatable(KEY + "tier.reward", tier);
-            case SOLD -> Component.translatable(KEY + "tier.bought", tier, Money.format(tuning.price(track, tier)));
+            case SOLD ->
+                Component.translatable(KEY + "tier.bought", tier, Money.format(UpgradePrices.listed(track, tier)));
         };
     }
 

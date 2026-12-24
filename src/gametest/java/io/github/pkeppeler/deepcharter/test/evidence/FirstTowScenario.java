@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
@@ -438,7 +439,7 @@ public class FirstTowScenario extends EvidenceScenario {
                 .flatMap(chapter -> chapter.value().directives().stream())
                 .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
         Charters.recordDeepestPoint(server, charter.id(), 200);
-        Charters.deposit(server, charter.id(), 500);
+        TestMoney.deposit(server, charter.id(), 500);
         player.getInventory().clearContent();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");

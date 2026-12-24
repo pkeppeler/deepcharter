@@ -8,7 +8,7 @@ status: accepted
 
 ## Decision
 
-- **They are one versioned attachment on the player** (`Waypoints.STATE`): whether they may place more, the waypoints, and the followed one. It is saved with the player, so a logout or another pod does not touch it, and it is copied on a death. It is never on a pod.
+- **They are one versioned attachment on the player** (`WaypointState.TYPE`): whether they may place more, the waypoints, and the followed one. It is saved with the player, so a logout or another pod does not touch it, and it is copied on a death. It is never on a pod.
 - **A place is x, depth below sea level and z,** as the wreck's marker has it ([ADR 0225](0225-the-marker-to-a-players-wreck-is-sent-to-them-alone-and-steps-round-the-hud.md)). Depth counts across layers, so one in another layer reads right from anywhere. Outside the surface and the layers (the Nether, the End) none can be placed, and the list says of each "Not in this world".
 - **They are synced to their owner's client and no other** (`AttachmentSyncPredicate.targetOnly`). The play log holds nothing of them, and no log line holds a name.
 - **The client asks, the server decides** (`WaypointRequestPayload`). A request names no player, so nobody can reach another's. The server cleans the name (24 characters, no formatting codes or control characters), holds the count to 32 and keeps the place inside the world. It does not check that the place is explored: a mark shows only what the player put there.

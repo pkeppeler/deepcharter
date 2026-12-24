@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -325,7 +326,7 @@ public class PodCoatTest {
             Charter charter = Charters.readableFind(server(helper), s.charter()).orElseThrow();
             expect(
                     helper,
-                    Charters.spend(server(helper), s.charter(), charter.account() - (price - 1))
+                    TestMoney.spend(server(helper), s.charter(), charter.account() - (price - 1))
                             .isEmpty(),
                     "emptying the account to a dollar short should work");
             expectRefusedWith(
@@ -335,7 +336,7 @@ public class PodCoatTest {
                     "deepcharter.hangar.refusal.insufficient_funds",
                     "a repaint a dollar short");
             expect(helper, PodCoat.paintOf(pod).equals(Optional.of(first)), "a refused repaint changes nothing");
-            expect(helper, Charters.deposit(server(helper), s.charter(), 1).isEmpty(), "the deposit should succeed");
+            expect(helper, TestMoney.deposit(server(helper), s.charter(), 1).isEmpty(), "the deposit should succeed");
             expect(helper, paint(s, second.id()).isEmpty(), "the repaint should be done");
             expect(helper, PodCoat.paintOf(pod).equals(Optional.of(second)), "the pod wears the repaint");
             s.switchShows().set(second);
@@ -470,7 +471,7 @@ public class PodCoatTest {
         CharterId charter = Charters.charterOfOrThrow(server, mock.player().getUUID())
                 .orElseThrow()
                 .id();
-        if (Charters.deposit(server, charter, 100).isPresent()) {
+        if (TestMoney.deposit(server, charter, 100).isPresent()) {
             throw failure(helper, "the deposit should succeed");
         }
         Vec3 centre = Vec3.atCenterOf(console);

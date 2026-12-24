@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.FounderStatue;
 import io.github.pkeppeler.deepcharter.colony.HostBody;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrderData;
 import io.github.pkeppeler.deepcharter.market.WorkOrders;
@@ -577,7 +578,7 @@ public class WorkOrdersTest {
                             "a delivery naming an unknown order");
 
                     // The last delivery pays the reward, and a full account refuses it: the ore must stay.
-                    Charters.deposit(server, id, Long.MAX_VALUE - 10);
+                    TestMoney.deposit(server, id, Long.MAX_VALUE - 10);
                     expectRefused(
                             helper,
                             TerminalRefusal.ACTION_REFUSED,

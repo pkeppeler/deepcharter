@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyRations;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
@@ -386,7 +387,7 @@ public class SeatedTerminalsTest {
                 CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                         .orElseThrow()
                         .id();
-                expect(helper, Charters.deposit(server, charter, 50).isEmpty(), "the deposit should succeed");
+                expect(helper, TestMoney.deposit(server, charter, 50).isEmpty(), "the deposit should succeed");
                 PodComponents.register(pod, charter);
                 pod.setFuel(0f);
                 pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));

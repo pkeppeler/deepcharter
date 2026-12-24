@@ -188,7 +188,8 @@ public final class Transmissions {
         }
         List<Transmission.Bonus> pending = data.progress(charter).pending();
         for (Transmission.Bonus bonus : pending) {
-            Optional<CharterRefusal> refusal = Charters.deposit(server, charter, bonus.amount());
+            Optional<CharterRefusal> refusal =
+                    Charters.deposit(server, charter, bonus.pay().income());
             if (refusal.isPresent()) {
                 if (refusal.get() != CharterRefusal.ACCOUNT_FULL) {
                     DeepCharter.LOGGER.error(
@@ -209,7 +210,8 @@ public final class Transmissions {
 
     private static void credit(
             MinecraftServer server, TransmissionData data, CharterId charter, Transmission.Bonus bonus) {
-        Optional<CharterRefusal> refusal = Charters.deposit(server, charter, bonus.amount());
+        Optional<CharterRefusal> refusal =
+                Charters.deposit(server, charter, bonus.pay().income());
         if (refusal.isEmpty()) {
             return;
         }

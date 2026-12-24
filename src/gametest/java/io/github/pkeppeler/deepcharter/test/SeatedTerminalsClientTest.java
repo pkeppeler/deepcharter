@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodChase;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -158,7 +159,7 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();
-        require(Charters.deposit(server, charter, START_BALANCE).isEmpty(), "the deposit");
+        require(TestMoney.deposit(server, charter, START_BALANCE).isEmpty(), "the deposit");
         TownPowers.switchOn(server);
         BlockPos base = player.blockPosition();
         for (int x = -PAD; x <= PAD; x++) {

@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
@@ -137,7 +138,7 @@ public class HangarForeignWreckTest {
                         server(helper), mock.player().getUUID())
                 .orElseThrow()
                 .id();
-        if (Charters.deposit(server(helper), charter, 1_000).isPresent()) {
+        if (TestMoney.deposit(server(helper), charter, 1_000).isPresent()) {
             throw failure(helper, "the deposit should succeed");
         }
         Vec3 centre = Vec3.atCenterOf(console);

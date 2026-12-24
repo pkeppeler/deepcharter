@@ -49,7 +49,7 @@ public class WaypointTest {
     private static ServerPlayer opened(GameTestHelper helper, String name) {
         ServerPlayer player = MockPlayers.join(helper, name).player();
         player.setAttached(
-                Waypoints.STATE, Versioned.of(new WaypointState(true, 1, List.of(), Optional.empty(), false)));
+                WaypointState.TYPE, Versioned.of(new WaypointState(true, 1, List.of(), Optional.empty(), false)));
         return player;
     }
 
@@ -224,7 +224,7 @@ public class WaypointTest {
     public void nobodyElseIsSentThem(GameTestHelper helper) {
         ServerPlayer owner = MockPlayers.join(helper, "waypoint-owner").player();
         ServerPlayer other = MockPlayers.join(helper, "waypoint-other").player();
-        if (!(Waypoints.STATE instanceof AttachmentTypeImpl<?> type) || type.syncPredicate() == null) {
+        if (!(WaypointState.TYPE instanceof AttachmentTypeImpl<?> type) || type.syncPredicate() == null) {
             throw failure(helper, "the waypoints are synced by Fabric's own attachment type");
         }
         expect(helper, type.syncPredicate().test(owner, owner), "the owner is sent their waypoints");
@@ -260,7 +260,7 @@ public class WaypointTest {
                 List.of(new Waypoint(8, "Deep find", WaypointMark.HOURGLASS, new Waypoint.Spot(5, 700, -5), false)),
                 Optional.of(8),
                 true);
-        var codec = Optional.ofNullable(Waypoints.STATE.persistenceCodec()).orElseThrow();
+        var codec = Optional.ofNullable(WaypointState.TYPE.persistenceCodec()).orElseThrow();
         Versioned<WaypointState> read = codec.parse(NbtOps.INSTANCE, saved).getOrThrow();
         expect(helper, read.equals(Versioned.of(expected)), "read as %s, got %s", expected, read);
         Tag written = codec.encodeStart(NbtOps.INSTANCE, read).getOrThrow();
@@ -278,8 +278,8 @@ public class WaypointTest {
     @GameTest(maxTicks = 60)
     public void unreadableOnesAreKeptAndNothingThrows(GameTestHelper helper) {
         ServerPlayer player = MockPlayers.join(helper, "waypoint-unreadable").player();
-        UnreadableChecks.makeUnreadable(player, Waypoints.STATE);
-        Versioned<WaypointState> before = player.getAttached(Waypoints.STATE);
+        UnreadableChecks.makeUnreadable(player, WaypointState.TYPE);
+        Versioned<WaypointState> before = player.getAttached(WaypointState.TYPE);
         UnreadableChecks.assertNoThrow(
                 helper,
                 "waypoints",
@@ -295,7 +295,7 @@ public class WaypointTest {
         helper.runAfterDelay(25, () -> {
             expect(
                     helper,
-                    before != null && before.equals(player.getAttached(Waypoints.STATE)),
+                    before != null && before.equals(player.getAttached(WaypointState.TYPE)),
                     "the saved data is left as it was");
             pod.discard();
             helper.succeed();

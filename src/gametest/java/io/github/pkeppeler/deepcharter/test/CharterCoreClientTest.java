@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterView;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.Optional;
@@ -40,7 +41,7 @@ public class CharterCoreClientTest implements FabricClientGameTest {
             singleplayer.getServer().runOnServer(server -> {
                 UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
                 require(Charters.found(server, player, NAME).isEmpty(), "founding should succeed");
-                Charters.deposit(
+                TestMoney.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player).orElseThrow().id(),
                         FIRST_BALANCE);
@@ -55,7 +56,7 @@ public class CharterCoreClientTest implements FabricClientGameTest {
 
             singleplayer.getServer().runOnServer(server -> {
                 UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
-                Charters.spend(
+                TestMoney.spend(
                         server,
                         Charters.charterOfOrThrow(server, player).orElseThrow().id(),
                         FIRST_BALANCE - SECOND_BALANCE);
