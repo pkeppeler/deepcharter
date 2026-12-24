@@ -56,8 +56,8 @@ public final class MoneyMoves {
 
     /** The ways money moves an account, from the outside in: none is left to be called with no line. */
     private static final Map<ClassDesc, Set<String>> VERBS = Map.of(
-            desc(Charters.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow", "refund"),
-            desc(CharterData.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow", "refund"),
+            desc(Charters.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow"),
+            desc(CharterData.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow"),
             desc(Charter.class), Set.of("withAccount", "withDebt", "<init>"));
     /** What makes money by its nature: only its callers are of interest. */
     private static final Set<String> MAKERS = Set.of(

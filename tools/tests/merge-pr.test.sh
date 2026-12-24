@@ -1512,7 +1512,7 @@ br_allowed() { # <name>
   if [[ $out == *"Balance rules"* ]]; then fail "$1 (out: $out)"; else pass "$1"; fi
 }
 for who in mark merge preflight; do
-  for file in balance/money-moves.txt "$br_rules"; do
+  for file in balance/money-moves.txt "$br_rules" "${br_rules%/balance/*}/MoneyMoves.java"; do
     gs_run "$who" 7 "" "STUB_FILES=$(files "modified:$file")"
     gs_refused "$who: a change to ${file##*/} with no line is refused" "no 'Balance rules:"
     gs_run "$who" 7 "Balance rules: because" "STUB_FILES=$(files "modified:$file")"
