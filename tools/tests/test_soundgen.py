@@ -246,8 +246,8 @@ class CabSoundTest(unittest.TestCase):
 
     @classmethod
     def loudest(cls, event):
-        """The loudest 0.4 s, as RMS."""
-        signal = cls.as_played(event)
+        """The loudest 0.4 s, as RMS behind a 120 Hz high-pass: the drones' sub-bass is not heard as loudness."""
+        signal = dsp.filt(cls.as_played(event), "hp", 120, 0.7)
         window = round(0.4 * recipes.RATE)
         starts = range(0, max(1, len(signal) - window), round(0.05 * recipes.RATE))
         return max(math.sqrt(sum(v * v for v in signal[at : at + window]) / window) for at in starts)
