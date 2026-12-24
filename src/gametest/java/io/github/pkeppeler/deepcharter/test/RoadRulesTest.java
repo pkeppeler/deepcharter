@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -376,7 +377,7 @@ public class RoadRulesTest {
             pod.setPos(shaft);
             expectLine(helper, mock.player(), "road.drill");
             for (int ore = 0; ore < 4; ore++) {
-                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             }
             expectLine(helper, mock.player(), "road.dig_more");
             String drawn = ObjectiveLine.of(server(helper), mock.player())

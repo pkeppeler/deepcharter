@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -128,7 +129,7 @@ public class OreProcessorTest {
         pod.setPos(at);
         level.addFreshEntity(pod);
         for (OreType ore : ores) {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
         }
         return pod;
     }
@@ -271,7 +272,7 @@ public class OreProcessorTest {
             ServerPlayer player = mock.player();
             BlockPos processor = processorFor(helper, mock);
             PodEntity pod = podAt(helper, beside(processor, 4), OreType.IRONIUM);
-            pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.PIT_BELL));
+            pod.cargo().tryAddFind(pod, HoldReason.MINED, FindRegistry.stack(Find.PIT_BELL));
             player.getInventory().add(FindRegistry.stack(Find.FOSSIL_SKULL));
             player.getInventory().add(new ItemStack(Items.STICK));
             try {

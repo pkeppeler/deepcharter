@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.market.WorkOrderData;
 import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -282,7 +283,7 @@ public class M2SliceTest {
                         mole.setFlying(false);
                         // The dig to ore counts only well under the town's ground (#2201).
                         mole.setPos(Vec3.atBottomCenterOf(colony.center()).add(0, -20, 0));
-                        mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
+                        mole.cargo().tryAdd(mole, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
                         poll(mole);
                         mole.setPos(Vec3.atBottomCenterOf(colony.center()));
                         poll(mole);

@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -222,8 +223,8 @@ public class WreckTest {
     @GameTest(maxTicks = IDLE_TICKS + 20)
     public void aWreckNeverDespawnsAndKeepsItsCargo(GameTestHelper helper) {
         PodEntity pod = spawnOnFloor(helper);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
         float fuel = pod.fuel();
         wreck(pod);
         helper.runAfterDelay(IDLE_TICKS, () -> {
@@ -253,8 +254,8 @@ public class WreckTest {
         PodEntity pod = spawnOnFloor(helper);
         MockPlayer mock = MockPlayers.join(helper, "wreck-salvager");
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             InteractionResult working = UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
             if (working.consumesAction()
                     || oreInInventory(mock) != 0
@@ -663,7 +664,7 @@ public class WreckTest {
     @GameTest
     public void aWreckStaysAWreckAcrossSaveAndLoad(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
-        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.SILVERIUM));
+        pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.SILVERIUM));
         wreck(pod);
         PodEntity loaded = reload(helper, pod, null);
         try {
@@ -872,8 +873,8 @@ public class WreckTest {
         PodEntity pod = spawnOnFloor(helper);
         MockPlayer mock = joinLoaded(helper, "wreck-full", pod.position().add(2, 0, 0));
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             for (int slot = 0; slot < 36; slot++) {
                 mock.player().getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
             }
@@ -903,10 +904,10 @@ public class WreckTest {
         PodEntity pod = spawnOnFloor(helper);
         MockPlayer mock = joinLoaded(helper, "wreck-gear", pod.position().add(2, 0, 0));
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-            pod.cargo().setAt(pod, 1, new ItemStack(Items.TORCH, 10));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 1, new ItemStack(Items.TORCH, 10));
             // A find (#1659) is cargo too: salvage hands it over with the rest.
-            pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.PIT_BELL));
+            pod.cargo().tryAddFind(pod, HoldReason.MINED, FindRegistry.stack(Find.PIT_BELL));
             wreck(pod);
             Wrecks.salvage(mock.player(), pod);
             int torches = mock.player().getInventory().countItem(Items.TORCH);
@@ -961,7 +962,7 @@ public class WreckTest {
     @GameTest
     public void salvageOfUnreadableCargoReportsAndKeepsTheCargo(GameTestHelper helper) {
         PodEntity original = helper.spawn(PodRegistry.POD, 2, 2, 2);
-        original.cargo().tryAdd(original, OreRegistry.stack(OreType.GOLDIUM));
+        original.cargo().tryAdd(original, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
         PodEntity pod = reload(helper, original, null, tag -> tag.putInt("cargo_version", 99));
         helper.getLevel().addFreshEntity(pod);
         MockPlayer mock = joinLoaded(helper, "wreck-unreadable", pod.position().add(2, 0, 0));
@@ -990,8 +991,8 @@ public class WreckTest {
         PodEntity pod = spawnOnFloor(helper);
         MockPlayer mock = joinLoaded(helper, "wreck-sneak", pod.position().add(2, 0, 0));
         try {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             wreck(pod);
             mock.setInput(SNEAK);
             InteractionResult result = UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
