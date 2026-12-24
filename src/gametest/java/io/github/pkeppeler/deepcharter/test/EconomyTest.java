@@ -135,8 +135,8 @@ public class EconomyTest {
     }
 
     /**
-     * An entry says what its money is for only while nothing else is paid at its price. So each method where money moves
-     * is listed in {@code balance/money-moves.txt}, and a new one is seen.
+     * An entry says what its money is for only while nothing else is paid at its price. So each method where money
+     * moves is listed in {@code balance/money-moves.txt}, and a new one is seen.
      */
     @GameTest
     public void moneyMovesOnlyWhereTheListSays(GameTestHelper helper) {

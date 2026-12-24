@@ -57,23 +57,25 @@ public class BalanceModelTest {
      * What those parts cost and layer 1's ores sold for on the day of the playtest, over the part traded in: $3,350 in
      * all with the scanner. Literals on purpose: a new price does not change what was played.
      */
-    private static final Prices THAT_DAYS_DOLLARS = new Prices(Map.ofEntries(
-            Map.entry(Entries.of("part/scanner_1"), 100.0),
-            Map.entry(Entries.of("part/cargo_bay_1"), 200.0),
-            Map.entry(Entries.of("part/drill_1"), 200.0),
-            Map.entry(Entries.of("part/fuel_tank_1"), 200.0),
-            Map.entry(Entries.of("part/hull_1"), 200.0),
-            Map.entry(Entries.of("part/engine_1"), 200.0),
-            Map.entry(Entries.of("part/cargo_bay_2"), 450.0),
-            Map.entry(Entries.of("part/drill_2"), 450.0),
-            Map.entry(Entries.of("part/fuel_tank_2"), 450.0),
-            Map.entry(Entries.of("part/hull_2"), 450.0),
-            Map.entry(Entries.of("part/engine_2"), 450.0),
-            Map.entry(OreType.IRONIUM.sale(), 30.0),
-            Map.entry(OreType.BRONZIUM.sale(), 60.0),
-            Map.entry(OreType.SILVERIUM.sale(), 100.0),
-            Map.entry(OreType.GOLDIUM.sale(), 250.0),
-            Map.entry(OreType.PLATINIUM.sale(), 750.0)));
+    private static Prices thatDaysDollars() {
+        return new Prices(Map.ofEntries(
+                Map.entry(Entries.of("part/scanner_1"), 100.0),
+                Map.entry(Entries.of("part/cargo_bay_1"), 200.0),
+                Map.entry(Entries.of("part/drill_1"), 200.0),
+                Map.entry(Entries.of("part/fuel_tank_1"), 200.0),
+                Map.entry(Entries.of("part/hull_1"), 200.0),
+                Map.entry(Entries.of("part/engine_1"), 200.0),
+                Map.entry(Entries.of("part/cargo_bay_2"), 450.0),
+                Map.entry(Entries.of("part/drill_2"), 450.0),
+                Map.entry(Entries.of("part/fuel_tank_2"), 450.0),
+                Map.entry(Entries.of("part/hull_2"), 450.0),
+                Map.entry(Entries.of("part/engine_2"), 450.0),
+                Map.entry(OreType.IRONIUM.sale(), 30.0),
+                Map.entry(OreType.BRONZIUM.sale(), 60.0),
+                Map.entry(OreType.SILVERIUM.sale(), 100.0),
+                Map.entry(OreType.GOLDIUM.sale(), 250.0),
+                Map.entry(OreType.PLATINIUM.sale(), 750.0)));
+    }
 
     @GameTest
     public void theBalanceIsWhatTheCommittedSnapshotSays(GameTestHelper helper) {
@@ -156,7 +158,7 @@ public class BalanceModelTest {
      */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {
-        WhatIf thatDay = new WhatIf(1, true, false, 1, null, THAT_DAYS_DOLLARS);
+        WhatIf thatDay = new WhatIf(1, true, false, 1, null, thatDaysDollars());
         Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN, thatDay);
         double sale = solo.dives().getFirst().dive().toSale();
         LOGGER.info("[balance] first sale {} s after layer 1, played {} s", sale, PLAYED_TO_FIRST_SALE);
