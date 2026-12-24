@@ -151,7 +151,7 @@ final class Losses {
                 if (unpaid(loss)
                         && loss.owner().filter(player::equals).isPresent()
                         && loss.chassis().equals(Chassis.MOLE.id())) {
-                    recovered(server, loss.pod(), PlayLogData.Outcome.GIVEN_UP, HangarPrices.WRITE_OFF.dollars());
+                    recovered(server, loss.pod(), PlayLogData.Outcome.GIVEN_UP, HangarPrices.writeOff());
                 }
             }
         });

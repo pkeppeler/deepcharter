@@ -303,9 +303,7 @@ public final class HangarTerminal {
                         free
                                 ? Component.translatable("deepcharter.hangar.tug_free", serial)
                                 : Component.translatable(
-                                        "deepcharter.hangar.tug_bought",
-                                        serial,
-                                        Money.format(HangarPrices.TUG.dollars())));
+                                        "deepcharter.hangar.tug_bought", serial, Money.format(HangarPrices.tug())));
         return Optional.empty();
     }
 

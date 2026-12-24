@@ -157,7 +157,7 @@ public record Transmission(
         }
 
         /** What the bonus pays a charter, once for each transmission that carries it: {@link TransmissionTuning}. */
-        public Gain.Payout pay() {
+        Gain.Payout pay() {
             return pay;
         }
     }

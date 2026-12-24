@@ -3,12 +3,11 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +25,7 @@ sealed interface Buy {
     }
 
     /** Its price in the game. */
-    Cost.Charge entry();
+    EconomyEntry entry();
 
     /** (A) The layer a pilot first wants it in. */
     int fromLayer();
@@ -48,8 +47,8 @@ sealed interface Buy {
         }
 
         @Override
-        public Cost.Charge entry() {
-            return UpgradePrices.part(track, tier);
+        public EconomyEntry entry() {
+            return Entries.of("part/" + track.id() + "_" + tier);
         }
 
         @Override
@@ -65,8 +64,8 @@ sealed interface Buy {
         }
 
         @Override
-        public Cost.Charge entry() {
-            return track.sale(tier);
+        public EconomyEntry entry() {
+            return Entries.of("suit/" + track.id() + "_" + tier);
         }
 
         @Override
@@ -82,8 +81,8 @@ sealed interface Buy {
         }
 
         @Override
-        public Cost.Charge entry() {
-            return HangarPrices.restore(chassis);
+        public EconomyEntry entry() {
+            return Entries.of("restore/" + chassis.id());
         }
 
         /** Where its wreck lies (SPEC section 7). */
@@ -137,24 +136,22 @@ sealed interface Buy {
 
     /** What the model buys when it buys {@code entry}; empty for a lasting thing it does not know. */
     static Optional<Buy> of(EconomyEntry entry) {
+        List<Buy> known = new ArrayList<>();
         for (ComponentTrack track : ComponentTrack.values()) {
             for (int tier = 1; track.source() == ComponentTrack.Source.SOLD && tier <= track.maxTier(); tier++) {
-                if (UpgradePrices.part(track, tier) == entry) {
-                    return Optional.of(new Part(track, tier));
-                }
+                known.add(new Part(track, tier));
             }
         }
         for (SuitTrack track : SuitTrack.values()) {
             for (int tier = 1; tier <= track.maxTier(); tier++) {
-                if (track.sale(tier) == entry) {
-                    return Optional.of(new Suit(track, tier));
-                }
+                known.add(new Suit(track, tier));
             }
         }
-        return Chassis.all().stream()
-                .filter(chassis -> !chassis.isTug() && HangarPrices.restore(chassis) == entry)
-                .<Buy>map(Restore::new)
-                .findFirst();
+        // A Mole's restore is no purchase: it is what losing one costs.
+        Chassis.all().stream()
+                .filter(chassis -> !chassis.isTug() && !chassis.equals(Chassis.MOLE))
+                .forEach(chassis -> known.add(new Restore(chassis)));
+        return known.stream().filter(buy -> buy.entry() == entry).findFirst();
     }
 
     /** Everything lasting that the game sells, tracks in the order a pilot prefers them, lowest tier first. */

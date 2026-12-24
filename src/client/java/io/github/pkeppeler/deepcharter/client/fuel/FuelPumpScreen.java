@@ -377,7 +377,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         "screen.deepcharter.fuel_pump.coolant",
                         String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod.get())),
                         PodCoolant.capacity(pod.get()) / perCanister,
-                        Money.format(FuelPrices.COOLANT_CANISTER.dollars()))
+                        Money.format(FuelPrices.coolantCanister()))
                 .getString();
     }
 

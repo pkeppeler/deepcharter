@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
-import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -13,8 +12,6 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
-import io.github.pkeppeler.deepcharter.repair.Consumable;
-import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
@@ -219,12 +216,12 @@ public record Dive(
         }
         double up = upSeconds(stats, shaft + rows, mass);
         litres += up * moving;
-        double litrePrice =
-                prices.of(FuelPrices.LITRE) * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
+        double litrePrice = prices.of(Entries.of("fuel/litre"))
+                * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
         double costs = litres * litrePrice
-                + pilot.get(Assumption.HULL_LOST) * prices.of(RepairPrices.HULL_POINT)
+                + pilot.get(Assumption.HULL_LOST) * prices.of(Entries.of("repair/hull_point"))
                 + (zone.companyRock()
-                        ? pilot.get(Assumption.CHARGES) * prices.of(Consumable.BLASTING_CHARGE.sale())
+                        ? pilot.get(Assumption.CHARGES) * prices.of(Entries.of("item/blasting_charge"))
                         : 0);
         double town = pilot.get(Assumption.TOWN_SECONDS);
         double inLayer = downSeconds(rowsBefore) + work + up;
@@ -270,7 +267,7 @@ public record Dive(
                 .orElse(1);
         for (WorkOrder order : WorkOrder.values()) {
             if (order.repeatable() && order.ore() == ware.ore() && layer >= posted) {
-                best = Math.max(best, prices.of(order.pay()) / order.quantity());
+                best = Math.max(best, prices.of(Entries.of("order/" + order.getSerializedName())) / order.quantity());
             }
         }
         return best;

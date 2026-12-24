@@ -419,11 +419,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** What the first haul has to pay: the hull, a tank of fuel and the scanner. */
         private long bill(PodEntity pod) {
-            long mend =
-                    RepairPrices.HULL_POINT.priceOf(pod.maxHull() - pod.hull()).dollars();
-            long fill = FuelPrices.LITRE
-                    .price((long) Math.ceil(PodStats.of(pod).tankLitres()))
-                    .dollars();
+            long mend = RepairPrices.mending(pod.maxHull() - pod.hull());
+            long fill = (long) Math.ceil(PodStats.of(pod).tankLitres()) * FuelPrices.litre();
             return mend + fill + UpgradePrices.listed(ComponentTrack.SCANNER, 1);
         }
 
@@ -509,7 +506,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (inTown(BESIDE).filter(Facts::underHalfTank).isEmpty()) {
                 return Optional.empty();
             }
-            if (charter.orElseThrow().account() >= FuelPrices.LITRE.dollars()) {
+            if (charter.orElseThrow().account() >= FuelPrices.litre()) {
                 return Optional.of(at(key("fuel_is_life.refuel_mole", use()), ObjectivePlace.FUEL_PUMP));
             }
             return carried() > 0 ? Optional.of(sell()) : Optional.empty();
@@ -523,7 +520,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (carried() > 0) {
                 return Optional.of(sell());
             }
-            return charter.orElseThrow().account() >= RepairPrices.HULL_POINT.dollars()
+            return charter.orElseThrow().account() >= RepairPrices.hullPoint()
                     ? Optional.of(at(key("staying_safe.repair_hull", use()), ObjectivePlace.REPAIR_STATION))
                     : Optional.empty();
         }
@@ -699,7 +696,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     freeTug()
                             ? key("wreck.tow_free")
                             : Component.translatable(
-                                    "deepcharter.objective.wreck.tow", Money.format(HangarPrices.TUG.dollars())),
+                                    "deepcharter.objective.wreck.tow", Money.format(HangarPrices.tug())),
                     ObjectivePlace.HANGAR);
         }
 
@@ -733,8 +730,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return Optional.of(
                     freeTug()
                             ? Component.translatable("deepcharter.wreck.tug_offer_free")
-                            : Component.translatable(
-                                    "deepcharter.wreck.tug_offer", Money.format(HangarPrices.TUG.dollars())));
+                            : Component.translatable("deepcharter.wreck.tug_offer", Money.format(HangarPrices.tug())));
         }
 
         /**

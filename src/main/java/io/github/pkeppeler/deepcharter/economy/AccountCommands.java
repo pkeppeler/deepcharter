@@ -49,14 +49,14 @@ final class AccountCommands {
         return new Cost.Charge(Economy.id(SPEND), Cost.Kind.CHOICE, Often.NO_LIMIT, dollars).price();
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> verb(String verb, AccountChange change) {
+    private static LiteralArgumentBuilder<CommandSourceStack> verb(String verb, AccountVerb change) {
         return Commands.literal(verb)
                 .then(Commands.argument(NAME, StringArgumentType.string())
                         .then(Commands.argument(AMOUNT, LongArgumentType.longArg(1))
                                 .executes(context -> run(context, verb, change))));
     }
 
-    private static int run(CommandContext<CommandSourceStack> context, String verb, AccountChange change) {
+    private static int run(CommandContext<CommandSourceStack> context, String verb, AccountVerb change) {
         MinecraftServer server = context.getSource().getServer();
         long amount = LongArgumentType.getLong(context, AMOUNT);
         Optional<Charter> charter = Charters.findByName(server, StringArgumentType.getString(context, NAME));
@@ -75,7 +75,7 @@ final class AccountCommands {
     }
 
     @FunctionalInterface
-    private interface AccountChange {
+    private interface AccountVerb {
         Optional<CharterRefusal> apply(MinecraftServer server, CharterId id, long amount);
     }
 }

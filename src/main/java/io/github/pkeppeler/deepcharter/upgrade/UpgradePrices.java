@@ -36,7 +36,7 @@ public final class UpgradePrices {
      * What a part of {@code tier}, 1 or more, costs over the one below it, which it trades in: a tier is sold only over
      * that one ({@link TierRefusal}).
      */
-    public static Cost.Charge part(ComponentTrack track, int tier) {
+    static Cost.Charge part(ComponentTrack track, int tier) {
         List<Cost.Charge> tiers = PARTS.get(track);
         if (tiers == null || tier < 1 || tier > tiers.size()) {
             throw new IllegalArgumentException("no terminal sells " + track.id() + " " + tier);

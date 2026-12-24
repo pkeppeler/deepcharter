@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
@@ -253,10 +254,12 @@ public class TransmissionsTest {
         Map<Transmission.Bonus, Long> amounts =
                 Map.of(Transmission.Bonus.B1, 100L, Transmission.Bonus.B2, 250L, Transmission.Bonus.B3, 500L);
         amounts.forEach((bonus, amount) -> {
-            if (bonus.pay().dollars() != amount) {
+            if (Entries.of("bonus/" + bonus.getSerializedName()).dollars() != amount) {
                 throw helper.assertionException(
                         "%s should be worth %s, is %s",
-                        bonus, amount, bonus.pay().dollars());
+                        bonus,
+                        amount,
+                        Entries.of("bonus/" + bonus.getSerializedName()).dollars());
             }
         });
         helper.succeed();
@@ -1054,7 +1057,8 @@ public class TransmissionsTest {
                     .map(TransmissionCatalog::require)
                     .filter(transmission -> !transmission.replay())
                     .flatMap(transmission -> transmission.bonus().stream())
-                    .mapToLong(bonus -> bonus.pay().dollars())
+                    .mapToLong(bonus ->
+                            Entries.of("bonus/" + bonus.getSerializedName()).dollars())
                     .sum();
             if (delivered.stream().filter(id("t11")::equals).count() != 1 || account(helper, charter) != paid) {
                 throw helper.assertionException(

@@ -1,19 +1,14 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
-import io.github.pkeppeler.deepcharter.colony.Building;
-import io.github.pkeppeler.deepcharter.colony.plinth.FindSetPrices;
 import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.economy.Gain;
-import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
-import io.github.pkeppeler.deepcharter.pad.PadPrices;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import java.util.Map;
+import java.util.Arrays;
 import java.util.Optional;
 
 /**
@@ -29,9 +24,11 @@ import java.util.Optional;
  * </ul>
  */
 public final class Rules {
+    private static final String FOLDER = "src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance/";
+    private static final String RUN = ", then run tools/gametest.sh 'economy_balance_test*'.";
+
     /** What to do about an entry the model cannot place, at the end of each message. */
-    static final String FIX = " Edit src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance/Rules.java"
-            + " (its Javadoc says how), then run tools/gametest.sh 'economy_balance_test*'.";
+    static final String FIX = " Edit " + FOLDER + "Rules.java (its Javadoc says how)" + RUN;
 
     private Rules() {}
 
@@ -42,71 +39,74 @@ public final class Rules {
             case Gain.Payout payout -> payout(payout);
             case Cost cost ->
                 switch (cost.kind()) {
-                    case LASTING ->
-                        Buy.of(cost).orElseThrow(() -> none(cost)).reachable()
-                                ? new Rule.Counted()
-                                : new Rule.OutOfReach();
+                    case LASTING -> {
+                        Buy buy = Buy.of(cost)
+                                .orElseThrow(() -> none(
+                                        cost,
+                                        " Give it a Buy in " + FOLDER + "Buy.java, which says who wants it" + RUN));
+                        yield buy.reachable() ? new Rule.Counted() : outOfReach(cost);
+                    }
                     case RUNNING -> new Rule.Counted();
-                    case CHOICE -> choice(cost).orElseThrow(() -> none(cost));
-                    case AFTER_LOSS -> loss(cost).orElseThrow(() -> none(cost));
+                    case CHOICE -> choice(cost).orElseThrow(() -> none(cost, FIX));
+                    case AFTER_LOSS -> loss(cost).orElseThrow(() -> none(cost, FIX));
                 };
         };
     }
 
-    private static IllegalStateException none(Cost cost) {
+    /** True for a lasting thing that no pod of a built layer takes, asked of the pods and not of a rule. */
+    public static boolean nobodyCanBuy(EconomyEntry entry) {
+        return Buy.of(entry).filter(buy -> !buy.reachable()).isPresent();
+    }
+
+    /** The rule of a thing out of reach. Throws for anything that is not. */
+    public static Rule outOfReach(EconomyEntry entry) {
+        return Rule.OutOfReach.of(
+                Buy.of(entry).orElseThrow(() -> new IllegalArgumentException(entry + " is no purchase of a pilot's")));
+    }
+
+    private static IllegalStateException none(Cost cost, String fix) {
         return new IllegalStateException(cost.id() + " has a price ($" + cost.dollars() + ", " + cost.kind()
-                + ") and the balance model has no rule" + " for it." + FIX);
+                + ") and the balance model has no rule" + " for it." + fix);
     }
 
     private static Rule payout(Gain.Payout payout) {
-        // The vault needs six different relics, and few crews finish the set before they leave layer 2.
-        if (payout == FindSetPrices.VAULT) {
-            return new Rule.Aside(2, 1);
-        }
-        // The ore would have sold for the same.
-        WorkOrder hands = WorkOrder.FOUNDERS_HANDS;
-        if (payout == hands.pay()) {
-            return new Rule.Aside(1, 1, hands.quantity() * hands.ore().sale().dollars());
-        }
-        return new Rule.Counted();
+        return switch (payout.id().getPath()) {
+            // The vault needs six different relics, and few crews finish the set before they leave layer 2.
+            case "vault_payroll" -> new Rule.Aside(2, 1);
+            // The ore would have sold for the same.
+            case "order/founders_hands" ->
+                new Rule.Even(WorkOrder.FOUNDERS_HANDS.ore().sale(), WorkOrder.FOUNDERS_HANDS.quantity());
+            default -> new Rule.Counted();
+        };
     }
 
     private static Optional<Rule> choice(Cost cost) {
-        for (Consumable item : Consumable.values()) {
-            if (item.sale() == cost) {
-                return Optional.of(item(item));
-            }
+        String path = cost.id().getPath();
+        if (path.startsWith("item/")) {
+            return Arrays.stream(Consumable.values())
+                    .filter(item -> path.equals("item/" + item.itemId().getPath()))
+                    .findFirst()
+                    .map(Rules::item);
         }
-        for (Building building : Building.values()) {
-            if (building.fuseSale() == cost) {
-                return Optional.of(new Rule.Aside(
-                        switch (building) {
-                            case PAY_OFFICE, BRICKWORKS -> 1;
-                            case PERSONNEL_OFFICE -> 2;
-                            case HOIST_HOUSE -> 3;
-                        },
-                        1));
-            }
-        }
-        return Optional.ofNullable(Map.<Cost, Rule>of(
-                        HangarPrices.REPAINT,
-                        new Rule.Aside(1, 1),
-                        PadPrices.PLATE,
-                        new Rule.Aside(3, 1),
-                        // A Prospector with its crew aboard, to a plate on layer 3's floor: 10 of mass, 8 steps down.
-                        PadPrices.TRIP,
-                        new Rule.Aside(3, 80),
-                        // An engine cannot take more soot than this before it limps.
-                        FuelPrices.SOOT_LITRE,
-                        new Rule.Aside(1, FuelTuning.DEFAULT.soot().limpLitres()),
-                        // A full rack of the best coolant system.
-                        FuelPrices.COOLANT_CANISTER,
+        return Optional.ofNullable(
+                switch (path) {
+                    case "fuse/pay_office", "fuse/brickworks", "hangar/repaint" -> new Rule.Aside(1, 1);
+                    case "fuse/personnel_office" -> new Rule.Aside(2, 1);
+                    case "fuse/hoist_house", "pad/plate" -> new Rule.Aside(3, 1);
+                    // A Prospector with its crew aboard, to a plate on layer 3's floor: 10 of mass, 8 steps down.
+                    case "pad/trip" -> new Rule.Aside(3, 80);
+                    // An engine cannot take more soot than this before it limps.
+                    case "fuel/soot_litre" ->
+                        new Rule.Aside(1, FuelTuning.DEFAULT.soot().limpLitres());
+                    // A full rack of the best coolant system.
+                    case "fuel/coolant_canister" ->
                         new Rule.Aside(
                                 2,
                                 PodCoolantTuning.DEFAULT
                                         .tier(ComponentTrack.COOLANT.maxTier())
-                                        .canisters()))
-                .get(cost));
+                                        .canisters());
+                    default -> null;
+                });
     }
 
     /** (A) How many of an item a pilot uses up on a dive, and the layer where it starts to matter. */
@@ -123,12 +123,8 @@ public final class Rules {
     }
 
     private static Optional<Rule> loss(Cost cost) {
-        String id = cost.id().getPath();
-        if (cost == HangarPrices.NEW_MOLE || cost == HangarPrices.TUG || cost == HangarPrices.WRITE_OFF) {
-            return Optional.of(new Rule.Loss(1));
-        }
-        return switch (id) {
-            case "restore/mole" -> Optional.of(new Rule.Loss(1));
+        return switch (cost.id().getPath()) {
+            case "hangar/new_mole", "hangar/tug", "hangar/write_off", "restore/mole" -> Optional.of(new Rule.Loss(1));
             // A Prospector works from layer 2 on and a Badger from layer 3: the first catalyst lies at each wreck.
             case "restore/prospector_ore", "catalyst/einsteinium" -> Optional.of(new Rule.Loss(2));
             case "restore/badger_ore", "catalyst/fermium" -> Optional.of(new Rule.Loss(3));

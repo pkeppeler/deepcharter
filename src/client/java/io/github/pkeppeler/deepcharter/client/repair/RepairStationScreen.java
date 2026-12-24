@@ -248,7 +248,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         boolean parked = nearbyPod().isPresent();
         List<Row> rows = new ArrayList<>();
         for (int hp : REPAIR_STEPS) {
-            long cost = RepairPrices.HULL_POINT.price(hp).dollars();
+            long cost = hp * RepairPrices.hullPoint();
             CompoundTag args = new CompoundTag();
             args.putInt(RepairStation.HP_KEY, hp);
             rows.add(podWork(
@@ -309,7 +309,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                     Component.translatable(
                             "screen.deepcharter.repair.buy",
                             stack.getHoverName().getString().toUpperCase(Locale.ROOT),
-                            Money.format(HangarPrices.catalyst(catalyst.ore()).dollars())),
+                            Money.format(HangarPrices.catalystFor(catalyst.ore()))),
                     CatalystShop.BUY_CATALYST,
                     args,
                     TerminalWares.about(TerminalTypes.REPAIR_STATION, CatalystShop.ware(catalyst)),
@@ -366,8 +366,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                         about(RepairStation.SERVICE_ENGINE)))
                 .orElseGet(() -> Row.inactive(
                         Component.translatable(
-                                "screen.deepcharter.repair.service_unpaid",
-                                Money.format(FuelPrices.SOOT_LITRE.dollars())),
+                                "screen.deepcharter.repair.service_unpaid", Money.format(FuelPrices.sootLitre())),
                         RepairStation.SERVICE_ENGINE,
                         new CompoundTag(),
                         about(RepairStation.SERVICE_ENGINE))));

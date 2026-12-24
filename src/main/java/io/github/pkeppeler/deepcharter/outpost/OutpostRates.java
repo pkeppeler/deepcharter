@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.outpost;
 
 import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.economy.Income;
-import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -39,12 +38,12 @@ public final class OutpostRates {
 
     /** Dollars one litre costs at a fuel pump at height {@code y} in {@code level}. */
     public static long fuelPricePerLitre(Level level, int y) {
-        return fuel(level, y, 1).dollars();
+        return FuelPrices.litre() * fuelFactor(level, y);
     }
 
-    /** What {@code litres} cost a charter at a fuel pump at height {@code y} in {@code level}. */
-    public static Price fuel(Level level, int y, int litres) {
-        return FuelPrices.LITRE.price(litres, atDepth(level, y) ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
+    /** How many times the colony's price a litre costs at height {@code y} in {@code level}. */
+    public static int fuelFactor(Level level, int y) {
+        return atDepth(level, y) ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1;
     }
 
     /** What {@code count} of {@code ware} pay a charter at a sell terminal at height {@code y} in {@code level}. */
@@ -73,14 +72,6 @@ public final class OutpostRates {
     /** Dollars one {@code ore} sells for at a sell terminal in a layer, an outpost's: a whole number, rounded down. */
     public static long outpostOrePrice(OreType ore) {
         return outpostSale(ore.sale(), 1).dollars();
-    }
-
-    /**
-     * Dollars one find of {@code kind} sells for at a sell terminal at height {@code y} in {@code level}, as ore does
-     * (#1659).
-     */
-    public static long findPrice(Level level, int y, FindKind kind) {
-        return sale(level, y, kind.sale(), 1).dollars();
     }
 
     /** Dollars one find of {@code kind} sells for at the colony's ore processor. */

@@ -42,8 +42,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
-import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -479,7 +479,7 @@ public class ProspectorChassisTest {
                             helper,
                             !Wrecks.isWreck(wreck)
                                     && FoundingMoleHangarTest.balance(helper, owner)
-                                            == Transmission.Bonus.B3.pay().dollars()
+                                            == Entries.of("bonus/b3").dollars()
                                     && FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM) == 0
                                     && FoundingMoleHangarTest.count(owner.player(), CICATRIUM) == 3,
                             "the Prospector is restored for $2,500 and 1 Einsteinium (T17 pays B3), and the Cicatrium stays:"
@@ -631,7 +631,7 @@ public class ProspectorChassisTest {
                             FoundingMoleHangarTest.balance(helper, owner)
                                     == FoundingMoleHangarTest.RICH
                                             - PRICE
-                                            + Transmission.Bonus.B3.pay().dollars(),
+                                            + Entries.of("bonus/b3").dollars(),
                             "restoring a Prospector costs $2,500 and T17 pays B3, the account holds %s",
                             FoundingMoleHangarTest.balance(helper, owner));
                     expect(

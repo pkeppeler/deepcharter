@@ -112,10 +112,7 @@ public final class PlayLog {
         HangarEvents.RESTORED.register((server, player, pod) -> guard(
                 "restore",
                 () -> Losses.recovered(
-                        server,
-                        pod.getUUID(),
-                        PlayLogData.Outcome.RESTORED,
-                        HangarPrices.restore(pod.chassis()).dollars())));
+                        server, pod.getUUID(), PlayLogData.Outcome.RESTORED, HangarPrices.restoring(pod.chassis()))));
     }
 
     private static void purchases() {

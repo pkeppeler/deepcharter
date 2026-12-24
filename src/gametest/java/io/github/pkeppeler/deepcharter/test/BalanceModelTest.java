@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
+import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.test.support.balance.Prices;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
@@ -22,7 +23,6 @@ import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Wha
 import io.github.pkeppeler.deepcharter.test.support.balance.RealPods;
 import io.github.pkeppeler.deepcharter.test.support.balance.Snapshot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -58,17 +58,17 @@ public class BalanceModelTest {
      * all with the scanner. Literals on purpose: a new price does not change what was played.
      */
     private static final Prices THAT_DAYS_DOLLARS = new Prices(Map.ofEntries(
-            Map.entry(UpgradePrices.part(ComponentTrack.SCANNER, 1), 100.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.CARGO_BAY, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.DRILL, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.FUEL_TANK, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.HULL, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.ENGINE, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.CARGO_BAY, 2), 450.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.DRILL, 2), 450.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.FUEL_TANK, 2), 450.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.HULL, 2), 450.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.ENGINE, 2), 450.0),
+            Map.entry(Entries.of("part/scanner_1"), 100.0),
+            Map.entry(Entries.of("part/cargo_bay_1"), 200.0),
+            Map.entry(Entries.of("part/drill_1"), 200.0),
+            Map.entry(Entries.of("part/fuel_tank_1"), 200.0),
+            Map.entry(Entries.of("part/hull_1"), 200.0),
+            Map.entry(Entries.of("part/engine_1"), 200.0),
+            Map.entry(Entries.of("part/cargo_bay_2"), 450.0),
+            Map.entry(Entries.of("part/drill_2"), 450.0),
+            Map.entry(Entries.of("part/fuel_tank_2"), 450.0),
+            Map.entry(Entries.of("part/hull_2"), 450.0),
+            Map.entry(Entries.of("part/engine_2"), 450.0),
             Map.entry(OreType.IRONIUM.sale(), 30.0),
             Map.entry(OreType.BRONZIUM.sale(), 60.0),
             Map.entry(OreType.SILVERIUM.sale(), 100.0),

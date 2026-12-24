@@ -63,7 +63,7 @@ public enum Building implements StringRepresentable {
     }
 
     /** What a replacement fuse costs a charter. */
-    public Cost.Charge fuseSale() {
+    Cost.Charge fuseSale() {
         return fuseSale;
     }
 

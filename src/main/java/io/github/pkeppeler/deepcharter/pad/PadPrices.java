@@ -6,12 +6,16 @@ import io.github.pkeppeler.deepcharter.economy.Often;
 
 /** What the pads cost a charter. */
 public final class PadPrices {
-    public static final Cost.Charge PLATE =
+    static final Cost.Charge PLATE =
             Economy.charge("pad/plate", Cost.Kind.CHOICE, Often.ONCE_A_CHARTER, PadTuning.DEFAULT.platePrice());
 
     /** {@link PadFare} counts the units of a trip. */
-    public static final Cost.Rate TRIP =
+    static final Cost.Rate TRIP =
             Economy.rate("pad/trip", Cost.Kind.CHOICE, "unit of mass and depth step", PadTuning.DEFAULT.pricePerUnit());
 
     private PadPrices() {}
+
+    public static long plate() {
+        return PLATE.dollars();
+    }
 }

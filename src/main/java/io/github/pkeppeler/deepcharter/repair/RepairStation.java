@@ -168,7 +168,7 @@ public final class RepairStation {
         Optional<EngineSoot.ServiceQuote> quote = EngineSoot.quote(pod, account);
         if (quote.isEmpty()) {
             return Optional.of(Component.translatable(
-                    "message.deepcharter.repair.service_cannot_pay", Money.format(FuelPrices.SOOT_LITRE.dollars())));
+                    "message.deepcharter.repair.service_cannot_pay", Money.format(FuelPrices.sootLitre())));
         }
         Optional<CharterRefusal> unpaid =
                 Charters.spend(context.server(), charter, quote.get().cost());
