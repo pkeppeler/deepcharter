@@ -82,6 +82,12 @@ final class ExploredPicture {
 
     private static final int SEVERAL = -1;
 
+    /** Pixels a block under which the crew's ground is coloured through and through. */
+    private static final double MIN_HATCHED = 3;
+
+    /** Pixels from one dash to the next in the outline of a tunnel that only the crew knows; half of them are line. */
+    private static final int DASH = 8;
+
     /** The fewest outlined cells that are drawn: less is a glimpse, not a place. */
     private static final int MIN_CELLS = 12;
 
@@ -102,6 +108,12 @@ final class ExploredPicture {
     /** Whether a block at {@code depth} lies in the cut at {@code cut}. */
     static boolean inCut(int depth, int cut) {
         return Math.abs(depth - cut) <= HALF_CUT;
+    }
+
+    /** Whether the crew's ground has slanted lines at {@code scale}, and not one colour all over. */
+    static boolean isHatched(Scale scale) {
+        // Lines over smaller cells would leave most of a tunnel plain and dot the rest.
+        return scale.pixelsABlock() >= MIN_HATCHED;
     }
 
     /** What a picture shows. The middle is in blocks and need not be whole. */
@@ -171,9 +183,12 @@ final class ExploredPicture {
     /** A shaft seen from above, at a screen pixel of the picture, and whether it goes on over and under the cut. */
     record Shaft(int x, int y, boolean up, boolean down) {}
 
-    /** One 16 by 16 piece of a cut: for each cell its reading and that one's depth, and the outline's depth or 0. */
+    /**
+     * One 16 by 16 piece of a cut: for each cell its reading and that one's depth, and the outline's depth or 0 and
+     * whether that is of space only the crew knows.
+     */
     @SuppressWarnings("ArrayRecordComponent") // never compared
-    private record Tile(short[] readings, short[] depths, byte[] outlines) {}
+    private record Tile(short[] readings, short[] depths, byte[] outlines, boolean[] crews) {}
 
     private final Identifier id;
     private final MapPlane plane;
@@ -305,8 +320,11 @@ final class ExploredPicture {
         return lastMillis;
     }
 
-    /** A block of the cut, as it is drawn: where it is, what it reads as, and whether the scanner shows it now. */
-    record Seen(BlockPos pos, Cell cell, BlockState state, boolean live) {}
+    /**
+     * A block of the cut, as it is drawn: where it is, what it reads as, whether the scanner shows it now, and whether
+     * only the crew explored it.
+     */
+    record Seen(BlockPos pos, Cell cell, BlockState state, boolean live, boolean crews) {}
 
     /** What is drawn at the place ({@code across}, {@code down}) of the cut, or empty where nothing is known. */
     Optional<Seen> at(int across, int down) {
@@ -320,7 +338,7 @@ final class ExploredPicture {
             int ahead = scan.facing().getAxisDirection().getStep() * (across - plane.across(scan.origin()));
             int up = pos.getY() - scan.origin().getY();
             if (scan.area().contains(ahead, up)) {
-                return Optional.of(new Seen(pos, scan.cell(ahead, up), scan.state(ahead, up), true));
+                return Optional.of(new Seen(pos, scan.cell(ahead, up), scan.state(ahead, up), true, false));
             }
         }
         Tile tile = tiles.get(ChunkPos.pack(across >> 4, down >> 4));
@@ -330,7 +348,42 @@ final class ExploredPicture {
         }
         Reading reading = ClientExplored.reading(tile.readings()[cell]);
         return Optional.of(new Seen(
-                plane.pos(across, down, tile.depths()[cell]), ClientExplored.cell(reading), reading.state(), false));
+                plane.pos(across, down, tile.depths()[cell]),
+                ClientExplored.cell(reading),
+                reading.state(),
+                false,
+                ClientExplored.isCrews(tile.readings()[cell])));
+    }
+
+    /**
+     * The open space only the crew knows whose outline is drawn at the place ({@code across}, {@code down}) of the cut,
+     * or empty where none is.
+     */
+    Optional<BlockPos> crewsOutline(int across, int down) {
+        Shot shot = shown;
+        Tile tile = tiles.get(ChunkPos.pack(across >> 4, down >> 4));
+        if (shot == null || shot.allDepths() || tile == null) {
+            return Optional.empty();
+        }
+        int x = (int) ((across + 0.5 - shot.left()) * shot.scale().pixelsABlock());
+        int y = (int) ((down + 0.5 - shot.top()) * shot.scale().pixelsABlock());
+        if (x < 0 || x >= shot.width() || y < 0 || y >= shot.height()) {
+            return Optional.empty();
+        }
+        if (outlineAt[y / SQUARE * (shot.width() / SQUARE + 1) + x / SQUARE] == 0) {
+            return Optional.empty();
+        }
+        int cell = ((down & 15) << 4) | (across & 15);
+        int number = tile.readings()[cell];
+        if (number != 0 && ClientExplored.order(number) == SPACE) {
+            // Space of the cut is an outline only where the scan of now shows its own plane instead.
+            return ClientExplored.isCrews(number)
+                    ? Optional.of(plane.pos(across, down, tile.depths()[cell]))
+                    : Optional.empty();
+        }
+        return tile.crews()[cell] && tile.outlines()[cell] != 0
+                ? Optional.of(plane.pos(across, down, shot.cut() + tile.outlines()[cell]))
+                : Optional.empty();
     }
 
     void release() {
@@ -429,7 +482,7 @@ final class ExploredPicture {
             }
             int x0 = ChunkPos.getX(entry.getLongKey()) << 4;
             int z0 = ChunkPos.getZ(entry.getLongKey()) << 4;
-            ClientExplored.Column column = entry.getValue();
+            ExploredGround.Column column = entry.getValue();
             for (int i = 0; i < 256; i++) {
                 int ways = (column.visitedTops()[i] > shot.cut() + HALF_CUT ? 1 : 0)
                         + (column.visitedLows()[i] < shot.cut() - HALF_CUT ? 2 : 0);
@@ -484,6 +537,7 @@ final class ExploredPicture {
         int size = shot.scale().pixels();
         int[] open = new int[shot.width() * shot.height()];
         int[] tops = new int[open.length];
+        boolean[] crews = new boolean[open.length];
         ClientExplored.columns().long2ObjectEntrySet().forEach(entry -> {
             if (!shot.holds(entry.getLongKey())) {
                 return;
@@ -500,12 +554,14 @@ final class ExploredPicture {
                 int been = entry.getValue().visited()[i];
                 int value = been > 0 ? VISITED + been : 1 + entry.getValue().open()[i];
                 int top = entry.getValue().tops()[i];
+                boolean theirs = ClientExplored.isCrews(entry.getLongKey(), entry.getValue(), i);
                 for (int y = Math.max(0, py); y < Math.min(shot.height(), py + size); y++) {
                     for (int x = Math.max(0, px); x < Math.min(shot.width(), px + size); x++) {
                         int at = y * shot.width() + x;
                         if (value > open[at]) {
                             open[at] = value;
                             tops[at] = top;
+                            crews[at] = theirs;
                         }
                     }
                 }
@@ -524,8 +580,34 @@ final class ExploredPicture {
                         : (float) (highest - tops[i]) / Math.max(1, highest - ClientExplored.lowestSpace());
                 int colour = depthColour(shot.look().explored(), deep);
                 image[i] = ScannerMap.over(ARGB.color(alpha, colour), rock); // colour-ok: a theme colour, thinned
+                if (crews[i]) {
+                    hatch(image, shot, i % shot.width(), i / shot.width(), 1);
+                }
             }
         }
+    }
+
+    /**
+     * Lays the slanting lines of the crew's ground over {@code count} pixels from ({@code x}, {@code y}) on. They stay
+     * where they are in the world as the view is panned.
+     */
+    private static void hatch(int[] image, Shot shot, int x, int y, int count) {
+        ScannerLook.Explored look = shot.look().explored();
+        int gap = isHatched(shot.scale()) ? look.crewHatchPixels() : 1;
+        int width = Math.max(1, gap / 4);
+        long first = worldPixel(shot) + x + y;
+        for (int i = 0; i < count; i++) {
+            if (Math.floorMod(first + i, gap) < width) {
+                int at = y * shot.width() + x + i;
+                image[at] = ScannerMap.over(look.crewHatchColor(), image[at]);
+            }
+        }
+    }
+
+    /** Where the picture's top left lies in the world, in pixels across and down together: a pattern counts from it. */
+    private static long worldPixel(Shot shot) {
+        double scale = shot.scale().pixelsABlock();
+        return Math.round(shot.left() * scale) + Math.round(shot.top() * scale);
     }
 
     /** The colour of open space {@code deep} of the way from the highest known to the lowest. */
@@ -540,7 +622,7 @@ final class ExploredPicture {
         tilesMade++;
         int cut = shot.cut();
         int reach = shot.reach();
-        Tile tile = new Tile(new short[256], new short[256], new byte[256]);
+        Tile tile = new Tile(new short[256], new short[256], new byte[256], new boolean[256]);
         int[] rank = new int[256];
         int[] off = new int[256];
         for (int cube : ClientExplored.pieces(plane).getOrDefault(ChunkPos.pack(across, down), new IntArrayList())) {
@@ -574,6 +656,7 @@ final class ExploredPicture {
                                 && kind != ORE
                                 && (tile.outlines()[i] == 0 || from < Math.abs(tile.outlines()[i]))) {
                             tile.outlines()[i] = (byte) (depth - cut);
+                            tile.crews()[i] = ClientExplored.isCrews(number);
                         }
                     } else if (kind > rank[i] || (kind == rank[i] && from < off[i])) {
                         rank[i] = kind;
@@ -604,6 +687,9 @@ final class ExploredPicture {
         private final short[] reading;
         private final short[] depth;
         private final byte[] outline;
+
+        /** Whether {@link #outline} is of space only the crew knows. */
+        private final boolean[] crews;
 
         /** The place in the scan of the cell drawn, from 1, or 0 where only the memory is. */
         private final int[] scanned;
@@ -638,6 +724,7 @@ final class ExploredPicture {
             this.reading = new short[rank.length];
             this.depth = new short[rank.length];
             this.outline = new byte[rank.length];
+            this.crews = new boolean[rank.length];
             this.scanned = new int[live.isPresent() ? rank.length : 0];
             this.beside = new boolean[scanned.length];
             this.marked = new boolean[scanned.length];
@@ -729,6 +816,7 @@ final class ExploredPicture {
                     int off = depth[at] - from;
                     if (scanned[at] == 0 && rank[at] == SPACE && off != 0) {
                         outline[at] = (byte) off;
+                        crews[at] = ClientExplored.isCrews(reading[at]);
                         beside[at] = true;
                     }
                     marked[at] |=
@@ -787,6 +875,7 @@ final class ExploredPicture {
                 int off = tile.outlines()[i] == 0 ? 0 : tile.outlines()[i] + shot.cut() - from;
                 if (off != 0 && (outline[at] == 0 || Math.abs(off) < Math.abs(outline[at]))) {
                     outline[at] = (byte) off;
+                    crews[at] = tile.crews()[i];
                 }
                 short number = tile.readings()[i];
                 if (number == 0) {
@@ -844,6 +933,9 @@ final class ExploredPicture {
             int count = Math.min(size, shot.width() - x0) - from;
             for (int dy = Math.max(0, -y0); count > 0 && dy < size && y0 + dy < shot.height(); dy++) {
                 System.arraycopy(drawn, dy * size + from, image, (y0 + dy) * shot.width() + x0 + from, count);
+                if (!isScanned(at) && ClientExplored.isCrews(reading[at])) {
+                    hatch(image, shot, x0 + from, y0 + dy, count);
+                }
             }
         }
 
@@ -992,9 +1084,18 @@ final class ExploredPicture {
             // On rock a faint line is lost in the texture, so there it is nearly solid whatever its distance.
             int far = 230 - 170 * (Math.abs(outline[at]) - HALF_CUT) / (OUTLINE_REACH - HALF_CUT);
             int alpha = rank[at] == ROCK ? Math.max(far, 210) : far;
-            int colour = shot.look().rulerLabelColor();
+            int colour =
+                    crews[at] ? shot.look().explored().crewColor() : shot.look().rulerLabelColor();
             if (!isScanned(at)) {
-                fill(image, at, 0, 0, size, size, ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
+                fill(
+                        image,
+                        at,
+                        0,
+                        0,
+                        size,
+                        size,
+                        false,
+                        ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
             } else if (marked[at] && size <= 2 * line) {
                 // The line would cover the whole cell, and with it the ore or the lava the scan shows.
                 return;
@@ -1008,16 +1109,21 @@ final class ExploredPicture {
                             side[1] > 0 ? size - line : 0,
                             side[0] == 0 ? size : line,
                             side[1] == 0 ? size : line,
+                            crews[at],
                             ARGB.color(alpha, colour)); // colour-ok: a theme colour, thinned
                 }
             }
         }
 
-        private void fill(int[] image, int at, int x, int y, int width, int height, int argb) {
+        private void fill(int[] image, int at, int x, int y, int width, int height, boolean dashed, int argb) {
+            long world = worldPixel(shot);
             int x0 = pixelX(at) + x;
             int y0 = pixelY(at) + y;
             for (int py = Math.max(0, y0); py < Math.min(shot.height(), y0 + height); py++) {
                 for (int px = Math.max(0, x0); px < Math.min(shot.width(), x0 + width); px++) {
+                    if (dashed && Math.floorMod(world + px + py, DASH) >= DASH / 2) {
+                        continue;
+                    }
                     int under = image[py * shot.width() + px];
                     image[py * shot.width() + px] =
                             ScannerMap.over(argb, under == 0 ? shot.look().frameColor() : under);

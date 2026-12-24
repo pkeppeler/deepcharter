@@ -63,7 +63,12 @@ public enum ComponentTrack implements StringRepresentable {
     /** The view from above, and all three views linked (#2264). It works over {@link #MAP_MEMORY} ({@link #needs}). */
     MAP_ABOVE("map_above", 1),
     /** Outlines of explored space near a side view's cut (#2264). It works over {@link #MAP_ABOVE}. */
-    MAP_OUTLINES("map_outlines", 1);
+    MAP_OUTLINES("map_outlines", 1),
+    /**
+     * What the rest of the pilot's charter explored, where they are now and the waypoints they share (#2290). It works
+     * over {@link #MAP_OUTLINES}.
+     */
+    MAP_CREW("map_crew", 1);
 
     public static final Codec<ComponentTrack> CODEC = StringRepresentable.fromEnum(ComponentTrack::values);
     public static final StreamCodec<ByteBuf, ComponentTrack> STREAM_CODEC =
@@ -117,7 +122,8 @@ public enum ComponentTrack implements StringRepresentable {
                     RETURN_GAUGE,
                     MAP_MEMORY,
                     MAP_ABOVE,
-                    MAP_OUTLINES -> Source.SOLD;
+                    MAP_OUTLINES,
+                    MAP_CREW -> Source.SOLD;
         };
     }
 
@@ -128,7 +134,7 @@ public enum ComponentTrack implements StringRepresentable {
      */
     public boolean hasUnit() {
         return switch (this) {
-            case LISTENER, RETURN_GAUGE, MAP_MEMORY, MAP_ABOVE, MAP_OUTLINES -> false;
+            case LISTENER, RETURN_GAUGE, MAP_MEMORY, MAP_ABOVE, MAP_OUTLINES, MAP_CREW -> false;
             case DRILL,
                     HULL,
                     ENGINE,
@@ -155,6 +161,7 @@ public enum ComponentTrack implements StringRepresentable {
         return switch (this) {
             case MAP_ABOVE -> Optional.of(MAP_MEMORY);
             case MAP_OUTLINES -> Optional.of(MAP_ABOVE);
+            case MAP_CREW -> Optional.of(MAP_OUTLINES);
             case DRILL,
                     HULL,
                     ENGINE,

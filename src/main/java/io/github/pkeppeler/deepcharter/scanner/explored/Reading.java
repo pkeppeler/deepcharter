@@ -88,6 +88,40 @@ public record Reading(Kind kind, BlockState state) {
         };
     }
 
+    /**
+     * How much this says of a block against what another player's memory says of it: the most is believed, so it does
+     * not matter whose is asked first. A sharper scanner's word stands over a duller one's, and space somebody has made
+     * or found over the ground that was there. Lava stands over all, as it is what must not be missed.
+     */
+    private int weight() {
+        return switch (kind) {
+            case ROCK -> 0;
+            case LAVA_NEAR -> state.isAir() ? 7 : 1;
+            case FIND_GLINT -> 2;
+            case GAS -> 3;
+            case ORE -> 4;
+            // One in rock leaves space when it is dug out; one in a cave is what a duller scanner reads as space.
+            case FIND -> state.getBlock() instanceof OreBlock ? 5 : 9;
+            case OPEN -> 6;
+            case CAVE_GLINT -> 8;
+            case VISITED -> 10;
+            case LAVA -> 11;
+        };
+    }
+
+    /** What two players' memories of one block say together. */
+    Reading with(Reading other) {
+        return other.weight() > weight() ? other : this;
+    }
+
+    /**
+     * Whether this, a crewmate's memory, is shown over the player's own memory {@code own} of the block. That the mate
+     * has been in space the player knows is not: it stays the player's.
+     */
+    public boolean addsTo(Reading own) {
+        return weight() > own.weight() && !(kind == Kind.VISITED && own.kind == Kind.OPEN);
+    }
+
     /** Whether a body cannot pass here. */
     private boolean isSolid() {
         return switch (kind) {

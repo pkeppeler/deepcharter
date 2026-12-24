@@ -178,7 +178,8 @@ public final class UpgradeTerminal {
                     RETURN_GAUGE,
                     MAP_MEMORY,
                     MAP_ABOVE,
-                    MAP_OUTLINES -> {}
+                    MAP_OUTLINES,
+                    MAP_CREW -> {}
         }
     }
 
