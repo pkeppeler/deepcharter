@@ -59,7 +59,8 @@ public class OutpostBadgerScenario extends EvidenceScenario {
                             && client.level != null
                             && !client.level.getBlockState(scene.pump()).isAir());
             ClientWait.arrived(context, singleplayer.getServer());
-            context.waitTicks(40);
+            ClientWait.lightSettled(context, singleplayer.getServer(), 1, floor.getX(), floor.getZ(), 8);
+            context.waitTicks(20);
             context.runOnClient(client -> TransmissionOverlay.reset());
             frame(context);
 
