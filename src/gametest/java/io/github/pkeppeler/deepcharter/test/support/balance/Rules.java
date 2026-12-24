@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -67,11 +66,6 @@ public final class Rules {
     /** The rule of a work order that pays what its ore sells for. Throws for a payment that is no order's. */
     public static Rule evenOrder(EconomyEntry pay) {
         return Rule.Even.order(pay);
-    }
-
-    /** The rule of a catalyst found at the wreck of a {@code chassis}. Throws for anything its restore leaves. */
-    public static Rule evenRestore(Chassis chassis, EconomyEntry found) {
-        return Rule.Even.restoring(chassis, found);
     }
 
     private static IllegalStateException none(Cost cost, String fix) {

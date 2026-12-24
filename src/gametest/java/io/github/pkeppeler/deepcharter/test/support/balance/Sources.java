@@ -85,9 +85,19 @@ public final class Sources {
             case "the loot table deepcharter:chests/wreck_locker" -> lyingAtTheWreck(2, Chassis.PROSPECTOR, ware, most);
             case FEATURE + "deepcharter:badger_shrine" -> lyingAtTheWreck(3, Chassis.BADGER, ware, most);
             // Bought for more than it sells for.
-            case "the catalyst shop" -> Rule.Even.bought(ware);
+            case "the catalyst shop" -> evenPurchase(ware);
             default -> null;
         };
+    }
+
+    /** The rule of a catalyst found at the wreck of a {@code chassis}. Throws for anything its restore leaves. */
+    public static Rule evenRestore(Chassis chassis, EconomyEntry found) {
+        return Rule.Even.restoring(chassis, found);
+    }
+
+    /** The rule of an ore bought at the catalyst shop. Throws for anything it does not sell. */
+    public static Rule evenPurchase(EconomyEntry ore) {
+        return Rule.Even.bought(ore);
     }
 
     private static boolean dug(Gain.Ware ware, String zone) {
@@ -113,7 +123,7 @@ public final class Sources {
                 .restoreCost(chassis)
                 .catalyst()
                 .filter(catalyst -> catalyst.ore().sale() == ware)
-                .<Rule>map(catalyst -> Rule.Even.restoring(chassis, ware))
+                .<Rule>map(catalyst -> evenRestore(chassis, ware))
                 .orElseGet(() -> new Rule.Aside(layer, most));
     }
 }
