@@ -580,6 +580,14 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "$1 buys no can");
             scene.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
             scene.expect(ObjectiveState.FOOT_DRY, "dry.fill_can", "$1 puts a litre in the empty can in the pack");
+            // #2372: a can another version saved is none, so $1 buys nothing to put a litre in.
+            CompoundTag raw = new CompoundTag();
+            raw.putInt("v", 99);
+            scene.player().getInventory().clearContent();
+            ItemStack unread = new ItemStack(FuelRegistry.FUEL_CAN);
+            unread.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(raw));
+            scene.player().getInventory().add(unread);
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "$1 and a can that cannot be read");
             scene.player().getInventory().clearContent();
             scene.player().getInventory().add(FuelCan.full());
             scene.expect(ObjectiveState.FOOT_DRY, "dry.hand", "a filled can in the pack");

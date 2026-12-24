@@ -604,6 +604,29 @@ public class FuelPumpTest {
         }
     }
 
+    /** #2372: the pump sells nothing into a wreck, so it takes no money and the wreck stays stranded. */
+    @GameTest
+    public void thePumpSellsNothingIntoAWreck(GameTestHelper helper) {
+        Scene scene = scene(helper, 100);
+        run(helper, scene, ready -> {
+            PodEntity pod = ready.pod();
+            pod.setFuel(5f);
+            pod.setStranded(true);
+            pod.damageHull(pod.maxHull());
+            float before = pod.fuel();
+            for (Optional<TerminalRefusal> refusal : List.of(buy(ready, 1), fill(ready))) {
+                if (refusal.isEmpty()) {
+                    throw failure(helper, "the pump should refuse a wreck");
+                }
+            }
+            expectEqual(helper, "the account", 100, balance(helper, ready.charter()));
+            expectEqual(helper, "the wreck's fuel", before, pod.fuel());
+            if (!pod.stranded()) {
+                throw failure(helper, "the wreck is no longer stranded");
+            }
+        });
+    }
+
     @GameTest
     public void aReserveTankClearsStranded(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);

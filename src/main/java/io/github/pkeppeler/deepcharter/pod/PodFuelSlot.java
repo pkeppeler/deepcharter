@@ -5,7 +5,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
-import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.Optional;
@@ -92,11 +91,8 @@ public final class PodFuelSlot {
         return Versioned.readable(pod, STATE).isPresent();
     }
 
-    /** One item at a time into the tank, while it has room for all of its litres. A wreck's slot keeps its stack. */
+    /** One item at a time into the tank, while it has room for all of that item's litres. */
     private static void feed(PodEntity pod) {
-        if (Wrecks.isWreck(pod)) {
-            return;
-        }
         Slot slot = (Slot) container(pod);
         ItemStack stack = slot.getItem(0);
         if (!stack.isEmpty() && PodFuel.feedOne(pod, stack)) {

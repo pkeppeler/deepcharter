@@ -408,6 +408,9 @@ public class OverburdenedTest {
                 // The fuel can says it in words of its own (#2275), which its client hook adds: the server sees none of
                 // them, so OverburdenedClientTest reads that tooltip.
                 if (item == FuelRegistry.FUEL_CAN) {
+                    if (!counted || has(lines, HAUL_KEY)) {
+                        throw failure(helper, "%s: counted %s, haul line %s", id, counted, has(lines, HAUL_KEY));
+                    }
                     continue;
                 }
                 boolean saysHeavy = has(lines, HEAVY_KEY);

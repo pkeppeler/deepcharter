@@ -25,16 +25,20 @@ import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.SecondSeat;
+import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
@@ -71,6 +75,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -303,6 +308,77 @@ public class WreckTest {
         fuelInTheHandSalvages(helper, new ItemStack(FuelRegistry.RESERVE_TANK));
     }
 
+    @GameTest
+    public void aReserveFuelTankInTheHandSalvagesAWreck(GameTestHelper helper) {
+        fuelInTheHandSalvages(helper, new ItemStack(RepairRegistry.item(Consumable.RESERVE_FUEL_TANK)));
+    }
+
+    /** #2372: the door every route goes through (PodFuel.fillTo) puts nothing into a wreck. */
+    @GameTest
+    public void noFuelGoesIntoAWreck(GameTestHelper helper) {
+        PodEntity pod = spawnOnFloor(helper);
+        try {
+            pod.setFuel(5f);
+            pod.setStranded(true);
+            wreck(pod);
+            float before = pod.fuel();
+            boolean taken = PodFuel.fillTo(pod, 100f);
+            PodFuel.fillTank(pod);
+            if (taken || pod.fuel() != before || !pod.stranded()) {
+                throw failure(helper, "a wreck took fuel: %s became %s", before, pod.fuel());
+            }
+            helper.succeed();
+        } finally {
+            pod.discard();
+            clearFloor(helper);
+        }
+    }
+
+    /** #2372: the pod screen's fuel slot takes nothing new on a wreck, says why, and gives back what it holds. */
+    @GameTest
+    public void aWrecksFuelSlotTakesNothingAndGivesBackWhatItHolds(GameTestHelper helper) {
+        PodEntity pod = spawnOnFloor(helper);
+        MockPlayer mock = MockPlayers.join(helper, "wreck-slot");
+        try {
+            ServerPlayer player = mock.player();
+            player.setGameMode(GameType.SURVIVAL);
+            mock.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
+            wreck(pod);
+            player.getInventory().add(new ItemStack(Items.COAL, 3));
+            if (PodMenu.open(player, pod).isPresent() || !(player.containerMenu instanceof PodMenu menu)) {
+                throw failure(helper, "the pod screen of a wreck should open");
+            }
+            menu.clicked(SlotClicks.inventorySlot(menu, Items.COAL).index, 0, ContainerInput.PICKUP, player);
+            menu.clicked(menu.fuelSlot().index, 0, ContainerInput.PICKUP, player);
+            ItemStack slot = PodFuelSlot.container(pod).getItem(0);
+            if (!slot.isEmpty() || menu.getCarried().getCount() != 3) {
+                throw failure(helper, "the slot took %s, the cursor holds %s", slot, menu.getCarried());
+            }
+            if (menu.refusal().isEmpty()) {
+                throw failure(helper, "the screen should say why");
+            }
+            menu.clicked(SlotClicks.inventorySlot(menu, Items.AIR).index, 0, ContainerInput.PICKUP, player);
+            PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 2));
+            menu.clicked(menu.fuelSlot().index, 0, ContainerInput.PICKUP, player);
+            if (menu.getCarried().getCount() != 2
+                    || !PodFuelSlot.container(pod).getItem(0).isEmpty()) {
+                throw failure(helper, "what the slot held should come out, got %s", menu.getCarried());
+            }
+            // A shift-click takes the coal past the slot, into the hold.
+            menu.clicked(SlotClicks.inventorySlot(menu, Items.AIR).index, 0, ContainerInput.PICKUP, player);
+            menu.clicked(SlotClicks.inventorySlot(menu, Items.COAL).index, 0, ContainerInput.QUICK_MOVE, player);
+            if (!PodFuelSlot.container(pod).getItem(0).isEmpty()) {
+                throw failure(helper, "a shift-click filled a wreck's fuel slot");
+            }
+            player.closeContainer();
+            helper.succeed();
+        } finally {
+            mock.leave();
+            pod.discard();
+            clearFloor(helper);
+        }
+    }
+
     /** #2372: the fuel slot of a wreck keeps what lies in it, and none of it reaches the tank. */
     @GameTest(maxTicks = IDLE_TICKS + 20)
     public void aWreckBurnsNothingFromItsFuelSlot(GameTestHelper helper) {
@@ -355,12 +431,27 @@ public class WreckTest {
                         fuel,
                         mock.player().getMainHandItem());
             }
-            helper.succeed();
-        } finally {
+        } catch (RuntimeException e) {
             mock.leave();
             pod.discard();
             clearFloor(helper);
+            throw e;
         }
+        helper.runAfterDelay(2, () -> {
+            try {
+                boolean told = mock.actionBarMessages().stream()
+                        .anyMatch(line -> line.getContents() instanceof TranslatableContents words
+                                && words.getKey().equals("message.deepcharter.fuel.wreck"));
+                if (!told) {
+                    throw failure(helper, "the click should say a wreck takes no fuel: %s", mock.actionBarMessages());
+                }
+                helper.succeed();
+            } finally {
+                mock.leave();
+                pod.discard();
+                clearFloor(helper);
+            }
+        });
     }
 
     @GameTest

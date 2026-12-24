@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.pod.TugTuning;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
@@ -867,6 +868,32 @@ public class UpgradeTerminalTest {
         });
     }
 
+    /** #2372: a fuel tank fitted to a wreck, bought or by hand, brings no fuel with it. */
+    @GameTest
+    public void aTankPartPutsNoFuelIntoAWreck(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            try {
+                PodEntity pod = scene.pod();
+                fitUnit(helper, scene, ComponentTrack.FUEL_TANK);
+                pod.setFuel(5f);
+                pod.setStranded(true);
+                pod.damageHull(pod.maxHull());
+                float before = litres(pod);
+                expectDone(helper, buy(scene, ComponentTrack.FUEL_TANK, 2), "buying a tank for a wreck");
+                expectEqual(helper, "litres after a bought tank", before, litres(pod));
+                PartFitting.fit(scene.player(), pod, ComponentTrack.FUEL_TANK, 3);
+                expectEqual(helper, "litres after a fitted tank", before, litres(pod));
+                if (!pod.stranded()) {
+                    throw failure(helper, "the wreck is no longer stranded");
+                }
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
     /**
      * A void part of another charter unlocks no tier and is not traded in (#1610, #1661): tier 1 goes over
      * it, and it drops, being that charter's property; then tier 2 sells over the unit.
@@ -1420,6 +1447,12 @@ public class UpgradeTerminalTest {
     private static void fitUnit(GameTestHelper helper, Scene scene, ComponentTrack track) {
         PodComponents.install(
                 scene.pod(), ComponentItems.mint(helper.getLevel().getServer(), track, 1, scene.charter()));
+    }
+
+    private static float litres(PodEntity pod) {
+        return pod.fuel()
+                / PodTuning.DEFAULT.shell().fullFuel()
+                * PodStats.of(pod).tankLitres();
     }
 
     private static CharterId otherCharter(GameTestHelper helper) {

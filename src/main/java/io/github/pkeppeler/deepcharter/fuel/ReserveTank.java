@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -94,8 +95,7 @@ public final class ReserveTank {
         if (pod.stranded()) {
             // Stranded means dry. The reserve is full, so the pod leaves with its litres.
             float full = PodTuning.DEFAULT.shell().fullFuel();
-            pod.setFuel(Math.min(full, pod.fuel() + FuelTuning.DEFAULT.reserveLitres() / after.tankLitres() * full));
-            pod.setStranded(false);
+            PodFuel.fillTo(pod, pod.fuel() + FuelTuning.DEFAULT.reserveLitres() / after.tankLitres() * full);
         }
     }
 

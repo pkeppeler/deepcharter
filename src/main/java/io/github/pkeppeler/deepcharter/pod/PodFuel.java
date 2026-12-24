@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.OptionalDouble;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -46,12 +47,28 @@ public final class PodFuel {
     }
 
     /**
-     * Server only: fills the tank and lifts a stranding, for what fills a tank without pouring fuel into it (#2280). A
-     * pod left marked stranded has no power, burns nothing and takes no fuel, so it would never move again.
+     * Server only: the one door fuel goes into a pod through. Sets the tank to {@code percent}, at most full, and lifts
+     * a stranding, as a pod left marked stranded has no power and would never move again (#2280). A wreck takes none:
+     * false, with nothing changed (#2372). A caller that would take money or an item asks first. {@link
+     * PodEntity#setFuel} is for what is not fuel going in: burning, loading, a tank's rescale and a new pod's share.
      */
-    public static void fillTank(PodEntity pod) {
-        pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+    public static boolean fillTo(PodEntity pod, float percent) {
+        if (Wrecks.isWreck(pod)) {
+            return false;
+        }
+        pod.setFuel(Math.min(PodTuning.DEFAULT.shell().fullFuel(), percent));
         pod.setStranded(false);
+        return true;
+    }
+
+    /** Server only: {@link #fillTo} to the brim, for what fills a tank without pouring litres into it. */
+    public static void fillTank(PodEntity pod) {
+        fillTo(pod, PodTuning.DEFAULT.shell().fullFuel());
+    }
+
+    /** What a player who brings fuel to a wreck is told. */
+    public static Component wreckRefusal() {
+        return Component.translatable("message.deepcharter.fuel.wreck");
     }
 
     /** True at the beep threshold and below. */
@@ -127,7 +144,7 @@ public final class PodFuel {
      */
     static boolean feedOne(PodEntity pod, ItemStack stack) {
         OptionalDouble litres = PodFuelItems.litresOf(stack);
-        if (litres.isEmpty()) {
+        if (litres.isEmpty() || Wrecks.isWreck(pod)) {
             return false;
         }
         PodStats stats = PodStats.of(pod);
@@ -143,17 +160,15 @@ public final class PodFuel {
 
     /** Adds one of {@code stack}'s {@code litres} to the tank, up to full, with its soot, and lifts a stranding. */
     private static void pour(PodEntity pod, PodStats stats, ItemStack stack, float litres) {
-        float full = PodTuning.DEFAULT.shell().fullFuel();
         float added = litresToPercent(stats, litres);
         float before = pod.fuel();
-        pod.setFuel(Math.min(full, before + added));
+        fillTo(pod, before + added);
         // Only the litres that fit in the tank count towards its soot.
         EngineSoot.refuelled(
                 pod,
                 litres * (pod.fuel() - before) / added,
                 PodFuelItems.sootOf(stack),
                 BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        pod.setStranded(false);
     }
 
     private static float litresToPercent(PodStats stats, float litres) {
