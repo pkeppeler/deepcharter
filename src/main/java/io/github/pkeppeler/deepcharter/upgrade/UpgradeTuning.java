@@ -145,7 +145,7 @@ public record UpgradeTuning(
                 ComponentTrack.ENGINE,
                 new Tiers(
                         List.of(150f, 195f, 270f, 360f, 480f, 600f, 750f),
-                        List.of(0L, 600L, 1700L, 4500L, 15000L, 60000L, 240000L)));
+                        List.of(0L, 600L, 1500L, 4500L, 15000L, 60000L, 240000L)));
         tracks.put(
                 ComponentTrack.FUEL_TANK,
                 new Tiers(
@@ -158,7 +158,7 @@ public record UpgradeTuning(
                         List.of(0L, 1000L, 2500L, 6000L, 24000L, 90000L)));
         tracks.put(
                 ComponentTrack.CARGO_BAY,
-                new Tiers(List.of(7f, 10f, 14f, 20f, 28f, 40f), List.of(0L, 200L, 1500L, 3500L, 12000L, 50000L)));
+                new Tiers(List.of(7f, 10f, 14f, 20f, 28f, 40f), List.of(0L, 200L, 1700L, 3500L, 12000L, 50000L)));
         // Invented: the original has no scanner and no lights. The scanner's tier 1 is the first buy (#2195): $100,
         // under one first haul. Tier 2, $500, is the thermal tier that marks lava (#300): priced with the other tier 2
         // parts, it takes two runs in layer 2 at most (EconomyAffordabilityTest), and a Mole can fit it. Lights are
@@ -166,7 +166,7 @@ public record UpgradeTuning(
         // is ScannerTuning's areas (#1507). Tier 5 takes the standard ladder's next price.
         tracks.put(
                 ComponentTrack.SCANNER,
-                new Tiers(List.of(0f, 1f, 2f, 3f, 4f, 5f), List.of(0L, 100L, 1200L, 3800L, 12000L, 45000L)));
+                new Tiers(List.of(0f, 1f, 2f, 3f, 4f, 5f), List.of(0L, 100L, 500L, 1250L, 5000L, 25000L)));
         tracks.put(
                 ComponentTrack.LIGHTS, new Tiers(List.of(0f, 6f, 9f, 12f, 15f), List.of(0L, 125L, 700L, 2200L, 7000L)));
         // Invented (#313): the original keeps no stone. The hopper is SPEC section 7's "keep stone" upgrade, as a bay
