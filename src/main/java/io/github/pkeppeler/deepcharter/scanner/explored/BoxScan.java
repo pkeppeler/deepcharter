@@ -57,7 +57,7 @@ final class BoxScan implements Scan {
                 origin.getX() + area.halfWidth(),
                 origin.getY() + area.up(),
                 origin.getZ() + area.halfWidth());
-        this.cubes = SectionPos.betweenClosedStream(
+        long[] inBox = SectionPos.betweenClosedStream(
                         box.minX() >> 4,
                         box.minY() >> 4,
                         box.minZ() >> 4,
@@ -66,7 +66,7 @@ final class BoxScan implements Scan {
                         box.maxZ() >> 4)
                 .mapToLong(SectionPos::asLong)
                 .toArray();
-        ExploredMap.nearestFirst(cubes, origin);
+        this.cubes = ExploredMap.nearestFirst(inBox, origin);
     }
 
     @Override

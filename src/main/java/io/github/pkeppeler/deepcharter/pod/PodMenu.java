@@ -598,15 +598,16 @@ public final class PodMenu extends SlottedMenu {
     }
 
     private Optional<Component> fuelRefusal(ItemStack stack) {
+        // A wreck's state is synced, so the client predicts this refusal and its click moves what the server's does.
+        if (pod.map(Wrecks::isWreck).orElse(false)) {
+            return Optional.of(PodFuel.wreckRefusal());
+        }
         if (server.isEmpty()) {
             return Optional.empty();
         }
         PodEntity own = server.get().pod();
         if (own.isRemoved()) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
-        }
-        if (Wrecks.isWreck(own)) {
-            return Optional.of(PodFuel.wreckRefusal());
         }
         if (!PodFuelSlot.isReadable(own)) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.fuel_unreadable"));
@@ -810,11 +811,6 @@ public final class PodMenu extends SlottedMenu {
         if (isStrongbox(slot)) {
             // The locked slots take only what a click puts in them: a shift-click from the pack never falls through
             // to them when the hold is full.
-            return false;
-        }
-        // Vanilla's merge does not ask a slot whether it takes the stack, so a store that takes nothing now (its part
-        // gone, or full) must not be routed to at all.
-        if (isStore(slot) && (!active(slot) || slot.rule().refusal(stack).isPresent())) {
             return false;
         }
         return super.routes(slot, stack);

@@ -45,12 +45,17 @@ public final class WaypointsScreen extends CrtScreen {
     public record Adding(Optional<Component> refusal, Consumer<Screen> add) {}
 
     /** What of the list the buttons were laid out for. */
-    private record Laid(List<Component> names, List<Boolean> shown, List<Boolean> followed, Optional<Component> no) {}
+    private record Laid(
+            List<Component> names,
+            List<Boolean> shown,
+            List<Boolean> followed,
+            List<Optional<List<Boolean>>> keep,
+            Optional<Component> no) {}
 
     private final Supplier<List<WaypointRow>> entries;
     private final Supplier<Adding> adding;
     private final Optional<Screen> back;
-    private Laid laid = new Laid(List.of(), List.of(), List.of(), Optional.empty());
+    private Laid laid = new Laid(List.of(), List.of(), List.of(), List.of(), Optional.empty());
     private final ScrollList list = new ScrollList(
             "screen.deepcharter.waypoints.scroll", () -> entries().size(), this::rowsShown, this::rebuildWidgets);
 
@@ -76,6 +81,9 @@ public final class WaypointsScreen extends CrtScreen {
                 rows.stream().map(WaypointRow::name).toList(),
                 rows.stream().map(WaypointRow::shown).toList(),
                 rows.stream().map(WaypointRow::followed).toList(),
+                rows.stream()
+                        .map(row -> row.keep().map(keep -> List.of(keep.room(), keep.kept())))
+                        .toList(),
                 adding.get().refusal());
     }
 
@@ -122,15 +130,20 @@ public final class WaypointsScreen extends CrtScreen {
         return footTop() - GAP - note().size() * font.lineHeight;
     }
 
-    /** The lines over the foot: why there can be no new one, or how to change one. */
+    /** The lines over the foot: why there can be no new one, or how to change one and take one of the crew's. */
     private List<String> note() {
-        Optional<Component> line = adding.get()
-                .refusal()
-                .or(() -> entries().stream().anyMatch(row -> row.edit().isPresent())
-                        ? Optional.of(Component.translatable("screen.deepcharter.waypoints.edit_hint"))
-                        : Optional.empty());
-        return line.map(found -> CrtText.wrap(font, found.getString(), contentWidth(MARGIN)))
-                .orElse(List.of());
+        List<Component> lines = new ArrayList<>();
+        adding.get().refusal().ifPresentOrElse(lines::add, () -> {
+            if (entries().stream().anyMatch(row -> row.edit().isPresent())) {
+                lines.add(Component.translatable("screen.deepcharter.waypoints.edit_hint"));
+            }
+            if (entries().stream().anyMatch(row -> row.keep().isPresent())) {
+                lines.add(Component.translatable("screen.deepcharter.waypoints.keep_hint"));
+            }
+        });
+        return lines.stream()
+                .flatMap(line -> CrtText.wrap(font, line.getString(), contentWidth(MARGIN)).stream())
+                .toList();
     }
 
     @Override
@@ -156,15 +169,21 @@ public final class WaypointsScreen extends CrtScreen {
                     Component.translatable("screen.deepcharter.waypoints." + (entry.shown() ? "hide" : "show")),
                     button -> entry.toggle().run());
             addRenderableWidget(show.narration(said(show.getMessage(), entry)));
+            String label = entry.keep()
+                    .map(keep -> keep.kept() ? "kept" : "keep")
+                    .orElse(entry.followed() ? "followed" : "follow");
             CrtButton follow = new CrtButton(
                             followLeft,
                             stacked ? top + BUTTON_HEIGHT + 1 : buttonTop,
                             FOLLOW_WIDTH,
                             BUTTON_HEIGHT,
-                            Component.translatable(
-                                    "screen.deepcharter.waypoints." + (entry.followed() ? "followed" : "follow")),
-                            button -> entry.follow().run())
+                            Component.translatable("screen.deepcharter.waypoints." + label),
+                            button -> entry.keep()
+                                    .map(WaypointRow.Keep::take)
+                                    .orElse(entry.follow())
+                                    .run())
                     .selected(entry.followed());
+            follow.active = entry.keep().map(WaypointRow.Keep::active).orElse(true);
             addRenderableWidget(list.shown(follow.narration(said(follow.getMessage(), entry))));
         }
         Adding add = adding.get();
@@ -180,7 +199,7 @@ public final class WaypointsScreen extends CrtScreen {
     }
 
     private CrtButton nameButton(WaypointRow entry, Consumer<Screen> edit, int top) {
-        String name = cut(entry.name());
+        String name = cut(entry);
         return new CrtButton(
                         wordsLeft(),
                         top,
@@ -200,9 +219,24 @@ public final class WaypointsScreen extends CrtScreen {
         return contentLeft(MARGIN) + MarkerLook.current().iconPixels() + GAP;
     }
 
-    /** {@code name} as it fits its row; its own screen shows it whole. */
-    private String cut(Component name) {
-        return CrtText.cut(font, name.getString(), wordsRoom(contentWidth(MARGIN)));
+    /**
+     * The name of {@code entry} as it fits its row. One of the player's own is whole on its own screen. A crewmate's
+     * has none, so there the waypoint's name is cut and not whose it is.
+     */
+    private String cut(WaypointRow entry) {
+        int room = wordsRoom(contentWidth(MARGIN));
+        String whole = entry.name().getString();
+        if (entry.keep().isEmpty() || CrtText.width(font, whole) <= room) {
+            return CrtText.cut(font, whole, room);
+        }
+        WaypointRow.Keep crews = entry.keep().get();
+        String name = CrtText.cut(font, crews.waypoint(), room - CrtText.width(font, by("", crews.owner())));
+        return by(name, crews.owner());
+    }
+
+    private static String by(String waypoint, String owner) {
+        return Component.translatable("screen.deepcharter.waypoints.crews", waypoint, owner)
+                .getString();
     }
 
     @Override
@@ -304,7 +338,7 @@ public final class WaypointsScreen extends CrtScreen {
                     entry.shown() ? entry.colour() : tuning.dimColor(),
                     0);
             if (entry.edit().isEmpty()) {
-                CrtDraw.glowText(graphics, font, cut(entry.name()), wordsLeft(), top, tuning.phosphorColor());
+                CrtDraw.glowText(graphics, font, cut(entry), wordsLeft(), top, tuning.phosphorColor());
             }
             CrtDraw.glowText(
                     graphics,

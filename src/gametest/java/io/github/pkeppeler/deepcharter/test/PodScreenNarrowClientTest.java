@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -19,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Locale;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -249,12 +251,45 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 "the refusal",
                 player -> menu(player).refusal().isPresent());
 
+        sendsAWrecksCoalPastItsFuelSlot(context, singleplayer, screen, id);
+
         resize(context, screen, false);
         PodScreenLayoutClientTest.close(context);
         singleplayer
                 .getServer()
                 .runOnServer(server ->
                         PodScreenLayoutClientTest.pod(player(server), id).discard());
+    }
+
+    /**
+     * #2407: in the cargo view, coal shift-clicked in a wreck whose fuel slot holds coal goes to the hold, and the
+     * screen does not say it was loaded.
+     */
+    private static void sendsAWrecksCoalPastItsFuelSlot(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, int id) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = PodScreenLayoutClientTest.pod(player(server), id);
+            pod.damageHull(pod.maxHull());
+            PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 2));
+        });
+        ClientWait.until(
+                context,
+                "the wreck and its fuel slot on the client",
+                client -> ClientSession.player(client).level().getEntity(id) instanceof PodEntity pod
+                        && Wrecks.isWreck(pod)
+                        && screen.getMenu().fuelSlot().getItem().getCount() == 2);
+        give(context, singleplayer, screen, Items.COAL);
+        shiftFromPack(context, singleplayer, screen, Items.COAL);
+        saysNot(context, screen, Component.translatable("screen.deepcharter.pod.to_fuel_slot"));
+        onServer(
+                context,
+                singleplayer,
+                "the fuel slot as it was",
+                player -> menu(player).fuelSlot().getItem().getCount() == 2);
+        require(
+                context.computeOnClient(
+                        client -> screen.getMenu().fuelSlot().getItem().getCount() == 2),
+                "the client's fuel slot should be as it was");
     }
 
     private static Component fitted(String part) {

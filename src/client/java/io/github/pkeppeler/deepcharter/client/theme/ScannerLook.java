@@ -233,6 +233,9 @@ public record ScannerLook(
      * @param rememberedShadeColor laid over what the map only remembers, so the scan of now stands out of it
      * @param scanColor the frame round the scan of now, and the line where it crosses another view
      * @param podAwayColor the hollow mark of a pod that is not in the level or cut shown, and its label
+     * @param crewColor a crewmate's mark and name, and the outlines of tunnels only the crew knows
+     * @param crewHatchColor the slanting lines over ground that only the crew explored
+     * @param crewHatchPixels screen pixels from one of those lines to the next
      */
     public record Explored(
             int crosshairColor,
@@ -243,7 +246,10 @@ public record ScannerLook(
             int deepColor,
             int rememberedShadeColor,
             int scanColor,
-            int podAwayColor) {
+            int podAwayColor,
+            int crewColor,
+            int crewHatchColor,
+            int crewHatchPixels) {
         static Explored of(ThemeData d) {
             return new Explored(
                     d.color("mapCrosshairColor"),
@@ -254,7 +260,10 @@ public record ScannerLook(
                     d.color("mapDeepColor"),
                     d.color("mapRememberedShadeColor"),
                     d.color("mapScanColor"),
-                    d.color("mapPodAwayColor"));
+                    d.color("mapPodAwayColor"),
+                    d.color("mapCrewColor"),
+                    d.color("mapCrewHatchColor"),
+                    d.integer("mapCrewHatchPixels", 2, 64));
         }
     }
 

@@ -71,6 +71,8 @@ public class SoundEventsTest {
             "pod.engine_drill_side",
             "pod.engine_drill_down",
             "pod.rotor",
+            "pod.cab_leak",
+            "pod.air_low",
             "drill.dig",
             "drill.blocked",
             "terminal.power_on",
@@ -224,6 +226,8 @@ public class SoundEventsTest {
                 || path.equals("creature.tally_take")
                 || path.equals("creature.retained_dread")
                 || path.equals("fuel.return_chime")
+                || path.equals("pod.cab_leak")
+                || path.equals("pod.air_low")
                 || path.startsWith("continuity.")
                 || path.startsWith("find_set.")
                 || path.startsWith("light.")
