@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import java.util.ArrayList;
@@ -206,8 +207,10 @@ final class StageShaft {
     }
 
     private static boolean isBuilt(ServerLevel level, BlockPos pos, BlockState state) {
+        // Company rock stops a drill, and a crew sets a charge to it.
         return state.hasBlockEntity()
                 || (state.getDestroySpeed(level, pos) < 0
+                        && !state.is(HazardBlocks.COMPANY_ROCK)
                         && CampaignBands.LAYERS.stream()
                                 .noneMatch(band -> pos.getY() >= band.minY()
                                         && pos.getY() < band.minY() + CampaignBands.crustRows()));
