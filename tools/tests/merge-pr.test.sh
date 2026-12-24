@@ -1532,7 +1532,8 @@ br_allowed() { # <name>
   if [[ $out == *"Balance rules"* ]]; then fail "$1 (out: $out)"; else pass "$1"; fi
 }
 for who in mark merge preflight; do
-  for file in balance/money-moves.txt "$br_rules" "${br_rules%/*}/Buy.java" "${br_rules%/balance/*}/MoneyMoves.java"; do
+  for file in balance/money-moves.txt "$br_rules" "${br_rules%/*}"/{Buy,Assumption,Effect,Ready,Hazards}.java \
+    "${br_rules%/balance/*}"/{MoneyMoves,EarlyRunModel}.java; do
     gs_run "$who" 7 "" "STUB_FILES=$(files "modified:$file")"
     gs_refused "$who: a change to ${file##*/} with no line is refused" "no 'Balance rules:"
     gs_run "$who" 7 "Balance rules: because" "STUB_FILES=$(files "modified:$file")"
@@ -1542,6 +1543,12 @@ for who in mark merge preflight; do
   done
   gs_run "$who" 7 "" "STUB_FILES=$(files "added:$br_rules")"
   br_allowed "$who: the first rules need no line"
+  gs_run "$who" 7 "" "STUB_FILES=$(files "removed:${br_rules%/*}/Stakes.java")"
+  gs_refused "$who: taking a file of the model away is a change to it" "no 'Balance rules:"
+  gs_run "$who" 7 "" "STUB_FILES=$(files "renamed:${br_rules%/balance/*}/Stakes.java:${br_rules%/*}/Stakes.java")"
+  gs_refused "$who: moving a file out of the model is a change to it" "no 'Balance rules:"
+  gs_run "$who" 7 "" "STUB_FILES=$(files "modified:${br_rules%/balance/*}/OreBlocks.java")"
+  br_allowed "$who: another file of the test support needs no line"
 done
 # The user's sign-off (#2258): a PR whose closing issue carries needs-signoff is refused. The labels are the ISSUE's
 # (#12, from the branch), not the PR's. gs_run serves: it runs mark, the merge or the preflight.

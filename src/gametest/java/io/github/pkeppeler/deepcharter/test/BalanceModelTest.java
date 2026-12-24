@@ -215,8 +215,9 @@ public class BalanceModelTest {
     }
 
     /**
-     * What dearer parts would do: layer 1's at 1, 1.4, 2 and 4 times their price. It logs each. None of it is a target. It holds only that dearer parts never finish the Mole sooner, but for the one dive
-     * that purchases can shift by when they fall on other landings.
+     * What dearer parts would do: layer 1's at 1, 1.4, 2 and 4 times their price. It logs each. None of it is a
+     * target. It holds only that dearer parts never finish the Mole sooner, but for the one dive that purchases can
+     * shift by when they fall on other landings.
      */
     @GameTest
     public void dearerLayerOnePartsNeverFinishTheMoleSooner(GameTestHelper helper) {

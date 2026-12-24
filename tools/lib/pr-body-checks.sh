@@ -276,18 +276,25 @@ only_mends_misses() {
     }' <<<"$1"
 }
 
-# A PR that changes how the balance model places a price, or where money moves, says why in words a reviewer reads (#2315,
-# ADR 0229). Adding the files is no change. Needs $pr_files and $body.
+# A PR that changes the balance model, or where money moves, says why in words a reviewer reads (#2315, ADR 0229). It is
+# every file of the model: a judgment, a danger or what counts as stated can mend a miss of balance/limits.txt with no
+# value of the game moved (#2316). Adding a file is no change. Needs $pr_files and $body.
 check_balance_rules() {
-  local file reason changed='' model=src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance
-  for file in balance/money-moves.txt "$model/Rules.java" "$model/Rule.java" "$model/Sources.java" "$model/LeftOut.java" \
-    "$model/Limits.java" "$model/Buy.java" "${model%/balance}/MoneyMoves.java"; do
-    if changes_file "$file"; then changed+=" ${file##*/}"; fi
-  done
+  local state path previous file reason changed='' support=src/gametest/java/io/github/pkeppeler/deepcharter/test/support
+  while IFS=$'\t' read -r state path previous; do
+    [[ $state != added ]] || continue
+    for file in "$path" "$previous"; do
+      case $file in
+        balance/money-moves.txt | "$support"/balance/* | "$support"/MoneyMoves.java | "$support"/EarlyRunModel.java)
+          changed+=" ${file##*/}"
+          break ;;
+      esac
+    done
+  done <<<"$pr_files"
   [[ -n $changed ]] || return 0
   reason=$(sed -nE 's/^Balance rules:[[:space:]]*([^<[:space:]].*)$/\1/p' <<<"$body" | head -1)
   [[ $(wc -w <<<"$reason") -ge 3 ]] \
-    || refuse "changes how the balance model places a price or where money moves ($changed ) but its body has no 'Balance rules: <why>' line of three words or more: name each new place where money moves, and anything the model counted that it now leaves out"
+    || refuse "changes how the balance model places a price or answers for it, or where money moves ($changed ) but its body has no 'Balance rules: <why>' line of three words or more: name each new place where money moves, anything the model counted that it now leaves out, and any answer that moves with no value of the game"
 }
 
 # changes_file <path>: true when the PR changes, removes or moves the file, false when it adds it. Needs $pr_files.
