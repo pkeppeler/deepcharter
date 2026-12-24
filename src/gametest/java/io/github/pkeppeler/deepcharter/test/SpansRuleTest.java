@@ -160,20 +160,33 @@ public class SpansRuleTest {
                         referenced);
     }
 
-    /** Each span lays its own rows down to its floor, asked top down as the pass asks, and again from the top. */
+    /**
+     * Each span lays its own rows down to its floor: asked top down as the pass asks, again from the top, and each row
+     * alone, as the first row of a chunk, which no earlier row's span can answer.
+     */
     @GameTest
     public void eachSpanLaysItsRowsDownToItsFloor(GameTestHelper helper) {
         BlockState upper = LayerBlocks.HARDPAN.defaultBlockState();
         BlockState lower = LayerBlocks.BREACH_CRUST.defaultBlockState();
-        RuleEvaluator rule = compile(new SpansRule(List.of(
+        SpansRule spans = new SpansRule(List.of(
                 new SpansRule.Span(10, Optional.of(new BlockRule(upper))),
                 new SpansRule.Span(5, Optional.empty()),
-                new SpansRule.Span(0, Optional.of(new BlockRule(lower))))));
+                new SpansRule.Span(0, Optional.of(new BlockRule(lower)))));
+        RuleEvaluator pass = compile(spans);
         for (int column = 0; column < 2; column++) {
             for (int y : new int[] {11, 10, 9, 5, 4, 0, -1}) {
                 BlockState expected = y >= 10 ? upper : y >= 0 && y < 5 ? lower : null;
-                BlockState laid = rule.tryApply(column, y, 0);
-                expect(helper, laid == expected, "column %s row %s holds %s, not %s", column, y, laid, expected);
+                BlockState walked = pass.tryApply(column, y, 0);
+                BlockState alone = compile(spans).tryApply(column, y, 0);
+                expect(
+                        helper,
+                        walked == expected && alone == expected,
+                        "row %s of column %s holds %s in the walk and %s alone, not %s",
+                        y,
+                        column,
+                        walked,
+                        alone,
+                        expected);
             }
         }
         helper.succeed();
