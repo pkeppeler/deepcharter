@@ -181,7 +181,7 @@ class Selection:
         self.tests_only: set[str] = set()
         self.seeds_changed: set[str] = set()
         self.reasons: list[str] = []
-        self.files: dict[str, "Selection"] = {}
+        self.by_file: dict[str, "Selection"] = {}
 
     def seed(self, path: str, names: frozenset[str] | None) -> None:
         held = self.seeds.get(path, frozenset())
@@ -207,7 +207,7 @@ def _select_java(graph: reach.Graph, java: set[str], texts: Texts, out: Selectio
         one = Selection()
         _select_file(graph, path, texts, one, base_known)
         out.merge(one)
-        out.files[path] = one
+        out.by_file[path] = one
 
 
 def _select_file(graph: reach.Graph, path: str, texts: Texts, out: Selection, base_known: bool) -> None:
@@ -249,29 +249,32 @@ def _same_code(old: str | None, new: str | None) -> bool:
     return re.findall(r"\w+|[^\w\s]", reach.member_code(old)) == re.findall(r"\w+|[^\w\s]", reach.member_code(new))
 
 
+def _suite_of(test: str, client_leaves: frozenset[str]) -> str:
+    return "client" if test in client_leaves else "server"
+
+
 def _silent(
     graph: reach.Graph, texts: Texts, out: Selection, client_leaves: frozenset[str], log: Callable[[str], None]
 ) -> list[tuple[str, set[str]]]:
     """The changed Java files whose own change reaches no test (#2332), each with the suites that lack one. The balance classes, which
     every game change runs, do not count: they say nothing about the file. A hub is judged suite by suite, because the graph stops
-    following it, so one test that shares a lang key with it says nothing about the other suite; a game file under src/client is not asked
-    for a server test so."""
+    following it, so one test that shares a lang key with it says nothing about the other suite; a hub under src/client that reaches a test
+    is not asked for a server one."""
     found = []
-    for path, one in sorted(out.files.items()):
+    for path, one in sorted(out.by_file.items()):
         name = Path(path).name
         if path in graph.leaves or one.full or one.extra_tests:
             continue
         reached = {
-            "client" if t in client_leaves else "server"
+            _suite_of(t, client_leaves)
             for t in graph.reach(one.seeds, tests_only=one.tests_only - one.seeds_changed) & graph.leaves
             if not (_BALANCE.match(path) and Path(t).stem in _BALANCE_TESTS)
         }
+        if reached and path not in graph.hubs:
+            continue
         suites = {"server", "client"} - reached
-        if reached:
-            if path not in graph.hubs or path.startswith("src/client/"):
-                suites -= {"server"}
-            if path not in graph.hubs:
-                suites = set()
+        if reached and path.startswith("src/client/"):
+            suites -= {"server"}
         if not suites:
             continue
         if path.startswith("src/gametest/") and "/evidence/" in path:
@@ -352,7 +355,7 @@ def _fill(chosen: list[str], ranked: list[list[str]], fits: Callable[[list[str],
     return added, list(left)
 
 
-def _cut(names: list[str]) -> str:
+def _shortened(names: list[str]) -> str:
     return ", ".join(names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
 
 
@@ -382,7 +385,7 @@ def plan(
         else "the full-ci label" if "full-ci" in labels
         else next((p for p in changed if any(rx.match(p) for rx in _EVERYTHING)), None)
         or next((p for p in changed if _SRC.match(p) and not _JAVA.match(p) and not _ASSETS.match(p) and not _LANG.match(p)), None)
-        or next((p for p in changed if p in test_entrypoints(root)), None)
+        or next(filter(test_entrypoints(root).__contains__, changed), None)
     )
     build_needed = bool(everything) or needs_gradle(changed)
     assets = [p for p in changed if _ASSETS.match(p)]
@@ -400,7 +403,7 @@ def plan(
             _select(graph, root, changed, texts, selection, base_known=False)
         client_leaves = test_paths([], client)
         for path, lacking in _silent(graph, texts, selection, client_leaves, log):
-            nearby = [t for t in graph.nearby_tests(path) if ("client" if t in client_leaves else "server") in lacking]
+            nearby = [t for t in graph.nearby_tests(path) if _suite_of(t, client_leaves) in lacking]
             kind = "" if len(lacking) == 2 else f"{next(iter(lacking))} "
             if nearby:
                 silent.append(([Path(t).stem for t in nearby], lacking))
@@ -443,8 +446,6 @@ def plan(
         limit = budget[f"{suite}-shard-seconds"]
 
         def fits(names: list[str], count: int) -> bool:
-            if not names:
-                return True
             units = [[simple[n]] for n in names] if suite == "client" else shards.campaign_units([simple[n] for n in names], environments)
             max_unit = limit if suite == "server" else float("inf")
             return max(shards.loads(shards.shards(units, count, weights, default, max_unit), weights, default)) <= limit
@@ -454,7 +455,7 @@ def plan(
             added, left = _fill(chosen, [[n for n in ranked if n in simple] for ranked, lacking in silent if suite in lacking],
                                 lambda extra, all_: fits(extra, own) and fits(all_, wave))
             if left:
-                log(f"{suite}: {len(left)} tests left out by the fall-back cap: {_cut(left)}")
+                log(f"{suite}: {len(left)} tests left out by the fall-back cap: {_shortened(left)}")
             if added:
                 log(f"{', '.join(added)} (for a change that reaches no test)")
                 chosen = sorted(chosen + added)

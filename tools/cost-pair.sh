@@ -34,7 +34,8 @@
 # /proc the process start time in clock ticks (/proc/<pid>/stat field 22; macOS writes none), and on exit the exit
 # status alone, written by the EXIT trap (128 + the signal for a HUP, INT or TERM). A reader of a detached run tells
 # three states apart: ended (a number), running (`running` and the PID alive), and died (`running` and the PID gone,
-# or reused by a process with another start time, as after a SIGKILL or a lost container). An error before <dir> is known (a usage error, a refused --out) writes none.
+# or reused by a process with another start time, as after a SIGKILL or a lost container). An error before <dir> is
+# known (a usage error, a refused --out) writes none.
 # A HUP, INT or TERM ends the script at once: each build and run is in a process group of its own, which it stops.
 #
 # Resume (#2180): a run takes hours, and a lost container ends it. At its start a run writes <dir>/run (the base and
@@ -153,13 +154,8 @@ if [[ -n $resume ]]; then
   done < <(record)
   [[ -z $mismatch ]] || refuse "the recorded run differs${mismatch}"
   read -r word pid _ ticks <"$out/status" 2>/dev/null || word=
-  if [[ $word == running && $pid =~ ^[0-9]+$ && $pid != "$$" ]] && kill -0 "$pid" 2>/dev/null; then
-    now_ticks=$(started "$pid")
-  else
-    now_ticks=
-    word=
-  fi
-  if [[ $word == running ]] && [[ -z $ticks || -z $now_ticks || $ticks == "$now_ticks" ]]; then
+  if [[ $word == running && $pid =~ ^[0-9]+$ && $pid != "$$" ]] && kill -0 "$pid" 2>/dev/null &&
+    now_ticks=$(started "$pid") && [[ -z $ticks || -z $now_ticks || $ticks == "$now_ticks" ]]; then
     args=$(ps -o args= -p "$pid" 2>/dev/null) || args=
     [[ -n $args ]] || refuse "its run's PID $pid is alive and ps cannot say whether it is still this run"
     [[ $args != *cost-pair.sh* ]] || refuse "its run is still going (PID $pid: $args)"

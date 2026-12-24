@@ -330,7 +330,6 @@ class SilentChangeTest(unittest.TestCase):
         )
         self.assertEqual(["BlockTest", "PlateTest"], names(result, "server"))
 
-
     def test_a_hub_that_reaches_one_suite_only_still_runs_the_other(self):
         files = self.files(41)
         files[f"{PKG}/BlockClientTest.java"] = "public class BlockClientTest implements FabricClientGameTest { void runTest() { Block b; } }\n"
