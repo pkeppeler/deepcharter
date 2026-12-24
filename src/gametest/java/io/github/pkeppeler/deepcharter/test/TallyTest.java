@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -165,13 +166,13 @@ public class TallyTest {
             level.addFreshEntity(pod);
             if (podRide) {
                 // A find (#1659) is not ore, and a Tally leaves it.
-                pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.CLAIM_LANTERN));
+                pod.cargo().tryAddFind(pod, HoldReason.MINED, FindRegistry.stack(Find.CLAIM_LANTERN));
                 // The strongbox's locked slots (#1878) hold the cheapest ore too, and a Tally cannot reach them.
                 pod.setAttached(
                         PodStrongbox.STATE,
                         Versioned.of(PodStrongbox.EMPTY.with(0, OreRegistry.stack(OreType.IRONIUM))));
                 // The dear ore goes in first: the sample is the cheapest, not the oldest.
-                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
                 for (int i = 0; i < ORES; i++) {
                     if (!HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
                         throw failure(helper, "the bay took no ore number %s", i);
@@ -614,11 +615,11 @@ public class TallyTest {
                     throw failure(helper, "a pod flown by a creative pilot draws a Tally");
                 }
                 person.setGameMode(GameType.SURVIVAL);
-                arena.pod.cargo().dump(arena.pod);
+                arena.pod.cargo().dump(arena.pod, HoldReason.DUMPED);
                 if (Tally.draws(arena.pod)) {
                     throw failure(helper, "a pod with an empty bay draws a Tally");
                 }
-                arena.pod.cargo().tryAdd(arena.pod, OreRegistry.stack(OreType.IRONIUM));
+                arena.pod.cargo().tryAdd(arena.pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
                 person.stopRiding();
                 if (Tally.draws(arena.pod)) {
                     throw failure(helper, "a pod with ore and nobody aboard draws a Tally");

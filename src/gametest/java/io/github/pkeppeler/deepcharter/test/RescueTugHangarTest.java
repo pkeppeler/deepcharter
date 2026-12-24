@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -148,7 +149,8 @@ public class RescueTugHangarTest {
                             charterOf(helper, buyer));
                     expect(
                             helper,
-                            tug.cargo().takeAll(tug).stream().anyMatch(stack -> stack.is(PodRegistry.TOW_CABLE)),
+                            tug.cargo().takeAll(tug, HoldReason.DUMPED).stream()
+                                    .anyMatch(stack -> stack.is(PodRegistry.TOW_CABLE)),
                             "the tug comes with a tow cable aboard");
                     HangarData data = records(helper);
                     expect(
@@ -384,7 +386,10 @@ public class RescueTugHangarTest {
                             .filter(pod -> pod.getType() == PodRegistry.TUG)
                             .findFirst()
                             .orElseThrow(() -> failure(helper, "no new tug"));
-                    expect(helper, bought.cargo().takeOne(bought, PodRegistry.TOW_CABLE), "its cable is taken");
+                    expect(
+                            helper,
+                            bought.cargo().takeOne(bought, HoldReason.GEAR, PodRegistry.TOW_CABLE),
+                            "its cable is taken");
                     // Every other place a pod could stand in, so that only the bought tug could make room.
                     Optional<Vec3> moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
                     while (moleSlot.isPresent()) {
