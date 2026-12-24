@@ -380,8 +380,8 @@ public final class PodCargo {
     }
 
     /**
-     * Server only: puts a copy of {@code stack} in slot {@code index}, over what was there, or empties it. Whoever calls
-     * this has checked the slot may take it.
+     * Server only: puts a copy of {@code stack} in slot {@code index}, over what was there, or empties it. Whoever
+     * calls this has checked the slot may take it.
      */
     // test-seam: tests set a slot up; the pod screen uses setLiveAt
     // const-param: every verb that changes a hold names why, so that none changes one unsaid (#2350)
