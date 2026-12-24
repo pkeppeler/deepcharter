@@ -128,7 +128,7 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
 
     @Override
     public final void runTest(ClientGameTestContext context) {
-        // One name from tools/record-evidence.sh, a comma-separated list from the weekly run (tools/evidence_weekly.py).
+        // One name from tools/record-evidence.sh, several with commas from the weekly run (tools/evidence_weekly.py).
         String wanted = System.getenv("DEEPCHARTER_EVIDENCE");
         if (wanted == null || !List.of(wanted.split(",")).contains(name())) {
             return;
