@@ -40,10 +40,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -101,7 +99,11 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                     "the wreck's marker",
                     client -> WreckMarkerHud.target(client).isPresent());
 
-            dieAndRespawn(context, singleplayer);
+            WreckMarkerScene.dieAndRespawn(context, singleplayer);
+            ClientWait.until(
+                    context,
+                    "the marker after a death",
+                    client -> WreckMarkerHud.target(client).isPresent());
 
             look(context, singleplayer, ground, NORTH, 0f);
             context.runOnClient(client -> {
@@ -224,26 +226,6 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                     "the marker to go with the restore",
                     client -> WreckMarkerHud.target(client).isEmpty());
         }
-    }
-
-    /** The marker is still there after a death and a respawn; leaves the player in creative. */
-    private static void dieAndRespawn(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = player(server);
-            player.setGameMode(GameType.SURVIVAL);
-            player.kill(player.level());
-            require(player.isDeadOrDying(), "the player should be dead");
-            player.connection.handleClientCommand(
-                    new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
-        });
-        ClientWait.until(
-                context,
-                "the player back, with the marker",
-                client -> client.player != null
-                        && client.player.isAlive()
-                        && WreckMarkerHud.target(client).isPresent());
-        context.runOnClient(client -> client.gui.setScreen(null));
-        singleplayer.getServer().runOnServer(server -> player(server).setGameMode(GameType.CREATIVE));
     }
 
     private static void look(

@@ -18,7 +18,7 @@ import net.minecraft.network.codec.StreamCodec;
  * @param nextId the id the next one gets
  * @param waypoints theirs, oldest first
  * @param followed the id of the one with the line under the objective; empty when that is their own wreck's
- * @param wreckLies whether their own wreck lay somewhere to be found when that was last checked, so a new one is noticed
+ * @param wreckLies whether their own wreck lay somewhere to be found when last checked, so a new one is noticed
  */
 public record WaypointState(
         boolean unlocked, int nextId, List<Waypoint> waypoints, Optional<Integer> followed, boolean wreckLies) {
@@ -110,8 +110,8 @@ public record WaypointState(
     }
 
     /**
-     * As it is now that the player's own wreck lies somewhere to be found, or no longer does. A new wreck takes the line
-     * from a waypoint followed before it, until the player follows one again.
+     * As it is now that the player's own wreck lies somewhere to be found, or no longer does. A new wreck takes the
+     * line from a waypoint followed before it, until the player follows one again.
      */
     WaypointState seeingWreck(boolean lies) {
         if (lies == wreckLies) {

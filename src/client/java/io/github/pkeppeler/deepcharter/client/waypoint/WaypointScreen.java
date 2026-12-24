@@ -59,17 +59,20 @@ public final class WaypointScreen extends CrtScreen {
     }
 
     /** For a new one at {@code spot}, which the server will number {@code number}. Closes to {@code back}. */
-    public static WaypointScreen adding(int number, Waypoint.Spot spot, Screen back) {
-        WaypointMark[] marks = WaypointMark.values();
-        String name = Component.translatable("screen.deepcharter.waypoint.name", number)
-                .getString();
-        return new WaypointScreen(
-                "new", OptionalInt.empty(), name, marks[Math.floorMod(number - 1, marks.length)], spot, back);
+    public WaypointScreen(int number, Waypoint.Spot spot, Screen back) {
+        this(
+                "new",
+                OptionalInt.empty(),
+                Component.translatable("screen.deepcharter.waypoint.name", number)
+                        .getString(),
+                WaypointMark.values()[Math.floorMod(number - 1, WaypointMark.values().length)],
+                spot,
+                back);
     }
 
-    public static WaypointScreen editing(Waypoint waypoint, Screen back) {
-        return new WaypointScreen(
-                "edit", OptionalInt.of(waypoint.id()), waypoint.name(), waypoint.mark(), waypoint.spot(), back);
+    /** To change or remove {@code waypoint}. Closes to {@code back}. */
+    public WaypointScreen(Waypoint waypoint, Screen back) {
+        this("edit", OptionalInt.of(waypoint.id()), waypoint.name(), waypoint.mark(), waypoint.spot(), back);
     }
 
     private int fieldTop() {

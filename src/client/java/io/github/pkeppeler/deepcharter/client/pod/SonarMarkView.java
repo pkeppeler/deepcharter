@@ -19,8 +19,8 @@ public final class SonarMarkView {
     public record Spot(int x, int y, boolean onScreen) {}
 
     /**
-     * {@code target} as a camera at {@code eye} looking along {@code yawDegrees} and {@code pitchDegrees} has it: blocks
-     * to its right, over its middle and ahead of it.
+     * {@code target} as a camera at {@code eye} looking along {@code yawDegrees} and {@code pitchDegrees} has it:
+     * blocks to its right, over its middle and ahead of it.
      */
     public static Vec3 seen(Vec3 eye, float yawDegrees, float pitchDegrees, Vec3 target) {
         double yaw = Math.toRadians(yawDegrees);

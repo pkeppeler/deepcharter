@@ -72,7 +72,7 @@ public final class ClientWaypoints {
                 () -> ask(new Show(waypoint.id(), !waypoint.shown())),
                 // Pressed again, it gives the line back to the wreck.
                 () -> ask(new Follow(followed.isPresent() ? Optional.empty() : Optional.of(waypoint.id()))),
-                Optional.of(back -> client.gui.setScreen(WaypointScreen.editing(waypoint, back))));
+                Optional.of(back -> client.gui.setScreen(new WaypointScreen(waypoint, back))));
     }
 
     /** Why the player cannot place one now; empty when they can. */
@@ -106,7 +106,7 @@ public final class ClientWaypoints {
     public static void addAt(Minecraft client, BlockPos pos, Screen back) {
         if (client.level != null) {
             Waypoint.Spot spot = new Waypoint.Spot(pos.getX(), Depth.of(client.level, pos.getY()), pos.getZ());
-            client.gui.setScreen(WaypointScreen.adding(state(client).nextId(), spot, back));
+            client.gui.setScreen(new WaypointScreen(state(client).nextId(), spot, back));
         }
     }
 

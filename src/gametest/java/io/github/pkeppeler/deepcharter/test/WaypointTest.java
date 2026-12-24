@@ -32,8 +32,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -150,6 +152,11 @@ public class WaypointTest {
                 helper,
                 Waypoints.of(player).followed().isEmpty() && names(player).size() == WaypointState.MOST,
                 "one that is not there changes nothing");
+        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+        expect(
+                helper,
+                nether != null && !Waypoints.worksIn(nether, 64) && Waypoints.worksIn(player.level(), 64),
+                "they work in the mine's own world and not in the Nether");
         String emoji = "a".repeat(Waypoint.MAX_NAME - 1) + "\uD83D\uDE00";
         expect(
                 helper,

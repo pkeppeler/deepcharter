@@ -234,10 +234,11 @@ public final class WaypointsScreen extends CrtScreen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(back.orElse(null));
+        Screen map = back.orElse(null);
+        minecraft.gui.setScreen(map);
     }
 
-    /** How the widest words of a row, {@code distance}, fit beside its switches on a screen {@code contentWidth} wide. */
+    /** How a row's words, the widest {@code distance}, fit beside its switches. {@code contentWidth} is all it has. */
     // test-seam: the client test measures the row at the narrowest GUI, which the window need not have
     public static TextFit rowFit(Font font, Component name, Component distance, int contentWidth) {
         int room = wordsRoom(contentWidth);

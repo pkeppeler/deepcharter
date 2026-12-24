@@ -443,8 +443,8 @@ public final class ExploredViewScreen extends Screen {
     }
 
     /**
-     * What is under the pointer, how deep it lies and how far it is from the pod: a waypoint, or else the block as it was last seen, or
-     * from above at all depths the highest open space.
+     * What is under the pointer, how deep it lies and how far it is from the pod: a waypoint, or else the
+     * block as it was last seen, or from above at all depths the highest open space.
      */
     // test-seam: the client test reads the line without reading pixels
     public Optional<Component> hover(double mouseX, double mouseY) {

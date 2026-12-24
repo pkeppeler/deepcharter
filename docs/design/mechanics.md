@@ -2142,7 +2142,7 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 
 **On the map.** A right click marks the place under the pointer, and on a mark opens it, as map mods do. From above at all depths that is the highest open space there, which the line under the map names. Every view shows every mark that is not hidden, the wreck included. One off the level or cut shown is hollow and says how far off it is, as the pod does.
 
-**The list.** M where no map opens, and a `WAYPOINTS` button on the scan and on the explored map. The wreck is the first row. Each row has SHOW or HIDE and FOLLOW, and an underlined name opens its screen, to rename or remove it. `NEW HERE` marks where the player stands. Where it cannot, the list says why.
+**The list.** M where no map opens, and a `WAYPOINTS` button on the scan and on the explored map. The wreck is the first row. Each row has SHOW or HIDE and TRACK, which follows it, and an underlined name opens its screen, to rename or remove it. `NEW HERE` marks where the player stands. Where it cannot, the list says why. A quest popup waits until it closes, as it does for the maps.
 
 **Trade-offs.** 32 for each player. The marks are private, so a crew has to say a place aloud until #2290. No teleport and nothing about creatures: pads and the listener do those.
 

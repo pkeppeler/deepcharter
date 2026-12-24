@@ -38,8 +38,7 @@ import net.minecraft.resources.Identifier;
  * have their names, and those that would lie on each other show as one that says how many more there are.
  */
 public final class WaypointHud {
-    private static final Identifier COLUMNS_ID =
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "waypoint_columns");
+    private static final Identifier UNDER_ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "waypoints_under");
     private static final Identifier LINE_ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "waypoint_line");
     private static final Identifier MARKERS_ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "waypoints");
 
@@ -50,12 +49,15 @@ public final class WaypointHud {
 
     private static final HudKeepClear.Source LINE_SOURCE = WaypointHud::keepClear;
 
+    /** The icons of the frame being drawn: laid out once, for the ones under the HUD and the ones over it. */
+    private static List<Marker> frame = List.of();
+
     private WaypointHud() {}
 
     static void init() {
-        // keep-clear-ok: the columns lie under the HUD, and leave out every part of it and the crosshair
-        // hud-top-ok: a column stands on its place in the world, and a camera notch hides no more of it than of that
-        HudElementRegistry.addFirst(COLUMNS_ID, WaypointHud::extractColumns);
+        // keep-clear-ok: the columns and bare icons lie under the HUD, and leave out every part of it and the crosshair
+        // hud-top-ok: they stand on their places in the world, and a camera notch hides no more of them than of those
+        HudElementRegistry.addFirst(UNDER_ID, WaypointHud::extractUnder);
         // hud-top-ok: the line and the icons place themselves by the keep-clear rects, the margin's strip among them
         HudElementRegistry.addLast(LINE_ID, WaypointHud::extractLine);
         HudKeepClear.register(LINE_SOURCE);
@@ -78,9 +80,10 @@ public final class WaypointHud {
      *
      * @param target the waypoint
      * @param followed whether it is the followed one
+     * @param under whether it is an icon alone, which is drawn under every other part of the HUD
      * @param placed its icon and label
      */
-    public record Marker(PlaceMarker.Target target, boolean followed, PlaceMarker.Placed placed) {}
+    public record Marker(PlaceMarker.Target target, boolean followed, boolean under, PlaceMarker.Placed placed) {}
 
     /**
      * Every waypoint while any is to be drawn, the followed one first: the one check over the icons, the columns and
@@ -169,6 +172,7 @@ public final class WaypointHud {
                     .findFirst()
                     .ifPresentOrElse(leader -> more.merge(leader, 1, Integer::sum), () -> leaders.add(anchor));
         }
+        List<HudKeepClear.Rect> gauges = PlaceMarker.gauges(client, guiWidth, guiHeight, LINE_SOURCE);
         List<HudKeepClear.Rect> avoid = PlaceMarker.avoid(client, guiWidth, guiHeight, LINE_SOURCE);
         List<HudKeepClear.Rect> icons = leaders.stream().map(Anchor::icon).toList();
         List<Marker> markers = new ArrayList<>();
@@ -177,31 +181,37 @@ public final class WaypointHud {
             Entry entry = leader.entry();
             boolean chosen = entry.followed() || lookedAt.filter(leader::equals).isPresent();
             boolean onPlace = leader.at() == entry.target();
-            boolean near = onPlace && entry.blocks() <= look.labelBlocks() && labels < look.mostLabels();
-            // Only one the player chose steps aside from what covers its place. An end of a column is drawn with it.
-            if (!chosen && (!onPlace || avoid.stream().anyMatch(leader.icon()::overlaps))) {
+            boolean near = onPlace
+                    && entry.blocks() <= look.labelBlocks()
+                    && labels < look.mostLabels()
+                    && avoid.stream().noneMatch(leader.icon()::overlaps);
+            int alpha = entry.followed() ? OPAQUE : MarkerLook.current().alpha(entry.blocks());
+            if (!chosen && !near) {
+                // An icon alone lies under the rest of the HUD, so vanilla's hotbar and its lines may be over it. The
+                // end of a column is drawn with the column.
+                if (onPlace && gauges.stream().noneMatch(leader.icon()::overlaps)) {
+                    PlaceMarker.place(client.font, camera, leader.at(), guiWidth, guiHeight, gauges, List.of(), alpha)
+                            .ifPresent(
+                                    placed -> markers.add(new Marker(entry.target(), entry.followed(), true, placed)));
+                }
                 continue;
             }
-            List<Component> lines = chosen || near
-                    ? List.of(
-                            named(entry, more.getOrDefault(leader, 0)),
-                            entry.target().distance())
-                    : List.of();
-            int alpha = entry.followed() ? OPAQUE : MarkerLook.current().alpha(entry.blocks());
             // A name goes over no other icon: a place that is not seen is worse than a name farther from its own.
             List<HudKeepClear.Rect> clearOf = new ArrayList<>(avoid);
             icons.stream().filter(icon -> icon != leader.icon()).forEach(clearOf::add);
+            List<Component> lines = List.of(
+                    named(entry, more.getOrDefault(leader, 0)), entry.target().distance());
             Optional<PlaceMarker.Placed> placed =
                     PlaceMarker.place(client.font, camera, leader.at(), guiWidth, guiHeight, clearOf, lines, alpha);
             if (placed.isEmpty()) {
                 continue;
             }
-            if (near && !chosen) {
+            if (!chosen) {
                 labels++;
             }
             avoid.add(placed.get().icon());
             placed.get().label().ifPresent(avoid::add);
-            markers.add(new Marker(entry.target(), entry.followed(), placed.get()));
+            markers.add(new Marker(entry.target(), entry.followed(), false, placed.get()));
         }
         return markers;
     }
@@ -247,7 +257,7 @@ public final class WaypointHud {
         return columns;
     }
 
-    /** What a column is not drawn behind: the crosshair, and every part of the HUD, as most have letters on no ground. */
+    /** What a column is not drawn behind: the crosshair and every part of the HUD, as most are letters alone. */
     private static List<HudKeepClear.Rect> holes(Minecraft client, int guiWidth, int guiHeight) {
         List<HudKeepClear.Rect> holes = HudKeepClear.rects(client, guiWidth, guiHeight);
         holes.add(AccountHud.crosshair(guiWidth, guiHeight));
@@ -348,8 +358,19 @@ public final class WaypointHud {
         line(client, guiWidth, guiHeight).ifPresent(line -> into.add(line.box()));
     }
 
-    private static void extractColumns(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    /** Draws what lies under every other part of the HUD: the columns, and the icons that have no name. */
+    private static void extractUnder(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
+        extractColumns(client, graphics);
+        frame = markers(client, graphics.guiWidth(), graphics.guiHeight());
+        for (Marker marker : frame.reversed()) {
+            if (marker.under()) {
+                PlaceMarker.draw(graphics, client.font, marker.placed());
+            }
+        }
+    }
+
+    private static void extractColumns(Minecraft client, GuiGraphicsExtractor graphics) {
         int guiWidth = graphics.guiWidth();
         int guiHeight = graphics.guiHeight();
         WaypointLook look = WaypointLook.current();
@@ -381,10 +402,11 @@ public final class WaypointHud {
 
     private static void extractMarkers(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
-        List<Marker> markers = markers(client, graphics.guiWidth(), graphics.guiHeight());
         // The first is the most wanted, so it is drawn last, over the rest.
-        for (Marker marker : markers.reversed()) {
-            PlaceMarker.draw(graphics, client.font, marker.placed());
+        for (Marker marker : frame.reversed()) {
+            if (!marker.under()) {
+                PlaceMarker.draw(graphics, client.font, marker.placed());
+            }
         }
     }
 

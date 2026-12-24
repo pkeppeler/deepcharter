@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceColumn;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
+import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointHud;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointHud.Marker;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -35,6 +36,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for the player's own waypoints in the world (#2289): the icon on the true place, the column between
@@ -42,6 +45,8 @@ import net.minecraft.world.entity.EntityType;
  * them covers the crosshair, a gauge or each other, on foot and in each pod, at the window's own GUI and the smallest.
  */
 public class WaypointHudClientTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(WaypointHudClientTest.class);
+    private static final int COST_ROUNDS = 300;
     private static final int NARROW_WIDTH = 320;
     private static final int NARROW_HEIGHT = 240;
     private static final float SOUTH = 0f;
@@ -63,6 +68,8 @@ public class WaypointHudClientTest implements FabricClientGameTest {
 
     private static void look(ClientGameTestContext context, float yaw, float pitch) {
         context.runOnClient(client -> {
+            // A quest popup takes the line's room at the smallest GUI while it shows.
+            client.gui.toastManager().clear();
             ClientSession.player(client).setYRot(yaw);
             ClientSession.player(client).setXRot(pitch);
         });
@@ -228,7 +235,8 @@ public class WaypointHudClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             for (int[] size : sizes(client)) {
                 ObjectiveHud.Placed line = WaypointHud.line(client, size[0], size[1])
-                        .orElseThrow(() -> new AssertionError("no line for " + start));
+                        .orElseThrow(() -> new AssertionError("no line for " + start + " at " + size[0] + "x" + size[1]
+                                + ", the HUD has " + HudKeepClear.rects(client, size[0], size[1])));
                 ObjectiveHud.place(client, size[0], size[1])
                         .ifPresent(objective -> require(
                                 line.box().y() >= objective.box().bottom(), line + " is under " + objective.box()));
@@ -306,6 +314,7 @@ public class WaypointHudClientTest implements FabricClientGameTest {
                     context, "the cockpit", client -> CockpitHud.seated(client).isPresent());
             String where = "in a " + EntityType.getKey(type).getPath();
             lookAllRound(context, where);
+            logCost(context, where);
             context.takeScreenshot("waypoints-many-" + EntityType.getKey(type).getPath());
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = WreckMarkerScene.player(server);
@@ -316,6 +325,26 @@ public class WaypointHudClientTest implements FabricClientGameTest {
             });
             ClientWait.arrived(context, singleplayer.getServer());
         }
+    }
+
+    /** Logs what laying them all out takes in a frame. No limit is held: a software renderer's machine sets the time. */
+    private static void logCost(ClientGameTestContext context, String where) {
+        look(context, SOUTH, 20f);
+        context.runOnClient(client -> {
+            int[] size = gui(client);
+            long start = System.nanoTime();
+            for (int i = 0; i < COST_ROUNDS; i++) {
+                WaypointHud.markers(client, size[0], size[1]);
+                WaypointHud.columns(client, size[0], size[1]);
+                WaypointHud.line(client, size[0], size[1]);
+            }
+            LOGGER.info(
+                    "[waypoint-cost] {} of {} waypoints in view {}: {} ms a frame",
+                    WaypointHud.markers(client, size[0], size[1]).size(),
+                    ClientWaypoints.rows(client).size(),
+                    where,
+                    "%.3f".formatted((System.nanoTime() - start) / 1e6 / COST_ROUNDS));
+        });
     }
 
     private static void lookAllRound(ClientGameTestContext context, String where) {
@@ -339,7 +368,10 @@ public class WaypointHudClientTest implements FabricClientGameTest {
             for (HudKeepClear.Rect part : parts) {
                 requireClear(part, gauges, at);
                 require(
-                        VanillaHudRows.clashes(part, size[0], size[1]).isEmpty(),
+                        // An icon alone is drawn under vanilla's rows, not over them.
+                        marker.under()
+                                || VanillaHudRows.clashes(part, size[0], size[1])
+                                        .isEmpty(),
                         at + ": " + part + " is on vanilla's");
                 requireClear(part, mine, at);
                 require(

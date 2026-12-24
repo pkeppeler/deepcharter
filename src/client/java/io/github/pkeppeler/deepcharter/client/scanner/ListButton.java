@@ -15,7 +15,7 @@ final class ListButton {
 
     private ListButton() {}
 
-    /** The button of {@code map}, its top right corner at ({@code right}, {@code top}) and its label in the map's {@code type}. */
+    /** The button of {@code map}: its top right corner at ({@code right}, {@code top}), its label in {@code type}. */
     static CrtButton at(Screen map, int right, int top, UnaryOperator<Component> type) {
         return new CrtButton(
                 right - WIDTH,

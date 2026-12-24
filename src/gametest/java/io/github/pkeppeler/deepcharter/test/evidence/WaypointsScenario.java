@@ -63,6 +63,8 @@ public class WaypointsScenario extends EvidenceScenario {
                 tickFrames(context, 1);
             }
 
+            WreckMarkerScene.objectiveAt(context, singleplayer, "Meet the crew at the pad", town.south(80));
+            still(context, "waypoint-line-under-the-objective", 150f, 0f);
             WreckMarkerScene.seat(context, singleplayer);
             quiet(context);
             still(context, "waypoints-seated", SOUTH, 12f);

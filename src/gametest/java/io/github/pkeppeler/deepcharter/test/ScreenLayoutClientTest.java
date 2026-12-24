@@ -1294,8 +1294,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         // One of the player's own (#2289): the longest name, with why it cannot be saved.
         Waypoint own =
                 new Waypoint(1, "W".repeat(Waypoint.MAX_NAME), WaypointMark.RING, new Waypoint.Spot(0, 2000, 0), true);
-        cases.add(new Case("waypoint, new", () -> WaypointScreen.adding(1, own.spot(), new CrtDemoScreen())));
-        cases.add(new Case("waypoint, changed", () -> WaypointScreen.editing(own, new CrtDemoScreen())));
+        cases.add(new Case("waypoint, new", () -> new WaypointScreen(1, own.spot(), new CrtDemoScreen())));
+        cases.add(new Case("waypoint, changed", () -> new WaypointScreen(own, new CrtDemoScreen())));
         // The hangar console's paint shop (#1601): the longest serials on the switch, with every line the shop can show
         // for the pod it serves.
         TerminalView hangar = onlineView(HangarTerminal.TYPE, features());

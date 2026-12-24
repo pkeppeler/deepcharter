@@ -184,9 +184,12 @@ public class WaypointsMapScenario extends EvidenceScenario {
     /** A still of the open screen at the window's own size, and a few frames of it for the recording. */
     private void screen(ClientGameTestContext context, String name) {
         context.waitTicks(5); // tick-wait: the screen draws
-        tickFrames(context, 8);
         int[] window = context.computeOnClient(client ->
                 new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
+        // The recording's frames are of the default window alone.
+        if (window[0] != SMALL_WINDOW[0]) {
+            tickFrames(context, 8);
+        }
         context.takeScreenshot(TestScreenshotOptions.of(name)
                 .disableCounterPrefix()
                 .withSize(window[0], window[1])

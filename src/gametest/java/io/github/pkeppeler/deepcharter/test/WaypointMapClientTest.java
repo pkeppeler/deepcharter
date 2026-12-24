@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointState;
+import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -41,7 +42,7 @@ import net.minecraft.server.level.ServerPlayer;
  * Client GameTest for placing and changing waypoints (#2289), through the keys and clicks a player uses: the list's
  * button on both maps and the way back from it, a right click on the map for a new one and on a mark to rename or
  * remove it, how each view shows one off its cut, the button that marks where the player stands, and that they are
- * there after the world is reopened.
+ * there after a death and after the world is reopened.
  */
 public class WaypointMapClientTest implements FabricClientGameTest {
     private static final int NARROW_WIDTH = 320;
@@ -66,6 +67,11 @@ public class WaypointMapClientTest implements FabricClientGameTest {
             theListFollowsAndHides(context, singleplayer);
             theRowsFitTheSmallestGui(context);
             kept = WaypointScene.state(singleplayer);
+            WreckMarkerScene.dieAndRespawn(context, singleplayer);
+            ClientWait.until(
+                    context,
+                    "the waypoints on the player who came back",
+                    client -> Waypoints.of(ClientSession.player(client)).equals(kept));
             save = singleplayer.getWorldSave();
         }
         try (TestSingleplayerContext reopened = save.open()) {
@@ -251,13 +257,13 @@ public class WaypointMapClientTest implements FabricClientGameTest {
 
     /** With the list open and one waypoint in it. Closes the list. */
     private static void theListFollowsAndHides(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        clickButton(context, "FOLLOW");
+        clickButton(context, "TRACK");
         ClientWait.until(
                 context,
                 "it followed",
                 client -> ClientWaypoints.rows(client).getFirst().followed());
         context.waitTicks(2);
-        clickButton(context, "FOLLOWED");
+        clickButton(context, "TRACKED");
         ClientWait.until(
                 context,
                 "it followed no longer",
@@ -270,7 +276,7 @@ public class WaypointMapClientTest implements FabricClientGameTest {
                 client -> !ClientWaypoints.rows(client).getFirst().shown());
         context.waitTicks(2);
         context.takeScreenshot("waypoints-hidden-row");
-        clickButton(context, "FOLLOW");
+        clickButton(context, "TRACK");
         ClientWait.until(
                 context,
                 "it shown and followed",

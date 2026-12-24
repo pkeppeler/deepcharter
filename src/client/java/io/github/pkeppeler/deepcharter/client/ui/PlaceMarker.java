@@ -101,19 +101,28 @@ public final class PlaceMarker {
     }
 
     /**
-     * Everything a marker steps round: the mod's HUD as {@code self} places by it, the objective line, the charter
-     * sidebar, the crosshair, and the bottom of the screen, where vanilla draws the hotbar, the held item's name and
-     * the action bar.
+     * Everything a marker steps round: {@link #gauges}, and the bottom of the screen, where vanilla draws the hotbar,
+     * the held item's name and the action bar.
      */
     public static List<HudKeepClear.Rect> avoid(
+            Minecraft client, int guiWidth, int guiHeight, HudKeepClear.Source self) {
+        List<HudKeepClear.Rect> avoid = gauges(client, guiWidth, guiHeight, self);
+        avoid.add(new HudKeepClear.Rect(
+                "bottom lines", guiWidth / 2 - BOTTOM_HALF, guiHeight - BOTTOM_HEIGHT, 2 * BOTTOM_HALF, BOTTOM_HEIGHT));
+        return avoid;
+    }
+
+    /**
+     * What nothing of a marker may lie on or under: the mod's HUD as {@code self} places by it, the objective line, the
+     * charter sidebar and the crosshair.
+     */
+    public static List<HudKeepClear.Rect> gauges(
             Minecraft client, int guiWidth, int guiHeight, HudKeepClear.Source self) {
         // Not rects(): the parts that step aside for a placing part are asked here by name, so none asks back.
         List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(self, client, guiWidth, guiHeight);
         ObjectiveHud.place(client, guiWidth, guiHeight).ifPresent(line -> avoid.add(line.box()));
         CharterSidebarHud.box(client, guiWidth, guiHeight).ifPresent(avoid::add);
         avoid.add(AccountHud.crosshair(guiWidth, guiHeight).grow(CROSSHAIR_ROOM));
-        avoid.add(new HudKeepClear.Rect(
-                "bottom lines", guiWidth / 2 - BOTTOM_HALF, guiHeight - BOTTOM_HEIGHT, 2 * BOTTOM_HALF, BOTTOM_HEIGHT));
         return avoid;
     }
 

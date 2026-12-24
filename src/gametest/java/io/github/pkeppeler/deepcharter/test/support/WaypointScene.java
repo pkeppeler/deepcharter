@@ -24,7 +24,7 @@ public final class WaypointScene {
     /** A waypoint to place. */
     public record Place(String name, WaypointMark mark, BlockPos pos) {}
 
-    /** Gives the player {@code places}, in place of what they had, with ids from 1, and waits for the client to know. */
+    /** Gives the player {@code places}, in place of what they had, with ids from 1, and waits for the client. */
     public static void give(ClientGameTestContext context, TestSingleplayerContext singleplayer, List<Place> places) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = WreckMarkerScene.player(server);
