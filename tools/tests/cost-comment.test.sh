@@ -142,6 +142,39 @@ branch && comment "$fill" && publish
 gate "" "$fill" "$hosts"
 refused "a listed file that git does not show as changed asks for the run" "does not differ"
 
+quoted=src/main/java/io/github/pkeppeler/deepcharter/layer/gen
+branch && comment "$fill" && mkdir -p "$quoted" && java_file Odd >"$quoted/Od\"d.java" && publish
+gate "" "$fill"
+refused "a quoted name GitHub's list leaves out asks for the run" "a name git quotes"
+
+# Two merge bases: main and the PR each merge the same two commits, in their own merge commit.
+git checkout -q -B side "$base" && echo x >x.txt && git add -A && git commit -qm x
+x=$(git rev-parse HEAD)
+git checkout -q -B side "$base" && echo y >y.txt && git add -A && git commit -qm y
+y=$(git rev-parse HEAD)
+git checkout -q -B side "$x" && git merge -q --no-edit -m "main merges y" "$y" && git push -qf origin side:main
+git checkout -q -B pr "$y" && git merge -q --no-edit -m "pr merges x" "$x" && comment "$fill" && publish
+gate "" "$fill"
+refused "two merge bases: asks for the run" "found no single merge base"
+git push -qf origin "$base:main"
+
+# A clone whose refspec does not cover main: its origin/main is stale, and the PR reverts what main changed since.
+branch && code "$fill" && git commit -qam "main changes worldgen" && git push -qf origin pr:main
+ahead=$(git rev-parse HEAD)
+git update-ref refs/remotes/origin/main "$base"
+git config remote.origin.fetch '+refs/heads/other:refs/remotes/origin/other'
+git checkout -q -B pr "$ahead" && git show "$base:$fill" >"$fill" && comment "$fill" && publish
+gate "" "$fill"
+refused "narrow refspec: a revert of main's change is not judged against a stale origin/main" "the code, a literal"
+git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+git push -qf origin "$base:main" && git fetch -q origin
+
+branch && comment "$fill" && publish
+echo sentinel >.git/FETCH_HEAD
+gate "" "$fill"
+allowed "FETCH_HEAD: a comment-only PR passes"
+if [[ $(cat .git/FETCH_HEAD) == sentinel ]]; then pass "FETCH_HEAD: left as it was"; else fail "FETCH_HEAD: overwritten"; fi
+
 # --- doubt about git or the tool ---
 git remote set-url origin "$work/nowhere.git"
 gate "" "$fill"
@@ -159,10 +192,17 @@ gate "" "$fill"
 refused "no origin/main: asks for the run" "could not fetch origin/main"
 git remote remove origin && git remote rename elsewhere origin
 
+# A shallow clone, as a cloud session's is: the check gets the history itself.
 git clone -q --depth 1 "file://$work/origin.git" "$work/shallow" 2>/dev/null
+git clone -q --depth 1 "file://$work/origin.git" "$work/stuck" 2>/dev/null
 cd "$work/shallow"
 gate "" "$fill"
-refused "shallow clone: asks for the run" "this clone is shallow"
+allowed "shallow clone: unshallowed, and a comment-only PR passes"
+if [[ $(git rev-parse --is-shallow-repository) == false ]]; then pass "shallow clone: has its history"; else fail "shallow clone: still shallow"; fi
+cd "$work/stuck"
+git remote set-url origin "$work/nowhere.git"
+gate "" "$fill"
+refused "shallow clone that cannot be unshallowed: asks for the run" "older history of this shallow clone"
 cd "$work/r"
 
 real_tools=$tools

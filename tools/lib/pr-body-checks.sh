@@ -178,7 +178,7 @@ check_gate_sweep() {
 
 # cost_code_untouched <old rev> <new rev> <path>...: 0 only when tools/semantic_diff.py proves that neither a listed path
 # nor any other worldgen path that differs between the two revisions differs in more than comments (#2219, ADR 0247). The
-# other paths come from git, so a short file list from GitHub hides nothing. Returns 1 on any doubt, the reason in $cost_doubt.
+# other paths come from git, so once GitHub lists one worldgen path, what its list leaves out is still judged. Returns 1 on any doubt, the reason in $cost_doubt.
 cost_code_untouched() {
   local old=$1 new=$2 changed path out tools errors reason status=0
   local -a paths
@@ -203,13 +203,17 @@ cost_code_untouched() {
 
 # cost_pr_untouched <path>...: cost_code_untouched between the PR head $sha and its merge base with origin/main, which is
 # the PR's own change: main's tip would add what others landed. Fetches both without writing FETCH_HEAD, which a running
-# tools/merge-batch.sh reads. Needs $pr and $sha.
+# tools/merge-batch.sh reads, and names origin/main's refspec, since a clone's own may not cover main. A shallow clone (a
+# cloud session's) has no merge base to trust, so it gets its history first, which can take minutes. Needs $pr and $sha.
 cost_pr_untouched() {
   local base
-  git fetch -q --no-write-fetch-head origin main "refs/pull/$pr/head" >/dev/null 2>&1 \
-    || { cost_doubt="could not fetch origin/main and the PR head"; return 1; }
+  local -a deepen=()
+  [[ $(git rev-parse --is-shallow-repository 2>/dev/null) != true ]] || deepen=(--unshallow)
+  git fetch -q --no-write-fetch-head ${deepen[@]+"${deepen[@]}"} origin \
+    +refs/heads/main:refs/remotes/origin/main "refs/pull/$pr/head" >/dev/null 2>&1 \
+    || { cost_doubt="could not fetch origin/main and the PR head${deepen[0]+ with the older history of this shallow clone}"; return 1; }
   [[ $(git rev-parse --is-shallow-repository 2>/dev/null) != true ]] \
-    || { cost_doubt="this clone is shallow, so its merge base cannot be trusted (git fetch --unshallow)"; return 1; }
+    || { cost_doubt="this clone is still shallow, so its merge base cannot be trusted"; return 1; }
   base=$(git merge-base --all origin/main "$sha" 2>/dev/null) || base=
   [[ $base =~ ^[0-9a-f]{40}$ ]] || { cost_doubt="found no single merge base of origin/main and $sha"; return 1; }
   cost_code_untouched "$base" "$sha" "$@"
@@ -352,37 +356,42 @@ changes_file() {
   return 1
 }
 
+# The body, label and file checks, in the order tools/mark-review-passed.sh runs them. check_closing_reference comes first: it
+# sets $branch, $issue and $body. PR_LATER_CHECK is the one that is not due until after the last review cycle.
+PR_BODY_CHECKS=(check_closing_reference check_signoff check_demo check_map_change check_map_fresh check_px_review
+  check_gate_sweep check_cost_pair check_balance_change check_balance_limits check_balance_rules)
+PR_LATER_CHECK=check_px_review
+
 # What the merge would refuse on the body, labels and files as they are now, for tools/mark-ready.sh (#2219): every check
-# that needs no CI and no review, each in a subshell so one refusal does not hide the next. Leaves out px-reviewed, which is
-# set after the last review cycle. Prints the REFUSED lines. Needs $repo, $pr and $sha.
+# of PR_BODY_CHECKS but PR_LATER_CHECK, each in a subshell so one refusal does not hide the next. Prints the REFUSED lines,
+# and an "UNCHECKED: <check>: <output>" line for a check that failed without refusing. Needs $repo, $pr and $sha.
 preview_body_checks() {
-  local check
+  local check out
   load_labels
   load_pr_files
   body=$(pr_field '.body // ""') || refuse "has no readable body"
   branch=$(pr_field .head.ref) || refuse "has no readable head branch"
-  issue=0
+  issue=
   [[ ! $branch =~ ^([0-9]+)- ]] || issue=${BASH_REMATCH[1]}
-  for check in check_closing_reference check_signoff check_demo check_map_change check_map_fresh check_gate_sweep \
-    check_cost_pair check_balance_change check_balance_limits check_balance_rules; do
-    ("$check") || true
+  for check in "${PR_BODY_CHECKS[@]}"; do
+    [[ $check != "$PR_LATER_CHECK" ]] || continue
+    # No issue to read: check_closing_reference refuses the branch, and check_map_fresh asks about the PR alone.
+    [[ $check != check_signoff || -n $issue ]] || continue
+    if out=$("$check" 2>&1) || [[ $out == *"REFUSED: PR #$pr "* ]]; then
+      printf '%s\n' "$out"
+    else
+      echo "UNCHECKED: $check: $(tr '\n' ' ' <<<"$out")"
+    fi
   done
 }
 
 # All the body and label checks, for a caller that does not need them interleaved with others
 # (tools/mark-review-passed.sh). Needs $sha.
 check_pr_body_and_labels() {
-  check_closing_reference
-  check_signoff
+  local check
   load_labels
   load_pr_files
-  check_demo
-  check_map_change
-  check_map_fresh
-  check_px_review
-  check_gate_sweep
-  check_cost_pair
-  check_balance_change
-  check_balance_limits
-  check_balance_rules
+  for check in "${PR_BODY_CHECKS[@]}"; do
+    "$check"
+  done
 }

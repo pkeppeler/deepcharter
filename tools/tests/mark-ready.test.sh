@@ -322,7 +322,27 @@ draft_run "$A"
 : >"$ST/report_fails"
 run
 check "report: an unreadable read does not stop the ready call" "0 1" "$rc $(count_of "$READY")"
-has "report: says the checks could not run" "could not run the merge gate's body checks" "$work/out"
+has "report: says the checks could not run" "could not run the merge gate's body checks:" "$work/out"
+has "report: says why" "it has no readable labels" "$work/out"
+check "report: claims no refusal it does not know of" 0 "$(grep -c 'will refuse' "$work/out" || true)"
+# A check that crashes, in a copy of the tool: it is not a pass.
+cp -R "$(dirname "$script")" "$work/tools"
+printf '\ncheck_demo() { exit 127; }\n' >>"$work/tools/lib/pr-body-checks.sh"
+setup "$A"
+draft_run "$A"
+real=$script script=$work/tools/mark-ready.sh
+run
+script=$real
+check "report: a crashed check does not stop the ready call" "0 1" "$rc $(count_of "$READY")"
+has "report: a crashed check is named" "could not check check_demo" "$work/out"
+check "report: a crashed check is no pass" 0 "$(grep -c 'checks pass' "$work/out" || true)"
+# A branch with no issue number asks for no issue's labels.
+setup "$A"
+draft_run "$A"
+echo no-number >"$ST/branch"
+run
+has "report: the branch is refused" "has head branch 'no-number'" "$work/out"
+check "report: no issue's labels are read" 0 "$(count_of "/issues/")"
 
 # 13. Usage.
 rc=0

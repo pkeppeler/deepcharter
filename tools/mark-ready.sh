@@ -14,7 +14,9 @@
 # Before step 1, for each head, it warns of what the merge gate would refuse on the body, labels and files (#2219,
 # preview_body_checks in tools/lib/pr-body-checks.sh), so a two-hour cost-pair run is known before the last review cycle.
 # A warning, never a refusal: a Cost pair is measured at the last head that changes worldgen, which review fixes may still
-# move, and a Gate sweep line may still be missing, so a refusal would block the review that comes first.
+# move, and a Gate sweep line may still be missing, so a refusal would block the review that comes first. For a worldgen PR
+# the checks fetch, with no time limit (the tools use none; macOS has no `timeout`), and a shallow clone's first one fetches
+# its whole history.
 #
 # If the head moves during any wait, it starts again on the new head (at most MARK_READY_RESTARTS times). Every wait is
 # bounded, and a timeout exits 1 naming the head and what it waited for. A conflicting PR gets no CI run at all, so it
@@ -152,14 +154,20 @@ warn_gate() {
     source "$tools/lib/pr-body-checks.sh"
     preview_body_checks 2>&1
   ) || rc=$?
-  while IFS= read -r line; do
-    [[ $line == "REFUSED: PR #$pr "* ]] || continue
-    refusals=$((refusals + 1))
-    say "WARNING: the merge will refuse: it ${line#"REFUSED: PR #$pr "}"
-  done <<<"$report"
+  # A failure here is a read that failed before any check ran, so nothing is known of what the merge would refuse.
   if ((rc != 0)); then
-    say "WARNING: could not run the merge gate's body checks: $report"
-  elif ((refusals)); then
+    say "WARNING: could not run the merge gate's body checks: ${report//"REFUSED: PR #$pr "/it }"
+    return 0
+  fi
+  while IFS= read -r line; do
+    case $line in
+      "REFUSED: PR #$pr "*) say "WARNING: the merge will refuse: it ${line#"REFUSED: PR #$pr "}" ;;
+      "UNCHECKED: "*) say "WARNING: could not check ${line#UNCHECKED: }" ;;
+      *) continue ;;
+    esac
+    refusals=$((refusals + 1))
+  done <<<"$report"
+  if ((refusals)); then
     say "going on: fix each before the merge. A cost pair takes about two hours: start it at the last head that changes worldgen"
   else
     say "the merge gate's body, label and file checks pass on ${sha:0:9}"
