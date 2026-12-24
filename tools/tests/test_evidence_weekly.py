@@ -35,7 +35,7 @@ def tree(tmp: str, scenarios: dict[str, str], skip: str = "", weights: str = "")
     (root / weekly.SKIP).write_text(skip)
     (root / weekly.WEIGHTS).write_text(weights)
     (root / "gradle").mkdir()
-    (root / "gradle/ci-budget.txt").write_text("evidence-shard-seconds 110\n")
+    (root / "gradle/ci-budget.txt").write_text("evidence-shard-seconds 110\nevidence-alone-seconds 150\n")
     return root
 
 
@@ -52,9 +52,10 @@ class EveryScenarioIsInTest(unittest.TestCase):
     def test_the_plan_holds_every_other_scenario_once_within_the_budget(self):
         parts = weekly.plan()
         self.assertEqual(sorted(set(weekly.scenarios()) - set(weekly.skipped())), sorted(n for p in parts for n in p))
-        budget = ci_shards.budgets()["evidence-shard-seconds"]
+        budgets = ci_shards.budgets()
         for part in parts:
-            self.assertLessEqual(sum(weekly.weights().get(n, weekly.DEFAULT_WEIGHT) for n in part), budget)
+            most = budgets["evidence-alone-seconds" if len(part) == 1 else "evidence-shard-seconds"]
+            self.assertLessEqual(sum(weekly.weights().get(n, weekly.DEFAULT_WEIGHT) for n in part), most)
 
     def test_a_job_of_the_budget_fits_a_slow_runner(self):
         budget = ci_shards.budgets()
@@ -66,13 +67,18 @@ class EveryScenarioIsInTest(unittest.TestCase):
             root = tree(tmp, {"AScenario": "a", "NewScenario": "new-one"}, weights="a 100\n")
             self.assertEqual([["a"], ["new-one"]], weekly.plan(root))
 
+    def test_a_scenario_over_a_shard_has_a_job_to_itself(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = tree(tmp, {"AScenario": "a", "BScenario": "b"}, weights="a 150\nb 5\n")
+            self.assertEqual([["a"], ["b"]], weekly.plan(root))
+
     def test_a_scenario_heavier_than_a_job_must_be_excepted(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = tree(tmp, {"AScenario": "a"}, weights="a 111\n")
+            root = tree(tmp, {"AScenario": "a"}, weights="a 151\n")
             with self.assertRaisesRegex(SystemExit, "cannot fit"):
                 weekly.plan(root)
             (root / weekly.SKIP).write_text("a  takes too long\n")
-            self.assertEqual([[]], weekly.plan(root))
+            self.assertEqual([], weekly.plan(root))
 
     def test_a_scenario_whose_name_cannot_be_read_fails_the_scan(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -133,18 +139,25 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
         self.assertEqual(["pass", "pass"], [results[n]["status"] for n in "bc"])
         self.assertEqual([["a", "b", "c"], ["b", "c"]], launches)
 
-    def test_a_failure_after_others_is_run_again_alone_and_a_pass_counts(self):
+    def test_a_failure_after_others_is_marked_to_run_alone(self):
         def script(names):
             out = ""
             for name in names:
-                if name == "b" and len(names) > 1:
+                if name == "b":
                     return out + says("EVIDENCE START b", "EVIDENCE FAIL b boom") + "exit 1"
                 out += passes(name)
             return out
 
         results, launches = self.play(script)
-        self.assertEqual({"pass"}, {r["status"] for r in results.values()})
-        self.assertEqual([["a", "b", "c"], ["b"], ["c"]], launches)
+        self.assertTrue(results["b"]["after_others"])
+        self.assertEqual([["a", "b", "c"], ["c"]], launches)
+        self.assertEqual(["b", "d"], weekly.leftovers(["a", "b", "c", "d"], results))
+
+    def test_a_scenario_that_outlasts_a_job_of_its_own_has_failed(self):
+        with mock.patch.object(weekly, "LAUNCH_SECONDS", 0):
+            results, _ = self.play(lambda _names: says("EVIDENCE START a") + "sleep 60", names=("a",), deadline=time.time() + 3)
+        self.assertEqual("fail", results["a"]["status"])
+        self.assertIn("all of a job of its own", results["a"]["line"])
 
     def test_a_crash_with_no_fail_line_takes_the_first_error_of_the_log(self):
         def script(names):
@@ -183,6 +196,18 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
 
 
 class ReportTest(unittest.TestCase):
+    def test_a_run_alone_replaces_the_first_unless_it_did_not_run_a_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            files = {
+                "results-1.json": {"a": {"status": "fail"}, "b": {"status": "fail"}, "c": {"status": "not-run"}},
+                "results-again-a.json": {"a": {"status": "pass"}},
+                "results-again-b.json": {"b": {"status": "not-run"}},
+                "results-again-c.json": {"c": {"status": "pass"}},
+            }
+            for name, results in files.items():
+                (Path(tmp) / name).write_text(json.dumps(results))
+            self.assertEqual({"a": "pass", "b": "fail", "c": "pass"}, {n: r["status"] for n, r in weekly.merged(Path(tmp)).items()})
+
     def text(self, results):
         return weekly.summary(["a", "b"], results, "https://example.test/run/1")
 

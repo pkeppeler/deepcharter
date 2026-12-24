@@ -37,8 +37,8 @@ inputs:
     description: "'true' to restore the Gradle cache without saving it (a shard: the compile job saves it, and a save costs seconds of the job's five minutes)."
     required: false
     default: "false"
-  weekly-shard:
-    description: Shard i/n of the weekly evidence run (tools/evidence_weekly.py run --shard), which takes over the run step. Empty runs the tests.
+  weekly-run:
+    description: Which scenarios of the weekly evidence run to run, as arguments of `tools/evidence_weekly.py run` (`--shard 2/90` or `--alone <name>`), which takes over the run step. Empty runs the tests.
     required: false
     default: ""
   artifact-suffix:
@@ -197,18 +197,20 @@ runs:
     # -x deleteGameTestRunDir: Loom deletes the run dir first, which would delete options.txt.
     # The weekly run starts the client itself, once and again after each failure, against the same job deadline.
     - name: Weekly evidence scenarios
-      if: inputs.weekly-shard != ''
+      if: inputs.weekly-run != ''
       shell: bash
       env:
         SDL_VIDEO_DRIVER: offscreen
         LIBGL_ALWAYS_SOFTWARE: "1"
         ALSOFT_DRIVERS: "null"
         JOB_START: ${{ inputs.job-start }}
-        SHARD: ${{ inputs.weekly-shard }}
+        WHICH: ${{ inputs.weekly-run }}
         SKIP_COMPILE: ${{ inputs.skip-compile }}
-      run: tools/py tools/evidence_weekly.py run --shard "$SHARD"
+      # WHICH is word-split on purpose: the option and its value.
+      # shellcheck disable=SC2086
+      run: tools/py tools/evidence_weekly.py run $WHICH
     - name: Client GameTests
-      if: inputs.weekly-shard == ''
+      if: inputs.weekly-run == ''
       shell: bash
       env:
         # No X server: SDL3's offscreen driver gets its GL context from EGL; naming it beats a stray DISPLAY.

@@ -4,6 +4,8 @@ the ones that fail.
 
   evidence_weekly.py plan                       prints the shard matrix as GitHub outputs
   evidence_weekly.py run --shard I/N            runs one shard's scenarios and writes results-I.json
+  evidence_weekly.py leftovers --results DIR    prints, as GitHub outputs, the scenarios to run again, each in a job of its own
+  evidence_weekly.py run --alone NAME           such a job: runs one and writes results-again-NAME.json
   evidence_weekly.py run --scenarios a,b|all    runs these, with no time limit (to measure or to check by hand)
   evidence_weekly.py report --results DIR       writes the report issue from every shard's results (--dry-run prints it)
 
@@ -34,6 +36,8 @@ LIMIT_FACTOR = 3
 LIMIT_FLOOR = 90
 # Gradle and the client up to the first scenario, which a launch needs left before the deadline, beside the scenario's own weight.
 LAUNCH_SECONDS = 30
+# The most scenarios run again alone. Past it something is wrong with all of them, and the rest stay as the first run left them.
+AGAIN_LIMIT = 40
 # Seconds a client has to exit after its scenario failed, or to start its first scenario.
 EXIT_GRACE = 30
 START_GRACE = 150
@@ -82,19 +86,25 @@ def weights(root: Path = REPO) -> dict[str, int]:
 
 
 def plan(root: Path = REPO) -> list[list[str]]:
-    """The names of each shard: the fewest shards that keep every load within evidence-shard-seconds (gradle/ci-budget.txt)."""
+    """The names of each shard: the fewest shards that keep every load within evidence-shard-seconds (gradle/ci-budget.txt). A
+    scenario over that and within evidence-alone-seconds has a shard to itself."""
     names = sorted(set(scenarios(root)) - set(skipped(root)))
     known = weights(root)
-    budget = ci_shards.budgets(root)["evidence-shard-seconds"]
+    budgets = ci_shards.budgets(root)
+    budget, alone = budgets["evidence-shard-seconds"], budgets["evidence-alone-seconds"]
     cost = {n: known.get(n, DEFAULT_WEIGHT) for n in names}
-    heavy = {n: s for n, s in cost.items() if s > budget}
-    if heavy:
-        raise SystemExit(f"these scenarios cannot fit a job of {budget:.0f} s; speed them up or list them in {SKIP}: {heavy}")
-    count = max(1, int(-(-sum(cost.values()) // budget)))
+    too_long = {n: s for n, s in cost.items() if s > alone}
+    if too_long:
+        raise SystemExit(f"these scenarios cannot fit a job of {alone:.0f} s; speed them up or list them in {SKIP}: {too_long}")
+    heavy = [[n] for n in names if cost[n] > budget]
+    light = [n for n in names if cost[n] <= budget]
+    if not light:
+        return heavy
+    count = max(1, int(-(-sum(cost[n] for n in light) // budget)))
     while True:
-        parts = ci_shards.shards([[n] for n in names], count, cost, DEFAULT_WEIGHT)
+        parts = ci_shards.shards([[n] for n in light], count, cost, DEFAULT_WEIGHT)
         if max(ci_shards.loads(parts, cost, DEFAULT_WEIGHT)) <= budget:
-            return parts
+            return heavy + parts
         count += 1
 
 
@@ -221,11 +231,14 @@ class Watch:
         return ""
 
     def close(self, lines: list[str], why: str, status: int, now: float) -> None:
-        """Settles a scenario that started and never ended. One the shard's deadline cut short is left with no outcome: not run."""
-        if not self.current or why == "deadline":
+        """Settles a scenario that started and never ended. One the job's deadline cut short is left with no outcome (not run), unless
+        it had the whole job to itself, when it has failed to finish."""
+        if not self.current or (why == "deadline" and len(self.limits) > 1):
             return
         seconds = now - self.since
-        if why == "hung":
+        if why == "deadline":
+            line = f"still running after {seconds:.0f} s, all of a job of its own"
+        elif why == "hung":
             line = f"still running after {self.limits[self.current]} s, so the client was ended"
         else:
             line = first_error(lines[self.since_line :]) or f"the client exited with status {status} during the scenario"
@@ -242,11 +255,10 @@ def grid(name: str) -> tuple[str, str]:
 
 
 def run(names: list[str], classes: dict[str, str], known: dict[str, int], deadline: float, out: Path, log_dir: Path, launch=Launch) -> dict:
-    """Runs `names`, restarting the client after a failure or a hang so that the rest still run. A scenario that failed after others
-    in one client is run again alone, and a pass then counts: what an earlier one left behind is not its breakage."""
+    """Runs `names`, restarting the client after a failure or a hang so that the rest still run. A failure after others in one client
+    is marked `after_others`: what an earlier one left behind may be the cause, so it is run again alone."""
     results: dict[str, dict] = {}
     pending = sorted(names, key=lambda n: classes[n])
-    alone: list[str] = []
     limits = {n: max(LIMIT_FLOOR, LIMIT_FACTOR * known.get(n, DEFAULT_WEIGHT)) for n in names}
     log_dir.mkdir(parents=True, exist_ok=True)
     number = 0
@@ -256,10 +268,7 @@ def run(names: list[str], classes: dict[str, str], known: dict[str, int], deadli
         out.write_text(json.dumps(results, indent=1, sort_keys=True) + "\n")
 
     write()
-    while pending or alone:
-        batch = [alone.pop(0)] if alone else list(pending)
-        if time.time() + LAUNCH_SECONDS + known.get(batch[0], DEFAULT_WEIGHT) >= deadline:
-            break
+    while pending and time.time() + LAUNCH_SECONDS < deadline:
         number += 1
         order: list[str] = []
 
@@ -267,35 +276,46 @@ def run(names: list[str], classes: dict[str, str], known: dict[str, int], deadli
             order.append(name)
             if status == "pass" and name == "layer-concepts":
                 status, line = grid(name)
-            retry = status == "fail" and len(batch) > 1 and len(order) > 1
             results[name] = {"status": status, "line": line, "seconds": round(seconds)}
-            if name in pending:
-                pending.remove(name)
-            if retry:
-                alone.append(name)
+            if status == "fail" and len(order) > 1:
+                results[name]["after_others"] = True
+            pending.remove(name)
             print(f"evidence: {status} {name} ({seconds:.0f} s) {line}".rstrip(), flush=True)
             write()
 
         log = log_dir / f"client-{number}.log"
-        if not launch(batch, classes, log).run(limits, deadline, settle):
+        if not launch(list(pending), classes, log).run(limits, deadline, settle):
             # Nothing started: a second launch would fail the same way.
             if time.time() < deadline:
                 unstarted = first_error(log.read_text().splitlines()) or "the client ran no scenario"
             break
     for name in pending:
-        results.setdefault(name, {"status": "not-run", "line": unstarted, "seconds": 0})
+        results[name] = {"status": "not-run", "line": unstarted, "seconds": 0}
     write()
     return results
 
 
 def merged(results_dir: Path) -> dict[str, dict]:
+    """Every job's results. A run alone replaces the first run's, unless it did not run either and the first at least failed."""
     found: dict[str, dict] = {}
-    for path in sorted(results_dir.rglob("results-*.json")):
+    for path in sorted(results_dir.rglob("results-*.json"), key=lambda p: (p.name.startswith("results-again-"), p.name)):
         try:
-            found |= json.loads(path.read_text())
+            results = json.loads(path.read_text())
         except (OSError, ValueError):
             print(f"::warning::{path.name} cannot be read", flush=True)
+            continue
+        for name, result in results.items():
+            if result["status"] != "not-run" or found.get(name, {}).get("status") != "fail":
+                found[name] = result
     return found
+
+
+def leftovers(expected: list[str], results: dict[str, dict]) -> list[str]:
+    """What the first run left unsettled: no result, not run, or failed after others in one client."""
+    unsettled = [
+        n for n in expected if results.get(n, {}).get("status") not in ("pass", "fail") or results[n].get("after_others")
+    ]
+    return unsettled[:AGAIN_LIMIT]
 
 
 def summary(expected: list[str], results: dict[str, dict], run_url: str) -> tuple[str, bool]:
@@ -352,10 +372,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("plan")
+    again = commands.add_parser("leftovers")
+    again.add_argument("--results", type=Path, required=True)
     running = commands.add_parser("run")
     which = running.add_mutually_exclusive_group(required=True)
     which.add_argument("--shard")
     which.add_argument("--scenarios")
+    which.add_argument("--alone")
     running.add_argument("--out", type=Path, default=REPO / "build/evidence-weekly")
     reporting = commands.add_parser("report")
     reporting.add_argument("--results", type=Path, required=True)
@@ -367,25 +390,35 @@ def main() -> None:
         parts = plan()
         print(f"count={len(parts)}")
         print(f"matrix={json.dumps(list(range(1, len(parts) + 1)))}")
+    elif args.command == "leftovers":
+        names = leftovers(sorted(set(scenarios()) - set(skipped())), merged(args.results))
+        print(f"count={len(names)}")
+        print(f"matrix={json.dumps(names)}")
     elif args.command == "run":
         classes = scenarios()
         args.out.mkdir(parents=True, exist_ok=True)
-        if args.shard:
-            index, count = (int(x) for x in args.shard.split("/"))
-            parts = plan()
-            if count != len(parts):
-                raise SystemExit(f"--shard {args.shard}: the plan has {len(parts)} shards")
-            names, result = parts[index - 1], args.out / f"results-{index}.json"
-            deadline = float(os.environ["JOB_START"]) + ci_shards.budgets()["client-deadline-seconds"]
-            known = weights()
-        else:
+        known = weights()
+        deadline = float("inf")
+        if args.scenarios:
             names = sorted(set(classes) - set(skipped())) if args.scenarios == "all" else args.scenarios.split(",")
-            unknown = sorted(set(names) - set(classes))
-            if unknown:
-                raise SystemExit(f"no evidence scenario is named {', '.join(unknown)}")
-            result, deadline = args.out / "results-0.json", float("inf")
+            result = args.out / "results-0.json"
             # Far above any scenario, so only a real hang is ended.
             known = dict.fromkeys(names, 600)
+        else:
+            deadline = float(os.environ["JOB_START"]) + ci_shards.budgets()["client-deadline-seconds"]
+            if args.alone:
+                names, result = [args.alone], args.out / f"results-again-{args.alone}.json"
+                # The job's deadline is the only limit.
+                known = {args.alone: 600}
+            else:
+                index, count = (int(x) for x in args.shard.split("/"))
+                parts = plan()
+                if count != len(parts):
+                    raise SystemExit(f"--shard {args.shard}: the plan has {len(parts)} shards")
+                names, result = parts[index - 1], args.out / f"results-{index}.json"
+        unknown = sorted(set(names) - set(classes))
+        if unknown:
+            raise SystemExit(f"no evidence scenario is named {', '.join(unknown)}")
         run(names, classes, known, deadline, result, args.out / "logs")
     else:
         expected = sorted(set(scenarios()) - set(skipped()))
