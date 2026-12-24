@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.mixin.ChatComponentTestAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.MoneyLine;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -236,10 +238,9 @@ public class AccountClearsChatClientTest implements FabricClientGameTest {
             return found;
         }
         long balance = ClientCharter.view().orElseThrow().balance();
-        String shows = line.text().getString();
-        String expected = whole
-                ? AccountHud.text().orElseThrow().getString()
-                : AccountHud.money(balance).getString();
+        String shows = shown(line);
+        String expected =
+                whole ? MoneyLine.read(client) : AccountHud.money(balance).getString();
         if (whole ? !shows.equals(expected) : !shows.contains(expected)) {
             found.add(where + ": the account line shows '" + shows + "', not '" + expected + "'");
         }
@@ -275,6 +276,11 @@ public class AccountClearsChatClientTest implements FabricClientGameTest {
         return found;
     }
 
+    /** What the placed line reads, its rows joined. */
+    private static String shown(AccountHud.Placed placed) {
+        return placed.rows().stream().map(Component::getString).collect(Collectors.joining(" / "));
+    }
+
     /** The longest name with each balance in {@link #LIMITS}, placed on this GUI as the pose now places it. */
     private static List<String> limitProblems(Minecraft client, int guiWidth, int guiHeight, String where) {
         List<String> found = new ArrayList<>();
@@ -290,14 +296,14 @@ public class AccountClearsChatClientTest implements FabricClientGameTest {
             String money = AccountHud.money(balance).getString();
             AccountHud.Placed placed = AccountHud.place(
                     client.font,
-                    AccountHud.whole(name, balance),
-                    AccountHud.money(balance),
+                    name,
+                    balance,
+                    0,
                     guiWidth,
                     guiHeight,
                     AccountHud.covered(client, guiWidth, guiHeight));
-            if (!placed.text().getString().contains(money)) {
-                found.add(where + ": with " + money + " the line shows '"
-                        + placed.text().getString() + "'");
+            if (!shown(placed).contains(money)) {
+                found.add(where + ": with " + money + " the line shows '" + shown(placed) + "'");
             }
             if (placed.box().overlaps(chat) || placed.box().overlaps(input)) {
                 found.add(where + ": with " + money + " the line " + placed.box() + " is on chat " + chat

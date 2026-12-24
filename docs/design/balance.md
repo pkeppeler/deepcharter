@@ -2,15 +2,15 @@
 
 The audit of issue #2294, begun on main at 7a1dbbe3d and brought up to 7d8514fbd (both 2026-12-23). It changes no price, no ore, no fuel value and no drill value. The drill's speed is taken as given.
 
-The figures come from the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)). Today's are always in [`balance/snapshot.txt`](../../balance/snapshot.txt), which CI holds to the game. The tables here are of the second commit.
+The figures come from the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)). Today's are always in [`balance/snapshot.txt`](../../balance/snapshot.txt), which CI holds to the game. The tables here are of the second commit, from before the three map parts were sold (#2264).
 
 **All minutes are play after the first pod reaches layer 1.** The opening before that took about 20 minutes in the playtest.
 
 ## What it says
 
 1. **A player who digs steadily finishes the Mole in about 27 minutes.** That is every part they would want in layer 1: 16 purchases in 7 dives, more than two a dive. No landing goes by with nothing to buy.
-2. **A player who buys only what takes them deeper is through everything that is built in just under 2 hours.** One who buys everything takes about 4 hours 40.
-3. **A crew of four climbs about as fast as one player** when each fits out their own pod, because four pods earn four hauls and need four sets of parts: their Moles are finished between minutes 20 and 26. Buying for one pod first, a crew has its main parts at tier 2 in about 20 minutes.
+2. **A player who buys only what takes them deeper is through everything that is built in just under 2 hours.** One who buys everything takes about 5 hours.
+3. **A crew of four climbs about as fast as one player** when each fits out their own pod, because four pods earn four hauls and need four sets of parts: their Moles are finished between minutes 24 and 28. Buying for one pod first, a crew has its main parts at tier 2 in about 20 minutes.
 
 What the figures should be is not said here. The targets come with [#2316](https://github.com/pkeppeler/deepcharter/issues/2316), and the prices that meet them with #2267.
 
@@ -19,7 +19,7 @@ What the figures should be is not said here. The targets come with [#2316](https
 1. **Weight ends almost every dive, so most of the hauling parts do nothing.** This is physics and not a rule of the model. A pod's thrust is 0.16 at most and falls with its load, and gravity takes 0.08, so with half its engine's power in cargo it does not climb at all. For a stock engine that is about 10 light ores. (The model's pilot keeps half of their best climb, which costs them less than one ore more.) The first cargo bay already has 15 slots. Bays 2 to 5 ($450 to $23,750) haul no more ore. The four engines a built pod takes cost $6,463 together and lift about 2 or 3 light ores more. No dive in today's climb burns more than 9 litres, so tanks 3 and 4 (22 and 30 litres) are never needed for a haul.
 2. **The top zone's caves fill the hold at once, with plain ore.** More than half of the top zone is open cave, and a pilot passes an ore about every two blocks they fly. **Gold on the walls is not the cause.** It is under 2% of the ore there. Of 86 caves flown, 19 showed any gold in their first 16 ores, and none a seam of it. A pilot who takes the better half of what they see finishes the Mole in about the same time with no gold on walls at all (26 minutes against 27, or 30 against 27 if they stay in layer 1 to buy every extra). One who takes only the best ore in ten gains 4 minutes from it, and one in fifteen 11, but layer 1 is fast for all of them without it. So rarer gold, option 1 of #2267, would not slow the start by much for anyone.
 3. **Going down inside layer 1 pays less, not more.** With the same pod a minute in the top zone earns about $220, and in Stone Benches and Deep Claim, where gas and lava start, about $160. The deeper zones have few caves.
-4. **The layers pay in jumps.** A minute earns about $190 in layer 1, $370 in layer 2, $620 in layer 3 and $2,400 in layer 4. Layer 2 holds a player who buys everything for an hour and a half. In layer 4, about five dives pay for a $23,750 part.
+4. **The layers pay in jumps.** A minute earns about $190 in layer 1, $370 in layer 2, $620 in layer 3 and $2,400 in layer 4. Layer 2 holds a player who buys everything for an hour and three quarters. In layer 4, about five dives pay for a $23,750 part.
 5. **Running costs hardly count.** A tank of fuel costs $10 and a haul sells for $450 to $750. In the top zone fuel, repairs and all come to about 4% of the haul. Fuel limits a dive by its litres, never by its price.
 
 Also: 11 parts ($23,750 to $118,750) are in the price list and no built pod takes them.

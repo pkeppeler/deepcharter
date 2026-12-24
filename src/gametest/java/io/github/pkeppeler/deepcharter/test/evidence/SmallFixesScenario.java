@@ -63,7 +63,8 @@ public class SmallFixesScenario extends EvidenceScenario {
                                             new WorkOrdersView.Entry(WorkOrder.MORALE_INITIATIVE, 0, 0)),
                                     false),
                             List.of(),
-                            Optional.of(new ProcessorView.Bricks(48, 48, 36 * 64)))),
+                            Optional.of(new ProcessorView.Bricks(48, 48, 36 * 64)),
+                            ProcessorView.Sales.NONE)),
                     List.of(),
                     PodChoice.NONE);
             context.setScreen(() -> new OreProcessorScreen(orders));

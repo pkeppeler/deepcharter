@@ -1,0 +1,9 @@
+{
+  "iconPixels": 9,
+  "gap": 2,
+  "textColor": "#FFE8E8F0",
+  "frameColor": "#FF000000",
+  "nearBlocks": 64,
+  "farBlocks": 1000,
+  "farAlpha": 160
+}

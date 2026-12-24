@@ -194,16 +194,18 @@ abstract class OnFootForceSendCases implements FabricClientGameTest {
                         + "; " + seen
                         + ") for a real client on foot in a carved bore, and " + setup + " in the setup");
 
-        // No line since the count began, and a setup line was waited out before it, so vanilla's cooldown is clear.
         Patch stone = PATCHES.getLast();
         // Off the stone first: a player standing on it when it goes could log the line from standing, not from landing.
         Patch other = PATCHES.getFirst();
         dropOnto(context, server, floor, other);
+        // tick-wait: this drop, or a step before it, may have logged a line, whose cooldown would hide the control's
+        context.waitTicks(LINE_COOLDOWN_TICKS);
         ClientWait.until(
                 context,
                 "the player standing off the stone patch",
                 client -> client.player != null
                         && client.player.onGround()
+                        && client.player.getY() < floor + 2
                         && Math.abs(client.player.getX() - (X + other.dx() + 0.5)) < 0.5
                         && Math.abs(client.player.getZ() - (X + other.dz() + 0.5)) < 0.5);
         server.runOnServer(s -> s.overworld()

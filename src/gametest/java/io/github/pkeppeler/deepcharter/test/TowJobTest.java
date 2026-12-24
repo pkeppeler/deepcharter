@@ -1232,17 +1232,13 @@ public class TowJobTest {
 
         TowJobSite site = firstSite(helper);
         PodEntity below = moved(helper, tug, site.level(), site.wreckPos());
-        expectRefused(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a second tug");
+        expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a second tug, no cap");
+        tugOf(helper, before, presser).discard();
 
         BlockPos anchor = hangarAnchor(helper);
         PodEntity up = moved(
                 helper, below, server.overworld(), Vec3.atBottomCenterOf(anchor).add(0, 40, 0));
         dockEmpty(helper, steps, presser, up, () -> {
-            expect(
-                    helper,
-                    said(presser.actionBarMessages(), "deepcharter.hangar.refusal.tug_down_shaft") == 1,
-                    "the console said the tug is down the shaft: %s",
-                    presser.actionBarMessages());
             freeAgain(helper, presser, console);
             buyAndDockAgain(helper, steps, presser, console, before);
         });
@@ -1361,6 +1357,31 @@ public class TowJobTest {
         return there;
     }
 
+    @GameTest(environment = "deepcharter-test:tow_job_f", maxTicks = JOB_TICKS)
+    public void aFuelledTugOutOfTheLoadedWorldIsNotCalledDry(GameTestHelper helper) {
+        inHangarAndYard(
+                helper,
+                (before, steps) -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    WorldData.swap(server)
+                            .with(TowJobData.TYPE, new TowJobData())
+                            .run(() -> {
+                                MockPlayer hauler = member(helper, "FarTug");
+                                BlockPos console = console(helper, hauler);
+                                reachLayerOne(helper, hauler);
+                                expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
+                                expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "a tug");
+                                tugOf(helper, before, hauler).setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                                noLine(helper, hauler, "the only tug, fuelled, out of the loaded world");
+                                discardOwn(helper, before, hauler);
+                                hauler.leave();
+                            });
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
     // ADR 0208: the job's steps are on the objective line, for the one doing it and not for a crewmate by.
     @GameTest(environment = "deepcharter-test:tow_job_e", maxTicks = JOB_TICKS)
     public void theObjectiveLineNamesEachStepToTheOneDoingIt(GameTestHelper helper) {
@@ -1388,7 +1409,13 @@ public class TowJobTest {
                     reachLayerOne(helper, hauler);
                     notTurnedUp(helper);
                     noLine(helper, hauler, "before the job is taken");
+                    // A tug of their own, bought before the job: dry, the free one they are owed is the way on.
+                    expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "a paid tug");
+                    PodEntity paid = tugOf(helper, before, hauler);
+                    paid.setStranded(true);
                     expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
+                    line(helper, hauler, "get_tug", "the only tug dry, the free one still owed");
+                    paid.discard();
                     line(helper, hauler, "get_tug", "no tug yet");
                     noLine(helper, friend, "a friend by, with no tug and no cable");
                     friend.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
@@ -1453,10 +1480,27 @@ public class TowJobTest {
         line(helper, hauler, "hook", "on foot with the cable");
         hauler.player().getInventory().clearContent();
         line(helper, hauler, "sneak_cable", "on foot without it");
+        PodTowing.attach(below, wreck);
+        below.setStranded(true);
+        line(helper, hauler, "bring_fuel", "the tug dry with the wreck on its cable, no fuel in the pack");
+        below.setStranded(false);
+        PodTowing.detach(wreck);
         noLine(helper, friend, "a friend, whatever the hauler does");
         hauler.player().setPos(Vec3.atBottomCenterOf(hangarAnchor(helper)));
         hauler.teleportTo(server.overworld(), Vec3.atBottomCenterOf(hangarAnchor(helper)), 0, 0);
         line(helper, hauler, "tug_down", "the tug down the shaft, its owner in the yard");
+        below.setStranded(true);
+        line(helper, hauler, "new_tug", "the only tug dry, the free one had");
+        expect(
+                helper,
+                TowObjective.of(server, hauler.player())
+                        .flatMap(TowObjective::where)
+                        .isPresent(),
+                "the line for a dry tug has a target");
+        hauler.player().getInventory().add(new ItemStack(Items.COAL));
+        line(helper, hauler, "fill_tug", "the only tug dry, with fuel in the pack");
+        hauler.player().getInventory().clearContent();
+        below.setStranded(false);
         hauler.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 0)), 0, 0);
         droppedWreck(helper, hauler, friend, site, below, wreck);
         friend.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 1)), 0, 0);

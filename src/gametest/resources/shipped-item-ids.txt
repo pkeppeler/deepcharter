@@ -130,6 +130,9 @@ deepcharter:part_liner
 deepcharter:part_listener
 deepcharter:part_locator
 deepcharter:part_radiator
+deepcharter:part_map_memory
+deepcharter:part_map_above
+deepcharter:part_map_outlines
 deepcharter:part_return_gauge
 deepcharter:part_scanner
 deepcharter:part_sounder

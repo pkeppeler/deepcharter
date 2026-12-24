@@ -2093,6 +2093,34 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 
 **Knobs.** `ScannerTuning.areas`; `UpgradeTuning` (scanner prices); `ScannerViewScreen` (the full view's zoom range and layout); `theme/cockpit.json` `ribbonScannerW` and `ribbonScannerH` (a new window size needs new areas: `ScannerWindowFillClientTest` fails a band or an uneven crop at every tier).
 
+## The explored map and its parts (#2264, A)
+
+**Problem.** The full scanner view showed only the scan round the pod now. A player 150 m down could not see their own shaft, the ore they had passed, or the way home.
+
+**The ladder** (prices are the user's first guesses, in `UpgradeTuning`).
+1. **By hand.** The full view as it was: one scan, forgotten as the pod moves.
+2. **Map memory, $250.** The view shows everything explored, in the side view along the way the pod faces. Turning the pod gives the other side view.
+3. **Map above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
+4. **Map outlines, $1,000, over Map above.** Explored space up to 32 m off a side view's cut, with its distance.
+
+Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
+
+**What counts as explored.** What the scanner showed, where the player or their pod has been, what they dug, and lit surfaces in their line of sight. In the dark a player makes out rock from space within 8 blocks, and an ore there is remembered as rock. Never a guess: unexplored ground is black, and zones deeper than the player has explored are not named. The storage is in [ADR 0219](../adr/0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md).
+
+**Trade-offs.** The parts cost money that a drill, a hull or a better scanner would also take. They change no scan range, tier or dig speed.
+
+**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 8 in the dark, 192 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `ExploredPictureClientTest` (what a drawing works out on a campaign's map), `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `BalanceModelTest` (the prices, in minutes of play).
+
+**Tunnels on top (user decision, 2026-12-23).** In a cut, open space is drawn over ore, and ore over rock. A few specks of ore go where a tunnel runs in front of them, and moving the cut brings them back.
+
+**Now against remembered (A).** The scan of now is drawn over the map at full brightness, in a thin frame named `LIVE SCAN`, just as the cockpit shows it, a Tally's echo included. What is only remembered is darker. Farther out than a pixel a block the frame is too small to see and has no name. A view the scan does not lie in shows the line where it crosses. Inside the frame every scanned cell stays as it is. Open space the player remembers beside the scan's plane, within the cut, is an edge line over the scan's rock with its distance (`3 M NORTH`). It comes with Map memory and never covers an ore. Space past the cut shows there with Map outlines. While the frame is drawn every distance is from the scan's plane, also when the player has moved the cut.
+
+**Which label goes where (A).** A distance is written only where its own outline is by it and no other's is, the nearest tunnel's first, off the scan's frame where it can be and never over a find, gas or lava the scan shows. One past the frame has a tick from it to its tunnel, broken where it would cross an ore or a warning, so it is not read as the frame's own. A tunnel with no such place, or whose distance is written already, has none. The frame's name is written first, over its top left corner and in the frame's colour, and is always there while the frame is in view.
+
+**A pod that is elsewhere (A).** When the pod is not in the level or cut shown, its mark is hollow and dim and says how far off it is: `POD 48 M UP`, `POD 24 M SOUTH`. Outlines are named the same way, by compass.
+
+**The look (A).** A terminal's glass (`theme/crt.json`: backdrop, scanlines, frames, type), with the scanlines stopped at the views, as they would dim every other row of single-block ore. The large view has the bright frame. The crosshair, the scan's frame and the depth colours of the view from above are `map…` keys in `theme/scanner.json`. A label is written only where it is whole and clear of the crosshair, the pod and other labels, so a small view with no room beside its shaft shows the zones' lines and not their names. A quest popup waits until the map closes, as it does for the scanner's full view.
+
 ## Crafted first-tier parts (#536, A)
 
 **Problem.** The user decided on 2026-10-12 that every first-tier pod part is crafted, not bought, as the scanner's is ([above](#the-crafted-scanner-483-a)). A Mole's drill, hull, engine, tank, radiator and bay are tier 0 stock parts, and the lights, hopper, liner, sounder, brace and heat shield have none; tier 1 of each was a purchase ($100 to $750). Crafting must not make the opening noticeably cheaper or slower by accident.
@@ -3883,11 +3911,13 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 
 ## The rescue tug (#1627, A)
 
-**Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig and tows only a wreck, with tiered fuel tanks and fuel managed as in any pod (2026-11-30).
+**Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig and tows only a wreck (reversed 2026-12-22: any pod, and no cap), with tiered fuel tanks and fuel managed as in any pod (2026-11-30).
 
-**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows only a wreck, at one fixed load whatever the wreck holds. Each member has one tug out at a time. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
+**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows any pod a Mole can tow, wreck or working, at one fixed load whatever that pod holds (#2276), under the same rules on whose pod it is. A member may buy any number of tugs (#2271), but a tug never keeps a due Mole out: four Mole places are kept from sales, and a Mole with no place moves a parked tug off one or takes it back for its price. A working pod loaded past its own climb limit is refused, so a tug is no freight lift. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
 
 **Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $500), 15.4 (tier 3, $1,250, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank layer 3's (831 m, about 11.5 L).
+
+**The way home (#2276, A).** A tug has the tier 2 return gauge built in: its FUEL gauge marks the climb to the pad plus the drive straight across to the hangar bay, chimes as the tank nears it, and the pilot is told once in words. In the playtest a tug dropped most of the shaft with a wreck in tow. A towing tug falls only when its rotor stops, which is a dry tank or a released key: the 30 load is under the climb limit (50) and the brake limit (59). A stock tank covers the trip when flown directly: 319 m down, 100 blocks across and back and the climb with the tow leave 2.4 of 7 L (`TugTripTest`), so the tank and thrust are unchanged.
 
 **The ladder.** By hand: a crewmate and a tow cable (#425). Bought: the tug, for a solo player or a crew whose pods are down, its range bought tier by tier. Mastery: none; a wreck is still the player's to fetch.
 
@@ -3898,7 +3928,7 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 **Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
 
 **Open questions.**
-- Should a tug tow another charter's wreck? Today the cable's access rule decides, as for any tow.
+- Should a tug tow another charter's pod? Today the cable's access rule decides, as for any tow.
 - Should the hangar refund a tug that docks without a wreck? The user said no (2026-11-30).
 
 ## Moving parts to a bigger chassis (#1681, A)

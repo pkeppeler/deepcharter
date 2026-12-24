@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
@@ -25,7 +26,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The charters' accounts in vanilla's scoreboard sidebar (#1940, ADR 0173), on this client. Vanilla draws it; this
  * wraps vanilla's element so that, while the sidebar shows the charters' objective ({@link CharterSidebar#OBJECTIVE}),
- * it is drawn only when the player has not hidden it ({@link CharterSidebarKeys}) and its box overlaps no other part of
+ * it is drawn only when it lists two or more charters ({@link #compares}), the player has not hidden it ({@link
+ * CharterSidebarKeys}) and its box overlaps no other part of
  * the HUD that {@link HudKeepClear} lists: seated, the cockpit and the scanner's bezel take the right of the screen, so
  * it steps aside there and comes back on foot. A host's own objective in the slot is drawn as vanilla draws it.
  *
@@ -103,25 +105,67 @@ public final class CharterSidebarHud {
     }
 
     /**
-     * Where vanilla draws the charters' sidebar on a GUI {@code guiWidth} x {@code guiHeight}, whether or not it is
-     * drawn now; empty when the sidebar shows another objective or none, and when no charter is founded yet, as
-     * vanilla would draw the title over no rows.
+     * Whether the charters' objective lists enough charters to show (#2266). Read from the rows this client has now, so
+     * the sidebar comes and goes as charters do, with no rejoin.
      */
-    public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
-        return objective(client).flatMap(objective -> box(client.font, objective, guiWidth, guiHeight));
+    public static boolean compares(Objective objective) {
+        return objective.getScoreboard().listPlayerScores(objective).stream()
+                        .filter(entry -> CharterSidebar.isCharterRow(entry.owner()))
+                        .count()
+                >= CharterSidebar.FEWEST_CHARTERS;
     }
 
-    private static Optional<HudKeepClear.Rect> box(Font font, Objective objective, int guiWidth, int guiHeight) {
-        Scoreboard scoreboard = objective.getScoreboard();
-        NumberFormat format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
-        List<PlayerScoreEntry> rows = scoreboard.listPlayerScores(objective).stream()
+    /**
+     * Where vanilla draws the charters' sidebar on a GUI {@code guiWidth} x {@code guiHeight}, whether or not it is
+     * drawn now; empty when the sidebar shows another objective or none, and with fewer than {@link
+     * CharterSidebar#FEWEST_CHARTERS} charters, when the sidebar is not drawn at all (#2266).
+     */
+    public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
+        return objective(client)
+                .filter(CharterSidebarHud::compares)
+                .map(objective -> box(client.font, objective, guiWidth, guiHeight));
+    }
+
+    /** The rows vanilla draws, in its order. */
+    private static List<PlayerScoreEntry> rows(Objective objective) {
+        return objective.getScoreboard().listPlayerScores(objective).stream()
                 .filter(entry -> !entry.isHidden())
                 .sorted(VANILLA_ORDER)
                 .limit(MAX_ROWS)
                 .toList();
-        if (rows.isEmpty()) {
-            return Optional.empty();
+    }
+
+    /** How much of a charter's money the drawn sidebar says. */
+    public enum Says {
+        NOTHING,
+        /** Its balance, but not the debt it owes, whose row is past the last one drawn. */
+        BALANCE,
+        /** Its balance and whatever it owes. */
+        ALL
+    }
+
+    /**
+     * What the sidebar says now, on a GUI {@code guiWidth} x {@code guiHeight}, of the charter whose own row has the
+     * holder {@code row} and which owes something when {@code owes}. The money line leaves out what is said here, so no
+     * figure shows twice (#2266).
+     */
+    public static Says says(Minecraft client, int guiWidth, int guiHeight, String row, boolean owes) {
+        Optional<Objective> objective = objective(client);
+        if (objective.isEmpty() || !drawn(client, guiWidth, guiHeight)) {
+            return Says.NOTHING;
         }
+        List<String> owners =
+                rows(objective.get()).stream().map(PlayerScoreEntry::owner).toList();
+        if (!owners.contains(row)) {
+            return Says.NOTHING;
+        }
+        return !owes || owners.contains(CharterSidebar.debtRow(row)) ? Says.ALL : Says.BALANCE;
+    }
+
+    private static HudKeepClear.Rect box(Font font, Objective objective, int guiWidth, int guiHeight) {
+        Scoreboard scoreboard = objective.getScoreboard();
+        NumberFormat format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
+        List<PlayerScoreEntry> rows = rows(objective);
         int widest = font.width(objective.getDisplayName());
         int colon = font.width(":");
         for (PlayerScoreEntry row : rows) {
@@ -134,7 +178,7 @@ public final class CharterSidebarHud {
         int left = guiWidth - widest - EDGE - BACKDROP;
         int right = guiWidth - EDGE + BACKDROP;
         int top = bottom - rowsHeight - LINE - 1;
-        return Optional.of(new HudKeepClear.Rect("charter accounts", left, top, right - left, bottom - top));
+        return new HudKeepClear.Rect("charter accounts", left, top, right - left, bottom - top);
     }
 
     /**
@@ -150,8 +194,9 @@ public final class CharterSidebarHud {
         if (box.isEmpty() || box.get().overlaps(AccountHud.crosshair(guiWidth, guiHeight))) {
             return false;
         }
-        // The top margin is for the notch, in the middle: the sidebar at the right edge stays.
-        return HudKeepClear.rectsExcept(SOURCE, client, guiWidth, guiHeight).stream()
+        // Not the money line either: it asks whether this is drawn, so asking it here would never end. The top margin
+        // is for the notch, in the middle: the sidebar at the right edge stays.
+        return HudKeepClear.rectsExcept(Set.of(SOURCE, AccountHud.KEEP_CLEAR), client, guiWidth, guiHeight).stream()
                 .noneMatch(
                         rect -> !rect.what().equals(HudTop.STRIP) && box.get().overlaps(rect));
     }
