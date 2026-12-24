@@ -251,8 +251,7 @@ public final class LaterStart {
         for (UUID id : started.get().unfitted()) {
             guard(server, "pod", () -> fitOut(server, data, id));
         }
-        if (StageKits.of(started.get().stage(), started.get().crew()).pods().stream()
-                .anyMatch(rig -> rig.chassis().equals(Chassis.BADGER))) {
+        if (started.get().badger()) {
             guard(server, "badger", () -> BadgerWreck.takeAway(server.overworld()));
         }
     }
@@ -281,7 +280,7 @@ public final class LaterStart {
         join(server, player, charter);
         if (started.charter().isEmpty()) {
             data.setCharter(charter);
-            setAccount(server, charter, kit);
+            requireDone(LaterStartMoney.put(server, charter, started.stage(), started.crew()));
             Charters.recordDeepestPoint(
                     server,
                     charter,
@@ -292,18 +291,22 @@ public final class LaterStart {
                 player,
                 StageKits.rig(started.stage(), started.crew(), numberOf(data, id))
                         .suit());
-        player.sendSystemMessage(
-                Component.translatable("deepcharter.start.crew", started.stage().title(), time(kit.minutes())));
+    }
+
+    /**
+     * Whether a later start still has {@code player}'s Mole to tell them of, together with the pod that has their
+     * parts: the hangar then says nothing of it, since to a pilot of a bigger pod it is a spare.
+     */
+    public static boolean speaksFor(MinecraftServer server, UUID player) {
+        return StartData.get(server)
+                .started()
+                .filter(started ->
+                        started.number(player).isEmpty() || started.unfitted().contains(player))
+                .isPresent();
     }
 
     private static int numberOf(StartData data, UUID player) {
         return data.started().flatMap(started -> started.number(player)).orElseThrow();
-    }
-
-    private static Component time(int minutes) {
-        return minutes < 60
-                ? Component.translatable("deepcharter.start.minutes", minutes)
-                : Component.translatable("deepcharter.start.hours", minutes / 60, minutes % 60);
     }
 
     /** Records what {@code charter} has behind it at {@code stage}: messages, handbook steps and the first tow. */
@@ -347,11 +350,6 @@ public final class LaterStart {
         }
     }
 
-    /** The one place a stage's money comes from. */
-    private static void setAccount(MinecraftServer server, CharterId charter, StageKits.Kit kit) {
-        requireDone(LaterStartMoney.put(server, charter, kit));
-    }
-
     private static void requireDone(Optional<CharterRefusal> refusal) {
         if (refusal.isPresent()) {
             throw new IllegalStateException("a later start was refused: " + refusal.get());
@@ -388,6 +386,7 @@ public final class LaterStart {
         if (rig.chassis().equals(Chassis.MOLE)) {
             fit(server, mole.get(), rig, charter);
             data.fitted(id);
+            ArrivalLines.tell(player, started, mole.get(), Optional.empty(), true);
             return;
         }
         ServerLevel level = server.overworld();
@@ -419,6 +418,11 @@ public final class LaterStart {
         }
         ObjectiveMemory.practised(player, Optional.of(mole.get().getUUID()));
         data.fitted(id);
+        if (rig.chassis().equals(Chassis.BADGER)) {
+            data.setBadger();
+        }
+        boolean inBay = pod.getX() < bay.get().getX() + APRON_EAST / 2.0;
+        ArrivalLines.tell(player, started, pod, mole, inBay);
     }
 
     private static void fit(MinecraftServer server, PodEntity pod, StageKits.Rig rig, CharterId charter) {

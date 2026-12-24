@@ -33,7 +33,9 @@ import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.rampup.RampUpData;
 import io.github.pkeppeler.deepcharter.start.LaterStart;
@@ -79,6 +81,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -114,6 +117,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
     /** From a hall's floor to the way over its roof. */
     private static final int HALL_ROWS = 8;
 
+    /** The chat's width, in GUI pixels, as a new player has it. */
+    private static final int CHAT_WIDTH = 320;
+
     private final Stage stage;
     private final int crew;
 
@@ -127,7 +133,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
     private Optional<String> nextStep() {
         return switch (stage) {
             case LAYER_2 -> Optional.of("handbook/first_breach/breach_workings");
-            case WRECK_FOUND -> Optional.of("handbook/company_property/tow_prospector");
+            case WRECK_FOUND -> Optional.of("handbook/company_property/find_prospector");
             case LAYER_3, LAYER_4, LAYER_4_BOTTOM -> Optional.empty();
         };
     }
@@ -169,16 +175,17 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 theWorldSaysSo(running);
                 theShaftIsDug(running);
                 require(LaterStart.begin(running, stage).isPresent(), "a world that was started late is started again");
-                mocks.forEach(LaterStartCases::heardOneLine);
             });
+            mocks.forEach(mock -> readTheirLines(context, server, mock));
             MockPlayer late = server.computeOnServer(running -> arrive(running, crew + 1));
             settle(context, server, crew + 1);
             server.runOnServer(running -> {
                 everybodyHasTheirShare(running);
-                heardOneLine(late);
             });
+            readTheirLines(context, server, late);
             if (stage == Stage.WRECK_FOUND) {
                 theDigLetsItsChunksGo(context, server);
+                aMoleCanTowHer(context, server);
             }
             if (stage.layer() >= 3) {
                 theShrineHasTheWreck(context, server, stage == Stage.LAYER_3);
@@ -513,6 +520,11 @@ abstract class LaterStartCases implements FabricClientGameTest {
     /** An open column from {@code top} down to row {@code foot}. */
     private record Way(BlockPos top, int foot) {}
 
+    /** The rows of {@code way} that a pilot goes down and up: its end, or all of a shorter one. */
+    private static int trip(Way way) {
+        return Math.min(TRIP_ROWS, way.top().getY() - way.foot());
+    }
+
     /** The first row over the crust in the floor of {@code layer}. */
     private static int over(int layer) {
         return CampaignBands.layer(layer).minY() + CampaignBands.crustRows();
@@ -527,17 +539,83 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return ways(server.overworld(), started(server).shaft().orElseThrow()).getLast();
     }
 
-    /** Of what a later start says, a player reads one line, and no old message plays. */
-    private static void heardOneLine(MockPlayer mock) {
-        List<String> chat =
-                mock.chatMessages().stream().map(line -> line.getString()).toList();
-        LOGGER.info("[later-start] {} read {}", mock.player().getScoreboardName(), chat);
-        require(
-                chat.stream().filter(line -> line.startsWith("Later start:")).count() == 1,
-                "a player should read the stage's line once: " + chat);
-        require(
-                mock.payloadsOf(TransmissionPayload.class).isEmpty(),
-                "an old message plays: " + mock.payloadsOf(TransmissionPayload.class));
+    /** Three lines for each player, true for their own pod, two rows of chat at most, and no old message plays. */
+    private void readTheirLines(ClientGameTestContext context, TestServerContext server, MockPlayer mock) {
+        List<Component> ours = server.computeOnServer(running -> {
+            List<Component> chat = List.copyOf(mock.chatMessages());
+            LOGGER.info(
+                    "[later-start] {} read {}",
+                    mock.player().getScoreboardName(),
+                    chat.stream().map(Component::getString).toList());
+            int number = started(running).players().indexOf(mock.player().getUUID()) + 1;
+            Chassis chassis = StageKits.rig(stage, crew, number).chassis();
+            PodEntity pod = podOf(running, mock.player().getUUID(), chassis);
+            List<Component> said = chat.stream()
+                    .filter(line -> !line.getString().contains("signed on with")
+                            && !line.getString().contains("joined the game")
+                            && !line.getString().startsWith("Signed on with"))
+                    .toList();
+            require(said.size() == 3, "a player should read three lines: " + said);
+            boolean inBay = pod.getX()
+                    < Colony.anchor(running, ColonyAnchor.HANGAR).orElseThrow().getX() + 8;
+            String own = said.getFirst().getString();
+            require(
+                    own.startsWith(PodTowing.nameOf(pod).getString() + ", "
+                            + (inBay ? "in the HANGAR, has your parts." : "by the HANGAR door, has your parts.")),
+                    "the pod with the parts is " + PodTowing.nameOf(pod).getString() + " and they read: " + own);
+            require(
+                    own.contains("is a spare") == !chassis.equals(Chassis.MOLE),
+                    "a spare Mole is told of wrongly: " + own);
+            require(said.get(1).getString().startsWith("Later start, "), "no line on the stage: " + said);
+            String more = said.getLast().getString();
+            require(
+                    more.contains("For a Prospector") == (stage.layer() > 2 && chassis.equals(Chassis.MOLE))
+                            && more.contains("tow cable") == (stage == Stage.WRECK_FOUND),
+                    "the last line is not this player's: " + more);
+            require(
+                    mock.payloadsOf(TransmissionPayload.class).isEmpty(),
+                    "an old message plays: " + mock.payloadsOf(TransmissionPayload.class));
+            return said;
+        });
+        List<String> tooLong = context.computeOnClient(client -> ours.stream()
+                .filter(line -> client.font.split(line, CHAT_WIDTH).size() > 2)
+                .map(line -> client.font.width(line) + " px: " + line.getString())
+                .toList());
+        require(tooLong.isEmpty(), "over two rows of chat: " + tooLong);
+    }
+
+    /** The wreck lies where the line says, and a Mole of the crew can lift it. */
+    private static void aMoleCanTowHer(ClientGameTestContext context, TestServerContext server) {
+        ClientWait.until(
+                context,
+                "the wreck at the passage's end",
+                () -> server.computeOnServer(running -> theWreck(running).isPresent()),
+                () -> "no Prospector there");
+        server.runOnServer(running -> {
+            PodEntity wreck = theWreck(running).orElseThrow();
+            PodEntity mole =
+                    Hangar.moleOf(running, started(running).players().getLast()).orElseThrow();
+            Vec3 stood = mole.position();
+            mole.setPos(wreck.position().add(3, 0, 0));
+            PodTowing.attach(mole, wreck);
+            require(!PodLoad.of(mole).cannotClimb(), "a Mole cannot climb with her");
+            PodTowing.detach(wreck);
+            mole.setPos(stood);
+        });
+    }
+
+    /** The wreck, once her chunk and what stands in it are loaded: this asks for them. */
+    private static Optional<PodEntity> theWreck(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        BlockPos at = LayerStructures.prospector(level).orElseThrow().origin();
+        level.getChunkAt(at);
+        return level
+                .getEntitiesOfClass(
+                        PodEntity.class,
+                        new AABB(at).inflate(4),
+                        pod -> pod.chassis().equals(Chassis.PROSPECTOR))
+                .stream()
+                .findFirst();
     }
 
     /**
@@ -567,7 +645,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     "[later-start] {}: {} rows down and up take {} of {} L", stage, rows, litres, stats.tankLitres());
             require(litres < stats.tankLitres(), "one tank does not cover the shaft: " + litres + " L");
             double middle = own.chassis().boreWidth() % 2 == 0 ? 1 : 0.5;
-            own.setPos(mouth.getX() + middle, way.foot() + TRIP_ROWS, mouth.getZ() + middle);
+            own.setPos(mouth.getX() + middle, way.foot() + trip(way), mouth.getZ() + middle);
+            require(level.noCollision(own), "the pilot would start in rock at " + own.position());
             // Plain rock with ore in it under the crust the pilot bores through: what they would find there is luck.
             BlockPos under = mouth.atY(way.foot() - 1);
             for (BlockPos pos : BlockPos.betweenClosed(under.offset(-2, -DIG_ROWS, -2), under.offset(3, 0, 3))) {
@@ -586,14 +665,15 @@ abstract class LaterStartCases implements FabricClientGameTest {
             require(pilot.player().startRiding(own), "the pilot cannot board their pod");
             return own;
         });
-        int foot = server.computeOnServer(running -> last(running).foot());
+        // Back within a row of where they set out: the side shaft's top is under a passage's roof.
+        int back = server.computeOnServer(running -> last(running).foot() + trip(last(running)) - 1);
         boolean[] full = {false};
         for (int tick = 0; tick < TRIP_TICKS; tick++) {
             boolean home = server.computeOnServer(running -> {
                 full[0] |= !pod.cargo().entries().isEmpty();
                 boolean braking = !pod.onGround() && -pod.getDeltaMovement().y > EarlyRunModel.DRIVE_DOWN_SINK;
                 pilot.setInput(full[0] ? Inputs.JUMP : braking ? BoreBot.withRotor(Inputs.SPRINT) : Inputs.SPRINT);
-                return full[0] && pod.getY() >= foot + TRIP_ROWS;
+                return full[0] && pod.getY() >= back;
             });
             if (home) {
                 break;
@@ -603,7 +683,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         server.runOnServer(running -> {
             pilot.releaseInput();
             require(
-                    full[0] && pod.getY() >= foot + TRIP_ROWS && pilot.player().getVehicle() == pod,
+                    full[0] && pod.getY() >= back && pilot.player().getVehicle() == pod,
                     "the pilot did not come home with ore: they are at "
                             + pilot.player().position() + ", their pod at " + pod.position() + " with "
                             + pod.cargo().entries());

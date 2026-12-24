@@ -97,7 +97,7 @@ public final class HandbookProgress {
         // The Prospector's chapter is the last: past layer 2 every step is done.
         Optional<Identifier> next = layer > 2
                 ? Optional.empty()
-                : Optional.of(inLayer ? HandbookTriggers.TOW_PROSPECTOR : HandbookTriggers.BREACH_WORKINGS);
+                : Optional.of(inLayer ? HandbookTriggers.FIND_PROSPECTOR : HandbookTriggers.BREACH_WORKINGS);
         HandbookChapters.all(server).stream()
                 .flatMap(chapter -> chapter.value().directives().stream())
                 .map(HandbookChapter.Entry::id)

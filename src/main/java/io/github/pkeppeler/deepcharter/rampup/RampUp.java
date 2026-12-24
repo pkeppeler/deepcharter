@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.LongStream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
@@ -69,12 +70,14 @@ public final class RampUp {
     /** The longest anybody has played in this world, who has left included, in ticks. 0 when it cannot be told. */
     public static long longestPlayed(MinecraftServer server) {
         RampUpData data = RampUpData.get(server);
-        return data.isReadable()
-                ? data.entries().stream()
-                        .mapToLong(RampUpData.Entry::played)
-                        .max()
-                        .orElse(0)
-                : 0;
+        // A row is written as its player joins, leaves or reaches a mark, so who is here now is asked.
+        return LongStream.concat(
+                        data.isReadable()
+                                ? data.entries().stream().mapToLong(RampUpData.Entry::played)
+                                : LongStream.empty(),
+                        server.getPlayerList().getPlayers().stream().mapToLong(RampUp::playTime))
+                .max()
+                .orElse(0);
     }
 
     /** The player's play time in this world, in ticks. */

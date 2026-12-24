@@ -26,6 +26,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.level.GameType;
 
 /**
@@ -68,6 +69,12 @@ public class LaterStartRefusedClientTest implements FabricClientGameTest {
         RampUpData walked = new RampUpData();
         walked.put(new RampUpData.Entry(UUID.randomUUID(), "gone", true, 24_001, Map.of()));
         WorldData.with(server, RampUpData.TYPE, walked, () -> refusedAs(server, "long"));
+        // The one who never left has no such row yet: their own statistic says it.
+        ServerPlayer host = server.getPlayerList().getPlayers().getFirst();
+        int played = host.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME));
+        host.getStats().setValue(host, Stats.CUSTOM.get(Stats.PLAY_TIME), 24_001);
+        refusedAs(server, "long");
+        host.getStats().setValue(host, Stats.CUSTOM.get(Stats.PLAY_TIME), played);
         CharterData left = new CharterData();
         left.found(player, "Left", CharterId.random());
         left.leave(player);

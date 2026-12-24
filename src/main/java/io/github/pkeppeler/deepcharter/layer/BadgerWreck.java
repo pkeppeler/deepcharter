@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -114,7 +115,7 @@ public final class BadgerWreck {
     /**
      * Takes the wreck off its shrine for a crew that has its Badger already, in a world started late (#2345): the
      * world has one. Does nothing while the shrine's chunk is not loaded, so it is asked again and again. The Notes
-     * and the offering stay.
+     * and the offering stay, and so does a wreck that somebody has on a cable.
      */
     public static void takeAway(ServerLevel level) {
         ChunkPos at = BadgerShrine.chunk(level.getSeed());
@@ -132,6 +133,7 @@ public final class BadgerWreck {
         for (PodEntity pod : level.getEntitiesOfClass(PodEntity.class, column)) {
             if (pod.chassis().equals(Chassis.BADGER)
                     && pod.hull() <= 0
+                    && !PodTowing.isTowed(pod)
                     && PodComponents.registration(pod).isEmpty()) {
                 pod.discard();
                 DeepCharter.LOGGER.info("Took the Badger's wreck {} off its shrine: a crew has it", pod.getUUID());

@@ -39,6 +39,7 @@ public final class StartData extends SavedData {
      * @param unfitted those of them whose pod is not fitted out yet
      * @param shaft    the pad's ground block in the middle of the shaft's mouth, once it is chosen
      * @param dug      how many slabs of the shafts are dug, or {@link #ALL_DUG}
+     * @param badger   whether the stage has handed out the world's one Badger
      */
     public record Started(
             Stage stage,
@@ -47,7 +48,8 @@ public final class StartData extends SavedData {
             List<UUID> players,
             List<UUID> unfitted,
             Optional<BlockPos> shaft,
-            int dug) {
+            int dug,
+            boolean badger) {
         static final int ALL_DUG = -1;
 
         private static final Codec<Started> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -57,7 +59,8 @@ public final class StartData extends SavedData {
                         UUIDUtil.CODEC.listOf().fieldOf("players").forGetter(Started::players),
                         UUIDUtil.CODEC.listOf().fieldOf("unfitted").forGetter(Started::unfitted),
                         BlockPos.CODEC.optionalFieldOf("shaft").forGetter(Started::shaft),
-                        Codec.INT.fieldOf("dug").forGetter(Started::dug))
+                        Codec.INT.fieldOf("dug").forGetter(Started::dug),
+                        Codec.BOOL.fieldOf("badger").forGetter(Started::badger))
                 .apply(instance, Started::new));
 
         public Started {
@@ -77,7 +80,7 @@ public final class StartData extends SavedData {
         }
 
         private Started withCharter(CharterId id) {
-            return new Started(stage, crew, Optional.of(id), players, unfitted, shaft, dug);
+            return new Started(stage, crew, Optional.of(id), players, unfitted, shaft, dug, badger);
         }
 
         private Started withPlayer(UUID player) {
@@ -85,21 +88,25 @@ public final class StartData extends SavedData {
             all.add(player);
             List<UUID> waiting = new ArrayList<>(unfitted);
             waiting.add(player);
-            return new Started(stage, crew, charter, all, waiting, shaft, dug);
+            return new Started(stage, crew, charter, all, waiting, shaft, dug, badger);
         }
 
         private Started withFitted(UUID player) {
             List<UUID> waiting = new ArrayList<>(unfitted);
             waiting.remove(player);
-            return new Started(stage, crew, charter, players, waiting, shaft, dug);
+            return new Started(stage, crew, charter, players, waiting, shaft, dug, badger);
+        }
+
+        private Started withBadger() {
+            return new Started(stage, crew, charter, players, unfitted, shaft, dug, true);
         }
 
         private Started withShaft(BlockPos at) {
-            return new Started(stage, crew, charter, players, unfitted, Optional.of(at), dug);
+            return new Started(stage, crew, charter, players, unfitted, Optional.of(at), dug, badger);
         }
 
         private Started withDug(int slabs) {
-            return new Started(stage, crew, charter, players, unfitted, shaft, slabs);
+            return new Started(stage, crew, charter, players, unfitted, shaft, slabs, badger);
         }
     }
 
@@ -144,7 +151,8 @@ public final class StartData extends SavedData {
         if (state.orThrow().isPresent()) {
             throw new IllegalStateException("this world is started already");
         }
-        state.set(Optional.of(new Started(stage, crew, Optional.empty(), List.of(), List.of(), Optional.empty(), 0)));
+        state.set(Optional.of(
+                new Started(stage, crew, Optional.empty(), List.of(), List.of(), Optional.empty(), 0, false)));
         setDirty();
     }
 
@@ -163,6 +171,10 @@ public final class StartData extends SavedData {
 
     void fitted(UUID player) {
         change(started -> started.withFitted(player));
+    }
+
+    void setBadger() {
+        change(Started::withBadger);
     }
 
     void setShaft(BlockPos at) {

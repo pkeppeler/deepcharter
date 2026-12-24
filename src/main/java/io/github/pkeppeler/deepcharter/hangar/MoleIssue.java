@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.start.LaterStart;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashSet;
@@ -290,7 +291,9 @@ public final class MoleIssue {
             data.markFounded();
         }
         // Chat, not the action bar: the player may be anywhere and should still find it when they look.
-        owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued", serial));
+        if (!LaterStart.speaksFor(server, owner.getUUID())) {
+            owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued", serial));
+        }
         if (first) {
             giveSpareFuel(owner);
         }
@@ -305,6 +308,9 @@ public final class MoleIssue {
     static void giveSpareFuel(ServerPlayer owner) {
         int count = HangarTuning.DEFAULT.spareBiofuel();
         int dropped = giveBiofuel(owner, count);
+        if (dropped == 0 && LaterStart.speaksFor(owner.level().getServer(), owner.getUUID())) {
+            return;
+        }
         Component key = Component.keybind("key.inventory");
         owner.sendSystemMessage(
                 dropped == 0
