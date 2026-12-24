@@ -1058,6 +1058,21 @@ public class ObjectiveLineTest {
             respawn(player);
             expectTold(helper, player, false, "the only tug is out of the loaded world");
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "a wreck, the only tug not loaded");
+            // One dry and one out of the loaded world: the line is not about the dry one, so it points nowhere.
+            PodEntity newer = buyTug(helper, scene);
+            newer.setStranded(true);
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            player,
+                            ObjectiveState.FOOT_WRECK,
+                            "wreck.board",
+                            "the newer tug dry, the older not loaded"),
+                    null,
+                    "no arrow to the dry tug");
+            newer.discard();
             return () -> {
                 List<String> offers = scene.pilot().chatMessages().stream()
                         .map(Component::getContents)

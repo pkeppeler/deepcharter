@@ -1314,7 +1314,6 @@ public class TowJobTest {
         return there;
     }
 
-    // ADR 0208: the job's steps are on the objective line, for the one doing it and not for a crewmate by.
     @GameTest(environment = "deepcharter-test:tow_job_f", maxTicks = JOB_TICKS)
     public void aFuelledTugOutOfTheLoadedWorldIsNotCalledDry(GameTestHelper helper) {
         inHangarAndYard(
@@ -1340,6 +1339,7 @@ public class TowJobTest {
                 }));
     }
 
+    // ADR 0208: the job's steps are on the objective line, for the one doing it and not for a crewmate by.
     @GameTest(environment = "deepcharter-test:tow_job_e", maxTicks = JOB_TICKS)
     public void theObjectiveLineNamesEachStepToTheOneDoingIt(GameTestHelper helper) {
         inHangarAndYard(
