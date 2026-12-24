@@ -79,7 +79,8 @@ public final class SharedWaypoints extends SavedData {
     }
 
     private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, Body.CODEC);
-    private static final Codec<SharedWaypoints> CODEC = VERSIONED_CODEC.xmap(SharedWaypoints::new, SharedWaypoints::versioned);
+    private static final Codec<SharedWaypoints> CODEC =
+            VERSIONED_CODEC.xmap(SharedWaypoints::new, SharedWaypoints::versioned);
     // Datafixer type: as for CharterData (ADR 0007), vanilla's fixers find nothing of theirs in a file that carries our
     // own version.
     public static final SavedDataType<SharedWaypoints> TYPE =

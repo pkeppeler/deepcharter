@@ -1,0 +1,214 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
+import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
+import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
+import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
+import io.github.pkeppeler.deepcharter.test.support.WaypointScene.Place;
+import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Add;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Share;
+import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
+import java.util.List;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.minecraft.core.BlockPos;
+
+/**
+ * Evidence scenario "crew-map" (#2290) with two players: the same mine on the pilot's map before and after the crew
+ * map is fitted, in each view, the mate at work in it, a waypoint the mate shares and one the pilot does.
+ */
+public class CrewMapScenario extends EvidenceScenario {
+    /** A window whose GUI is 320 x 240 at scale 2. */
+    private static final int[] SMALL_WINDOW = {640, 480};
+
+    private static final int ZOOM = 6;
+
+    @Override
+    protected String name() {
+        return "crew-map";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            awaitWorld(context);
+            BlockPos ground = WreckMarkerScene.platform(context, singleplayer);
+            WreckMarkerScene.seat(context, singleplayer);
+            WaypointScene.fit(singleplayer, ComponentTrack.SCANNER);
+            ClientWait.until(context, "a scan", ScannerViewScreen::opens);
+            BlockPos gallery = ground.offset(44, -78, 0);
+            MockPlayer mate = CrewMapScene.mate(context, singleplayer, "Riggs", gallery);
+            digOwn(singleplayer, ground);
+            CrewMapScene.dug(
+                    singleplayer,
+                    mate,
+                    List.of(
+                            box(ground.offset(29, -80, -1), ground.offset(31, 0, 1)),
+                            box(ground.offset(30, -79, -1), ground.offset(46, -77, 1)),
+                            box(ground.offset(2, -45, -1), ground.offset(30, -43, 1)),
+                            box(ground.offset(-32, -90, -25), ground.offset(-30, 0, -23)),
+                            box(ground.offset(-31, -70, -25), ground.offset(20, -68, -23))));
+            singleplayer.getServer().runOnServer(server -> {
+                BlockPos vein = ground.offset(16, -44, 0);
+                int depth = Depth.of(mate.player().level(), vein.getY());
+                WaypointScene.open(mate.player());
+                Waypoints.handle(
+                        mate.player(),
+                        new Add(
+                                "Gold vein",
+                                WaypointMark.DIAMOND,
+                                new Waypoint.Spot(vein.getX(), depth, vein.getZ())));
+                Waypoints.handle(mate.player(), new Share(1, true));
+            });
+            for (ComponentTrack part : CrewMapScene.PARTS) {
+                if (part != ComponentTrack.MAP_CREW) {
+                    WaypointScene.fit(singleplayer, part);
+                }
+            }
+            WaypointScene.give(
+                    context,
+                    singleplayer,
+                    List.of(new Place("Great cave", WaypointMark.RING, ground.offset(-16, -60, 0))));
+            quiet(context);
+            BlockPos middle = ground.offset(4, -46, 0);
+            Consumer<ExploredViewScreen> westEast = screen -> {
+                screen.enlarge(1);
+                screen.zoomTo(ZOOM);
+                screen.moveTo(middle);
+            };
+            map(context, "crew-map-before", westEast);
+            closeMap(context);
+            WaypointScene.fit(singleplayer, ComponentTrack.MAP_CREW);
+            ClientWait.until(
+                    context,
+                    "the mate's waypoint",
+                    client -> ClientWaypoints.rows(client).size() == 2);
+            map(context, "crew-map-west-east", westEast);
+            shot(context, "crew-map-close", screen -> {
+                screen.zoomTo(ZOOM + 2);
+                screen.moveTo(ground.offset(24, -52, 0));
+            });
+            shot(context, "crew-map-from-above", screen -> {
+                screen.zoomTo(ZOOM);
+                screen.enlarge(3);
+                screen.moveTo(middle);
+            });
+            shot(context, "crew-map-one-level", screen -> screen.showAllDepths(false));
+            shot(context, "crew-map-north-south", screen -> {
+                screen.showAllDepths(true);
+                screen.enlarge(2);
+            });
+            context.runOnClient(client -> westEast.accept(ClientSession.screen(client, ExploredViewScreen.class)));
+            // The mate digs on while the map is open.
+            for (int step = 1; step <= 20; step++) {
+                BlockPos next = gallery.offset(2 + step, 0, 0);
+                CrewMapScene.dug(
+                        singleplayer, mate, List.of(box(next.offset(0, -1, -1), next.offset(0, 1, 1))));
+                singleplayer
+                        .getServer()
+                        .runOnServer(server ->
+                                mate.player().teleportTo(next.getX() + 0.5, next.getY(), next.getZ() + 0.5));
+                tickFrames(context, 4);
+            }
+            screen(context, "crew-map-dug-on");
+            context.clickScreenButton("screen.deepcharter.waypoints.open");
+            ClientWait.screen(context, WaypointsScreen.class);
+            screen(context, "crew-map-list");
+            context.runOnClient(client -> ClientWaypoints.rows(client)
+                    .getFirst()
+                    .edit()
+                    .orElseThrow()
+                    .accept(ClientSession.screen(client, WaypointsScreen.class)));
+            ClientWait.screen(context, WaypointScreen.class);
+            context.clickScreenButton("screen.deepcharter.waypoints.share");
+            context.waitTicks(5); // tick-wait: the server answers
+            screen(context, "crew-map-shared");
+            context.getInput().resizeWindow(SMALL_WINDOW[0], SMALL_WINDOW[1]);
+            context.waitTicks(5); // tick-wait: the window's new size reaches the screen
+            screen(context, "crew-map-shared-small-window");
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            ClientWait.screen(context, WaypointsScreen.class);
+            screen(context, "crew-map-list-small-window");
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            ClientWait.screen(context, ExploredViewScreen.class);
+            shot(context, "crew-map-small-window", westEast);
+        }
+    }
+
+    private static BlockPos[] box(BlockPos from, BlockPos to) {
+        return new BlockPos[] {from, to};
+    }
+
+    /** The pilot's own shaft and tunnel. */
+    private static void digOwn(TestSingleplayerContext singleplayer, BlockPos ground) {
+        singleplayer.getServer().runOnServer(server -> {
+            for (BlockPos[] box : List.of(
+                    box(ground.offset(-1, -62, -1), ground.offset(1, 0, 1)),
+                    box(ground.offset(-22, -61, -1), ground.offset(0, -59, 1)))) {
+                ExploredProbe.dug(WreckMarkerScene.player(server), BlockPos.betweenClosed(box[0], box[1]));
+            }
+        });
+    }
+
+    private void map(ClientGameTestContext context, String name, Consumer<ExploredViewScreen> change) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, ExploredViewScreen.class);
+        ClientWait.until(
+                context,
+                "the map whole",
+                client ->
+                        !ClientSession.screen(client, ExploredViewScreen.class).loading());
+        shot(context, name, change);
+    }
+
+    private void shot(ClientGameTestContext context, String name, Consumer<ExploredViewScreen> change) {
+        context.runOnClient(client -> change.accept(ClientSession.screen(client, ExploredViewScreen.class)));
+        screen(context, name);
+    }
+
+    /** A still of the open screen at the window's own size, and a few frames of it for the recording. */
+    private void screen(ClientGameTestContext context, String name) {
+        context.waitTicks(12); // tick-wait: the screen draws, and the places of the crew arrive
+        int[] window = context.computeOnClient(client ->
+                new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
+        // The recording's frames are of the default window alone.
+        if (window[0] != SMALL_WINDOW[0]) {
+            tickFrames(context, 8);
+        }
+        context.takeScreenshot(TestScreenshotOptions.of(name)
+                .disableCounterPrefix()
+                .withSize(window[0], window[1])
+                .withDestinationDir(screenshotsDir()));
+    }
+
+    private static void closeMap(ClientGameTestContext context) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
+    }
+
+    /** Waits out the transmissions that founding and boarding fire. */
+    private static void quiet(ClientGameTestContext context) {
+        for (int round = 0; round < 8; round++) {
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            context.waitTicks(20); // tick-wait: the transmissions arrive over several seconds
+        }
+        context.runOnClient(client -> client.gui.toastManager().clear());
+    }
+}

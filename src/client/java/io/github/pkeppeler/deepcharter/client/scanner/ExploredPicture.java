@@ -1036,7 +1036,8 @@ final class ExploredPicture {
             // On rock a faint line is lost in the texture, so there it is nearly solid whatever its distance.
             int far = 230 - 170 * (Math.abs(outline[at]) - HALF_CUT) / (OUTLINE_REACH - HALF_CUT);
             int alpha = rank[at] == ROCK ? Math.max(far, 210) : far;
-            int colour = crews[at] ? shot.look().explored().crewColor() : shot.look().rulerLabelColor();
+            int colour =
+                    crews[at] ? shot.look().explored().crewColor() : shot.look().rulerLabelColor();
             if (!isScanned(at)) {
                 fill(image, at, 0, 0, size, size, ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
             } else if (marked[at] && size <= 2 * line) {

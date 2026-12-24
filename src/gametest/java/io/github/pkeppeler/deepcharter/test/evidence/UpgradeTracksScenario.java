@@ -39,7 +39,8 @@ public class UpgradeTracksScenario extends EvidenceScenario {
             ComponentTrack.SPOIL_HOPPER,
             ComponentTrack.MAP_MEMORY,
             ComponentTrack.MAP_ABOVE,
-            ComponentTrack.MAP_OUTLINES);
+            ComponentTrack.MAP_OUTLINES,
+            ComponentTrack.MAP_CREW);
     private static final int SETTLE_TICKS = 10;
 
     @Override

@@ -197,7 +197,9 @@ public final class WaypointScreen extends CrtScreen {
                         .map(now -> Stream.of(
                                         Stream.of(now.shown() ? "hide" : "show"),
                                         Stream.of(
-                                                ClientWaypoints.isFollowed(minecraft, now.id()) ? "followed" : "follow"),
+                                                ClientWaypoints.isFollowed(minecraft, now.id())
+                                                        ? "followed"
+                                                        : "follow"),
                                         Stream.of(ClientCrewWaypoints.isShared(now.id()) ? SHARED : "share")
                                                 .filter(any -> ClientWaypoints.hasCrew()))
                                 .flatMap(label -> label)
@@ -302,7 +304,8 @@ public final class WaypointScreen extends CrtScreen {
         }
         if (why.isEmpty() && switches.contains(SHARED)) {
             // Only while it is: that is when a player asks who sees it.
-            String who = Component.translatable("screen.deepcharter.waypoint.shared_note").getString();
+            String who = Component.translatable("screen.deepcharter.waypoint.shared_note")
+                    .getString();
             for (String line : CrtText.wrap(font, who, contentWidth(MARGIN))) {
                 CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
                 y += font.lineHeight;

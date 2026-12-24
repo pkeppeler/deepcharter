@@ -1,7 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.waypoint;
 
-import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
+import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.theme.WaypointLook;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
@@ -14,8 +14,8 @@ import io.github.pkeppeler.deepcharter.waypoint.CrewWaypointsPayload;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Follow;
-import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Request;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Keep;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Request;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Share;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Show;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.ShowCrews;
@@ -97,13 +97,7 @@ public final class ClientWaypoints {
                 colour,
                 shape,
                 PlaceMarker.toward(
-                        client,
-                        Component.literal(waypoint.name()),
-                        colour,
-                        shape,
-                        spot.x(),
-                        spot.depth(),
-                        spot.z()),
+                        client, Component.literal(waypoint.name()), colour, shape, spot.x(), spot.depth(), spot.z()),
                 waypoint.shown(),
                 false,
                 () -> ask(new ShowCrews(waypoint.id(), !waypoint.shown())),

@@ -476,8 +476,7 @@ public final class ExploredViewScreen extends Screen {
             return ClientExplored.highestSpace(at.get())
                     .map(pos -> line(Component.translatable("screen.deepcharter.scanner_view.open"), pos));
         }
-        return seen(mouseX, mouseY)
-                .map(seen -> line(named(seen), seen.pos()));
+        return seen(mouseX, mouseY).map(seen -> line(named(seen), seen.pos()));
     }
 
     /** What the line under the map calls a block: one that only the crew explored says so. */
@@ -964,7 +963,11 @@ public final class ExploredViewScreen extends Screen {
                     pane,
                     labels,
                     look,
-                    new Mark(mate.name(), placeOf(mate), CREWMATE, look.explored().crewColor()));
+                    new Mark(
+                            mate.name(),
+                            placeOf(mate),
+                            CREWMATE,
+                            look.explored().crewColor()));
         }
     }
 

@@ -9,12 +9,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.concurrent.locks.LockSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
@@ -22,34 +19,20 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * A crew's explored maps with no players and no running clock, and what one of them is sent of the others' (#2290), as
- * their client lays it out. The merge runs where {@code worker} says, on the caller's thread unless a test times it.
+ * their client lays it out. The merge runs on the caller's thread, so a payload is ready the tick after it is asked for.
  */
 public final class CrewProbe {
     private final ServerLevel level;
     private final ExploredMap own = new ExploredMap();
     private final Map<UUID, ExploredMap> crew = new LinkedHashMap<>();
-    private final CrewFeed feed;
+    private final CrewFeed feed = new CrewFeed(Runnable::run);
 
-    /** The client's side: the readings by number, and the cells of each cube. */
-    private final List<Reading> readings = new ArrayList<>();
-
-    private final Map<Long, short[]> cubes = new HashMap<>();
-    private boolean whole;
+    private final CrewView client = new CrewView();
     private long bytes;
     private int largest;
-    private int payloads;
-    private long slowestNanos;
-    private final long pause;
-
-    /** With the merge on {@code worker}, looked at every {@code pause} nanoseconds. */
-    public CrewProbe(ServerLevel level, Executor worker, long pause) {
-        this.pause = pause;
-        this.level = level;
-        this.feed = new CrewFeed(worker);
-    }
 
     public CrewProbe(ServerLevel level) {
-        this(level, Runnable::run, 0);
+        this.level = level;
     }
 
     /** One more crewmate, with an empty map. */
@@ -115,61 +98,44 @@ public final class CrewProbe {
     public void tick(BlockPos at) {
         Map<UUID, CompletableFuture<Optional<ExploredMap>>> maps = new HashMap<>();
         crew.forEach((id, map) -> maps.put(id, CompletableFuture.completedFuture(Optional.of(map))));
-        ResourceKey<Level> in = level.dimension();
-        long start = System.nanoTime();
-        Optional<CrewCubesPayload> sent = feed.next(in, at, own, maps);
-        slowestNanos = Math.max(slowestNanos, System.nanoTime() - start);
-        sent.ifPresent(this::receive);
+        feed.next(level.dimension(), at, own, maps).ifPresent(this::receive);
     }
 
     private void receive(CrewCubesPayload payload) {
-        if (payload.afresh()) {
-            readings.clear();
-            cubes.clear();
-        }
-        readings.addAll(payload.readings());
-        payload.cubes().forEach(cube -> cubes.put(cube.section(), ExploredSection.unpack(cube.packed())));
-        whole = !payload.more();
+        client.receive(payload);
         RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
         CrewCubesPayload.CODEC.encode(wire, payload);
         bytes += wire.readableBytes();
         largest = Math.max(largest, wire.readableBytes());
-        payloads++;
         wire.release();
     }
 
     /** Ticks until the client has it all, and answers how many ticks that took. */
     public int fill(BlockPos at) {
-        whole = false;
-        for (int tick = 1; tick < 1_000_000; tick++) {
+        for (int tick = 1; tick < 100_000; tick++) {
             tick(at);
-            if (whole) {
+            if (client.whole()) {
                 return tick;
             }
-            // Nothing to do here while another thread has the batch.
-            LockSupport.parkNanos(pause);
         }
         throw new IllegalStateException("the crew's map is never whole");
     }
 
     /** What the client was sent of the block at {@code pos}. */
     public Optional<Reading> at(BlockPos pos) {
-        short[] cells = cubes.get(SectionPos.asLong(pos));
-        int number = cells == null ? 0 : cells[ExploredSection.index(pos.getX(), pos.getY(), pos.getZ())];
-        return number == 0 ? Optional.empty() : Optional.of(readings.get(number - 1));
+        return client.at(pos);
     }
 
     /** Every block that the client was sent and that no crewmate's map says the same of. */
     public List<BlockPos> unseen() {
         List<BlockPos> unseen = new ArrayList<>();
-        cubes.keySet().forEach(section -> {
+        client.cubes().forEach(section -> {
             BlockPos corner = SectionPos.of(section).origin();
             for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(15, 15, 15))) {
                 Optional<Reading> sent = at(pos);
                 if (sent.isPresent()
                         && crew.values().stream()
-                                .noneMatch(
-                                        map -> map.at(level.dimension(), pos).equals(sent))) {
+                                .noneMatch(map -> map.at(level.dimension(), pos).equals(sent))) {
                     unseen.add(pos.immutable());
                 }
             }
@@ -178,7 +144,7 @@ public final class CrewProbe {
     }
 
     public int cubes() {
-        return cubes.size();
+        return client.cubes().size();
     }
 
     public long bytes() {
@@ -189,13 +155,19 @@ public final class CrewProbe {
         return largest;
     }
 
-    public int payloads() {
-        return payloads;
-    }
-
-    /** The longest the server's own thread was held in one tick, in milliseconds. */
-    public double slowestMillis() {
-        return slowestNanos / 1.0e6;
+    /** Remembers for the crewmate {@code of} a scan's plane {@code across} by {@code down} round {@code middle}. */
+    public void scan(UUID of, BlockPos middle, int across, int down, int gameTime) {
+        ExploredMap map = map(Optional.of(of));
+        Reading rock = new Reading(Reading.Kind.ROCK, Blocks.STONE.defaultBlockState());
+        Reading ore = new Reading(Reading.Kind.ORE, Blocks.GOLD_ORE.defaultBlockState());
+        for (BlockPos pos : BlockPos.betweenClosed(
+                middle.offset(-across / 2, -down * 3 / 4, 0), middle.offset(across / 2, down / 4, 0))) {
+            boolean dug = Math.abs(pos.getX() - middle.getX()) <= 1 && pos.getY() >= middle.getY();
+            // One block in twenty is ore, the same one each time it is scanned.
+            Reading reading = dug ? Reading.VISITED : Math.floorMod(pos.hashCode() * 31, 20) == 0 ? ore : rock;
+            map.remember(level.dimension(), pos, reading, gameTime);
+        }
+        map.tick(gameTime);
     }
 
     /** The memory that the maps of the crew take, their overhead included. */

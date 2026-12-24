@@ -14,8 +14,7 @@ final class ClientCrewWaypoints {
     private ClientCrewWaypoints() {}
 
     static void init() {
-        ClientPlayNetworking.registerGlobalReceiver(
-                CrewWaypointsPayload.TYPE, (payload, context) -> now = payload);
+        ClientPlayNetworking.registerGlobalReceiver(CrewWaypointsPayload.TYPE, (payload, context) -> now = payload);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> now = NONE);
     }
 
