@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
@@ -11,7 +13,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
+import java.lang.classfile.CodeElement;
 import java.lang.classfile.MethodModel;
+import java.lang.classfile.PseudoInstruction;
+import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeDynamicInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
@@ -28,7 +33,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
@@ -50,7 +54,11 @@ public final class MoneyMoves {
     /** What a record that holds a price has of its own. */
     private static final Set<String> OF_A_RECORD = Set.of("equals", "hashCode", "toString");
 
-    private static final Set<String> VERBS = Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow", "refund");
+    /** The ways money moves an account, from the outside in: none is left to be called with no line. */
+    private static final Map<ClassDesc, Set<String>> VERBS = Map.of(
+            desc(Charters.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow", "refund"),
+            desc(CharterData.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow", "refund"),
+            desc(Charter.class), Set.of("withAccount", "withDebt"));
     /** What makes money by its nature: only its callers are of interest. */
     private static final Set<String> MAKERS = Set.of(
             Income.class.getName(),
@@ -58,8 +66,7 @@ public final class MoneyMoves {
             Gain.Payout.class.getName(),
             Gain.Ware.class.getName(),
             Cost.Charge.class.getName(),
-            Cost.Rate.class.getName(),
-            Charters.class.getName());
+            Cost.Rate.class.getName());
 
     private MoneyMoves() {}
 
@@ -138,47 +145,63 @@ public final class MoneyMoves {
     }
 
     private static void read(MethodModel method, Found found) {
-        Consumer<DirectMethodHandleDesc> handle = target -> {
-            // The type of the method itself: the handle's own puts the receiver first.
-            if (!target.methodName().startsWith("lambda$")) {
-                call(
-                        target.owner(),
-                        target.methodName(),
-                        target.invocationType().returnType(),
-                        found);
-            }
-        };
+        // The numbers written out right before a call are its last arguments: a raised one is another line.
+        List<String> numbers = new ArrayList<>();
         method.code()
                 .ifPresent(code -> code.forEach(element -> {
-                    switch (element) {
-                        case InvokeInstruction invoke -> {
-                            MethodTypeDesc type = invoke.typeSymbol();
-                            call(invoke.owner().asSymbol(), invoke.name().stringValue(), type.returnType(), found);
-                        }
-                        case InvokeDynamicInstruction dynamic ->
-                            dynamic.bootstrapArgs().forEach(arg -> {
-                                if (arg instanceof DirectMethodHandleDesc target) {
-                                    handle.accept(target);
-                                }
-                            });
-                        case FieldInstruction field
-                        when ENTRIES.contains(field.typeSymbol()) ->
-                            found.entries.add(shortName(field.owner().asSymbol()) + "."
-                                    + field.name().stringValue());
-                        case TypeCheckInstruction cast
-                        when ENTRIES.contains(cast.type().asSymbol()) ->
-                            found.entries.add("a cast to "
-                                    + cast.type().asSymbol().displayName().replace('$', '.'));
-                        default -> {
-                            // Nothing else makes money or names an entry.
-                        }
+                    if (element instanceof PseudoInstruction) {
+                        return;
                     }
+                    if (element instanceof ConstantInstruction constant
+                            && constant.constantValue() instanceof Number number) {
+                        numbers.add(number.toString());
+                        return;
+                    }
+                    List<String> written = List.copyOf(numbers);
+                    numbers.clear();
+                    read(element, written, found);
                 }));
     }
 
-    private static void call(ClassDesc owner, String name, ClassDesc returns, Found found) {
-        if (MONEY.contains(returns) || (owner.equals(desc(Charters.class)) && VERBS.contains(name))) {
-            found.moves.merge(owner.displayName().replace('$', '.') + "." + name, 1, Integer::sum);
+    private static void read(CodeElement element, List<String> written, Found found) {
+        switch (element) {
+            case InvokeInstruction invoke -> {
+                MethodTypeDesc type = invoke.typeSymbol();
+                List<String> last =
+                        written.subList(Math.max(0, written.size() - type.parameterCount()), written.size());
+                String numbers = last.isEmpty() ? "" : "(" + String.join(", ", last) + ")";
+                call(invoke.owner().asSymbol(), invoke.name().stringValue(), numbers, type.returnType(), found);
+            }
+            case InvokeDynamicInstruction dynamic ->
+                dynamic.bootstrapArgs().forEach(arg -> {
+                    // A lambda's own body is a method of the class, read there.
+                    if (arg instanceof DirectMethodHandleDesc target
+                            && !target.methodName().startsWith("lambda$")) {
+                        call(
+                                target.owner(),
+                                target.methodName(),
+                                "",
+                                target.invocationType().returnType(),
+                                found);
+                    }
+                });
+            case FieldInstruction field
+            when ENTRIES.contains(field.typeSymbol()) ->
+                found.entries.add(
+                        shortName(field.owner().asSymbol()) + "." + field.name().stringValue());
+            case TypeCheckInstruction cast
+            when ENTRIES.contains(cast.type().asSymbol()) ->
+                found.entries.add(
+                        "a cast to " + cast.type().asSymbol().displayName().replace('$', '.'));
+            default -> {
+                // Nothing else makes money or names an entry.
+            }
+        }
+    }
+
+    private static void call(ClassDesc owner, String name, String written, ClassDesc returns, Found found) {
+        if (MONEY.contains(returns) || VERBS.getOrDefault(owner, Set.of()).contains(name)) {
+            found.moves.merge(owner.displayName().replace('$', '.') + "." + name + written, 1, Integer::sum);
         } else if (ENTRIES.contains(returns)) {
             found.entries.add(shortName(owner) + "." + name);
         }

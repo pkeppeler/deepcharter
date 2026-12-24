@@ -31,40 +31,61 @@ public final class Sources {
 
     private Sources() {}
 
-    /** Why the ways to get what sells do not fit the model; empty when they do. */
-    public static List<String> problems(Map<Gain.Ware, Set<String>> sources) {
+    /** What sells and is in no place that the walk found: it is no item that the walk knows as something that sells. */
+    public static List<String> unseen(Set<Gain.Ware> found) {
+        return Economy.entries().stream()
+                .filter(entry -> entry instanceof Gain.Ware ware && !found.contains(ware))
+                .map(entry ->
+                        entry.id() + " sells for $" + entry.dollars() + " and the walk over every source of every item"
+                                + " meets none: teach Derivation.obtain in ObtainableItemsTest which item it is, or give it a"
+                                + " source.")
+                .toList();
+    }
+
+    /**
+     * Why the ways to get what sells do not fit the model; empty when they do.
+     *
+     * @param sources for each thing that sells, its sources and the most of it that one gives at once
+     */
+    public static List<String> problems(Map<Gain.Ware, Map<String, Integer>> sources) {
         List<String> problems = new ArrayList<>();
         Map<EconomyEntry, Rule> rules = new LinkedHashMap<>();
         Economy.entries().forEach(entry -> rules.put(entry, Rules.of(entry)));
         List<LeftOut.Item> items = new ArrayList<>(LeftOut.of(rules));
-        sources.forEach((ware, places) -> places.forEach(source -> {
-            Rule rule = of(ware, source);
-            if (rule instanceof Rule.Aside aside) {
-                items.add(LeftOut.Item.found(ware, source, aside));
-            } else if (rule instanceof Rule.Even even) {
-                LeftOut.uneven(ware.id() + " from " + source, ware.dollars(), even)
-                        .ifPresent(problems::add);
-            } else if (rule == null) {
-                problems.add(ware.id() + " sells for $" + ware.dollars() + " and comes from " + source
-                        + ", which the balance model does not know." + FIX);
+        sources.forEach((ware, places) -> places.forEach((source, most) -> {
+            String what = ware.id() + " from " + source;
+            switch (of(ware, source, most)) {
+                case null ->
+                    problems.add(ware.id() + " sells for $" + ware.dollars() + " and comes from " + source
+                            + ", which the balance model does not know." + FIX);
+                case Rule.Aside aside -> items.add(LeftOut.Item.found(ware, source, aside));
+                case Rule.Even even ->
+                    LeftOut.uneven(what, ware.dollars() * most, even).ifPresent(problems::add);
+                case Rule.Counted counted
+                when most > 1 ->
+                    problems.add(what + " comes " + most + " at a time, and the balance model digs one a block." + FIX);
+                case Rule.Counted counted -> {
+                    // The model digs it.
+                }
+                case Rule.OutOfReach out -> throw new IllegalStateException(what + " is no purchase");
+                case Rule.Loss loss -> throw new IllegalStateException(what + " is no loss");
             }
         }));
         problems.addAll(LeftOut.problems(items, Limits.read()));
         return problems;
     }
 
-    private static @Nullable Rule of(Gain.Ware ware, String source) {
+    private static @Nullable Rule of(Gain.Ware ware, String source, int most) {
         if (source.startsWith(FILL)) {
             return dug(ware, source.substring(FILL.length())) ? new Rule.Counted() : null;
         }
         return switch (source) {
             case FEATURE + "deepcharter:claim_cave_ores" -> onWalls(ware) ? new Rule.Counted() : null;
             // Each wreck bay has one locker, and the Badger's shrine one block. The restore takes the catalyst.
-            case "the loot table deepcharter:chests/wreck_locker" -> lyingAtTheWreck(2, Chassis.PROSPECTOR, ware);
-            case FEATURE + "deepcharter:badger_shrine" -> lyingAtTheWreck(3, Chassis.BADGER, ware);
+            case "the loot table deepcharter:chests/wreck_locker" -> lyingAtTheWreck(2, Chassis.PROSPECTOR, ware, most);
+            case FEATURE + "deepcharter:badger_shrine" -> lyingAtTheWreck(3, Chassis.BADGER, ware, most);
             // Bought for more than it sells for.
-            case "the catalyst shop" ->
-                new Rule.Even(Entries.of(ware.id().getPath().replace("ore/", "catalyst/")), 1);
+            case "the catalyst shop" -> Rule.Even.bought(ware);
             default -> null;
         };
     }
@@ -87,12 +108,12 @@ public final class Sources {
     }
 
     /** What lies at a wreck in {@code layer}: its restore takes the catalyst, and the rest can be sold. */
-    private static Rule lyingAtTheWreck(int layer, Chassis chassis, Gain.Ware ware) {
+    private static Rule lyingAtTheWreck(int layer, Chassis chassis, Gain.Ware ware, int most) {
         return HangarTuning.DEFAULT
                 .restoreCost(chassis)
                 .catalyst()
                 .filter(catalyst -> catalyst.ore().sale() == ware)
-                .<Rule>map(catalyst -> new Rule.Even(ware, catalyst.count()))
-                .orElseGet(() -> new Rule.Aside(layer, 1));
+                .<Rule>map(catalyst -> Rule.Even.restoring(chassis, ware))
+                .orElseGet(() -> new Rule.Aside(layer, most));
     }
 }

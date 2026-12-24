@@ -4,7 +4,7 @@ import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
-import io.github.pkeppeler.deepcharter.market.WorkOrder;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -64,6 +64,16 @@ public final class Rules {
                 Buy.of(entry).orElseThrow(() -> new IllegalArgumentException(entry + " is no purchase of a pilot's")));
     }
 
+    /** The rule of a work order that pays what its ore sells for. Throws for a payment that is no order's. */
+    public static Rule evenOrder(EconomyEntry pay) {
+        return Rule.Even.order(pay);
+    }
+
+    /** The rule of a catalyst found at the wreck of a {@code chassis}. Throws for anything its restore leaves. */
+    public static Rule evenRestore(Chassis chassis, EconomyEntry found) {
+        return Rule.Even.restoring(chassis, found);
+    }
+
     private static IllegalStateException none(Cost cost, String fix) {
         return new IllegalStateException(cost.id() + " has a price ($" + cost.dollars() + ", " + cost.kind()
                 + ") and the balance model has no rule" + " for it." + fix);
@@ -74,8 +84,7 @@ public final class Rules {
             // The vault needs six different relics, and few crews finish the set before they leave layer 2.
             case "vault_payroll" -> new Rule.Aside(2, 1);
             // The ore would have sold for the same.
-            case "order/founders_hands" ->
-                new Rule.Even(WorkOrder.FOUNDERS_HANDS.ore().sale(), WorkOrder.FOUNDERS_HANDS.quantity());
+            case "order/founders_hands" -> Rule.Even.order(payout);
             default -> new Rule.Counted();
         };
     }

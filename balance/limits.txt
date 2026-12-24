@@ -9,6 +9,8 @@ once_income_dives 5
 choice_share_of_a_dive 1
 # What is kept or bought once and left out, in dives of its layer.
 kept_choice_dives 6
+# What a player gives up for a payment that is even, at most, in times what they get.
+most_given_up 2
 
 # The hard questions (ADR 0230, BalanceModelTest).
 #

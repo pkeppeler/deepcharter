@@ -82,6 +82,8 @@ public class FoundingMoleHangarTest {
 
     static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + MOLE_LOAD_TICKS + 200;
     static final long RICH = 100_000;
+    /** Blocks from the anchor's middle to the edge of the roof's hatch (#2279): a copy, so a changed hall fails. */
+    private static final double HATCH_EDGE = 2.5;
 
     private static final int FLOOR = 8; // fixed-pos: the side of a square pad, not a Y
     private static final String FUTURE_HANGAR = "7741";
@@ -333,11 +335,14 @@ public class FoundingMoleHangarTest {
                             Wrecks.isWreck(derelict)
                                     && PodComponents.registration(derelict).isEmpty(),
                             "the derelict Mole is a wreck that nobody owns");
+                    Vec3 off = derelict.position().subtract(Vec3.atBottomCenterOf(hangarAnchor(helper)));
                     expect(
                             helper,
-                            derelict.blockPosition().closerThan(hangarAnchor(helper), 2),
-                            "the derelict stands at the hangar anchor, it is at %s",
-                            derelict.blockPosition());
+                            off.horizontalDistance() <= HangarTuning.DEFAULT.bayRadius()
+                                    && Math.max(Math.abs(off.x), Math.abs(off.z))
+                                            >= HATCH_EDGE + derelict.getBbWidth() / 2,
+                            "the derelict stands in the bay, clear of the roof's hatch, it is at %s from the anchor",
+                            off);
                     int pods = podsInTheHangar(helper).size();
 
                     // The colony was built once, so it is not built again: the event fires again only here.
