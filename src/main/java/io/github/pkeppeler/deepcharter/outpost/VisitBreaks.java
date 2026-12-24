@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.RailShape;
@@ -38,7 +40,8 @@ import net.minecraft.world.phys.AABB;
  * block is removed and drops nothing, so a visit never litters the hall with items. What vanilla would have drop off
  * without it (a torch, a sign, a door or a carpet on it, a painting on its side), and what would drop off without
  * that, is gone with it in the same way: it drops nothing and goes to no heap, and is counted as lost. What vanilla
- * leaves standing without support stays. A door is one block of two cells ({@link #cellsOf}).
+ * leaves standing without support stays. A door or a bed is one block of two cells
+ * ({@link #cellsOf}).
  */
 public final class VisitBreaks {
     /**
@@ -92,18 +95,35 @@ public final class VisitBreaks {
         return new Broken(lost, heaps, Optional.ofNullable(changed));
     }
 
-    /** The cells of the block at {@code pos}: its own, and the other half's for a door or any block of two halves. */
+    /** The cells of the block at {@code pos}: its own, and the other's for a door, a bed or any block of two cells. */
     static List<BlockPos> cellsOf(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (!state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
-            return List.of(pos);
+        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            DoubleBlockHalf half = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF);
+            return withOther(
+                    level,
+                    pos,
+                    half.getDirectionToOther(),
+                    there -> there.is(state.getBlock())
+                            && there.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == half.getOtherHalf());
         }
-        DoubleBlockHalf half = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF);
-        BlockPos other = pos.relative(half.getDirectionToOther());
-        BlockState there = level.getBlockState(other);
-        boolean whole = there.is(state.getBlock())
-                && there.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == half.getOtherHalf();
-        return whole ? List.of(pos, other) : List.of(pos);
+        if (state.hasProperty(BlockStateProperties.BED_PART)) {
+            BedPart part = state.getValue(BlockStateProperties.BED_PART);
+            Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            return withOther(
+                    level,
+                    pos,
+                    part == BedPart.FOOT ? facing : facing.getOpposite(),
+                    there -> there.is(state.getBlock()) && there.getValue(BlockStateProperties.BED_PART) != part);
+        }
+        return List.of(pos);
+    }
+
+    /** {@code pos}, and its neighbour toward {@code toOther} when that one is the other cell of the same block. */
+    private static List<BlockPos> withOther(
+            ServerLevel level, BlockPos pos, Direction toOther, Predicate<BlockState> isOther) {
+        BlockPos other = pos.relative(toOther);
+        return isOther.test(level.getBlockState(other)) ? List.of(pos, other) : List.of(pos);
     }
 
     /**
@@ -187,7 +207,7 @@ public final class VisitBreaks {
     /**
      * True when vanilla would now remove the block at {@code pos}, whose neighbour at {@code emptied} is gone: its
      * shape update answers air, or asks for a tick to break in (scaffolding, sugar cane). Any other change the update
-     * makes, such as a lichen losing one face, is applied.
+     * makes, such as a lichen losing one face, is left to the notify at the end, which passes it on to what is beside.
      */
     private static boolean dropsOff(ServerLevel level, BlockPos pos, Direction toEmptied, BlockPos emptied) {
         BlockState state = level.getBlockState(pos);
@@ -214,9 +234,7 @@ public final class VisitBreaks {
         if (after.isAir()) {
             return true;
         }
-        if (after != state) {
-            level.setBlock(pos, after, SILENTLY);
-        }
+
         return level.getBlockTicks().hasScheduledTick(pos, state.getBlock()) && !after.canSurvive(level, pos);
     }
 

@@ -52,12 +52,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.RailShape;
@@ -679,6 +681,81 @@ public class DrifterOutpostTest {
         VisitBreaks.Broken broken = VisitBreaks.apply(level, shell, 1, 1, picking(pick, candidates.size()));
         expect(helper, level.getBlockState(plank).isAir(), "the visit takes the plank");
         return new Eaten(shell, broken.lost());
+    }
+
+    /** #2305: a bed a visit eats is one bed lost, whichever half it picks, as vanilla counts it. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void anEatenBedIsLostOnceFromEitherHalf(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 68, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos foot = room.floor().offset(-2, 1, 0);
+        BlockPos head = foot.east();
+        BlockState bed =
+                Blocks.BED.white().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            for (BlockPos hit : List.of(foot, head)) {
+                level.setBlock(foot, bed, UNSHAPED);
+                level.setBlock(head, bed.setValue(BlockStateProperties.BED_PART, BedPart.HEAD), UNSHAPED);
+                OutpostShell.Shell shell = OutpostSettling.shell(level, room.outpost(), room.zone());
+                List<BlockPos> candidates = shell.candidates();
+                int pick = candidates.indexOf(hit);
+                expect(helper, pick >= 0, "a visit may take %s of the bed: %s", hit, candidates);
+                VisitBreaks.Broken broken = VisitBreaks.apply(level, shell, 1, 1, picking(pick, candidates.size()));
+                expect(
+                        helper,
+                        names(broken.lost()).equals(Map.of("White Bed", 1)),
+                        "one bed is lost, not %s",
+                        broken.lost());
+                expect(
+                        helper,
+                        level.getBlockState(foot).isAir()
+                                && level.getBlockState(head).isAir(),
+                        "both halves go");
+                expectNoItems(helper, room);
+            }
+            helper.succeed();
+        });
+    }
+
+    /** #2305: a neighbour that only changes shape for the break still passes the change on: an observer on it fires. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void anObserverOnAFenceBesideAnEatenBlockFires(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 69, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos plank = room.floor().offset(-2, 1, 0);
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            for (boolean visit : List.of(false, true)) {
+                Direction side = visit ? Direction.SOUTH : Direction.NORTH;
+                BlockPos fence = plank.relative(side);
+                BlockPos observer = fence.relative(side);
+                level.setBlock(plank, planks().defaultBlockState(), UNSHAPED);
+                level.setBlock(
+                        fence,
+                        Blocks.OAK_FENCE
+                                .defaultBlockState()
+                                .setValue(side == Direction.NORTH ? FenceBlock.SOUTH : FenceBlock.NORTH, true),
+                        UNSHAPED);
+                level.setBlock(
+                        observer,
+                        Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, side.getOpposite()),
+                        UNSHAPED);
+                expect(
+                        helper,
+                        !level.getBlockTicks().hasScheduledTick(observer, Blocks.OBSERVER),
+                        "the observer is at rest before the break");
+                eat(helper, room, plank, visit);
+                expect(
+                        helper,
+                        level.getBlockTicks().hasScheduledTick(observer, Blocks.OBSERVER),
+                        "the observer sees the fence let go, visit %s",
+                        visit);
+                level.setBlock(observer, Blocks.AIR.defaultBlockState(), UNSHAPED);
+                level.setBlock(fence, Blocks.AIR.defaultBlockState(), UNSHAPED);
+            }
+            helper.succeed();
+        });
     }
 
     /**

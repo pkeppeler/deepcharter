@@ -73,7 +73,7 @@ public class IncidentReportClientTest implements FabricClientGameTest {
                 "The hall was dark.",
                 "37 x Coal",
                 "20 x Barrel",
-                "and 2 more",
+                "and 2 more kinds",
                 "1 salvage heap"
             }) {
                 require(
