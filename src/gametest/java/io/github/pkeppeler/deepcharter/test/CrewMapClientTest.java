@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Add;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Remove;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Share;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
 import java.util.Collection;
@@ -123,6 +124,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
         String outlined = hover(context, map, crews);
         require(outlined.contains("crew's"), "so does the outline of a tunnel only they know, got " + outlined);
         require(!hover(context, map, both).contains("crew's"), "and not that of one the player knows too");
+        aMarkOnTheOutlineIsInTheirTunnel(context, singleplayer, map, crews);
         Collection<String> away = labels(context, map);
         require(away.contains("Riggs, 14 M NORTH"), "off the cut they say how far, got " + away);
         context.runOnClient(client -> {
@@ -134,6 +136,36 @@ public class CrewMapClientTest implements FabricClientGameTest {
         hintIsTrueAtEachZoom(context, map);
         fitsTheSmallestGui(context, map);
         closeMap(context);
+    }
+
+    /** A right click on the outline marks the mate's tunnel, which the line under the map names, not the cut. */
+    private static void aMarkOnTheOutlineIsInTheirTunnel(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            ExploredViewScreen map,
+            BlockPos crews) {
+        ScreenRectangle box = context.computeOnClient(client -> map.onScreen(crews));
+        ClientCursor.moveTo(context, box.left() + box.width() / 2.0, box.top() + box.height() / 2.0);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_RIGHT);
+        ClientWait.screen(context, WaypointScreen.class);
+        clickButton(context, "SAVE");
+        ClientWait.screen(context, ExploredViewScreen.class);
+        ClientWait.until(
+                context, "the waypoint", client -> ClientWaypoints.rows(client).size() == 1);
+        Waypoint placed = WaypointScene.state(singleplayer).waypoints().getFirst();
+        int depth = singleplayer
+                .getServer()
+                .computeOnServer(
+                        server -> Depth.of(WreckMarkerScene.player(server).level(), crews.getY()));
+        Waypoint.Spot spot = placed.spot();
+        require(
+                Math.abs(spot.x() - crews.getX()) <= 2
+                        && Math.abs(spot.depth() - depth) <= 2
+                        && Math.abs(spot.z() - crews.getZ()) <= 2,
+                "the waypoint should lie in the mate's tunnel round " + crews + ", it is at " + spot);
+        WaypointScene.ask(context, singleplayer, new Remove(placed.id()));
+        ClientCursor.moveTo(context, 0, 0);
+        context.waitTicks(3);
     }
 
     /** The hint says how the crew's ground is drawn: with lines, or far out in one colour. */

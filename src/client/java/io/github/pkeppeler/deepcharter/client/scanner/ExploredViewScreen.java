@@ -477,19 +477,29 @@ public final class ExploredViewScreen extends Screen {
             return ClientExplored.highestSpace(at.get())
                     .map(pos -> line(Component.translatable("screen.deepcharter.scanner_view.open"), pos));
         }
-        Optional<ExploredPicture.Seen> seen = seen(mouseX, mouseY);
-        if (seen.isEmpty() || seen.get().cell() instanceof Cell.Rock) {
-            MapPlane plane = pane.get().plane();
-            Optional<BlockPos> beside = picture(plane).crewsOutline(plane.across(at.get()), plane.down(at.get()));
-            if (beside.isPresent()) {
-                Component open = Component.translatable("screen.deepcharter.scanner_view.open");
-                return beside.map(pos -> crews(line(open, pos), true));
-            }
+        Optional<BlockPos> beside = crewsOutline(mouseX, mouseY);
+        if (beside.isPresent()) {
+            Component open = Component.translatable("screen.deepcharter.scanner_view.open");
+            return beside.map(pos -> crews(line(open, pos), true));
         }
-        return seen.map(block -> crews(
-                line(ScannerViewScreen.name(block.cell(), block.state(), block.pos()), block.pos()),
-                // A find's second line says it, as its first has no room.
-                block.crews() && ScannerViewScreen.worth(block.cell()).isEmpty()));
+        return seen(mouseX, mouseY)
+                .map(block -> crews(
+                        line(ScannerViewScreen.name(block.cell(), block.state(), block.pos()), block.pos()),
+                        // A find's second line says it, as its first has no room.
+                        block.crews() && ScannerViewScreen.worth(block.cell()).isEmpty()));
+    }
+
+    /** The crew's tunnel off the cut whose outline is under the pointer, where the cut itself shows rock or nothing. */
+    private Optional<BlockPos> crewsOutline(double mouseX, double mouseY) {
+        if (seen(mouseX, mouseY)
+                .filter(seen -> !(seen.cell() instanceof Cell.Rock))
+                .isPresent()) {
+            return Optional.empty();
+        }
+        return paneAt(mouseX, mouseY)
+                .map(Pane::plane)
+                .flatMap(plane -> blockAt(mouseX, mouseY)
+                        .flatMap(at -> picture(plane).crewsOutline(plane.across(at), plane.down(at))));
     }
 
     private Component line(Component name, BlockPos pos) {
@@ -1077,7 +1087,7 @@ public final class ExploredViewScreen extends Screen {
         Optional<BlockPos> at = blockAt(mouseX, mouseY);
         return pane.isPresent() && pane.get().plane() == MapPlane.ABOVE && allDepths
                 ? at.map(pos -> ClientExplored.highestSpace(pos).orElse(pos))
-                : at;
+                : crewsOutline(mouseX, mouseY).or(() -> at);
     }
 
     /** Opens the screen of the waypoint under the pointer, or for a new one there. */
