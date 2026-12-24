@@ -1,5 +1,8 @@
-# What the balance model may leave out of its count (ADR 0229). EconomyBalanceTest holds the game to these.
-# A PR that changes a line needs `User decision: <link to the user's comment>` in its body. A new thing with a price that stays inside needs none.
+# What the balance has to stay inside. A PR that changes a line needs `User decision: <link>` in its body,
+# but for a `miss` line that is taken out or moves towards its range.
+# A new thing with a price that stays inside needs none.
+#
+# What the model may leave out of its count (ADR 0229, EconomyBalanceTest). The user has not seen these four.
 #
 # One-time payments and finds that are left out, all of them together, in dives of the layer where each is paid.
 once_income_dives 5
@@ -9,3 +12,41 @@ choice_share_of_a_dive 1
 kept_choice_dives 6
 # What a player gives up for a payment that is even, at most, in times what they get.
 most_given_up 2
+
+# The hard questions (ADR 0230, BalanceModelTest).
+#
+# Minutes of digging until one player is ready for layer 2 (user, 2026-12-23).
+ready_for_layer_2_least 45
+ready_for_layer_2_most 75
+# The share by which each upgrade changes haul, reach or survive, at least (the user's, 2026-12-24, #2316).
+payoff_least 0.05
+# Minutes of digging that giving up a wreck costs, at every depth, and the tow and restore bill of one brought home (the user's, 2026-12-24, #2316).
+# Giving up is a debt and never a wait: the new pod comes at once.
+given_up_least 9
+given_up_most 18
+towed_home_least 0.5
+towed_home_most 3
+
+# What today's game misses of the hard questions, and how far. #2267 mends each and takes its line out.
+# A miss may shrink and never grow past its figure. Never add one to pass.
+#
+# Minutes.
+miss pace layer 2, too soon: 25
+# Does nothing: weight ends every dive before a bigger bay is full, and a tier 2 rack outlasts the lava of a dive in layer 3.
+miss payoff cargo_bay 2: 0
+miss payoff cargo_bay 3: 0
+miss payoff cargo_bay 4: 0
+miss payoff heat_shield 3: 0
+# Works, but too weakly to feel: the share it adds to a minute's haul. Exact to about a hundredth, so 4 and 5 in 100 read alike.
+miss payoff engine 1: 0.04
+miss payoff engine 2: 0.045
+miss payoff engine 4: 0.045
+miss payoff drill 3: 0.037
+miss payoff drill 4: 0.03
+# Minutes of digging. Giving a wreck up costs $2,000 in layer 1 and more with its depth (user, 2026-12-23, #2267).
+miss stakes layer 2, a wreck given up, too cheap: 8.3
+miss stakes layer 3, a wreck towed home, too dear: 10.3
+miss stakes layer 4, a wreck towed home, too dear: 5.5
+# A Prospector or a Badger can be neither given up nor restored on debt.
+miss stakes layer 3, no way back on debt: 0
+miss stakes layer 4, no way back on debt: 0
