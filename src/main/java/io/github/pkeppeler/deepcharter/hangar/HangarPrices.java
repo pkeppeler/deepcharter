@@ -35,8 +35,7 @@ public final class HangarPrices {
             HangarTuning.RestoreCost cost = TUNING.restoreCosts().get(chassis.id());
             if (cost != null) {
                 String id = "restore/" + chassis.id();
-                // Of a wreck that a crew finds, which is how it buys a bigger pod. A Mole is issued, so one found was
-                // lost.
+                // Of a wreck a crew finds: how it buys a bigger pod. A Mole is issued, so one found was lost.
                 RESTORES.put(
                         chassis,
                         chassis.equals(Chassis.MOLE)
