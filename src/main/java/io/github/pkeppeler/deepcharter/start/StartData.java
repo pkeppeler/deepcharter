@@ -68,7 +68,6 @@ public final class StartData extends SavedData {
             unfitted = List.copyOf(unfitted);
         }
 
-        /** Whether the shafts are done. */
         public boolean isDug() {
             return dug == ALL_DUG;
         }

@@ -218,7 +218,7 @@ public final class LaterStart {
     }
 
     /** Whether a crew has put {@code building}'s fuse in by {@code stage}: it has been past where the fuse turns up. */
-    static boolean wokenBefore(Building building, Stage stage) {
+    private static boolean wokenBefore(Building building, Stage stage) {
         // One with no place in the dig is the first tow's (#2204), which every crew has done by the first stage.
         return FuseFinds.where(building)
                 .map(where -> where.layer() < stage.layer()
@@ -263,13 +263,12 @@ public final class LaterStart {
         if (started.number(id).isPresent()) {
             return;
         }
-        StageKits.Kit kit = StageKits.of(started.stage(), started.crew());
         // One who signed on at the road head before the command keeps their charter, and it is everybody's.
         CharterId charter = started.charter()
                 .or(() -> Charters.allOrThrow(server).stream().findFirst().map(Charter::id))
                 .orElseGet(CharterId::random);
         if (started.charter().isEmpty()) {
-            passTo(server, started.stage(), kit, charter);
+            passTo(server, started, charter);
         }
         // Before they sign on, so that what listens to that finds nothing to tell them.
         TransmissionTriggers.file(server, charter, id);
@@ -287,10 +286,7 @@ public final class LaterStart {
                     Depth.of(server.overworld(), StageShaft.foot(server.overworld(), started.stage())));
         }
         data.add(id);
-        wear(
-                player,
-                StageKits.rig(started.stage(), started.crew(), numberOf(data, id))
-                        .suit());
+        wear(player, rigOf(data, id).suit());
     }
 
     /**
@@ -305,12 +301,16 @@ public final class LaterStart {
                 .isPresent();
     }
 
-    private static int numberOf(StartData data, UUID player) {
-        return data.started().flatMap(started -> started.number(player)).orElseThrow();
+    private static StageKits.Rig rigOf(StartData data, UUID player) {
+        Started started = data.started().orElseThrow();
+        return StageKits.rig(
+                started.stage(), started.crew(), started.number(player).orElseThrow());
     }
 
     /** Records what {@code charter} has behind it at {@code stage}: messages, handbook steps and the first tow. */
-    private static void passTo(MinecraftServer server, Stage stage, StageKits.Kit kit, CharterId charter) {
+    private static void passTo(MinecraftServer server, Started started, CharterId charter) {
+        Stage stage = started.stage();
+        StageKits.Kit kit = StageKits.of(stage, started.crew());
         int best = kit.pods().stream()
                 .mapToInt(rig -> rig.chassis().tierCap())
                 .max()
@@ -382,7 +382,7 @@ public final class LaterStart {
             data.fitted(id);
             return;
         }
-        StageKits.Rig rig = StageKits.rig(started.stage(), started.crew(), numberOf(data, id));
+        StageKits.Rig rig = rigOf(data, id);
         if (rig.chassis().equals(Chassis.MOLE)) {
             fit(server, mole.get(), rig, charter);
             data.fitted(id);

@@ -60,7 +60,8 @@ public class LaterStartRefusedClientTest implements FabricClientGameTest {
     }
 
     private static void eachSignOfPlayRefuses(MinecraftServer server) {
-        UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
+        ServerPlayer host = server.getPlayerList().getPlayers().getFirst();
+        UUID player = host.getUUID();
         WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> refusedAs(server, "power"));
         RampUpData driven = new RampUpData();
         driven.put(new RampUpData.Entry(player, "somebody", true, 100, Map.of(RampUpMark.POD, 100L)));
@@ -70,7 +71,6 @@ public class LaterStartRefusedClientTest implements FabricClientGameTest {
         walked.put(new RampUpData.Entry(UUID.randomUUID(), "gone", true, 24_001, Map.of()));
         WorldData.with(server, RampUpData.TYPE, walked, () -> refusedAs(server, "long"));
         // The one who never left has no such row yet: their own statistic says it.
-        ServerPlayer host = server.getPlayerList().getPlayers().getFirst();
         int played = host.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME));
         host.getStats().setValue(host, Stats.CUSTOM.get(Stats.PLAY_TIME), 24_001);
         refusedAs(server, "long");

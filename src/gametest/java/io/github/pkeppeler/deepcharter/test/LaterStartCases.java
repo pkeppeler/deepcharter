@@ -126,7 +126,6 @@ abstract class LaterStartCases implements FabricClientGameTest {
     private final Stage stage;
     private final int crew;
 
-    /** The starts of {@code stage} by {@code crew} players. */
     LaterStartCases(Stage stage, int crew) {
         this.stage = stage;
         this.crew = crew;
@@ -182,9 +181,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             mocks.forEach(mock -> readTheirLines(context, server, mock));
             MockPlayer late = server.computeOnServer(running -> arrive(running, crew + 1));
             settle(context, server, crew + 1);
-            server.runOnServer(running -> {
-                everybodyHasTheirShare(running);
-            });
+            server.runOnServer(this::everybodyHasTheirShare);
             readTheirLines(context, server, late);
             if (stage == Stage.WRECK_FOUND) {
                 theDigLetsItsChunksGo(context, server);
@@ -259,7 +256,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         LOGGER.info("[later-start] {} for {}: slowest tick {} ms", stage, players, worst[0] / 1_000_000);
     }
 
-    private static Started started(MinecraftServer server) {
+    static Started started(MinecraftServer server) {
         return StartData.get(server).started().orElseThrow();
     }
 
@@ -329,17 +326,12 @@ abstract class LaterStartCases implements FabricClientGameTest {
         }
         bigger.sort(Comparator.comparing(
                 pod -> PodComponents.registration(pod).orElseThrow().serial()));
-        int before = 0;
-        for (UUID each : started.players()) {
-            if (each.equals(player)) {
-                break;
-            }
-            int number = started.players().indexOf(each) + 1;
-            if (StageKits.rig(started.stage(), started.crew(), number).chassis().equals(chassis)) {
-                before++;
-            }
-        }
-        return bigger.get(before);
+        long before = IntStream.range(1, started.players().indexOf(player) + 1)
+                .filter(number -> StageKits.rig(started.stage(), started.crew(), number)
+                        .chassis()
+                        .equals(chassis))
+                .count();
+        return bigger.get((int) before);
     }
 
     private void theTownIsAwake(MinecraftServer server) {
@@ -352,8 +344,6 @@ abstract class LaterStartCases implements FabricClientGameTest {
             require(
                     shows(level, TownLights.breaker(server, building).orElseThrow()) == awake().contains(building),
                     building.id() + "'s breaker does not show whether it is awake");
-        }
-        for (Building building : Building.values()) {
             require(
                     Buildings.isAwake(server, building) == awake().contains(building),
                     building.id() + " should " + (awake().contains(building) ? "" : "not ") + "be awake");
@@ -416,9 +406,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 () -> server.computeOnServer(running -> {
                     ServerLevel level = running.overworld();
                     ChunkPos at = BadgerShrine.chunk(level.getSeed());
-                    LevelChunk chunk = level.getChunk(at.x(), at.z());
                     LayerChain.Band band = TestLayers.band(level, BadgerShrine.LAYER);
-                    require(BadgerWreck.floor(chunk, band).isPresent(), "the shrine is not in its chunk");
+                    require(BadgerWreck.floor(shrineChunk(level), band).isPresent(), "the shrine is not in its chunk");
                     boolean there = level
                             .getEntitiesOfClass(
                                     PodEntity.class,
@@ -440,8 +429,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         server.runOnServer(running -> {
             ServerLevel level = running.overworld();
             ChunkPos at = BadgerShrine.chunk(level.getSeed());
-            LevelChunk chunk = level.getChunk(at.x(), at.z());
-            int floor = BadgerWreck.floor(chunk, TestLayers.band(level, BadgerShrine.LAYER))
+            int floor = BadgerWreck.floor(shrineChunk(level), TestLayers.band(level, BadgerShrine.LAYER))
                     .orElseThrow();
             for (EntityType<PodEntity> type : List.of(PodRegistry.BADGER, PodRegistry.POD)) {
                 PodEntity pod = Objects.requireNonNull(type.create(level, EntitySpawnReason.COMMAND), "no pod");
@@ -457,7 +445,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 context,
                 "two looks of the start at the shrine",
                 () -> server.computeOnServer(running -> {
-                    load(running.overworld());
+                    shrineChunk(running.overworld());
                     return ++looks[0] > 50;
                 }),
                 () -> looks[0] + " looks");
@@ -469,17 +457,17 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 context,
                 "the wreck taken once it is off the cable",
                 () -> server.computeOnServer(running -> {
-                    load(running.overworld());
+                    shrineChunk(running.overworld());
                     return pods.getFirst().isRemoved();
                 }),
                 () -> "still there");
         server.runOnServer(running -> pods.getLast().discard());
     }
 
-    /** Keeps the shrine's chunk loaded for a tick more. */
-    private static void load(ServerLevel level) {
+    /** Loads the shrine's chunk, and keeps it loaded for a tick more. */
+    private static LevelChunk shrineChunk(ServerLevel level) {
         ChunkPos at = BadgerShrine.chunk(level.getSeed());
-        level.getChunk(at.x(), at.z());
+        return level.getChunk(at.x(), at.z());
     }
 
     /** The dig asked for the chunks out to the wreck, far from everybody: none stays loaded for it. */

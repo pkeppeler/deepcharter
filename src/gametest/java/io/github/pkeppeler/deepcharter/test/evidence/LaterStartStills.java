@@ -54,13 +54,7 @@ record LaterStartStills(EvidenceScenario scenario) {
             running.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL);
             BlockPos square = Colony.placed(running).orElseThrow().center().above();
             for (int number = 2; number <= CREW; number++) {
-                MockPlayer mock = MockPlayers.join(
-                        running,
-                        "Crew" + number,
-                        running.overworld(),
-                        Vec3.atBottomCenterOf(square.offset(number, 0, 0)));
-                mock.player().setGameMode(GameType.SURVIVAL);
-                mocks.add(mock);
+                mocks.add(joinAt(running, "Crew" + number, square.offset(number, 0, 0)));
             }
         });
         context.waitTicks(100); // tick-wait: the chunks round the new player draw
@@ -82,16 +76,10 @@ record LaterStartStills(EvidenceScenario scenario) {
         if (stage == Stage.LAYER_3) {
             // Player 3 of the crew is in a Mole still, and one more joins now. They are mocks and have no screen.
             chatOf(context, server, mocks.get(1), "layer_3-chat-in-a-mole");
-            MockPlayer late = server.computeOnServer(running -> {
-                MockPlayer mock = MockPlayers.join(
-                        running,
-                        "Late",
-                        running.overworld(),
-                        Vec3.atBottomCenterOf(
-                                Colony.placed(running).orElseThrow().center().above()));
-                mock.player().setGameMode(GameType.SURVIVAL);
-                return mock;
-            });
+            MockPlayer late = server.computeOnServer(running -> joinAt(
+                    running,
+                    "Late",
+                    Colony.placed(running).orElseThrow().center().above()));
             fittedOut(context, server, CREW + 1);
             chatOf(context, server, late, "layer_3-chat-late-joiner");
         }
@@ -108,6 +96,12 @@ record LaterStartStills(EvidenceScenario scenario) {
         ClientWait.screen(context, PodScreen.class);
         scenario.still(context, stage.getSerializedName() + "-pod");
         context.runOnClient(client -> client.gui.setScreen(null));
+    }
+
+    private static MockPlayer joinAt(MinecraftServer server, String name, BlockPos at) {
+        MockPlayer mock = MockPlayers.join(server, name, server.overworld(), Vec3.atBottomCenterOf(at));
+        mock.player().setGameMode(GameType.SURVIVAL);
+        return mock;
     }
 
     private static void fittedOut(ClientGameTestContext context, TestServerContext server, int players) {

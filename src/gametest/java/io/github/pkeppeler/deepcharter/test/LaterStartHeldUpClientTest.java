@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.LaterStartCases.started;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -7,7 +8,6 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.start.StartData;
 import io.github.pkeppeler.deepcharter.start.StartData.Started;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -86,10 +86,6 @@ public class LaterStartHeldUpClientTest implements FabricClientGameTest {
                     () -> server.computeOnServer(running -> started(running).toString()));
             server.runOnServer(running -> operator.leave());
         }
-    }
-
-    private static Started started(MinecraftServer server) {
-        return StartData.get(server).started().orElseThrow();
     }
 
     private static void heard(MockPlayer mock, String start, int times) {

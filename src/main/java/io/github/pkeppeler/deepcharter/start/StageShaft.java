@@ -91,18 +91,20 @@ final class StageShaft {
 
     /** Where the first shaft's mouth goes round {@code yard}: back from it when a second one lies beside. */
     static BlockPos mouth(BlockPos yard, StageKits.Kit kit) {
-        boolean badger =
-                kit.pods().stream().anyMatch(rig -> rig.chassis().boreWidth() > Chassis.PROSPECTOR.boreWidth());
-        return badger ? yard.offset(0, 0, -BESIDE / 2) : yard;
+        return widest(kit) > Chassis.PROSPECTOR.boreWidth() ? yard.offset(0, 0, -BESIDE / 2) : yard;
+    }
+
+    private static int widest(StageKits.Kit kit) {
+        return kit.pods().stream()
+                .mapToInt(rig -> rig.chassis().boreWidth())
+                .max()
+                .orElseThrow();
     }
 
     /** The pieces, in the order they are dug, with the first shaft's mouth in the pad's ground at {@code mouth}. */
     static List<Step> plan(ServerLevel level, Stage stage, StageKits.Kit kit, BlockPos mouth) {
         List<Step> steps = new ArrayList<>();
-        int widest = kit.pods().stream()
-                .mapToInt(rig -> rig.chassis().boreWidth())
-                .max()
-                .orElseThrow();
+        int widest = widest(kit);
         int first = Math.min(widest, Chassis.PROSPECTOR.boreWidth());
         boolean second = widest > first;
         int down = stage.bottom() ? stage.layer() : stage.layer() - 1;
