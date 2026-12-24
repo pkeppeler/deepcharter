@@ -247,7 +247,8 @@ public class WreckLocatorTest {
                 new Case(-10, -10, 315, "NW"),
                 new Case(10, 10, 135, "SE"));
         for (Case c : cases) {
-            WreckLocator.Reading reading = new WreckLocator.Reading(true, c.dx(), 3, c.dz());
+            WreckLocator.Reading reading = new WreckLocator.Reading(
+                    true, c.dx(), 3, c.dz(), false, WreckLocator.Whose.NOBODY, Optional.empty());
             if (reading.bearingDegrees() != c.degrees()
                     || !reading.compassPoint().equals(c.point())) {
                 throw failure(
@@ -410,8 +411,8 @@ public class WreckLocatorTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS * 2 + 40)
     public void aSavedChunkIsToldFromOneNeverGenerated(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
-        ChunkPos saved = ChunkPos.containing(new BlockPos(-30_000, 0, -30_000));
-        ChunkPos never = ChunkPos.containing(new BlockPos(-40_000, 0, -40_000));
+        ChunkPos saved = new ChunkPos(-1875, -1875);
+        ChunkPos never = new ChunkPos(-2500, -2500);
         boolean[] loaded = {false};
         // sync-load: one far chunk, generated here so that it is saved when it unloads
         level.getChunk(saved.x(), saved.z());

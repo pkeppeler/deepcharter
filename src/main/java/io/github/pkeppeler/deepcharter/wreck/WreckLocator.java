@@ -73,7 +73,7 @@ public final class WreckLocator {
      */
     public record Reading(
             boolean found, int dx, int dy, int dz, boolean unpowered, Whose whose, Optional<WreckHold> hold) {
-        public static final Reading NONE = new Reading(false, 0, 0, 0);
+        public static final Reading NONE = new Reading(false, 0, 0, 0, false, Whose.NOBODY, Optional.empty());
         public static final Reading NO_POWER = new Reading(false, 0, 0, 0, true, Whose.NOBODY, Optional.empty());
         public static final StreamCodec<ByteBuf, Reading> STREAM = StreamCodec.composite(
                 ByteBufCodecs.BOOL,
@@ -91,11 +91,6 @@ public final class WreckLocator {
                 ByteBufCodecs.optional(WreckHold.STREAM),
                 Reading::hold,
                 Reading::new);
-
-        /** A reading the powered locator took, of nobody's wreck and no hold. */
-        public Reading(boolean found, int dx, int dy, int dz) {
-            this(found, dx, dy, dz, false, Whose.NOBODY, Optional.empty());
-        }
 
         /** Metres across the ground to the wreck, one block to one metre (#1604). */
         public int metresAcross() {
