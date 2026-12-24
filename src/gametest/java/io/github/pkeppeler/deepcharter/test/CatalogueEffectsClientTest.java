@@ -368,7 +368,8 @@ public class CatalogueEffectsClientTest implements FabricClientGameTest {
                             .equals(List.of(List.of(
                                     name + " IV",
                                     "Mass 20, walking 40% slower",
-                                    "Ore, coal, charcoal and biofuel in your pack add to it",
+                                    Component.translatable("effect.deepcharter.overburdened.counts")
+                                            .getString(),
                                     "Stow it in your pod to walk freely"))),
                     "hovering the icon shows the name and level of " + name + ", its load and its cost, got "
                             + over.tooltips());
@@ -445,7 +446,8 @@ public class CatalogueEffectsClientTest implements FabricClientGameTest {
                                                 .getDisplayName()
                                                 .getString() + " IV",
                                 "Mass 20, walking 40% slower",
-                                "Ore, coal, charcoal and biofuel in your pack add to it",
+                                Component.translatable("effect.deepcharter.overburdened.counts")
+                                        .getString(),
                                 "Stow it in your pod to walk freely"))),
                         "vanilla's list shows Ore/Fuel's load as its one tooltip, got " + over);
                 // Under the name, the list draws the slowdown in place of the "∞" of an endless status.
