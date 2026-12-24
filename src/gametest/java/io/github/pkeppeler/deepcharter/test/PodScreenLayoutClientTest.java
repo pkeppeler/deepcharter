@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -45,6 +46,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Client GameTest for #2361: on the pod screen no slot, label, gauge or button lies on another, on a Mole, a
@@ -138,7 +141,10 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
-            require(player.startRiding(pod(player, id), true, false), "the pilot should board the " + pod);
+            // A hold from before #2267 made the bays smaller reaches a second page, which no bay sold today does.
+            PodEntity old = pod(player, id);
+            old.cargo().setAt(old, HoldReason.GEAR, PodMenu.HOLD_WINDOW, new ItemStack(Items.STICK));
+            require(player.startRiding(old, true, false), "the pilot should board the " + pod);
         });
         ClientWait.until(
                 context,
@@ -147,6 +153,8 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                         && ClientSession.player(client).getInventory().countItem(OreRegistry.item(OreType.GOLDIUM))
                                 == 1);
         PodScreen seated = FittedPods.openScreen(context, singleplayer, id);
+        ClientWait.until(
+                context, "the hold's second page", client -> seated.getMenu().pages() > 1);
         context.waitTicks(HIDDEN_TICKS);
         int typed = context.computeOnClient(client -> seated.typewriter().revealed());
         require(

@@ -184,8 +184,7 @@ public record UpgradeTuning(
         // PodBraceTuning. The crust it answers ends layer 1, so it is a layer 1 buy.
         tracks.put(ComponentTrack.BRACE, new Tiers(List.of(0f, 1f), List.of(0L, 400L)));
         // Invented (#482, #712): the heat shield has no stock part. Its value is the tier number; what each tier does
-        // is in PodHeatShieldTuning. Tier 2 is the best a Mole takes; tier 3 is a Prospector's
-        // (EconomyAffordabilityTest).
+        // is in PodHeatShieldTuning. Tier 2 is the best a Mole takes; tier 3 is a Prospector's.
         tracks.put(ComponentTrack.HEAT_SHIELD, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 1500L, 3000L, 6000L)));
         // Invented (#1666): the coolant system has no stock part. Its value is the tier number; what each tier does is
         // in PodCoolantTuning, and its canisters are the pump's. Tier 1 is a Deep Claim buy like the sounder

@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -39,7 +40,7 @@ import net.minecraft.world.item.Items;
 /**
  * Client GameTest for #2365, on a real window resized under the open pod screen: the same clicks with the real cursor
  * leave the server's pod the same in the wide layout and in the narrow one (shift-clicks into the hold, the hopper and
- * back, and a stack put on the hold's second page), and a resize either way moves no item, the one on the cursor
+ * back, and a stack taken off the hold's second page), and a resize either way moves no item, the one on the cursor
  * included. It also holds what the narrow layout says of a shift-click into the view not shown.
  */
 public class PodScreenNarrowClientTest implements FabricClientGameTest {
@@ -53,6 +54,10 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
     private static final int SPOIL = 7;
     private static final int TORCHES = 9;
     private static final int COAL = 5;
+    /** The hold slots past every bay, on the second page: what a hold keeps from before #2267 made the bays smaller. */
+    private static final int TORCH_SLOT = PodMenu.HOLD_WINDOW + 2;
+
+    private static final int LAST_SLOT = PodMenu.HOLD_WINDOW + 4;
     private static final int BRICKS = 3;
 
     @Override
@@ -75,10 +80,12 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
             ServerPlayer player = player(server);
             player.getInventory().add(new ItemStack(GOLDIUM, GOLD));
             player.getInventory().add(new ItemStack(Items.STONE, SPOIL));
-            player.getInventory().add(new ItemStack(Items.TORCH, TORCHES));
+            PodEntity pod = PodScreenLayoutClientTest.pod(player, id);
+            pod.cargo().setAt(pod, HoldReason.GEAR, TORCH_SLOT, new ItemStack(Items.TORCH, TORCHES));
+            pod.cargo().setAt(pod, HoldReason.GEAR, LAST_SLOT, new ItemStack(Items.STICK));
         });
         PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
-        ClientWait.until(context, "the pack on the client", client -> held(screen, Items.TORCH) == TORCHES);
+        ClientWait.until(context, "the pack on the client", client -> held(screen, Items.STONE) == SPOIL);
         resize(context, screen, narrow);
 
         // From the parts' view: the ore goes to the hold and the stone to the hopper, both out of sight when narrow.
@@ -92,7 +99,14 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                     "the tab should turn to the cargo view");
         }
         turnPage(context, singleplayer, screen, ">", 1);
-        SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.TORCH));
+        ClientWait.until(
+                context,
+                "the torches on the client's second page",
+                client -> screen.getMenu().holdSlot(2).getItem().is(Items.TORCH));
+        SlotClicks.click(
+                context,
+                screen,
+                context.computeOnClient(client -> screen.getMenu().holdSlot(2)));
         onServer(
                 context,
                 singleplayer,
@@ -116,6 +130,8 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                             client -> screen.shows(screen.getMenu().holdSlot(0))),
                     "a resize should keep the view");
         }
+        // The slot it came from is past the bay's size, so the stack goes to the first page.
+        turnPage(context, singleplayer, screen, "<", 0);
         SlotClicks.click(
                 context,
                 screen,
@@ -126,9 +142,8 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 "the torches in the hold",
                 player -> PodScreenLayoutClientTest.pod(player, id)
                         .cargo()
-                        .stackAt(PodMenu.HOLD_WINDOW + 2)
+                        .stackAt(2)
                         .is(Items.TORCH));
-        turnPage(context, singleplayer, screen, "<", 0);
         // The ore back to the pack, from the hold's first slot, and in again.
         Slot first = context.computeOnClient(client -> screen.getMenu().holdSlot(0));
         SlotClicks.shiftClick(context, screen, first);
@@ -145,13 +160,14 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
         return singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = player(server);
             PodEntity pod = PodScreenLayoutClientTest.pod(player, id);
-            String found =
-                    "hold " + pod.cargo().occupied() + ", first " + pod.cargo().stackAt(0) + ", slot 38 "
-                            + pod.cargo().stackAt(PodMenu.HOLD_WINDOW + 2) + ", spoil "
-                            + PodLining.readable(pod).orElseThrow().spoil() + ", pack torches "
-                            + player.getInventory().countItem(Items.TORCH) + " stone "
-                            + player.getInventory().countItem(Items.STONE) + " ore "
-                            + player.getInventory().countItem(GOLDIUM);
+            String found = "hold " + pod.cargo().occupied() + ", first "
+                    + pod.cargo().stackAt(0) + ", third "
+                    + pod.cargo().stackAt(2) + ", second page " + pod.cargo().stackAt(TORCH_SLOT) + " and "
+                    + pod.cargo().stackAt(LAST_SLOT) + ", spoil "
+                    + PodLining.readable(pod).orElseThrow().spoil() + ", pack torches "
+                    + player.getInventory().countItem(Items.TORCH) + " stone "
+                    + player.getInventory().countItem(Items.STONE) + " ore "
+                    + player.getInventory().countItem(GOLDIUM);
             pod.discard();
             return found;
         });
