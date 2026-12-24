@@ -843,9 +843,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             List<PodEntity> towed = PodTowing.towed(tower);
             boolean wreck = towed.stream().anyMatch(Wrecks::isWreck);
             boolean away = towed.stream()
-                    .anyMatch(pod -> Wrecks.isWreck(pod)
-                            ? !byTheConsole(Optional.of(GlobalPos.of(pod.level().dimension(), pod.blockPosition())))
-                            : !Hangar.inBay(server, pod));
+                    .anyMatch(pod -> Wrecks.isWreck(pod) ? !byTheConsole(positionOf(pod)) : !Hangar.inBay(server, pod));
             return away ? Optional.of(home(wreck)) : Optional.empty();
         }
 
@@ -939,9 +937,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         /**
-         * The way to a pod of the charter that {@code tug} has to fetch: a wrecked one the console cannot restore
-         * where it lies, else a dry one out of the bay. A pod that is not loaded is not known to be dry (#2322), so
-         * only a Mole's wreck, which the hangar records, is found then.
+         * The way to a pod of the charter that {@code tug} has to fetch: a Mole's wreck, which the hangar records
+         * loaded or not, else the nearest loaded pod that needs a tow. A pod that is not loaded is not known to be dry
+         * (#2322).
          */
         private Optional<ObjectiveLine> fetch(PodEntity tug) {
             Optional<ObjectiveLine> mole = charter.flatMap(crew -> hangar.flatMap(data -> data.state().moles().stream()
@@ -953,25 +951,28 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (mole.isPresent()) {
                 return mole;
             }
-            List<PodEntity> out = charterPods()
+            return charterPods()
                     .filter(found -> found != tug && !found.chassis().isTug() && !PodTowing.isTowed(found))
-                    .sorted(Comparator.comparingDouble(tug::distanceToSqr))
-                    .toList();
-            Optional<ObjectiveLine> wreck = out.stream()
-                    .filter(Wrecks::isWreck)
-                    .map(found -> Optional.of(GlobalPos.of(found.level().dimension(), found.blockPosition())))
-                    .filter(where -> !byTheConsole(where))
-                    .findFirst()
-                    .map(where -> at(key("tug.fetch"), where));
-            return wreck.or(() -> out.stream()
-                    // One too heavy to climb on its own is one the tug is refused.
-                    .filter(found -> found.stranded()
-                            && !Hangar.inBay(server, found)
-                            && !PodLoad.of(found).cannotClimb())
-                    .findFirst()
-                    .map(found -> at(
-                            key("tug.fetch_dry"),
-                            Optional.of(GlobalPos.of(found.level().dimension(), found.blockPosition())))));
+                    .filter(this::needsATow)
+                    .min(Comparator.comparingDouble(tug::distanceToSqr))
+                    .map(found -> at(key(Wrecks.isWreck(found) ? "tug.fetch" : "tug.fetch_dry"), positionOf(found)));
+        }
+
+        /**
+         * A wreck the console cannot restore where it lies, or a dry pod out of the bay. One too heavy to climb on its
+         * own is one a tug is refused.
+         */
+        private boolean needsATow(PodEntity pod) {
+            if (Wrecks.isWreck(pod)) {
+                return !byTheConsole(positionOf(pod));
+            }
+            return pod.stranded()
+                    && !Hangar.inBay(server, pod)
+                    && !PodLoad.of(pod).cannotClimb();
+        }
+
+        private static Optional<GlobalPos> positionOf(PodEntity pod) {
+            return Optional.of(GlobalPos.of(pod.level().dimension(), pod.blockPosition()));
         }
 
         /** The loaded pods of the player's charter. */

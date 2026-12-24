@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Objects;
 import java.util.Optional;
@@ -65,10 +66,10 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
     private static final int TUG_OFF = 4;
     /** Within a tow cable's reach. */
     private static final int ON_THE_CABLE = 3;
-    /** High enough over the pad that the Mole is still falling when its still is taken. */
-    private static final int DROP = 100;
+    /** High enough over the pad that the Mole is still falling when its still is taken, and still in the town. */
+    private static final int DROP = 40;
 
-    private static final int FALLING_TICKS = 20;
+    private static final int FALLING_TICKS = 12;
 
     @Override
     protected String name() {
@@ -77,6 +78,8 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
 
     @Override
     protected void run(ClientGameTestContext context) {
+        // The first still is on the road, which a client test's world is built without unless asked for.
+        HaulRoadPins.built = true;
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
             ObjectiveLineStage stage = new ObjectiveLineStage(
@@ -85,9 +88,12 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
                     .getServer()
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL));
+            stage.watch(SETTLE_TICKS);
             stage.found();
             fallingAtTheGate(stage);
             laterStates(stage);
+        } finally {
+            HaulRoadPins.built = false;
         }
     }
 
@@ -123,17 +129,21 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
                 .getServer()
                 .runOnServer(server ->
                         server.getPlayerList().getPlayers().getFirst().startRiding(ObjectiveLineStage.mole(server)));
-        stage.clear();
         stage.watch(FALLING_TICKS);
+        stage.clear();
         screenshot(context, "24-falling-at-the-gate");
-        stage.watch(SETTLE_TICKS * 3);
+        // Out and both set down before the pad is reached: landing that hard would wreck her with her pilot aboard.
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.stopRiding();
+            player.teleportTo(
+                    server.overworld(), pad.getX() + 0.5, pad.getY(), pad.getZ() + 0.5, Set.of(), NORTH, 0f, true);
             PodEntity mole = ObjectiveLineStage.mole(server);
-            mole.setHull(mole.maxHull());
             mole.setPos(Vec3.atBottomCenterOf(
                     Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow()));
+            mole.setDeltaMovement(Vec3.ZERO);
+            mole.resetFallDistance();
+            mole.setHull(mole.maxHull());
             player.getInventory().clearContent();
             player.getInventory().add(new ItemStack(TownFuse.ITEM));
             player.teleportTo(
@@ -327,7 +337,14 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
     private void towingStates(ObjectiveLineStage stage) {
         ClientGameTestContext context = stage.context();
         TestSingleplayerContext singleplayer = stage.singleplayer();
-        Vec3 out = Vec3.atBottomCenterOf(stage.anchor(ColonyAnchor.HANGAR).east(AWAY));
+        // Open ground, out of the bay and past where the console restores a wreck.
+        Vec3 out = singleplayer
+                .getServer()
+                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
+                        .digYard()
+                        .orElseThrow()
+                        .middle(Colony.placed(server).orElseThrow().center())
+                        .above()));
         stand(singleplayer);
         singleplayer.getServer().runOnServer(server -> {
             PodEntity mole = ObjectiveLineStage.mole(server);
@@ -372,7 +389,11 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
             player.startRiding(mole);
             PodTowing.attach(mole, wreck);
         });
+        // From behind her: the pod on her cable hangs where the first person view would be.
+        context.getInput().pressKey(options -> options.keyTogglePerspective);
         stage.shot("28-mole-tows-a-wreck");
+        context.getInput().pressKey(options -> options.keyTogglePerspective);
+        context.getInput().pressKey(options -> options.keyTogglePerspective);
         singleplayer.getServer().runOnServer(server -> {
             PodEntity mole = ObjectiveLineStage.mole(server);
             PodTowing.towed(mole).forEach(wreck -> {
