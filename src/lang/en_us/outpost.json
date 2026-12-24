@@ -62,10 +62,13 @@
   "screen.deepcharter.incident_report.filed": "FILED",
   "screen.deepcharter.incident_report.fuel": "Taken from storage: %s x %s",
   "screen.deepcharter.incident_report.heap": "Storage breached: contents held in %s salvage heap(s)",
+  "screen.deepcharter.incident_report.more": "and %s more kinds",
+  "screen.deepcharter.incident_report.more.one": "and 1 more kind",
   "screen.deepcharter.incident_report.noise": "Machines heard outside. Seal the shell or hang felt.",
   "screen.deepcharter.incident_report.none": "Nothing lost",
   "screen.deepcharter.incident_report.ore": "Removed from storage: %s x %s",
   "screen.deepcharter.incident_report.title": "INCIDENT REPORT: OUTPOST %s",
   "screen.deepcharter.incident_report.visits": "%s visits while unattended",
+  "screen.deepcharter.incident_report.visits.one": "1 visit while unattended",
   "spec.deepcharter.ratings": "Rated: heat %s, pressure %s, flooding %s, quake %s"
 }
