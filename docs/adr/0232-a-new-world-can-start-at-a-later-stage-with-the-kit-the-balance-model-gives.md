@@ -14,7 +14,7 @@ status: accepted
   - A crew arrives one by one, so its last pilot can still be in the pod of the layer above.
 - **Two and three players are the first two or three pods of the crew of four,** with its money and its minutes. A player who joins later is the next pod of that crew, also in a world that one player started. Past the fourth pod everybody has the fourth.
 - **One Badger.** A world has one Badger wreck, though the model sells a Badger to each pilot. The file gives it to the first pilot who has one, and each other a Prospector with those parts at its best tier.
-- **A bigger pod stands beside its pilot's Mole,** which is bare. Every player has a Mole on the hangar's record, and the objective line, the tug and the write-off read it.
+- **A bigger pod stands beside its pilot's Mole,** which is bare. Every player has a Mole on the hangar's record, and the objective line, the tug and the write-off read it. With the bay full, it stands on the apron before it.
 - **The hangar issues each player their Mole** the way it always does, and the kit goes on it. It is full once, as a new Mole is. Nothing else fills a tank.
 - **Everybody is brought to town and signed on to one charter,** who is there at the start and who joins later alike. One charter founded at the road head before the command is kept.
 - **It is refused,** with the reason and no way round, once anybody has driven, dug, sold, bought or dived, a Mole is issued, the town has power, or a second charter exists.
