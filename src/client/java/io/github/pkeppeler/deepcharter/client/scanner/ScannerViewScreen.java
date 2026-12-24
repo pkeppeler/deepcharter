@@ -454,8 +454,12 @@ public final class ScannerViewScreen extends Screen {
 
     /** Opens the explored map (#2264) aboard a pod with Map memory, else the scan. Only while {@link #opens}. */
     static void open(Minecraft client) {
-        client.gui.setScreen(
-                remembering(client).<Screen>map(ExploredViewScreen::new).orElseGet(ScannerViewScreen::new));
+        Optional<PodEntity> pod = remembering(client);
+        if (pod.isPresent()) {
+            client.gui.setScreen(new ExploredViewScreen(pod.get()));
+        } else {
+            client.gui.setScreen(new ScannerViewScreen());
+        }
     }
 
     /** The ridden pod, when it has Map memory. */
