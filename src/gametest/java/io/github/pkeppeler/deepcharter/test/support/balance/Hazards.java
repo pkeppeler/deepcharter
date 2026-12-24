@@ -1,0 +1,192 @@
+package io.github.pkeppeler.deepcharter.test.support.balance;
+
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.ore.GasHazard;
+import io.github.pkeppeler.deepcharter.pod.HardLanding;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodCoolant;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
+import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLiner;
+import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodSounder;
+import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
+import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
+
+/**
+ * What the rock does to one pod on one dive (#2316). How often it strikes is the survey's ({@link CaveOre.Danger}).
+ * What a strike costs is the game's own sum, asked of the pod with its parts on, so a part that softens a blow counts
+ * here the day it does. What the pilot makes of it is in {@link Assumption}.
+ *
+ * <p>The rack and the coolant run down by what is due on average: a pod whose rack pays for eight openings meets the
+ * ninth bare.
+ */
+final class Hazards {
+    private static final double TICKS_PER_SECOND = 20;
+
+    private final Pilot pilot;
+    private final RealPods.Fit fit;
+    private final PodEntity pod;
+    private final HullChance hull;
+    private double bricks;
+    private double quenches;
+    private double quenched;
+    private double paused;
+    private double harm;
+    /** Blocks of spoil in the hopper's bay. */
+    private double spoil;
+
+    /** True with a hopper and a part that takes its bricks. With no such part the pilot dumps the spoil. */
+    private final boolean brickMade;
+
+    Hazards(Pilot pilot, RealPods.Fit fit) {
+        this.pilot = pilot;
+        this.fit = fit;
+        this.pod = fit.pod();
+        this.hull = new HullChance(fit.stats().maxHull());
+        // Bricks are pressed from the spoil that only a hopper keeps.
+        brickMade = PodLining.hasHopper(pod)
+                && Buy.USE_BRICK.stream().anyMatch(part -> PodComponents.effectiveTier(pod, part) > 0);
+        bricks = brickMade ? PodLiningTuning.DEFAULT.brickCapacity() : 0;
+        quenches = PodCoolant.capacity(pod);
+        hull.hit(1, pilot.get(Assumption.HULL_LOST));
+    }
+
+    HullChance hull() {
+        return hull;
+    }
+
+    /** What the hopper's spoil and the rack's bricks weigh now. */
+    double extraMass() {
+        PodLiningTuning lining = PodLiningTuning.DEFAULT;
+        return spoil * lining.spoilMass() + bricks * lining.brickMass();
+    }
+
+    /** The drill has bored {@code blocks} of waste rock: a hopper keeps them for brick while its bay has room. */
+    void spoil(double blocks) {
+        spoil += kept(blocks);
+    }
+
+    /** What the hopper would keep of {@code blocks} more waste rock weighs. */
+    double spoilMass(double blocks) {
+        return kept(blocks) * PodLiningTuning.DEFAULT.spoilMass();
+    }
+
+    private double kept(double blocks) {
+        return brickMade ? Math.min(blocks, PodLiningTuning.DEFAULT.spoilCapacity() - spoil) : 0;
+    }
+
+    /** Lava cells quenched so far, for the pump's bill. */
+    double quenched() {
+        return quenched;
+    }
+
+    /** Seconds that the drill has waited since the last call, for the sounder to bleed a pocket. */
+    double takePause() {
+        double seconds = paused;
+        paused = 0;
+        return seconds;
+    }
+
+    /** Hull that gas, lava and falls take on average from a dive that nothing cuts short. */
+    double harm() {
+        return harm;
+    }
+
+    private void hit(double times, double points) {
+        harm += times * points;
+        hull.hit(times, points);
+    }
+
+    /** {@code part} of a row further down, {@code depth} metres under the surface. */
+    void row(ZoneOre zone, int depth, double part) {
+        gas(part * zone.danger().gasPerRow(), depth, 1, true);
+        lava(part * zone.danger().lavaPerRow(), part * zone.danger().blocksPerRow());
+        double sink = HardLanding.freeFallSpeed(zone.danger().fallBlocks());
+        hit(
+                part * zone.danger().fallsPerRow() * pilot.get(Assumption.LANDINGS_MISSED),
+                HardLanding.hullDamage(fit.stats(), sink, 1f));
+    }
+
+    /** {@code part} of an ore taken off a wall, out of slabs bored sideways. */
+    void ore(ZoneOre zone, int depth, double part) {
+        int sounder = PodSounder.tier(pod);
+        boolean hearsAside =
+                sounder > 0 && PodSounderTuning.DEFAULT.tier(sounder).sideReach() > 0;
+        gas(part * zone.danger().gasPerOre(), depth, fit.chassis().sidewaysBlastShare(), hearsAside);
+        // Coolant that looks ahead looks past the ore too, at rock the pilot never bores.
+        int coolant = PodCoolant.tier(pod);
+        int past = coolant == 0
+                ? 0
+                : Math.max(0, PodCoolantTuning.DEFAULT.tier(coolant).slabsAhead() - 1);
+        lava(
+                part * zone.danger().lavaPerOre(),
+                part * zone.danger().blocksPerOre() * (1 + past / Math.max(1, zone.slabsPerOre())));
+    }
+
+    private void gas(double pockets, int depth, float share, boolean heard) {
+        double met = PodSounder.tier(pod) > 0 && heard ? pockets * (1 - pilot.get(Assumption.GAS_HEARD)) : pockets;
+        hit(met, gasHit(fit, depth, share));
+        paused += met * PodSounder.bleedPauseTicks(pod) / TICKS_PER_SECOND;
+    }
+
+    /** Hull that one pocket, {@code depth} metres down, costs the pod whose drill opens it. */
+    static float gasHit(RealPods.Fit fit, int depth, float share) {
+        float blast = GasHazard.damage(depth, PodComponents.radiatorRatio(fit.pod())) * share;
+        return PodSounder.drilledBlast(fit.pod(), blast);
+    }
+
+    /** Hull that {@code seconds} in lava cost a pod with nothing between. */
+    static double lavaHit(RealPods.Fit fit, double seconds) {
+        return seconds * LayerTuning.DEFAULT.lavaHullPerSecond() * PodComponents.radiatorRatio(fit.pod());
+    }
+
+    /** @param blocks the lava blocks that coolant would spend on to stop {@code openings} */
+    private void lava(double openings, double blocks) {
+        double met = openings;
+        int liner = PodLiner.tier(pod);
+        if (liner > 0 && met > 0) {
+            PodLinerTuning.Tier spec = PodLinerTuning.DEFAULT.tier(liner);
+            double bricksEach = pilot.get(Assumption.LINER_BLOCKS) / spec.cellsPerBrick();
+            double held = Math.min(met, bricks / bricksEach);
+            bricks -= held * bricksEach;
+            met -= held * Math.max(0, 1 - pilot.get(Assumption.LINER_MISSES) * spec.ringEverySlabs());
+        }
+        int coolant = PodCoolant.tier(pod);
+        if (coolant > 0 && met > 0) {
+            PodCoolantTuning.Tier spec = PodCoolantTuning.DEFAULT.tier(coolant);
+            // A quench stops one block, and an opening is as many as lie there.
+            double due = Math.max(met, blocks * met / openings) * PodCoolantTuning.DEFAULT.aheadCost();
+            double spent = Math.min(due, quenches);
+            double doused = met * spent / due;
+            quenches -= spent;
+            quenched += spent;
+            met -= doused;
+            // A rack that quenches ahead of the drill meets no lava; the others burn until the nozzles fire.
+            burn(doused, spec.slabsAhead() > 0 ? 0 : spec.primeTicks() / TICKS_PER_SECOND);
+        }
+        burn(met, pilot.get(Assumption.LAVA_SECONDS));
+    }
+
+    /** {@code times} contacts with lava of {@code seconds} each: the shield's bricks first, then the hull. */
+    private void burn(double times, double seconds) {
+        double burned = lavaHit(fit, seconds);
+        double due = times * burned;
+        if (due <= 0) {
+            return;
+        }
+        int shield = PodHeatShield.tier(pod);
+        if (shield > 0) {
+            float hullPerBrick = PodHeatShieldTuning.DEFAULT.tier(shield).hullPerBrick();
+            double soaked = Math.min(due, bricks * hullPerBrick);
+            bricks -= soaked / hullPerBrick;
+            hit(times * (1 - soaked / due), burned);
+            return;
+        }
+        hit(times, burned);
+    }
+}

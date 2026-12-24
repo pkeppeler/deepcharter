@@ -9,6 +9,7 @@
   "deepcharter.pod.collision.lost": "lost %s hull",
   "deepcharter.pod.collision.report": "Crew pod collision at %s m/s: %s %s, and %s %s. In a shared bore, go down one side and up the other.",
   "deepcharter.pod.collision.wrecked": "was wrecked",
+  "deepcharter.pod.drill.last_crust": "The last crust: no drill goes through, nothing is charted below",
   "deepcharter.pod.dump.hint": "Over LOAD: open pod (%s), drop ore (%s)",
   "deepcharter.pod.dump.no_pod": "You are not riding a pod",
   "deepcharter.pod.dump.success": "Dumped %s ore",

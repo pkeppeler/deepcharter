@@ -115,13 +115,14 @@ public final class Rules {
     /** (A) How many of an item a pilot uses up on a dive, and the layer where it starts to matter. */
     private static Rule item(Consumable item) {
         return switch (item) {
-            case RESERVE_FUEL_TANK, DYNAMITE, TETHER, TOW_CABLE, FUEL_CAN -> new Rule.Aside(1, 1);
+            case RESERVE_FUEL_TANK, DYNAMITE -> new Rule.Aside(1, 1);
             case THROWN_FLARE, THROWN_DECOY, THROWN_CHARGE -> new Rule.Aside(1, 4);
-            case HULL_NANOBOTS, PLASTIC_EXPLOSIVES, QUANTUM_TELEPORTER, BOLT_DRIVER, HAND_DRILL -> new Rule.Aside(2, 1);
+            case HULL_NANOBOTS, PLASTIC_EXPLOSIVES, QUANTUM_TELEPORTER -> new Rule.Aside(2, 1);
             case SHAPED_CHARGE, BOLT -> new Rule.Aside(2, 2);
-            case HULL_NANOBOTS_MK2, HULL_NANOBOTS_MK3, MATTER_TRANSMITTER, AIR_CANISTER, ROCK_DRILL ->
-                new Rule.Aside(3, 1);
-            case BLASTING_CHARGE -> new Rule.Counted();
+            case HULL_NANOBOTS_MK2, HULL_NANOBOTS_MK3, MATTER_TRANSMITTER, AIR_CANISTER -> new Rule.Aside(3, 1);
+            // A tool is kept, so it is a Buy, and only what is a choice comes here.
+            case TETHER, TOW_CABLE, FUEL_CAN, BOLT_DRIVER, HAND_DRILL, ROCK_DRILL, BLASTING_CHARGE ->
+                new Rule.Counted();
         };
     }
 

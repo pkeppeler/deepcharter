@@ -6,7 +6,7 @@ import net.minecraft.resources.Identifier;
 public sealed interface Cost extends EconomyEntry {
     /** What the money buys. The progression model has a rule for each, so a new kind does not compile until it has. */
     enum Kind {
-        /** Kept, and it makes later dives better or deeper: a part, a suit tier, the first restore of a bigger pod. */
+        /** Kept, for every later dive: a part, a suit tier, a tool, the first restore of a bigger pod. */
         LASTING,
         /** Paid on dive after dive: fuel, hull repair, blasting charges. */
         RUNNING,

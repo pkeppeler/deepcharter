@@ -234,10 +234,15 @@ check_balance_change() {
 # A PR that changes what the balance has to keep to links the user's decision (#2315, ADR 0229): balance/limits.txt is the
 # user's, and an agent whose price does not fit changes the price. The link has to be to a comment of this repo that starts
 # with **User decision. It cannot be told whether the user wrote it: every session posts as them. Adding the file is no
-# change to a limit. Needs $repo, $pr_files and $body.
+# change to a limit, and a known miss that shrinks or is mended needs no link (only_mends_misses).
+# Needs $repo, $pr, $pr_files and $body.
 check_balance_limits() {
-  local link answer
+  local link answer patch
   changes_file balance/limits.txt || return 0
+  gh_list patch "repos/$repo/pulls/$pr/files?per_page=100" \
+    '.[] | select(.filename == "balance/limits.txt" and .status == "modified") | .patch // ""' \
+    || refuse "could not read what it changes in balance/limits.txt: $gh_list_err"
+  if only_mends_misses "$patch"; then return 0; fi
   link=$(sed -nE "s#^User decision: (https://github\.com/$repo/(issues|pull)/[0-9]+\#issuecomment-[0-9]+)([^0-9].*)?\$#\1#p" <<<"$body" | head -1)
   [[ -n $link ]] \
     || refuse "changes a limit of the balance (balance/limits.txt) but its body has no 'User decision: <link to the user's comment>' line: the limits are the user's, so change the price, its effect or its place instead, or ask the user"
@@ -246,18 +251,50 @@ check_balance_limits() {
     || refuse "links $link as the user's decision on balance/limits.txt, but that is no comment here that starts with '**User decision' (or GitHub did not answer: retry)"
 }
 
-# A PR that changes how the balance model places a price, or where money moves, says why in words a reviewer reads (#2315,
-# ADR 0229). Adding the files is no change. Needs $pr_files and $body.
+# only_mends_misses <patch>: true when the patch of balance/limits.txt only takes out `miss` lines (#2316), or moves their
+# figure towards the range: up for what is too soon, too cheap or a payoff, down for what is too late or too dear.
+only_mends_misses() {
+  awk '
+    /^(@@| |\\|$)/ { next }
+    /^[-+]miss .+: [0-9]+(\.[0-9]+)?$/ {
+      changed = 1
+      figure = $NF
+      what = substr($0, 7, length($0) - 6 - length(figure) - 2)
+      if (/^-/) was[what] = figure; else is[what] = figure
+      next
+    }
+    { other = 1 }
+    END {
+      for (what in is) {
+        if (!(what in was)) { other = 1; continue }
+        low = what ~ /^payoff / || what ~ /too (soon|cheap)$/
+        high = what ~ /too (late|dear)$/
+        if (is[what] + 0 < was[what] + 0 && !high) other = 1
+        if (is[what] + 0 > was[what] + 0 && !low) other = 1
+      }
+      exit !(changed && !other)
+    }' <<<"$1"
+}
+
+# A PR that changes the balance model, or where money moves, says why in words a reviewer reads (#2315, ADR 0229). It is
+# every file of the model: a judgment, a danger or what counts as stated can mend a miss of balance/limits.txt with no
+# value of the game moved (#2316). Adding a file is no change. Needs $pr_files and $body.
 check_balance_rules() {
-  local file reason changed='' model=src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance
-  for file in balance/money-moves.txt "$model/Rules.java" "$model/Rule.java" "$model/Sources.java" "$model/LeftOut.java" \
-    "$model/Limits.java" "$model/Buy.java" "${model%/balance}/MoneyMoves.java"; do
-    if changes_file "$file"; then changed+=" ${file##*/}"; fi
-  done
+  local state path previous file reason changed='' support=src/gametest/java/io/github/pkeppeler/deepcharter/test/support
+  while IFS=$'\t' read -r state path previous; do
+    [[ $state != added ]] || continue
+    for file in "$path" "$previous"; do
+      case $file in
+        balance/money-moves.txt | "$support"/balance/* | "$support"/MoneyMoves.java | "$support"/EarlyRunModel.java)
+          changed+=" ${file##*/}"
+          break ;;
+      esac
+    done
+  done <<<"$pr_files"
   [[ -n $changed ]] || return 0
   reason=$(sed -nE 's/^Balance rules:[[:space:]]*([^<[:space:]].*)$/\1/p' <<<"$body" | head -1)
   [[ $(wc -w <<<"$reason") -ge 3 ]] \
-    || refuse "changes how the balance model places a price or where money moves ($changed ) but its body has no 'Balance rules: <why>' line of three words or more: name each new place where money moves, and anything the model counted that it now leaves out"
+    || refuse "changes how the balance model places a price or answers for it, or where money moves ($changed ) but its body has no 'Balance rules: <why>' line of three words or more: name each new place where money moves, anything the model counted that it now leaves out, and any answer that moves with no value of the game"
 }
 
 # changes_file <path>: true when the PR changes, removes or moves the file, false when it adds it. Needs $pr_files.
