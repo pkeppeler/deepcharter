@@ -853,6 +853,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                     ? pod.distanceTo(mole.get()) <= PodTowing.reach()
                                     : PodTowing.refusal(pod, mole.get()).isEmpty())
                             .filter(pod -> player.level() == pod.level()
+                                    && mole.get().level() == pod.level()
                                     && (player.distanceTo(pod) <= PodTowing.reach()
                                             || player.distanceTo(mole.get()) <= PodTowing.reach()))
                             .isPresent();
@@ -1168,7 +1169,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             }
             return stuck(tug.level(), tug.position()).stream()
                     .filter(found -> found.pod()
-                            .filter(pod -> ((found.wreck() && found.tows())
+                            .filter(pod -> pod.level() == tug.level()
+                                    && ((found.wreck() && found.tows())
                                             ? tug.distanceTo(pod) <= PodTowing.reach()
                                             : PodTowing.refusal(tug, pod).isEmpty())
                                     && (atTug || player.distanceTo(pod) <= PodTowing.reach()))
