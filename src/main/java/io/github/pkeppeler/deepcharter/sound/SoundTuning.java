@@ -36,6 +36,10 @@ import java.util.List;
  * @param dreadSettleLevel          the bed's level, 0 to 1, once settled
  * @param droneDuck                 the share of its volume the layer's drone keeps under a full bed; it follows the
  *                                  bed's level
+ * @param voiceDuck                 the share of its volume the layer's drone keeps while a voice or a terminal's hum
+ *                                  plays (#2304): enough to put it 6 LU under both
+ * @param voiceDuckFallTicks        ticks the drone takes to fall to {@code voiceDuck}
+ * @param voiceDuckRiseTicks        ticks it takes to come back
  */
 public record SoundTuning(
         int typewriterLettersPerClick,
@@ -55,9 +59,35 @@ public record SoundTuning(
         int dreadFadeOutTicks,
         int dreadSettleTicks,
         float dreadSettleLevel,
-        float droneDuck) {
+        float droneDuck,
+        float voiceDuck,
+        int voiceDuckFallTicks,
+        int voiceDuckRiseTicks) {
+    /** {@link #voiceDuck} as shipped; {@code LayerDroneTest} in {@code tools/tests/test_soundgen.py} reads it here. */
+    private static final float VOICE_DUCK = 0.6f;
+
     public static final SoundTuning DEFAULT = new SoundTuning(
-            2, 0.02, 10, 10, List.of(218, 322, 468), 86, 44, 24, 20, 16, 14, 435, 6_000, 40, 60, 600, 0.5f, 0.35f);
+            2,
+            0.02,
+            10,
+            10,
+            List.of(218, 322, 468),
+            86,
+            44,
+            24,
+            20,
+            16,
+            14,
+            435,
+            6_000,
+            40,
+            60,
+            600,
+            0.5f,
+            0.35f,
+            VOICE_DUCK,
+            6,
+            30);
 
     public SoundTuning {
         if (dreadFadeInTicks < 1 || dreadFadeOutTicks < 1) {
@@ -68,6 +98,12 @@ public record SoundTuning(
         }
         if (!(droneDuck >= 0f && droneDuck <= 1f)) {
             throw new IllegalArgumentException("the drone's duck is a share of its volume, 0 to 1, not " + droneDuck);
+        }
+        if (!(voiceDuck >= 0f && voiceDuck <= 1f)) {
+            throw new IllegalArgumentException("the drone's duck is a share of its volume, 0 to 1, not " + voiceDuck);
+        }
+        if (voiceDuckFallTicks < 1 || voiceDuckRiseTicks < 1) {
+            throw new IllegalArgumentException("the drone's duck under a voice falls and rises over a tick or more");
         }
     }
 }
