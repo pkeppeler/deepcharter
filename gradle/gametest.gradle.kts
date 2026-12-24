@@ -1036,7 +1036,7 @@ object GametestScan {
 					val line = lineOf(text, bare.range.first)
 					if (!marked(markedNear, rawLines, line, DRAWN_MARKER)) {
 						val asks = if (bare.value == "waitForChunksRender") "waits with waitForChunksRender, whose last check is hasRenderedAllSections" else "asks hasRenderedAllSections"
-						problems.add("$className:${line + 1} $asks, which is true before anything is queued (#2341); wait with ClientWait.worldDrawn(context), or put ClientWait.isWorldDrawn(client) in a poll that waits for more, or mark a call that another check in the same condition covers with '$DRAWN_MARKER <reason>'")
+						problems.add("$className:${line + 1} $asks, which is true before anything is queued (#2341); wait with ClientWait.worldDrawn(context) (worldDrawn does not wait for the chunks in render distance: a picture of distant terrain calls waitForChunksDownload() first), or put ClientWait.isWorldDrawn(client) in a poll that waits for more, or mark a call that another check in the same condition covers with '$DRAWN_MARKER <reason>'")
 					}
 				}
 			}

@@ -52,7 +52,16 @@ public class RepairStationClientTest implements FabricClientGameTest {
     private static final float DAMAGE = 40f;
 
     /** What {@link #setUp} made: the station, the parked pod, and the charter. */
-    public record Scene(BlockPos station, PodEntity pod, Charter charter) {}
+    public record Scene(BlockPos station, PodEntity pod, Charter charter) {
+        /** The Company Store, which {@link #setUp} places beside the station. */
+        public BlockPos store() {
+            return storeBeside(station);
+        }
+    }
+
+    private static BlockPos storeBeside(BlockPos station) {
+        return station.west(4);
+    }
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -98,8 +107,7 @@ public class RepairStationClientTest implements FabricClientGameTest {
             expectTheSootRowsOnlyWhereTheyApply(context, singleplayer, scene);
             // Suit tiers are sold at the Company Store (#2205).
             context.setScreen(() -> null);
-            context.runOnClient(client -> ClientPlayNetworking.send(
-                    new TerminalOpenPayload(scene.station().west(4))));
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.store())));
             ClientWait.screen(context, RepairStationScreen.class);
             expectTheSuitRowsMoveOnAsTiersAreBought(context, singleplayer, scene);
             context.setScreen(() -> null);
@@ -328,7 +336,10 @@ public class RepairStationClientTest implements FabricClientGameTest {
                 .setBlock(station, TerminalTypes.REPAIR_STATION.block().defaultBlockState(), 3);
         TownPowers.openBuildings(server);
         server.overworld()
-                .setBlock(station.west(4), TerminalTypes.COMPANY_STORE.block().defaultBlockState(), 3);
+                .setBlock(
+                        storeBeside(station),
+                        TerminalTypes.COMPANY_STORE.block().defaultBlockState(),
+                        3);
         PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
         pod.setPos(here.getX() + 0.5, here.getY(), here.getZ() + 4.5);
         server.overworld().addFreshEntity(pod);
