@@ -124,7 +124,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
             Map<String, Integer> layerTickets,
             long heapMb) {}
 
-    /** A short view: no count reads a chunk past the arrival area (#2324). */
+    /** A short view: the leak check needs no chunks generated past the arrival area (#2324). */
     private static Properties server() {
         Properties properties = new Properties();
         properties.setProperty("view-distance", Integer.toString(VIEW_DISTANCE));
