@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.theme.TowChainLook;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
+import io.github.pkeppeler.deepcharter.client.theme.WaypointLook;
 import io.github.pkeppeler.deepcharter.client.theme.WreckMarkerLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
@@ -32,6 +33,7 @@ import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.test.support.Colours;
 import io.github.pkeppeler.deepcharter.theme.ThemeData;
 import io.github.pkeppeler.deepcharter.theme.ThemeData.Layer;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -404,6 +406,27 @@ public class ThemeLooksTest {
                 "marker",
                 new MarkerLook(9, 2, 0xFFE8E8F0, 0xFF000000, 64, 1000, 160),
                 MarkerLook.of(area("marker", null)));
+        expect(
+                helper,
+                "waypoint",
+                new WaypointLook(
+                        Map.of(
+                                WaypointMark.DIAMOND, 0xFFFFE14D,
+                                WaypointMark.SQUARE, 0xFF5AA9FF,
+                                WaypointMark.CIRCLE, 0xFF5BE07A,
+                                WaypointMark.PLUS, 0xFFFFFFFF,
+                                WaypointMark.HOURGLASS, 0xFFC58BFF,
+                                WaypointMark.RING, 0xFF4FE3E3,
+                                WaypointMark.FRAME, 0xFFFF8AC2,
+                                WaypointMark.BARS, 0xFFD2A878),
+                        170,
+                        0x60000000,
+                        48,
+                        160,
+                        40,
+                        24,
+                        3),
+                WaypointLook.of(area("waypoint", null)));
         expect(helper, "wreck_marker", new WreckMarkerLook(0xFFFF7A2A), WreckMarkerLook.of(area("wreck_marker", null)));
         helper.succeed();
     }
@@ -880,6 +903,7 @@ public class ThemeLooksTest {
                 "continuity",
                 "marker",
                 "wreck_marker",
+                "waypoint",
                 "plinth")) {
             areas.put(name, area(name, null));
         }

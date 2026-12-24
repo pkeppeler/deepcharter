@@ -105,6 +105,8 @@ public final class ScannerViewScreen extends Screen {
 
     @Override
     protected void init() {
+        // On the row of the zoom, which is short and centred; the heading over it takes the whole width.
+        addRenderableWidget(ListButton.at(this, width - MARGIN, headingTop() + LINE - 1, label -> label));
         ScanSlice scanned = ScannerHud.slice();
         if (scanned == null) {
             return;
@@ -349,7 +351,8 @@ public final class ScannerViewScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        // A press starts a drag; nothing on the map is a button.
+        // A press off the waypoints' button starts a drag.
+        super.mouseClicked(event, doubleClick);
         return true;
     }
 

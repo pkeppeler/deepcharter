@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKe
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
+import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
+import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -206,13 +208,15 @@ public final class StepToast implements Toast {
 
     /**
      * Whether the slip waits, without a limit: while a transmission is on screen (not a line of Hal's on the radio,
-     * whose small panel it is placed clear of), and while the scanner's full view or the explored map covers the
-     * screen (#1507, #2264), so it shows once that closes.
+     * whose small panel it is placed clear of), and while the scanner's full view, the explored map or a waypoint
+     * screen, whose first row it would lie on, covers the screen (#1507, #2264, #2289), so it shows once that closes.
      */
     private static boolean held() {
         return TransmissionOverlay.transmission().isPresent()
                 || Minecraft.getInstance().gui.screen() instanceof ScannerViewScreen
-                || Minecraft.getInstance().gui.screen() instanceof ExploredViewScreen;
+                || Minecraft.getInstance().gui.screen() instanceof ExploredViewScreen
+                || Minecraft.getInstance().gui.screen() instanceof WaypointsScreen
+                || Minecraft.getInstance().gui.screen() instanceof WaypointScreen;
     }
 
     /**

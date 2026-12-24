@@ -19,6 +19,19 @@ public final class SonarMarkView {
     public record Spot(int x, int y, boolean onScreen) {}
 
     /**
+     * {@code target} as a camera at {@code eye} looking along {@code yawDegrees} and {@code pitchDegrees} has it:
+     * blocks to its right, over its middle and ahead of it.
+     */
+    public static Vec3 seen(Vec3 eye, float yawDegrees, float pitchDegrees, Vec3 target) {
+        double yaw = Math.toRadians(yawDegrees);
+        double pitch = Math.toRadians(pitchDegrees);
+        Vec3 forward = new Vec3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+        Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        Vec3 to = target.subtract(eye);
+        return new Vec3(to.dot(right), to.dot(right.cross(forward)), to.dot(forward));
+    }
+
+    /**
      * Projects {@code target} for a camera at {@code eye} looking along {@code yawDegrees} and {@code pitchDegrees} (the game's: yaw 0 faces +z,
      * positive pitch looks down), through a vertical field of view of {@code fovDegrees}, onto a {@code width} x {@code height} GUI with
      * {@code margin} pixels kept clear at the edge.
@@ -32,15 +45,10 @@ public final class SonarMarkView {
             int width,
             int height,
             int margin) {
-        double yaw = Math.toRadians(yawDegrees);
-        double pitch = Math.toRadians(pitchDegrees);
-        Vec3 forward = new Vec3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-        Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
-        Vec3 up = right.cross(forward);
-        Vec3 to = target.subtract(eye);
-        double sideways = to.dot(right);
-        double rise = to.dot(up);
-        double ahead = to.dot(forward);
+        Vec3 seen = seen(eye, yawDegrees, pitchDegrees, target);
+        double sideways = seen.x();
+        double rise = seen.y();
+        double ahead = seen.z();
         double tanY = Math.tan(Math.toRadians(fovDegrees) / 2);
         double tanX = tanY * width / height;
         double ndcX;

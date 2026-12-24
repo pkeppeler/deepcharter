@@ -223,7 +223,6 @@ final class ExploredPicture {
         this.id = Identifier.fromNamespaceAndPath(
                 DeepCharter.MOD_ID, "explored_" + plane.name().toLowerCase(Locale.ROOT));
         this.plane = plane;
-        ClientExplored.watch(this);
     }
 
     Identifier id() {
@@ -379,6 +378,10 @@ final class ExploredPicture {
             }
             texture = new DynamicTexture(() -> "deepcharter " + id.getPath(), shot.width(), shot.height(), true);
             Minecraft.getInstance().getTextureManager().register(id, texture);
+        }
+        if (before == null) {
+            // Here and not where it is made: a map that comes back from under another screen was released meanwhile.
+            ClientExplored.watch(this);
         }
         shown = shot;
         live = over;
