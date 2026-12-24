@@ -217,7 +217,7 @@ public final class ExploredViewScreen extends Screen {
     @Override
     protected void init() {
         Pane pane = panes().getFirst();
-        addRenderableWidget(ListButton.at(this, pane.right(), pane.top() - ListButton.HEIGHT - 2));
+        addRenderableWidget(ListButton.at(this, pane.right(), pane.top() - ListButton.HEIGHT - 2, MapLabels::type));
     }
 
     /** Puts the crosshair, and the middle of the view, at {@code pos}. */

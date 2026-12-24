@@ -53,7 +53,7 @@ public final class WaypointHud {
     private WaypointHud() {}
 
     static void init() {
-        // keep-clear-ok: the columns lie under every other part of the HUD, and leave the crosshair out
+        // keep-clear-ok: the columns lie under the HUD, and leave out every part of it and the crosshair
         // hud-top-ok: a column stands on its place in the world, and a camera notch hides no more of it than of that
         HudElementRegistry.addFirst(COLUMNS_ID, WaypointHud::extractColumns);
         // hud-top-ok: the line and the icons place themselves by the keep-clear rects, the margin's strip among them
@@ -170,6 +170,7 @@ public final class WaypointHud {
                     .ifPresentOrElse(leader -> more.merge(leader, 1, Integer::sum), () -> leaders.add(anchor));
         }
         List<HudKeepClear.Rect> avoid = PlaceMarker.avoid(client, guiWidth, guiHeight, LINE_SOURCE);
+        List<HudKeepClear.Rect> icons = leaders.stream().map(Anchor::icon).toList();
         List<Marker> markers = new ArrayList<>();
         int labels = 0;
         for (Anchor leader : leaders) {
@@ -187,8 +188,11 @@ public final class WaypointHud {
                             entry.target().distance())
                     : List.of();
             int alpha = entry.followed() ? OPAQUE : MarkerLook.current().alpha(entry.blocks());
+            // A name goes over no other icon: a place that is not seen is worse than a name farther from its own.
+            List<HudKeepClear.Rect> clearOf = new ArrayList<>(avoid);
+            icons.stream().filter(icon -> icon != leader.icon()).forEach(clearOf::add);
             Optional<PlaceMarker.Placed> placed =
-                    PlaceMarker.place(client.font, camera, leader.at(), guiWidth, guiHeight, avoid, lines, alpha);
+                    PlaceMarker.place(client.font, camera, leader.at(), guiWidth, guiHeight, clearOf, lines, alpha);
             if (placed.isEmpty()) {
                 continue;
             }
@@ -231,9 +235,10 @@ public final class WaypointHud {
     public static Map<PlaceMarker.Target, List<PlaceColumn.Line>> columns(
             Minecraft client, int guiWidth, int guiHeight) {
         Map<PlaceMarker.Target, List<PlaceColumn.Line>> columns = new HashMap<>();
+        List<HudKeepClear.Rect> holes = holes(client, guiWidth, guiHeight);
         for (Entry entry : entries(client)) {
             if (columnAlpha(entry) > 0) {
-                List<PlaceColumn.Line> lines = column(client, entry.target(), guiWidth, guiHeight);
+                List<PlaceColumn.Line> lines = column(client, entry.target(), guiWidth, guiHeight, holes);
                 if (!lines.isEmpty()) {
                     columns.put(entry.target(), lines);
                 }
@@ -242,14 +247,23 @@ public final class WaypointHud {
         return columns;
     }
 
+    /** What a column is not drawn behind: the crosshair, and every part of the HUD, as most have letters on no ground. */
+    private static List<HudKeepClear.Rect> holes(Minecraft client, int guiWidth, int guiHeight) {
+        List<HudKeepClear.Rect> holes = HudKeepClear.rects(client, guiWidth, guiHeight);
+        holes.add(AccountHud.crosshair(guiWidth, guiHeight));
+        return holes;
+    }
+
     private static List<PlaceColumn.Line> column(
-            Minecraft client, PlaceMarker.Target target, int guiWidth, int guiHeight) {
-        return PlaceColumn.lines(
-                client.gameRenderer.mainCamera(),
-                target,
-                guiWidth,
-                guiHeight,
-                AccountHud.crosshair(guiWidth, guiHeight));
+            Minecraft client, PlaceMarker.Target target, int guiWidth, int guiHeight, List<HudKeepClear.Rect> holes) {
+        return PlaceColumn.lines(client.gameRenderer.mainCamera(), target, guiWidth, guiHeight, holes);
+    }
+
+    /** The words of the followed waypoint, whether or not its line shows now. */
+    // test-seam: the client test reads the words, which reach the screen only as glyphs
+    public static Optional<Component> lineWords(Minecraft client) {
+        LocalPlayer player = client.player;
+        return player == null ? Optional.empty() : followed(client).map(found -> words(player, found.target()));
     }
 
     /** The followed waypoint's words, ending with the list's key: "← 30 m Your wrecked Mole, 80 m down [M]". */
@@ -339,8 +353,12 @@ public final class WaypointHud {
         int guiWidth = graphics.guiWidth();
         int guiHeight = graphics.guiHeight();
         WaypointLook look = WaypointLook.current();
-        HudKeepClear.Rect crosshair = AccountHud.crosshair(guiWidth, guiHeight);
-        for (Entry entry : entries(client)) {
+        List<Entry> entries = entries(client);
+        if (entries.stream().allMatch(entry -> columnAlpha(entry) == 0)) {
+            return;
+        }
+        List<HudKeepClear.Rect> holes = holes(client, guiWidth, guiHeight);
+        for (Entry entry : entries) {
             int alpha = columnAlpha(entry);
             if (alpha == 0) {
                 continue;
@@ -348,13 +366,13 @@ public final class WaypointHud {
             PlaceMarker.Target target = entry.target();
             int colour = PlaceMarker.faded(target.colour(), alpha);
             int edge = PlaceMarker.faded(look.columnEdgeColor(), alpha);
-            for (PlaceColumn.Line line : column(client, target, guiWidth, guiHeight)) {
+            for (PlaceColumn.Line line : column(client, target, guiWidth, guiHeight, holes)) {
                 PlaceColumn.draw(graphics, line, colour, edge);
             }
             SonarMarkView.Spot spot =
                     PlaceMarker.project(client.gameRenderer.mainCamera(), columnEnd(target), guiWidth, guiHeight);
             HudKeepClear.Rect box = PlaceMarker.iconAt(spot, guiWidth, guiHeight);
-            if (spot.onScreen() && !box.overlaps(crosshair)) {
+            if (spot.onScreen() && holes.stream().noneMatch(box::overlaps)) {
                 PlaceMarker.icon(
                         graphics, MarkShapes.COLUMN_END, spot.x(), spot.y(), box.width() / 2 - 1, colour, edge);
             }

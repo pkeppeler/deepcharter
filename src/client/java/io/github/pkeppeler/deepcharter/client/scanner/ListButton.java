@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -14,14 +15,14 @@ final class ListButton {
 
     private ListButton() {}
 
-    /** The button of {@code map}, its top right corner at ({@code right}, {@code top}). */
-    static CrtButton at(Screen map, int right, int top) {
+    /** The button of {@code map}, its top right corner at ({@code right}, {@code top}) and its label in the map's {@code type}. */
+    static CrtButton at(Screen map, int right, int top, UnaryOperator<Component> type) {
         return new CrtButton(
                 right - WIDTH,
                 top,
                 WIDTH,
                 HEIGHT,
-                Component.translatable("screen.deepcharter.waypoints.open"),
+                type.apply(Component.translatable("screen.deepcharter.waypoints.open")),
                 button -> ClientWaypoints.openList(Minecraft.getInstance(), Optional.of(map)));
     }
 }

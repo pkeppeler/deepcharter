@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
 import io.github.pkeppeler.deepcharter.client.pod.SonarMarkView;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.minecraft.client.Camera;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.Vec3;
@@ -37,10 +37,10 @@ public final class PlaceColumn {
 
     /**
      * What shows of {@code target}'s column on a GUI {@code guiWidth} x {@code guiHeight} as {@code camera} sees it, in
-     * the pieces that {@code hole}, the crosshair, leaves of it.
+     * the pieces that {@code holes}, the crosshair and the gauges, leave of it.
      */
     public static List<Line> lines(
-            Camera camera, PlaceMarker.Target target, int guiWidth, int guiHeight, HudKeepClear.Rect hole) {
+            Camera camera, PlaceMarker.Target target, int guiWidth, int guiHeight, List<HudKeepClear.Rect> holes) {
         if (target.level()) {
             return List.of();
         }
@@ -66,15 +66,15 @@ public final class PlaceColumn {
             return List.of();
         }
         Line line = whole.part(onScreen.get()[0], onScreen.get()[1]);
-        Optional<double[]> hidden = within(line, hole);
-        List<Line> pieces = new ArrayList<>();
-        if (hidden.isEmpty()) {
-            pieces.add(line);
-        } else {
-            pieces.add(line.part(0, hidden.get()[0]));
-            pieces.add(line.part(hidden.get()[1], 1));
+        List<Line> pieces = List.of(line);
+        for (HudKeepClear.Rect hole : holes) {
+            pieces = pieces.stream()
+                    .flatMap(piece -> within(piece, hole)
+                            .map(hidden -> Stream.of(piece.part(0, hidden[0]), piece.part(hidden[1], 1)))
+                            .orElseGet(() -> Stream.of(piece)))
+                    .filter(piece -> piece.length() >= 1)
+                    .toList();
         }
-        pieces.removeIf(piece -> piece.length() < 1);
         return pieces;
     }
 

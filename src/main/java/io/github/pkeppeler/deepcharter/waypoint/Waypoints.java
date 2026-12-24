@@ -115,8 +115,8 @@ public final class Waypoints {
 
     private static boolean inTheWorld(Level level, Waypoint.Spot spot) {
         return worksIn(level, level.getMinY())
-                && Math.abs(spot.x()) <= WORLD_EDGE
-                && Math.abs(spot.z()) <= WORLD_EDGE
+                && Math.max(spot.x(), spot.z()) <= WORLD_EDGE
+                && Math.min(spot.x(), spot.z()) >= -WORLD_EDGE
                 && spot.depth() >= Depth.of(level, level.getMaxY())
                 && spot.depth() <= Depth.of(level, level.getMinY());
     }
