@@ -28,9 +28,12 @@ public final class Probe {
     public static Optional<String> problem(EconomyEntry entry) {
         Seconds seconds = of(entry);
         if (!seconds.moved()) {
+            String fix = entry instanceof Gain.Ware
+                    ? " Put it in the fill of a zone that is built (worldgen/feature/fill_<zone>.json), or if it comes"
+                            + " another way, teach the model that way in ZoneOre."
+                    : " Read it through Prices in Dive or ProgressionModel, or give it another rule.";
             return Optional.of(entry.id() + " is counted, says the balance model, but half and twice its $"
-                    + entry.dollars() + " change nothing in any layer: it is wired to nothing. Read it through Prices"
-                    + " in Dive or ProgressionModel, or give it another rule." + Rules.FIX);
+                    + entry.dollars() + " change nothing in any layer: it is wired to nothing." + fix + Rules.FIX);
         }
         boolean gain = entry instanceof Gain;
         boolean right = gain

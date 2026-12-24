@@ -163,10 +163,7 @@ public class TugPilotHeadroomClientTest implements FabricClientGameTest {
             client.gui.toastManager().clear();
         });
         context.waitTicks(HELD_TICKS); // tick-wait: the tug is held against the wall, as the host's was
-        ClientWait.until(
-                context,
-                "every section in view rendered",
-                client -> client.gui.screen() == null && client.levelRenderer.hasRenderedAllSections());
+        ClientWait.worldDrawn(context);
         context.takeScreenshot(still);
         context.runOnClient(client -> expectEyesClearOfTheWall(client, view));
     }

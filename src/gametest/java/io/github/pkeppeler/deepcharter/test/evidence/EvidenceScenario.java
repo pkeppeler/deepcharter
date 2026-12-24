@@ -117,7 +117,8 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
         return outputDir().resolve("frames");
     }
 
-    private Path screenshotsDir() {
+    /** Where stills go, for a scenario that takes one larger than a frame. */
+    protected final Path screenshotsDir() {
         return outputDir().resolve("screenshots");
     }
 

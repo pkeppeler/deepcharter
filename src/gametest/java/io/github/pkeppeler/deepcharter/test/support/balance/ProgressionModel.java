@@ -355,6 +355,11 @@ public final class ProgressionModel {
                     } else if (part.track() == ComponentTrack.SPOIL_HOPPER) {
                         pod.tiers.put(ComponentTrack.LINER, 1);
                     }
+                    for (Optional<ComponentTrack> needed = part.track().needs();
+                            needed.isPresent();
+                            needed = needed.get().needs()) {
+                        pod.tiers.put(needed.get(), 1);
+                    }
                 }
                 case Buy.Suit suit -> {
                     if (suit.tier() > 1) {
@@ -530,6 +535,7 @@ public final class ProgressionModel {
         return switch (buy) {
             case Buy.Part part ->
                 part.tier() == pod.tier(part.track()) + 1
+                        && part.track().needs().map(pod::tier).orElse(1) > 0
                         && part.tier() <= pod.chassis.tierCap()
                         && pod.chassis.takes(part.track());
             case Buy.Suit suit ->
@@ -554,8 +560,7 @@ public final class ProgressionModel {
                         .transmission()
                         .map(TransmissionCatalog::require)
                         .filter(heard::add)
-                        .flatMap(Transmission::bonus)
-                        .map(bonus -> whatIf.prices().of(Entries.of("bonus/" + bonus.getSerializedName())))
+                        .map(this::paidBy)
                         .orElse(0.0);
             }
         }
@@ -569,6 +574,12 @@ public final class ProgressionModel {
         return id -> Objects.requireNonNull(dollars.get(id), id);
     }
 
+    private double paidBy(Transmission message) {
+        return message.bonus()
+                .map(bonus -> whatIf.prices().of(Entries.of("bonus/" + bonus.getSerializedName())))
+                .orElse(0.0);
+    }
+
     /** What the messages first heard in this zone, or on the way into its layer, pay the charter. */
     private double bonuses(int layer, int zone, Set<Transmission> heard) {
         List<Transmission> here = new ArrayList<>(TransmissionCatalog.forZone(layer, zone, false));
@@ -577,9 +588,7 @@ public final class ProgressionModel {
         double paid = 0;
         for (Transmission message : here) {
             if (heard.add(message)) {
-                paid += message.bonus()
-                        .map(bonus -> whatIf.prices().of(Entries.of("bonus/" + bonus.getSerializedName())))
-                        .orElse(0.0);
+                paid += paidBy(message);
             }
         }
         return paid;

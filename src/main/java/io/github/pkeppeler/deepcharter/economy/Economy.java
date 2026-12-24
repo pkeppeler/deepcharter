@@ -40,9 +40,9 @@ public final class Economy {
         return add(new Cost.Charge(id(id), kind, often, dollars), CALLER.getCallerClass());
     }
 
-    /** A thing sold by the {@code unit}, for {@code dollars} each. */
-    public static Cost.Rate rate(String id, Cost.Kind kind, String unit, long dollars) {
-        return add(new Cost.Rate(id(id), kind, unit, dollars), CALLER.getCallerClass());
+    /** A thing sold by the unit, for {@code dollars} each. */
+    public static Cost.Rate rate(String id, Cost.Kind kind, long dollars) {
+        return add(new Cost.Rate(id(id), kind, dollars), CALLER.getCallerClass());
     }
 
     /** Loads classes that register entries, so that every price is known before the registry closes. */

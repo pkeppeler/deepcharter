@@ -94,6 +94,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -518,7 +519,7 @@ public class ObjectiveLineTest {
             // The station serves a parked pod, and a dry one cannot drive there.
             scene.mole().setStranded(true);
             scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
-            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "damaged and dry");
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "damaged and dry in the bay, no fuel carried");
             scene.mole().setStranded(false);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "fuelled again");
             scene.mole().cargo().takeAll(scene.mole());
@@ -531,7 +532,25 @@ public class ObjectiveLineTest {
     public void aWreckADryMoleAndNoMoleComeBeforeTheStep(GameTestHelper helper) {
         scene(helper, scene -> {
             scene.mole().setStranded(true);
-            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "a dry Mole, on foot");
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.bring", "a dry Mole in the bay, on foot");
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            scene.player(),
+                            ObjectiveState.FOOT_DRY,
+                            "dry.bring",
+                            "the way to the dry Mole"),
+                    scene.mole().blockPosition(),
+                    "the arrow is on the Mole");
+            scene.player().getInventory().add(new ItemStack(Items.COAL));
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.hand", "a dry Mole in the bay, fuel in the pack");
+            scene.player().getInventory().clearContent();
+            Vec3 parked = scene.mole().position();
+            scene.mole().setPos(parked.add(0, 30, 0));
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "a dry Mole away from the bay");
+            scene.mole().setPos(parked);
             scene.mole().setStranded(false);
             scene.mole().damageHull(scene.mole().maxHull());
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.restore", "a wreck in the bay");
@@ -573,6 +592,9 @@ public class ObjectiveLineTest {
             scene.player().startRiding(tug);
             scene.player().setPos(tug.position());
             scene.expect(ObjectiveState.TUG, "wreck.take_cable", "in the seat by the wreck");
+            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+            scene.expect(ObjectiveState.TUG, "wreck.no_cable", "in the seat, the tug's cable gone");
+            tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE));
             tug.setPos(Vec3.atBottomCenterOf(wreck.below(100)));
             scene.player().setPos(tug.position());
             expectTarget(
@@ -595,6 +617,9 @@ public class ObjectiveLineTest {
                     "the way to the tug");
             tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.take_from_hold", "both at hand, no cable taken");
+            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.no_cable", "the tug's cable gone, none in the pack");
+            tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE));
             scene.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "both at hand, cable in the pack");
             scene.player().startRiding(tug);
@@ -1062,7 +1087,32 @@ public class ObjectiveLineTest {
             PodEntity tug = buyTug(helper, scene);
             respawn(player);
             expectTold(helper, player, false, "a tug is out");
-            tug.discard();
+            tug.setStranded(true);
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.tug_dry", "the only tug dry");
+            respawn(player);
+            expectTold(helper, player, true, "the only tug is dry");
+            ObjectiveMemory.change(player, memory -> memory.withToldOfTug(false));
+            tug.setStranded(false);
+            // Out of the loaded world, it is not known to be dry: nothing says so, and nothing sells another.
+            tug.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            respawn(player);
+            expectTold(helper, player, false, "the only tug is out of the loaded world");
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "a wreck, the only tug not loaded");
+            // One dry and one out of the loaded world: the line is not about the dry one, so it points nowhere.
+            PodEntity newer = buyTug(helper, scene);
+            newer.setStranded(true);
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            player,
+                            ObjectiveState.FOOT_WRECK,
+                            "wreck.board_fuelled",
+                            "the newer tug dry, the older not loaded"),
+                    null,
+                    "no arrow to the dry tug");
+            newer.discard();
             return () -> {
                 List<String> offers = scene.pilot().chatMessages().stream()
                         .map(Component::getContents)
@@ -1073,7 +1123,8 @@ public class ObjectiveLineTest {
                 List<String> expected = List.of(
                         "deepcharter.wreck.tug_offer",
                         "deepcharter.wreck.tug_offer",
-                        "deepcharter.wreck.tug_offer_free");
+                        "deepcharter.wreck.tug_offer_free",
+                        "deepcharter.wreck.tug_offer");
                 if (!offers.equals(expected)) {
                     throw helper.assertionException("the player should receive %s, received %s", expected, offers);
                 }
@@ -1452,6 +1503,8 @@ public class ObjectiveLineTest {
                     "no arrow through rock");
             PodEntity tug = buyTug(helper, scene);
             scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.down_tug", "far below, with a tug out");
+            tug.setStranded(true);
+            scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.tug_dry", "far below, the one tug dry");
             tug.discard();
         });
     }

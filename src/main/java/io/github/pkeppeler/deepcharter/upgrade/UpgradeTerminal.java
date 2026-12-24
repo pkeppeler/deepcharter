@@ -117,7 +117,10 @@ public final class UpgradeTerminal {
                 .map(PartLabel::tier)
                 .orElse(0);
         int cap = pod.chassis().tierCap();
-        Optional<TierRefusal> refusal = TierRefusal.of(track, tier, held, cap);
+        boolean hasNeeded = track.needs()
+                .map(needs -> PodComponents.partOf(pod, needs, charter.id()).isPresent())
+                .orElse(true);
+        Optional<TierRefusal> refusal = TierRefusal.of(track, tier, held, cap, hasNeeded);
         if (refusal.isPresent()) {
             return Optional.of(refusal.get().message());
         }
@@ -172,7 +175,10 @@ public final class UpgradeTerminal {
                     LISTENER,
                     STRONGBOX,
                     FOSSIL_SENSOR,
-                    RETURN_GAUGE -> {}
+                    RETURN_GAUGE,
+                    MAP_MEMORY,
+                    MAP_ABOVE,
+                    MAP_OUTLINES -> {}
         }
     }
 

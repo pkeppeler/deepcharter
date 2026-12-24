@@ -41,9 +41,14 @@ final class ScannerSprites {
 
     /** The layers for the cell {@code (ahead, up)} of {@code slice}, which holds {@code cell}; empty for open space and for a cell with no usable sprite. */
     static List<TextureAtlasSprite> of(ScanSlice slice, Cell cell, int ahead, int up) {
+        return of(cell, slice.state(ahead, up));
+    }
+
+    /** The layers for a cell that holds {@code cell} and is drawn as {@code state}. */
+    static List<TextureAtlasSprite> of(Cell cell, BlockState state) {
         return switch (cell) {
             case Cell.Air air -> List.of();
-            case Cell.Rock _, Cell.Ore _, Cell.FindGlint _, Cell.Find _ -> ofState(slice.state(ahead, up));
+            case Cell.Rock _, Cell.Ore _, Cell.FindGlint _, Cell.Find _ -> ofState(state);
             case Cell.Lava lava -> lava();
             case Cell.LavaNear near -> lava();
             case Cell.Gas gas -> ofState(HazardBlocks.GAS_POCKET.defaultBlockState());

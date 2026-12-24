@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
@@ -67,7 +68,7 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                         : Optional.empty();
         Optional<HangarData> hangar = HangarData.readable(server);
         Optional<HangarData.Tug> record = hangar.flatMap(data -> data.tugOf(player.getUUID()));
-        Optional<PodEntity> ownTug = record.flatMap(tug -> Hangar.podOf(server, tug.pod()));
+        Optional<PodEntity> ownTug = Hangar.usefulTug(server, player);
         Optional<PodEntity> wreck = job.wreck().flatMap(id -> Hangar.podOf(server, id));
         Optional<PodEntity> tower = wreck.flatMap(PodTowing::tower);
         if (tower.isPresent()) {
@@ -75,9 +76,12 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                 return line(
                         hangarPlace(server), Hangar.colonyHasHatch(server) ? "climb_hatch" : "climb", key("key.jump"));
             }
-            return riding.isEmpty() && ownTug.equals(tower)
-                    ? line(at(tower.get()), "board", key("key.use"))
-                    : Optional.empty();
+            if (riding.isPresent() || !ownTug.equals(tower)) {
+                return Optional.empty();
+            }
+            return tower.get().stranded()
+                    ? dryTug(player, job, tower.get(), true)
+                    : line(at(tower.get()), "board", key("key.use"));
         }
         // In the bay, off its cable: the pay comes in a moment, and there is nothing left to do.
         if (wreck.filter(found -> TowJob.isHome(server, found)).isPresent()) {
@@ -118,6 +122,12 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                     ? line(Optional.empty(), "get_out", key("key.sneak"))
                     : line(Optional.empty(), "take_cable", key("key.inventory"));
         }
+        // Every tug of theirs dry: nothing flies until one is filled or bought. A wreck of their own has its own line.
+        if (record.isPresent()
+                && Hangar.allTugsDry(server, player)
+                && !(wrecked && !TowJob.isDownShaft(site, player))) {
+            return Hangar.nearestTug(server, player).flatMap(tug -> dryTug(player, job, tug, false));
+        }
         // Away from the wreck a cable in the pack changes nothing: it hooks nothing there.
         if (carrying && atWreck) {
             return line(ownTug.flatMap(TowObjective::at), "hook", key("key.use"));
@@ -127,6 +137,7 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
             return Optional.empty();
         }
         if (record.isPresent()) {
+            // With no tug to send them to, one of theirs is out of the loaded world and may fly: no line.
             return ownTug.flatMap(tug -> onFootWithTug(site, dropped, atWreck, tug));
         }
         if (job.taker().filter(player.getUUID()::equals).isEmpty()) {
@@ -137,11 +148,24 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                         .filter(tug -> hangar.filter(data -> data.isTugOut(tug)).isPresent())
                         .isPresent()
                 || charter.roster().stream()
-                        .map(member -> hangar.flatMap(data -> data.tugOf(member))
-                                .flatMap(tug -> Hangar.podOf(server, tug.pod())))
-                        .anyMatch(tug ->
-                                tug.filter(found -> underWay(server, found)).isPresent());
+                        .flatMap(member -> hangar.stream().flatMap(data -> data.tugsOf(member).stream()))
+                        .flatMap(tug -> Hangar.podOf(server, tug.pod()).stream())
+                        .anyMatch(tug -> underWay(server, tug));
         return tugOut ? Optional.empty() : line(hangarPlace(server), "get_tug");
+    }
+
+    // With fuel in the pack, filling the dry tug is the cheap way on. Without, a tug that holds the wreck must be
+    // fetched fuel, since another cannot take a wreck off its cable; else the HANGAR has another, free while owed.
+    private static Optional<TowObjective> dryTug(
+            ServerPlayer player, TowJobData.Job job, PodEntity tug, boolean towing) {
+        MinecraftServer server = player.level().getServer();
+        if (player.getInventory().contains(stack -> stack.is(PodFuelItems.TAG))) {
+            return line(at(tug), "fill_tug", key("key.use"));
+        }
+        if (towing) {
+            return line(at(tug), "bring_fuel");
+        }
+        return line(hangarPlace(server), job.owesTug() ? "get_tug" : "new_tug");
     }
 
     // A tug somebody may be flying to the wreck: it has left the bay, has fuel, and is not back there standing empty.

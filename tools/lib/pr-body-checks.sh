@@ -280,7 +280,8 @@ only_mends_misses() {
 # ADR 0229). Adding the files is no change. Needs $pr_files and $body.
 check_balance_rules() {
   local file reason changed='' model=src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance
-  for file in balance/money-moves.txt "$model/Rules.java" "$model/Rule.java" "$model/Sources.java" "$model/LeftOut.java" "$model/Limits.java"; do
+  for file in balance/money-moves.txt "$model/Rules.java" "$model/Rule.java" "$model/Sources.java" "$model/LeftOut.java" \
+    "$model/Limits.java" "$model/Buy.java" "${model%/balance}/MoneyMoves.java"; do
     if changes_file "$file"; then changed+=" ${file##*/}"; fi
   done
   [[ -n $changed ]] || return 0

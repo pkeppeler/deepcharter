@@ -68,8 +68,8 @@ public class RescueTugScenario extends EvidenceScenario {
     /** The rock with the shaft stands this far east of the hangar anchor, in the sky. */
     private static final int SHAFT_EAST = 64;
 
-    private static final int FLOOR_Y = SKY_SLAB_Y;
-    private static final int ROCK_HEIGHT = 10;
+    static final int FLOOR_Y = SKY_SLAB_Y;
+    static final int ROCK_HEIGHT = 10;
     /** A sink faster than this, in blocks a tick, and the pilot taps the rotor: the drop must land soft. */
     private static final double SOFT_SINK = 0.4;
 
@@ -436,7 +436,7 @@ public class RescueTugScenario extends EvidenceScenario {
     }
 
     /** The player founds a charter with money, and the player stands by the console. */
-    private static BlockPos setUp(MinecraftServer server) {
+    static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         if (Charters.found(server, player.getUUID(), "Tug Charter").isPresent()) {
             throw new AssertionError("founding should succeed");
@@ -466,7 +466,7 @@ public class RescueTugScenario extends EvidenceScenario {
      * A rock in the sky east of the hangar: 8 x 4 blocks and {@link #ROCK_HEIGHT} tall on a stone bed, a 2-wide shaft
      * down it, a 2-wide tunnel 3 high east from its foot, and its south face an invisible wall. Returns its low corner.
      */
-    private static BlockPos stageShaft(MinecraftServer server) {
+    static BlockPos stageShaft(MinecraftServer server) {
         ServerLevel level = server.overworld();
         BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
                 .orElseThrow(() -> new AssertionError("the colony has no hangar"));
@@ -494,7 +494,7 @@ public class RescueTugScenario extends EvidenceScenario {
         return tugs.stream().findFirst();
     }
 
-    private static PodEntity pod(MinecraftServer server, UUID id) {
+    static PodEntity pod(MinecraftServer server, UUID id) {
         return (PodEntity) Objects.requireNonNull(server.overworld().getEntity(id), () -> "no pod " + id);
     }
 
@@ -526,7 +526,7 @@ public class RescueTugScenario extends EvidenceScenario {
     }
 
     /** Waits for {@code condition} on the server. A client {@code waitFor} predicate cannot ask the server. */
-    private static void await(
+    static void await(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, Predicate<MinecraftServer> condition) {
         for (int tick = 0; tick < WAIT_TICKS; tick++) {
             if (singleplayer.getServer().computeOnServer(condition::test)) {

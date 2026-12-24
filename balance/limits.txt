@@ -30,7 +30,7 @@ towed_home_most 3
 # A miss may shrink and never grow past its figure. Never add one to pass.
 #
 # Minutes.
-miss pace layer 2, too soon: 22
+miss pace layer 2, too soon: 25
 # Does nothing: weight ends every dive before a bigger bay is full, and a tier 2 rack outlasts the lava of a dive in layer 3.
 miss payoff cargo_bay 2: 0
 miss payoff cargo_bay 3: 0

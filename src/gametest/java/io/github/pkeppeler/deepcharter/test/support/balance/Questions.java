@@ -70,8 +70,8 @@ public final class Questions {
         return ProgressionModel.climb(crew, Pilot.TYPICAL, shopper, whatIf);
     }
 
-    Climb climbWithout(int crew, ComponentTrack track) {
-        return ProgressionModel.climb(crew, Pilot.TYPICAL, Shopper.EVERYTHING, whatIf.without(track));
+    Climb climbWithout(ComponentTrack track) {
+        return ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING, whatIf.without(track));
     }
 
     private Digging.Ground ground(int layer) {

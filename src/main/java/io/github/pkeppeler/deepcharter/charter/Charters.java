@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.charter;
 import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.economy.Payment;
 import io.github.pkeppeler.deepcharter.economy.Price;
+import io.github.pkeppeler.deepcharter.economy.Refund;
 import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.Collection;
 import java.util.List;
@@ -293,6 +294,11 @@ public final class Charters {
 
     public static Optional<CharterRefusal> deposit(MinecraftServer server, CharterId id, Income income) {
         return changeMoney(server, id, income, () -> CharterData.get(server).deposit(id, income));
+    }
+
+    /** Gives back to the account what a thing cost that is taken from the charter. No debt is paid off with it. */
+    public static Optional<CharterRefusal> refund(MinecraftServer server, CharterId id, Refund refund) {
+        return changeMoney(server, id, refund, () -> CharterData.get(server).refund(id, refund));
     }
 
     /** Takes from the account. The account never goes negative: an overdraft is refused and changes nothing. */

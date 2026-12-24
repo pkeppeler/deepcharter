@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.charter.SaleSplit;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.economy.Gain;
@@ -29,6 +30,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -86,6 +88,9 @@ public final class OreProcessor {
     /** Pods whose unreadable cargo was logged, so each is logged once. */
     private static final Set<PodEntity> SKIPPED_LOGGED = Collections.newSetFromMap(new WeakHashMap<>());
 
+    /** The split of each player's last sale, until the view that answers it is made. */
+    private static final Map<ServerPlayer, ProcessorView.Sales.Last> LAST_SALE = new WeakHashMap<>();
+
     private OreProcessor() {}
 
     public static Optional<Component> sellCargo(TerminalAction.Context context) {
@@ -107,21 +112,8 @@ public final class OreProcessor {
         if (readable.isEmpty()) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.unreadable_cargo"));
         }
-        List<Income> sold = new ArrayList<>();
-        int count = 0;
-        int finds = 0;
-        for (PodEntity pod : readable) {
-            for (PodCargo.Entry entry : pod.cargo().entries()) {
-                sold.add(sale(level, context.pos().getY(), entry.stack()));
-                count += entry.stack().getCount();
-            }
-            // A find in the hold (#1659) sells with the ore.
-            for (ItemStack find : pod.cargo().finds()) {
-                sold.add(sale(level, context.pos().getY(), find));
-                finds += find.getCount();
-            }
-        }
-        Optional<Component> refusal = credit(context, charter, Income.sum(sold), count, finds, skipped);
+        Tally tally = tallyHolds(level, context.pos().getY(), readable);
+        Optional<Component> refusal = credit(context, charter, tally, skipped);
         if (refusal.isEmpty()) {
             MarketEvents.SELLING.invoker().onSelling(context.server(), readable);
             readable.forEach(pod -> {
@@ -136,20 +128,8 @@ public final class OreProcessor {
         Charter charter = context.charter().orElseThrow();
         Level level = context.player().level();
         Inventory inventory = context.player().getInventory();
-        List<Income> sold = new ArrayList<>();
-        int count = 0;
-        int finds = 0;
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (OreRegistry.typeOf(stack).isPresent()) {
-                sold.add(sale(level, context.pos().getY(), stack));
-                count += stack.getCount();
-            } else if (FindRegistry.findOf(stack).isPresent()) {
-                sold.add(sale(level, context.pos().getY(), stack));
-                finds += stack.getCount();
-            }
-        }
-        Optional<Component> refusal = credit(context, charter, Income.sum(sold), count, finds, 0);
+        Tally tally = tallyPack(level, context.pos().getY(), inventory);
+        Optional<Component> refusal = credit(context, charter, tally, 0);
         if (refusal.isEmpty()) {
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
                 ItemStack stack = inventory.getItem(slot);
@@ -160,6 +140,60 @@ public final class OreProcessor {
             }
         }
         return refusal;
+    }
+
+    /** What a sale would take: its price in dollars, and the ore and finds in it. */
+    private record Tally(Income income, int count, int finds) {
+        long total() {
+            return income.dollars();
+        }
+    }
+
+    /** What the cargo of {@code pods}, whose holds can be read, sells for at a terminal at {@code y}. */
+    private static Tally tallyHolds(Level level, int y, List<PodEntity> pods) {
+        List<Income> sold = new ArrayList<>();
+        int count = 0;
+        int finds = 0;
+        for (PodEntity pod : pods) {
+            for (PodCargo.Entry entry : pod.cargo().entries()) {
+                sold.add(sale(level, y, entry.stack()));
+                count += entry.stack().getCount();
+            }
+            // A find in the hold (#1659) sells with the ore.
+            for (ItemStack find : pod.cargo().finds()) {
+                sold.add(sale(level, y, find));
+                finds += find.getCount();
+            }
+        }
+        return new Tally(Income.sum(sold), count, finds);
+    }
+
+    /** What the ore and finds in {@code inventory} sell for at a terminal at {@code y}. */
+    private static Tally tallyPack(Level level, int y, Inventory inventory) {
+        List<Income> sold = new ArrayList<>();
+        int count = 0;
+        int finds = 0;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (OreRegistry.typeOf(stack).isPresent()) {
+                sold.add(sale(level, y, stack));
+                count += stack.getCount();
+            } else if (FindRegistry.findOf(stack).isPresent()) {
+                sold.add(sale(level, y, stack));
+                finds += stack.getCount();
+            }
+        }
+        return new Tally(Income.sum(sold), count, finds);
+    }
+
+    /**
+     * Notes how {@code amount}, just credited to a charter that owed {@code debtBefore}, was divided; {@code order} for
+     * a work order's reward.
+     */
+    static void noteSale(ServerPlayer player, long amount, long debtBefore, boolean order) {
+        if (debtBefore > 0) {
+            LAST_SALE.put(player, new ProcessorView.Sales.Last(SaleSplit.of(amount, debtBefore), order));
+        }
     }
 
     /**
@@ -215,8 +249,8 @@ public final class OreProcessor {
 
     /**
      * The processor's view: the work orders, the ore in the cargo of the readable pods parked here that the player
-     * may use, and the slag brick in their racks beside the brick in the player's pack. Never throws on unreadable
-     * saved data.
+     * may use, the slag brick in their racks beside the brick in the player's pack, and what each sale would bring in.
+     * The split of a sale just made is told once, in the view that answers it. Never throws on unreadable saved data.
      */
     public static ProcessorView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
@@ -233,9 +267,12 @@ public final class OreProcessor {
         return new ProcessorView(
                 WorkOrders.view(server, player, charter, pos),
                 cargo,
-                Buildings.isAwake(server, Building.BRICKWORKS)
-                        ? Optional.of(bricks(player, parked))
-                        : Optional.empty());
+                Buildings.isAwake(server, Building.BRICKWORKS) ? Optional.of(bricks(player, parked)) : Optional.empty(),
+                new ProcessorView.Sales(
+                        tallyHolds(player.level(), pos.getY(), pods).total(),
+                        tallyPack(player.level(), pos.getY(), player.getInventory())
+                                .total(),
+                        Optional.ofNullable(LAST_SALE.remove(player))));
     }
 
     /** The racked brick of the parked pods whose lining can be read, and the brick in the player's pack. */
@@ -394,22 +431,22 @@ public final class OreProcessor {
         return room;
     }
 
-    /**
-     * Credits {@code income} for {@code count} ore and {@code finds} finds and tells the player, or returns why
-     * not.
-     */
+    /** Credits what {@code tally} is worth and tells the player, or returns why not. */
     private static Optional<Component> credit(
-            TerminalAction.Context context, Charter charter, Income income, int count, int finds, int skipped) {
+            TerminalAction.Context context, Charter charter, Tally tally, int skipped) {
+        int count = tally.count();
+        int finds = tally.finds();
         if (count + finds == 0) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.nothing_to_sell"));
         }
         Optional<Component> refusal =
-                Charters.sell(context.server(), charter.id(), income).map(CharterRefusal::message);
+                Charters.sell(context.server(), charter.id(), tally.income()).map(CharterRefusal::message);
         if (refusal.isPresent()) {
             return refusal;
         }
-        long total = income.dollars();
+        long total = tally.total();
         Records.hauled(context.server(), charter.id(), total);
+        noteSale(context.player(), total, charter.debt(), false);
         ServerPlayer player = context.player();
         DebtNotices.tellRepaid(context.server(), player, charter);
         Component sold;

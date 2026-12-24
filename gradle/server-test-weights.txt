@@ -84,7 +84,8 @@ DroppedChargeTest 37
 DrownedDeepOrderTest 20
 DrownedDeepTest 7
 EconomyAffordabilityTest 10
-EconomyBalanceTest 8
+EconomyBalanceTest 4
+EconomyTest 2
 EmptySurfaceTest 6
 EngineSootPersistenceTest 3
 EntityQueryAuditTest 3

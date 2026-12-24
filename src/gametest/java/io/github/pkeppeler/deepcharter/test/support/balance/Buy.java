@@ -23,11 +23,6 @@ sealed interface Buy {
     /** The name its line of the snapshot starts with. */
     String id();
 
-    /** The dollars it takes, over what it trades in. */
-    default long price() {
-        return entry().dollars();
-    }
-
     /** Its price in the game. */
     EconomyEntry entry();
 
@@ -159,16 +154,18 @@ sealed interface Buy {
      * (A) The layer where a part starts to matter, as {@code UpgradeTuning} says beside its price. A track not here is
      * wanted from the first dive, so a new one is in the model the day it is sold.
      */
-    Map<ComponentTrack, Integer> PART_FROM_LAYER = Map.of(
-            ComponentTrack.RADIATOR, 2,
-            ComponentTrack.LINER, 2,
-            ComponentTrack.SOUNDER, 2,
-            ComponentTrack.COOLANT, 2,
-            ComponentTrack.HEAT_SHIELD, 2,
-            ComponentTrack.CONSOLE, 2,
-            ComponentTrack.LOCATOR, 2,
-            ComponentTrack.RETURN_GAUGE, 2,
-            ComponentTrack.LISTENER, 3);
+    Map<ComponentTrack, Integer> PART_FROM_LAYER = Map.ofEntries(
+            Map.entry(ComponentTrack.RADIATOR, 2),
+            Map.entry(ComponentTrack.LINER, 2),
+            Map.entry(ComponentTrack.SOUNDER, 2),
+            Map.entry(ComponentTrack.COOLANT, 2),
+            Map.entry(ComponentTrack.HEAT_SHIELD, 2),
+            Map.entry(ComponentTrack.CONSOLE, 2),
+            Map.entry(ComponentTrack.LOCATOR, 2),
+            Map.entry(ComponentTrack.RETURN_GAUGE, 2),
+            Map.entry(ComponentTrack.MAP_ABOVE, 2),
+            Map.entry(ComponentTrack.MAP_OUTLINES, 2),
+            Map.entry(ComponentTrack.LISTENER, 3));
 
     /** The parts that do nothing without slag brick, which only a pod with a spoil hopper has. */
     List<ComponentTrack> USE_BRICK = List.of(ComponentTrack.LINER, ComponentTrack.HEAT_SHIELD);

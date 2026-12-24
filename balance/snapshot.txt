@@ -37,6 +37,9 @@ part listener: 0, 1 from stock to tier 1
 part strongbox: 0, 1 from stock to tier 1
 part fossil_sensor: 0, 1 from stock to tier 1
 part return_gauge: 0, 1, 2 from stock to tier 2
+part map_memory: 0, 1 from stock to tier 1
+part map_above: 0, 1 from stock to tier 1
+part map_outlines: 0, 1 from stock to tier 1
 rock topsoil_claims: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.07%
 rock stone_benches: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.036%
 rock deep_claim: ironium 1.9667%, bronzium 2.36%, silverium 0.5583%, goldium 0.1117%, platinium 0.0033%, claim_tools 0.039%
@@ -112,99 +115,102 @@ dive drowned_road: 2.1 minutes, 3 ores for $5,300, $560 spent, home on weight, 5
 dive black_water: 2.4 minutes, 3 ores for $5,500, $490 spent, home on weight, 38 in 100 cut short and 0.1 wrecked
 dive basin: 2.6 minutes, 3 ores for $9,200, $550 spent, home on weight, 49 in 100 cut short and 0.0 wrecked
 upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 3, straight down 3
-upgrade cargo_bay 2: $450, solo 18 min (16 to 20), straight down 15, crew of 4 first 15, all 13, straight down 15
-upgrade cargo_bay 3: $1,125, solo 105 min (80 to 125), straight down 34, crew of 4 first 95, all 145, straight down 30
-upgrade cargo_bay 4: $4,688, solo 210 min (170 to 240), straight down 80, crew of 4 first 190, all 220, straight down 56
+upgrade cargo_bay 2: $450, solo 18 min (16 to 20), straight down 15, crew of 4 first 15, all 18, straight down 15
+upgrade cargo_bay 3: $1,125, solo 115 min (95 to 135), straight down 34, crew of 4 first 105, all 150, straight down 30
+upgrade cargo_bay 4: $4,688, solo 220 min (180 to 260), straight down 80, crew of 4 first 200, all 240, straight down 56
 upgrade cargo_bay 5: $23,750, no built pod takes it
 upgrade drill 1: $200, solo 6 min (5 to 7), straight down 3, crew of 4 first 6, all 6, straight down 3
-upgrade drill 2: $450, solo 18 min (16 to 20), straight down 15, crew of 4 first 18, all 20, straight down 15
-upgrade drill 3: $1,125, solo 105 min (85 to 125), straight down 40, crew of 4 first 95, all 150, straight down 30
-upgrade drill 4: $4,688, solo 210 min (175 to 250), straight down 90, crew of 4 first 200, all 230, straight down 60
+upgrade drill 2: $450, solo 22 min (18 to 26), straight down 15, crew of 4 first 18, all 20, straight down 15
+upgrade drill 3: $1,125, solo 115 min (95 to 140), straight down 40, crew of 4 first 110, all 150, straight down 30
+upgrade drill 4: $4,688, solo 230 min (190 to 260), straight down 90, crew of 4 first 200, all 240, straight down 60
 upgrade drill 5: $23,750, no built pod takes it
 upgrade drill 6: $118,750, no built pod takes it
 upgrade fuel_tank 1: $200, solo 6 min (5 to 7), straight down 6, crew of 4 first 6, all 6, straight down 6
 upgrade fuel_tank 2: $450, solo 22 min (18 to 26), straight down 18, crew of 4 first 18, all 24, straight down 18
-upgrade fuel_tank 3: $1,125, solo 105 min (85 to 135), straight down 44, crew of 4 first 100, all 150, straight down 30
-upgrade fuel_tank 4: $4,688, solo 220 min (180 to 260), straight down 100, crew of 4 first 200, all 230, straight down 70
+upgrade fuel_tank 3: $1,125, solo 120 min (100 to 140), straight down 44, crew of 4 first 110, all 155, straight down 30
+upgrade fuel_tank 4: $4,688, solo 230 min (190 to 270), straight down 100, crew of 4 first 210, all 240, straight down 70
 upgrade fuel_tank 5: $23,750, no built pod takes it
 upgrade fuel_tank 6: $118,750, no built pod takes it
 upgrade hull 1: $200, solo 6 min (5 to 7), straight down 6, crew of 4 first 6, all 6, straight down 6
-upgrade hull 2: $450, solo 22 min (18 to 30), straight down 22, crew of 4 first 18, all 24, straight down 18
-upgrade hull 3: $1,125, solo 110 min (90 to 135), straight down 50, crew of 4 first 100, all 150, straight down 36
-upgrade hull 4: $4,688, solo 220 min (190 to 270), straight down 115, crew of 4 first 200, all 230, straight down 75
+upgrade hull 2: $450, solo 26 min (22 to 30), straight down 22, crew of 4 first 18, all 24, straight down 18
+upgrade hull 3: $1,125, solo 120 min (100 to 150), straight down 50, crew of 4 first 110, all 160, straight down 36
+upgrade hull 4: $4,688, solo 240 min (200 to 280), straight down 115, crew of 4 first 210, all 240, straight down 75
 upgrade hull 5: $23,750, no built pod takes it
 upgrade hull 6: $118,750, no built pod takes it
 upgrade engine 1: $200, solo 6 min (5 to 16), straight down 6, crew of 4 first 6, all 10, straight down 6
-upgrade engine 2: $450, solo 32 min (26 to 30), straight down 22, crew of 4 first 18, all 34, straight down 18
-upgrade engine 3: $1,125, solo 115 min (95 to 140), straight down 54, crew of 4 first 100, all 150, straight down 36
-upgrade engine 4: $4,688, solo 230 min (190 to 270), straight down 120, crew of 4 first 210, all 230, straight down 85
+upgrade engine 2: $450, solo 36 min (22 to 42), straight down 22, crew of 4 first 18, all 38, straight down 18
+upgrade engine 3: $1,125, solo 130 min (105 to 155), straight down 54, crew of 4 first 115, all 160, straight down 36
+upgrade engine 4: $4,688, solo 240 min (200 to 290), straight down 120, crew of 4 first 220, all 250, straight down 85
 upgrade engine 5: $23,750, no built pod takes it
 upgrade engine 6: $118,750, no built pod takes it
-upgrade radiator 1: $500, solo 42 min (34 to 54), crew of 4 first 34, all 44
-upgrade radiator 2: $1,125, solo 85 min (70 to 100), crew of 4 first 70, all 90
-upgrade radiator 3: $4,688, solo 175 min (145 to 210), crew of 4 first 165, all 175
-upgrade radiator 4: $23,750, solo 250 min (210 to 300), crew of 4 first 230, all 260
+upgrade radiator 1: $500, solo 46 min (38 to 54), crew of 4 first 34, all 50
+upgrade radiator 2: $1,125, solo 95 min (75 to 115), crew of 4 first 80, all 100
+upgrade radiator 3: $4,688, solo 190 min (155 to 220), crew of 4 first 175, all 190
+upgrade radiator 4: $23,750, solo 270 min (220 to 310), crew of 4 first 250, all 270
 upgrade radiator 5: $118,750, no built pod takes it
 upgrade scanner 1: $100, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 3, straight down 3
-upgrade scanner 2: $475, solo 42 min (34 to 48), crew of 4 first 18, all 44
-upgrade scanner 3: $1,125, solo 115 min (95 to 145), crew of 4 first 105, all 150
-upgrade scanner 4: $4,688, solo 240 min (200 to 280), crew of 4 first 210, all 230
+upgrade scanner 2: $475, solo 40 min (34 to 48), crew of 4 first 18, all 44
+upgrade scanner 3: $1,125, solo 135 min (110 to 155), crew of 4 first 115, all 165
+upgrade scanner 4: $4,688, solo 250 min (210 to 290), crew of 4 first 230, all 250
 upgrade scanner 5: $23,750, no built pod takes it
 upgrade lights 1: $125, solo 3 min (2 to 3), crew of 4 first 3, all 3
-upgrade lights 2: $344, solo 15 min (13 to 16), crew of 4 first 15, all 10
-upgrade lights 3: $1,157, solo 130 min (105 to 155), crew of 4 first 110, all 160
-upgrade lights 4: $3,438, solo 200 min (165 to 240), crew of 4 first 180, all 220
+upgrade lights 2: $344, solo 15 min (13 to 16), crew of 4 first 15, all 13
+upgrade lights 3: $1,157, solo 145 min (115 to 170), crew of 4 first 120, all 175
+upgrade lights 4: $3,438, solo 210 min (180 to 250), crew of 4 first 200, all 240
 upgrade spoil_hopper 1: $100, solo 46 min (38 to 54), crew of 4 first 34, all 50
 upgrade liner 1: $500, solo 46 min (38 to 54), crew of 4 first 34, all 50
-upgrade liner 2: $875, solo 60 min (50 to 75), crew of 4 first 52, all 70
-upgrade sounder 1: $400, solo 26 min (22 to 36), crew of 4 first 24, all 30
-upgrade sounder 2: $900, solo 65 min (54 to 85), crew of 4 first 58, all 75
+upgrade liner 2: $875, solo 70 min (56 to 85), crew of 4 first 58, all 75
+upgrade sounder 1: $400, solo 30 min (26 to 36), crew of 4 first 24, all 30
+upgrade sounder 2: $900, solo 75 min (60 to 90), crew of 4 first 60, all 80
 upgrade brace 1: $200, solo 15 min (13 to 16), crew of 4 first 6, all 10
-upgrade heat_shield 1: $750, solo 56 min (46 to 70), crew of 4 first 48, all 65
-upgrade heat_shield 2: $1,063, solo 70 min (58 to 90), crew of 4 first 60, all 80
-upgrade heat_shield 3: $2,188, solo 140 min (115 to 165), crew of 4 first 115, all 165
-upgrade coolant 1: $400, solo 26 min (22 to 36), crew of 4 first 24, all 34
-upgrade coolant 2: $400, solo 32 min (26 to 36), crew of 4 first 24, all 34
-upgrade coolant 3: $1,125, solo 125 min (100 to 145), crew of 4 first 105, all 160
-upgrade console 1: $200, solo 26 min (22 to 36), crew of 4 first 24, all 30
-upgrade console 2: $450, solo 32 min (26 to 42), crew of 4 first 28, all 40
-upgrade console 3: $1,125, solo 130 min (105 to 155), crew of 4 first 105, all 160
-upgrade locator 1: $200, solo 26 min (22 to 36), crew of 4 first 24, all 30
-upgrade locator 2: $700, solo 52 min (42 to 65), crew of 4 first 42, all 58
-upgrade listener 1: $2,500, solo 150 min (120 to 175), crew of 4 first 125, all 165
-upgrade return_gauge 1: $500, solo 46 min (38 to 60), crew of 4 first 38, all 50
-upgrade return_gauge 2: $1,125, solo 90 min (70 to 110), crew of 4 first 75, all 90
-upgrade suit_heat 1: $450, solo 36 min (30 to 42), crew of 4 first 28, all 40
+upgrade heat_shield 1: $750, solo 60 min (50 to 70), crew of 4 first 48, all 65
+upgrade heat_shield 2: $1,063, solo 85 min (70 to 100), crew of 4 first 70, all 90
+upgrade heat_shield 3: $2,188, solo 150 min (125 to 180), crew of 4 first 125, all 175
+upgrade coolant 1: $400, solo 30 min (26 to 36), crew of 4 first 24, all 34
+upgrade coolant 2: $400, solo 30 min (30 to 36), crew of 4 first 24, all 34
+upgrade coolant 3: $1,125, solo 135 min (110 to 160), crew of 4 first 115, all 165
+upgrade console 1: $200, solo 30 min (26 to 36), crew of 4 first 24, all 30
+upgrade console 2: $450, solo 36 min (30 to 42), crew of 4 first 28, all 38
+upgrade console 3: $1,125, solo 140 min (115 to 160), crew of 4 first 120, all 165
+upgrade locator 1: $200, solo 30 min (26 to 36), crew of 4 first 24, all 30
+upgrade locator 2: $700, solo 56 min (46 to 65), crew of 4 first 42, all 58
+upgrade listener 1: $2,500, solo 160 min (130 to 190), crew of 4 first 135, all 175
+upgrade return_gauge 1: $500, solo 50 min (42 to 60), crew of 4 first 38, all 54
+upgrade return_gauge 2: $1,125, solo 105 min (85 to 120), crew of 4 first 85, all 100
+upgrade map_memory 1: $250, solo 15 min (13 to 16), crew of 4 first 15, all 10
+upgrade map_above 1: $750, solo 65 min (52 to 75), crew of 4 first 52, all 70
+upgrade map_outlines 1: $1,000, solo 80 min (65 to 95), crew of 4 first 65, all 85
+upgrade suit_heat 1: $450, solo 36 min (30 to 48), crew of 4 first 28, all 44
 upgrade suit_heat 2: $1,100, an extra, bought once nothing else is left
 upgrade suit_heat 3: $2,500, an extra, bought once nothing else is left
-upgrade suit_pressure 1: $450, solo 36 min (30 to 48), crew of 4 first 28, all 44
-upgrade suit_pressure 2: $1,100, solo 80 min (65 to 95), crew of 4 first 65, all 85
-upgrade suit_pressure 3: $2,500, solo 155 min (130 to 180), crew of 4 first 130, all 170
-upgrade suit_air 1: $550, solo 52 min (42 to 60), crew of 4 first 42, all 54
-upgrade suit_air 2: $1,400, solo 135 min (110 to 160), crew of 4 first 110, all 160
-upgrade suit_air 3: $3,000, solo 160 min (135 to 190), crew of 4 first 135, all 170
+upgrade suit_pressure 1: $450, solo 40 min (34 to 48), crew of 4 first 28, all 44
+upgrade suit_pressure 2: $1,100, solo 90 min (75 to 105), crew of 4 first 75, all 95
+upgrade suit_pressure 3: $2,500, solo 165 min (135 to 200), crew of 4 first 140, all 175
+upgrade suit_air 1: $550, solo 50 min (42 to 65), crew of 4 first 38, all 54
+upgrade suit_air 2: $1,400, solo 145 min (120 to 175), crew of 4 first 120, all 175
+upgrade suit_air 3: $3,000, solo 175 min (145 to 210), crew of 4 first 150, all 180
 upgrade tether: $90, an extra, bought once nothing else is left
 upgrade bolt_driver: $175, an extra, bought once nothing else is left
 upgrade hand_drill: $2,500, an extra, bought once nothing else is left
 upgrade rock_drill: $12,500, an extra, bought once nothing else is left
 upgrade tow_cable: $90, an extra, bought once nothing else is left
-upgrade prospector restore: $2,500, solo 100 min (80 to 120), straight down 30, crew of 4 first 95, all 145, straight down 24
-upgrade badger restore: $8,000, solo 190 min (160 to 230), straight down 70, crew of 4 first 180, all 220, straight down 56
-pace solo: they leave layer 1 after 5 dives with 13 upgrades, at most 0 in a row with nothing bought
-pace crew of 4: their Moles are finished at 18, 20, 34, 34 min
-answer pace layer 2: one player is ready after 22 min, 22 since they began on the layer above, a crew of 4 after 18 to 24
-answer pace layer 3: one player is ready after 100 min, 80 since they began on the layer above, a crew of 4 after 95 to 145
-answer pace layer 4: one player is ready after 190 min, 95 since they began on the layer above, a crew of 4 after 180 to 220
+upgrade prospector restore: $2,500, solo 110 min (90 to 135), straight down 30, crew of 4 first 105, all 145, straight down 24
+upgrade badger restore: $8,000, solo 210 min (175 to 240), straight down 70, crew of 4 first 190, all 230, straight down 56
+pace solo: they leave layer 1 after 6 dives with 14 upgrades, at most 0 in a row with nothing bought
+pace crew of 4: their Moles are finished at 18, 34, 38, 38 min
+answer pace layer 2: one player is ready after 26 min, 26 since they began on the layer above, a crew of 4 after 18 to 24
+answer pace layer 3: one player is ready after 110 min, 85 since they began on the layer above, a crew of 4 after 105 to 145
+answer pace layer 4: one player is ready after 210 min, 95 since they began on the layer above, a crew of 4 after 190 to 230
 answer crew layer 2: the last of 4 is ready 6 min after the first
-answer crew layer 3: the last of 4 is ready 52 min after the first, WARNING: over 1.5 times as long
-answer crew layer 4: the last of 4 is ready 38 min after the first
+answer crew layer 3: the last of 4 is ready 40 min after the first
+answer crew layer 4: the last of 4 is ready 42 min after the first
 answer payoff cargo_bay 1: in layer 1, haul +9.1%, reach 0%, survive -10%, in a crew of 4 +9.1% at most
 answer payoff cargo_bay 2: in layer 1, haul 0%, reach 0%, survive 0%, in a crew of 4 0% at most
 answer payoff cargo_bay 3: in layer 3, haul 0%, reach 0%, survive 0%, in a crew of 4 0% at most
 answer payoff cargo_bay 4: in layer 4, haul 0%, reach 0%, survive 0%, in a crew of 4 0% at most
 answer payoff drill 1: in layer 1, haul +8.7%, reach 0%, survive +0.2%, in a crew of 4 +7.7% at most
 answer payoff drill 2: in layer 2, haul +10%, reach 0%, survive 0%, in a crew of 4 +4.7% at most
-answer payoff drill 3: in layer 2, haul +3.8%, reach 0%, survive 0%, in a crew of 4 +4.4% at most
+answer payoff drill 3: in layer 2, haul +3.8%, reach 0%, survive 0%, in a crew of 4 +1.9% at most
 answer payoff drill 4: in layer 4, haul +3.1%, reach 0%, survive 0%, in a crew of 4 +3.1% at most
 answer payoff fuel_tank 1: in layer 1, haul -1.9%, reach +30%, survive -5.8%, in a crew of 4 +30% at most
 answer payoff fuel_tank 2: in layer 1, haul -0.2%, reach +31%, survive +0.3%, in a crew of 4 +31% at most
@@ -250,6 +256,9 @@ answer payoff locator 2: sight, stated and not measured
 answer payoff listener 1: sight, stated and not measured
 answer payoff return_gauge 1: sight, stated and not measured
 answer payoff return_gauge 2: sight, stated and not measured
+answer payoff map_memory 1: sight, stated and not measured
+answer payoff map_above 1: sight, stated and not measured
+answer payoff map_outlines 1: sight, stated and not measured
 answer payoff suit_heat 1: time on foot, stated and not measured
 answer payoff suit_heat 2: time on foot, stated and not measured
 answer payoff suit_heat 3: time on foot, stated and not measured
@@ -290,26 +299,23 @@ answer choice coolant 2: WARNING: hull 1 costs no more, does no less of anything
 answer extras core for layer 2, one player: hull; every other track is an extra
 answer extras core for layer 3, one player: drill, fuel_tank; every other track is an extra
 answer extras core for layer 4, one player: drill, engine, fuel_tank; every other track is an extra
-answer extras core for layer 2, a crew of 4: hull, scanner; every other track is an extra
-answer extras core for layer 3, a crew of 4: drill, fuel_tank; every other track is an extra
-answer extras core for layer 4, a crew of 4: fuel_tank; every other track is an extra
-answer extras upgrades: 250 min for one player, 260 for a crew of 4
-answer extras everything, the tools too: 270 min for one player, 280 for a crew of 4
-assumption aim_seconds: 8, a third off moves the climb by about 15%: worth measuring
-assumption seen_per_taken: 2, a third off moves the climb by about 15%: worth measuring
-assumption bore_yield: 0.7, a third off moves the climb by next to nothing
+answer extras upgrades: 270 min for one player, 270 for a crew of 4
+answer extras everything, the tools too: 280 min for one player, 300 for a crew of 4
+assumption aim_seconds: 8, a third off moves the climb by about 35%: worth measuring
+assumption seen_per_taken: 2, a third off moves the climb by about 25%: worth measuring
+assumption bore_yield: 0.7, a third off moves the climb by about 25%: worth measuring
 assumption town_seconds: 60, a third off moves the climb by about 10%
-assumption spare_tank: 0.2, a third off moves the climb by about 20%: worth measuring
-assumption least_climb: 0.5, a third off moves the climb by about 20%: worth measuring
+assumption spare_tank: 0.2, a third off moves the climb by about 25%: worth measuring
+assumption least_climb: 0.5, a third off moves the climb by about 25%: worth measuring
 assumption tow_seconds: 300, a third off moves the climb by about 5%
-assumption hull_lost: 5, a third off moves the climb by about 20%: worth measuring
-assumption lava_seconds: 2.6, a third off moves the climb by next to nothing
-assumption liner_blocks: 5, a third off moves the climb by next to nothing
+assumption hull_lost: 5, a third off moves the climb by about 25%: worth measuring
+assumption lava_seconds: 2.6, a third off moves the climb by about 5%
+assumption liner_blocks: 5, a third off moves the climb by about 5%
 assumption liner_misses: 0.0135, a third off moves the climb by next to nothing
-assumption gas_heard: 0.75, a third off moves the climb by next to nothing
-assumption landings_missed: 0.05, a third off moves the climb by next to nothing
-assumption turn_back: 0.4, a third off moves the climb by about 20%: worth measuring
-assumption charges: 1, a third off moves the climb by next to nothing
-assumption ready_haul: 0.5, a third off moves the climb by about 20%: worth measuring
+assumption gas_heard: 0.75, a third off moves the climb by about 5%
+assumption landings_missed: 0.05, a third off moves the climb by about 25%: worth measuring
+assumption turn_back: 0.4, a third off moves the climb by about 15%: worth measuring
+assumption charges: 1, a third off moves the climb by about 5%
+assumption ready_haul: 0.5, a third off moves the climb by about 15%: worth measuring
 assumption ready_tank: 0.3, a third off moves the climb by next to nothing
 assumption ready_wreck: 0.05, a third off moves the climb by next to nothing

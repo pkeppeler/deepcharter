@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
@@ -189,7 +190,9 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
      */
     private static List<String> coverProblems(Minecraft client) {
         List<String> problems = new ArrayList<>();
-        require(AccountHud.text().isPresent(), "the pilot is on a charter, so there is an account line to keep clear");
+        require(
+                ClientCharter.view().isPresent(),
+                "the pilot is on a charter, so there is an account line to keep clear");
         int window = client.getWindow().getGuiScaledWidth() * 10_000
                 + client.getWindow().getGuiScaledHeight();
         long slowest = 0;

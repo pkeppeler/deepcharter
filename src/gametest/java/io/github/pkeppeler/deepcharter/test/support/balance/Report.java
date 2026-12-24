@@ -22,7 +22,10 @@ final class Report {
     private static final double CHOICE_MOST = 1.5;
     /** (A) The last of a crew is ready at most this many times as late as the first. */
     private static final double CREW_MOST = 1.5;
-    /** (A) Without a core track, a pod is ready this many times as late. */
+    /**
+     * (A) Without a core track, a pod is ready this many times as late, and by more than a dive: less is only another
+     * landing that a purchase falls on.
+     */
     private static final double CORE_DELAY = 1.05;
 
     private static final int CREW = 4;
@@ -125,7 +128,8 @@ final class Report {
                         .filter(other -> payoff.effect().most() >= Limits.value("payoff_least")
                                 && other.getValue().layer() == payoff.layer()
                                 && track(other.getKey()) != track(buy)
-                                && other.getKey().price() <= buy.price()
+                                && other.getKey().entry().dollars()
+                                        <= buy.entry().dollars()
                                 && payoff.effect().isUnder(other.getValue().effect()))
                         .findFirst()
                         .ifPresent(other -> lines.add(
@@ -139,8 +143,7 @@ final class Report {
 
     /** Which tracks each layer cannot do without, by taking each off the shelves, and how long it all takes. */
     private void extras(List<String> lines, Climb crew) {
-        core(lines, solo, 1);
-        core(lines, crew, CREW);
+        core(lines);
         lines.add("answer extras upgrades: %s min for one player, %s for a crew of %d"
                 .formatted(
                         minutes(Optional.of(solo.upgraded() / 60)), minutes(Optional.of(crew.upgraded() / 60)), CREW));
@@ -148,26 +151,29 @@ final class Report {
                 .formatted(minutes(Optional.of(end(solo))), minutes(Optional.of(end(crew))), CREW));
     }
 
-    private void core(List<String> lines, Climb with, int crew) {
+    /**
+     * For one player only: in a crew on one account a part more or less moves the last pod by up to half an hour, for
+     * no more than who buys what on which landing.
+     */
+    private void core(List<String> lines) {
         Map<Integer, List<String>> core = new LinkedHashMap<>();
         for (ComponentTrack track : ComponentTrack.values()) {
             if (track.source() != ComponentTrack.Source.SOLD) {
                 continue;
             }
-            Climb without = questions.climbWithout(crew, track);
+            Climb without = questions.climbWithout(track);
             for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
-                double usual = with.readyFor(layer, crew - 1).orElse(Double.POSITIVE_INFINITY);
-                if (without.readyFor(layer, crew - 1).orElse(Double.POSITIVE_INFINITY) > usual * CORE_DELAY) {
+                double usual = solo.readyFor(layer, 0).orElse(Double.POSITIVE_INFINITY);
+                double late = without.readyFor(layer, 0).orElse(Double.POSITIVE_INFINITY);
+                if (late > usual * CORE_DELAY
+                        && late > usual + Dives.of(layer - 1).seconds() / 60) {
                     core.computeIfAbsent(layer, in -> new ArrayList<>()).add(track.id());
                 }
             }
         }
         for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
-            lines.add("answer extras core for layer %d, %s: %s; every other track is an extra"
-                    .formatted(
-                            layer,
-                            crew == 1 ? "one player" : "a crew of " + crew,
-                            String.join(", ", core.getOrDefault(layer, List.of("none")))));
+            lines.add("answer extras core for layer %d, one player: %s; every other track is an extra"
+                    .formatted(layer, String.join(", ", core.getOrDefault(layer, List.of("none")))));
         }
     }
 

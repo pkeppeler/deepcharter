@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.upgrade;
 import com.mojang.serialization.Codec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.netty.buffer.ByteBuf;
+import java.util.Optional;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -53,7 +54,16 @@ public enum ComponentTrack implements StringRepresentable {
      * The return gauge (#1275, {@code ReturnGauge}): tier 1 marks on the fuel gauge the fuel the climb to the colony's
      * pad takes, tier 2 adds a chime as the tank nears that mark.
      */
-    RETURN_GAUGE("return_gauge", 2);
+    RETURN_GAUGE("return_gauge", 2),
+    /**
+     * Map memory (#2264): the scanner's large view shows all the ground the player has explored, in the side view along
+     * the way the pod faces. The three map parts are one tier each and any pod takes them ({@code MapFeatures}).
+     */
+    MAP_MEMORY("map_memory", 1),
+    /** The view from above, and all three views linked (#2264). It works over {@link #MAP_MEMORY} ({@link #needs}). */
+    MAP_ABOVE("map_above", 1),
+    /** Outlines of explored space near a side view's cut (#2264). It works over {@link #MAP_ABOVE}. */
+    MAP_OUTLINES("map_outlines", 1);
 
     public static final Codec<ComponentTrack> CODEC = StringRepresentable.fromEnum(ComponentTrack::values);
     public static final StreamCodec<ByteBuf, ComponentTrack> STREAM_CODEC =
@@ -104,16 +114,69 @@ public enum ComponentTrack implements StringRepresentable {
                     CONSOLE,
                     LOCATOR,
                     LISTENER,
-                    RETURN_GAUGE -> Source.SOLD;
+                    RETURN_GAUGE,
+                    MAP_MEMORY,
+                    MAP_ABOVE,
+                    MAP_OUTLINES -> Source.SOLD;
         };
     }
 
     /**
      * True when the track has a unit item, fitted by use ({@link PartUnits}): a deep crate's, a find set's, or one a
-     * player holds from before tier 1 was sold (#2195). The passive listener and the return gauge never had one.
+     * player holds from before tier 1 was sold (#2195). The passive listener, the return gauge and the map parts never
+     * had one.
      */
     public boolean hasUnit() {
-        return this != LISTENER && this != RETURN_GAUGE;
+        return switch (this) {
+            case LISTENER, RETURN_GAUGE, MAP_MEMORY, MAP_ABOVE, MAP_OUTLINES -> false;
+            case DRILL,
+                    HULL,
+                    ENGINE,
+                    FUEL_TANK,
+                    RADIATOR,
+                    CARGO_BAY,
+                    SCANNER,
+                    LIGHTS,
+                    SPOIL_HOPPER,
+                    LINER,
+                    SOUNDER,
+                    BRACE,
+                    HEAT_SHIELD,
+                    COOLANT,
+                    CONSOLE,
+                    LOCATOR,
+                    STRONGBOX,
+                    FOSSIL_SENSOR -> true;
+        };
+    }
+
+    /** The part a pod must have for this one to do anything, which the terminal sells first; empty for none. */
+    public Optional<ComponentTrack> needs() {
+        return switch (this) {
+            case MAP_ABOVE -> Optional.of(MAP_MEMORY);
+            case MAP_OUTLINES -> Optional.of(MAP_ABOVE);
+            case DRILL,
+                    HULL,
+                    ENGINE,
+                    FUEL_TANK,
+                    RADIATOR,
+                    CARGO_BAY,
+                    SCANNER,
+                    LIGHTS,
+                    SPOIL_HOPPER,
+                    LINER,
+                    SOUNDER,
+                    BRACE,
+                    HEAT_SHIELD,
+                    COOLANT,
+                    CONSOLE,
+                    LOCATOR,
+                    LISTENER,
+                    STRONGBOX,
+                    FOSSIL_SENSOR,
+                    RETURN_GAUGE,
+                    MAP_MEMORY -> Optional.empty();
+        };
     }
 
     /**

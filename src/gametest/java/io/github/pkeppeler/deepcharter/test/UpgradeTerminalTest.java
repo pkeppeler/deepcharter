@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.pod.TugTuning;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
@@ -296,7 +297,7 @@ public class UpgradeTerminalTest {
     }
 
     private static Optional<TierRefusal.Kind> kind(ComponentTrack track, int tier, int held, int cap) {
-        return TierRefusal.of(track, tier, held, cap).map(TierRefusal::kind);
+        return TierRefusal.of(track, tier, held, cap, true).map(TierRefusal::kind);
     }
 
     /**
@@ -773,6 +774,39 @@ public class UpgradeTerminalTest {
                 spent += UpgradeTuning.DEFAULT.priceOver(track, 2, 1);
                 expectEqual(helper, "tier 2 at its price over tier 1", 10_000 - spent, balance(helper, scene));
                 expectEqual(helper, "tier 2 works", 2, PodComponents.effectiveTier(scene.pod(), track));
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /**
+     * #2264: a Mole buys the three map parts in order. One whose part below is missing is refused by name and charged
+     * nothing, and what the pod shows of the map grows with each.
+     */
+    @GameTest
+    public void theMapPartsAreSoldOneOverTheOtherToAMole(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            try {
+                MinecraftServer server = helper.getLevel().getServer();
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.MAP_OUTLINES, 1),
+                        Optional.of(Component.translatable(
+                                "deepcharter.upgrade.refusal.needs_part",
+                                Component.translatable("deepcharter.upgrade.track.map_above"))),
+                        "the reason for outlines with no view from above");
+                expectEqual(helper, "nothing was charged", 10_000, balance(helper, scene));
+                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(false, false, false), "a stock Mole");
+                expectDone(helper, buy(scene, ComponentTrack.MAP_MEMORY, 1), "buying Map memory");
+                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, false, false), "Map memory");
+                expectDone(helper, buy(scene, ComponentTrack.MAP_ABOVE, 1), "buying the view from above");
+                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, true, false), "from above");
+                expectDone(helper, buy(scene, ComponentTrack.MAP_OUTLINES, 1), "buying outlines");
+                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, true, true), "outlines");
+                expectEqual(helper, "all three at their prices", 10_000 - 250 - 750 - 1000, balance(helper, scene));
                 helper.succeed();
             } finally {
                 clean(helper, scene);

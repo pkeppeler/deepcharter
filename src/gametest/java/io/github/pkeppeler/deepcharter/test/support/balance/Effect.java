@@ -84,8 +84,16 @@ record Effect(double haul, double reach, double survive) {
                 Optional.of("lava past the next slab");
             case Buy.Part part ->
                 switch (part.track()) {
-                    case SCANNER, LIGHTS, CONSOLE, LOCATOR, LISTENER, RETURN_GAUGE, FOSSIL_SENSOR ->
-                        Optional.of("sight");
+                    case MAP_MEMORY,
+                            MAP_ABOVE,
+                            MAP_OUTLINES,
+                            SCANNER,
+                            LIGHTS,
+                            CONSOLE,
+                            LOCATOR,
+                            LISTENER,
+                            RETURN_GAUGE,
+                            FOSSIL_SENSOR -> Optional.of("sight");
                     case STRONGBOX -> Optional.of("keeping");
                     // It feeds a liner and a shield here, and the pilot's own lining and building, which are not.
                     case SPOIL_HOPPER -> Optional.of("slag brick");

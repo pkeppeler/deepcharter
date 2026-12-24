@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.economy.Payment;
 import io.github.pkeppeler.deepcharter.economy.Price;
+import io.github.pkeppeler.deepcharter.economy.Refund;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.test.support.MoneyMoves;
@@ -56,12 +57,18 @@ public class EconomyTest {
     @GameTest
     public void onlyAnEntryMakesMoneyAndOnlyMoneyMovesAnAccount(GameTestHelper helper) {
         for (Class<?> made : List.of(
-                Income.class, Price.class, Gain.Payout.class, Gain.Ware.class, Cost.Charge.class, Cost.Rate.class)) {
+                Income.class,
+                Price.class,
+                Refund.class,
+                Gain.Payout.class,
+                Gain.Ware.class,
+                Cost.Charge.class,
+                Cost.Rate.class)) {
             for (Constructor<?> constructor : made.getDeclaredConstructors()) {
                 expect(helper, closed(constructor.getModifiers()), "%s is open to every package", constructor);
             }
         }
-        for (Class<?> money : List.of(Income.class, Price.class)) {
+        for (Class<?> money : List.of(Income.class, Price.class, Refund.class)) {
             for (Method method : money.getDeclaredMethods()) {
                 expect(
                         helper,
@@ -74,8 +81,10 @@ public class EconomyTest {
         for (Class<?> books : List.of(Charters.class, CharterData.class)) {
             for (Method method : books.getDeclaredMethods()) {
                 List<Class<?>> takes = List.of(method.getParameterTypes());
-                boolean saved =
-                        books == CharterData.class && (takes.contains(Income.class) || takes.contains(Price.class));
+                boolean saved = books == CharterData.class
+                        && (takes.contains(Income.class)
+                                || takes.contains(Price.class)
+                                || takes.contains(Refund.class));
                 expect(
                         helper,
                         closed(method.getModifiers()) || (!takes.contains(long.class) && !saved),
@@ -249,6 +258,7 @@ public class EconomyTest {
             AccountChange change = changes.removeFirst();
             long dollars = switch (change.payment()) {
                 case Income income -> change.account() - change.debt();
+                case Refund refund -> change.account() - change.debt();
                 case Price price -> change.debt() - change.account();
             };
             long parts = change.payment().parts().stream()
@@ -310,6 +320,43 @@ public class EconomyTest {
                     Charters.borrow(server, charter, price);
                     heard.one(helper, entry, "a loan");
                 }
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A refund gives back what one purchase took, in debt or not, and pays no debt off. No other gain can be paid that
+     * way: only a thing bought whole makes one, and for one of it.
+     */
+    @GameTest
+    public void aRefundGivesBackOnePurchaseAndNothingElse(GameTestHelper helper) {
+        Heard heard = new Heard(helper);
+        Cost.Charge tug = (Cost.Charge) Entries.of("hangar/tug");
+        for (long owed : new long[] {0, 500}) {
+            if (owed > 0) {
+                TestMoney.borrow(heard.server, heard.charter, owed);
+                heard.next(helper, "a loan");
+            }
+            Charters.refund(heard.server, heard.charter, tug.refund());
+            AccountChange change = heard.next(helper, "a refund");
+            expect(
+                    helper,
+                    change.payment().parts().equals(List.of(new Payment.Part(tug, 1, tug.dollars())))
+                            && change.account() == tug.dollars()
+                            && change.debt() == 0,
+                    "a tug's refund with $%s owed is told as %s",
+                    owed,
+                    change);
+        }
+        for (Class<?> entry : List.of(Gain.Payout.class, Gain.Ware.class, Cost.Charge.class, Cost.Rate.class)) {
+            for (Method method : entry.getDeclaredMethods()) {
+                expect(
+                        helper,
+                        method.getReturnType() != Refund.class
+                                || (entry == Cost.Charge.class && method.getParameterCount() == 0),
+                        "%s makes a refund of what nobody bought",
+                        method);
             }
         }
         helper.succeed();
