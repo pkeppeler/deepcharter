@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCues;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -73,7 +74,8 @@ public final class GasHazard {
             for (PodEntity pod : level.getEntitiesOfClass(PodEntity.class, new AABB(pos).inflate(radius))) {
                 float radiator = PodComponents.radiatorRatio(pod);
                 float blast = damage(depth, radiator);
-                float taken = pod == drilling ? PodSounder.drilledBlast(pod, blast * drillingShare) : blast;
+                float taken = PodHeatShield.absorbGas(
+                        pod, pod == drilling ? PodSounder.drilledBlast(pod, blast * drillingShare) : blast);
                 PodCues.hurtHull(
                         pod,
                         HullCause.GAS_BLAST,

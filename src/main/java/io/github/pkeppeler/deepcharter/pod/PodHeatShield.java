@@ -12,7 +12,7 @@ import net.minecraft.sounds.SoundSource;
  * The heat shield (#482, #712), rung 3 of the lava ladder: while lava touches a shielded pod, each tick's lava damage is soaked by burning a slag brick,
  * {@link PodHeatShieldTuning.Tier#hullPerBrick} of hull at a time, in place of the hull. The bricks are the liner's, rack first, then the seated pilot's pack if
  * {@link PodLining#mayUseStores} allows; the top tier ({@link PodHeatShieldTuning.Tier#packFirst}) takes the pack first and leaves the rack for lining. The rack
- * burns for any pilot or none; only the pack is gated (decision A, #482). With no brick left the lava takes the hull at the full rate. It soaks lava only.
+ * burns for any pilot or none; only the pack is gated (decision A, #482). With no brick left the lava takes the hull at the full rate. It soaks lava, and from tier 3 a share of a gas blast too.
  */
 public final class PodHeatShield {
     /** Hull the brick now burning can still soak, for each shielded pod, server side. A pod with no entry is on a fresh brick. */
@@ -32,10 +32,21 @@ public final class PodHeatShield {
     /** The lava hull damage of one tick that gets past the shield, from the {@code damage} the lava deals. Burns the bricks that soak the rest. Server only. */
     public static float absorb(PodEntity pod, float damage) {
         int tier = tier(pod);
+        return tier == 0 ? damage : soak(pod, PodHeatShieldTuning.DEFAULT.tier(tier), damage);
+    }
+
+    /** The hull that a gas blast of {@code blast} costs past the shield, which soaks a share of it (tier 3). Server only. */
+    public static float absorbGas(PodEntity pod, float blast) {
+        int tier = tier(pod);
         if (tier == 0) {
-            return damage;
+            return blast;
         }
         PodHeatShieldTuning.Tier shield = PodHeatShieldTuning.DEFAULT.tier(tier);
+        float soaked = blast * shield.gasShare();
+        return soaked == 0f ? blast : blast - soaked + soak(pod, shield, soaked);
+    }
+
+    private static float soak(PodEntity pod, PodHeatShieldTuning.Tier shield, float damage) {
         float soak = SOAK.getOrDefault(pod, 0f);
         while (soak < damage && burnBrick(pod, shield.packFirst())) {
             soak += shield.hullPerBrick();

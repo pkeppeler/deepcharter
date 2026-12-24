@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.LossTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -141,9 +142,10 @@ public record Dive(
         PodStats stats = fit.stats();
         double shaft = rowsAbove(layer) + rowsBefore;
         double sale = outpost(layer) > 0 ? OutpostTuning.DEFAULT.sellPercent() / 100.0 : 1;
-        Aboard picked = Aboard.of(zone.picked(pilot.get(Assumption.SEEN_PER_TAKEN)), 1, layer, sale, prices);
+        Aboard picked = Aboard.of(zone.picked(pilot.get(Assumption.SEEN_PER_TAKEN)), 1, layer, sale, prices)
+                .lighter(PodCargo.oreWeightShare(fit.pod()));
         double yield = pilot.get(Assumption.BORE_YIELD) * zone.rockShare() * chassis.slabCells();
-        Aboard bored = Aboard.of(zone.inRock(), yield, layer, sale, prices);
+        Aboard bored = Aboard.of(zone.inRock(), yield, layer, sale, prices).lighter(PodCargo.oreWeightShare(fit.pod()));
         double work = 0;
         double rows = 0;
         double ores = 0;
@@ -241,7 +243,7 @@ public record Dive(
                 sum.home(hurt.share(), work + up, litres + up * moving, hurt.hullLost(), load);
                 // The pilot rides back, and the tow takes the place of the climb.
                 sum.home(lost, work + pilot.get(Assumption.TOW_SECONDS), litres, 0, load);
-                sum.costs += lost * towedHome(chassis, prices);
+                sum.costs += lost * towedHome(depth, prices);
                 cutShort += hurt.share();
                 wreck += lost;
             }
@@ -277,6 +279,11 @@ public record Dive(
 
     /** What an ore off a wall or a row bored puts in the hold, on average, and what it sells for. */
     private record Aboard(double ores, double value, double mass) {
+        /** These with {@code share} of their weight on the rotor: the bay bears the rest. */
+        private Aboard lighter(double share) {
+            return new Aboard(ores, value, mass * share);
+        }
+
         /** {@code wares}, {@code count} of them in all, each by its share. */
         private static Aboard of(List<Ware> wares, double count, int layer, double sale, Prices prices) {
             double ores = 0;
@@ -374,17 +381,18 @@ public record Dive(
         }
     }
 
-    /** Dollars to bring a wreck of {@code chassis} back to work: the tug that tows it, the restore and its catalyst. */
-    static double towedHome(Chassis chassis, Prices prices) {
+    /**
+     * Dollars to bring a wreck that lies {@code depth} metres down back to work, whatever its chassis: the tug that
+     * tows it and the restore, which needs no catalyst for a pod the crew had already.
+     */
+    static double towedHome(int depth, Prices prices) {
         return prices.of(Entries.of("hangar/tug"))
-                + prices.of(Entries.of("restore/" + chassis.id()))
-                + HangarTuning.DEFAULT
-                        .restoreCost(chassis)
-                        .catalyst()
-                        .map(catalyst -> catalyst.count()
-                                * prices.of(Entries.of(
-                                        "catalyst/" + catalyst.ore().itemId().getPath())))
-                        .orElse(0.0);
+                + LossTuning.DEFAULT.restoredAt(depth) * prices.times(Entries.of("restore/mole"));
+    }
+
+    /** Dollars of debt for giving up a wreck that lies {@code depth} metres down. */
+    static double givenUp(int depth, Prices prices) {
+        return LossTuning.DEFAULT.givenUpAt(depth) * prices.times(Entries.of("hangar/write_off"));
     }
 
     private static float oreHardness() {
