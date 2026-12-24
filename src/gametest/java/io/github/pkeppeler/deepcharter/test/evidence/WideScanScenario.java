@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -28,9 +29,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -91,7 +90,8 @@ public class WideScanScenario extends EvidenceScenario {
             int podId = server.computeOnServer(
                     minecraft -> board(minecraft.getPlayerList().getPlayers().getFirst(), stand));
             context.waitTicks(40);
-            context.runOnClient(client -> TopScanner.allow(clientPod(podId)));
+            context.runOnClient(client -> TopScanner.allow(
+                    TestEntities.require(Objects.requireNonNull(client.level), podId, PodEntity.class)));
             context.getInput().resizeWindow(1280, 720);
             fit(context, server, 3);
             shots(context, "tier-3", stand);
@@ -187,14 +187,6 @@ public class WideScanScenario extends EvidenceScenario {
                     .withDestinationDir(screenshotsDir()));
         }
         context.setScreen(() -> null);
-    }
-
-    private static PodEntity clientPod(int id) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level != null && level.getEntity(id) instanceof PodEntity pod) {
-            return pod;
-        }
-        throw new AssertionError("the client has no pod " + id);
     }
 
     private static int board(ServerPlayer player, BlockPos stand) {

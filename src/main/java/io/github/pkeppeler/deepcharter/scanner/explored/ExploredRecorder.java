@@ -102,11 +102,14 @@ final class ExploredRecorder {
         /** Whether a scan here shows the same plane as one at {@code other}. */
         boolean samePlane(Pose other) {
             Direction.Axis across = along == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
-            return level == other.level
+            return sameScanner(other.level, other.pod, other.tier)
                     && along == other.along
-                    && pod == other.pod
-                    && tier == other.tier
                     && origin.get(across) == other.origin.get(across);
+        }
+
+        /** Whether this scan was by the scanner of {@code tier} in the pod {@code pod} in {@code level}. */
+        boolean sameScanner(ResourceKey<Level> level, int pod, int tier) {
+            return this.level == level && this.pod == pod && this.tier == tier;
         }
     }
 
@@ -235,9 +238,7 @@ final class ExploredRecorder {
         if (ScannerTuning.DEFAULT.scansAllRound(pose.tier())) {
             // Which way the pod faces is nothing to it.
             boolean stood = last.pose
-                    .filter(before -> before.level() == pose.level()
-                            && before.pod() == pose.pod()
-                            && before.tier() == pose.tier()
+                    .filter(before -> before.sameScanner(pose.level(), pose.pod(), pose.tier())
                             && before.origin().equals(pose.origin()))
                     .isPresent();
             return since >= (stood ? BOX_RESCAN_TICKS : RESCAN_TICKS);
@@ -260,9 +261,10 @@ final class ExploredRecorder {
         }
         boolean aboard = player.getVehicle() instanceof PodEntity pod
                 && last.pose
-                        .filter(pose -> pose.level() == player.level().dimension()
-                                && pose.pod() == pod.getId()
-                                && pose.tier() == PodComponents.effectiveTier(pod, ComponentTrack.SCANNER))
+                        .filter(pose -> pose.sameScanner(
+                                player.level().dimension(),
+                                pod.getId(),
+                                PodComponents.effectiveTier(pod, ComponentTrack.SCANNER)))
                         .isPresent();
         if (!aboard) {
             last.scan = Optional.empty();
