@@ -25,10 +25,7 @@ import net.minecraft.world.phys.Vec3;
 public final class CrewMapScene {
     /** The map's parts, each over the one before it. */
     public static final List<ComponentTrack> PARTS = List.of(
-            ComponentTrack.MAP_MEMORY,
-            ComponentTrack.MAP_ABOVE,
-            ComponentTrack.MAP_OUTLINES,
-            ComponentTrack.MAP_CREW);
+            ComponentTrack.MAP_MEMORY, ComponentTrack.MAP_ABOVE, ComponentTrack.MAP_OUTLINES, ComponentTrack.MAP_CREW);
 
     private CrewMapScene() {}
 
@@ -50,9 +47,9 @@ public final class CrewMapScene {
                 "the map of " + name + " read",
                 () -> singleplayer
                         .getServer()
-                        .computeOnServer(
-                                server -> ExploredMaps.readable(server, mate.player().getUUID())
-                                        .isPresent()),
+                        .computeOnServer(server -> ExploredMaps.readable(
+                                        server, mate.player().getUUID())
+                                .isPresent()),
                 () -> "not yet");
         return mate;
     }
@@ -79,7 +76,7 @@ public final class CrewMapScene {
     public static void dug(TestSingleplayerContext singleplayer, MockPlayer mate, List<BlockPos[]> boxes) {
         singleplayer
                 .getServer()
-                .runOnServer(server -> boxes.forEach(
-                        box -> ExploredProbe.dug(mate.player(), BlockPos.betweenClosed(box[0], box[1]))));
+                .runOnServer(server ->
+                        boxes.forEach(box -> ExploredProbe.dug(mate.player(), BlockPos.betweenClosed(box[0], box[1]))));
     }
 }

@@ -26,7 +26,7 @@ import net.minecraft.world.level.Level;
  */
 final class CrewFeed {
     /** The most packed bytes of the crew's maps read for one payload; what is sent is seldom more. */
-    static final int READ_BYTES = 32 * 1024;
+    private static final int READ_BYTES = 32 * 1024;
 
     /**
      * The most unpacked cubes copied for one, those round the players at work: about a microsecond and 8 KB each. They
@@ -35,7 +35,7 @@ final class CrewFeed {
     private static final int COPIED = 128;
 
     /** Once the client has it all, what changes is gathered for this long, as a digging pod changes a cube each tick. */
-    static final int GATHER_TICKS = 20;
+    private static final int GATHER_TICKS = 20;
 
     private final Executor worker;
     private CrewMerge merge = new CrewMerge();

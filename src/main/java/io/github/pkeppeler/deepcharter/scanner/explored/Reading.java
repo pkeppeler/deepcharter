@@ -88,8 +88,7 @@ public record Reading(Kind kind, BlockState state) {
             case FIND_GLINT -> 2;
             case GAS -> 3;
             case ORE -> 4;
-            // One in rock is dug out and leaves space; one that stands in a cave is what a duller scanner reads as
-            // space.
+            // One in rock leaves space when it is dug out; one in a cave is what a duller scanner reads as space.
             case FIND -> state.getBlock() instanceof OreBlock ? 5 : 9;
             case OPEN -> 6;
             case CAVE_GLINT -> 8;

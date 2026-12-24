@@ -85,8 +85,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
         return new BlockPos[] {middle.offset(-2, -2, -2), middle.offset(2, 2, 2)};
     }
 
-    private static void withoutThePart(
-            ClientGameTestContext context, BlockPos ground, BlockPos crews, BlockPos both) {
+    private static void withoutThePart(ClientGameTestContext context, BlockPos ground, BlockPos crews, BlockPos both) {
         ExploredViewScreen map = openMap(context, ground);
         String own = hover(context, map, both);
         require(own.startsWith("Open") && !own.contains("crew's"), "the player's own ground, got " + own);
@@ -104,7 +103,9 @@ public class CrewMapClientTest implements FabricClientGameTest {
             BlockPos spot) {
         ExploredViewScreen map = openMap(context, ground);
         ClientWait.until(
-                context, "the mate's ground", client -> !hoverOn(map, map.onScreen(crews)).equals("nothing"));
+                context,
+                "the mate's ground",
+                client -> !hoverOn(map, map.onScreen(crews)).equals("nothing"));
         String theirs = hover(context, map, crews);
         require(theirs.contains("crew's"), "ground only the crew explored says so, got " + theirs);
         String own = hover(context, map, both);
@@ -113,8 +114,8 @@ public class CrewMapClientTest implements FabricClientGameTest {
         String mate = hover(context, map, spot);
         int depth = singleplayer
                 .getServer()
-                .computeOnServer(server ->
-                        Depth.of(WreckMarkerScene.player(server).level(), spot.getY()));
+                .computeOnServer(
+                        server -> Depth.of(WreckMarkerScene.player(server).level(), spot.getY()));
         require(mate.startsWith("Riggs ") && mate.contains("" + depth), "the mate under the pointer, got " + mate);
         context.runOnClient(client -> map.moveTo(ground.offset(0, -20, 14)));
         context.waitTicks(3);
@@ -153,8 +154,9 @@ public class CrewMapClientTest implements FabricClientGameTest {
             Waypoints.handle(mate.player(), new Share(1, true));
         });
         ClientWait.until(
-                context, "the mate's waypoint", client -> names(ClientWaypoints.rows(client))
-                        .contains("Gold vein, by Riggs"));
+                context,
+                "the mate's waypoint",
+                client -> names(ClientWaypoints.rows(client)).contains("Gold vein, by Riggs"));
         openMap(context, vein);
         clickButton(context, "WAYPOINTS");
         ClientWait.screen(context, WaypointsScreen.class);

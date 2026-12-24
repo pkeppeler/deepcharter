@@ -323,7 +323,9 @@ public final class ExploredViewScreen extends Screen {
         int deepest = level().getMinY();
         for (Block block : BuiltInRegistries.BLOCK) {
             for (boolean crews : new boolean[] {false, true}) {
-                lines.add(new int[] {wrapped(line(block.getName(), deepest, FAR, crews)).size(), 2});
+                lines.add(new int[] {
+                    wrapped(line(block.getName(), deepest, FAR, crews)).size(), 2
+                });
             }
         }
         for (FindKind kind : FindKind.values()) {
@@ -478,8 +480,9 @@ public final class ExploredViewScreen extends Screen {
             return ClientExplored.highestSpace(at.get())
                     .map(pos -> line(Component.translatable("screen.deepcharter.scanner_view.open"), pos));
         }
-        return seen(mouseX, mouseY).map(seen -> line(
-                        ScannerViewScreen.name(seen.cell(), seen.state(), seen.pos()), seen.pos(), seen.crews()));
+        return seen(mouseX, mouseY)
+                .map(seen ->
+                        line(ScannerViewScreen.name(seen.cell(), seen.state(), seen.pos()), seen.pos(), seen.crews()));
     }
 
     private Component line(Component name, BlockPos pos) {

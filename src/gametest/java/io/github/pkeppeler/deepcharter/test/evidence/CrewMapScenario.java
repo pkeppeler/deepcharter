@@ -72,10 +72,7 @@ public class CrewMapScenario extends EvidenceScenario {
                 WaypointScene.open(mate.player());
                 Waypoints.handle(
                         mate.player(),
-                        new Add(
-                                "Gold vein",
-                                WaypointMark.DIAMOND,
-                                new Waypoint.Spot(vein.getX(), depth, vein.getZ())));
+                        new Add("Gold vein", WaypointMark.DIAMOND, new Waypoint.Spot(vein.getX(), depth, vein.getZ())));
                 Waypoints.handle(mate.player(), new Share(1, true));
             });
             for (ComponentTrack part : CrewMapScene.PARTS) {
@@ -125,8 +122,8 @@ public class CrewMapScenario extends EvidenceScenario {
                         singleplayer, mate, List.<BlockPos[]>of(box(next.offset(0, -1, -1), next.offset(0, 1, 1))));
                 singleplayer
                         .getServer()
-                        .runOnServer(server ->
-                                mate.player().teleportTo(next.getX() + 0.5, next.getY(), next.getZ() + 0.5));
+                        .runOnServer(
+                                server -> mate.player().teleportTo(next.getX() + 0.5, next.getY(), next.getZ() + 0.5));
                 tickFrames(context, 4);
             }
             screen(context, "crew-map-dug-on");
