@@ -25,8 +25,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * What a player reads as their pod is ready (#2345): three lines of chat, for somebody who skipped the hours that
- * would have told them. Which pod is theirs, what comes next and where, what they have to get or what waits in the comms
- * log, and to brake on the way down.
+ * would have told them. Which pod is theirs, what comes next and where, what they have to get or what waits in the
+ * comms log, and to brake on the way down.
  */
 final class ArrivalLines {
     private static final String KEY = "deepcharter.start.";
