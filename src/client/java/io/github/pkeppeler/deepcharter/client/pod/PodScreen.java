@@ -76,8 +76,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     /** Narrow: the rack's row, the last row of parts, so the readouts have the room over it. */
     private static final int NARROW_RACK_Y = PodMenu.PARTS_Y + 3 * SLOT;
     /**
-     * Narrow: the content of the narrowest GUI, 320 wide less the CRT's margins, where the panel does not fit. The narrow
-     * layout takes no more.
+     * Narrow: the content of the narrowest GUI, 320 wide less the CRT's margins, where the panel does not fit. The
+     * narrow layout takes no more.
      */
     private static final int NARROW_WIDTH = 272;
 

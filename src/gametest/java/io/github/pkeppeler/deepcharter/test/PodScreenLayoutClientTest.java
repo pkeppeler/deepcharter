@@ -47,18 +47,19 @@ import net.minecraft.world.inventory.Slot;
 
 /**
  * Client GameTest for #2361: on the pod screen no slot, label, gauge or button lies on another, on a Mole, a
- * Prospector, a Badger and a tug with every part they take, at the default window, at 400 and at the 320 x 240 GUI. The line
- * between the parts and the labels is checked with each thing it says: the intro, a refusal and what loose ore costs.
+ * Prospector, a Badger and a tug with every part they take, at the default window, at 400 and at the 320 x 240 GUI. The
+ * line between the parts and the labels is checked with each thing it says: the intro, a refusal and what loose ore
+ * costs.
  *
  * <p>All of it is inside the content, in each view of the narrow layout (#2365), and every slot shows in one of them.
- * Each thing that line can say is one line at the default window, and wraps clear of the pack in the narrow layout. A hidden
- * intro does not type.
+ * Each thing that line can say is one line at the default window, and wraps clear of the pack in the narrow layout. A
+ * hidden intro does not type.
  *
  * <p>The part slots and rack slots the screen has room for but does not use yet are checked as if they were there, so
  * the room is real; and more part tracks or rack slots than that fail with what to do.
  */
 public class PodScreenLayoutClientTest implements FabricClientGameTest {
-    /** The default window's GUI, one too narrow for the wide layout with the panel on, and the narrowest, with it off. */
+    /** The default window's GUI, one too narrow for the wide layout with the panel on, the narrowest with it off. */
     private static final int[] WIDTHS = {427, 400, 320};
 
     private static final int HEIGHT = 240;
@@ -255,8 +256,8 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * What the message line can say, the loose-ore line and each refusal with its widest real arguments: one line at the
-     * default window, and at 320 x 240 wrapped clear of everything.
+     * What the message line can say, the loose-ore line and each refusal with its widest real arguments: one line at
+     * the default window, and in the narrow layout wrapped clear of everything.
      */
     private static List<String> refusalProblems(ClientGameTestContext context, PodScreen screen, String pod) {
         return context.computeOnClient(client -> {
