@@ -24,6 +24,10 @@ import java.util.List;
  * @param findGlintTier the lowest scanner tier that glints at a find (#1659): "something's here"; below it a find reads
  *     as its host rock
  * @param findKindTier the lowest scanner tier that names a find's kind and draws it as the find it is
+ * @param crossTier the lowest scanner tier that scans a second sheet, at right angles to the one the cockpit shows
+ *     (#2291); only the explored map shows it
+ * @param allRoundTier the lowest scanner tier that scans its whole area round the pod, not a sheet of it (#2291). It
+ *     tells everything apart, so what it shows of a block follows from the block alone ({@code Reading.allRound})
  * @param rescanTicks client ticks between rescans
  */
 public record ScannerTuning(
@@ -34,6 +38,8 @@ public record ScannerTuning(
         int gasTier,
         int findGlintTier,
         int findKindTier,
+        int crossTier,
+        int allRoundTier,
         int rescanTicks) {
     // #1507: tier 1 is 13 blocks across, and each tier above takes the range the tier below it had before. Tier 4 is
     // the old tier 3 one column and row wider, so it fills the window at 1 px; tier 5 keeps the old tier 4. Measured
@@ -51,6 +57,8 @@ public record ScannerTuning(
             3,
             2,
             3,
+            4,
+            5,
             5);
 
     public ScannerTuning {
@@ -61,6 +69,9 @@ public record ScannerTuning(
         }
         if (findKindTier < findGlintTier) {
             throw new IllegalArgumentException("a scanner names a find's kind no earlier than it glints at one");
+        }
+        if (allRoundTier < Math.max(Math.max(lavaTier, gasTier), findKindTier)) {
+            throw new IllegalArgumentException("a scanner that scans all round tells lava, gas and finds apart");
         }
         if (areas.size() != ComponentTrack.SCANNER.maxTier()) {
             throw new IllegalArgumentException("a scanner needs an area for each of its "
@@ -99,5 +110,13 @@ public record ScannerTuning(
 
     public boolean namesFinds(int tier) {
         return tier >= findKindTier;
+    }
+
+    public boolean scansAcross(int tier) {
+        return tier >= crossTier;
+    }
+
+    public boolean scansAllRound(int tier) {
+        return tier >= allRoundTier;
     }
 }

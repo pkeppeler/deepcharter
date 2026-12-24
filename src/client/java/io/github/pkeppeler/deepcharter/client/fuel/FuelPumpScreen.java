@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
@@ -37,6 +38,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -47,6 +49,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
@@ -241,7 +244,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     }
 
     private boolean carriesCan() {
-        return minecraft.player != null && FuelCan.carriesOne(minecraft.player);
+        return minecraft.player != null && FuelCan.carriesReadableOne(minecraft.player);
     }
 
     private boolean canHasRoom() {
@@ -292,18 +295,27 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         return ClientCharter.view().map(CharterView::balance).orElse(0L);
     }
 
+    private static Component fuelAbout(boolean wreck, Identifier action) {
+        return wreck ? PodFuel.wreckRefusal() : TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(action));
+    }
+
     /** Greys out the buttons that would certainly be refused: no pod, no room, or too poor. FILL needs only a dollar. */
     private void refreshButtons(Optional<PodEntity> pod) {
         float room = pod.map(found -> PodStats.of(found).tankLitres() - FuelPump.litres(found))
                 .orElse(0f);
         long price = price();
+        // The server takes no money to fuel a wreck (#2372): the fuel buttons grey out and their tips say why.
+        boolean wreck = pod.map(Wrecks::isWreck).orElse(false);
         List<Integer> steps = FuelTuning.DEFAULT.purchaseSteps();
+        Component buyAbout = fuelAbout(wreck, FuelPump.BUY);
         for (int i = 0; i < buyButtons.size(); i++) {
             int litres = steps.get(i);
-            buyButtons.get(i).active = room >= litres - 0.001f && balance() >= litres * price;
+            buyButtons.get(i).active = !wreck && room >= litres - 0.001f && balance() >= litres * price;
+            buyButtons.get(i).about(buyAbout);
         }
         CrtButton fill = Objects.requireNonNull(fillButton, "FILL UP button is built by layout() in init()");
-        fill.active = room > 0.001f && balance() >= price;
+        fill.active = !wreck && room > 0.001f && balance() >= price;
+        fill.about(fuelAbout(wreck, FuelPump.FILL));
         CrtButton coolant = Objects.requireNonNull(coolantButton, "COOLANT button is built by layout() in init()");
         Optional<String> greyed = coolantGreyed(pod);
         coolant.active = greyed.isEmpty();
