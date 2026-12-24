@@ -473,7 +473,7 @@
   "deepcharter.spec.value.listener": "HEARS %s M",
   "deepcharter.spec.item.part_return_gauge": "A return gauge part. Marks the fuel to climb home on your fuel bar.",
   "deepcharter.spec.value.return_gauge": "MARK, WARNS AT +%s%%",
-  "deepcharter.spec.item.part_map_memory": "A map memory part. The full view keeps all you have explored, and you can place waypoints.",
+  "deepcharter.spec.item.part_map_memory": "A map memory part. Keeps all you explored and lets you set waypoints.",
   "deepcharter.spec.value.map_memory": "KEEPS THE MAP",
   "deepcharter.spec.item.part_map_above": "A map above part. Your mine from above and both sides.",
   "deepcharter.spec.value.map_above": "THREE VIEWS",
