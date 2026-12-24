@@ -101,8 +101,9 @@ public class LaterStartKitTest {
     }
 
     /**
-     * The cheapest thing somebody of the crew can still buy is paid for by the time each has dived three times, at what
-     * the model says a dive earns in the deepest layer their pod works. Once everything is bought, that is a pad's plate.
+     * The cheapest thing somebody of the crew can still buy is paid for by the time each has dived three times, at
+     * what the model says a dive earns in the deepest layer their pod works. Once everything is
+     * bought, that is a pad's plate.
      */
     @GameTest
     public void somethingIsWorthBuyingWithinThreeDives(GameTestHelper helper) {

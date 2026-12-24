@@ -70,6 +70,7 @@ public class LaterStartsScenario extends EvidenceScenario {
                                 && started.unfitted().isEmpty())
                         .isPresent()),
                 () -> "still waiting");
+        context.waitTicks(60); // tick-wait: the lamps' light is worked out, sent and meshed before the still
         for (int i = 0; i < 10; i++) {
             frame(context);
         }

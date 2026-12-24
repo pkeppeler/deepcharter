@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
@@ -79,6 +80,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -331,6 +333,18 @@ abstract class LaterStartCases implements FabricClientGameTest {
                     Buildings.isAwake(server, building) == awake().contains(building),
                     building.id() + " should " + (awake().contains(building) ? "" : "not ") + "be awake");
         }
+        BlockPos centre = Colony.placed(server).orElseThrow().center();
+        List<BlockState> lamps = ColonyLayout.read(server).power().orElseThrow().lights().stream()
+                .filter(light -> light.building().isEmpty())
+                .map(light -> centre.offset(light.at()))
+                .filter(level::isLoaded)
+                .map(level::getBlockState)
+                .filter(state -> state.hasProperty(TextureProperties.ACTIVE))
+                .toList();
+        long dark = lamps.stream()
+                .filter(state -> !state.getValue(TextureProperties.ACTIVE))
+                .count();
+        require(!lamps.isEmpty() && dark == 0, dark + " of the town's " + lamps.size() + " lamps are out");
     }
 
     private static boolean shows(ServerLevel level, BlockPos pos) {
