@@ -1,11 +1,14 @@
 package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 
+import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * What the server last said unlocks each recipe ({@link RecipeUnlocksPayload}), so the recipe console can say what
@@ -57,7 +60,7 @@ public final class RecipeUnlocks {
 
     /**
      * Why {@code catalogue} shows no recipe of {@code item}. The unlocker named is the one the player can follow
-     * furthest: one whose own recipe is known, then one no recipe makes, then the server's first.
+     * furthest: the lowest {@link #rank}, then the server's first.
      */
     public static Unlock of(Item item, PartsCatalogue catalogue) {
         Map<Item, List<Item>> unlockers = sent.unlockers();
@@ -74,11 +77,46 @@ public final class RecipeUnlocks {
                 .orElseGet(Unlock.CarryItself::new);
     }
 
-    /** 0 for an item whose own recipe is known, 1 for one no recipe makes, 2 for the rest. */
+    /**
+     * Whether a search may name {@code item} while the charter knows no recipe of it (#2261): a recipe makes it, it is
+     * not {@link ObtainableItems#CATALOGUE_UNNAMED}, and what it says to carry is not only items that are.
+     */
+    static boolean nameable(Item item) {
+        List<Item> candidates = sent.unlockers().get(item);
+        return candidates != null
+                && !unnamed(item)
+                && (candidates.isEmpty() || candidates.stream().anyMatch(each -> !unnamed(each)));
+    }
+
+    /** Every item {@link #nameable} may name. */
+    static Stream<Item> named() {
+        return sent.unlockers().keySet().stream().filter(RecipeUnlocks::nameable);
+    }
+
+    /**
+     * The choices of a tag cell the catalogue lists and cycles (#2261): the ones that are not
+     * {@link ObtainableItems#CATALOGUE_UNNAMED}, or all of them when the cell takes nothing else.
+     */
+    static List<ItemStack> nearest(List<ItemStack> choices) {
+        List<ItemStack> near =
+                choices.stream().filter(stack -> !unnamed(stack.getItem())).toList();
+        return near.isEmpty() ? choices : near;
+    }
+
+    /** Whether {@code item} is {@link ObtainableItems#CATALOGUE_UNNAMED}. */
+    private static boolean unnamed(Item item) {
+        return new ItemStack(item).is(ObtainableItems.CATALOGUE_UNNAMED);
+    }
+
+    /**
+     * 0 for an item whose own recipe is known; then by how deep it is ({@link ObtainableItems#catalogueDepth}), one no
+     * recipe makes before another.
+     */
     private static int rank(Item item, PartsCatalogue catalogue) {
         if (!catalogue.recipesFor(item).isEmpty()) {
             return 0;
         }
-        return sent.unlockers().containsKey(item) ? 2 : 1;
+        int made = sent.unlockers().containsKey(item) ? 1 : 0;
+        return 1 + 2 * ObtainableItems.catalogueDepth(new ItemStack(item)) + made;
     }
 }

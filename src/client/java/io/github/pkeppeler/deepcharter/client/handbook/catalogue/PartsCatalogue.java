@@ -16,18 +16,20 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
 
 /**
  * What the charter knows, as the catalogue shows it. The known recipes are the client's recipe book, which the server
  * fills with exactly the charter's known recipes (ADR 0070); a <em>known item</em> is an item such a recipe makes, or
- * an item that may sit in one of its ingredient cells (every item of a tag that the campaign world yields, ADR 0093).
- * An item with no known recipe is not listed, and a recipe the book lacks is never shown, so the catalogue reveals
- * nothing the book does not.
+ * an item that may sit in one of its ingredient cells (every item of a tag that the campaign world yields, ADR 0093,
+ * narrowed by {@link RecipeUnlocks#nearest}). An item with no known recipe is not listed, and a recipe the book lacks
+ * is never shown, so the catalogue reveals nothing the book does not. A search also names items of no known recipe,
+ * greyed ({@link CatalogueState#greyed}, #2261), which shows that a recipe exists and never its shape.
  */
 public final class PartsCatalogue {
     /** Company parts first, then by id, so the catalogue opens on the parts and not on a screenful of vanilla blocks. */
-    private static final Comparator<Item> ORDER = Comparator.comparing((Item item) -> !isOurs(item))
+    static final Comparator<Item> ORDER = Comparator.comparing((Item item) -> !isOurs(item))
             .thenComparing(item -> BuiltInRegistries.ITEM.getKey(item).toString());
 
     private final List<Item> items;
@@ -41,8 +43,11 @@ public final class PartsCatalogue {
                 known.add(item);
                 making.computeIfAbsent(item, ignored -> new ArrayList<>()).add(recipe);
             }
+            // A tag cell takes rocks from every depth, which is no reason to list the deep ones.
+            for (List<ItemStack> cell : recipe.cells()) {
+                RecipeUnlocks.nearest(cell).forEach(stack -> known.add(stack.getItem()));
+            }
             for (Item item : recipe.ingredientItems()) {
-                known.add(item);
                 using.computeIfAbsent(item, ignored -> new ArrayList<>()).add(recipe);
             }
         }

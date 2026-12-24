@@ -27,3 +27,12 @@ Research, 2026-11-21:
 
 - **Fork PF-EMI**: rejected. 35k lines to audit and to follow through every 26.x release, mostly built for problems we do not have: thousands of items, many loaders and no per-player hiding.
 - **JEI as a dependency**: rejected, for the reasons in Context.
+
+## Amendment: rescue gear and greyed search results (#2261)
+
+A friends playtest ended with a wrecked pod and no way to learn how to make a tow cable: a search for it showed nothing.
+
+- **Rescue gear is known from the start**: the tow cable, the lead, string from salvage cloth, iron from scrap iron, and the crafting table and furnace (`KnownRecipes.RESCUE_GEAR`). The set is added as known recipes are read and is never saved, so older saves have it too. This is the one exception to "a recipe is known per charter".
+- **A search names unknown items, greyed**: an item a recipe makes, and whose recipe the charter does not know, is listed after the known ones while there is a search. Looking it up uses the line of #1955. Only that a recipe exists is shown, never its shape.
+- **The item tag `deepcharter:catalogue_unnamed`** holds what is from below layer 1. A search does not name these, nor an item only they teach, and a tag cell lists and cycles them only when it takes nothing nearer. `catalogue_layer_1` holds what is first found in layer 1. The thing to carry is the shallowest ingredient that teaches the recipe. `ObtainableItemsTest` derives the list from the world and fails a tag that differs.
+- **Rejected**: greyed items in the unsearched list, which would turn the catalogue into a list of everything; a per-charter depth gate, since a deeper item's recipe becomes known as soon as an ingredient is carried anyway.

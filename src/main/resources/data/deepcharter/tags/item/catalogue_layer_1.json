@@ -1,0 +1,20 @@
+{
+  "values": [
+    "deepcharter:black_shale",
+    "deepcharter:bronzium",
+    "deepcharter:green_shale",
+    "deepcharter:hardpan",
+    "deepcharter:ironium",
+    "deepcharter:outpost_kit",
+    "deepcharter:packed_shale",
+    "deepcharter:platinium",
+    "deepcharter:plinth",
+    "minecraft:chiseled_stone_bricks",
+    "minecraft:cracked_stone_bricks",
+    "minecraft:lodestone",
+    "minecraft:stone_brick_slab",
+    "minecraft:stone_brick_stairs",
+    "minecraft:stone_brick_wall",
+    "minecraft:stone_bricks"
+  ]
+}
