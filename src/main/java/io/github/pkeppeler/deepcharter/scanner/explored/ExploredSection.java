@@ -24,6 +24,9 @@ public final class ExploredSection {
     /** The game time a scan or a step last touched the cube: the oldest go first when a map is full. */
     private long seenAt;
 
+    /** The {@link #mark} of what the last scan all round showed of this cube, or 0. It is not saved. */
+    private long scanMark;
+
     ExploredSection(long seenAt) {
         this.open = new short[BLOCKS];
         this.seenAt = seenAt;
@@ -46,6 +49,35 @@ public final class ExploredSection {
         seenAt = gameTime;
     }
 
+    long scanMark() {
+        return scanMark;
+    }
+
+    void scanMark(long mark) {
+        scanMark = mark;
+    }
+
+    /** A number that differs for cells that differ, all but surely. */
+    static long mark(short[] cells) {
+        long mark = 1;
+        for (short cell : cells) {
+            mark = 31 * mark + cell;
+        }
+        return mark;
+    }
+
+    /** The cells to read and write: the cube's own while it is unpacked, else a copy for {@link #repack}. */
+    short[] cells() {
+        return open == null ? readable(bytes()) : open;
+    }
+
+    /** Packs {@code cells} in place of a packed cube's own, and answers how many bytes it grew. */
+    int repack(short[] cells) {
+        int before = packedSize();
+        packed = pack(cells);
+        return packed.length - before;
+    }
+
     boolean isOpen() {
         return open != null;
     }
@@ -65,20 +97,25 @@ public final class ExploredSection {
         return open;
     }
 
-    /**
-     * Unpacks a packed cube, and answers the size it was packed to. Damaged bytes, which only a damaged file leaves,
-     * are logged and read as a cube never seen: this runs on the server's tick.
-     */
+    /** Unpacks a packed cube, and answers the size it was packed to. */
     int unpack() {
         byte[] bytes = bytes();
-        try {
-            open = unpack(bytes);
-        } catch (IllegalArgumentException e) {
-            DeepCharter.LOGGER.error("A damaged piece of an explored map is dropped", e);
-            open = new short[BLOCKS];
-        }
+        open = readable(bytes);
         packed = null;
         return bytes.length;
+    }
+
+    /**
+     * The cells of {@code bytes}. Damaged bytes, which only a damaged file leaves, are logged and read as a cube never
+     * seen: this runs on the server's tick.
+     */
+    private static short[] readable(byte[] bytes) {
+        try {
+            return unpack(bytes);
+        } catch (IllegalArgumentException e) {
+            DeepCharter.LOGGER.error("A damaged piece of an explored map is dropped", e);
+            return new short[BLOCKS];
+        }
     }
 
     /** Packs an unpacked cube, and answers its packed size. */

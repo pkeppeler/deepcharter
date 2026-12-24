@@ -140,7 +140,7 @@
   "screen.deepcharter.upgrade.needs_power": "NEEDS THE %s POWERED",
   "screen.deepcharter.upgrade.note.heat_shield": "TIER 3 BURNS THE PACK'S BRICKS FIRST,\nSO THE RACK STAYS FOR LINING.",
   "screen.deepcharter.upgrade.note.locator": "TIER 2 ALSO FINDS OTHER CHARTERS' WRECKS.",
-  "screen.deepcharter.upgrade.note.scanner": "FULL VIEW (%s) SHOWS ALL ITS REACH.",
+  "screen.deepcharter.upgrade.note.scanner": "FULL VIEW (%s) SHOWS ALL ITS REACH.\nWITH MAP MEMORY, TIER 4 ALSO MAPS\nTO BOTH SIDES, TIER 5 ALL ROUND.",
   "screen.deepcharter.upgrade.over_cap": "TIER %s  $%s  %s",
   "screen.deepcharter.upgrade.over_cap.needs": "NEEDS A %s",
   "screen.deepcharter.upgrade.over_cap.needs_short": "%s ONLY",

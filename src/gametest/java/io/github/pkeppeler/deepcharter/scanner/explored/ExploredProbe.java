@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -11,7 +12,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 
 /** An explored map with no player and no running clock, for the tests in other packages. */
 public final class ExploredProbe {
@@ -62,6 +62,25 @@ public final class ExploredProbe {
         map.remember(new LoadedChunks(level), slice, echoes, false, _ -> false, gameTime);
     }
 
+    /**
+     * Scans all round {@code origin} as the best scanner does, in one go, and answers what it cost in the units of the
+     * recorder's budget.
+     */
+    public int scanAllRound(BlockPos origin, Set<BlockPos> echoes, long gameTime) {
+        BoxScan scan = new BoxScan(level.dimension(), origin, ComponentTrack.SCANNER.maxTier(), echoes);
+        return scan.goOn(map, new LoadedChunks(level), Integer.MAX_VALUE, gameTime);
+    }
+
+    /** The cells of sheets that every player's scan read in the last tick. */
+    public static int sheetCells() {
+        return ExploredRecorder.work().cells();
+    }
+
+    /** What every scan all round cost in the last tick, in the units of the recorder's budget. */
+    public static int boxCost() {
+        return ExploredRecorder.work().boxes();
+    }
+
     /** Looks round from {@code player}'s eyes for {@code ticks} ticks. */
     public void look(ServerPlayer player, int ticks) {
         ExploredSight sight = new ExploredSight();
@@ -74,9 +93,8 @@ public final class ExploredProbe {
         map.remember(level.dimension(), pos, Reading.VISITED, gameTime);
     }
 
-    public void sawRock(BlockPos pos, long gameTime) {
-        map.remember(
-                level.dimension(), pos, new Reading(Reading.Kind.ROCK, Blocks.STONE.defaultBlockState()), gameTime);
+    public void saw(BlockPos pos, Reading reading, long gameTime) {
+        map.remember(level.dimension(), pos, reading, gameTime);
     }
 
     /** Ticks the map until every cube is packed, as a player who has gone elsewhere leaves it. */

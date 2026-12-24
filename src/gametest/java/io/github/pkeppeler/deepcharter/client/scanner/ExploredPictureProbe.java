@@ -91,6 +91,32 @@ public final class ExploredPictureProbe {
         ClientExplored.receive(new ExploredCubesPayload(level, List.of(), cubes, false));
     }
 
+    /**
+     * Takes in what a scanner that reads all round leaves: the cubes in the middle of the map, {@code across} of them
+     * along, up and deep as far as the map goes, known through and through.
+     */
+    public void fillAllRound(int across) {
+        List<byte[]> variants = new ArrayList<>();
+        for (int variant = 0; variant < VARIANTS; variant++) {
+            RandomSource random = RandomSource.create(variant);
+            short[] cells = new short[ExploredSection.BLOCKS];
+            for (int i = 0; i < cells.length; i++) {
+                cells[i] = (short) (firstNumber + (random.nextInt(20) == 0 ? 2 : 1));
+            }
+            variants.add(ExploredProbe.packed(cells));
+        }
+        List<ExploredCubesPayload.Cube> cubes = new ArrayList<>();
+        for (int x = (ALONG - across) / 2; x < (ALONG + across) / 2; x++) {
+            for (int y = (UP - across) / 2; y < (UP + across) / 2; y++) {
+                for (int z = 0; z < DEEP; z++) {
+                    cubes.add(new ExploredCubesPayload.Cube(
+                            SectionPos.asLong(x, y - UP, z), variants.get((x + 3 * y + 5 * z) % VARIANTS)));
+                }
+            }
+        }
+        ClientExplored.receive(new ExploredCubesPayload(level, List.of(), cubes, false));
+    }
+
     /** One changed cube arrives, {@code away} cubes behind the cut in the middle. */
     public void change(int away, int variant) {
         ClientExplored.receive(new ExploredCubesPayload(
