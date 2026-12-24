@@ -52,7 +52,7 @@ public class SpawnScenario extends EvidenceScenario {
                     .computeOnServer(server -> Colony.anchor(server, ColonyAnchor.CONTINUITY_OFFICE)
                             .orElseThrow(() -> new AssertionError("the colony was not built")));
             EvidenceWorld.pin(context, singleplayer);
-            singleplayer.getConnection().waitForChunksRender();
+            ClientWait.worldDrawn(context);
             expectOnTheFloor(context, office, "joining");
             hold(context);
             screenshot(context, "spawn-1-the-first-view");
@@ -80,7 +80,7 @@ public class SpawnScenario extends EvidenceScenario {
                     "the Continuity Event closed and the player alive",
                     client -> client.gui.screen() == null && client.player != null && client.player.isAlive());
             expectOnTheFloor(context, office, "a death");
-            singleplayer.getConnection().waitForChunksRender();
+            ClientWait.worldDrawn(context);
             hold(context);
             screenshot(context, "spawn-4-back-after-a-death");
 
@@ -135,7 +135,7 @@ public class SpawnScenario extends EvidenceScenario {
                     context,
                     "the Continuity Event closed and the player alive",
                     client -> client.gui.screen() == null && client.player != null && client.player.isAlive());
-            singleplayer.getConnection().waitForChunksRender();
+            ClientWait.worldDrawn(context);
             hold(context);
             screenshot(context, "spawn-6-back-after-a-wreck");
         }

@@ -4,10 +4,12 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.RepairStationClientTest;
 import io.github.pkeppeler.deepcharter.test.RepairStationClientTest.Scene;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
@@ -18,14 +20,17 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "m2-suit-tracks" for #1064: the suit tracks as a player meets them. The repair station lists a row for each track,
- * buying heat tier 1 moves its row on to tier 2 and takes the price from the account, and in the unbuilt depth (where layers 3 and down
+ * Evidence scenario "m2-suit-tracks" for #1064: the suit tracks as a player meets them. The Company Store (#2205) lists a row for each
+ * track, buying heat tier 1 moves its row on to tier 2 and takes the price from the account, and in the unbuilt depth (where layers 3 and down
  * will ask something) a stock suit lasts 0:33 and reads how far each axis is short, while a suit with every track at tier 3 lasts 2:24.
  */
 public class SuitTracksScenario extends EvidenceScenario {
@@ -57,13 +62,14 @@ public class SuitTracksScenario extends EvidenceScenario {
                     context,
                     "the charter's balance",
                     client -> client.player != null && ClientCharter.view().isPresent());
-            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.station())));
+            context.runOnClient(client -> ClientPlayNetworking.send(
+                    new TerminalOpenPayload(scene.station().west(4))));
             ClientWait.screen(context, RepairStationScreen.class);
             typeOut(context);
             scrollSuitRowsIntoView(context);
-            still(context, "suit-tracks-1-repair-station-rows");
+            still(context, "suit-tracks-1-store-rows");
 
-            RepairStationClientTest.clickRow(context, "SUIT HEAT T1 $450");
+            RepairStationClientTest.clickRow(context, rowOf(context, SuitTrack.HEAT));
             ClientWait.until(
                     context,
                     "heat tier 1 fitted",
@@ -135,10 +141,26 @@ public class SuitTracksScenario extends EvidenceScenario {
         }
     }
 
+    /** The label of the shown button that sells a tier of {@code track}, whatever the line says and costs. */
+    private static String rowOf(ClientGameTestContext context, SuitTrack track) {
+        String name = "hud.deepcharter.suit.track." + track.id();
+        return context.computeOnClient(client ->
+                ClientChecks.buttons(ClientSession.screen(client, RepairStationScreen.class)).stream()
+                        .map(Button::getMessage)
+                        .filter(label -> label.getContents() instanceof TranslatableContents line
+                                && line.getKey().equals("screen.deepcharter.repair.suit")
+                                && line.getArgs()[0] instanceof Component named
+                                && named.getContents() instanceof TranslatableContents key
+                                && key.getKey().equals(name))
+                        .map(Component::getString)
+                        .findFirst()
+                        .orElseThrow(
+                                () -> new AssertionError("no button sells a tier of the " + track.id() + " track")));
+    }
+
     private static void scrollSuitRowsIntoView(ClientGameTestContext context) {
         context.runOnClient(client -> {
             RepairStationScreen screen = ClientSession.screen(client, RepairStationScreen.class);
-            screen.showTab(RepairStationScreen.Tab.SUPPLIES);
             ScreenScroll.scrollTo(screen, FIRST_LIST_ROW);
         });
     }
