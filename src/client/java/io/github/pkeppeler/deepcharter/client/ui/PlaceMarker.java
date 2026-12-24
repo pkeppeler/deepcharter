@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.charter.CharterSidebarHud;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarMarkView;
+import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.MarkerLook;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -46,6 +47,9 @@ public final class PlaceMarker {
 
     /** From the bottom of the GUI to the top of the action bar's backdrop. */
     private static final int BOTTOM_HEIGHT = 74;
+
+    /** How far the label's backing stands out from its letters, on each side. */
+    private static final int LABEL_PAD = 1;
 
     /** The rows the wedge adds to an icon, its outline and all. */
     private static final int WEDGE = 5;
@@ -139,7 +143,7 @@ public final class PlaceMarker {
      * A marker laid out on the GUI.
      *
      * @param icon the icon, its wedge up or down and its brackets
-     * @param label the name over the distance; empty when no free spot is near the icon
+     * @param label the name over the distance, with their backing; empty when no free spot is near the icon
      * @param aside true when the icon stepped beside the place; it keeps its shape, by which it is told from others
      * @param target the place
      * @param tracked whether it has the brackets of the one the player follows
@@ -196,8 +200,8 @@ public final class PlaceMarker {
         if (lines.isEmpty()) {
             return Optional.of(new Placed(icon, Optional.empty(), moved, target, tracked, lines, alpha));
         }
-        int width = lines.stream().mapToInt(font::width).max().orElse(0);
-        int height = lines.size() * font.lineHeight;
+        int width = lines.stream().mapToInt(font::width).max().orElse(0) + 2 * LABEL_PAD;
+        int height = lines.size() * font.lineHeight + 2 * LABEL_PAD;
         // Under the icon, else over it, else beside it, else the nearest free place to under it.
         List<HudKeepClear.Rect> round = new ArrayList<>(avoid);
         round.add(icon);
@@ -319,7 +323,13 @@ public final class PlaceMarker {
             icon(graphics, wedge(way), cx, cy + way * (reach + 3), 2, fill, frame);
         }
         placed.label().ifPresent(box -> {
-            int y = box.y();
+            graphics.fill(
+                    box.x(),
+                    box.y(),
+                    box.right(),
+                    box.bottom(),
+                    faded(HudLook.current().objectiveBackColor(), placed.alpha()));
+            int y = box.y() + LABEL_PAD;
             int colour = fill;
             for (Component line : placed.lines()) {
                 graphics.text(font, line, box.x() + (box.width() - font.width(line)) / 2, y, colour, true);

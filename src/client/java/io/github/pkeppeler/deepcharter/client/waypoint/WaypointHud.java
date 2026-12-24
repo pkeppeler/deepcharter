@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.waypoint;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
+import io.github.pkeppeler.deepcharter.client.pod.SeatedHotbar;
 import io.github.pkeppeler.deepcharter.client.pod.SonarMarkView;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
@@ -195,6 +196,8 @@ public final class WaypointHud {
         // A column is not drawn behind the crosshair, a part of the HUD or a name: most are letters alone.
         List<HudKeepClear.Rect> holes = new ArrayList<>(gauges);
         line.ifPresent(placed -> holes.add(placed.box()));
+        // It steps aside for the line, so it is not among the gauges.
+        SeatedHotbar.drawnName(client, guiWidth, guiHeight).ifPresent(holes::add);
         markers.forEach(marker -> marker.placed().label().ifPresent(holes::add));
         List<Column> columns = entries.stream()
                 .filter(entry -> columnAlpha(entry) > 0)

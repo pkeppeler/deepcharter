@@ -89,7 +89,15 @@ public record WaypointState(
     }
 
     private static List<Waypoint> held(List<Waypoint> saved) {
-        return saved.size() <= MOST ? saved : saved.subList(0, MOST);
+        if (saved.size() <= MOST) {
+            return saved;
+        }
+        // Said once: the next save holds only what is kept. No name goes to the log, as they are the player's own.
+        DeepCharter.LOGGER.warn(
+                "A player's saved waypoints are more than the {} there can be: the newest {} are dropped",
+                MOST,
+                saved.size() - MOST);
+        return saved.subList(0, MOST);
     }
 
     public boolean full() {

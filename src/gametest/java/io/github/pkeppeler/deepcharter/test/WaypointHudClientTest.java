@@ -371,6 +371,14 @@ public class WaypointHudClientTest implements FabricClientGameTest {
     private static void requireNothingCovered(Minecraft client, int[] size, String when) {
         String at = when + " at " + size[0] + "x" + size[1];
         List<HudKeepClear.Rect> gauges = gauges(client, size);
+        List<HudKeepClear.Rect> overColumns = new ArrayList<>(gauges);
+        HudKeepClear.rects(client, size[0], size[1]).stream()
+                .filter(rect -> rect.what().equals("held item name"))
+                .forEach(overColumns::add);
+        require(
+                overColumns.size() > gauges.size()
+                        || CockpitHud.seated(client, size[0], size[1]).isEmpty(),
+                at + ": a seated player holds an item, so its name is there to keep clear of");
         List<HudKeepClear.Rect> mine = new ArrayList<>();
         for (Marker marker : WaypointHud.markers(client, size[0], size[1])) {
             PlaceMarker.Placed placed = marker.placed();
@@ -410,7 +418,7 @@ public class WaypointHudClientTest implements FabricClientGameTest {
                 // The middle of each piece: its ends touch what it was cut at.
                 HudKeepClear.Rect middle = new HudKeepClear.Rect(
                         "column", (int) ((line.x0() + line.x1()) / 2), (int) ((line.y0() + line.y1()) / 2), 1, 1);
-                gauges.forEach(gauge -> require(
+                overColumns.forEach(gauge -> require(
                         !gauge.grow(-1).overlaps(middle), at + ": the column " + line + " runs through " + gauge));
             }
         }

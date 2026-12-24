@@ -16,6 +16,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -44,6 +45,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -364,6 +366,38 @@ public class WreckMarkerTest {
                 "a hidden sighting stays hidden through a save, got %s",
                 kept);
         helper.succeed();
+    }
+
+    /** Version 2 is what a world has from before a wreck had an id of its own. */
+    @GameTest
+    public void aHiddenSightingOfVersionTwoStaysHiddenAndHasItsPodsId(GameTestHelper helper) {
+        UUID pod = UUID.fromString("00000000-0000-0001-0000-000000000002");
+        CompoundTag saved = snbt("""
+                {version: 2, sightings: [{pod: [I; 0, 1, 0, 2], level: "minecraft:overworld", pos: [I; 5, -40, 7],
+                lore: 0b, hidden: 1b}]}""");
+        CompoundTag again = (CompoundTag) WreckSightings.CODEC
+                .encodeStart(
+                        NbtOps.INSTANCE,
+                        WreckSightings.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
+                .getOrThrow();
+        CompoundTag sighting = again.getListOrEmpty("sightings").getCompoundOrEmpty(0);
+        expect(
+                helper,
+                again.getIntOr("version", 0) == WreckSightings.VERSION
+                        && sighting.getBooleanOr("hidden", false)
+                        && sighting.read("pod", UUIDUtil.CODEC).equals(Optional.of(pod))
+                        && sighting.read("wreck", UUIDUtil.CODEC).equals(Optional.of(pod)),
+                "a version 2 sighting stays hidden and its wreck has its pod's id, got %s",
+                again);
+        helper.succeed();
+    }
+
+    private static CompoundTag snbt(String text) {
+        try {
+            return TagParser.parseCompoundFully(text);
+        } catch (CommandSyntaxException e) {
+            throw new IllegalArgumentException(text, e);
+        }
     }
 
     private static WreckMarkerPayload.Spot spotOf(GameTestHelper helper, PodEntity pod) {
