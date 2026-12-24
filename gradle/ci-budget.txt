@@ -78,3 +78,6 @@ build-checks-overhead-seconds 81
 build-checks-measured-kloc 360
 build-checks-tasks-seconds 97
 build-health-tasks-seconds 62
+# Seconds of evidence scenarios (tools/evidence-weekly-weights.txt) one job of the weekly run holds (#2394): under a client shard's, so a
+# job has time to restart the client after a failed scenario.
+evidence-shard-seconds 110

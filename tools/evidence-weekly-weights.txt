@@ -1,0 +1,1 @@
+# Measured seconds of each evidence scenario, first line of the scenario to its end: `<scenario> <seconds>`. An unlisted one counts as DEFAULT_WEIGHT.

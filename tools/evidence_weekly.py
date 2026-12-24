@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""The weekly evidence run (.github/workflows/evidence-weekly.yml, #2394): runs the evidence scenarios several to a client and reports
+the ones that fail.
+
+  evidence_weekly.py plan                       prints the shard matrix as GitHub outputs
+  evidence_weekly.py run --shard I/N            runs one shard's scenarios and writes results-I.json
+  evidence_weekly.py run --scenarios a,b|all    runs these, with no time limit (to measure or to check by hand)
+  evidence_weekly.py report --results DIR       writes the report issue from every shard's results (--dry-run prints it)
+
+Every EvidenceScenario under src/gametest/java is in the run but those of tools/evidence-weekly-skip.txt. A scenario with no result is
+reported as not run, never as passed."""
+import argparse
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "tools"))
+
+import ci_shards  # noqa: E402
+
+SKIP = "tools/evidence-weekly-skip.txt"
+WEIGHTS = "tools/evidence-weekly-weights.txt"
+# A scenario with no line in WEIGHTS counts as this many seconds: more than most take, so a new one does not overfill its shard.
+DEFAULT_WEIGHT = 45
+# A scenario is ended as hung after LIMIT_FACTOR times its weight, and no sooner than LIMIT_FLOOR seconds.
+LIMIT_FACTOR = 3
+LIMIT_FLOOR = 90
+# Gradle and the client up to the first scenario, which a launch needs left before the deadline, beside the scenario's own weight.
+LAUNCH_SECONDS = 30
+# Seconds a client has to exit after its scenario failed, or to start its first scenario.
+EXIT_GRACE = 30
+START_GRACE = 150
+
+TITLE = "Weekly evidence run: scenarios failing or not run"
+AUTHOR = "github-actions[bot]"
+LINE_LIMIT = 300
+BODY_LIMIT = 60_000
+
+_EXTENDS = re.compile(r"\bextends\s+EvidenceScenario\b")
+_NAME = re.compile(r'String name\(\)[^}]*?return "([a-z0-9][a-z0-9-]*)";', re.S)
+_MARK = re.compile(r"EVIDENCE (START|PASS|FAIL) ([a-z0-9-]+)(?: (.*))?$")
+_ERROR = re.compile(r"(\b[\w.$]*(Exception|Error)\b.*|\bFAILED\b.*|What went wrong.*)")
+
+
+def scenarios(root: Path = REPO) -> dict[str, str]:
+    """Scenario name to its fully qualified class, from the source, as record-evidence.sh finds them."""
+    java = root / "src/gametest/java"
+    found: dict[str, str] = {}
+    for source in sorted(java.rglob("*.java")):
+        text = source.read_text()
+        if not _EXTENDS.search(ci_shards.LITERALS_AND_COMMENTS.sub(lambda m: " " if m[0].startswith("/") else '""', text)):
+            continue
+        cls = ".".join(source.relative_to(java).with_suffix("").parts)
+        name = _NAME.search(text)
+        if not name:
+            raise SystemExit(f"{cls} extends EvidenceScenario but its name() returns no literal, so the weekly run cannot list it")
+        if name[1] in found:
+            raise SystemExit(f"the scenario name '{name[1]}' is declared by {found[name[1]]} and {cls}")
+        found[name[1]] = cls
+    return found
+
+
+def skipped(root: Path = REPO) -> dict[str, str]:
+    """SKIP's lines, `<name> <reason>`: scenario name to why the weekly run leaves it out."""
+    found = {}
+    for raw in (root / SKIP).read_text().splitlines():
+        if raw.strip() and not raw.lstrip().startswith("#"):
+            name, _, reason = raw.strip().partition(" ")
+            found[name] = reason.strip()
+    return found
+
+
+def weights(root: Path = REPO) -> dict[str, int]:
+    return ci_shards.parse_weights(root / WEIGHTS)
+
+
+def plan(root: Path = REPO) -> list[list[str]]:
+    """The names of each shard: the fewest shards that keep every load within evidence-shard-seconds (gradle/ci-budget.txt)."""
+    names = sorted(set(scenarios(root)) - set(skipped(root)))
+    known = weights(root)
+    budget = ci_shards.budgets(root)["evidence-shard-seconds"]
+    cost = {n: known.get(n, DEFAULT_WEIGHT) for n in names}
+    heavy = {n: s for n, s in cost.items() if s > budget}
+    if heavy:
+        raise SystemExit(f"these scenarios cannot fit a job of {budget:.0f} s; speed them up or list them in {SKIP}: {heavy}")
+    count = max(1, int(-(-sum(cost.values()) // budget)))
+    while True:
+        parts = ci_shards.shards([[n] for n in names], count, cost, DEFAULT_WEIGHT)
+        if max(ci_shards.loads(parts, cost, DEFAULT_WEIGHT)) <= budget:
+            return parts
+        count += 1
+
+
+def clean(line: str) -> str:
+    """Program output made safe to quote: one line, no control characters, no code fence, cut to LINE_LIMIT."""
+    text = "".join(c for c in line if c.isprintable()).replace("```", "'''").strip()
+    return text if len(text) <= LINE_LIMIT else text[: LINE_LIMIT - 3] + "..."
+
+
+def first_error(lines: list[str]) -> str:
+    for index, line in enumerate(lines):
+        found = _ERROR.search(line)
+        if found:
+            # Gradle prints the cause on the line after its heading.
+            cause = lines[index + 1] if found[0].startswith("What went wrong") and index + 1 < len(lines) else ""
+            return clean(f"{found[0]} {cause}".strip())
+    return ""
+
+
+def kill_launch(marker: str) -> None:
+    """Kills every process this launch started: the client is a child of the Gradle daemon, not of gradlew, but inherits its environment."""
+    needle = f"DEEPCHARTER_EVIDENCE_LAUNCH={marker}".encode()
+    for environ in Path("/proc").glob("[0-9]*/environ"):
+        try:
+            if needle in environ.read_bytes().split(b"\0"):
+                os.kill(int(environ.parent.name), signal.SIGKILL)
+        except OSError:
+            continue
+
+
+class Launch:
+    """One client run of `names`. `outcome` is name to (status, line, seconds); `ran` is how many started."""
+
+    def __init__(self, names: list[str], classes: dict[str, str], log: Path):
+        self.names = names
+        self.classes = classes
+        self.log = log
+
+    def command(self) -> list[str]:
+        simple = ",".join(sorted(self.classes[n] for n in self.names))
+        return ["./gradlew", "runClientGameTest", "-x", "deleteGameTestRunDir", *os.environ.get("SKIP_COMPILE", "").split(), f"-PclientTests={simple}"]
+
+    def run(self, limits: dict[str, int], deadline: float, on_outcome) -> int:
+        marker = f"{os.getpid()}-{time.monotonic_ns()}"
+        env = os.environ | {
+            "DEEPCHARTER_EVIDENCE": ",".join(self.names),
+            "DEEPCHARTER_EVIDENCE_DIR": str(REPO / "build/evidence"),
+            "DEEPCHARTER_EVIDENCE_LAUNCH": marker,
+        }
+        lines: list[str] = []
+        with self.log.open("w") as out:
+            process = subprocess.Popen(self.command(), cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+
+            def read() -> None:
+                for raw in process.stdout:
+                    text = raw.decode(errors="replace").rstrip("\n")
+                    out.write(text + "\n")
+                    out.flush()
+                    lines.append(text)
+
+            reader = threading.Thread(target=read, daemon=True)
+            reader.start()
+            state = Watch(limits, deadline, on_outcome)
+            while True:
+                ended = process.poll() is not None
+                if ended:
+                    reader.join(EXIT_GRACE)
+                why = state.feed(lines, time.monotonic(), time.time())
+                if ended or why:
+                    break
+                time.sleep(1)
+            if why:
+                kill_launch(marker)
+                # gradlew's own group too, for a machine with no /proc.
+                if process.poll() is None:
+                    os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+                reader.join(EXIT_GRACE)
+            process.stdout.close()
+        state.close(lines, why, process.returncode, time.monotonic())
+        return state.started
+
+
+class Watch:
+    """Reads a launch's log as it grows and settles each scenario that started: apart from the process so tests can drive it."""
+
+    def __init__(self, limits: dict[str, int], deadline: float, on_outcome):
+        self.limits = limits
+        self.deadline = deadline
+        self.on_outcome = on_outcome
+        self.seen = 0
+        self.started = 0
+        self.current: str | None = None
+        self.since = 0.0
+        self.since_line = 0
+        self.failed_at: float | None = None
+        self.launched: float | None = None
+
+    def feed(self, lines: list[str], now: float, wall: float) -> str:
+        """Takes the new lines; returns why the launch must be killed, or ''."""
+        self.launched = now if self.launched is None else self.launched
+        for index in range(self.seen, len(lines)):
+            mark = _MARK.search(lines[index])
+            if not mark:
+                continue
+            kind, name, detail = mark[1], mark[2], mark[3] or ""
+            if kind == "START":
+                self.current, self.since, self.since_line = name, now, index
+                self.started += 1
+            elif name == self.current:
+                self.on_outcome(name, "pass" if kind == "PASS" else "fail", clean(detail), now - self.since)
+                self.current = None
+                if kind == "FAIL":
+                    self.failed_at = now
+        self.seen = len(lines)
+        if wall >= self.deadline:
+            return "deadline"
+        if self.failed_at is not None and now - self.failed_at > EXIT_GRACE:
+            return "stuck after a failure"
+        if self.current and now - self.since > self.limits[self.current]:
+            return "hung"
+        if not self.started and now - self.launched > START_GRACE:
+            return "no scenario started"
+        return ""
+
+    def close(self, lines: list[str], why: str, status: int, now: float) -> None:
+        """Settles a scenario that started and never ended. One the shard's deadline cut short is left with no outcome: not run."""
+        if not self.current or why == "deadline":
+            return
+        seconds = now - self.since
+        if why == "hung":
+            line = f"still running after {self.limits[self.current]} s, so the client was ended"
+        else:
+            line = first_error(lines[self.since_line :]) or f"the client exited with status {status} during the scenario"
+        self.on_outcome(self.current, "fail", line, seconds)
+
+
+def grid(name: str) -> tuple[str, str]:
+    """The check record-evidence.sh makes of the rock texture stills, which fails that recording."""
+    stills = REPO / "build/evidence" / name / "screenshots"
+    checked = subprocess.run([sys.executable, "-I", str(REPO / "tools/layer_concepts/grid.py"), str(stills)], capture_output=True, text=True)
+    if not checked.returncode:
+        return "pass", ""
+    return "fail", clean("tools/layer_concepts/grid.py: " + (first_error(checked.stderr.splitlines()) or f"exit status {checked.returncode}"))
+
+
+def run(names: list[str], classes: dict[str, str], known: dict[str, int], deadline: float, out: Path, log_dir: Path, launch=Launch) -> dict:
+    """Runs `names`, restarting the client after a failure or a hang so that the rest still run. A scenario that failed after others
+    in one client is run again alone, and a pass then counts: what an earlier one left behind is not its breakage."""
+    results: dict[str, dict] = {}
+    pending = sorted(names, key=lambda n: classes[n])
+    alone: list[str] = []
+    limits = {n: max(LIMIT_FLOOR, LIMIT_FACTOR * known.get(n, DEFAULT_WEIGHT)) for n in names}
+    log_dir.mkdir(parents=True, exist_ok=True)
+    number = 0
+    unstarted = "its job ran out of time"
+
+    def write() -> None:
+        out.write_text(json.dumps(results, indent=1, sort_keys=True) + "\n")
+
+    write()
+    while pending or alone:
+        batch = [alone.pop(0)] if alone else list(pending)
+        if time.time() + LAUNCH_SECONDS + known.get(batch[0], DEFAULT_WEIGHT) >= deadline:
+            break
+        number += 1
+        order: list[str] = []
+
+        def settle(name: str, status: str, line: str, seconds: float) -> None:
+            order.append(name)
+            if status == "pass" and name == "layer-concepts":
+                status, line = grid(name)
+            retry = status == "fail" and len(batch) > 1 and len(order) > 1
+            results[name] = {"status": status, "line": line, "seconds": round(seconds)}
+            if name in pending:
+                pending.remove(name)
+            if retry:
+                alone.append(name)
+            print(f"evidence: {status} {name} ({seconds:.0f} s) {line}".rstrip(), flush=True)
+            write()
+
+        log = log_dir / f"client-{number}.log"
+        if not launch(batch, classes, log).run(limits, deadline, settle):
+            # Nothing started: a second launch would fail the same way.
+            if time.time() < deadline:
+                unstarted = first_error(log.read_text().splitlines()) or "the client ran no scenario"
+            break
+    for name in pending:
+        results.setdefault(name, {"status": "not-run", "line": unstarted, "seconds": 0})
+    write()
+    return results
+
+
+def merged(results_dir: Path) -> dict[str, dict]:
+    found: dict[str, dict] = {}
+    for path in sorted(results_dir.rglob("results-*.json")):
+        try:
+            found |= json.loads(path.read_text())
+        except (OSError, ValueError):
+            print(f"::warning::{path.name} cannot be read", flush=True)
+    return found
+
+
+def summary(expected: list[str], results: dict[str, dict], run_url: str) -> tuple[str, bool]:
+    """The issue's text, and whether every expected scenario passed."""
+    failed, missing = [], []
+    for name in sorted(expected):
+        result = results.get(name)
+        if result is None:
+            missing.append((name, "no result from its job"))
+        elif result.get("status") == "fail":
+            failed.append((name, clean(result.get("line", ""))))
+        elif result.get("status") != "pass":
+            missing.append((name, clean(result.get("line", ""))))
+    passed = len(expected) - len(failed) - len(missing)
+    text = f"{passed} of {len(expected)} scenarios passed, {len(failed)} failed, {len(missing)} did not run.\n\nRun: {run_url}\n"
+    for heading, rows, room in (("Failed", failed, BODY_LIMIT * 2 // 3), ("Not run", missing, BODY_LIMIT // 4)):
+        if not rows:
+            continue
+        kept = []
+        for name, line in rows:
+            row = f"{name}: {line}"
+            if room < len(row):
+                kept.append(f"and {len(rows) - len(kept)} more")
+                break
+            room -= len(row) + 1
+            kept.append(row)
+        text += f"\n## {heading}\n\n```\n" + "\n".join(kept) + "\n```\n"
+    if failed:
+        text += "\nReproduce one with `tools/record-evidence.sh <scenario>`.\n"
+    return text, not failed and not missing
+
+
+def gh(args: list[str], body: dict | None = None) -> str:
+    command = ["gh", "api", *args, *(["--input", "-"] if body else [])]
+    return subprocess.run(command, input=json.dumps(body) if body else None, capture_output=True, text=True, check=True).stdout
+
+
+def report(text: str, all_passed: bool, repo: str, api=gh) -> None:
+    """Keeps the one open report issue (TITLE, opened by the workflow's own token): opened on a failure, rewritten on the next, and
+    closed by a clean run."""
+    listed = json.loads(api([f"repos/{repo}/issues?state=open&creator={AUTHOR.replace('[', '%5B').replace(']', '%5D')}&per_page=100"]))
+    open_issues = [i["number"] for i in listed if i["title"] == TITLE and i["user"]["login"] == AUTHOR and "pull_request" not in i]
+    if all_passed:
+        for number in open_issues:
+            api([f"repos/{repo}/issues/{number}/comments"], {"body": f"A clean run. {text}"})
+            api(["-X", "PATCH", f"repos/{repo}/issues/{number}"], {"state": "closed"})
+    elif open_issues:
+        api(["-X", "PATCH", f"repos/{repo}/issues/{open_issues[0]}"], {"body": text})
+    else:
+        api([f"repos/{repo}/issues"], {"title": TITLE, "body": text})
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("plan")
+    running = commands.add_parser("run")
+    which = running.add_mutually_exclusive_group(required=True)
+    which.add_argument("--shard")
+    which.add_argument("--scenarios")
+    running.add_argument("--out", type=Path, default=REPO / "build/evidence-weekly")
+    reporting = commands.add_parser("report")
+    reporting.add_argument("--results", type=Path, required=True)
+    reporting.add_argument("--run-url", required=True)
+    reporting.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    if args.command == "plan":
+        parts = plan()
+        print(f"count={len(parts)}")
+        print(f"matrix={json.dumps(list(range(1, len(parts) + 1)))}")
+    elif args.command == "run":
+        classes = scenarios()
+        args.out.mkdir(parents=True, exist_ok=True)
+        if args.shard:
+            index, count = (int(x) for x in args.shard.split("/"))
+            parts = plan()
+            if count != len(parts):
+                raise SystemExit(f"--shard {args.shard}: the plan has {len(parts)} shards")
+            names, result = parts[index - 1], args.out / f"results-{index}.json"
+            deadline = float(os.environ["JOB_START"]) + ci_shards.budgets()["client-deadline-seconds"]
+            known = weights()
+        else:
+            names = sorted(set(classes) - set(skipped())) if args.scenarios == "all" else args.scenarios.split(",")
+            unknown = sorted(set(names) - set(classes))
+            if unknown:
+                raise SystemExit(f"no evidence scenario is named {', '.join(unknown)}")
+            result, deadline = args.out / "results-0.json", float("inf")
+            known = weights()
+        run(names, classes, known, deadline, result, args.out / "logs")
+    else:
+        expected = sorted(set(scenarios()) - set(skipped()))
+        text, all_passed = summary(expected, merged(args.results), args.run_url)
+        print(text)
+        if not args.dry_run:
+            report(text, all_passed, os.environ["GITHUB_REPOSITORY"])
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,2 @@
+# Evidence scenarios the weekly run leaves out (tools/evidence_weekly.py): `<scenario> <why>`. Every other one is in it.
+design-tour  takes about 30 minutes and a job stops at 5 (ADR 0115); it is run by hand before and after an art PR

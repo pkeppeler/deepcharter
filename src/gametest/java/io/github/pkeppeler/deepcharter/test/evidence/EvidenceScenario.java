@@ -51,6 +51,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Base class for PR evidence scenarios. Run with tools/record-evidence.sh, which sets
@@ -62,6 +64,8 @@ import net.minecraft.world.phys.Vec3;
  *   build/evidence/NAME/screenshots/*.png            still screenshots
  */
 public abstract class EvidenceScenario implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger("EvidenceScenario");
+
     /** Above the layer 1 signal decay (#502), so the gauges are live: the decay starts {@code onset} slabs above the floor, and a stock console shrinks that. */
     protected static final int LIVE_GAUGES_LOCAL_Y =
             SignalDecayTuning.DEFAULT.band(1).onset() + 4;
@@ -124,11 +128,25 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
 
     @Override
     public final void runTest(ClientGameTestContext context) {
-        if (!name().equals(System.getenv("DEEPCHARTER_EVIDENCE"))) {
+        // One name from tools/record-evidence.sh, a comma-separated list from the weekly run (tools/evidence_weekly.py).
+        String wanted = System.getenv("DEEPCHARTER_EVIDENCE");
+        if (wanted == null || !List.of(wanted.split(",")).contains(name())) {
             return;
         }
         // A recording is long by design and the CI job limit bounds it.
         ClientTestLog.startUntimed(this);
+        // The weekly run reads these three lines.
+        LOGGER.info("EVIDENCE START {}", name());
+        try {
+            record(context);
+        } catch (Throwable failure) {
+            LOGGER.error("EVIDENCE FAIL {} {}", name(), failure.toString().lines().findFirst().orElse(""));
+            throw failure;
+        }
+        LOGGER.info("EVIDENCE PASS {}", name());
+    }
+
+    private void record(ClientGameTestContext context) {
         try {
             deleteTree(outputDir());
             Files.createDirectories(framesDir());

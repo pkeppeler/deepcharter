@@ -37,6 +37,10 @@ inputs:
     description: "'true' to restore the Gradle cache without saving it (a shard: the compile job saves it, and a save costs seconds of the job's five minutes)."
     required: false
     default: "false"
+  weekly-shard:
+    description: Shard i/n of the weekly evidence run (tools/evidence_weekly.py run --shard), which takes over the run step. Empty runs the tests.
+    required: false
+    default: ""
   artifact-suffix:
     description: Appended to the screenshots artifact name, so parallel shards do not collide.
     required: false
@@ -191,7 +195,20 @@ runs:
     # Minecraft logs "Failed to create backend" and then hangs, so watch the log and
     # fail at once. The final assertion catches a Minecraft bump that resets options.txt.
     # -x deleteGameTestRunDir: Loom deletes the run dir first, which would delete options.txt.
+    # The weekly run starts the client itself, once and again after each failure, against the same job deadline.
+    - name: Weekly evidence scenarios
+      if: inputs.weekly-shard != ''
+      shell: bash
+      env:
+        SDL_VIDEO_DRIVER: offscreen
+        LIBGL_ALWAYS_SOFTWARE: "1"
+        ALSOFT_DRIVERS: "null"
+        JOB_START: ${{ inputs.job-start }}
+        SHARD: ${{ inputs.weekly-shard }}
+        SKIP_COMPILE: ${{ inputs.skip-compile }}
+      run: tools/py tools/evidence_weekly.py run --shard "$SHARD"
     - name: Client GameTests
+      if: inputs.weekly-shard == ''
       shell: bash
       env:
         # No X server: SDL3's offscreen driver gets its GL context from EGL; naming it beats a stray DISPLAY.
