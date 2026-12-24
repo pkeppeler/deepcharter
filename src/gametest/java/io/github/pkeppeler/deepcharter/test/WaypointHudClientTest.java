@@ -346,9 +346,8 @@ public class WaypointHudClientTest implements FabricClientGameTest {
             int[] size = gui(client);
             long start = System.nanoTime();
             for (int i = 0; i < COST_ROUNDS; i++) {
+                // One of the three lays out all of it, as a frame does once.
                 WaypointHud.markers(client, size[0], size[1]);
-                WaypointHud.columns(client, size[0], size[1]);
-                WaypointHud.line(client, size[0], size[1]);
             }
             LOGGER.info(
                     "[waypoint-cost] {} of {} waypoints in view {}: {} ms a frame",

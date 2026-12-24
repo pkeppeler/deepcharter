@@ -47,8 +47,8 @@ public final class PlaceMarker {
     /** From the bottom of the GUI to the top of the action bar's backdrop. */
     private static final int BOTTOM_HEIGHT = 74;
 
-    /** The rows the wedge adds to an icon; its outline shares a row with the icon's. */
-    private static final int WEDGE = 4;
+    /** The rows the wedge adds to an icon, its outline and all. */
+    private static final int WEDGE = 5;
 
     /** How far the brackets of the followed one stand out from its icon, on each side. */
     private static final int BRACKETS = 3;
@@ -316,7 +316,7 @@ public final class PlaceMarker {
         }
         if (!target.level()) {
             int way = isAbove(target) ? -1 : 1;
-            icon(graphics, wedge(way), cx, cy + way * (reach + 2), 2, fill, frame);
+            icon(graphics, wedge(way), cx, cy + way * (reach + 3), 2, fill, frame);
         }
         placed.label().ifPresent(box -> {
             int y = box.y();
