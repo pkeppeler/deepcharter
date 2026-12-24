@@ -113,17 +113,25 @@ public final class StrataPrefill {
             case StrataRule strata -> startsIn(strata, band) ? strata : null;
             case MaterialRule.HolderHolder holder -> find(holder.holder().value(), band);
             case ConditionRule condition -> find(condition.thenRun(), band);
-            case SequenceRule sequence -> {
-                for (MaterialRule each : sequence.sequence()) {
-                    StrataRule found = find(each, band);
-                    if (found != null) {
-                        yield found;
-                    }
-                }
-                yield null;
-            }
+            case SequenceRule sequence -> firstIn(sequence.sequence(), band);
+            case SpansRule spans ->
+                firstIn(
+                        spans.spans().stream()
+                                .flatMap(span -> span.thenRun().stream())
+                                .toList(),
+                        band);
             default -> null;
         };
+    }
+
+    private static @Nullable StrataRule firstIn(List<MaterialRule> rules, CampaignBands.Band band) {
+        for (MaterialRule each : rules) {
+            StrataRule found = find(each, band);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     /**
