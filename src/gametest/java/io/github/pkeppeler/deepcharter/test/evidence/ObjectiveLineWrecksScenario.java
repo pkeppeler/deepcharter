@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import static io.github.pkeppeler.deepcharter.test.evidence.ObjectiveLineStage.SETTLE_TICKS;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -13,7 +14,11 @@ import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
+import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.hangar.TowJobData;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -23,7 +28,6 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -31,7 +35,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -239,24 +246,79 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
         });
         stage.shot("26-tug-to-a-dry-pod");
         stand(singleplayer);
+        BlockPos console = singleplayer
+                .getServer()
+                .computeOnServer(server -> Hangar.consolePos(server).orElseThrow());
+        singleplayer.getServer().runOnServer(server -> {
+            // No tow job any more: its own lines would take the place of these in the tug it pays for.
+            CharterId charter = ObjectiveLineStage.charter(server).id();
+            server.getDataStorage()
+                    .computeIfAbsent(TowJobData.TYPE)
+                    .put(new TowJobData.Job(
+                            charter,
+                            TowJob.jobWreck(server, charter),
+                            true,
+                            true,
+                            Optional.empty(),
+                            false,
+                            Optional.empty(),
+                            true,
+                            Optional.empty()));
+            server.getPlayerList()
+                    .getPlayers()
+                    .getFirst()
+                    .teleportTo(
+                            server.overworld(),
+                            console.getX() + 0.5,
+                            console.getY(),
+                            console.getZ() + 2.5,
+                            Set.of(),
+                            NORTH,
+                            0f,
+                            true);
+        });
+        ClientWait.arrived(context, singleplayer.getServer());
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            PodEntity tug = PodRegistry.TUG.create(server.overworld(), EntitySpawnReason.COMMAND);
-            if (tug == null) {
-                throw new AssertionError("no tug");
-            }
-            tug.setPos(out.add(ON_THE_CABLE, 0, 0));
-            server.overworld().addFreshEntity(tug);
-            // As a bought tug comes: with a cable aboard.
-            tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE));
-            player.startRiding(tug);
+            Terminals.act(player, console, HangarTerminal.BUY_TUG, new CompoundTag())
+                    .ifPresent(refusal -> {
+                        throw new AssertionError("the console should sell a tug: " + refusal);
+                    });
         });
-        stage.shot("26b-beside-the-dry-pod");
+        stage.watch(SETTLE_TICKS);
+        // The console's own screen opens with the sale.
+        context.setScreen(() -> null);
         singleplayer.getServer().runOnServer(server -> {
-            PodEntity tug = (PodEntity) Objects.requireNonNull(
-                    server.getPlayerList().getPlayers().getFirst().getVehicle(), "in the tug");
-            PodTowing.attach(tug, ObjectiveLineStage.mole(server));
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            boughtTug(server).setPos(out.add(ON_THE_CABLE, 0, 0));
+            player.teleportTo(server.overworld(), out.x + ON_THE_CABLE, out.y, out.z + 2, Set.of(), NORTH, 0f, true);
         });
+        ClientWait.arrived(context, singleplayer.getServer());
+        singleplayer
+                .getServer()
+                .runOnServer(
+                        server -> server.getPlayerList().getPlayers().getFirst().startRiding(boughtTug(server)));
+        stage.shot("26b-beside-the-dry-pod");
+        stand(singleplayer);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity tug = boughtTug(server);
+            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            player.teleportTo(
+                    server.overworld(), out.x + ON_THE_CABLE / 2.0, out.y, out.z + 4, Set.of(), NORTH, 0f, true);
+        });
+        ClientWait.arrived(context, singleplayer.getServer());
+        stage.shot("26c-hook-on-foot");
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.getInventory().clearContent();
+            player.startRiding(boughtTug(server));
+        });
+        stage.watch(SETTLE_TICKS);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> PodTowing.attach(boughtTug(server), ObjectiveLineStage.mole(server)));
         stage.shot("27-tug-tows-a-dry-pod");
         singleplayer.getServer().runOnServer(server -> PodTowing.detach(ObjectiveLineStage.mole(server)));
         stand(singleplayer);
@@ -281,6 +343,16 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
         stage.shot("28-mole-tows-a-wreck");
         context.getInput().pressKey(options -> options.keyTogglePerspective);
         context.getInput().pressKey(options -> options.keyTogglePerspective);
+    }
+
+    private static PodEntity boughtTug(MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        UUID tug = HangarData.readable(server)
+                .orElseThrow()
+                .tugOf(player.getUUID())
+                .orElseThrow()
+                .pod();
+        return Hangar.podOf(server, tug).orElseThrow();
     }
 
     /** Off the pod, which stays where it is. */

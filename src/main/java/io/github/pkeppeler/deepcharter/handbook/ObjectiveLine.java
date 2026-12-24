@@ -233,7 +233,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case DRIVING_HOLD_FULL ->
                     when(state, below() && driven.filter(Facts::holdFull).isPresent(), line("hold_full"));
                 case TUG_TO_MOLE ->
-                    inTug() && driven.isPresent() && slot.isPresent() && (moleBelow() || !moleHere())
+                    inTug()
+                                    && driven.isPresent()
+                                    && lowInTown().isEmpty()
+                                    && slot.isPresent()
+                                    && (moleBelow() || !moleHere())
                             ? verdict(state, Optional.of(toTheMole()))
                             : Optional.empty();
                 case DRIVING_NEVER_FLOWN ->
@@ -249,8 +253,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     road().filter(verdict -> verdict.state() == state);
                 case REPAIR_IN_TOWN -> damagedInTown().flatMap(found -> verdict(state, Optional.of(found)));
                 case LOW_IN_TOWN -> lowInTown().flatMap(found -> verdict(state, Optional.of(found)));
+                // A tug low on fuel in town fills up first: it would strand beside the pod.
                 case TUG_RESCUE ->
-                    inTug() && driven.isPresent()
+                    inTug() && driven.isPresent() && lowInTown().isEmpty()
                             ? rescue().flatMap(found -> verdict(state, Optional.of(found)))
                             : Optional.empty();
                 case FOOT_WRECK ->
@@ -1066,7 +1071,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             boolean tows =
                     found.pod().filter(pod -> !PodTowing.towed(pod).isEmpty()).isPresent();
             // A wreck takes no fuel; freeing what it tows lets a tug take both.
-            return at(key(tows && found.wreck() ? "tug.unhook" : "tug.fuel_dry"), found.where());
+            if (found.wreck()) {
+                return at(key("tug.unhook"), found.where());
+            }
+            boolean own = slot.filter(held -> held.pod().equals(found.id())).isPresent();
+            String why = tows ? "tug.towing" : "tug.heavy";
+            return at(key(why + (own ? "_mine" : "_dry")), found.where());
         }
 
         /**

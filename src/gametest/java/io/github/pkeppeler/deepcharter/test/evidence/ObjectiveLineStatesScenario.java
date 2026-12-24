@@ -42,6 +42,10 @@ import net.minecraft.world.phys.Vec3;
 public class ObjectiveLineStatesScenario extends EvidenceScenario {
     private static final float NORTH = 180f;
 
+    private static final int SMALL_WIDTH = 640;
+    private static final int SMALL_HEIGHT = 480;
+    private static final int WINDOW_WIDTH = 854;
+    private static final int WINDOW_HEIGHT = 480;
     /** How far under the dig ground the states of the mine are shown, and the room cleared there. */
     private static final int DEEP = 30;
 
@@ -259,6 +263,38 @@ public class ObjectiveLineStatesScenario extends EvidenceScenario {
                 .runOnServer(server ->
                         server.getPlayerList().getPlayers().getFirst().startRiding(ObjectiveLineStage.mole(server)));
         stage.shot("29-in-debt");
+        context.getInput().resizeWindow(SMALL_WIDTH, SMALL_HEIGHT);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the new size
+        stage.clear();
+        resizedStill(context, "29b-debt-320-wide");
+        stand(singleplayer);
+        // Dry on open ground with no tug out, on foot beside her: the line prices the tug.
+        Vec3 out = singleplayer
+                .getServer()
+                .computeOnServer(server -> Vec3.atBottomCenterOf(ColonyLayout.read(server)
+                        .digYard()
+                        .orElseThrow()
+                        .middle(Colony.placed(server).orElseThrow().center())
+                        .above()));
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity mole = ObjectiveLineStage.mole(server);
+            mole.setPos(out);
+            PodFuelSlot.container(mole).clearContent();
+            mole.setFuel(0f);
+            mole.setStranded(true);
+            server.getPlayerList()
+                    .getPlayers()
+                    .getFirst()
+                    .teleportTo(server.overworld(), out.x, out.y, out.z + 4, Set.of(), NORTH, 0f, true);
+        });
+        ClientWait.arrived(context, singleplayer.getServer());
+        // No frames at this size: a recording's are all one size.
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the line is sent and drawn
+        stage.clear();
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the frame after the overlays are gone
+        resizedStill(context, "30-dry-away-320-wide");
+        context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the old size again
     }
 
     private static Vec3 underTheDigGround(TestSingleplayerContext singleplayer) {

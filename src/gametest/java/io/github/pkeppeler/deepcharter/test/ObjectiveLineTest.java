@@ -1091,6 +1091,47 @@ public class ObjectiveLineTest {
         });
     }
 
+    /** A tug under half a tank in town fills up before it flies to a stranded pod, where it would strand too. */
+    @GameTest(maxTicks = TICKS)
+    public void aLowTugInTownFillsUpBeforeARescue(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            withCrewMole(helper, scene, mate -> {
+                PodEntity tug = buyTug(helper, scene);
+                ObjectiveLines.observe(scene.server(), scene.player());
+                mate.setStranded(true);
+                mate.setPos(Vec3.atBottomCenterOf(hangarAnchor(helper).above(200)));
+                scene.player().startRiding(tug);
+                scene.player().setPos(tug.position());
+                tug.setOnGround(true);
+                TestMoney.deposit(scene.server(), scene.charter().id(), 500);
+                float full = PodTuning.DEFAULT.shell().fullFuel();
+                tug.setFuel(full * 0.4f);
+                scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "a low tug, a pod to fetch");
+                tug.setFuel(full * 0.6f);
+                scene.expect(ObjectiveState.TUG_RESCUE, "tug.fetch_dry_ground", "over half a tank");
+                tug.setFuel(full * 0.4f);
+                TestMoney.spend(scene.server(), scene.charter().id(), 500);
+                scene.expect(ObjectiveState.TUG_RESCUE, "tug.fetch_dry_ground", "nothing to pay the pump with");
+                // The same before the way back to their own Mole.
+                TestMoney.deposit(scene.server(), scene.charter().id(), 500);
+                mate.setStranded(false);
+                int groundY = Colony.placed(scene.server()).orElseThrow().groundY();
+                scene.mole().setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
+                ObjectiveMemory.change(
+                        scene.player(),
+                        memory -> memory.withMoleAt(GlobalPos.of(
+                                Level.OVERWORLD, hangarAnchor(helper).atY(groundY - 30))));
+                tug.setFuel(full * 0.6f);
+                scene.expect(ObjectiveState.TUG_TO_MOLE, "mole.down_tug", "their Mole below");
+                tug.setFuel(full * 0.4f);
+                scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "a low tug, the Mole below");
+                scene.player().stopRiding();
+                tug.discard();
+            });
+        });
+    }
+
     /** Of two dry pods in one level, a tug is sent to the nearer. */
     @GameTest(maxTicks = TICKS)
     public void aTugIsSentToTheNearerOfTwoDryPods(GameTestHelper helper) {
@@ -1193,7 +1234,7 @@ public class ObjectiveLineTest {
             wreck.damageHull(wreck.maxHull());
             wreck.setPos(Vec3.atBottomCenterOf(out.north(3)));
             PodTowing.attach(scene.mole(), wreck);
-            scene.expect(ObjectiveState.TUG_RESCUE, "tug.fuel_dry", "a dry Mole with a wreck on its cable");
+            scene.expect(ObjectiveState.TUG_RESCUE, "tug.towing_mine", "their dry Mole with a wreck on its cable");
             PodTowing.detach(wreck);
             scene.mole().setStranded(false);
             PodTowing.attach(wreck, scene.mole());
@@ -1205,7 +1246,7 @@ public class ObjectiveLineTest {
             if (!HoldLoads.add(scene.mole(), OreRegistry.stack(OreType.IRONIUM), limit + 4)) {
                 throw helper.assertionException("the hold should take the load");
             }
-            scene.expect(ObjectiveState.TUG_RESCUE, "tug.fuel_dry", "a dry Mole too heavy for a tug");
+            scene.expect(ObjectiveState.TUG_RESCUE, "tug.heavy_mine", "their dry Mole too heavy for a tug");
             scene.player().stopRiding();
             tug.discard();
         });
