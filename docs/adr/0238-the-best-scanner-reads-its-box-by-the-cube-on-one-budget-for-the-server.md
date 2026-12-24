@@ -46,6 +46,7 @@ By the budget, from those counts:
 | A box 4 blocks on from the last | 57 ticks | 14 s |
 
 - **The traffic** only flows while the player has the map open, at most 32 KB a tick as before. A first box is 0.3 to 0.8 MB, once.
+- **The client's drawing** (`ExploredPictureClientTest`, a view of 1,600 by 900 pixels at two pixels a block, on the container's processor). A drawing works out the same pieces as over a lesser scanner's sheets. A new cut through a box takes 22 ms a frame against 15 to 20, with the slowest frame 59 ms. A pan takes 16 ms the first time. Taking in 6,000 cubes known through and through takes 0.28 s, spread over the time they are sent in.
 - **The store.** 32 MB for each player, as before, is about 40 boxes side by side in layer 1 and 100 in layer 3, or 4,500 to 14,000 blocks of digging on new ground. Past that the map drops solid ground the player has not seen for longest. A full map takes up to 50 s to send, once a session.
 - **`WideScanTest` holds the limit** for five pods at once, in units and not in time, as a slow machine would fail a time.
 
@@ -59,6 +60,7 @@ By the budget, from those counts:
 
 ## Consequences
 
+- **In rock rich with ore a cut through a box is crowded.** A side view draws ore over rock 9 blocks deep (the user's design on #2264), and in layer 1 about one block in twenty is ore, so a third of the cells show some. A thinner cut would thin it out. That is a change to the approved view, so it is left as it is.
 - With many pods on tier 5 a box fills slowly. Five that fall together faster than about 4 blocks a second leave gaps in the far ground, not near the pod.
 - No chassis takes tier 5 yet, so its half is only reached by tests until one does. The tests raise a pod's tier cap (`TopScanner`).
 - A later scanner that shows less than everything cannot use the box as it is: `ScannerTuning` refuses an `allRoundTier` below the tiers that tell lava, gas and finds.
