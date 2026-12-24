@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
@@ -90,7 +91,7 @@ public final class Teleports {
         // the pod (a crossing is a new entity), so it is the arriving pod's that empties. The fuel slot is fuel, not
         // cargo, and stays, as the tank's fuel does.
         if (arrived instanceof PodEntity moved) {
-            List<ItemStack> spilled = new ArrayList<>(moved.cargo().takeAll(moved));
+            List<ItemStack> spilled = new ArrayList<>(moved.cargo().takeAll(moved, HoldReason.TELEPORTED));
             spilled.addAll(PodStrongbox.takeAll(moved));
             for (ItemStack stack : spilled) {
                 from.addFreshEntity(new ItemEntity(from, departure.x, departure.y, departure.z, stack));

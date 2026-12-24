@@ -65,7 +65,7 @@ public final class PodDump {
      * has checked the player may use the hold.
      */
     static void dumpSlot(PodEntity pod, int index, int count) {
-        ItemStack taken = pod.cargo().removeAt(pod, index, count);
+        ItemStack taken = pod.cargo().removeAt(pod, HoldReason.DUMPED, index, count);
         if (!taken.isEmpty()) {
             drop(pod, List.of(taken));
         }

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -110,10 +111,10 @@ public class PodLoadScenario extends EvidenceScenario {
             PodEntity pod = pod(server);
             int held = pod.cargo().count(OreType.EINSTEINIUM);
             if (held > einsteinium) {
-                pod.cargo().take(pod, OreType.EINSTEINIUM, held - einsteinium);
+                pod.cargo().take(pod, HoldReason.DUMPED, OreType.EINSTEINIUM, held - einsteinium);
             }
             for (int i = held; i < einsteinium; i++) {
-                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.EINSTEINIUM));
+                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
             }
         });
         float expected = einsteinium * OreType.EINSTEINIUM.mass();

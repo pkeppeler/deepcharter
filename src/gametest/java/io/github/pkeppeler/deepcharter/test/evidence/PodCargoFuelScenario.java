@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -77,7 +78,7 @@ public class PodCargoFuelScenario extends EvidenceScenario {
             server.runOnServer(minecraftServer -> {
                 PodEntity pod = TestEntities.vehicle(
                         minecraftServer.getPlayerList().getPlayers().getFirst(), PodEntity.class);
-                pod.cargo().dump(pod);
+                pod.cargo().dump(pod, HoldReason.DUMPED);
             });
             record(context, HOLD_FRAMES);
             screenshot(context, "emptied-lifts-off");

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.terminal;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.ArrayList;
@@ -256,9 +257,9 @@ public final class Terminals {
         if (handler.isEmpty()) {
             return Optional.of(TerminalRefusal.NO_SUCH_ACTION);
         }
-        Optional<Component> refusal = handler.get()
-                .run(new TerminalAction.Context(
-                        server, player, access.charter(), access.type(), pos.immutable(), args));
+        TerminalAction.Context context =
+                new TerminalAction.Context(server, player, access.charter(), access.type(), pos.immutable(), args);
+        Optional<Component> refusal = PlayLog.acting(player, () -> handler.get().run(context));
         if (refusal.isPresent()) {
             // action-bar: deepcharter.charter.refusal.* deepcharter.hangar.refusal.* deepcharter.upgrade.refusal.*
             // action-bar: deepcharter.market.refusal.* message.deepcharter.outpost.unreadable
