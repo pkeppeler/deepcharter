@@ -29,9 +29,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "m2-suit-tracks" for #1064: the suit tracks as a player meets them. The Company Store (#2205) lists a row for each
- * track, buying heat tier 1 moves its row on to tier 2 and takes the price from the account, and in the unbuilt depth (where layers 3 and down
- * will ask something) a stock suit lasts 0:33 and reads how far each axis is short, while a suit with every track at tier 3 lasts 2:24.
+ * Evidence scenario "m2-suit-tracks" for #1064: the suit tracks as a player meets them. The Company Store (#2205) lists a
+ * row for each track, buying heat tier 1 moves its row on to tier 2 and takes the price from the account, and in the
+ * unbuilt depth (where layers 3 and down will ask something) a stock suit lasts 0:33 and reads how far each axis is
+ * short, while a suit with every track at tier 3 lasts 2:24.
  */
 public class SuitTracksScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
