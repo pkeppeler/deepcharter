@@ -252,14 +252,13 @@ public class HangarScenario extends EvidenceScenario {
     }
 
     /**
-     * The repair station sells the Einsteinium (#1679). SHORTCUT: the town is powered from the server,
-     * and the account is granted the station's price, as if earned. The row is scrolled into view, shown, and bought.
+     * The repair station sells the Einsteinium (#1679). SHORTCUT: the account is granted the station's price, as if
+     * earned. The row is scrolled into view, shown, and bought.
      */
     private void buyEinsteinium(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, HangarTuning tuning) {
         HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
         BlockPos station = singleplayer.getServer().computeOnServer(server -> {
-            TownPowers.switchOn(server);
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             TestMoney.deposit(
                     server,
@@ -347,6 +346,8 @@ public class HangarScenario extends EvidenceScenario {
         player.getInventory().clearContent();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
+        // SHORTCUT: the console is dead until the gate fuse is in.
+        TownPowers.switchOn(server);
         return HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar"));
     }
 

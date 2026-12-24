@@ -24,6 +24,7 @@ import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -494,6 +495,40 @@ public class WriteOffTest {
                 found.discard();
                 scene.giveUp(scene.director(), found.getUUID());
             }
+        });
+    }
+
+    /** A wreck whose charter has nobody left is a find for another crew, which has it from then on. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aGoneChartersWreckIsAFindAndThenTheFinders(GameTestHelper helper) {
+        scene(helper, "Next Crew", scene -> {
+            MockPlayer gone = member(helper, "Gone Crew");
+            PodEntity pod = scene.pod(Chassis.PROSPECTOR, false);
+            PodComponents.register(pod, charterOf(helper, gone).id());
+            scene.lose(pod, 500);
+            pod.setPos(scene.home());
+            expect(
+                    helper,
+                    Charters.leave(server(helper), gone.player().getUUID()).isEmpty(),
+                    "the last member leaves");
+            expect(
+                    helper,
+                    scene.view(scene.director()).lost().isEmpty()
+                            && !scene.view(scene.director()).restore().orElseThrow().own(),
+                    "it is a find, not the crew's");
+            HangarTuning.RestoreCost price = HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR);
+            deposit(helper, scene.director(), price.money());
+            give(
+                    scene.director().player(),
+                    OreRegistry.item(price.catalyst().orElseThrow().ore()),
+                    1);
+            expectDone(
+                    helper,
+                    act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK),
+                    "buying the find");
+            scene.lose(pod, 600);
+            List<HangarView.Lost> lost = scene.view(scene.director()).lost();
+            expect(helper, lost.size() == 1 && lost.getFirst().depth() == 600, "lost again, it is theirs: %s", lost);
         });
     }
 

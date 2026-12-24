@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -40,6 +41,7 @@ import net.minecraft.world.phys.Vec3;
 public class WriteOffScenario extends EvidenceScenario {
     private static final int ROOM_LAYER = 3;
     private static final int ROOM_EAST = 400;
+    private static final int ISSUE_TICKS = 400;
     private static final int SMALL_WIDTH = 320;
     private static final int SMALL_HEIGHT = 240;
     private static final double OFF_SCREEN = -10_000;
@@ -65,6 +67,7 @@ public class WriteOffScenario extends EvidenceScenario {
                 if (Charters.found(server, player.getUUID(), "Deep Hires").isPresent()) {
                     throw new AssertionError("founding should succeed");
                 }
+                markBonusesFired(server, charter(server));
                 TownPowers.switchOn(server);
                 player.setPermanentlyInvulnerable(true);
                 player.getInventory().clearContent();
@@ -74,10 +77,22 @@ public class WriteOffScenario extends EvidenceScenario {
                         floor.getX(),
                         floor.getZ(),
                         floor.getY(),
-                        floor.offset(5, 5, 5),
-                        floor.offset(-5, 5, -5));
+                        floor.offset(-2, 5, 3), floor.offset(3, 5, 2));
                 return HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar"));
             });
+            // In town first, where the Company issues the pilot's own Mole.
+            Vec3 before = Vec3.atBottomCenterOf(console.west(2));
+            teleportLooking(singleplayer, before, before.add(0, 1.62, 0), Vec3.atCenterOf(console));
+            ClientWait.arrived(context, singleplayer.getServer());
+            for (int tick = 0;
+                    tick < ISSUE_TICKS
+                            && !singleplayer
+                                    .getServer()
+                                    .computeOnServer(server -> Hangar.holdsMole(
+                                            server, player(server).getUUID()));
+                    tick++) {
+                context.waitTicks(1);
+            }
             Vec3 stand = Vec3.atBottomCenterOf(floor.offset(-4, 0, 4));
             teleportLooking(singleplayer, stand, stand.add(0, 1.62, 0), Vec3.atCenterOf(floor.above()));
             ClientWait.arrived(context, singleplayer.getServer());
@@ -98,7 +113,6 @@ public class WriteOffScenario extends EvidenceScenario {
                     .computeOnServer(server -> Depth.of(TestLayers.level(server, ROOM_LAYER), floor.getY()));
             String debt = Money.format(HangarPrices.writeOff(depth));
 
-            Vec3 before = Vec3.atBottomCenterOf(console.west(2));
             teleportLooking(singleplayer, before, before.add(0, 1.62, 0), Vec3.atCenterOf(console));
             ClientWait.arrived(context, singleplayer.getServer());
             clear(context);
@@ -110,6 +124,8 @@ public class WriteOffScenario extends EvidenceScenario {
             context.runOnClient(client -> hangar.resize(SMALL_WIDTH, SMALL_HEIGHT));
             context.waitTicks(2);
             still(context, "the-console-at-320-wide");
+            context.runOnClient(client -> hangar.resize(
+                    client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
 
             context.clickScreenButton("WRITE OFF: $" + debt + " DEBT");
             ClientWait.screen(context, HangarWriteOffScreen.class);
@@ -120,6 +136,8 @@ public class WriteOffScenario extends EvidenceScenario {
             context.runOnClient(client -> question.resize(SMALL_WIDTH, SMALL_HEIGHT));
             context.waitTicks(2);
             still(context, "the-question-at-320-wide");
+            context.runOnClient(client -> question.resize(
+                    client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
             context.clickScreenButton("WRITE OFF: $" + debt + " DEBT");
             // tick-wait: the confirm button stays off this long, so a double click writes nothing off
             context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
@@ -151,6 +169,9 @@ public class WriteOffScenario extends EvidenceScenario {
     /** The founding's transmission and toasts would stand over the picture. */
     private static void clear(ClientGameTestContext context) {
         context.runOnClient(client -> {
+            // An empty slot in hand, so the handbook is not in the view.
+            ClientSession.player(client).getInventory().setSelectedSlot(8);
+            client.gui.hud.getChat().clearMessages(false);
             TransmissionOverlay.reset();
             client.gui.toastManager().clear();
         });

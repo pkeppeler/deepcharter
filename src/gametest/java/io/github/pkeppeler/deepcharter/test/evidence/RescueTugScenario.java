@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
@@ -418,11 +419,17 @@ public class RescueTugScenario extends EvidenceScenario {
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
             context.waitTicks(10);
             openConsole(context, console);
-            long restore = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money();
+            // By the depth it was lost at, which the console works out.
+            long restore = singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                return HangarTerminal.view(
+                                server, player, Charters.readableCharterOf(server, player.getUUID()), console)
+                        .restore()
+                        .orElseThrow()
+                        .dollars();
+            });
             long beforeRestore = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
-            context.clickScreenButton("RESTORE: $"
-                    + Money.format(
-                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money()));
+            context.clickScreenButton("RESTORE: $" + Money.format(restore));
             await(
                     context,
                     singleplayer,
