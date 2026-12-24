@@ -154,7 +154,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                     closeY,
                     BUY_WIDTH,
                     BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.pad.buy", Money.format(PadPrices.PLATE.dollars())),
+                    Component.translatable("screen.deepcharter.pad.buy", Money.format(PadPrices.plate())),
                     button -> ClientPlayNetworking.send(
                             new TerminalActionPayload(view.pos(), PadTerminals.BUY_PLATE, new CompoundTag()))));
             buy.about(why.orElseGet(

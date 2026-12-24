@@ -131,7 +131,7 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                                                 "screen.deepcharter.hangar.paint.about_price",
                                                 serial,
                                                 name,
-                                                Money.format(HangarPrices.REPAINT.dollars())));
+                                                Money.format(HangarPrices.repaint())));
             }
             addRenderableWidget(button);
         }
@@ -173,8 +173,7 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                         ? Component.translatable("screen.deepcharter.hangar.paint.free")
                                 .getString()
                         : Component.translatable(
-                                        "screen.deepcharter.hangar.paint.price",
-                                        Money.format(HangarPrices.REPAINT.dollars()))
+                                        "screen.deepcharter.hangar.paint.price", Money.format(HangarPrices.repaint()))
                                 .getString();
                 yield wears + " " + price;
             }

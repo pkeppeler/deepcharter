@@ -75,7 +75,7 @@ public enum WorkOrder implements StringRepresentable {
     }
 
     /** What completing the order, or a round of it, pays a charter. */
-    public Gain.Payout pay() {
+    Gain.Payout pay() {
         return pay;
     }
 

@@ -9,8 +9,10 @@ import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.economy.LooseEntries;
 import io.github.pkeppeler.deepcharter.economy.Often;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
+import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.test.support.balance.LeftOut;
 import io.github.pkeppeler.deepcharter.test.support.balance.Limits;
 import io.github.pkeppeler.deepcharter.test.support.balance.Probe;
@@ -18,6 +20,8 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Rule;
 import io.github.pkeppeler.deepcharter.test.support.balance.Rules;
 import io.github.pkeppeler.deepcharter.test.support.balance.Sources;
 import io.github.pkeppeler.deepcharter.test.support.balance.Stakes;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,7 +72,9 @@ public class EconomyBalanceTest {
 
     @GameTest
     public void whatTheModelLeavesOutIsSmall(GameTestHelper helper) {
-        List<String> problems = LeftOut.problems(LeftOut.of(rules(helper)), Limits.read());
+        Map<EconomyEntry, Rule> rules = rules(helper);
+        List<String> problems = new ArrayList<>(LeftOut.problems(LeftOut.of(rules), Limits.read()));
+        problems.addAll(LeftOut.uneven(rules));
         expect(helper, problems.isEmpty(), "%s", String.join("\n", problems));
         helper.succeed();
     }
@@ -99,7 +105,13 @@ public class EconomyBalanceTest {
                 Rule rule = Rules.of(entry);
                 throw failure(helper, "a new %s thing got the rule %s", kind, rule);
             } catch (IllegalStateException none) {
-                expectSays(helper, String.valueOf(none.getMessage()), "deepcharter:jetpack", "$700", WHERE, COMMAND);
+                expectSays(
+                        helper,
+                        String.valueOf(none.getMessage()),
+                        "deepcharter:jetpack",
+                        "$700",
+                        kind == Cost.Kind.LASTING ? "support/balance/Buy.java" : WHERE,
+                        COMMAND);
             }
         }
         helper.succeed();
@@ -123,12 +135,12 @@ public class EconomyBalanceTest {
     @GameTest
     public void whatIsLeftOutOverTheLimitFails(GameTestHelper helper) {
         Limits limits = Limits.read();
-        Rule.Aside inLayerOne = new Rule.Aside(1, 1, 0);
+        Rule.Aside inLayerOne = new Rule.Aside(1, 1);
         Map<EconomyEntry, Rule> tooMuch = new LinkedHashMap<>();
         tooMuch.put(LooseEntries.charge("gold_paint", Cost.Kind.CHOICE, Often.NO_LIMIT, 5_000), inLayerOne);
         tooMuch.put(LooseEntries.charge("statue", Cost.Kind.CHOICE, Often.ONCE_A_CHARTER, 50_000), inLayerOne);
         // A dollar at a time is as much as a player can use of it on a dive.
-        tooMuch.put(LooseEntries.rate("polish", Cost.Kind.CHOICE, 1), new Rule.Aside(1, 5_000, 0));
+        tooMuch.put(LooseEntries.rate("polish", Cost.Kind.CHOICE, 1), new Rule.Aside(1, 5_000));
         tooMuch.put(LooseEntries.payout("tip", Often.NO_LIMIT, 1), inLayerOne);
         tooMuch.put(LooseEntries.payout("inheritance", Often.ONCE_A_CHARTER, 50_000), inLayerOne);
         tooMuch.forEach((entry, rule) -> {
@@ -151,6 +163,56 @@ public class EconomyBalanceTest {
                         == 1,
                 "small payments that add up to more than the limit pass");
         helper.succeed();
+    }
+
+    /** Out of reach is a fact about the pods: a rule cannot say it of a thing that a pod takes, or of no purchase. */
+    @GameTest
+    public void onlyWhatNoBuiltPodTakesIsOutOfReach(GameTestHelper helper) {
+        int found = 0;
+        for (Map.Entry<EconomyEntry, Rule> each : rules(helper).entrySet()) {
+            boolean out = each.getValue() instanceof Rule.OutOfReach;
+            found += out ? 1 : 0;
+            expect(
+                    helper,
+                    out == Rules.nobodyCanBuy(each.getKey()),
+                    "%s has the rule %s, and the pods say otherwise",
+                    each.getKey(),
+                    each.getValue());
+        }
+        expect(helper, found > 0, "no part is out of reach, so this checks nothing");
+        for (Constructor<?> constructor : Rule.OutOfReach.class.getDeclaredConstructors()) {
+            expect(helper, Modifier.isPrivate(constructor.getModifiers()), "%s can be stated", constructor);
+        }
+        expectRefused(helper, "a drill that a Mole takes", () -> Rules.outOfReach(Entries.of("part/drill_1")));
+        expectRefused(helper, "a thing no pilot buys", () -> Rules.outOfReach(Entries.of("hangar/tug")));
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aRuleThatWouldHideAnyPriceIsRefused(GameTestHelper helper) {
+        expectRefused(helper, "none of it in a dive", () -> new Rule.Aside(1, 0));
+        expectRefused(helper, "less than none in a dive", () -> new Rule.Aside(1, -1));
+        expectRefused(helper, "no number in a dive", () -> new Rule.Aside(1, Double.NaN));
+        expectRefused(helper, "a layer above the first", () -> new Rule.Aside(0, 1));
+        expectRefused(helper, "a layer not built", () -> new Rule.Aside(CampaignBands.lastLayer() + 1, 1));
+        expectRefused(helper, "a loss in a layer not built", () -> new Rule.Loss(CampaignBands.lastLayer() + 1));
+        EconomyEntry prize = LooseEntries.payout("prize", Often.NO_LIMIT, 1_000);
+        for (int count : new int[] {0, 3, 1_000}) {
+            // Ironium at $30: too little given up, still too little, and more than anyone would give.
+            List<String> problems = LeftOut.uneven(Map.of(prize, new Rule.Even(OreType.IRONIUM.sale(), count)));
+            expect(helper, problems.size() == 1, "$1,000 for %s ironium passes as even", count);
+            expectSays(helper, problems.getFirst(), "deepcharter:prize", "deepcharter:ore/ironium", WHERE, COMMAND);
+        }
+        helper.succeed();
+    }
+
+    private static void expectRefused(GameTestHelper helper, String what, Runnable claim) {
+        try {
+            claim.run();
+        } catch (IllegalArgumentException refused) {
+            return;
+        }
+        throw failure(helper, "a rule may say: %s", what);
     }
 
     /** More of what already sells has no new price, so each way to get it needs a place too. */

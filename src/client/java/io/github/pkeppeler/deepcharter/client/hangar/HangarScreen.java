@@ -155,11 +155,11 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 tuning.restoreCost(Chassis.BADGER).catalyst().orElseThrow();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
-                        Money.format(HangarPrices.restore(Chassis.MOLE).dollars()),
-                        Money.format(HangarPrices.restore(Chassis.PROSPECTOR).dollars()),
+                        Money.format(HangarPrices.restoring(Chassis.MOLE)),
+                        Money.format(HangarPrices.restoring(Chassis.PROSPECTOR)),
                         catalyst.count(),
                         oreName(catalyst),
-                        Money.format(HangarPrices.restore(Chassis.BADGER).dollars()),
+                        Money.format(HangarPrices.restoring(Chassis.BADGER)),
                         badgerCatalyst.count(),
                         oreName(badgerCatalyst))
                 .getString();
@@ -193,14 +193,13 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             Component take = hangar.mole() == HangarView.MoleState.DUE
                     ? Component.translatable("screen.deepcharter.hangar.take_mole_free")
                     : Component.translatable(
-                            "screen.deepcharter.hangar.take_mole", Money.format(HangarPrices.NEW_MOLE.dollars()));
+                            "screen.deepcharter.hangar.take_mole", Money.format(HangarPrices.newMole()));
             upper.add(rowButton(take, button -> send(HangarTerminal.TAKE_MOLE))
                     .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.TAKE_MOLE))));
         }
         // The server restores the nearest wreck, so the button names that one's price.
-        long restoreMoney = HangarPrices.restore(
-                        nearestWreck().map(PodEntity::chassis).orElse(Chassis.MOLE))
-                .dollars();
+        long restoreMoney =
+                HangarPrices.restoring(nearestWreck().map(PodEntity::chassis).orElse(Chassis.MOLE));
         upper.add(rowButton(
                         Component.translatable("screen.deepcharter.hangar.restore", Money.format(restoreMoney)),
                         button -> send(HangarTerminal.RESTORE_WRECK))
@@ -209,7 +208,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         job.freeTug()
                                 ? Component.translatable("screen.deepcharter.hangar.buy_tug_free")
                                 : Component.translatable(
-                                        "screen.deepcharter.hangar.buy_tug", Money.format(HangarPrices.TUG.dollars())),
+                                        "screen.deepcharter.hangar.buy_tug", Money.format(HangarPrices.tug())),
                         button -> send(HangarTerminal.BUY_TUG))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.BUY_TUG))));
         // Each takes its label's width and an equal share of the room left.
@@ -232,7 +231,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         boolean confirms = armed();
         Component off = Component.translatable(
                 confirms ? "screen.deepcharter.hangar.write_off_confirm" : "screen.deepcharter.hangar.write_off",
-                Money.format(HangarPrices.WRITE_OFF.dollars()));
+                Money.format(HangarPrices.writeOff()));
         // Each takes its label's width and half the room left: the write-off names its debt and is the longer.
         int scrapText = CrtText.width(font, scrap.getString());
         int scrapWidth = scrapText + (BUTTON_WIDTH - GAP - scrapText - CrtText.width(font, off.getString())) / 2;
@@ -287,17 +286,15 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                                         ? "screen.deepcharter.hangar.job.offered_fuse"
                                         : "screen.deepcharter.hangar.job.offered",
                                 job.depth(),
-                                Money.format(HangarPrices.TOW_JOB.dollars())))
+                                Money.format(HangarPrices.towJob())))
                         : Optional.of(Component.translatable("screen.deepcharter.hangar.job.waiting"));
             case CLEARING -> Optional.of(Component.translatable("screen.deepcharter.hangar.job.clearing"));
             case TAKEN ->
                 Optional.of(Component.translatable(
-                        "screen.deepcharter.hangar.job.taken",
-                        job.depth(),
-                        Money.format(HangarPrices.TOW_JOB.dollars())));
+                        "screen.deepcharter.hangar.job.taken", job.depth(), Money.format(HangarPrices.towJob())));
             case HOOKED ->
                 Optional.of(Component.translatable(
-                        "screen.deepcharter.hangar.job.hooked", Money.format(HangarPrices.TOW_JOB.dollars())));
+                        "screen.deepcharter.hangar.job.hooked", Money.format(HangarPrices.towJob())));
         };
     }
 
@@ -318,8 +315,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
      */
     private String moleLine(HangarView hangar) {
         if (armed()) {
-            return Component.translatable(
-                            "screen.deepcharter.hangar.mole.armed", Money.format(HangarPrices.WRITE_OFF.dollars()))
+            return Component.translatable("screen.deepcharter.hangar.mole.armed", Money.format(HangarPrices.writeOff()))
                     .getString();
         }
         return switch (hangar.mole()) {
@@ -332,8 +328,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             case WRECKED ->
                 Component.translatable(
                                 "screen.deepcharter.hangar.mole.wrecked",
-                                Money.format(HangarPrices.restore(Chassis.MOLE).dollars()),
-                                Money.format(HangarPrices.TUG.dollars()))
+                                Money.format(HangarPrices.restoring(Chassis.MOLE)),
+                                Money.format(HangarPrices.tug()))
                         .getString();
         };
     }

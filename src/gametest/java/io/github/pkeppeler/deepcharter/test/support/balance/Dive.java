@@ -2,8 +2,6 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
-import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -16,8 +14,6 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
-import io.github.pkeppeler.deepcharter.repair.Consumable;
-import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
@@ -360,7 +356,7 @@ public record Dive(
         private Sum(Prices prices, int layer, double charges) {
             this.prices = prices;
             this.litrePrice =
-                    prices.of(FuelPrices.LITRE) * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
+                    prices.of(Entries.of("fuel/litre")) * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
             this.charges = charges;
         }
 
@@ -373,23 +369,23 @@ public record Dive(
             rows += share * load.rows();
             wallsLeft += share * load.wallsLeft();
             costs += share * litres * litrePrice
-                    + hullLost * prices.of(RepairPrices.HULL_POINT)
-                    + share * charges * prices.of(Consumable.BLASTING_CHARGE.sale())
+                    + hullLost * prices.of(Entries.of("repair/hull_point"))
+                    + share * charges * prices.of(Entries.of("item/blasting_charge"))
                     + share
                             * load.quenched()
-                            * prices.of(FuelPrices.COOLANT_CANISTER)
+                            * prices.of(Entries.of("fuel/coolant_canister"))
                             / PodCoolantTuning.DEFAULT.quenchesPerCanister();
         }
     }
 
     /** Dollars to bring a wreck of {@code chassis} back to work: the tug that tows it, the restore and its catalyst. */
     static double towedHome(Chassis chassis, Prices prices) {
-        return prices.of(HangarPrices.TUG)
-                + prices.of(HangarPrices.restore(chassis))
+        return prices.of(Entries.of("hangar/tug"))
+                + prices.of(Entries.of("restore/" + chassis.id()))
                 + HangarTuning.DEFAULT
                         .restoreCost(chassis)
                         .catalyst()
-                        .map(catalyst -> catalyst.count() * prices.of(HangarPrices.catalyst(catalyst.ore())))
+                        .map(catalyst -> catalyst.count() * prices.of(Entries.of("catalyst/" + catalyst.ore().itemId().getPath())))
                         .orElse(0.0);
     }
 
@@ -423,7 +419,7 @@ public record Dive(
                 .orElse(1);
         for (WorkOrder order : WorkOrder.values()) {
             if (order.repeatable() && order.ore() == ware.ore() && layer >= posted) {
-                best = Math.max(best, prices.of(order.pay()) / order.quantity());
+                best = Math.max(best, prices.of(Entries.of("order/" + order.getSerializedName())) / order.quantity());
             }
         }
         return best;

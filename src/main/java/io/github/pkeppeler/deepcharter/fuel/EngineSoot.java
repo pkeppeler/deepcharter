@@ -333,7 +333,7 @@ public final class EngineSoot {
         if (account >= full.dollars()) {
             return Optional.of(new ServiceQuote(Math.round(soot), full, true));
         }
-        long price = FuelPrices.SOOT_LITRE.dollars();
+        long price = FuelPrices.sootLitre();
         int litres = (int) Math.min((long) soot, Math.max(0L, account) / price);
         return litres < 1
                 ? Optional.empty()

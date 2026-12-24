@@ -164,7 +164,7 @@ public enum Consumable {
     }
 
     /** What one purchase costs a charter. */
-    public Cost.Charge sale() {
+    Cost.Charge sale() {
         return sale;
     }
 

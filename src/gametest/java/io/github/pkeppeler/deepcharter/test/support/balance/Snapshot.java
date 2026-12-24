@@ -1,22 +1,16 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
-import io.github.pkeppeler.deepcharter.colony.plinth.FindSetPrices;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
-import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
-import io.github.pkeppeler.deepcharter.pad.PadPrices;
 import io.github.pkeppeler.deepcharter.pad.PadTuning;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
-import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
@@ -126,54 +120,55 @@ public final class Snapshot {
         lines.add("income outpost: pays %d%% of the colony's price".formatted(outpost.sellPercent()));
         for (Transmission message : TransmissionCatalog.all()) {
             message.bonus()
-                    .ifPresent(bonus -> lines.add(
-                            "income message %s: %s once".formatted(message.id().getPath(), price(bonus.pay()))));
+                    .ifPresent(bonus -> lines.add("income message %s: %s once"
+                            .formatted(
+                                    message.id().getPath(), price(Entries.of("bonus/" + bonus.getSerializedName())))));
         }
         for (WorkOrder order : WorkOrder.values()) {
             lines.add("income order %s: %s for %d %s, %s"
                     .formatted(
                             order.id().getPath(),
-                            price(order.pay()),
+                            price(Entries.of("order/" + order.getSerializedName())),
                             order.quantity(),
                             order.ore().itemId().getPath(),
                             order.repeatable() ? "again and again" : "once"));
         }
-        lines.add("income tow job: %s once".formatted(price(HangarPrices.TOW_JOB)));
-        lines.add("income vault payroll: %s once".formatted(price(FindSetPrices.VAULT)));
+        lines.add("income tow job: %s once".formatted(price(Entries.of("tow_job"))));
+        lines.add("income vault payroll: %s once".formatted(price(Entries.of("vault_payroll"))));
     }
 
     private void prices(List<String> lines) {
         lines.add("price fuel: %s a litre, %s at an outpost"
                 .formatted(
-                        price(FuelPrices.LITRE),
-                        dollars(FuelPrices.LITRE
-                                .price(1, OutpostTuning.DEFAULT.fuelPriceFactor())
-                                .dollars())));
-        lines.add("price coolant canister: " + price(FuelPrices.COOLANT_CANISTER));
-        lines.add("price hull repair: %s a point".formatted(price(RepairPrices.HULL_POINT)));
-        lines.add("price soot service: %s a litre".formatted(price(FuelPrices.SOOT_LITRE)));
-        lines.add("price new mole: " + price(HangarPrices.NEW_MOLE));
-        lines.add("price mole restore: " + price(HangarPrices.restore(Chassis.MOLE)));
-        lines.add("price rescue tug: " + price(HangarPrices.TUG));
-        lines.add("price repaint: " + price(HangarPrices.REPAINT));
-        lines.add("price write-off: %s of debt".formatted(price(HangarPrices.WRITE_OFF)));
+                        price(Entries.of("fuel/litre")),
+                        dollars(Entries.of("fuel/litre").dollars() * OutpostTuning.DEFAULT.fuelPriceFactor())));
+        lines.add("price coolant canister: " + price(Entries.of("fuel/coolant_canister")));
+        lines.add("price hull repair: %s a point".formatted(price(Entries.of("repair/hull_point"))));
+        lines.add("price soot service: %s a litre".formatted(price(Entries.of("fuel/soot_litre"))));
+        lines.add("price new mole: " + price(Entries.of("hangar/new_mole")));
+        lines.add("price mole restore: " + price(Entries.of("restore/mole")));
+        lines.add("price rescue tug: " + price(Entries.of("hangar/tug")));
+        lines.add("price repaint: " + price(Entries.of("hangar/repaint")));
+        lines.add("price write-off: %s of debt".formatted(price(Entries.of("hangar/write_off"))));
         for (OreType ore : OreType.values()) {
             HangarTuning.DEFAULT.catalysts().stream()
                     .filter(catalyst -> catalyst.ore() == ore)
                     .forEach(catalyst -> lines.add("price catalyst %s: %s"
-                            .formatted(ore.itemId().getPath(), price(HangarPrices.catalyst(ore)))));
+                            .formatted(
+                                    ore.itemId().getPath(),
+                                    price(Entries.of("catalyst/" + ore.itemId().getPath())))));
         }
-        lines.add("price pad plate: " + price(PadPrices.PLATE));
+        lines.add("price pad plate: " + price(Entries.of("pad/plate")));
         lines.add("price pad trip: %s for each unit of mass and each %d blocks of depth"
-                .formatted(price(PadPrices.TRIP), PadTuning.DEFAULT.depthStep()));
+                .formatted(price(Entries.of("pad/trip")), PadTuning.DEFAULT.depthStep()));
         for (Building building : Building.values()) {
-            lines.add("price fuse %s: %s".formatted(building.id(), price(building.fuseSale())));
+            lines.add("price fuse %s: %s".formatted(building.id(), price(Entries.of("fuse/" + building.id()))));
         }
         for (Consumable item : Consumable.values()) {
             lines.add("price %s: %s%s"
                     .formatted(
                             item.itemId().getPath(),
-                            price(item.sale()),
+                            price(Entries.of("item/" + item.itemId().getPath())),
                             item.perPurchase() > 1 ? " for " + item.perPurchase() : ""));
         }
     }

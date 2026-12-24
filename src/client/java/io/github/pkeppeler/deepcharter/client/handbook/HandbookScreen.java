@@ -303,7 +303,7 @@ public final class HandbookScreen extends Screen {
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);
         if (key.equals(TUG_PAGE)) {
-            return Component.translatable(TUG_PAGE, Money.format(HangarPrices.TUG.dollars()));
+            return Component.translatable(TUG_PAGE, Money.format(HangarPrices.tug()));
         }
         if (key.equals(FUEL_PAGE)) {
             return Component.translatable(key, Component.keybind("key.inventory"));

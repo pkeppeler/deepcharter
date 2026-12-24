@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -410,7 +409,7 @@ public final class ProgressionModel {
                     && pod == lead
                     && log.stream().filter(dive -> dive.pilot() == lead.number).count() == 2) {
                 pod.clock += pilot.get(Assumption.TOW_SECONDS);
-                account += whatIf.prices().of(HangarPrices.TOW_JOB);
+                account += whatIf.prices().of(Entries.of("tow_job"));
             }
             int layer = pod.layer();
             double before = account;
@@ -512,7 +511,7 @@ public final class ProgressionModel {
                         .map(TransmissionCatalog::require)
                         .filter(heard::add)
                         .flatMap(Transmission::bonus)
-                        .map(bonus -> whatIf.prices().of(bonus.pay()))
+                        .map(bonus -> whatIf.prices().of(Entries.of("bonus/" + bonus.getSerializedName())))
                         .orElse(0.0);
             }
         }
@@ -535,7 +534,7 @@ public final class ProgressionModel {
         for (Transmission message : here) {
             if (heard.add(message)) {
                 paid += message.bonus()
-                        .map(bonus -> whatIf.prices().of(bonus.pay()))
+                        .map(bonus -> whatIf.prices().of(Entries.of("bonus/" + bonus.getSerializedName())))
                         .orElse(0.0);
             }
         }

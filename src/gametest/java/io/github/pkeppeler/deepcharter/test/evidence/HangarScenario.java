@@ -27,7 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
-import io.github.pkeppeler.deepcharter.transmission.Transmission;
+import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Locale;
@@ -190,9 +190,7 @@ public class HangarScenario extends EvidenceScenario {
                     context,
                     singleplayer,
                     server -> balance(server)
-                            == before
-                                    - restorePrice
-                                    + Transmission.Bonus.B3.pay().dollars());
+                            == before - restorePrice + Entries.of("bonus/b3").dollars());
             // The server's answer is a new view, which the screen takes in place: close it after that. T17's
             // transmission would stand over the confirmation on the action bar, so it is put away.
             context.waitTicks(5);

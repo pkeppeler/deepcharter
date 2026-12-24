@@ -450,8 +450,7 @@ public final class TowJob {
                 tellCharter(
                         server,
                         charter.get(),
-                        Component.translatable(
-                                "deepcharter.hangar.job.offer", Money.format(HangarPrices.TOW_JOB.dollars())));
+                        Component.translatable("deepcharter.hangar.job.offer", Money.format(HangarPrices.towJob())));
             }
         }
     }

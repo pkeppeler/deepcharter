@@ -81,10 +81,10 @@ final class Purchases {
     /** A new Mole and a tug may go on the debt, which the account does not show. */
     private static long price(Identifier action, long charged) {
         if (action.equals(HangarTerminal.TAKE_MOLE)) {
-            return HangarPrices.NEW_MOLE.dollars();
+            return HangarPrices.newMole();
         }
         if (action.equals(HangarTerminal.BUY_TUG)) {
-            return HangarPrices.TUG.dollars();
+            return HangarPrices.tug();
         }
         return charged;
     }

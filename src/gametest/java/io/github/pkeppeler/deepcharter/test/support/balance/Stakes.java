@@ -1,11 +1,8 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
-import io.github.pkeppeler.deepcharter.repair.Consumable;
-import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.WhatIf;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
@@ -37,16 +34,16 @@ public final class Stakes {
         double minute = work.dollarsAMinute();
         CampaignBands.Band band = CampaignBands.layer(ground.layer());
         int middle = LayerTuning.DEFAULT.seaLevel() - (band.minY() + band.height() / 2);
-        double point = prices.of(RepairPrices.HULL_POINT);
+        double point = prices.of(Entries.of("repair/hull_point"));
         double inLava = ground.pilot().get(Assumption.LAVA_SECONDS);
         List<Loss> losses = new ArrayList<>();
         losses.add(new Loss("a wreck towed home", Dive.towedHome(pod.chassis(), prices) / minute, "towed_home"));
         if (whatIf.comesBackOnDebt(pod.chassis())) {
-            losses.add(new Loss("a wreck given up", prices.of(HangarPrices.WRITE_OFF) / minute, "given_up"));
+            losses.add(new Loss("a wreck given up", prices.of(Entries.of("hangar/write_off")) / minute, "given_up"));
             losses.add(new Loss("its main parts bought again", mainParts(pod, prices) / minute, ""));
         }
         // A reserve tank brought down to the pod.
-        losses.add(new Loss("a dry tank", prices.of(Consumable.RESERVE_FUEL_TANK.sale()) / minute, ""));
+        losses.add(new Loss("a dry tank", prices.of(Entries.of("item/reserve_fuel_tank")) / minute, ""));
         losses.add(new Loss("a lost hold", work.dollarsADive() / minute, ""));
         losses.add(new Loss("a gas pocket", Hazards.gasHit(pod, middle, 1) * point / minute, ""));
         losses.add(new Loss("lava", Hazards.lavaHit(pod, inLava) * point / minute, ""));

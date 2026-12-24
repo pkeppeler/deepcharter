@@ -47,7 +47,7 @@ public final class PadTerminals {
                 BUY_PLATE,
                 BUY_PLATE.getPath(),
                 "screen.deepcharter.hoist_house.about.plate",
-                Money.format(PadPrices.PLATE.dollars()));
+                Money.format(PadPrices.plate()));
     }
 
     private static Optional<Component> send(TerminalAction.Context context) {

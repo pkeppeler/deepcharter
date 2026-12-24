@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.economy.Often;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** Holds what the model leaves out to {@link Limits}: the most it can be worth, in dives of its layer. */
 public final class LeftOut {
@@ -19,8 +20,12 @@ public final class LeftOut {
      */
     public record Item(String name, int layer, double dives, boolean once, boolean gain) {
         private static Item of(String name, long dollars, Rule.Aside rule, boolean once, boolean gain) {
-            double worth = Math.max(0, dollars * rule.most() - rule.inPlaceOf());
-            return new Item(name, rule.layer(), worth / Dives.of(rule.layer()).net(), once, gain);
+            return new Item(
+                    name,
+                    rule.layer(),
+                    dollars * rule.most() / Dives.of(rule.layer()).net(),
+                    once,
+                    gain);
         }
 
         static Item of(EconomyEntry entry, Rule.Aside rule) {
@@ -38,6 +43,9 @@ public final class LeftOut {
             return of(ware.id() + " from " + source, ware.dollars(), rule, true, true);
         }
     }
+
+    /** (A) Nobody gives up more than this many times what they get. */
+    private static final int MOST_GIVEN_UP = 2;
 
     private LeftOut() {}
 
@@ -57,6 +65,36 @@ public final class LeftOut {
             }
         });
         return items;
+    }
+
+    /** Which of {@code rules} say that a payment is even and are wrong. */
+    public static List<String> uneven(Map<? extends EconomyEntry, ? extends Rule> rules) {
+        List<String> problems = new ArrayList<>();
+        rules.forEach((entry, rule) -> {
+            if (rule instanceof Rule.Even even) {
+                uneven(entry.id().toString(), entry.dollars(), even).ifPresent(problems::add);
+            }
+        });
+        return problems;
+    }
+
+    /**
+     * Why {@code even} is not true of something worth {@code dollars}: what is given up is worth less, or so much more
+     * that nobody would give it.
+     */
+    static Optional<String> uneven(String name, long dollars, Rule.Even even) {
+        long givenUp = even.givenUp().dollars() * even.count();
+        return givenUp >= dollars && givenUp <= MOST_GIVEN_UP * dollars
+                ? Optional.empty()
+                : Optional.of(
+                        "%s is worth $%d and the balance model says that a player gives up %d of %s for it, worth $%d: those are not even, so count it."
+                                        .formatted(
+                                                name,
+                                                dollars,
+                                                even.count(),
+                                                even.givenUp().id(),
+                                                givenUp)
+                                + Rules.FIX);
     }
 
     /** What of {@code items} is too much to leave out. */

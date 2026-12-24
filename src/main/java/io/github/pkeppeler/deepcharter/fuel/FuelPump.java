@@ -144,7 +144,8 @@ public final class FuelPump {
                     Component.translatable("message.deepcharter.fuel.cannot_pay", Money.format(price * minimum)));
         }
         int sold = partial ? (int) Math.min(roomLitres, affordable) : litres;
-        Optional<CharterRefusal> refusal = Charters.spend(server, charter.get(), OutpostRates.fuel(level, y, sold));
+        Optional<CharterRefusal> refusal =
+                Charters.spend(server, charter.get(), FuelPrices.LITRE.price(sold, OutpostRates.fuelFactor(level, y)));
         if (refusal.isPresent()) {
             return Optional.of(refusal.get().message());
         }

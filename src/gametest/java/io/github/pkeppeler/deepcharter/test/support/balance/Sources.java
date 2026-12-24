@@ -3,10 +3,8 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.economy.Gain;
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
-import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import java.util.ArrayList;
@@ -43,6 +41,9 @@ public final class Sources {
             Rule rule = of(ware, source);
             if (rule instanceof Rule.Aside aside) {
                 items.add(LeftOut.Item.found(ware, source, aside));
+            } else if (rule instanceof Rule.Even even) {
+                LeftOut.uneven(ware.id() + " from " + source, ware.dollars(), even)
+                        .ifPresent(problems::add);
             } else if (rule == null) {
                 problems.add(ware.id() + " sells for $" + ware.dollars() + " and comes from " + source
                         + ", which the balance model does not know." + FIX);
@@ -59,11 +60,11 @@ public final class Sources {
         return switch (source) {
             case FEATURE + "deepcharter:claim_cave_ores" -> onWalls(ware) ? new Rule.Counted() : null;
             // Each wreck bay has one locker, and the Badger's shrine one block. The restore takes the catalyst.
-            case "the loot table deepcharter:chests/wreck_locker" ->
-                new Rule.Aside(2, 1, takenBy(Chassis.PROSPECTOR, ware));
-            case FEATURE + "deepcharter:badger_shrine" -> new Rule.Aside(3, 1, takenBy(Chassis.BADGER, ware));
+            case "the loot table deepcharter:chests/wreck_locker" -> lyingAtTheWreck(2, Chassis.PROSPECTOR, ware);
+            case FEATURE + "deepcharter:badger_shrine" -> lyingAtTheWreck(3, Chassis.BADGER, ware);
             // Bought for more than it sells for.
-            case "the catalyst shop" -> new Rule.Aside(2, 1, shopPrice(ware));
+            case "the catalyst shop" ->
+                new Rule.Even(Entries.of(ware.id().getPath().replace("ore/", "catalyst/")), 1);
             default -> null;
         };
     }
@@ -85,21 +86,13 @@ public final class Sources {
         return ZoneOre.load(zone, BalanceFiles.read(BalanceFiles.CAVE_ORE), Prices.AS_THEY_ARE);
     }
 
-    private static double takenBy(Chassis chassis, Gain.Ware ware) {
+    /** What lies at a wreck in {@code layer}: its restore takes the catalyst, and the rest can be sold. */
+    private static Rule lyingAtTheWreck(int layer, Chassis chassis, Gain.Ware ware) {
         return HangarTuning.DEFAULT
                 .restoreCost(chassis)
                 .catalyst()
                 .filter(catalyst -> catalyst.ore().sale() == ware)
-                .map(catalyst -> (double) ware.dollars() * catalyst.count())
-                .orElse(0.0);
-    }
-
-    private static double shopPrice(Gain.Ware ware) {
-        for (OreType ore : OreType.values()) {
-            if (ore.sale() == ware) {
-                return HangarPrices.catalyst(ore).dollars();
-            }
-        }
-        return 0;
+                .<Rule>map(catalyst -> new Rule.Even(ware, catalyst.count()))
+                .orElseGet(() -> new Rule.Aside(layer, 1));
     }
 }

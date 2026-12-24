@@ -47,7 +47,7 @@ public enum SuitTrack {
     }
 
     /** What buying {@code tier} costs a charter. */
-    public Cost.Charge sale(int tier) {
+    Cost.Charge sale(int tier) {
         if (tier < 1 || tier > maxTier()) {
             throw new IllegalArgumentException(this + " has no tier " + tier);
         }

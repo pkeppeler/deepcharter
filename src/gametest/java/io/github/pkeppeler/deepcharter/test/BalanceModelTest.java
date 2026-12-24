@@ -3,8 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.economy.Cost;
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
+import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
@@ -16,6 +15,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
 import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
+import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.test.support.balance.HullChance;
 import io.github.pkeppeler.deepcharter.test.support.balance.Prices;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
@@ -26,7 +26,6 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Questions;
 import io.github.pkeppeler.deepcharter.test.support.balance.RealPods;
 import io.github.pkeppeler.deepcharter.test.support.balance.Snapshot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -72,23 +71,25 @@ public class BalanceModelTest {
      * What those parts cost and layer 1's ores sold for on the day of the playtest, over the part traded in: $3,350 in
      * all with the scanner. Literals on purpose: a new price does not change what was played.
      */
-    private static final Prices THAT_DAYS_DOLLARS = new Prices(Map.ofEntries(
-            Map.entry(UpgradePrices.part(ComponentTrack.SCANNER, 1), 100.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.CARGO_BAY, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.DRILL, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.FUEL_TANK, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.HULL, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.ENGINE, 1), 200.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.CARGO_BAY, 2), 450.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.DRILL, 2), 450.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.FUEL_TANK, 2), 450.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.HULL, 2), 450.0),
-            Map.entry(UpgradePrices.part(ComponentTrack.ENGINE, 2), 450.0),
-            Map.entry(OreType.IRONIUM.sale(), 30.0),
-            Map.entry(OreType.BRONZIUM.sale(), 60.0),
-            Map.entry(OreType.SILVERIUM.sale(), 100.0),
-            Map.entry(OreType.GOLDIUM.sale(), 250.0),
-            Map.entry(OreType.PLATINIUM.sale(), 750.0)));
+    private static Prices thatDaysDollars() {
+        return new Prices(Map.ofEntries(
+                Map.entry(Entries.of("part/scanner_1"), 100.0),
+                Map.entry(Entries.of("part/cargo_bay_1"), 200.0),
+                Map.entry(Entries.of("part/drill_1"), 200.0),
+                Map.entry(Entries.of("part/fuel_tank_1"), 200.0),
+                Map.entry(Entries.of("part/hull_1"), 200.0),
+                Map.entry(Entries.of("part/engine_1"), 200.0),
+                Map.entry(Entries.of("part/cargo_bay_2"), 450.0),
+                Map.entry(Entries.of("part/drill_2"), 450.0),
+                Map.entry(Entries.of("part/fuel_tank_2"), 450.0),
+                Map.entry(Entries.of("part/hull_2"), 450.0),
+                Map.entry(Entries.of("part/engine_2"), 450.0),
+                Map.entry(OreType.IRONIUM.sale(), 30.0),
+                Map.entry(OreType.BRONZIUM.sale(), 60.0),
+                Map.entry(OreType.SILVERIUM.sale(), 100.0),
+                Map.entry(OreType.GOLDIUM.sale(), 250.0),
+                Map.entry(OreType.PLATINIUM.sale(), 750.0)));
+    }
 
     @GameTest
     public void theBalanceIsWhatTheCommittedSnapshotSays(GameTestHelper helper) {
@@ -172,7 +173,7 @@ public class BalanceModelTest {
      */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {
-        WhatIf thatDay = WhatIf.AS_IT_IS.withoutTowJob().withLayers(1).withPrices(THAT_DAYS_DOLLARS);
+        WhatIf thatDay = WhatIf.AS_IT_IS.withoutTowJob().withLayers(1).withPrices(thatDaysDollars());
         Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN, thatDay);
         double sale = solo.dives().getFirst().dive().toSale();
         LOGGER.info("[balance] first sale {} s after layer 1, played {} s", sale, PLAYED_TO_FIRST_SALE);
@@ -365,8 +366,8 @@ public class BalanceModelTest {
         expectNone(helper, WhatIf.AS_IT_IS, "stakes layer 1");
         for (double times : new double[] {10, 0.1}) {
             Prices prices = Prices.AS_THEY_ARE;
-            for (Cost.Charge loss :
-                    List.of(HangarPrices.TUG, HangarPrices.WRITE_OFF, HangarPrices.restore(Chassis.MOLE))) {
+            for (EconomyEntry loss :
+                    List.of(Entries.of("hangar/tug"), Entries.of("hangar/write_off"), Entries.of("restore/mole"))) {
                 prices = prices.with(loss, loss.dollars() * times);
             }
             WhatIf broken = WhatIf.AS_IT_IS.withPrices(prices);
@@ -392,7 +393,7 @@ public class BalanceModelTest {
     /** One upgrade broken on purpose (#2315): a first cargo bay so dear that it holds layer 2 back past its range. */
     @GameTest
     public void anUpgradeThatHoldsTheNextLayerBackIsNamed(GameTestHelper helper) {
-        Prices dear = Prices.AS_THEY_ARE.with(UpgradePrices.part(ComponentTrack.HULL, 1), 50_000);
+        Prices dear = Prices.AS_THEY_ARE.with(Entries.of("part/hull_1"), 50_000);
         expectMiss(helper, WhatIf.AS_IT_IS.withPrices(dear), "pace layer 2, too late", "too dear");
         helper.succeed();
     }

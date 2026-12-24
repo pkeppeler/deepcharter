@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.AccountChange;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
@@ -18,9 +17,12 @@ import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.economy.Payment;
 import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
-import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.test.support.MoneyMoves;
+import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
+import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
@@ -28,19 +30,18 @@ import java.lang.classfile.constantpool.MemberRefEntry;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 
@@ -106,21 +107,10 @@ public class EconomyTest {
     public void everyClassThatRegistersAPriceDidSoAtStartUp(GameTestHelper helper) {
         Set<String> loaded = Economy.registrars().stream().map(Class::getName).collect(Collectors.toSet());
         Set<String> found = new TreeSet<>();
-        for (Path root : FabricLoader.getInstance()
-                .getModContainer(DeepCharter.MOD_ID)
-                .orElseThrow()
-                .getRootPaths()) {
-            try (Stream<Path> files = Files.walk(root)) {
-                for (Path file :
-                        files.filter(path -> path.toString().endsWith(".class")).toList()) {
-                    ClassModel model = ClassFile.of().parse(Files.readAllBytes(file));
-                    String name = model.thisClass().asInternalName().replace('/', '.');
-                    if (!name.equals(Economy.class.getName()) && registers(model)) {
-                        found.add(name);
-                    }
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
+        for (ClassModel model : MoneyMoves.classes()) {
+            String name = MoneyMoves.name(model);
+            if (!name.equals(Economy.class.getName()) && registers(model)) {
+                found.add(name);
             }
         }
         Set<String> late = new TreeSet<>(found);
@@ -142,6 +132,70 @@ public class EconomyTest {
                                 .asInternalName()
                                 .equals(Economy.class.getName().replace('.', '/'))
                         && REGISTERS.contains(member.name().stringValue()));
+    }
+
+    /**
+     * An entry says what its money is for only while nothing else is paid at its price. So each method where money
+     * moves is listed in {@code balance/money-moves.txt}, and a new one is seen.
+     */
+    @GameTest
+    public void moneyMovesOnlyWhereTheListSays(GameTestHelper helper) {
+        List<String> changes =
+                MoneyMoves.changes(BalanceFiles.read(BalanceFiles.MONEY_MOVES), MoneyMoves.lines(MoneyMoves.classes()));
+        expect(
+                helper,
+                changes.isEmpty(),
+                "a new place where money moves: register an entry of its own for it. Only if it is the same sale of the"
+                        + " same thing, add this line. balance/%s (- listed, + in the code):\n%s",
+                BalanceFiles.MONEY_MOVES,
+                String.join("\n", changes));
+        helper.succeed();
+    }
+
+    /** What a feature might do with another's entry: a fine as so many of the ore that sells for the least. */
+    static final class NewFee {
+        private NewFee() {}
+
+        static Income fine() {
+            return OreType.IRONIUM.sale().income(700);
+        }
+
+        static Function<Gain.Payout, Income> again() {
+            return Gain.Payout::income;
+        }
+
+        static Supplier<Income> later() {
+            return () -> Income.sum(List.of(fine(), fine()));
+        }
+
+        static Income taken(EconomyEntry entry) {
+            return ((Gain.Ware) entry).income(1);
+        }
+    }
+
+    @GameTest
+    public void aNewPlaceWhereMoneyMovesIsSeenHoweverItIsWritten(GameTestHelper helper) {
+        String file = NewFee.class.getName().replace('.', '/') + ".class";
+        List<String> lines;
+        try (InputStream in =
+                Objects.requireNonNull(NewFee.class.getClassLoader().getResourceAsStream(file), file)) {
+            lines = MoneyMoves.lines(List.of(ClassFile.of().parse(in.readAllBytes())));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        List<String> expected = List.of(
+                "test.EconomyTest.NewFee.again: Gain.Payout.income",
+                "test.EconomyTest.NewFee.fine: Gain.Ware.income of ore.OreType.sale",
+                "test.EconomyTest.NewFee.later: EconomyTest.NewFee.fine x2, Income.sum",
+                "test.EconomyTest.NewFee.taken: Gain.Ware.income of a cast to Gain.Ware");
+        expect(helper, lines.equals(expected), "the scan reads %s", lines);
+        expect(
+                helper,
+                MoneyMoves.changes(expected.subList(1, 4), lines).equals(List.of("+ " + expected.getFirst()))
+                        && MoneyMoves.changes(expected, lines.subList(1, 4))
+                                .equals(List.of("- " + expected.getFirst())),
+                "a line that is new or gone is no change");
+        helper.succeed();
     }
 
     @GameTest
@@ -277,11 +331,12 @@ public class EconomyTest {
                         && hold.dollars() == 7 * ironEach + 2 * goldEach,
                 "a mixed hold is told as %s",
                 hold);
-        Price quarter = FuelPrices.COOLANT_CANISTER.priceOfParts(1, 4);
-        long rounded = Math.ceilDiv(FuelPrices.COOLANT_CANISTER.dollars(), 4);
+        Cost.Rate canister = (Cost.Rate) Entries.of("fuel/coolant_canister");
+        Price quarter = canister.priceOfParts(1, 4);
+        long rounded = Math.ceilDiv(canister.dollars(), 4);
         expect(
                 helper,
-                quarter.parts().equals(List.of(new Payment.Part(FuelPrices.COOLANT_CANISTER, 0.25, rounded))),
+                quarter.parts().equals(List.of(new Payment.Part(canister, 0.25, rounded))),
                 "a quarter of a canister is told as %s",
                 quarter);
         helper.succeed();

@@ -17,6 +17,8 @@ A price was a bare `long`, and any class could move any number in or out of an a
 - A gain makes an `Income` and a cost makes a `Price`, and nothing else can. `Charters.deposit` and `sell` take an `Income`; `spend`, `spendOnDebt` and `borrow` take a `Price`. So a bare number does not compile, nor does paying a price in. The same verbs of `CharterData` are private to their package.
 - An `Income` and a `Price` carry what they are made of: each entry, how many of it, and what those come to there (an outpost's share, a rounded part of a unit). The dollars are the sum of the parts. `CharterEvents.ACCOUNT_CHANGED` hands that on with what went to the account and what to the debt, so whoever listens there hears of all money and what it was for (user, 2026-12-24, [#2350](https://github.com/pkeppeler/deepcharter/issues/2350)).
 - The one free amount is the operator's `/deepcharter charter account` command, so that command lives in `economy`. It names an entry of its own, `operator/deposit` or `operator/spend`, which is not in the registry.
+- **An entry is its feature's own.** Its field is private to the package, and other features read its dollars and cannot charge them. What more than one feature sells (an ore, a find) stays open.
+- **Every method where money moves is listed** in `balance/money-moves.txt`, with the entries it names. `EconomyTest` reads that from the class files, so no way of writing a call hides it. Otherwise 700 litres of fuel could be a new fee: an entry's price says what the money is for only while nothing else is sold at it.
 - The amounts stay in the tuning records. A feature's `XPrices`, or an enum whose constants have a price, reads them into entries.
 - The registry closes at the end of start-up. `EconomyTest` finds every class that registers in the mod's own class files and fails on one that was not loaded by then, so none can throw in play.
 - What a player reads is the entry's `dollars()`. `tools/tests/test_shown_prices.py` fails a class that reads the tuning's number instead.
@@ -26,9 +28,10 @@ A price was a bare `long`, and any class could move any number in or out of an a
 **A rule has to be true.**
 
 - **Counted:** the test halves and doubles the price. More income has to be sooner, a higher price later. An entry wired to nothing moves nothing and fails. A whole climb is too noisy for this, because a purchase that falls on another landing moves it by more than most prices do. So a lasting thing is probed on the way to it alone, and anything else on one pass through a layer. All of them take about a second.
+- **Even:** a payment for something a player gives up, itself an entry (a work order's ore), is worth nothing extra as long as the two really are even.
 - **Left out:** the most it can be worth, in dives of its layer, stays under `balance/limits.txt`. Income that repeats is always counted.
 - **A loss** is priced in minutes of digging for each layer. The range those minutes have to stay in comes with [#2316](https://github.com/pkeppeler/deepcharter/issues/2316).
-- **Out of reach** (a tier that no built pod takes) is worked out, never stated.
+- **Out of reach** (a tier that no built pod takes) is worked out from the pods. No rule can state it.
 
 **More of what already sells counts too.** A new vein, chest, drop or recipe raises income with no new price. `ObtainableItemsTest` walks every source of every item, and each pair of a thing that sells and a place it comes from needs a rule as well.
 
@@ -37,7 +40,7 @@ A price was a bare `long`, and any class could move any number in or out of an a
 ## Considered
 
 - **A runtime check of the direction** (income in, price out). It would throw on the server in front of a player; two types cost the same and fail at the compiler.
-- **One entry a unit, any number of units, for everything.** A $1 entry times 700 is a bare number by another name. So only a `Rate` or a `Ware` can be multiplied, its unit is one a player can name, and its rule says how many a dive can take, which the limit then bounds.
+- **One entry a unit, any number of units, for everything.** A $1 entry times 700 is a bare number by another name. So only a `Rate` or a `Ware` can be multiplied, its rule says how many a dive can take, and the list of places shows a new use of it.
 
 ## Consequences
 
