@@ -880,11 +880,12 @@ public final class PodMenu extends SlottedMenu {
                 : ItemStack.EMPTY;
         int held = countOf(hold, sent);
         super.clicked(index, button, input, player);
+        int toHold = countOf(hold, sent) - held;
         if (server.isPresent() && !sent.isEmpty()) {
-            tellMoved(index, sent, countOf(hold, sent) - held);
+            tellMoved(server.get(), index, sent, toHold);
         }
         // A shift-click past a store's limit goes on to the hold: say so, on the server, which tells the client.
-        if (server.isEmpty() || countOf(hold, sent) <= held) {
+        if (server.isEmpty() || toHold <= 0) {
             return;
         }
         if (SlagBrick.isWasteRock(sent) && hopperShown() && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()) {
@@ -896,10 +897,9 @@ public final class PodMenu extends SlottedMenu {
 
     /**
      * Tells the client where a shift-click from pack slot {@code index} put {@code sent}, when that is a part slot, the
-     * fuel slot or the rack: {@code toHold} of it went to the hold instead. Server only, after the click.
+     * fuel slot or the rack: {@code toHold} of it went to the hold instead. Called after the click.
      */
-    private void tellMoved(int index, ItemStack sent, int toHold) {
-        Server own = server.orElseThrow();
+    private void tellMoved(Server own, int index, ItemStack sent, int toHold) {
         ItemStack left = slots.get(index).getItem();
         int stayed = ItemStack.isSameItemSameComponents(left, sent) ? left.getCount() : 0;
         if (sent.getCount() - stayed <= toHold) {

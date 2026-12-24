@@ -130,16 +130,6 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         this.wide = menu.slots.stream().map(slot -> new Spot(slot.x, slot.y)).toList();
     }
 
-    /** Whether the window is too narrow for the wide layout. */
-    public boolean narrow() {
-        return narrow;
-    }
-
-    /** The view the narrow layout shows. */
-    public View view() {
-        return view;
-    }
-
     /** Shows {@code shown} in the narrow layout, as its tab does. */
     public void show(View shown) {
         if (view != shown) {
@@ -330,10 +320,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     /** Where the tank's gauge is on the screen, right of the fuel slot; empty while its view does not show. */
     public Optional<ScreenRectangle> gaugeBox() {
-        Slot fuel = menu.fuelSlot();
         return drawn(View.PARTS)
-                ? Optional.of(new ScreenRectangle(
-                        leftPos + fuel.x + SLOT + 2, topPos + fuel.y + 1, GAUGE_WIDTH, GAUGE_HEIGHT))
+                ? Optional.of(
+                        new ScreenRectangle(leftPos + GAUGE_X, topPos + PodMenu.PARTS_Y + 1, GAUGE_WIDTH, GAUGE_HEIGHT))
                 : Optional.empty();
     }
 

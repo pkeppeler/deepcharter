@@ -43,9 +43,9 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                 context.runOnClient(client -> client.gui.toastManager().clear());
                 still(context, pod);
 
-                narrowStill(context, pod);
+                narrowStills(context, pod, 320);
                 if (type == PodRegistry.BADGER) {
-                    panelStills(context, pod);
+                    narrowStills(context, pod, 400);
                 }
                 if (type == PodRegistry.POD) {
                     messageLine(context, singleplayer, screen, id);
@@ -58,25 +58,13 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
         }
     }
 
-    /** A still at the 320 x 240 GUI, and back to the default window. */
-    private void narrowStill(ClientGameTestContext context, String name) {
-        context.getInput().resizeWindow(640, 480);
+    /** A still in each view at a 240 high GUI {@code width} wide, and back to the default window. */
+    private void narrowStills(ClientGameTestContext context, String name, int width) {
+        context.getInput().resizeWindow(width * 2, 480);
         context.waitTicks(20);
-        resizedStill(context, name + "-320x240");
+        resizedStill(context, name + "-" + width + "x240");
         context.clickScreenButton("CARGO");
-        resizedStill(context, name + "-320x240-cargo");
-        context.clickScreenButton("PARTS");
-        context.getInput().resizeWindow(854, 480);
-        context.waitTicks(10);
-    }
-
-    /** Stills at a 400 x 240 GUI, narrow with the panel on, one in each view, and back to the default window. */
-    private void panelStills(ClientGameTestContext context, String name) {
-        context.getInput().resizeWindow(800, 480);
-        context.waitTicks(20);
-        resizedStill(context, name + "-400x240");
-        context.clickScreenButton("CARGO");
-        resizedStill(context, name + "-400x240-cargo");
+        resizedStill(context, name + "-" + width + "x240-cargo");
         context.clickScreenButton("PARTS");
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(10);
@@ -93,7 +81,7 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                 context, "the refusal", client -> onFoot.getMenu().refusal().isPresent());
         context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
         still(context, "mole-refusal");
-        narrowStill(context, "mole-refusal");
+        narrowStills(context, "mole-refusal", 320);
         context.runOnClient(client -> ClientSession.player(client).closeContainer());
 
         singleplayer.getServer().runOnServer(server -> {
@@ -113,7 +101,7 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
         ClientWait.screen(context, PodScreen.class);
         context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
         still(context, "mole-loose-ore");
-        narrowStill(context, "mole-loose-ore");
+        narrowStills(context, "mole-loose-ore", 320);
         context.setScreen(() -> null);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();

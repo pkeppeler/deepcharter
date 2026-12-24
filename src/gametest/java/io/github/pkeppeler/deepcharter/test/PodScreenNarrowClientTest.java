@@ -14,7 +14,6 @@ import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -22,7 +21,6 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import java.util.Locale;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -86,16 +84,11 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
         if (narrow) {
             context.clickScreenButton("CARGO");
             require(
-                    context.computeOnClient(client -> screen.view() == PodScreen.View.CARGO),
+                    context.computeOnClient(
+                            client -> screen.shows(screen.getMenu().holdSlot(0))),
                     "the tab should turn to the cargo view");
         }
-        context.clickScreenButton(">");
-        onServer(
-                context, singleplayer, "the second page", player -> menu(player).page() == 1);
-        ClientWait.until(
-                context,
-                "the second page on the client",
-                client -> screen.getMenu().page() == 1);
+        turnPage(context, singleplayer, screen, ">", 1);
         SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.TORCH));
         onServer(
                 context,
@@ -116,7 +109,8 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 "a turn or a resize should keep the page and the cursor's stack");
         if (narrow) {
             require(
-                    context.computeOnClient(client -> screen.view() == PodScreen.View.CARGO),
+                    context.computeOnClient(
+                            client -> screen.shows(screen.getMenu().holdSlot(0))),
                     "a resize should keep the view");
         }
         SlotClicks.click(
@@ -127,14 +121,11 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 context,
                 singleplayer,
                 "the torches in the hold",
-                player ->
-                        pod(player, id).cargo().stackAt(PodMenu.HOLD_WINDOW + 2).is(Items.TORCH));
-        context.clickScreenButton("<");
-        onServer(context, singleplayer, "the first page", player -> menu(player).page() == 0);
-        ClientWait.until(
-                context,
-                "the first page on the client",
-                client -> screen.getMenu().page() == 0);
+                player -> PodScreenLayoutClientTest.pod(player, id)
+                        .cargo()
+                        .stackAt(PodMenu.HOLD_WINDOW + 2)
+                        .is(Items.TORCH));
+        turnPage(context, singleplayer, screen, "<", 0);
         // The ore back to the pack, from the hold's first slot, and in again.
         Slot first = context.computeOnClient(client -> screen.getMenu().holdSlot(0));
         SlotClicks.shiftClick(context, screen, first);
@@ -147,10 +138,10 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
         shiftFromPack(context, singleplayer, screen, GOLDIUM);
 
         resize(context, screen, false);
-        close(context);
+        PodScreenLayoutClientTest.close(context);
         return singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = player(server);
-            PodEntity pod = pod(player, id);
+            PodEntity pod = PodScreenLayoutClientTest.pod(player, id);
             String found =
                     "hold " + pod.cargo().occupied() + ", first " + pod.cargo().stackAt(0) + ", slot 38 "
                             + pod.cargo().stackAt(PodMenu.HOLD_WINDOW + 2) + ", spoil "
@@ -192,7 +183,7 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 client -> ClientSession.player(client).level().getEntity(id) instanceof PodEntity);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
-            PodMenu.open(player, pod(player, id)).ifPresent(refusal -> {
+            PodMenu.open(player, PodScreenLayoutClientTest.pod(player, id)).ifPresent(refusal -> {
                 throw new AssertionError("the pod screen should open: " + refusal.getString());
             });
         });
@@ -207,13 +198,9 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
         saysNot(context, screen, Component.translatable("item.deepcharter.part_hull"));
 
         shiftFromPack(context, singleplayer, screen, PartUnits.unit(ComponentTrack.DRILL));
-        says(
-                context,
-                screen,
-                Component.translatable(
-                        "message.deepcharter.upgrade.fitting.fitted",
-                        Component.translatable("item.deepcharter.part_drill"),
-                        1));
+        Component drillFitted = Component.translatable(
+                "message.deepcharter.upgrade.fitting.fitted", Component.translatable("item.deepcharter.part_drill"), 1);
+        says(context, screen, drillFitted);
         shiftFromPack(context, singleplayer, screen, Items.COAL);
         says(context, screen, Component.translatable("screen.deepcharter.pod.to_fuel_slot"));
         context.clickScreenButton("PARTS");
@@ -233,24 +220,14 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 context, screen, SlotClicks.inventorySlot(context, screen, PartUnits.unit(ComponentTrack.DRILL)));
         ClientWait.until(
                 context, "the refusal", client -> screen.getMenu().refusal().isPresent());
-        saysNot(
-                context,
-                screen,
-                Component.translatable(
-                        "message.deepcharter.upgrade.fitting.fitted",
-                        Component.translatable("item.deepcharter.part_drill"),
-                        1));
+        saysNot(context, screen, drillFitted);
 
         resize(context, screen, false);
-        close(context);
-        singleplayer.getServer().runOnServer(server -> pod(player(server), id).discard());
-    }
-
-    private static String drawn(PodScreen screen) {
-        return DrawnText.of(screen).stream()
-                .map(DrawnText.Drawn::text)
-                .collect(Collectors.joining(" "))
-                .toUpperCase(Locale.ROOT);
+        PodScreenLayoutClientTest.close(context);
+        singleplayer
+                .getServer()
+                .runOnServer(server ->
+                        PodScreenLayoutClientTest.pod(player(server), id).discard());
     }
 
     private static void says(ClientGameTestContext context, PodScreen screen, Component line) {
@@ -258,15 +235,15 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the screen to say '" + said + "'",
-                client -> drawn(screen).contains(said),
-                client -> drawn(screen));
+                client -> PodScreenLayoutClientTest.said(screen).contains(said),
+                client -> PodScreenLayoutClientTest.said(screen));
     }
 
     private static void saysNot(ClientGameTestContext context, PodScreen screen, Component line) {
         // tick-wait: time for a line the server might send to arrive
         context.waitTicks(10);
         String said = context.computeOnClient(client -> line.getString().toUpperCase(Locale.ROOT));
-        String all = context.computeOnClient(client -> drawn(screen));
+        String all = context.computeOnClient(client -> PodScreenLayoutClientTest.said(screen));
         require(!all.contains(said), "the screen should not say '" + said + "', it says " + all);
     }
 
@@ -278,13 +255,6 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
 
     private static ServerPlayer player(MinecraftServer server) {
         return server.getPlayerList().getPlayers().getFirst();
-    }
-
-    private static PodEntity pod(ServerPlayer player, int id) {
-        if (player.level().getEntity(id) instanceof PodEntity pod) {
-            return pod;
-        }
-        throw new AssertionError("no pod " + id + " on the server");
     }
 
     private static PodMenu menu(ServerPlayer player) {
@@ -307,11 +277,6 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 () -> "no such state");
     }
 
-    private static void close(ClientGameTestContext context) {
-        context.runOnClient(client -> ClientSession.player(client).closeContainer());
-        ClientWait.until(context, "the pod screen closed", client -> client.gui.screen() == null);
-    }
-
     /** How many of {@code item} the pack slots of the client's menu hold. */
     private static int held(PodScreen screen, Item item) {
         return screen.getMenu().slots.stream()
@@ -320,6 +285,25 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                         && slot.getItem().is(item))
                 .mapToInt(slot -> slot.getItem().getCount())
                 .sum();
+    }
+
+    /** Clicks the page button {@code arrow} and waits for {@code page} on both sides. */
+    private static void turnPage(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            PodScreen screen,
+            String arrow,
+            int page) {
+        context.clickScreenButton(arrow);
+        onServer(
+                context,
+                singleplayer,
+                "page index " + page,
+                player -> menu(player).page() == page);
+        ClientWait.until(
+                context,
+                "page index " + page + " on the client",
+                client -> screen.getMenu().page() == page);
     }
 
     /** Shift-clicks the one pack stack of {@code item} and waits until it has left the pack on both sides. */
@@ -342,6 +326,6 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the " + (narrow ? "narrow" : "wide") + " layout",
-                client -> client.gui.screen() == screen && screen.narrow() == narrow);
+                client -> client.gui.screen() == screen && PodScreenLayoutClientTest.narrow(screen) == narrow);
     }
 }

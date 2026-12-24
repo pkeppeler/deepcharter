@@ -122,8 +122,7 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
         CrtTuning tuning = CrtTuning.current();
         CrtDraw.header(graphics, font, title.getString().toUpperCase(Locale.ROOT), leftPos, topPos, contentRight());
         if (introShown()) {
-            int lineY = topPos + introTop();
-            wrappedText(graphics, intro.visible(), lineY, tuning.phosphorColor());
+            wrappedText(graphics, intro.visible(), topPos + introTop(), tuning.phosphorColor());
         }
         int below = 0;
         for (SlottedMenu.RuleSlot slot : menu.ruleSlots()) {

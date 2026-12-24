@@ -172,14 +172,14 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         return problems;
     }
 
-    private static PodEntity pod(ServerPlayer player, int id) {
+    static PodEntity pod(ServerPlayer player, int id) {
         if (player.level().getEntity(id) instanceof PodEntity pod) {
             return pod;
         }
         throw new AssertionError("no pod " + id + " on the server");
     }
 
-    private static void close(ClientGameTestContext context) {
+    static void close(ClientGameTestContext context) {
         context.runOnClient(client -> ClientSession.player(client).closeContainer());
         ClientWait.until(context, "the pod screen closed", client -> client.gui.screen() == null);
     }
@@ -194,14 +194,14 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             List<String> found = new ArrayList<>();
             for (int width : WIDTHS) {
                 screen.resize(width, HEIGHT);
-                if (screen.narrow() != width < WIDTHS[0]) {
-                    found.add(state + " at " + width + ": the narrow layout is " + screen.narrow());
+                if (narrow(screen) != width < WIDTHS[0]) {
+                    found.add(state + " at " + width + ": the narrow layout is " + narrow(screen));
                 }
                 Set<Integer> shown = new HashSet<>();
                 for (PodScreen.View view :
-                        screen.narrow() ? PodScreen.View.values() : new PodScreen.View[] {PodScreen.View.PARTS}) {
+                        narrow(screen) ? PodScreen.View.values() : new PodScreen.View[] {PodScreen.View.PARTS}) {
                     screen.show(view);
-                    String where = state + " at " + width + (screen.narrow() ? ", " + view : "");
+                    String where = state + " at " + width + (narrow(screen) ? ", " + view : "");
                     screen.getMenu().slots.stream()
                             .filter(slot -> slot.isActive() && screen.shows(slot))
                             .forEach(slot -> shown.add(slot.index));
@@ -211,7 +211,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                         found.add(where + ": the screen does not say '" + says + "'");
                     }
                     found.addAll(misplaced(screen, where, all));
-                    if (screen.narrow()) {
+                    if (narrow(screen)) {
                         found.addAll(wrongForTheView(screen, where, view));
                     }
                 }
@@ -277,8 +277,14 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         return found;
     }
 
+    /** Whether {@code screen} has the narrow layout, which puts the slots of one view or the other out of sight. */
+    static boolean narrow(PodScreen screen) {
+        PodMenu menu = screen.getMenu();
+        return !(screen.shows(menu.fuelSlot()) && screen.shows(menu.holdSlot(0)));
+    }
+
     /** All the text on {@code screen}, in the order drawn, so a wrapped line reads as one. */
-    private static String said(PodScreen screen) {
+    static String said(PodScreen screen) {
         return upper(DrawnText.of(screen).stream().map(DrawnText.Drawn::text).collect(Collectors.joining(" ")));
     }
 
