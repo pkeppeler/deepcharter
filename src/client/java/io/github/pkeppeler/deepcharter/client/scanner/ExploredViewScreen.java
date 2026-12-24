@@ -67,8 +67,8 @@ import net.minecraft.world.phys.Vec3;
  * not in the level or cut shown is a hollow mark, with how far off it is and which way. The controls copy {@link
  * ScannerViewScreen}'s.
  *
- * <p>With the crew map the ground that only the rest of the charter explored has slanted lines, and each of them who is in
- * play is a small figure with their name (#2290).
+ * <p>With the crew map the ground that only the rest of the charter explored has slanted lines, and each of them who
+ * is in play is a small figure with their name (#2290).
  */
 public final class ExploredViewScreen extends Screen {
     private static final int MARGIN = 6;
@@ -541,6 +541,7 @@ public final class ExploredViewScreen extends Screen {
                 ? List.of(
                         Component.translatable(hint + "with_crew", wide),
                         Component.translatable(hint + "with_crew", first),
+                        Component.translatable(hint + "crew_and_cut"),
                         Component.translatable(hint + "crew"))
                 : List.of(wide, first);
         return List.of(
@@ -1039,11 +1040,13 @@ public final class ExploredViewScreen extends Screen {
             int beside = ICON_HALF + 1 + 2 * CLEAR;
             int width = labels.width(text);
             int row = at.y() - LETTERS / 2;
+            // By the view's edge it is moved in as far as it must be.
+            int over = Math.clamp(
+                    at.x() - width / 2, pane.left() + 1, Math.max(pane.left() + 1, pane.right() - width - 1));
             List<ScreenPosition> sides =
                     List.of(new ScreenPosition(at.x() + beside, row), new ScreenPosition(at.x() - beside - width, row));
             List<ScreenPosition> ends = List.of(
-                    new ScreenPosition(at.x() - width / 2, at.y() - beside - LETTERS),
-                    new ScreenPosition(at.x() - width / 2, at.y() + beside));
+                    new ScreenPosition(over, at.y() - beside - LETTERS), new ScreenPosition(over, at.y() + beside));
             if (Stream.of(mark.digs() ? ends : sides, mark.digs() ? sides : ends)
                     .flatMap(List::stream)
                     .anyMatch(spot -> labels.place(text, spot.x(), spot.y(), mark.colour()))) {

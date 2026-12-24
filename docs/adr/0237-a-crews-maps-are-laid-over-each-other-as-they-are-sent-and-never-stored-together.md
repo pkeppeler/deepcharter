@@ -10,15 +10,17 @@ status: accepted
 
 - **Sharing is free, seeing is the part.** Everybody's exploring is recorded already ([ADR 0219](0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md)), and every member's map is open to their charter. A pilot whose pod has the part sees it all, so one buyer never waits for the others. As with the other map parts, anybody aboard that pod sees it.
 - **Nothing new is stored of the ground.** The crew's map is the maps of the players on the roster now, laid over each other while somebody looks. The saved format of a map does not change.
-- **So leaving needs no rule of its own.** Who leaves the charter, or is removed, keeps their own map, whole. From the next tick the crew no longer sees it and they no longer see the crew's: the server tells an open client, and one whose view is closed, to forget what it was sent. Who joins brings all they ever explored. A pilot without a charter sees their own map alone.
+- **So leaving needs no rule of its own.** Who leaves the charter, or is removed, keeps their own map, whole. The crew's clients are told to forget the cubes that only the leaver knew, and theirs to forget the crew's: within a few seconds, also while the view is closed. The rest of the crew's ground is not sent again. Who joins brings all they ever explored. A pilot without a charter sees their own map alone.
+- **A cube that adds nothing any more is taken back.** The server remembers which cubes each client was given. When a mate scans a tunnel that has been filled in, or the player learns all that the cube held, the client is told to forget it.
+- **A pod without the part shows none of it,** and what the client has stays with it: back in a pod with the part it is there at once, and only what changed meanwhile is sent.
 - **An offline member's map is read from their file** when somebody opens a crew map, and let go when nobody online who has opened one is their crewmate. It is the same object if they come back meanwhile, so nothing is read or sent twice.
 - **Where two memories of a block differ, the one that says more is believed** (`Reading.with`): a sharper scanner's word over a duller one's, dug or open space over the ground that was there, and lava over everything. No time is kept for a block, so the newest cannot be told. It does not matter whose is asked first.
-- **What the player knows themselves stays theirs** (`Reading.addsTo`). A block is the crew's where the player's map says nothing of it or less, for example a crewmate's tunnel through rock the player had scanned. The screen hatches the crew's ground, draws the outlines of tunnels only the crew knows in the crew's colour, and says "crew's" of a block under the pointer. It does not say whose of the crew.
+- **What the player knows themselves stays theirs** (`Reading.addsTo`). A block is the crew's where the player's map says nothing of it or less, for example a crewmate's tunnel through rock the player had scanned. The screen draws slanted lines over the crew's ground (all of it coloured where a block is under three pixels), draws the outlines of tunnels only the crew knows in the crew's colour, and says "your crew's" of a block under the pointer. It does not say whose of the crew.
 - **The server does the laying** (`CrewFeed`, `CrewMerge`), on a thread of its own, and leaves out what the viewer's own map says already. The server thread copies the cubes that are open and hands over the packed ones as they are.
 - **Members' places** go out while the map is open, twice a second and only when they differ (`CrewPlacesPayload`): name, block and depth below sea level, so a member in another layer reads right. One who is offline, a spectator or in another world has none. It is no radar: only the charter's own players are in it.
 - **Nothing nobody in the crew has seen is sent.** What goes out is made from the members' readings alone, never from the world.
 - **A shared waypoint is the charter's** (`SharedWaypoints`, a saved record by charter): private is the default, SHARE on the waypoint's own screen puts a copy in the record, and the copy follows its name and icon. It is in the record and not on its owner, so it is there while the owner is offline. Who leaves takes theirs back; it does not follow them to another charter.
-- **Crewmates see shared waypoints with the crew map:** on the map, in the list and in the world, aboard a pod with the part and on foot after it, until they board a pod without it or log out. HIDE is for the one who presses it. KEEP takes a copy into the player's own list, which can be followed and stays when the original goes, and hides the original from them. So nothing that is followed can vanish because somebody else removed it.
+- **Crewmates see shared waypoints with the crew map:** on the map, in the list and in the world, aboard a pod with the part and on foot after it, until they board a pod without it or log out. HIDE is for the one who presses it. KEEP takes a copy into the player's own list, once, which can be followed and stays when the original goes, and hides the original from them. So nothing that is followed can vanish because somebody else removed it.
 - **The marker of a player's own wreck stays its owner's,** and is not shared.
 
 ## The numbers
@@ -38,8 +40,10 @@ Five players. A usual campaign is 27,000 cubes for each (the model of ADR 0219, 
 | The laying, off the server thread | 10 s for the 15.4 MB | |
 | The longest the server thread was held in one tick, once at the opening | 17 ms, the first of a cold start; under 3 ms after | |
 
-- The player's own map goes first and the crew's after it, so the two never add up to more than one payload a tick.
-- Once the client has it all, changes are gathered for a second.
+- The player's own map goes first and the crew's after it, so while the map fills the two never add up to more than one payload a tick. After that a tick can carry one of each.
+- Once the client has it all, changes are gathered for a second while they are less than a batch. More goes out at one payload a tick: 3,000 cubes of a mate who joins late take as long as they would have at first.
+- To forget a campaign's 27,000 cubes takes at most 100 ticks and 8 bytes a cube, 216 KB.
+- **The client** sums up the player's own ground and the crew's apart, so a pod without the part shows the first at once. Taking in a whole map of 71,000 cubes costs 2.0 s in all where it was 1.3 (`ExploredPictureClientTest`), spread over the time they are sent in. A drawing costs what it did.
 - ADR 0219's high case (71,000 cubes each) is 2.6 times all this: 40 MB and about a minute.
 
 ## Considered options

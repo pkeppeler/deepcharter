@@ -69,6 +69,7 @@
   "screen.deepcharter.explored.hint.with_scan": "%s · Framed: live scan",
   "screen.deepcharter.explored.hint.with_scan_above": "%s · Blue line: live scan",
   "screen.deepcharter.explored.hint.with_crew": "%s · Slanted lines: your crew's",
+  "screen.deepcharter.explored.hint.crew_and_cut": "Click: cut here · Right-click: waypoint · Slanted lines: your crew's",
   "screen.deepcharter.explored.hint.crew": "Right-click: waypoint · Slanted lines: your crew's",
   "screen.deepcharter.explored.crews": "%s · your crew's"
 }

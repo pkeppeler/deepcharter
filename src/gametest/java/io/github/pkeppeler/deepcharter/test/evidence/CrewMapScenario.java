@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
@@ -227,7 +228,7 @@ public class CrewMapScenario extends EvidenceScenario {
     private static void ore(TestSingleplayerContext singleplayer, MockPlayer mate, BlockPos ground) {
         singleplayer.getServer().runOnServer(server -> {
             BlockPos middle = ground.offset(-24, -82, 0);
-            Reading rock = new Reading(Reading.Kind.ROCK, Blocks.DEEPSLATE.defaultBlockState());
+            Reading rock = new Reading(Reading.Kind.ROCK, LayerBlocks.GREEN_SHALE.defaultBlockState());
             Reading gold = new Reading(Reading.Kind.ORE, Blocks.GOLD_ORE.defaultBlockState());
             ExploredProbe.shown(mate.player(), around(middle, 14, 9), rock);
             for (int vein = 0; vein < 6; vein++) {
