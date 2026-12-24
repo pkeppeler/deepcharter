@@ -232,8 +232,7 @@ public class ColonyWalkScenario extends EvidenceScenario {
                 ctx.waitTicks(SETTLE_POLL_TICKS);
                 boolean lit =
                         serverGet(server -> !server.overworld().getLightEngine().hasLightWork());
-                boolean drawn = ctx.computeOnClient(
-                        client -> chunksLoaded(client) && client.levelRenderer.hasRenderedAllSections());
+                boolean drawn = ctx.computeOnClient(client -> chunksLoaded(client) && ClientWait.isWorldDrawn(client));
                 String pose = ctx.computeOnClient(client -> ClientSession.camera(client)
                                 .position() + " " + ClientSession.camera(client).getYRot());
                 stable = lit && drawn && pose.equals(lastPose) ? stable + 1 : 0;

@@ -82,8 +82,7 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
                 }
             });
             ClientWait.until(context, "the Ribbon over the seated pilot", CockpitHud::showsReadout);
-            ClientWait.until(
-                    context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+            ClientWait.worldDrawn(context);
             // The stills show the cockpit and the panel, not the rider's arm or the dismount hint.
             EvidencePins.handsHidden = true;
             try {

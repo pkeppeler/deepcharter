@@ -372,7 +372,7 @@ public class DesignTourScenario extends EvidenceScenario {
                                     return false;
                                 }
                             }
-                            return chunksLoaded(client) && client.levelRenderer.hasRenderedAllSections();
+                            return chunksLoaded(client) && ClientWait.isWorldDrawn(client);
                         });
                 if (ready) {
                     ready = roomsInStep().isEmpty();

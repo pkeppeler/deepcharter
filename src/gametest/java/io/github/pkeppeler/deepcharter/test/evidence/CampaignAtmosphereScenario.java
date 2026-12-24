@@ -257,8 +257,7 @@ public class CampaignAtmosphereScenario extends EvidenceScenario {
                         SectionPos.blockToSectionCoord(room.getX() + MASS),
                         SectionPos.blockToSectionCoord(room.getY() + ROOM_HEIGHT),
                         SectionPos.blockToSectionCoord(room.getZ() + MASS)));
-        ClientWait.until(
-                context, "the room's sections meshed", client -> client.levelRenderer.hasRenderedAllSections());
+        ClientWait.worldDrawn(context);
     }
 
     private void figureStill(
@@ -572,7 +571,7 @@ public class CampaignAtmosphereScenario extends EvidenceScenario {
                 }
             }
         }
-        return client.levelRenderer.hasRenderedAllSections();
+        return ClientWait.isWorldDrawn(client);
     }
 
     private static ServerPlayer player(MinecraftServer server) {
