@@ -1,6 +1,7 @@
 {
   "deepcharter.fuel.first_soot": "Soot from coal or charcoal burned earlier is slowing the engine. Solid fuel in the tank burns first, and a pump fill does not clear soot: only a service at the repair station does.",
   "deepcharter.fuel.can.tooltip": "Holds %s of %s L",
+  "deepcharter.fuel.can.heavy": "Heavy: a full can slows you.",
   "deepcharter.fuel.launch_refused": "Clogged. Repair station: service it, or scrape the flue (free).",
   "deepcharter.fuel.short.deepcharter.biofuel": "BIO",
   "deepcharter.fuel.short.minecraft.charcoal": "CHAR",
@@ -24,6 +25,7 @@
   "message.deepcharter.fuel.can_poured": "Poured %s L in, %s L left in the can",
   "message.deepcharter.fuel.can_poured_last": "Poured %s L in. Refill the can at a FUEL PUMP",
   "message.deepcharter.fuel.can_seated": "Get out (%s), then use the can on the pod",
+  "message.deepcharter.fuel.can_unreadable": "This can has data from another version of the mod",
   "message.deepcharter.fuel.cannot_pay": "The account cannot pay $%s",
   "message.deepcharter.fuel.coolant_full": "The coolant rack is full",
   "message.deepcharter.fuel.no_can": "No fuel can in your pack: buy one here",

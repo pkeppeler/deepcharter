@@ -280,6 +280,7 @@ message.deepcharter.fuel.can_full
 message.deepcharter.fuel.can_poured  10.0 | 10.0
 message.deepcharter.fuel.can_poured_last  10.0
 message.deepcharter.fuel.can_seated  Right Shift
+message.deepcharter.fuel.can_unreadable
 message.deepcharter.fuel.no_can
 message.deepcharter.fuel.cannot_pay  180
 message.deepcharter.fuel.coolant_full

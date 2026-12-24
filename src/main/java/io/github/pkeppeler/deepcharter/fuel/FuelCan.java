@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -69,25 +70,38 @@ public final class FuelCan {
         return can;
     }
 
-    /** The litres in {@code stack}: 0 for an empty can and for anything that is no can. */
+    /** False for a can whose litres another version saved: nothing here pours it, fills it or writes over it. */
+    private static boolean isReadable(ItemStack can) {
+        return !(can.get(FuelRegistry.FUEL_LITRES) instanceof Versioned.Unreadable<FuelLitres>);
+    }
+
+    /** The litres in {@code stack}: 0 for an empty can, an unreadable one and anything that is no can. */
     public static float litres(ItemStack stack) {
         return stack.get(FuelRegistry.FUEL_LITRES) instanceof Versioned.Readable<FuelLitres> readable
                 ? readable.value().litres()
                 : 0f;
     }
 
-    /** The litres {@code can} has room for; 0 for anything that is no can. */
+    /** The litres {@code can} has room for; 0 for an unreadable one and anything that is no can. */
     public static float room(ItemStack can) {
-        if (!can.is(FuelRegistry.FUEL_CAN)) {
+        if (!can.is(FuelRegistry.FUEL_CAN) || !isReadable(can)) {
             return 0f;
         }
         float room = FuelTuning.DEFAULT.can().litres() - litres(can);
         return room < NOTHING ? 0f : room;
     }
 
-    /** The mass of the fuel in {@code stack}, besides the can's own. */
-    public static float fuelMass(ItemStack stack) {
-        return litres(stack) * FuelTuning.DEFAULT.can().massPerLitre();
+    /** The mass of a can and the fuel in it; 0 for anything that is no can. */
+    public static float mass(ItemStack stack) {
+        FuelTuning.Can can = FuelTuning.DEFAULT.can();
+        return stack.is(FuelRegistry.FUEL_CAN) ? can.emptyMass() + litres(stack) * can.massPerLitre() : 0f;
+    }
+
+    /** Why no can {@code player} carries takes fuel, for one who carries a can: each is full, or not to be read. */
+    public static Component whyNotFilled(Player player) {
+        boolean full = player.getInventory().contains(stack -> litres(stack) > 0f);
+        return Component.translatable(
+                full ? "message.deepcharter.fuel.can_full" : "message.deepcharter.fuel.can_unreadable");
     }
 
     /** Whether {@code player} carries a can with fuel in it. */
@@ -121,15 +135,20 @@ public final class FuelCan {
         setLitres(can, FuelTuning.DEFAULT.can().litres());
     }
 
-    /** The can's tooltip line, or none for anything else. */
+    /** The can's tooltip lines, or none for anything else. */
     public static List<Component> tooltip(ItemStack stack) {
-        return stack.is(FuelRegistry.FUEL_CAN)
-                ? List.of(Component.translatable(
-                                "deepcharter.fuel.can.tooltip",
-                                shown(litres(stack)),
-                                FuelTuning.DEFAULT.can().shownLitres())
-                        .withStyle(ChatFormatting.GRAY))
-                : List.of();
+        if (!stack.is(FuelRegistry.FUEL_CAN)) {
+            return List.of();
+        }
+        Component holds = isReadable(stack)
+                ? Component.translatable(
+                        "deepcharter.fuel.can.tooltip",
+                        shown(litres(stack)),
+                        FuelTuning.DEFAULT.can().shownLitres())
+                : Component.translatable("message.deepcharter.fuel.can_unreadable");
+        return List.of(
+                holds.copy().withStyle(ChatFormatting.GRAY),
+                Component.translatable("deepcharter.fuel.can.heavy").withStyle(ChatFormatting.GRAY));
     }
 
     private static void setLitres(ItemStack can, float litres) {
@@ -149,7 +168,8 @@ public final class FuelCan {
 
     private static InteractionResult pour(Player player, InteractionHand hand, PodEntity pod) {
         ItemStack can = player.getItemInHand(hand);
-        if (!can.is(FuelRegistry.FUEL_CAN)) {
+        // A wreck burns nothing, and a click on one salvages it (Wrecks), whatever is in the hand.
+        if (!can.is(FuelRegistry.FUEL_CAN) || player.isSpectator() || Wrecks.isWreck(pod)) {
             return InteractionResult.PASS;
         }
         float held = litres(can);
@@ -157,7 +177,10 @@ public final class FuelCan {
             // An empty can pours nothing, and its player boards with it in hand as with any other item. In chat, since
             // boarding puts vanilla's own line on the action bar.
             if (pod.stranded() && player instanceof ServerPlayer serverPlayer) {
-                serverPlayer.sendSystemMessage(Component.translatable("message.deepcharter.fuel.can_empty"));
+                serverPlayer.sendSystemMessage(Component.translatable(
+                        isReadable(can)
+                                ? "message.deepcharter.fuel.can_empty"
+                                : "message.deepcharter.fuel.can_unreadable"));
             }
             return InteractionResult.PASS;
         }
@@ -217,8 +240,10 @@ public final class FuelCan {
         ServerPlayer player = context.player();
         Optional<ItemStack> can = toFill(player);
         if (can.isEmpty()) {
-            return Optional.of(Component.translatable(
-                    carriesOne(player) ? "message.deepcharter.fuel.can_full" : "message.deepcharter.fuel.no_can"));
+            return Optional.of(
+                    carriesOne(player)
+                            ? whyNotFilled(player)
+                            : Component.translatable("message.deepcharter.fuel.no_can"));
         }
         float room = room(can.get());
         Level level = player.level();

@@ -272,7 +272,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         can.setMessage(canLabel());
         can.active = !full && shortfall <= 0;
         if (full) {
-            can.about(Component.translatable("message.deepcharter.fuel.can_full"));
+            can.about(FuelCan.whyNotFilled(Objects.requireNonNull(minecraft.player, "a player carries it")));
         } else if (shortfall > 0) {
             can.about(Component.translatable("screen.deepcharter.fuel_pump.spare_short", Money.format(shortfall)));
         } else {

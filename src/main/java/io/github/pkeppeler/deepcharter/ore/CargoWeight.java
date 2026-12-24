@@ -38,10 +38,10 @@ public record CargoWeight(float mass) implements TooltipProvider {
 
     /**
      * The mass of the stack's own items, counted by this component; 0 for an item with none. Ore and containers are not
-     * counted here; the fuel in a fuel can is.
+     * counted here. A fuel can has no component of its own: it weighs what is in it.
      */
     public static float of(ItemStack stack) {
         CargoWeight weight = stack.get(OreRegistry.CARGO_WEIGHT);
-        return weight == null ? 0f : (weight.mass() + FuelCan.fuelMass(stack)) * stack.getCount();
+        return (weight == null ? FuelCan.mass(stack) : weight.mass()) * stack.getCount();
     }
 }

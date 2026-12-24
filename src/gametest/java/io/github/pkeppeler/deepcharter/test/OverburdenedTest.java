@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
@@ -405,7 +406,9 @@ public class OverburdenedTest {
                 boolean counted = OreEncumbrance.carriedMass(player) > 0;
                 List<Component> lines = new ItemStack(item)
                         .getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null, TooltipFlag.NORMAL);
-                boolean saysHeavy = has(lines, HEAVY_KEY);
+                // The fuel can says it in words of its own (#2275), which its client hook adds.
+                boolean saysHeavy = has(lines, HEAVY_KEY)
+                        || has(FuelCan.tooltip(new ItemStack(item)), "deepcharter.fuel.can.heavy");
                 // Only ore is hauled in the bay: the solid fuels (#1280) are counted and heavy, and ride in the pack.
                 boolean ore = OreRegistry.typeOf(new ItemStack(item)).isPresent();
                 if (counted != saysHeavy || ore != has(lines, HAUL_KEY)) {

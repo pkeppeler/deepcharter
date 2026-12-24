@@ -203,6 +203,17 @@ public class FuelCanTest {
         helper.succeed();
     }
 
+    @GameTest
+    public void aSpectatorPoursNothing(GameTestHelper helper) {
+        PodEntity pod = pod(helper, PodRegistry.POD);
+        pod.setFuel(0);
+        MockPlayer watcher = holding(helper, "can-watcher", FuelCan.full());
+        watcher.player().setGameMode(GameType.SPECTATOR);
+        use(watcher, pod);
+        expect(helper, pod.fuel() == 0 && FuelCan.litres(held(watcher)) == CAN, "a spectator pours nothing");
+        helper.succeed();
+    }
+
     /** The slot feeds the tank by itself, so a can, which empties only by a player's act, is not pod fuel. */
     @GameTest
     public void theCanIsNotFuelForTheFuelSlot(GameTestHelper helper) {
@@ -266,7 +277,7 @@ public class FuelCanTest {
     }
 
     @GameTest
-    public void theLitresAreSavedAndAnUnknownVersionReadsAsEmpty(GameTestHelper helper) {
+    public void theLitresAreSavedAndAnUnknownVersionIsLeftAlone(GameTestHelper helper) {
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Tag saved = ItemStack.CODEC.encodeStart(ops, FuelCan.full()).getOrThrow();
         ItemStack loaded = ItemStack.CODEC.parse(ops, saved).getOrThrow();
@@ -274,8 +285,21 @@ public class FuelCanTest {
         CompoundTag raw = new CompoundTag();
         raw.putInt("v", 99);
         loaded.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(raw));
-        expect(helper, FuelCan.litres(loaded) == 0f, "an unreadable can reads as empty");
-        expect(helper, FuelCan.room(loaded) == CAN, "and can be filled");
+        expect(helper, FuelCan.litres(loaded) == 0f, "an unreadable can pours nothing");
+        BlockPos pump = pump(helper);
+        MockPlayer buyer = atPump(helper, "can-newer", pump);
+        CharterId charter = found(helper, buyer);
+        TestMoney.deposit(helper.getLevel().getServer(), charter, 100);
+        buyer.player().setItemInHand(InteractionHand.MAIN_HAND, loaded);
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> {
+            expect(helper, fill(buyer, pump).isPresent(), "the pump refuses it");
+            expect(helper, account(helper, charter) == 100, "and charges nothing");
+        });
+        expect(
+                helper,
+                held(buyer).get(FuelRegistry.FUEL_LITRES) instanceof Versioned.Unreadable<FuelLitres> kept
+                        && kept.raw().equals(raw),
+                "what the other version saved is still there");
         helper.succeed();
     }
 

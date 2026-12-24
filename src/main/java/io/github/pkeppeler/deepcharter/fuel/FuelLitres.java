@@ -12,7 +12,7 @@ import net.minecraft.network.codec.StreamCodec;
 /**
  * The litres of pump fuel in a {@link FuelCan}: a component set on the stack, and absent on an empty can. It is saved
  * as {@code deepcharter:fuel_litres}, versioned ({@value #VERSION}): a version this build cannot read is kept as it was
- * read, and the can reads as empty until it is filled again.
+ * read, and nothing pours or fills that can.
  *
  * @param litres above 0 and no more than a can holds; code and the wire refuse anything else
  */

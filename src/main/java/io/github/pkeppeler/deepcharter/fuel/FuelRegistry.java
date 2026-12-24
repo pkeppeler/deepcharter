@@ -48,11 +48,6 @@ public final class FuelRegistry {
             context.modify(Items.COAL, builder -> solid(builder, weight.coal()));
             context.modify(Items.CHARCOAL, builder -> solid(builder, weight.charcoal()));
             context.modify(
-                    FUEL_CAN,
-                    builder -> builder.set(
-                            OreRegistry.CARGO_WEIGHT,
-                            new CargoWeight(FuelTuning.DEFAULT.can().emptyMass())));
-            context.modify(
                     BIOFUEL, builder -> builder.set(OreRegistry.CARGO_WEIGHT, new CargoWeight(weight.biofuel())));
         });
     }
