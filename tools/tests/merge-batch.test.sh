@@ -6,6 +6,9 @@
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"
+# shellcheck source=lib/gh-fixture.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/gh-fixture.sh"
+export GH_FIXTURE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-fixture.sh"
 
 tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 work=$(mktemp -d)
@@ -43,15 +46,17 @@ case "$1 $method" in
     fi
     if [[ $path == */git/ref/heads/* ]]; then git --git-dir="$ORIGIN" rev-parse -q --verify "refs/heads/${path#*/git/ref/heads/}" || exit 1; exit 0; fi
     if [[ $path == */actions/runs\?head_sha=* ]]; then cat "$ST/wfruns" 2>/dev/null || true; exit 0; fi
-    # The client shards' check runs and annotations are JSON, and the tool's own --jq runs over them.
+    # The client shards' check runs and annotations are JSON, and the tool's own --jq runs over them (a case writes them
+    # only where lib/gh-fixture.sh has a jq to run it with).
+    source "$GH_FIXTURE"
     if [[ $path == */commits/*/check-runs* ]]; then
       [[ ! -e $ST/checkruns_fail ]] || { echo "gh: Server Error (HTTP 404)" >&2; exit 1; }
-      jq -r "$jq" "$ST/checkruns" 2>/dev/null || true
+      [[ ! -e $ST/checkruns ]] || gh_fixture_jq "$ST/checkruns" "$jq"
       exit 0
     fi
     if [[ $path == */check-runs/*/annotations* ]]; then
       id=${path%/annotations*}
-      jq -r "$jq" "$ST/annotations.${id##*/}" 2>/dev/null || true
+      [[ ! -e $ST/annotations.${id##*/} ]] || gh_fixture_jq "$ST/annotations.${id##*/}" "$jq"
       exit 0
     fi
     if [[ $path == */actions/runs/*/jobs* ]]; then
@@ -836,31 +841,56 @@ if grep -qF "::warning::$warning_prefix" "$tools/../.github/actions/client-gamet
 else
   fail "near deadline: the client action no longer warns '$warning_prefix': update note_near_deadline in tools/merge-batch.sh"
 fi
-# shard_runs <id name conclusion>...: the batch head's check runs.
+# shard_runs <id:name:conclusion>...: the batch head's check runs. Names and conclusions hold no character JSON escapes.
 shard_runs() {
-  printf '%s\n' "$@" | jq -R 'split(":") | {id: (.[0] | tonumber), name: .[1], conclusion: .[2]}' | jq -s '{check_runs: .}' >"$ST/checkruns"
+  local spec id name conclusion list=
+  for spec in "$@"; do
+    IFS=: read -r id name conclusion <<<"$spec"
+    list+="${list:+,}{\"id\":$id,\"name\":\"$name\",\"conclusion\":\"$conclusion\"}"
+  done
+  echo "{\"check_runs\":[$list]}" >"$ST/checkruns"
 }
 # annotation <id> <level> <message>
-annotation() { jq -n --arg l "$2" --arg m "$3" '[{annotation_level: $l, message: $m}]' >"$ST/annotations.$1"; }
-reset
-mkpr 1; mkpr 2
-shard_runs "11:client-gametest-shard 3:success" "12:client-gametest-shard 8:failure" "13:client-gametest-shard 9:success" \
-  "14:client-gametest-shard 4:skipped" "15:build:success"
-annotation 11 notice "merged-main sha"
-annotation 12 warning "$warning_prefix of the 187 seconds the job deadline left them: rebalance"
-annotation 13 warning "$warning_prefix of the 190 seconds the job deadline left them: rebalance"
-annotation 15 warning "$warning_prefix of something that is no client shard"
-run_b 1 2
-exited "near deadline: the batch still lands" 0
-printed "near deadline: both warned shards are listed" "client shards near their deadline (warning): shard 8 of batch #100, shard 9 of batch #100"
-not_logged "near deadline: a skipped shard is not read" "check-runs/14/annotations"
-not_logged "near deadline: another job is not read" "check-runs/15/annotations"
-reset
-mkpr 1; mkpr 2
-shard_runs "11:client-gametest-shard 3:success"
-annotation 11 warning "some other warning"
-run_b 1 2
-if [[ $out == *"near their deadline"* ]]; then fail "near deadline: no line without the warning (out: $out)"; else pass "near deadline: no line without the warning"; fi
+annotation() { echo "[{\"annotation_level\":\"$2\",\"message\":\"$3\"}]" >"$ST/annotations.$1"; }
+if gh_fixture_available; then
+  # warned_shards: shards 8 and 9 warned, 8 in both attempts of a re-run.
+  warned_shards() {
+    shard_runs "11:client-gametest-shard 3:success" "12:client-gametest-shard 8:failure" "13:client-gametest-shard 9:success" \
+      "14:client-gametest-shard 4:skipped" "15:build:success" "16:client-gametest-shard 8:success"
+    annotation 11 notice "merged-main sha"
+    for id in 12 13 16; do annotation "$id" warning "$warning_prefix of the 187 seconds the job deadline left them"; done
+    annotation 15 warning "$warning_prefix of something that is no client shard"
+  }
+  listed="client shards near their deadline (warning): shard 8 of batch #100, shard 9 of batch #100"
+  reset
+  mkpr 1; mkpr 2
+  warned_shards
+  run_b 1 2
+  exited "near deadline: the batch still lands" 0
+  if grep -qxF "  $listed" <<<"$out"; then pass "near deadline: each warned shard is listed once"; else fail "near deadline: list (out: $out)"; fi
+  not_logged "near deadline: a skipped shard is not read" "check-runs/14/annotations"
+  not_logged "near deadline: another job is not read" "check-runs/15/annotations"
+  if awk '/^git push .*:refs\/heads\/main/ { landed = 1 } /check-runs/ && !landed { exit 1 }' "$LOG"; then
+    pass "near deadline: the shards are read after the landing"
+  else
+    fail "near deadline: a shard was read before the push to main"
+  fi
+  reset
+  mkpr 1; mkpr 2
+  warned_shards
+  printf '1\nERROR: could not read the PR\n' >"$ST/ci.1"
+  run_b 1 2
+  printed "near deadline: a stopped merge is still stopped" "stopped: batch PR #100: ERROR: could not read the PR"
+  printed "near deadline: a stopped merge still lists the shards" "$listed"
+  reset
+  mkpr 1; mkpr 2
+  shard_runs "11:client-gametest-shard 3:success"
+  annotation 11 warning "some other warning"
+  run_b 1 2
+  if [[ $out == *"near their deadline"* ]]; then fail "near deadline: no line without the warning (out: $out)"; else pass "near deadline: no line without the warning"; fi
+else
+  echo "SKIP near deadline: the warned-shard cases need jq (lib/gh-fixture.sh)"
+fi
 reset
 mkpr 1; mkpr 2
 : >"$ST/checkruns_fail"
