@@ -53,6 +53,7 @@ public class WaypointsScenario extends EvidenceScenario {
                             new Place("Gold vein", WaypointMark.DIAMOND, town.offset(-14, -45, 40)),
                             new Place("Great cave", WaypointMark.RING, town.offset(30, -160, 60)),
                             new Place("Far shaft", WaypointMark.SQUARE, town.offset(260, -20, 420))));
+            WreckMarkerScene.objectiveAt(context, singleplayer, "Meet the crew at the pad", town.south(80));
             still(context, "waypoints-ahead", SOUTH, 12f);
             still(context, "waypoint-looked-at-below", 19f, 48f);
             WaypointScene.follow(context, singleplayer, 3);
@@ -63,7 +64,6 @@ public class WaypointsScenario extends EvidenceScenario {
                 tickFrames(context, 1);
             }
 
-            WreckMarkerScene.objectiveAt(context, singleplayer, "Meet the crew at the pad", town.south(80));
             still(context, "waypoint-line-under-the-objective", 150f, 0f);
             WreckMarkerScene.seat(context, singleplayer);
             quiet(context);

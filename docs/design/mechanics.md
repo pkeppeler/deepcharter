@@ -2133,7 +2133,7 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 **In the world.**
 - **An icon at the true place,** seen through rock, always 9 pixels. It fades from 64 blocks to 1,000 and never goes under 160 of 255. The followed one does not fade.
 - **A column from the player's own depth to the place** and no farther. Its near end has a flat cap: that is where to start digging. It shortens as they come level and is gone within 2 blocks. The followed one always has it. The others lose it between 48 and 160 blocks across. It is cut out behind the crosshair and every part of the HUD.
-- **A name only where it is asked for:** on the followed one, on the one nearest the crosshair, and on up to 3 within 24 blocks. A name covers no other icon.
+- **A name only where it is asked for:** on the followed one, on the one nearest the crosshair, and on up to 3 within 24 blocks. A name covers no other icon while there is another place beside its own.
 - **Several at one spot show as one,** `Camp +2`. The followed one is on top, then the one looked at, then the nearest.
 - **The followed one has the line under the objective line,** as the wreck had, while it is out of view. Two arrows never point at one place. There is no pointer at the screen's edge.
 - **The same on foot and in every seat.** Nothing is drawn with the HUD hidden or a screen open.

@@ -49,6 +49,9 @@ public class WaypointHudClientTest implements FabricClientGameTest {
     private static final int COST_ROUNDS = 300;
     private static final int NARROW_WIDTH = 320;
     private static final int NARROW_HEIGHT = 240;
+    /** The most GUI pixels between an icon and its name, so the two read as one thing. */
+    private static final int LABEL_REACH = 30;
+
     private static final float SOUTH = 0f;
     private static final float NORTH = 180f;
 
@@ -175,10 +178,11 @@ public class WaypointHudClientTest implements FabricClientGameTest {
             player.onUpdateAbilities();
         });
         WreckMarkerScene.face(context, singleplayer, ground.above(14), SOUTH, 0f);
-        context.waitTicks(3); // tick-wait: the camera follows
+        context.waitTicks(5); // tick-wait: the camera follows
         context.runOnClient(
                 client -> require(column(client, "Above").isEmpty(), "at its own depth the column is gone"));
         WreckMarkerScene.face(context, singleplayer, ground, SOUTH, 0f);
+        context.waitTicks(5); // tick-wait: the teleport's own facing arrives before the next look
     }
 
     private static void onlyTheFollowedOneHasALine(
@@ -236,6 +240,8 @@ public class WaypointHudClientTest implements FabricClientGameTest {
             for (int[] size : sizes(client)) {
                 ObjectiveHud.Placed line = WaypointHud.line(client, size[0], size[1])
                         .orElseThrow(() -> new AssertionError("no line for " + start + " at " + size[0] + "x" + size[1]
+                                + ", looking " + ClientSession.player(client).getYRot() + ", icons "
+                                + WaypointHud.markers(client, size[0], size[1])
                                 + ", the HUD has " + HudKeepClear.rects(client, size[0], size[1])));
                 ObjectiveHud.place(client, size[0], size[1])
                         .ifPresent(objective -> require(
@@ -324,10 +330,11 @@ public class WaypointHudClientTest implements FabricClientGameTest {
                 player.teleportTo(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5);
             });
             ClientWait.arrived(context, singleplayer.getServer());
+            context.waitTicks(5); // tick-wait: as above
         }
     }
 
-    /** Logs what laying them all out takes in a frame. No limit is held: a software renderer's machine sets the time. */
+    /** Logs what laying them all out takes a frame. No limit is held: the machine under a software renderer sets it. */
     private static void logCost(ClientGameTestContext context, String where) {
         look(context, SOUTH, 20f);
         context.runOnClient(client -> {
@@ -367,18 +374,25 @@ public class WaypointHudClientTest implements FabricClientGameTest {
             placed.label().ifPresent(parts::add);
             for (HudKeepClear.Rect part : parts) {
                 requireClear(part, gauges, at);
-                require(
-                        // An icon alone is drawn under vanilla's rows, not over them.
-                        marker.under()
-                                || VanillaHudRows.clashes(part, size[0], size[1])
-                                        .isEmpty(),
-                        at + ": " + part + " is on vanilla's");
-                requireClear(part, mine, at);
+                if (!marker.under()) {
+                    // An icon alone is drawn under vanilla's lines, not over them.
+                    requireClear(part, vanillaLines(size), at);
+                }
+                if (!marker.under()) {
+                    requireClear(part, mine, at);
+                }
                 require(
                         part.x() >= 0 && part.y() >= 0 && part.right() <= size[0] && part.bottom() <= size[1],
                         at + ": " + part + " runs off the screen");
             }
-            mine.addAll(parts);
+            // An icon alone may lie under a name that has no other place by its own icon.
+            if (!marker.under()) {
+                mine.addAll(parts);
+            }
+            placed.label()
+                    .ifPresent(label -> require(
+                            label.grow(LABEL_REACH).overlaps(placed.icon()),
+                            at + ": the name at " + label + " strays from its icon " + placed.icon()));
         }
         for (List<PlaceColumn.Line> lines :
                 WaypointHud.columns(client, size[0], size[1]).values()) {
@@ -399,6 +413,18 @@ public class WaypointHudClientTest implements FabricClientGameTest {
         AccountHud.placed(client, size[0], size[1]).ifPresent(line -> gauges.add(line.box()));
         ObjectiveHud.place(client, size[0], size[1]).ifPresent(line -> gauges.add(line.box()));
         return gauges;
+    }
+
+    /** The hotbar with the rows over it, and the action bar, whose lines all fit 316 pixels. */
+    private static List<HudKeepClear.Rect> vanillaLines(int[] size) {
+        return VanillaHudRows.rects(size[0], size[1]).stream()
+                .filter(row -> List.of("hotbar", "status rows", "held item name", "action bar")
+                        .contains(row.what()))
+                .map(row -> {
+                    int width = Math.min(row.width(), NARROW_WIDTH);
+                    return new HudKeepClear.Rect(row.what(), (size[0] - width) / 2, row.y(), width, row.height());
+                })
+                .toList();
     }
 
     private static void requireClear(HudKeepClear.Rect rect, List<HudKeepClear.Rect> others, String at) {

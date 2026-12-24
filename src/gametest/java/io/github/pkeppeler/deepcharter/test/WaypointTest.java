@@ -126,10 +126,13 @@ public class WaypointTest {
     @GameTest
     public void whatCannotBeIsRefused(GameTestHelper helper) {
         ServerPlayer player = opened(helper, "waypoint-refused");
+        // level-height: the rule is about the whole world's top and bottom, not a layer's
         int deepest = Depth.of(player.level(), player.level().getMinY());
+        // level-height: as above
+        int highest = Depth.of(player.level(), player.level().getMaxY());
         for (Waypoint.Spot off : List.of(
                 new Waypoint.Spot(0, deepest + 1, 0),
-                new Waypoint.Spot(0, Depth.of(player.level(), player.level().getMaxY()) - 1, 0),
+                new Waypoint.Spot(0, highest - 1, 0),
                 new Waypoint.Spot(Integer.MIN_VALUE, 40, 0),
                 new Waypoint.Spot(0, 40, 40_000_000))) {
             Waypoints.handle(player, new Add("Off the world", WaypointMark.RING, off));

@@ -47,6 +47,9 @@ public final class WaypointHud {
 
     private static final int OPAQUE = 255;
 
+    /** The most GUI pixels between an icon and its name. */
+    private static final int LABEL_REACH = 12;
+
     private static final HudKeepClear.Source LINE_SOURCE = WaypointHud::keepClear;
 
     /** The icons of the frame being drawn: laid out once, for the ones under the HUD and the ones over it. */
@@ -108,7 +111,11 @@ public final class WaypointHud {
     }
 
     /** A place on the screen that an icon goes on: a waypoint's own, or the near end of its column. */
-    private record Anchor(Entry entry, PlaceMarker.Target at, HudKeepClear.Rect icon, double fromMiddle) {}
+    private record Anchor(Entry entry, PlaceMarker.Target at, HudKeepClear.Rect icon, double fromMiddle) {
+        boolean onPlace() {
+            return at.equals(entry.target());
+        }
+    }
 
     private static Optional<Anchor> anchor(
             Entry entry, PlaceMarker.Target at, Camera camera, int guiWidth, int guiHeight) {
@@ -160,6 +167,9 @@ public final class WaypointHud {
         Optional<Anchor> lookedAt = anchors.stream()
                 .filter(anchor -> !anchor.entry().followed() && anchor.fromMiddle() <= look.lookPixels())
                 .min(Comparator.comparingDouble(Anchor::fromMiddle));
+        // The end of a column is drawn with it, and has a name only while the player looks at it.
+        anchors.removeIf(
+                anchor -> !anchor.onPlace() && lookedAt.filter(anchor::equals).isEmpty());
         anchors.sort(Comparator.comparing((Anchor anchor) -> !anchor.entry().followed())
                 .thenComparing(anchor -> lookedAt.filter(anchor::equals).isEmpty())
                 .thenComparingDouble(anchor -> anchor.entry().blocks()));
@@ -168,41 +178,48 @@ public final class WaypointHud {
         Map<Anchor, Integer> more = new HashMap<>();
         for (Anchor anchor : anchors) {
             leaders.stream()
-                    .filter(leader -> leader.icon().overlaps(anchor.icon()))
+                    .filter(leader -> leader.onPlace()
+                            && anchor.onPlace()
+                            && leader.icon().overlaps(anchor.icon()))
                     .findFirst()
                     .ifPresentOrElse(leader -> more.merge(leader, 1, Integer::sum), () -> leaders.add(anchor));
         }
         List<HudKeepClear.Rect> gauges = PlaceMarker.gauges(client, guiWidth, guiHeight, LINE_SOURCE);
-        List<HudKeepClear.Rect> avoid = PlaceMarker.avoid(client, guiWidth, guiHeight, LINE_SOURCE);
+        List<HudKeepClear.Rect> avoid = PlaceMarker.avoid(gauges, guiWidth, guiHeight);
         List<HudKeepClear.Rect> icons = leaders.stream().map(Anchor::icon).toList();
         List<Marker> markers = new ArrayList<>();
         int labels = 0;
         for (Anchor leader : leaders) {
             Entry entry = leader.entry();
             boolean chosen = entry.followed() || lookedAt.filter(leader::equals).isPresent();
-            boolean onPlace = leader.at() == entry.target();
-            boolean near = onPlace
-                    && entry.blocks() <= look.labelBlocks()
+            boolean near = entry.blocks() <= look.labelBlocks()
                     && labels < look.mostLabels()
                     && avoid.stream().noneMatch(leader.icon()::overlaps);
             int alpha = entry.followed() ? OPAQUE : MarkerLook.current().alpha(entry.blocks());
             if (!chosen && !near) {
-                // An icon alone lies under the rest of the HUD, so vanilla's hotbar and its lines may be over it. The
-                // end of a column is drawn with the column.
-                if (onPlace && gauges.stream().noneMatch(leader.icon()::overlaps)) {
+                // An icon alone lies under the rest of the HUD, so vanilla's hotbar and its lines may be over it.
+                if (gauges.stream().noneMatch(leader.icon()::overlaps)) {
                     PlaceMarker.place(client.font, camera, leader.at(), guiWidth, guiHeight, gauges, List.of(), alpha)
                             .ifPresent(
                                     placed -> markers.add(new Marker(entry.target(), entry.followed(), true, placed)));
                 }
                 continue;
             }
-            // A name goes over no other icon: a place that is not seen is worse than a name farther from its own.
+            // A name goes over no other icon where it has a place by its own. Ringed by icons it goes over one, as a
+            // name far from its icon says nothing.
             List<HudKeepClear.Rect> clearOf = new ArrayList<>(avoid);
             icons.stream().filter(icon -> icon != leader.icon()).forEach(clearOf::add);
             List<Component> lines = List.of(
                     named(entry, more.getOrDefault(leader, 0)), entry.target().distance());
-            Optional<PlaceMarker.Placed> placed =
-                    PlaceMarker.place(client.font, camera, leader.at(), guiWidth, guiHeight, clearOf, lines, alpha);
+            Optional<PlaceMarker.Placed> placed = PlaceMarker.place(
+                            client.font, camera, leader.at(), guiWidth, guiHeight, clearOf, lines, alpha)
+                    .filter(WaypointHud::isNamedBeside)
+                    .or(() -> PlaceMarker.place(
+                                    client.font, camera, leader.at(), guiWidth, guiHeight, avoid, lines, alpha)
+                            .filter(WaypointHud::isNamedBeside))
+                    // In a corner beside the hotbar there is no room for it at all.
+                    .or(() -> PlaceMarker.place(
+                            client.font, camera, leader.at(), guiWidth, guiHeight, avoid, List.of(), alpha));
             if (placed.isEmpty()) {
                 continue;
             }
@@ -214,6 +231,13 @@ public final class WaypointHud {
             markers.add(new Marker(entry.target(), entry.followed(), false, placed.get()));
         }
         return markers;
+    }
+
+    /** Whether the label is near enough to its icon that the two read as one. */
+    private static boolean isNamedBeside(PlaceMarker.Placed placed) {
+        return placed.label()
+                .filter(label -> label.grow(LABEL_REACH).overlaps(placed.icon()))
+                .isPresent();
     }
 
     private static Component named(Entry entry, int more) {
@@ -348,7 +372,10 @@ public final class WaypointHud {
                                 target,
                                 guiWidth,
                                 guiHeight,
-                                PlaceMarker.avoid(client, guiWidth, guiHeight, LINE_SOURCE),
+                                PlaceMarker.avoid(
+                                        PlaceMarker.gauges(client, guiWidth, guiHeight, LINE_SOURCE),
+                                        guiWidth,
+                                        guiHeight),
                                 List.of(),
                                 OPAQUE)
                         .isPresent();
