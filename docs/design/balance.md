@@ -1,26 +1,133 @@
 # The balance: prices, ore and how fast a player climbs
 
-The audit of issue #2294, begun on main at 7a1dbbe3d and brought up to 7d8514fbd (both 2026-12-23). It changes no price, no ore, no fuel value and no drill value. The drill's speed is taken as given.
+The audit of issue #2294, begun on main at 7a1dbbe3d with the six questions of issue #2316 added on 2026-12-24. It changes no price, no ore, no fuel value and no drill value. The drill's speed is taken as given.
 
-The figures come from the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)). Today's are always in [`balance/snapshot.txt`](../../balance/snapshot.txt), which CI holds to the game. The tables here are of the second commit.
+The figures come from the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)). Today's are always in [`balance/snapshot.txt`](../../balance/snapshot.txt), which CI holds to the game. The tables here are of that day.
 
 **All minutes are play after the first pod reaches layer 1.** The opening before that took about 20 minutes in the playtest.
 
 ## What it says
 
-1. **A player who digs steadily finishes the Mole in about 27 minutes.** That is every part they would want in layer 1: 16 purchases in 7 dives, more than two a dive. No landing goes by with nothing to buy.
-2. **A player who buys only what takes them deeper is through everything that is built in just under 2 hours.** One who buys everything takes about 4 hours 40.
-3. **A crew of four climbs about as fast as one player** when each fits out their own pod, because four pods earn four hauls and need four sets of parts: their Moles are finished between minutes 20 and 26. Buying for one pod first, a crew has its main parts at tier 2 in about 20 minutes.
+Six questions ([ADR 0230](../adr/0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md)), asked of today's game. The first three fail a build outside their range; what today's game misses is listed in `BalanceModelTest` for #2267.
 
-What the figures should be is not said here. The targets come with [#2316](https://github.com/pkeppeler/deepcharter/issues/2316), and the prices that meet them with #2267.
+1. **Pace: too quick in layer 1.** One player who digs steadily is ready for layer 2 after 24 minutes and 6 dives; the target is 45 to 75. They are ready for layer 3 after 2 hours 5 and for layer 4 after 3 hours 20.
+2. **Payoff: 12 upgrades do nothing a player notices.** They are cargo bays 2 to 4, engines 1, 3 and 4, drills 3 and 4, the brace, liner 2, coolant 3 and heat shield 3.
+3. **Stakes: right in layer 1, wrong below it.** Giving up a Mole costs 11 minutes of digging in layer 1 and 8 in layer 2. Towing a bigger pod home costs more minutes than that (9 in layer 3, 6 in layer 4), and a crew with no money cannot get one back at all.
+4. **Choice: guarding the pod first is another game.** It is ready for layer 2 soonest (13 minutes against 20 and 22) and for layer 3 far later (70 against 28 and 30), because the guards are dear and a pilot can do without most of them.
+5. **Crew: the last waits longest at the start.** In a crew of four the first pod is ready for layer 2 after 18 minutes and the last after 30.
+6. **Extras: everything takes about 4 hours 20,** for one player and for four. Only the hull and the cargo bay hold back layer 2 when they are not for sale, and only the drill and the cargo bay hold back layers 3 and 4.
+
+## The six answers
+
+Minutes are play after the first pod reaches layer 1. A pod is **ready** for a layer when an average dive there brings home at least half of what the layer's best pod would with nothing to hurt it, lands with 30% of the tank and wrecks at most one time in twenty.
+
+**Pace** (hard: 45 to 75 for layer 2)
+
+| Ready for | One player | A crew of four, first to last |
+|---|---|---|
+| layer 2 | 24 | 18 to 30 |
+| layer 3 | 125 | 120 to 140 |
+| layer 4 | 200 | 180 to 230 |
+
+**Payoff** (hard: at least 5% on one of the three). What each upgrade does in the layer where a build that buys it gets the most from it, or alone on that layer's own pod. Haul is dollars a minute, reach how deep the pod gets and comes back on its tank, survive how many dives' harm the hull takes. In bold: too little.
+
+| Upgrade | Layer | Haul | Reach | Survive |
+|---|---|---|---|---|
+| cargo bay 1 | 1 | +22% | 0 | -17% |
+| drill 1 | 2 | +19% | 0 | -12% |
+| fuel tank 1 | 1 | +2% | +30% | -3% |
+| hull 1 | 1 | +6% | 0 | +109% |
+| **engine 1** | 2 | 0 | 0 | 0 |
+| **brace 1** | 1 | 0 | 0 | 0 |
+| **cargo bay 2** | 1 | 0 | 0 | 0 |
+| drill 2 | 2 | +11% | 0 | 0 |
+| fuel tank 2 | 1 | 0 | +31% | 0 |
+| hull 2 | 1 | +3% | 0 | +122% |
+| sounder 1 | 1 | +3% | 0 | +189% |
+| coolant 1 | 1 | +4% | 0 | +230% |
+| coolant 2 | 1 | 0 | 0 | +112% |
+| engine 2 | 2 | +9% | 0 | -6% |
+| radiator 1 | 2 | +4% | 0 | +16% |
+| liner 1 | 2 | +19% | 0 | +85% |
+| heat shield 1 | 2 | +18% | 0 | +42% |
+| **liner 2** | 2 | -1% | 0 | +2% |
+| sounder 2 | 2 | 0 | 0 | +84% |
+| heat shield 2 | 2 | +1% | 0 | +18% |
+| radiator 2 | 2 | +7% | 0 | +28% |
+| **cargo bay 3** | 3 | 0 | 0 | 0 |
+| **drill 3** | 3 | +2% | 0 | 0 |
+| fuel tank 3 | 3 | 0 | +29% | 0 |
+| hull 3 | 3 | +16% | 0 | +73% |
+| **engine 3** | 3 | +3% | 0 | -4% |
+| **coolant 3** | 3 | 0 | 0 | 0 |
+| **heat shield 3** | 3 | 0 | 0 | 0 |
+| radiator 3 | 3 | +1% | 0 | +27% |
+| **cargo bay 4** | 4 | 0 | 0 | 0 |
+| **drill 4** | 4 | +3% | 0 | 0 |
+| fuel tank 4 | 4 | 0 | +36% | 0 |
+| hull 4 | 4 | +17% | 0 | +63% |
+| **engine 4** | 4 | 0 | 0 | 0 |
+| radiator 4 | 4 | +1% | 0 | +52% |
+
+What the model does not measure, and only states:
+
+- sight: scanner 1, lights 1, lights 2, console 1, locator 1, console 2, scanner 2, return gauge 1, locator 2, return gauge 2, scanner 3, console 3, lights 3, listener 1, lights 4, scanner 4
+- slag brick: spoil hopper 1
+- time on foot: suit heat 1, suit pressure 1, suit air 1, suit heat 2, suit pressure 2, suit air 2, suit heat 3, suit pressure 3, suit air 3
+- the next layer: prospector restore, badger restore
+
+**Stakes** (hard: 0.5 to 3 towed home, 9 to 18 given up, and a way back for every pod). Minutes of digging one player needs to earn it back, in the layer's own pod. A crew of four on one account needs a quarter of it. A wreck's parts are not counted: buying a Mole's five main parts again after giving it up is $3,250, about 17 minutes of layer 1.
+
+| Layer | A wreck towed home | Given up | A dry tank | A lost hold | A gas pocket | Lava |
+|---|---|---|---|---|---|---|
+| 1 | 1.1 | 10.9 | 0.5 | 3.2 | 0.2 | 0.1 |
+| 2 | 0.8 | 8.0 | 0.4 | 2.5 | 0.3 | 0.1 |
+| 3 | 8.9 | it cannot be | 0.2 | 3.4 | 0.2 | 0.0 |
+| 4 | 5.5 | it cannot be | 0.0 | 2.0 | 0.1 | 0.0 |
+
+**Choice** (a warning): the minute each build is ready. A build buys its own kind of part first, then what takes it deeper.
+
+| Ready for | Haul first | Reach first | Survive first | A crew of four, haul, reach, survive |
+|---|---|---|---|---|
+| layer 2 | 20 | 22 | 13 | 18, 20, 8 |
+| layer 3 | 28 | 30 | 70 | 36, 40, 75 |
+| layer 4 | 58 | 60 | 120 | 100, 105, 120 |
+
+**Crew** and **extras** are in the lists above and in the snapshot, with the upgrades that a cheaper part outdoes.
+
+## Danger
+
+Counted by the same pilots who count ore (`CaveOreSurveyTest`, `balance/cave-ore.txt`). The top two zones have none but falls.
+
+| Zone | Gas, for 100 rows bored | Gas, for 100 ores off walls | Lava, for 100 rows | Lava, for 100 ores | Falls counted | Blocks of a fall |
+|---|---|---|---|---|---|---|
+| Topsoil Claims | 0 | 0 | 0 | 0 | 86 | 29 |
+| Stone Benches | 0 | 0 | 0 | 0 | 20 | 18 |
+| Deep Claim | 4 | 2 | 13 | 8 | 9 | 13 |
+| Upper Levels | 4 | 5 | 10 | 8 | 99 | 19 |
+| Shift Change | 8 | 8 | 23 | 14 | 21 | 13 |
+| Prospectors Run | 15 | 17 | 44 | 33 | 5 | 6 |
+| Garden | 6 | 25 | 7 | 1 | 87 | 84 |
+| Spore Fields | 12 | 46 | 8 | 3 | 69 | 97 |
+| Quiet | 10 | 35 | 15 | 3 | 73 | 58 |
+| Seep | 23 | 57 | 22 | 4 | 0 |  |
+| Drowned Road | 23 | 56 | 22 | 7 | 0 |  |
+| Black Water | 15 | 61 | 10 | 5 | 0 |  |
+| Basin | 20 | 72 | 14 | 5 | 0 |  |
+
+- **A gas pocket** takes 0.164 hull a metre of depth, less by the radiator and by a sounder that bleeds it: about 40 to 50 of a stock Mole's 100 at the bottom of layer 1. A sounder also lets the pilot step round three pockets in four.
+- **Lava** takes 10 hull a second, less by the radiator. A liner holds it off while its bricks last, coolant puts it out, a shield burns bricks in place of hull. A bare pod sits in it for 2.6 seconds each time.
+- **A fall** counts when nobody brakes, one in twenty. Falls in layer 4 end in water and take nothing.
+- **A pilot goes home** with 40% of the hull left. A wreck is towed home with its hold and restored; the time and the money are in the dive.
+- Not in it: the breach crust, creatures, spores, a leaking cab, lining by hand, and lava that flows in later from beyond the bore. Shafts already dug are taken as safe.
 
 ## The five things most out of line
 
-1. **Weight ends almost every dive, so most of the hauling parts do nothing.** This is physics and not a rule of the model. A pod's thrust is 0.16 at most and falls with its load, and gravity takes 0.08, so with half its engine's power in cargo it does not climb at all. For a stock engine that is about 10 light ores. (The model's pilot keeps half of their best climb, which costs them less than one ore more.) The first cargo bay already has 15 slots. Bays 2 to 5 ($450 to $23,750) haul no more ore. The four engines a built pod takes cost $6,463 together and lift about 2 or 3 light ores more. No dive in today's climb burns more than 9 litres, so tanks 3 and 4 (22 and 30 litres) are never needed for a haul.
-2. **The top zone's caves fill the hold at once, with plain ore.** More than half of the top zone is open cave, and a pilot passes an ore about every two blocks they fly. **Gold on the walls is not the cause.** It is under 2% of the ore there. Of 86 caves flown, 19 showed any gold in their first 16 ores, and none a seam of it. A pilot who takes the better half of what they see finishes the Mole in about the same time with no gold on walls at all (26 minutes against 27, or 30 against 27 if they stay in layer 1 to buy every extra). One who takes only the best ore in ten gains 4 minutes from it, and one in fifteen 11, but layer 1 is fast for all of them without it. So rarer gold, option 1 of #2267, would not slow the start by much for anyone.
-3. **Going down inside layer 1 pays less, not more.** With the same pod a minute in the top zone earns about $220, and in Stone Benches and Deep Claim, where gas and lava start, about $160. The deeper zones have few caves.
-4. **The layers pay in jumps.** A minute earns about $190 in layer 1, $370 in layer 2, $620 in layer 3 and $2,400 in layer 4. Layer 2 holds a player who buys everything for an hour and a half. In layer 4, about five dives pay for a $23,750 part.
-5. **Running costs hardly count.** A tank of fuel costs $10 and a haul sells for $450 to $750. In the top zone fuel, repairs and all come to about 4% of the haul. Fuel limits a dive by its litres, never by its price.
+1. **Weight ends almost every dive, so most of the hauling parts do nothing.** This is physics and not a rule of the model. A pod's thrust is 0.16 at most and falls with its load, and gravity takes 0.08, so with half its engine's power in cargo it does not climb at all. For a stock engine that is about 10 light ores. (The model's pilot keeps half of their best climb, which costs them less than one ore more.) The first cargo bay already has 15 slots. Bays 2 to 5 ($450 to $23,750) haul no more ore. The four engines a built pod takes cost $6,463 together and lift about 2 or 3 light ores more. No dive in today's climb burns more than 9 litres, so tanks 3 and 4 (22 and 30 litres) are never needed for a haul: they pass above for reach alone.
+2. **The top zone's caves fill the hold at once, with plain ore.** More than half of the top zone is open cave, and a pilot passes an ore about every two blocks they fly. **Gold on the walls is not the cause.** It is under 2% of the ore there. Of 86 caves flown, 19 showed any gold in their first 16 ores, and none a seam of it. A pilot who takes the better half of what they see has a Mole's best parts no later with no gold on walls at all (26 minutes against 33: which landing a purchase falls on moves it more than the gold does). One who takes only the best ore in ten gains 6 minutes from it, and one in fifteen 12, but layer 1 is fast for all of them without it. So rarer gold, option 1 of #2267, would not slow the start by much for anyone.
+3. **Going down inside layer 1 pays less, not more.** With the same pod a minute in the top zone earns about $220, in Stone Benches about $160 and in Deep Claim, where gas and lava start, about $130. The deeper zones have few caves.
+4. **The layers pay in jumps.** A minute earns about $190 in layer 1, $370 in layer 2, $620 in layer 3 and $2,200 in layer 4. Layer 2 holds a player who buys everything for an hour and 40 minutes. A stock Mole earns only about $100 there, so going down with nothing bought no longer pays. In layer 4, about five dives pay for a $23,750 part.
+5. **Running costs hardly count where nothing hurts.** A tank of fuel costs $10 and a haul sells for $450 to $750. In the top zone fuel, repairs and all come to about 2% of the haul. In Deep Claim repairs and charges take almost a third. Fuel limits a dive by its litres, never by its price.
 
 Also: 11 parts ($23,750 to $118,750) are in the price list and no built pod takes them.
 
@@ -35,47 +142,54 @@ One playtest was timed (2026-12-22, `/deepcharter rampup`). The model is run wit
 
 - **The first row proves nothing:** the 8 seconds a pilot spends on each ore were chosen to land near it. The second row was not fitted.
 - **The second row is a loose test.** "All the upgrades" is read as the five main tracks (drill, hull, engine, tank, bay) at tier 2, the best a Mole takes. The playtest did not say, nor how many shared the account, and the two readings lie to either side of what was played.
-- The test allows 25% on the first. For the second, what was played has to lie between the two: the model may be about 14% slower than it is or 24% faster before it fails. It uses that day's prices, so a new price cannot fail it. One timed session is thin: the marks of the next playtest should go into the same test.
+- The test allows 25% on the first. For the second, what was played has to lie between the two: the model may be about 16% slower than it is or 24% faster before it fails. The parts and layer 1's ores are at that day's prices, so a new price for those cannot fail it. Fuel, repairs, charges, finds and message bonuses are today's. One timed session is thin: the marks of the next playtest should go into the same test.
 
 ## What it assumes
 
-Each of these is a judgment. The last column is how far the curve moves when the number is a third lower or higher, at the end of the Mole, the Prospector, the Badger and layer 4's parts.
+Each of these is a judgment. The last column is how far the climb moves when the number is a third lower or higher, to the nearest 5%, at the end of the Mole, the Prospector, the Badger and layer 4's parts. One at 15% or more is worth measuring in play: `tools/playlog.py` reads what a session logged.
 
-| Assumption | Value | A third off moves the curve |
+| Assumption | Value | A third off moves the climb |
 |---|---|---|
-| Ores in sight for each one taken, the dearest first | 2 | 2 to 16% |
-| Seconds in town between two dives | 60 | 9 to 12% |
-| Seconds to notice an ore on a wall, reach it and line up | 8 | 5 to 11% |
-| Seconds the first tow takes, for the tow job's $250 | 300 | 1 to 6% |
-| Share of the ore in a bore's path that is kept | 0.7 | under 3% |
-| Share of its best climb that a pod keeps under a full load | 0.5 | under 3% |
-| Hull points lost on a dive | 20 | under 3% |
-| Blasting charges used on a dive, below the top zone | 1 | under 3% |
-| Share of the tank kept as spare | 0.2 | none |
+| Seconds in lava each time a bore opens some (the bore bot that climbs out) | 2.6 | about 20% |
+| Share of the hull left at which a pilot goes home | 0.4 | about 20% |
+| Ready: share of the layer's best undisturbed haul | 0.5 | about 20% |
+| Ores in sight for each one taken, the dearest first | 2 | about 15% |
+| Seconds to notice an ore on a wall, reach it and line up | 8 | about 10% |
+| Seconds in town between two dives | 60 | about 10% |
+| Seconds a tow takes: the tow job's, and each wreck's | 300 | about 5% |
+| Blasting charges used on a dive, below the top zone | 1 | about 5% |
+| Share of the ore in a bore's path that is kept | 0.7 | next to nothing |
+| Share of the tank kept as spare | 0.2 | next to nothing |
+| Share of its best climb that a pod keeps under a full load | 0.5 | next to nothing |
+| Hull points lost to small bumps on a dive | 5 | next to nothing |
+| Share of the pockets a sounder marks that the pilot steps round (the bore bot) | 0.75 | next to nothing |
+| Share of the drops into a cave that a pilot does not brake | 0.05 | next to nothing |
+| Ready: share of the tank left on landing | 0.3 | next to nothing |
+| Ready: chance of a wreck on a dive | 0.05 | next to nothing |
 
 **How picky a pilot is** cannot be told from outside, so here is the whole range. Being picky pays, up to a point: past one in ten the tank ends the dive.
 
 | Takes one ore in | 1 | 2 | 3 | 4 | 6 | 8 | 10 | 15 |
 |---|---|---|---|---|---|---|---|---|
-| Mole finished, minutes | 32 | 27 | 24 | 24 | 24 | 22 | 21 | 24 |
-| The same with no gold on walls | 36 | 26 | 28 | 27 | 25 | 25 | 25 | 35 |
+| A Mole's best parts, minutes | 48 | 33 | 24 | 24 | 24 | 22 | 21 | 24 |
+| The same with no gold on walls | 44 | 26 | 28 | 27 | 25 | 25 | 27 | 36 |
 
 A few minutes up or down there is only which landing a purchase falls on.
 
-**Luck.** The model takes the average of what a cave holds. Rolled ore by ore for 200 charters, the Mole is finished in 27 to 31 minutes for eight in ten of them (30 in the middle), and in 23 to 27 for a pilot who takes one ore in eight. For the same climb, layer 1 alone, the average says 27 and 26, so luck and whole ores move a charter by about one dive either way. The best haul of all of them sold for $1,230. The survey's seams of gold are rare and big, so one lucky player can still do better than any figure here.
+**Luck.** The model takes the average of what a cave holds. Rolled ore by ore for 200 charters who stay in layer 1, a Mole has its best parts in 24 to 28 minutes for eight in ten of them (27 in the middle), and in 20 to 24 for a pilot who takes one ore in eight. So luck moves a charter by about one dive either way. The best haul of all of them sold for $1,190 at today's prices. The survey's seams of gold are rare and big, so one lucky player can still do better than any figure here.
 
 **In the survey,** where a pilot flies through real caves: they reach ore 4 blocks off, and leave a cave after 24 blocks with none. A third off either number moves the curve by 5% at most. A cave is flown until 400 ores are off its walls. It was 60 at first, and then zones ran dry in the model that do not in the ground: that made today's layer 1 look slower than it is.
 
 It also assumes that a player:
 
 - buys the cheapest thing their pod can use, as soon as they can pay;
-- works a layer from the top down, and goes a layer deeper once the five main parts are the best their pod takes;
+- works a layer from the top down, and goes a layer deeper once their pod is ready for it, or once nothing is left to buy that could make it so;
 - builds the outpost on layer 1's floor for layers 2 and 3, and one on layer 3's floor for layer 4, and flies home to shop;
 - finds the Prospector and the Badger with their catalysts, which lie at the wrecks;
 - flies the tow job's wreck home after their second dive;
 - in a crew, flies a pod each, and fits out one pod first.
 
-**What it cannot know:** skill, getting lost, building, crafting, talking, dying, and time spent looking around. It has no danger in it either: every dive costs the same 20 hull, so the hull, radiator, liner and heat shield look worthless here (#2316). All of these make real play slower. Read a figure as "about this, for someone who only digs", and the brackets as a pilot a third quicker or slower.
+**What it cannot know:** skill, getting lost, building, crafting, talking, dying, and time spent looking around. Of danger it has gas, lava and falls and no more. All of these make real play slower. Read a figure as "about this, for someone who only digs", and the brackets as a pilot a third quicker or slower.
 
 **Left out, with the reason:**
 
@@ -85,7 +199,7 @@ It also assumes that a player:
 - The weight of the spoil hopper's load. Full, with its brick rack, it weighs 12.8, about a quarter of what a stock pod can lift, so a pilot who uses it hauls about a quarter less ore.
 - What the opening gives: the ore of the road's vein, which pays the first repair and the first scanner before layer 1 is reached (#2193). The model's pilots start with nothing and buy the scanner after their first dive.
 - The pads of layer 3 on. A plate and its trips are bought by choice, to save a flight.
-- Losses and debt. A write-off costs $2,000, about 11 minutes of layer 1.
+- Giving up a wreck, and debt: every wreck here is towed home.
 - What is planned and not built: layers 5 to 8 and their ores, the Hauler, the Crawler, the Behemoth, the scanner map's add-ons (#2264).
 
 ## Today's curve
@@ -94,100 +208,100 @@ Prices are after the trade-in of the part below (a quarter of its price). "Worth
 
 | Part | Price | Worth, in minutes of its layer | Solo, everything | Solo, straight down | Crew of four, first pod | Crew of four, all pods |
 |---|---|---|---|---|---|---|
-| cargo bay 1 | $200 | 1.1 | 3 (2 to 3) | 3 | 3 | 5 |
-| cargo bay 2 | $450 | 2.4 | 18 (15 to 20) | 14 | 14 | 15 |
-| cargo bay 3 | $1,125 | 1.8 | 130 (105 to 155) | 32 | 115 | 175 |
-| cargo bay 4 | $4,688 | 2.0 | 220 (180 to 260) | 75 | 200 | 230 |
+| cargo bay 1 | $200 | 1.0 | 3 (2 to 3) | 3 | 3 | 5 |
+| cargo bay 2 | $450 | 2.3 | 18 (15 to 20) | 14 | 18 | 20 |
+| cargo bay 3 | $1,125 | 1.8 | 130 (105 to 155) | 34 | 120 | 150 |
+| cargo bay 4 | $4,688 | 2.1 | 210 (170 to 250) | 65 | 190 | 230 |
 | cargo bay 5 | $23,750 | | no built pod takes it | | | |
-| drill 1 | $200 | 1.1 | 6 (4 to 7) | 3 | 6 | 5 |
-| drill 2 | $450 | 2.4 | 20 (18 to 24) | 14 | 18 | 20 |
-| drill 3 | $1,125 | 1.8 | 135 (110 to 160) | 38 | 120 | 175 |
-| drill 4 | $4,688 | 2.0 | 230 (190 to 270) | 85 | 200 | 230 |
+| drill 1 | $200 | 1.0 | 6 (4 to 7) | 3 | 6 | 6 |
+| drill 2 | $450 | 2.3 | 20 (18 to 24) | 14 | 18 | 22 |
+| drill 3 | $1,125 | 1.8 | 130 (105 to 155) | 34 | 120 | 155 |
+| drill 4 | $4,688 | 2.1 | 220 (175 to 250) | 70 | 200 | 230 |
 | drill 5 | $23,750 | | no built pod takes it | | | |
 | drill 6 | $118,750 | | no built pod takes it | | | |
-| fuel tank 1 | $200 | 1.1 | 6 (4 to 7) | 6 | 6 | 8 |
-| fuel tank 2 | $450 | 2.4 | 20 (18 to 24) | 18 | 18 | 22 |
-| fuel tank 3 | $1,125 | 1.8 | 140 (110 to 165) | 42 | 120 | 175 |
-| fuel tank 4 | $4,688 | 2.0 | 240 (200 to 280) | 95 | 200 | 240 |
+| fuel tank 1 | $200 | 1.0 | 6 (4 to 7) | 6 | 6 | 8 |
+| fuel tank 2 | $450 | 2.3 | 20 (18 to 24) | 18 | 18 | 26 |
+| fuel tank 3 | $1,125 | 1.8 | 135 (105 to 165) | 38 | 125 | 155 |
+| fuel tank 4 | $4,688 | 2.1 | 220 (180 to 260) | 80 | 200 | 230 |
 | fuel tank 5 | $23,750 | | no built pod takes it | | | |
 | fuel tank 6 | $118,750 | | no built pod takes it | | | |
-| hull 1 | $200 | 1.1 | 6 (4 to 16) | 6 | 6 | 8 |
-| hull 2 | $450 | 2.4 | 24 (20 to 28) | 20 | 18 | 26 |
-| hull 3 | $1,125 | 1.8 | 145 (115 to 170) | 46 | 125 | 175 |
-| hull 4 | $4,688 | 2.0 | 250 (210 to 300) | 105 | 210 | 240 |
+| hull 1 | $200 | 1.0 | 6 (4 to 16) | 6 | 6 | 8 |
+| hull 2 | $450 | 2.3 | 24 (20 to 28) | 20 | 18 | 30 |
+| hull 3 | $1,125 | 1.8 | 135 (110 to 165) | 42 | 125 | 155 |
+| hull 4 | $4,688 | 2.1 | 230 (190 to 270) | 85 | 200 | 230 |
 | hull 5 | $23,750 | | no built pod takes it | | | |
 | hull 6 | $118,750 | | no built pod takes it | | | |
-| engine 1 | $200 | 1.1 | 14 (12 to 16) | 6 | 14 | 11 |
-| engine 2 | $450 | 2.4 | 28 (22 to 32) | 20 | 20 | 26 |
-| engine 3 | $1,125 | 1.8 | 150 (120 to 175) | 52 | 130 | 180 |
-| engine 4 | $4,688 | 2.0 | 260 (210 to 310) | 115 | 210 | 250 |
+| engine 1 | $200 | 1.0 | 14 (12 to 16) | 6 | 14 | 11 |
+| engine 2 | $450 | 1.2 | 34 (28 to 40) | 20 | 18 | 38 |
+| engine 3 | $1,125 | 1.8 | 140 (115 to 170) | 42 | 130 | 160 |
+| engine 4 | $4,688 | 2.1 | 230 (190 to 270) | 90 | 210 | 230 |
 | engine 5 | $23,750 | | no built pod takes it | | | |
 | engine 6 | $118,750 | | no built pod takes it | | | |
-| radiator 1 | $500 | 1.3 | 42 (34 to 50) |  | 36 | 50 |
-| radiator 2 | $1,125 | 3.0 | 85 (70 to 105) |  | 80 | 90 |
-| radiator 3 | $4,688 | 7.6 | 190 (155 to 220) |  | 165 | 190 |
-| radiator 4 | $23,750 | 10 | 280 (230 to 330) |  | 250 | 270 |
+| radiator 1 | $500 | 1.4 | 44 (34 to 50) |  | 32 | 48 |
+| radiator 2 | $1,125 | 3.1 | 90 (70 to 105) |  | 80 | 85 |
+| radiator 3 | $4,688 | 7.6 | 180 (150 to 220) |  | 170 | 190 |
+| radiator 4 | $23,750 | 11 | 260 (210 to 300) |  | 240 | 250 |
 | radiator 5 | $118,750 | | no built pod takes it | | | |
 | scanner 1 | $100 | 0.5 | 3 (2 to 3) | 3 | 3 | 3 |
-| scanner 2 | $475 | 2.5 | 28 (22 to 50) |  | 36 | 44 |
-| scanner 3 | $1,125 | 1.8 | 155 (125 to 180) |  | 130 | 180 |
-| scanner 4 | $4,688 | 2.0 | 270 (220 to 320) |  | 210 | 250 |
+| scanner 2 | $475 | 1.3 | 44 (34 to 50) |  | 18 | 48 |
+| scanner 3 | $1,125 | 1.8 | 140 (115 to 175) |  | 130 | 160 |
+| scanner 4 | $4,688 | 2.1 | 240 (200 to 280) |  | 210 | 230 |
 | scanner 5 | $23,750 | | no built pod takes it | | | |
-| lights 1 | $125 | 0.7 | 3 (2 to 3) |  | 3 | 3 |
+| lights 1 | $125 | 0.6 | 3 (2 to 3) |  | 3 | 3 |
 | lights 2 | $344 | 1.8 | 14 (12 to 16) |  | 14 | 15 |
-| lights 3 | $1,157 | 1.9 | 160 (130 to 190) |  | 135 | 180 |
-| lights 4 | $3,438 | 1.5 | 210 (175 to 250) |  | 190 | 230 |
+| lights 3 | $1,157 | 1.9 | 155 (125 to 180) |  | 140 | 165 |
+| lights 4 | $3,438 | 5.6 | 200 (165 to 240) |  | 190 | 230 |
 | spoil hopper 1 | $100 | 0.5 | 3 (2 to 3) |  | 3 | 3 |
-| liner 1 | $500 | 1.3 | 46 (38 to 56) |  | 40 | 50 |
-| liner 2 | $875 | 2.4 | 60 (50 to 75) |  | 54 | 65 |
-| sounder 1 | $400 | 1.1 | 32 (26 to 38) |  | 26 | 30 |
-| sounder 2 | $900 | 2.4 | 65 (54 to 80) |  | 60 | 70 |
-| brace 1 | $200 | 1.1 | 14 (12 to 16) |  | 14 | 11 |
-| heat shield 1 | $750 | 2.0 | 56 (46 to 65) |  | 54 | 60 |
-| heat shield 2 | $1,063 | 2.9 | 70 (58 to 85) |  | 65 | 75 |
-| heat shield 3 | $2,188 | 3.5 | 165 (135 to 200) |  | 145 | 180 |
-| coolant 1 | $400 | 1.1 | 32 (26 to 38) |  | 26 | 34 |
-| coolant 2 | $400 | 1.1 | 32 (26 to 38) |  | 26 | 34 |
-| coolant 3 | $1,125 | 1.8 | 155 (125 to 180) |  | 135 | 180 |
-| console 1 | $200 | 0.5 | 32 (26 to 38) |  | 26 | 30 |
-| console 2 | $450 | 1.2 | 38 (30 to 44) |  | 30 | 40 |
-| console 3 | $1,125 | 1.8 | 160 (125 to 190) |  | 135 | 180 |
-| locator 1 | $200 | 0.5 | 32 (26 to 38) |  | 26 | 30 |
-| locator 2 | $700 | 1.9 | 52 (42 to 60) |  | 50 | 54 |
-| listener 1 | $2,500 | 4.0 | 175 (140 to 200) |  | 150 | 180 |
-| return gauge 1 | $500 | 1.3 | 46 (38 to 56) |  | 40 | 50 |
-| return gauge 2 | $1,125 | 3.0 | 90 (75 to 110) |  | 85 | 95 |
-| suit heat 1 | $450 | 1.2 | 38 (30 to 44) |  | 30 | 40 |
-| suit heat 2 | $1,100 | 3.0 | 75 (60 to 90) |  | 70 | 80 |
-| suit heat 3 | $2,500 | 6.7 | 110 (85 to 130) |  | 100 | 165 |
-| suit pressure 1 | $450 | 1.2 | 42 (34 to 44) |  | 30 | 44 |
-| suit pressure 2 | $1,100 | 3.0 | 80 (65 to 100) |  | 75 | 85 |
-| suit pressure 3 | $2,500 | 6.7 | 115 (95 to 140) |  | 105 | 170 |
-| suit air 1 | $550 | 1.5 | 52 (42 to 60) |  | 44 | 54 |
-| suit air 2 | $1,400 | 3.8 | 95 (80 to 115) |  | 90 | 100 |
-| suit air 3 | $3,000 | 4.9 | 180 (145 to 210) |  | 155 | 180 |
-| prospector restore | $2,500 | 6.7 | 125 (100 to 155) | 28 | 110 | 170 |
-| badger restore | $8,000 | 13 | 200 (165 to 240) | 65 | 190 | 230 |
+| liner 1 | $500 | 1.4 | 48 (38 to 56) |  | 36 | 54 |
+| liner 2 | $875 | 2.4 | 65 (50 to 75) |  | 56 | 65 |
+| sounder 1 | $400 | 1.1 | 28 (24 to 34) |  | 22 | 34 |
+| sounder 2 | $900 | 2.4 | 70 (54 to 80) |  | 60 | 65 |
+| brace 1 | $200 | 1.0 | 14 (12 to 16) |  | 14 | 11 |
+| heat shield 1 | $750 | 2.0 | 58 (46 to 70) |  | 52 | 58 |
+| heat shield 2 | $1,063 | 2.9 | 75 (58 to 85) |  | 65 | 70 |
+| heat shield 3 | $2,188 | 3.6 | 160 (130 to 190) |  | 145 | 170 |
+| coolant 1 | $400 | 1.1 | 28 (24 to 34) |  | 22 | 38 |
+| coolant 2 | $400 | 1.1 | 28 (24 to 34) |  | 22 | 38 |
+| coolant 3 | $1,125 | 1.8 | 145 (120 to 175) |  | 135 | 160 |
+| console 1 | $200 | 0.5 | 28 (24 to 34) |  | 22 | 34 |
+| console 2 | $450 | 1.2 | 34 (28 to 40) |  | 26 | 44 |
+| console 3 | $1,125 | 1.8 | 145 (120 to 180) |  | 135 | 165 |
+| locator 1 | $200 | 0.5 | 28 (24 to 34) |  | 22 | 34 |
+| locator 2 | $700 | 1.9 | 52 (42 to 65) |  | 46 | 58 |
+| listener 1 | $2,500 | 4.1 | 165 (135 to 200) |  | 155 | 175 |
+| return gauge 1 | $500 | 1.4 | 48 (38 to 56) |  | 36 | 54 |
+| return gauge 2 | $1,125 | 3.1 | 95 (75 to 110) |  | 85 | 90 |
+| suit heat 1 | $450 | 1.2 | 38 (32 to 46) |  | 26 | 44 |
+| suit heat 2 | $1,100 | 3.0 | 80 (65 to 95) |  | 70 | 75 |
+| suit heat 3 | $2,500 | 6.8 | 105 (85 to 130) |  | 100 | 115 |
+| suit pressure 1 | $450 | 1.2 | 38 (32 to 46) |  | 32 | 44 |
+| suit pressure 2 | $1,100 | 3.0 | 85 (65 to 100) |  | 75 | 80 |
+| suit pressure 3 | $2,500 | 6.8 | 120 (95 to 140) |  | 110 | 115 |
+| suit air 1 | $550 | 1.5 | 52 (42 to 65) |  | 42 | 54 |
+| suit air 2 | $1,400 | 3.8 | 100 (80 to 120) |  | 90 | 100 |
+| suit air 3 | $3,000 | 4.9 | 175 (140 to 210) |  | 160 | 180 |
+| prospector restore | $2,500 | 6.8 | 125 (100 to 150) | 28 | 120 | 140 |
+| badger restore | $8,000 | 13 | 200 (160 to 230) | 58 | 180 | 230 |
 
 ## What a dive earns
 
-In the layer's own pod (Mole, Mole, Prospector, Badger) with the best main parts it takes (drill, hull, engine, tank, bay), starting at the zone's top. Below layer 1 it sells at the outpost for 80%.
+In the layer's own pod (Mole, Mole, Prospector, Badger) with the best main parts it takes (drill, hull, engine, tank, bay), and nothing else, starting at the zone's top. Below layer 1 it sells at the outpost for 80%. "Cut short" is the share of dives that went home for the hull's sake: with no sounder, liner or coolant a Mole can hardly work Prospectors Run at all.
 
-| Zone | Minutes | Ores | Sells for | Costs | A minute |
-|---|---|---|---|---|---|
-| Topsoil Claims | 3.1 | 9 | $700 | $27 | $220 |
-| Stone Benches | 3.8 | 10 | $700 | $89 | $160 |
-| Deep Claim | 4.0 | 10 | $740 | $90 | $160 |
-| Upper Levels | 2.6 | 8 | $1,200 | $91 | $430 |
-| Shift Change | 3.3 | 9 | $1,300 | $96 | $360 |
-| Prospectors Run | 3.7 | 8 | $1,500 | $100 | $380 |
-| Garden | 3.4 | 5 | $2,300 | $95 | $650 |
-| Spore Fields | 3.2 | 4 | $2,300 | $93 | $690 |
-| Quiet | 3.3 | 3 | $3,500 | $93 | $1,000 |
-| Seep | 1.6 | 3 | $4,100 | $84 | $2,500 |
-| Drowned Road | 1.9 | 3 | $5,300 | $86 | $2,700 |
-| Black Water | 2.1 | 3 | $5,200 | $87 | $2,400 |
-| Basin | 2.2 | 2 | $8,100 | $87 | $3,600 |
+| Zone | Minutes | Ores | Sells for | Costs | A minute | Cut short |
+|---|---|---|---|---|---|---|
+| Topsoil Claims | 3.1 | 9 | $700 | $12 | $220 | 0% |
+| Stone Benches | 3.8 | 10 | $700 | $75 | $160 | 0% |
+| Deep Claim | 3.7 | 9 | $680 | $210 | $130 | 36% |
+| Upper Levels | 2.6 | 8 | $1,200 | $130 | $410 | 1% |
+| Shift Change | 2.4 | 6 | $790 | $270 | $220 | 89% |
+| Prospectors Run | 1.9 | 1 | $150 | $280 | -$70 | 100% |
+| Garden | 3.4 | 5 | $2,300 | $230 | $610 | 7% |
+| Spore Fields | 3.1 | 4 | $2,000 | $330 | $540 | 46% |
+| Quiet | 3.3 | 3 | $3,300 | $300 | $910 | 33% |
+| Seep | 1.6 | 3 | $4,000 | $410 | $2,200 | 17% |
+| Drowned Road | 1.9 | 3 | $4,800 | $510 | $2,300 | 53% |
+| Black Water | 2.1 | 3 | $4,800 | $460 | $2,100 | 46% |
+| Basin | 2.2 | 2 | $7,500 | $490 | $3,200 | 53% |
 
 ## Where ore is
 
@@ -264,13 +378,13 @@ Three curves were offered on 2026-12-23. The user liked C, and then found that o
 
 | | Today | A: 1.4 times | B: 2 times | C: 4 times |
 |---|---|---|---|---|
-| Mole finished, buying everything | 27 min | 34 min | 47 min | 1 h 36 |
-| Upgrades and dives in layer 1 | 16 in 7 | 15 in 9 | 15 in 13 | 15 in 27 |
-| Most dives in a row with nothing bought | 0 | 0 | 1 | 3 |
-| Mole finished, straight down | 21 min | 31 min | 41 min | 1 h 17 |
-| Prospector, buying everything | 2 h 5 | 2 h 14 | 2 h 30 | 3 h 22 |
-| Prospector, straight down | 28 min | 38 min | 48 min | 1 h 25 |
-| A crew of four's Moles, buying everything | 21 to 25 min | 20 to 39 min | 37 min to 1 h | 1 h 12 to 2 h 19 |
+| Ready for layer 2, buying everything | 24 min | 31 min | 44 min | 1 h 20 |
+| Upgrades and dives in layer 1 | 14 in 6 | 14 in 8 | 14 in 12 | 14 in 23 |
+| Most dives in a row with nothing bought | 0 | 0 | 1 | 2 |
+| Ready for layer 2, straight down | 21 min | 24 min | 34 min | 1 h 5 |
+| Prospector, buying everything | 2 h 6 | 2 h 20 | 2 h 34 | 3 h 22 |
+| Prospector, straight down | 28 min | 36 min | 46 min | 1 h 19 |
+| The last of a crew of four ready for layer 2 | 29 min | 32 min | 56 min | 2 h 5 |
 
 The first upgrade does not move in any of them. In a crew the last player waits longest, because one account fits out one pod first.
 

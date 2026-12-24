@@ -193,20 +193,20 @@ answer pace layer 4: one player is ready after 200 min, 70 since they began on t
 answer crew layer 2: the last of 4 is ready 12 min after the first, WARNING: over half as long again
 answer crew layer 3: the last of 4 is ready 22 min after the first
 answer crew layer 4: the last of 4 is ready 44 min after the first
-answer payoff cargo_bay 1: in layer 1, haul +22%, reach +0%, survive -5%
-answer payoff drill 1: in layer 1, haul +19%, reach +0%, survive +0%
-answer payoff fuel_tank 1: in layer 1, haul +3%, reach +30%, survive -3%
+answer payoff cargo_bay 1: in layer 1, haul +22%, reach +0%, survive -17%
+answer payoff drill 1: in layer 2, haul +19%, reach +0%, survive -12%
+answer payoff fuel_tank 1: in layer 1, haul +2%, reach +30%, survive -3%
 answer payoff hull 1: in layer 1, haul +6%, reach +0%, survive +109%
-answer payoff engine 1: in layer 1, haul +0%, reach +0%, survive +0%
+answer payoff engine 1: in layer 2, haul +0%, reach +0%, survive +0%
 answer payoff brace 1: in layer 1, haul +0%, reach +0%, survive +0%
 answer payoff cargo_bay 2: in layer 1, haul +0%, reach +0%, survive +0%
-answer payoff drill 2: in layer 1, haul +11%, reach +0%, survive +0%
+answer payoff drill 2: in layer 2, haul +11%, reach +0%, survive +0%
 answer payoff fuel_tank 2: in layer 1, haul +0%, reach +31%, survive +0%
-answer payoff hull 2: in layer 1, haul +37%, reach +0%, survive +122%
-answer payoff sounder 1: in layer 2, haul +13%, reach +0%, survive +189%
-answer payoff coolant 1: in layer 2, haul +17%, reach +0%, survive +230%
-answer payoff coolant 2: in layer 2, haul +6%, reach +0%, survive +112%
-answer payoff engine 2: in layer 2, haul +9%, reach +0%, survive +0%
+answer payoff hull 2: in layer 1, haul +3%, reach +0%, survive +122%
+answer payoff sounder 1: in layer 1, haul +3%, reach +0%, survive +189%
+answer payoff coolant 1: in layer 1, haul +4%, reach +0%, survive +230%
+answer payoff coolant 2: in layer 1, haul +0%, reach +0%, survive +112%
+answer payoff engine 2: in layer 2, haul +9%, reach +0%, survive -6%
 answer payoff radiator 1: in layer 2, haul +4%, reach +0%, survive +16%
 answer payoff liner 1: in layer 2, haul +19%, reach +0%, survive +85%
 answer payoff heat_shield 1: in layer 2, haul +18%, reach +0%, survive +42%
@@ -217,7 +217,7 @@ answer payoff radiator 2: in layer 2, haul +7%, reach +0%, survive +28%
 answer payoff cargo_bay 3: in layer 3, haul +0%, reach +0%, survive +0%
 answer payoff drill 3: in layer 3, haul +2%, reach +0%, survive +0%
 answer payoff fuel_tank 3: in layer 3, haul +0%, reach +29%, survive +0%
-answer payoff hull 3: in layer 3, haul +22%, reach +0%, survive +73%
+answer payoff hull 3: in layer 3, haul +16%, reach +0%, survive +73%
 answer payoff engine 3: in layer 3, haul +3%, reach +0%, survive -4%
 answer payoff coolant 3: in layer 3, haul +0%, reach +0%, survive +0%
 answer payoff heat_shield 3: in layer 3, haul +0%, reach +0%, survive +0%
@@ -270,15 +270,15 @@ answer choice layer 4, one player: ready after haul first 58, reach first 60, su
 answer choice layer 2, a crew of 4: ready after haul first 18, reach first 20, survive first 8 min, WARNING: over half as long again
 answer choice layer 3, a crew of 4: ready after haul first 36, reach first 40, survive first 75 min, WARNING: over half as long again
 answer choice layer 4, a crew of 4: ready after haul first 100, reach first 105, survive first 120 min
-answer choice drill 2: WARNING: hull 2 costs no more, does no less of anything and more of something
+answer choice hull 2: WARNING: coolant 1 costs no more, does no less of anything and more of something
 answer choice sounder 1: WARNING: coolant 1 costs no more, does no less of anything and more of something
 answer choice coolant 2: WARNING: sounder 1 costs no more, does no less of anything and more of something
-answer choice engine 2: WARNING: sounder 1 costs no more, does no less of anything and more of something
-answer choice radiator 1: WARNING: sounder 1 costs no more, does no less of anything and more of something
+answer choice engine 2: WARNING: drill 2 costs no more, does no less of anything and more of something
+answer choice radiator 1: WARNING: liner 1 costs no more, does no less of anything and more of something
 answer choice heat_shield 1: WARNING: liner 1 costs no more, does no less of anything and more of something
-answer choice sounder 2: WARNING: coolant 1 costs no more, does no less of anything and more of something
-answer choice heat_shield 2: WARNING: sounder 1 costs no more, does no less of anything and more of something
-answer choice radiator 2: WARNING: sounder 1 costs no more, does no less of anything and more of something
+answer choice sounder 2: WARNING: liner 1 costs no more, does no less of anything and more of something
+answer choice heat_shield 2: WARNING: liner 1 costs no more, does no less of anything and more of something
+answer choice radiator 2: WARNING: liner 1 costs no more, does no less of anything and more of something
 answer choice radiator 3: WARNING: hull 3 costs no more, does no less of anything and more of something
 answer choice radiator 4: WARNING: hull 4 costs no more, does no less of anything and more of something
 answer extras core for layer 2: hull, cargo_bay; every other track is an extra
