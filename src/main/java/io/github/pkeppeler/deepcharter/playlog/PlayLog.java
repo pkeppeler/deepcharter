@@ -150,7 +150,8 @@ public final class PlayLog {
     }
 
     /**
-     * Runs {@code deed} as {@code player}'s: money that moves inside it is theirs in the log. Null for money that nobody
+     * Runs {@code deed} as {@code player}'s: money that moves inside it is theirs in the log. Null for money that
+     * nobody
      * moved, such as a message's bonus, even inside another player's action.
      */
     public static <T> T acting(@Nullable ServerPlayer player, Supplier<T> deed) {

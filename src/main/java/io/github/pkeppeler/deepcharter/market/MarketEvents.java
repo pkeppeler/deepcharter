@@ -20,8 +20,8 @@ public final class MarketEvents {
             });
 
     /**
-     * Ore has left the holds of {@code pods}, as {@code why} says: sold, withdrawn or handed to a work order. {@code paid}
-     * is what a work order's reward paid when this delivery completed it, else 0.
+     * Ore has left the holds of {@code pods}, as {@code why} says: sold, withdrawn or handed to a work order.
+     * {@code paid} is what a work order's reward paid when this delivery completed it, else 0.
      */
     public static final Event<Taken> TAKEN =
             EventFactory.createArrayBacked(Taken.class, listeners -> (server, pods, why, paid) -> {

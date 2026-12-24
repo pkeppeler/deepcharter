@@ -444,7 +444,8 @@ public final class PodCargo {
     }
 
     /**
-     * Ends every change to the hold: mirrors it, and tells the play log what ore and finds went in or out since the last
+     * Ends every change to the hold: mirrors it, and tells the play log what ore and finds went in or out since
+     * the last
      * one, so that a move inside the hold is nothing.
      */
     private void moved(PodEntity pod, HoldReason why) {
