@@ -2,6 +2,9 @@
 
 A charter's account and debt change only inside `CharterData.move`, which writes the money line; only `CharterData` says
 money moved, and only `PodCargo` says a hold did.
+
+A new `Charter` made with another balance, or a method of `Charter` that calls `withAccount`, is not looked for here:
+`balance/money-moves.txt` lists both, and `EconomyTest` fails on a line that is new.
 """
 import re
 import tempfile

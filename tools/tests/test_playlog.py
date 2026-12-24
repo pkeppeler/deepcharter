@@ -216,10 +216,13 @@ class PlayLog(unittest.TestCase):
         sold = dive(1, 8.0, 180, **{"in": {"mined/ironium": 4}, "out": {"sold/ironium": 2, "dumped/ironium": 1,
                                                                          "tally/ironium": 1}})
         wrecked = dive(1, 14.0, 180, ores={"ironium": 3}, result="wreck", **{"in": {"mined/ironium": 3}, "out": {}})
-        self.write([sold, wrecked, {"v": 1, "type": "moved", "in": {}, "out": {"salvaged/ironium": 3}}])
+        self.write([sold, wrecked, {"v": 1, "type": "moved", "in": {"mined/ironium": 2},
+                                   "out": {"salvaged/ironium": 3}}])
         text = self.report()
         self.assertIn("layer 1: mined 7, sold 2, dumped 1, lost 3; also out: tally 1\n", text)
-        self.assertIn("out of a hold outside dives: salvaged 3", text)
+        self.assertIn("into a hold outside dives: mined 2\n", text)
+        self.assertIn("out of a hold outside dives: salvaged 3\n", text)
+        self.assertIn("a strongbox is not counted", text)
 
     def test_a_stay_written_twice_is_counted_once(self) -> None:
         self.write([session(1, 0.0, 9.0, "dive"), session(1, 0.0, 12.0, "loss")])

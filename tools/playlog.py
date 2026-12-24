@@ -291,8 +291,11 @@ def ore_lines(lines: list[dict]) -> list[str]:
     """Ore mined, sold, dumped and lost to a wreck in each layer's dives, and every other way it left a hold."""
     layers: dict[int, Counter] = defaultdict(Counter)
     outside: Counter = Counter()
+    gained: Counter = Counter()
     for line in lines:
         if line["type"] == "moved":
+            for key, number in line["in"].items():
+                gained[key.split("/")[0]] += number
             outside.update({key.split("/")[0]: number for key, number in line["out"].items()})
         elif line["type"] == "dive" and "in" in line:
             found = layers[line["layer"]]
@@ -309,9 +312,13 @@ def ore_lines(lines: list[dict]) -> list[str]:
         also = f"; also out: {tally(others)}" if others else ""
         out.append(f"layer {layer}: mined {found['mined']}, sold {found['sold']}, dumped {found['dumped']}, "
                    f"lost {found['lost']}{also}")
+    if gained:
+        out.append(f"into a hold outside dives: {tally(gained)}")
     if outside:
         out.append(f"out of a hold outside dives: {tally(outside)}")
-    return out if len(out) > 1 else [*out, "no dive says what moved"]
+    if len(out) == 1:
+        return [*out, "no dive says what moved"]
+    return [*out, "a strongbox is not counted: ore put in one reads as out by_hand"]
 
 
 def cannot_buy(session: dict, prices: dict[tuple[str, int], int]) -> bool:

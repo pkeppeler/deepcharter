@@ -883,6 +883,46 @@ public class PlayLogTest {
         });
     }
 
+    /** A stop in mid-dive leaves the dive's ore for its line, whoever has the controls by then. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aStopInMidDiveLeavesTheOreForTheDivesLine(GameTestHelper helper) {
+        staged(helper, X + 896, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            MockPlayer miner = pilot(stage, "LogFirstPilot");
+            MockPlayer relief = pilot(stage, "LogSecondPilot");
+            TestCharters.join(helper, server, charter, founder, miner.player());
+            TestCharters.join(helper, server, charter, founder, relief.player());
+            PodEntity pod = boarded(stage, miner);
+            long from = size(stage);
+            out(stage, pod);
+            load(pod, OreType.IRONIUM, 1);
+            miner.player().stopRiding();
+            board(stage, relief, pod);
+            load(pod, OreType.IRONIUM, 1);
+            PlayLog.poll(server);
+            PlayLog.stopping(server);
+            if (!PlayLogLines.after(server, from, "moved").isEmpty()) {
+                throw failure(helper, "a dive still out keeps its counts: %s", linesAfter(stage, from));
+            }
+            Tag saved = PlayLogData.CODEC
+                    .encodeStart(NbtOps.INSTANCE, PlayLogData.get(server))
+                    .getOrThrow();
+            WorldData.replace(
+                    server,
+                    PlayLogData.TYPE,
+                    PlayLogData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow());
+            back(stage, pod);
+            sell(stage, relief, terminal(stage, 0, TerminalTypes.ORE_PROCESSOR));
+            has(
+                    stage,
+                    one(stage, from, "dive"),
+                    "{\"in\":{\"mined/ironium\":2},\"out\":{\"sold/ironium\":2},\"result\":\"sale\"}");
+            pod.discard();
+            miner.leave();
+            relief.leave();
+        });
+    }
+
     /** A pod that a command or the void takes is in the log, and one the mod places as a wreck is only found. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodTakenByACommandOrTheVoidIsLogged(GameTestHelper helper) {

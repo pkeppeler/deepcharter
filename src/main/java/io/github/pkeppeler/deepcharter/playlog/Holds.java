@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -39,6 +40,18 @@ final class Holds {
             PlayLogData.get(server).changed();
         }
         return moves;
+    }
+
+    /**
+     * Writes what every hold has counted that no dive will: the counts of a pod on a dive are saved with it, and go on
+     * that dive's line when it ends.
+     */
+    static void writeOutsideDives(MinecraftServer server, PlayLogData.State state) {
+        for (UUID pod : List.copyOf(state.holds.keySet())) {
+            if (state.dives.values().stream().noneMatch(dive -> dive.pod().equals(pod))) {
+                write(server, state, pod);
+            }
+        }
     }
 
     /** Writes what the hold of {@code pod} has counted, when it has anything. */

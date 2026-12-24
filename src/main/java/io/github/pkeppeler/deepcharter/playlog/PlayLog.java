@@ -101,9 +101,7 @@ public final class PlayLog {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 Sessions.leave(server, player);
             }
-            state(server)
-                    .ifPresent(
-                            state -> List.copyOf(state.holds.keySet()).forEach(pod -> Holds.write(server, state, pod)));
+            state(server).ifPresent(state -> Holds.writeOutsideDives(server, state));
         });
     }
 
