@@ -34,7 +34,7 @@ final class CrewFeed {
      */
     private static final int COPIED = 128;
 
-    /** Once the client has it all, what changes is gathered for this long, as a digging pod changes a cube each tick. */
+    /** Once the client has it all, what changes is gathered for this long: a digging pod changes a cube each tick. */
     private static final int GATHER_TICKS = 20;
 
     private final Executor worker;

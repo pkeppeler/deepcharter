@@ -21,7 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Shares a player's waypoints with their charter (#2290, ADR 0237). To share one needs no part; to see the others' does:
+ * Shares a player's waypoints with their charter (#2290, ADR 0237). To share one needs no part, to see the others' does:
  * a player sees them aboard a pod with the crew map, and goes on seeing them on foot until they board a pod without it
  * or log out. What is sent is checked every {@link #CHECK_TICKS} and goes out when it differs from what the client has.
  * Never throws: unreadable records share nothing.

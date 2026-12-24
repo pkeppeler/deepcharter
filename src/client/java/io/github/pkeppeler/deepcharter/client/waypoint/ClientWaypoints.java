@@ -43,7 +43,7 @@ public final class ClientWaypoints {
         return client.player == null ? WaypointState.NONE : Waypoints.of(client.player);
     }
 
-    /** The waypoint list: the player's wreck first, while there is one, then their own, oldest first, then their crew's. */
+    /** The waypoint list: the player's wreck, while there is one, then their own, oldest first, then their crew's. */
     public static List<WaypointRow> rows(Minecraft client) {
         WaypointState state = state(client);
         List<WaypointRow> rows = new ArrayList<>();

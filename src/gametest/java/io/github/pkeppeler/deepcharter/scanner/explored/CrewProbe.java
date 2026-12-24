@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * A crew's explored maps with no players and no running clock, and what one of them is sent of the others' (#2290), as
- * their client lays it out. The merge runs on the caller's thread, so a payload is ready the tick after it is asked for.
+ * their client lays it out. The merge runs on the caller's thread, so a payload is ready the tick after it is asked.
  */
 public final class CrewProbe {
     private final ServerLevel level;

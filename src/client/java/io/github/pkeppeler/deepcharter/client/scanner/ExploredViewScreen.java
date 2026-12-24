@@ -1021,14 +1021,13 @@ public final class ExploredViewScreen extends Screen {
                 at.x() - ICON_HALF - 1, at.y() - ICON_HALF - 1, 2 * ICON_HALF + 3, 2 * ICON_HALF + 3);
     }
 
+    /** Writes a mark's name beside it: whole, else cut short, and where it is off the cut at last with no distance. */
     private void nameMark(Pane pane, MapLabels labels, Mark mark, ScreenPosition at, int off) {
-        for (String name : List.of(mark.name(), CrtText.cut(font, mark.name(), SHORT_NAME))) {
-            Component text = off == 0
-                    ? Component.literal(name)
-                    : Component.translatable(
-                            "screen.deepcharter.explored.waypoint_away",
-                            name,
-                            pane.plane().offset(off));
+        String cut = CrtText.cut(font, mark.name(), SHORT_NAME);
+        List<Component> names = off == 0
+                ? List.of(Component.literal(mark.name()), Component.literal(cut))
+                : List.of(away(pane, mark.name(), off), away(pane, cut, off), Component.literal(cut));
+        for (Component text : names) {
             int beside = ICON_HALF + 1 + 2 * CLEAR;
             int width = labels.width(text);
             int row = at.y() - LETTERS / 2;
@@ -1039,6 +1038,11 @@ public final class ExploredViewScreen extends Screen {
                 return;
             }
         }
+    }
+
+    private static Component away(Pane pane, String name, int off) {
+        return Component.translatable(
+                "screen.deepcharter.explored.waypoint_away", name, pane.plane().offset(off));
     }
 
     /** The waypoint's place that a right click at the pointer means: what the line under the map names there. */
