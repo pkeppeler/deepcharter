@@ -129,7 +129,7 @@ public class DroneDuckClientTest implements FabricClientGameTest {
         }
     }
 
-    /** Muting the voice or opening a screen in the middle of a transmission releases its duck, and undoing it takes it back. */
+    /** A mute or a screen in the middle of a transmission releases its duck, and undoing it takes it back. */
     private static void releases(ClientGameTestContext context, HeardSounds heard) {
         float ducked = SoundTuning.DEFAULT.voiceDuck();
         try (var _ = QuietTransmissions.shown()) {
