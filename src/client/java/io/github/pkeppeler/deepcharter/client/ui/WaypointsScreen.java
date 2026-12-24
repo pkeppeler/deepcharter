@@ -220,8 +220,8 @@ public final class WaypointsScreen extends CrtScreen {
     }
 
     /**
-     * The name of {@code entry} as it fits its row. One of the player's own is whole on its own screen; a crewmate's has
-     * none, so there the waypoint's name is cut and not whose it is.
+     * The name of {@code entry} as it fits its row. One of the player's own is whole on its own screen. A crewmate's
+     * has none, so there the waypoint's name is cut and not whose it is.
      */
     private String cut(WaypointRow entry) {
         int room = wordsRoom(contentWidth(MARGIN));

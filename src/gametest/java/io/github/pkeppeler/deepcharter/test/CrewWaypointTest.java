@@ -273,7 +273,7 @@ public class CrewWaypointTest {
         helper.succeed();
     }
 
-    /** The record can hold more of a player's than they can have, as their own list was lost: what is sent still fits. */
+    /** The record can hold more of a player's than they can have, once their own list is lost: what is sent fits. */
     @GameTest(maxTicks = 200)
     public void moreThanThereCanBeIsStillSent(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
