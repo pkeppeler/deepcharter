@@ -413,7 +413,7 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** The case that rule was made for, and cannot see: a hopper with nothing to feed is emptied, so it does no harm. */
+    /** The case that rule was made for, and cannot see: a hopper with nothing to feed is emptied, so does no harm. */
     @GameTest
     public void aHopperComesWithWhatItFeeds(GameTestHelper helper) {
         Questions game = new Questions(WhatIf.AS_IT_IS);
