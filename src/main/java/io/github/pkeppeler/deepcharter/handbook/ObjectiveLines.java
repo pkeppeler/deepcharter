@@ -4,12 +4,14 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -128,7 +130,7 @@ public final class ObjectiveLines {
             if (mole.isPresent()) {
                 next = next.withMoleAt(
                         GlobalPos.of(mole.get().level().dimension(), mole.get().blockPosition()));
-                next = scanner(mole.get(), next);
+                next = scanner(server, mole.get(), next);
             }
             next = walking(player, next);
             // Restored or gone: a later wreck is told of again.
@@ -145,14 +147,32 @@ public final class ObjectiveLines {
         });
     }
 
-    /** Which Mole has had a scanner. A part bought for another charter does nothing, so it does not count. */
-    private static ObjectiveMemory scanner(PodEntity mole, ObjectiveMemory memory) {
+    /**
+     * Which Mole has had a scanner. A part bought for another charter does nothing, so it does not count. A bare Mole
+     * in a charter with a scanner on a bigger pod counts too: that is where its scanner went, in a world whose memory
+     * was saved before this was kept. A scanner on another Mole does not (#2284: each pilot buys their own).
+     */
+    private static ObjectiveMemory scanner(MinecraftServer server, PodEntity mole, ObjectiveMemory memory) {
         Optional<UUID> pod = Optional.of(mole.getUUID());
         if (PodComponents.effectiveTier(mole, ComponentTrack.SCANNER) > 0) {
             return memory.withScannedMole(pod);
         }
-        boolean voidPart = PodComponents.partOf(mole, ComponentTrack.SCANNER).isPresent();
-        return voidPart && memory.scannedMole().equals(pod) ? memory.withScannedMole(Optional.empty()) : memory;
+        if (PodComponents.partOf(mole, ComponentTrack.SCANNER).isPresent()) {
+            return memory.scannedMole().equals(pod) ? memory.withScannedMole(Optional.empty()) : memory;
+        }
+        return biggerPodHasScanner(server, mole) ? memory.withScannedMole(pod) : memory;
+    }
+
+    private static boolean biggerPodHasScanner(MinecraftServer server, PodEntity mole) {
+        Optional<HangarData> hangar = HangarData.readable(server);
+        return PodComponents.ownerCharter(mole)
+                .flatMap(charter -> hangar.map(data -> data.held(charter.id())))
+                .orElse(Set.of())
+                .stream()
+                .flatMap(id -> Hangar.podOf(server, id).stream())
+                .anyMatch(pod -> !pod.chassis().isTug()
+                        && !pod.chassis().equals(Chassis.MOLE)
+                        && PodComponents.effectiveTier(pod, ComponentTrack.SCANNER) > 0);
     }
 
     private static ObjectiveMemory walking(ServerPlayer player, ObjectiveMemory memory) {

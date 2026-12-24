@@ -271,9 +271,15 @@ public class RoadRulesTest {
                     Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)).add(0, 0, 8);
             pod.setPos(pad);
             SpareFuel.hand(server(helper), mock.player());
+            // Falling with no thrust is not landed: getting out there drops the pilot (#2339).
+            pod.setOnGround(false);
+            expectLine(helper, mock.player(), "road.land_to_take");
+            pod.setOnGround(true);
             expectLine(helper, mock.player(), "road.out_to_take");
             mock.player().getInventory().add(new ItemStack(TownFuse.ITEM));
             expectLine(helper, mock.player(), "road.out_to_fit");
+            pod.setOnGround(false);
+            expectLine(helper, mock.player(), "road.land_to_fit");
             // Lit, and the Mole just short of the pad: onto it, not on to the east.
             WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> {
                 pod.setPos(pad.add(-(ColonyTuning.DEFAULT.padSize() / 2.0 + 8), 0, 0));

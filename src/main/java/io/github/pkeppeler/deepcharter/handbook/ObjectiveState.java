@@ -40,6 +40,8 @@ public enum ObjectiveState {
     DRIVING_LOW,
     /** Below, with a full hold. */
     DRIVING_HOLD_FULL,
+    /** Driving a pod with another on its cable, away from home. */
+    TOWING,
     /** Driving a tug while their Mole, no wreck, is below or away. */
     TUG_TO_MOLE,
     DRIVING_NEVER_FLOWN,
