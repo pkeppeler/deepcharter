@@ -327,7 +327,7 @@ class Model:
         self.bones = {}
 
     def bone(self, name, parent, pivot):
-        self.bones[name] = {"parent": parent, "pivot": stable(pivot), "cubes": []}
+        self.bones[name] = {"parent": parent, "pivot": pivot, "cubes": []}
 
     def add(self, bone, cube):
         cube.engine_uv = self.engine_uv

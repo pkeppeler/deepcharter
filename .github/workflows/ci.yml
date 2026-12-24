@@ -377,8 +377,8 @@ jobs:
           echo "::notice title=ci-tier::$([ "$FULL" = true ] && echo full || echo pr)"
           [ "$NEEDED" = true ] || echo "::notice title=ci-gradle::skipped"
 
-  # The tool tests run as parallel jobs: the Python unit tests in three parts, the shell tests in four, and the gate checks
-  # on fixtures (Gradle, tool-gates below) in one. tools/ci_tool_parts.py picks each part's files by weight (tools/tests/ci-tool-test-weights.txt).
+  # The tool tests run as parallel jobs: the Python unit tests in four parts, the shell tests in four, and the gate checks
+  # on fixtures (Gradle, tool-gates below) in three. tools/ci_tool_parts.py picks each part's files by weight (tools/tests/ci-tool-test-weights.txt).
   # The matrix and the aggregate's part count must agree: tools/tests/test_tool_test_parts.py checks it. `tool-tests` below is their aggregate.
   tool-part:
     name: tool-tests-part ${{ matrix.part }}
