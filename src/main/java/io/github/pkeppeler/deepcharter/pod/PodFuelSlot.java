@@ -92,7 +92,7 @@ public final class PodFuelSlot {
         return Versioned.readable(pod, STATE).isPresent();
     }
 
-    /** One item at a time into the tank, while it has room for all of that item's litres. A wreck's slot keeps its stack. */
+    /** One item at a time into the tank, while it has room for all of its litres. A wreck's slot keeps its stack. */
     private static void feed(PodEntity pod) {
         if (Wrecks.isWreck(pod)) {
             return;
