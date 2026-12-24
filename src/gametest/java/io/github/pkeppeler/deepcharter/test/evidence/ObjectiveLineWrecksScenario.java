@@ -52,6 +52,8 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
     private static final int AWAY = 40;
 
     private static final int TUG_OFF = 4;
+    /** Past a tow cable's reach. */
+    private static final int AWAY_FROM_THE_POD = 20;
     /** Within a tow cable's reach. */
     private static final int ON_THE_CABLE = 3;
 
@@ -231,11 +233,23 @@ public class ObjectiveLineWrecksScenario extends EvidenceScenario {
             if (tug == null) {
                 throw new AssertionError("no tug");
             }
-            tug.setPos(out.add(ON_THE_CABLE, 0, 0));
+            tug.setPos(out.add(AWAY_FROM_THE_POD, 0, 0));
             server.overworld().addFreshEntity(tug);
             player.startRiding(tug);
         });
         stage.shot("26-tug-to-a-dry-pod");
+        stand(singleplayer);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity tug = PodRegistry.TUG.create(server.overworld(), EntitySpawnReason.COMMAND);
+            if (tug == null) {
+                throw new AssertionError("no tug");
+            }
+            tug.setPos(out.add(ON_THE_CABLE, 0, 0));
+            server.overworld().addFreshEntity(tug);
+            player.startRiding(tug);
+        });
+        stage.shot("26b-beside-the-dry-pod");
         singleplayer.getServer().runOnServer(server -> {
             PodEntity tug = (PodEntity) Objects.requireNonNull(
                     server.getPlayerList().getPlayers().getFirst().getVehicle(), "in the tug");

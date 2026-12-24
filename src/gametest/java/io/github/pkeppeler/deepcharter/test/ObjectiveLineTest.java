@@ -49,6 +49,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -57,10 +58,12 @@ import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
@@ -75,6 +78,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -95,6 +99,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -237,8 +242,13 @@ public class ObjectiveLineTest {
 
     /** As {@link #scene}; what {@code body} returns runs some ticks later, once the player has what was sent. */
     private static void sceneThen(GameTestHelper helper, Function<Scene, Runnable> body) {
+        sceneThen(helper, () -> true, body);
+    }
+
+    private static void sceneThen(GameTestHelper helper, BooleanSupplier also, Function<Scene, Runnable> body) {
         inTheHangar(
                 helper,
+                also,
                 before -> withFreshWorld(helper, () -> {
                     foundTheHangar(helper);
                     MinecraftServer server = helper.getLevel().getServer();
@@ -550,14 +560,20 @@ public class ObjectiveLineTest {
             Vec3 parked = scene.mole().position();
             scene.mole().setPos(parked.add(0, 30, 0));
             scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "a dry Mole away from the bay");
-            String away = HandbookChaptersOneToFiveTest.lang()
-                    .get("deepcharter.objective.dry.away")
-                    .getAsString();
-            for (String way : List.of("coal", "biofuel", "tug")) {
-                if (!away.contains(way)) {
-                    throw helper.assertionException("a dry Mole away from the bay should be told of %s: %s", way, away);
+            for (String variant : List.of("dry.away", "dry.away_free", "dry.away_tug")) {
+                String words = HandbookChaptersOneToFiveTest.lang()
+                        .get("deepcharter.objective." + variant)
+                        .getAsString();
+                for (String way : List.of("coal", "biofuel", "tug")) {
+                    if (!words.contains(way)) {
+                        throw helper.assertionException("%s should name %s: %s", variant, way, words);
+                    }
                 }
             }
+            PodEntity bought = buyTug(helper, scene);
+            stand(helper, scene.pilot(), hangarAnchor(helper));
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.away_tug", "a dry Mole away, with a tug out");
+            bought.discard();
             scene.mole().setPos(parked);
             scene.mole().setStranded(false);
             scene.mole().damageHull(scene.mole().maxHull());
@@ -650,7 +666,7 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "the tug parked out of reach");
             scene.player().startRiding(tug);
             scene.player().setPos(tug.position());
-            scene.expect(ObjectiveState.TUG, "wreck.fly", "in the seat out of reach");
+            scene.expect(ObjectiveState.TUG, "wreck.fly_ground", "in the seat out of reach");
             scene.player().stopRiding();
             scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
             tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
@@ -931,7 +947,7 @@ public class ObjectiveLineTest {
                 throw helper.assertionException("the price should be between half and all of the hold, %s", hold);
             }
             long more = 2 * price - hold;
-            scene.expectArgument("earn", 0, Money.format(more), "a hold that pays only without the debt");
+            scene.expectArgument("earn_debt", 0, Money.format(more), "a hold that pays only without the debt");
             TestMoney.sell(scene.server(), scene.charter().id(), hold + more);
             long account = Charters.charterOfOrThrow(
                             scene.server(), scene.player().getUUID())
@@ -959,7 +975,7 @@ public class ObjectiveLineTest {
                 scene.expect(ObjectiveState.OPEN_STEP, "tug.land", "dry in the bay: it is filled by hand");
                 BlockPos out = hangarAnchor(helper).above(200);
                 dry.setPos(Vec3.atBottomCenterOf(out));
-                tug.setPos(Vec3.atBottomCenterOf(out.east(3)));
+                tug.setPos(Vec3.atBottomCenterOf(out.east(30)));
                 scene.player().setPos(tug.position());
                 expectTarget(
                         helper,
@@ -967,17 +983,143 @@ public class ObjectiveLineTest {
                                 helper,
                                 scene.server(),
                                 scene.player(),
-                                ObjectiveState.OPEN_STEP,
+                                ObjectiveState.TUG_RESCUE,
                                 "tug.fetch_dry",
                                 "a dry pod out"),
                         dry.blockPosition(),
                         "the way to the dry pod");
+                tug.setPos(Vec3.atBottomCenterOf(out.east(3)));
                 PodTowing.attach(tug, dry);
                 scene.expect(ObjectiveState.TOWING, "tow.pod_hatch", "the dry pod on the cable");
                 PodTowing.detach(dry);
                 scene.player().stopRiding();
                 tug.discard();
             });
+        });
+    }
+
+    /** The rescue of a crewmate's pod goes on to the hook, as for the pilot's own Mole, dry or wrecked. */
+    @GameTest(maxTicks = TICKS)
+    public void aCrewmatesPodIsHookedOneStepAtATime(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            withCrewMole(helper, scene, mate -> {
+                PodEntity tug = buyTug(helper, scene);
+                ObjectiveLines.observe(scene.server(), scene.player());
+                mate.setStranded(true);
+                BlockPos out = hangarAnchor(helper).above(200);
+                mate.setPos(Vec3.atBottomCenterOf(out));
+                tug.setPos(Vec3.atBottomCenterOf(out.east(30)));
+                scene.player().startRiding(tug);
+                scene.player().setPos(tug.position());
+                scene.expect(ObjectiveState.TUG_RESCUE, "tug.fetch_dry", "in the air, away from it");
+                tug.setOnGround(true);
+                scene.expect(ObjectiveState.TUG_RESCUE, "tug.fetch_dry_ground", "landed, away from it");
+                tug.setPos(Vec3.atBottomCenterOf(out.east(3)));
+                scene.expect(ObjectiveState.TUG_RESCUE, "wreck.take_cable", "landed beside it");
+                scene.player().stopRiding();
+                scene.player().setPos(Vec3.atBottomCenterOf(out.south(2)));
+                scene.expect(ObjectiveState.FOOT_RESCUE, "wreck.take_from_hold", "on foot without the cable");
+                scene.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+                scene.expect(ObjectiveState.FOOT_RESCUE, "wreck.hook_tug_pod", "on foot with the cable");
+                scene.player().startRiding(tug);
+                scene.expect(ObjectiveState.TUG_RESCUE, "wreck.get_out", "seated beside it with the cable");
+                tug.setOnGround(false);
+                scene.expect(ObjectiveState.TUG_RESCUE, "wreck.land_get_out", "in the air beside it");
+                scene.player().stopRiding();
+                scene.player().setPos(Vec3.atBottomCenterOf(out.south(2)));
+                PodTowing.attach(tug, mate);
+                scene.expect(ObjectiveState.FOOT_RESCUE, "wreck.board", "hooked, and still on foot");
+                PodTowing.detach(mate);
+                mate.damageHull(mate.maxHull());
+                scene.expect(ObjectiveState.FOOT_RESCUE, "wreck.hook_tug", "a crewmate's wreck, on foot");
+                scene.player().getInventory().clearContent();
+                tug.discard();
+            });
+        });
+    }
+
+    /** A tug is told of the player's own dry Mole as theirs, and of a pod no cable takes what else moves it. */
+    @GameTest(maxTicks = TICKS)
+    public void aPodNoTugCanTakeIsNotCalledOneToFetch(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            PodEntity tug = buyTug(helper, scene);
+            ObjectiveLines.observe(scene.server(), scene.player());
+            BlockPos out = hangarAnchor(helper).above(200);
+            scene.mole().setStranded(true);
+            scene.mole().setPos(Vec3.atBottomCenterOf(out));
+            tug.setPos(Vec3.atBottomCenterOf(out.east(30)));
+            scene.player().startRiding(tug);
+            scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG_RESCUE, "tug.fetch_mine", "their own dry Mole");
+            PodEntity wreck = helper.spawn(PodRegistry.PROSPECTOR, 2, 1, 2);
+            PodComponents.register(wreck, scene.charter().id());
+            wreck.damageHull(wreck.maxHull());
+            wreck.setPos(Vec3.atBottomCenterOf(out.north(3)));
+            PodTowing.attach(scene.mole(), wreck);
+            scene.expect(ObjectiveState.TUG_RESCUE, "tug.fuel_dry", "a dry Mole with a wreck on its cable");
+            PodTowing.detach(wreck);
+            scene.mole().setStranded(false);
+            PodTowing.attach(wreck, scene.mole());
+            scene.expect(ObjectiveState.TUG_RESCUE, "tug.unhook", "a wreck with a pod on its cable");
+            PodTowing.detach(scene.mole());
+            wreck.discard();
+            scene.mole().setStranded(true);
+            float limit = PodLoad.of(scene.mole()).climbLimit();
+            if (!HoldLoads.add(scene.mole(), OreRegistry.stack(OreType.IRONIUM), limit + 4)) {
+                throw helper.assertionException("the hold should take the load");
+            }
+            scene.expect(ObjectiveState.TUG_RESCUE, "tug.fuel_dry", "a dry Mole too heavy for a tug");
+            scene.player().stopRiding();
+            tug.discard();
+        });
+    }
+
+    /** A pod in the tug's own level is fetched before one that is only near by its coordinates. */
+    @GameTest(maxTicks = TICKS)
+    public void aTugFetchesFromItsOwnLevelFirst(GameTestHelper helper) {
+        ServerLevel layer = TestLayers.level(helper, 1);
+        BlockPos deep = hangarAnchor(helper).atY(TestLayers.worldY(1, 8));
+        boolean[] arrived = {false};
+        FarChunks.awaitEntityTicking(helper, layer, deep, () -> arrived[0] = true);
+        sceneThen(helper, () -> arrived[0], scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            PodEntity tug = buyTug(helper, scene);
+            BlockPos out = hangarAnchor(helper).above(200);
+            PodEntity near = PodRegistry.PROSPECTOR.create(layer, EntitySpawnReason.COMMAND);
+            PodEntity far = helper.spawn(PodRegistry.PROSPECTOR, 2, 1, 2);
+            if (near == null) {
+                throw helper.assertionException("no pod in the layer");
+            }
+            near.setPos(Vec3.atBottomCenterOf(deep));
+            layer.addFreshEntity(near);
+            for (PodEntity pod : List.of(near, far)) {
+                PodComponents.register(pod, scene.charter().id());
+                pod.setStranded(true);
+            }
+            // By its coordinates alone the pod in the layer is the nearer: the other is higher than it is deep.
+            BlockPos high = out.above(out.getY() - deep.getY() + 100);
+            far.setPos(Vec3.atBottomCenterOf(high));
+            tug.setPos(Vec3.atBottomCenterOf(out));
+            scene.player().startRiding(tug);
+            scene.player().setPos(tug.position());
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            scene.player(),
+                            ObjectiveState.TUG_RESCUE,
+                            "tug.fetch_dry",
+                            "a pod in each level"),
+                    far.blockPosition(),
+                    "the one in the tug's level");
+            scene.player().stopRiding();
+            tug.discard();
+            near.discard();
+            far.discard();
+            return () -> {};
         });
     }
 
@@ -994,10 +1136,10 @@ public class ObjectiveLineTest {
                 wreck.damageHull(wreck.maxHull());
                 BlockPos out = hangarAnchor(helper).above(200);
                 wreck.setPos(Vec3.atBottomCenterOf(out));
-                tug.setPos(Vec3.atBottomCenterOf(out.east(4)));
+                tug.setPos(Vec3.atBottomCenterOf(out.east(30)));
                 scene.player().startRiding(tug);
                 scene.player().setPos(tug.position());
-                scene.expect(ObjectiveState.OPEN_STEP, "tug.fetch", "a wreck of the charter out");
+                scene.expect(ObjectiveState.TUG_RESCUE, "tug.fetch", "a wreck of the charter out");
                 TowJobData job = new TowJobData();
                 job.put(new TowJobData.Job(
                         scene.charter().id(),
@@ -1136,7 +1278,7 @@ public class ObjectiveLineTest {
                 scene.expect(ObjectiveState.OPEN_STEP, "tug.land", "the only wreck is at the console");
                 BlockPos out = hangarAnchor(helper).above(200);
                 wreck.setPos(Vec3.atBottomCenterOf(out));
-                tug.setPos(Vec3.atBottomCenterOf(out.east(3)));
+                tug.setPos(Vec3.atBottomCenterOf(out.east(30)));
                 scene.player().setPos(tug.position());
                 expectTarget(
                         helper,
@@ -1144,11 +1286,12 @@ public class ObjectiveLineTest {
                                 helper,
                                 scene.server(),
                                 scene.player(),
-                                ObjectiveState.OPEN_STEP,
+                                ObjectiveState.TUG_RESCUE,
                                 "tug.fetch",
                                 "a wreck to fetch"),
                         wreck.blockPosition(),
                         "the way to the wreck that is out");
+                tug.setPos(Vec3.atBottomCenterOf(out.east(3)));
                 PodTowing.attach(tug, wreck);
                 scene.expect(ObjectiveState.TOWING, "wreck.towing_hatch", "the wreck on the cable");
                 PodTowing.detach(wreck);

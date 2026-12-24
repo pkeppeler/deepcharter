@@ -50,7 +50,11 @@ public enum ObjectiveState {
     REPAIR_IN_TOWN,
     /** In town, below half a tank. */
     LOW_IN_TOWN,
+    /** In a tug with nothing on its cable while a pod of the charter needs a tow: fetch it (#2339). */
+    TUG_RESCUE,
     FOOT_WRECK,
+    /** Out of the tug at a pod to fetch: hook it up, then get back in (#2339). */
+    FOOT_RESCUE,
     FOOT_DRY,
     /** Their Mole is gone. */
     FOOT_NO_MOLE,

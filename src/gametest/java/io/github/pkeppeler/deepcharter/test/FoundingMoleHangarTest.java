@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -106,6 +107,11 @@ public class FoundingMoleHangarTest {
      * {@code body} with the pods that stood in the hangar before it.
      */
     static void inTheHangar(GameTestHelper helper, Consumer<Set<UUID>> body) {
+        inTheHangar(helper, () -> true, body);
+    }
+
+    /** As the other, once {@code also} holds too. */
+    static void inTheHangar(GameTestHelper helper, BooleanSupplier also, Consumer<Set<UUID>> body) {
         boolean[] chunkTicks = {false};
         boolean[] done = {false};
         long[] chunkReadyTick = {0};
@@ -114,7 +120,7 @@ public class FoundingMoleHangarTest {
             chunkReadyTick[0] = helper.getTick();
         });
         TestTicks.each(helper, () -> {
-            if (!chunkTicks[0] || done[0]) {
+            if (!chunkTicks[0] || done[0] || !also.getAsBoolean()) {
                 return;
             }
             if (HangarPods.derelict(server(helper)).isEmpty()) {
