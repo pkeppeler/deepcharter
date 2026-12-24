@@ -15,7 +15,7 @@ Issue [#1406](https://github.com/pkeppeler/deepcharter/issues/1406): a new world
 
 - The spans hold the same rules over the same rows as the conditions did, and each condition was exact (no stone depth, no surface depth).
 - Under the last span the rule laid nothing, so not asking it changes nothing.
-- The one value the early end changes is the stone depth from below, which only a `ceiling` condition reads. The campaign's rule has none, and `SpansRuleTest` fails if it gains one.
+- The one value the early end changes is the stone depth from below, which only a `ceiling` condition reads. The campaign's rule has none, and `SpansRuleTest` fails if it, or a rule or condition file it references, gains one.
 
 ## Considered Options
 
@@ -26,6 +26,7 @@ Issue [#1406](https://github.com/pkeppeler/deepcharter/issues/1406): a new world
 
 ## Consequences
 
+- A lost mixin would change no block and only cost time, so `SpansRuleTest` checks that it is applied.
 - A new layer adds its spans to `campaign.json`; `CampaignTerrainTest` checks the floors against `CampaignBands`.
 - No test compares the spans with the old conditions. It was proved once: every block and heightmap of the colony, the road and two patches of 6 x 6 chunks, floor to sky, hashed the same before and after on three seeds (the PR has the hashes).
 - A Minecraft update that adds a reader of the walk's lowest row to `buildSurface` is not seen by the mixin. Re-read the method when the version moves.
