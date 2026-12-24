@@ -1,0 +1,259 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.start.Stage;
+import io.github.pkeppeler.deepcharter.start.StartData;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Later starts (#2345) as a crew of four first sees them: the crew's lines, the pods in the bay, then the seat and the
+ * screen of the pod the first player drives. Two scenarios share it, since a recording has five minutes.
+ */
+record LaterStartStills(EvidenceScenario scenario) {
+    private static final Logger LOGGER = LoggerFactory.getLogger("LaterStart");
+
+    private static final int CREW = 4;
+
+    /** Ticks for which the camera is held still for the pods to be drawn: 5 s. */
+    private static final int STILL_LOOKS = 100;
+
+    /** The lines of a player's arrival. */
+    private static final int ARRIVAL_LINES = 3;
+
+    void record(ClientGameTestContext context, Stage... stages) {
+        for (Stage stage : stages) {
+            try (TestSingleplayerContext world = context.worldBuilder()
+                    .setUseConsistentSettings(false)
+                    .adjustSettings(state -> state.setSeed("deepcharter-design-tour"))
+                    .create()) {
+                EvidenceScenario.awaitWorld(context);
+                show(context, world.getServer(), stage);
+            }
+        }
+    }
+
+    private void show(ClientGameTestContext context, TestServerContext server, Stage stage) {
+        List<MockPlayer> mocks = new ArrayList<>();
+        server.runOnServer(running -> {
+            running.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL);
+            BlockPos square = Colony.placed(running).orElseThrow().center().above();
+            for (int number = 2; number <= CREW; number++) {
+                mocks.add(joinAt(running, "Crew" + number, square.offset(number, 0, 0)));
+            }
+        });
+        context.waitTicks(100); // tick-wait: the chunks round the new player draw
+        long lit = System.nanoTime();
+        server.runCommand("deepcharter start " + stage.getSerializedName());
+        fittedOut(context, server, CREW);
+        thePodsAreDrawn(context, stage, lit);
+        context.waitTicks(20); // tick-wait: the lamps' light is worked out, sent and meshed before the still
+        for (int i = 0; i < 10; i++) {
+            scenario.frame(context);
+        }
+        scenario.screenshot(context, stage.getSerializedName() + "-arrival");
+        // The same place with the chat gone, turned to the pods it hides.
+        BlockPos pods = server.computeOnServer(LaterStartStills::middleOfThePods);
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+        context.getInput().lookAt(pods);
+        for (int i = 0; i < 10; i++) {
+            scenario.frame(context);
+        }
+        scenario.screenshot(context, stage.getSerializedName() + "-pods");
+        if (stage == Stage.LAYER_3) {
+            // Player 3 of the crew is in a Mole still, and one more joins now. They are mocks and have no screen.
+            chatOf(context, server, mocks.get(1), "layer_3-chat-in-a-mole");
+            MockPlayer late = server.computeOnServer(running -> joinAt(
+                    running,
+                    "Late",
+                    Colony.placed(running).orElseThrow().center().above()));
+            fittedOut(context, server, CREW + 1);
+            chatOf(context, server, late, "layer_3-chat-late-joiner");
+        }
+        if (stage == Stage.LAYER_4) {
+            theMouth(context, server);
+        }
+        // arrived-ok: a few blocks across the bay they stand by
+        server.runOnServer(running -> {
+            ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+            player.startRiding(best(running));
+        });
+        ClientWait.until(
+                context, "the player aboard", client -> client.player != null && client.player.getVehicle() != null);
+        context.waitTicks(20);
+        scenario.screenshot(context, stage.getSerializedName() + "-seat");
+        context.getInput().pressKey(options -> options.keyInventory);
+        ClientWait.screen(context, PodScreen.class);
+        scenario.still(context, stage.getSerializedName() + "-pod");
+        context.runOnClient(client -> client.gui.setScreen(null));
+    }
+
+    private static MockPlayer joinAt(MinecraftServer server, String name, BlockPos at) {
+        MockPlayer mock = MockPlayers.join(server, name, server.overworld(), Vec3.atBottomCenterOf(at));
+        mock.player().setGameMode(GameType.SURVIVAL);
+        return mock;
+    }
+
+    private static void fittedOut(ClientGameTestContext context, TestServerContext server, int players) {
+        ClientWait.until(
+                context,
+                players + " players fitted out",
+                () -> server.computeOnServer(running -> StartData.get(running)
+                        .started()
+                        .filter(started -> started.players().size() == players
+                                && started.unfitted().isEmpty())
+                        .isPresent()),
+                () -> "still waiting");
+    }
+
+    /**
+     * Waits until the client draws a pod in the bay, and logs how long that is after the lines that speak of it. An
+     * earlier recording once showed an empty bay: so first with the camera still, then with it turned a little, which
+     * has the client look anew at what is in view. Fails when neither helps.
+     */
+    private static void thePodsAreDrawn(ClientGameTestContext context, Stage stage, long lit) {
+        long told = System.nanoTime();
+        int looks = 0;
+        while (looks < STILL_LOOKS && !context.computeOnClient(LaterStartStills::drawsAPod)) {
+            context.waitTick();
+            looks++;
+        }
+        boolean turned = looks == STILL_LOOKS;
+        if (turned) {
+            context.runOnClient(client -> Objects.requireNonNull(client.player).turn(20, 0));
+            ClientWait.until(context, "a pod in the bay drawn", LaterStartStills::drawsAPod);
+        }
+        long now = System.nanoTime();
+        LOGGER.info(
+                "[later-starts] {}: a pod is drawn {} ms after the command, {} ms and {} ticks after the lines{}",
+                stage.getSerializedName(),
+                (now - lit) / 1_000_000,
+                (now - told) / 1_000_000,
+                looks,
+                turned ? ", and only once the camera turned" : "");
+    }
+
+    private static boolean drawsAPod(Minecraft client) {
+        for (Entity entity : Objects.requireNonNull(client.level).entitiesForRendering()) {
+            if (entity instanceof PodEntity
+                    && client.levelRenderer.isSectionCompiledAndVisible(entity.blockPosition(), 1L)) {
+                return client.levelRenderer.hasRenderedAllSections();
+            }
+        }
+        return false;
+    }
+
+    /** The last lines that {@code mock} was sent, shown again in the one chat there is to see. */
+    private void chatOf(ClientGameTestContext context, TestServerContext server, MockPlayer mock, String name) {
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+        server.runOnServer(running -> {
+            List<Component> chat = List.copyOf(mock.chatMessages());
+            ServerPlayer host = running.getPlayerList().getPlayers().getFirst();
+            chat.subList(chat.size() - ARRIVAL_LINES, chat.size()).forEach(host::sendSystemMessage);
+        });
+        context.waitTicks(5);
+        scenario.screenshot(context, name);
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+    }
+
+    /** The shaft's mouth on foot from the hangar's side, then from the Badger's seat, and the Badger going down it. */
+    private void theMouth(ClientGameTestContext context, TestServerContext server) {
+        ClientWait.until(
+                context,
+                "the shaft dug",
+                () -> server.computeOnServer(running ->
+                        StartData.get(running).started().orElseThrow().isDug()),
+                () -> "still digging");
+        BlockPos mouth = server.computeOnServer(running ->
+                StartData.get(running).started().orElseThrow().shaft().orElseThrow());
+        server.runOnServer(running -> running.getPlayerList()
+                .getPlayers()
+                .getFirst()
+                .teleportTo(mouth.getX() + 2.5, mouth.getY() + 1, mouth.getZ() + 9.5));
+        ClientWait.arrived(context, server);
+        drawn(context);
+        context.getInput().lookAt(mouth);
+        frames(context, 10);
+        scenario.screenshot(context, "layer_4-mouth");
+        // arrived-ok: beside the mouth they stand at
+        server.runOnServer(running -> {
+            PodEntity pod = best(running);
+            pod.setPos(mouth.getX() + 1, mouth.getY() + 1, mouth.getZ() + 6);
+            pod.setYRot(180f);
+            ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+            player.startRiding(pod);
+        });
+        ClientWait.until(
+                context, "the player aboard", client -> client.player != null && client.player.getVehicle() != null);
+        context.getInput().lookAt(mouth);
+        drawn(context);
+        frames(context, 10);
+        scenario.screenshot(context, "layer_4-mouth-seat");
+        server.runOnServer(running -> best(running).setPos(mouth.getX() + 1, mouth.getY() + 1, mouth.getZ() + 1));
+        scenario.tickFrames(context, 80);
+        server.runOnServer(running -> {
+            running.getPlayerList().getPlayers().getFirst().stopRiding();
+        });
+    }
+
+    private static void drawn(ClientGameTestContext context) {
+        context.waitTicks(5);
+        ClientWait.until(
+                context, "every section in view drawn", client -> client.levelRenderer.hasRenderedAllSections());
+    }
+
+    private void frames(ClientGameTestContext context, int count) {
+        for (int i = 0; i < count; i++) {
+            scenario.frame(context);
+        }
+    }
+
+    private static BlockPos middleOfThePods(MinecraftServer server) {
+        List<Vec3> at = pods(server).map(Entity::position).toList();
+        return BlockPos.containing(
+                at.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / at.size()).add(0, 1, 0));
+    }
+
+    private static Stream<PodEntity> pods(MinecraftServer server) {
+        return HangarData.get(server)
+                .held(StartData.get(server).started().orElseThrow().charter().orElseThrow())
+                .stream()
+                .flatMap(id -> Hangar.podOf(server, id).stream());
+    }
+
+    /** The biggest pod of the crew with the lowest serial: the first player's. */
+    private static PodEntity best(MinecraftServer server) {
+        return pods(server)
+                .max(Comparator.comparingInt((PodEntity pod) -> pod.chassis().tierCap())
+                        .thenComparing(
+                                pod -> PodComponents.registration(pod)
+                                        .orElseThrow()
+                                        .serial(),
+                                Comparator.reverseOrder()))
+                .orElseThrow();
+    }
+}

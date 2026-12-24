@@ -47,6 +47,7 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.start.LaterStart;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -290,6 +291,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case BUILDING_FUSE -> carriedFuse().flatMap(found -> verdict(state, Optional.of(found)));
                 case BARE_MOLE -> bareMole().flatMap(found -> verdict(state, Optional.of(found)));
                 case OPEN_STEP -> openStep().flatMap(found -> verdict(state, Optional.of(found)));
+                case LATE_START ->
+                    LaterStart.goal(server, player.getUUID())
+                            .flatMap(goal -> verdict(
+                                    state,
+                                    Optional.of(at(
+                                            key("late_start." + goal.key()),
+                                            GlobalPos.of(Level.OVERWORLD, goal.mouth())))));
                 case NOTHING -> verdict(state, Optional.empty());
             };
         }

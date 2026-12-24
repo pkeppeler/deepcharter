@@ -206,6 +206,8 @@ public final class ProgressionModel {
      * @param left   dollars on the account at the end
      * @param spent  dollars that went on what was bought
      * @param upgraded seconds at which nothing was left to buy but the extras; 0 when the pilot wants none
+     * @param before the crew as it was before each dive, in the order they left
+     * @param end    the crew once nobody wants anything more
      */
     public record Climb(
             Map<String, List<Double>> bought,
@@ -215,7 +217,9 @@ public final class ProgressionModel {
             List<Bought> buys,
             double left,
             double spent,
-            double upgraded) {
+            double upgraded,
+            List<Crew> before,
+            Crew end) {
         /** The minutes at which the first pilot has it, empty when no built chassis takes it. */
         public Optional<Double> first(String id) {
             return Optional.ofNullable(bought.get(id)).map(times -> times.getFirst() / 60);
@@ -291,6 +295,19 @@ public final class ProgressionModel {
     public record Logged(
             double endSeconds, int pilot, int layer, Dive dive, List<String> bought, double earned, double spent) {}
 
+    /**
+     * What a whole crew owns at one moment (#2345).
+     *
+     * @param pilot   whose moment it is: they are about to dive into {@code layer}
+     * @param seconds that pilot's clock
+     * @param account dollars on the account
+     * @param pods    each pilot's pod, by pilot
+     */
+    public record Crew(int pilot, int layer, double seconds, double account, List<Rig> pods) {}
+
+    /** One pilot's pod, and everything they bought by {@link Buy#id}. */
+    public record Rig(Chassis chassis, Map<ComponentTrack, Integer> tiers, Set<String> owned) {}
+
     /** One pilot and their pod. */
     private static final class Pod {
         private final int number;
@@ -311,6 +328,10 @@ public final class ProgressionModel {
 
         private int layer() {
             return digging.layer();
+        }
+
+        private Rig rig() {
+            return new Rig(chassis, Map.copyOf(tiers), Set.copyOf(owned));
         }
 
         private RealPods.Fit fit() {
@@ -406,6 +427,7 @@ public final class ProgressionModel {
         Map<Integer, List<Double>> ready = new TreeMap<>();
         Map<Integer, Double> wentTo = new TreeMap<>();
         List<Bought> buys = new ArrayList<>();
+        List<Crew> crews = new ArrayList<>();
         Set<Transmission> heard = new HashSet<>();
         double account = 0;
         double spent = 0;
@@ -421,7 +443,8 @@ public final class ProgressionModel {
                 continue;
             }
             if (pod == null) {
-                return new Climb(bought, log, ready, wentTo, buys, account, spent, upgraded);
+                return new Climb(
+                        bought, log, ready, wentTo, buys, account, spent, upgraded, crews, crew(lead, account, pods));
             }
             if (pod.clock > MOST_SECONDS) {
                 throw new IllegalStateException("after " + pod.clock / 3600 + " hours a pilot still wants "
@@ -445,6 +468,7 @@ public final class ProgressionModel {
                 account += whatIf.prices().of(Entries.of("tow_job"));
             }
             int layer = pod.layer();
+            crews.add(crew(pod, account, pods));
             double before = account;
             account += bonuses(layer, pod.digging.zone(), heard);
             Dive dive = pod.digging.dive(pod.fit(), whatIf.luck());
@@ -479,6 +503,15 @@ public final class ProgressionModel {
                 ready.computeIfAbsent(pod.readyFor, deeper -> new ArrayList<>()).add(pod.clock);
             }
         }
+    }
+
+    private static Crew crew(Pod pod, double account, List<Pod> pods) {
+        return new Crew(
+                pod.number,
+                pod.layer(),
+                pod.clock,
+                account,
+                pods.stream().map(Pod::rig).toList());
     }
 
     /** Of the pilots with something left to do, the one whose clock is furthest back; null when none has. */

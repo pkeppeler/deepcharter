@@ -5,14 +5,17 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.start.LaterStart;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.LongStream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.Entity;
@@ -47,6 +50,34 @@ public final class RampUp {
             }
         });
         UpgradeEvents.BOUGHT.register((server, player, pod, track, tier) -> reached(player, RampUpMark.UPGRADE));
+    }
+
+    /** Takes everyone seen so far out of the figures: this world was started late, so its opening is not one. */
+    public static void leaveOut(MinecraftServer server) {
+        RampUpData data = RampUpData.get(server);
+        if (data.isReadable()) {
+            data.entries().forEach(entry -> data.put(entry.unmeasured()));
+        }
+    }
+
+    /** Whether anybody in this world has reached a mark. True when it cannot be told. */
+    public static boolean anyMark(MinecraftServer server) {
+        RampUpData data = RampUpData.get(server);
+        return !data.isReadable()
+                || data.entries().stream().anyMatch(entry -> !entry.marks().isEmpty());
+    }
+
+    /** The longest anybody has played in this world, who has left included, in ticks. 0 when it cannot be told. */
+    public static long longestPlayed(MinecraftServer server) {
+        RampUpData data = RampUpData.get(server);
+        // A row is written as its player joins, leaves or reaches a mark, so who is here now is asked.
+        return LongStream.concat(
+                        data.isReadable()
+                                ? data.entries().stream().mapToLong(RampUpData.Entry::played)
+                                : LongStream.empty(),
+                        server.getPlayerList().getPlayers().stream().mapToLong(RampUp::playTime))
+                .max()
+                .orElse(0);
     }
 
     /** The player's play time in this world, in ticks. */
@@ -118,9 +149,10 @@ public final class RampUp {
      */
     private static RampUpData.Entry current(RampUpData data, ServerPlayer player) {
         long played = playTime(player);
+        boolean late = LaterStart.began(player.level().getServer());
         return data.entry(player.getUUID())
                 .map(entry -> entry.seenAs(player.getScoreboardName(), played))
                 .orElseGet(() -> new RampUpData.Entry(
-                        player.getUUID(), player.getScoreboardName(), played == 0, played, Map.of()));
+                        player.getUUID(), player.getScoreboardName(), played == 0 && !late, played, Map.of()));
     }
 }
