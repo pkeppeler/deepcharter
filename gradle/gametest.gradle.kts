@@ -50,7 +50,7 @@ object GametestScan {
 	private const val TICK_WAIT_MARKER = "// tick-wait:"
 	private val tickWaitCall = Regex("""\bwaitFor(?:Screen)?\s*\(""")
 	// LevelRenderer.hasRenderedAllSections is true before anything is queued, so a wait on it alone lets a client test look at the world
-	// before it is drawn (#2341). A call or method reference anywhere in src/gametest, outside ClientWait.java, is flagged: wait with
+	// before it is drawn (#2341). A call or method reference anywhere in src/gametest, outside support/ClientWait.java, is flagged: wait with
 	// ClientWait.worldDrawn, or put ClientWait.isWorldDrawn in a poll that waits for more. One that another check in the same condition
 	// covers carries the comment below, with a reason, on its statement or the comment line above it. The scan does not judge the reason.
 	private const val DRAWN_MARKER = "// drawn-ok:"
@@ -1030,7 +1030,7 @@ object GametestScan {
 					}
 				}
 			}
-			if (source.name != "ClientWait.java") {
+			if (className != "io.github.pkeppeler.deepcharter.test.support.ClientWait") {
 				for (bare in bareDrawnCheck.findAll(text)) {
 					val line = lineOf(text, bare.range.first)
 					if (!marked(markedNear, rawLines, line, DRAWN_MARKER)) {

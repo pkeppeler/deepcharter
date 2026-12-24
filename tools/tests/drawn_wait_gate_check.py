@@ -1,4 +1,4 @@
-"""Tests the drawn-wait gate in gradle/gametest.gradle.kts: a bare hasRenderedAllSections in src/gametest, outside ClientWait.java, fails the build.
+"""Tests the drawn-wait gate in gradle/gametest.gradle.kts: a bare hasRenderedAllSections in src/gametest, outside support/ClientWait.java, fails the build.
 
 Its fixture trees go through the scan of generateGametestModJson in one Gradle run (gate_checks.py, gate_batch.py), so it needs the
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
@@ -58,6 +58,7 @@ BAD = {
     "evidence scenario": ("evidence/BareScenario.java", "public class BareScenario extends EvidenceScenario", WAIT, 4),
     "evidence helper": ("evidence/BareWorld.java", "public class BareWorld", "return client.levelRenderer.hasRenderedAllSections();", 4),
     "support": ("support/BareViews.java", "public class BareViews", WAIT, 4),
+    "another ClientWait": ("evidence/ClientWait.java", "public class ClientWait", WAIT, 4),
     "bare marker": ("BareClientTest.java", CLIENT_CLASS, "// drawn-ok:\n        " + WAIT, 5),
 }
 

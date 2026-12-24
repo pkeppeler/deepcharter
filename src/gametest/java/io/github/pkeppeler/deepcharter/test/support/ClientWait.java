@@ -114,7 +114,7 @@ public final class ClientWait {
 
     /**
      * What {@link #worldDrawn} waits for, less the screen: for a poll that waits for other things too. The client needs
-     * a player.
+     * a player. It proves the first draw, not a redraw after a light resend.
      */
     public static boolean isWorldDrawn(Minecraft client) {
         return ownSectionDrawn(client) && client.levelRenderer.hasRenderedAllSections();
