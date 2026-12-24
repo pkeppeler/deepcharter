@@ -6,8 +6,9 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -53,18 +54,21 @@ public final class PodTug {
     private PodTug() {}
 
     /** Tugs to remove at the end of this server tick. Weak, so a tug that goes another way holds nothing. */
-    private static final Set<PodEntity> RETIRING =
-            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    private static final Map<PodEntity, PodReason> RETIRING = Collections.synchronizedMap(new WeakHashMap<>());
 
     static void init() {
         PodStats.MODIFY.register(PodStats.BASE, (pod, stats) -> pod.chassis().isTug() ? withTank(stats) : stats);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            List<PodEntity> due;
+            Map<PodEntity, PodReason> due;
             synchronized (RETIRING) {
-                due = List.copyOf(RETIRING);
+                due = new HashMap<>(RETIRING);
                 RETIRING.clear();
             }
-            due.stream().filter(tug -> !tug.isRemoved()).forEach(PodEntity::discard);
+            due.forEach((tug, why) -> {
+                if (!tug.isRemoved()) {
+                    Pods.remove(tug, why);
+                }
+            });
         });
     }
 
@@ -73,13 +77,13 @@ public final class PodTug {
      * ({@link #spill}), the pods it tows come off the cable, and it is removed at the end of this server tick, so the
      * listeners still running on it this tick see it whole. Its riders are the caller's.
      */
-    public static void retire(PodEntity tug) {
+    public static void retire(PodEntity tug, PodReason why) {
         if (!tug.chassis().isTug() || tug.level().isClientSide()) {
             throw new IllegalArgumentException("only a server's rescue tug retires: " + tug);
         }
         spill(tug);
         PodTowing.releaseTowed(tug);
-        RETIRING.add(tug);
+        RETIRING.putIfAbsent(tug, why);
     }
 
     /**

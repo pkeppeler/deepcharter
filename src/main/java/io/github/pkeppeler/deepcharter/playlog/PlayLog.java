@@ -10,8 +10,10 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.pad.PadEvents;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.repair.RepairEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
@@ -57,7 +59,8 @@ public final class PlayLog {
     private PlayLog() {}
 
     static void init() {
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+        // Before the server has started, so that what is made as the world comes up is logged too.
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             Purchases.forget();
             FAILED.clear();
             file = new PlayLogFile(path(server), PlayLogTuning.DEFAULT.maxBytes());
@@ -177,9 +180,14 @@ public final class PlayLog {
         return state.players.indexOf(player) + 1;
     }
 
+    /** A pod was made, removed or changed: only {@code Pods}, the door for pods, says so. */
+    public static void pod(PodReason why, Chassis chassis) {
+        guard("pod", () -> write(new Line.Pod(PlayLogData.word(why), chassis.id())));
+    }
+
     static void write(Line line) {
         if (file != null) {
-            file.append(Line.write(line).toString());
+            file.append(Line.write(line));
         }
     }
 

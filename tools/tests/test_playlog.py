@@ -181,6 +181,15 @@ class PlayLog(unittest.TestCase):
         self.assertNotIn("could buy", text)
         self.assertIn("1 player: a hint, not proof", text)
 
+    def test_pods_are_counted_by_chassis_and_why(self) -> None:
+        def pod(why: str, chassis: str = "mole") -> dict:
+            return {"v": 1, "type": "pod", "why": why, "chassis": chassis}
+
+        self.write([pod("issued"), pod("wrecked"), pod("wrecked"), pod("bought", "tug")])
+        text = self.report()
+        self.assertIn("mole: issued 1, wrecked 2\n", text)
+        self.assertIn("tug: bought 1", text)
+
     def test_a_log_from_before_session_lines_still_reads(self) -> None:
         self.write(SAMPLE)
         text = self.report()

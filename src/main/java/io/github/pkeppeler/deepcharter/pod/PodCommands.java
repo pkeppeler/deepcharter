@@ -31,13 +31,17 @@ public final class PodCommands {
     private static int spawn(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
         ServerLevel level = source.getLevel();
-        PodEntity pod = PodRegistry.POD.create(level, EntitySpawnReason.COMMAND);
-        if (pod == null) {
+        Optional<PodEntity> spawned = Pods.spawn(
+                level,
+                PodRegistry.POD,
+                EntitySpawnReason.COMMAND,
+                PodReason.SPAWNED,
+                made -> made.setPos(source.getPosition()));
+        if (spawned.isEmpty()) {
             source.sendFailure(Component.translatable("commands.deepcharter.pod.spawn.failed"));
             return 0;
         }
-        pod.setPos(source.getPosition());
-        level.addFreshEntity(pod);
+        PodEntity pod = spawned.get();
         boolean fitted = fitScanner(source, pod);
         source.sendSuccess(
                 () -> Component.translatable(

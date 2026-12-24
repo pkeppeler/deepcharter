@@ -83,8 +83,8 @@ public sealed interface Line {
     /** A pod made, removed, wrecked, restored or towed home. {@code why} is a {@code PodReason}. */
     record Pod(String why, String chassis) implements Line {}
 
-    /** The line as JSON. */
-    static JsonObject write(Line line) {
+    /** The line as one line of JSON. */
+    static String write(Line line) {
         JsonObject json = new JsonObject();
         json.addProperty("v", VERSION);
         json.addProperty("type", line.getClass().getSimpleName().toLowerCase(Locale.ROOT));
@@ -158,7 +158,7 @@ public sealed interface Line {
                 json.addProperty("chassis", pod.chassis());
             }
         }
-        return json;
+        return json.toString();
     }
 
     private static JsonObject object(Map<String, ? extends Number> map) {

@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
@@ -99,13 +101,15 @@ final class Losses {
 
     /** Records that a wreck has been brought home, which is seen now or not at all: its chunk may unload again. */
     static void towedHome(MinecraftServer server, PlayLogData.State state, PlayLogData.Loss loss) {
-        if (!loss.atHome()
-                && loss.outcome().isEmpty()
-                && PlayLog.find(server, loss.pod())
-                        .filter(pod -> Wrecks.isWreck(pod) && PlayLog.home(server, pod))
-                        .isPresent()) {
-            keep(server, state, loss.became(PlayLogData.Outcome.TOWED_HOME, 0));
+        if (loss.atHome() || loss.outcome().isPresent()) {
+            return;
         }
+        PlayLog.find(server, loss.pod())
+                .filter(pod -> Wrecks.isWreck(pod) && PlayLog.home(server, pod))
+                .ifPresent(pod -> {
+                    Pods.became(pod, PodReason.TOWED_HOME);
+                    keep(server, state, loss.became(PlayLogData.Outcome.TOWED_HOME, 0));
+                });
     }
 
     /** The pilot of {@code dive} is down again: says what became of each pod they lost before it. */

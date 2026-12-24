@@ -12,7 +12,9 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -201,16 +203,16 @@ public final class MoleIssue {
             }
             return false;
         }
-        PodEntity pod = PodRegistry.POD.create(level, EntitySpawnReason.TRIGGERED);
-        if (pod == null) {
-            return false;
-        }
         Vec3 at = slot.get();
-        pod.snapTo(at.x, at.y, at.z, facing, 0f);
-        PodComponents.register(pod, charter.id());
-        if (!level.addFreshEntity(pod)) {
+        Optional<PodEntity> made =
+                Pods.spawn(level, PodRegistry.POD, EntitySpawnReason.TRIGGERED, PodReason.ISSUED, spawned -> {
+                    spawned.snapTo(at.x, at.y, at.z, facing, 0f);
+                    PodComponents.register(spawned, charter.id());
+                });
+        if (made.isEmpty()) {
             return false;
         }
+        PodEntity pod = made.get();
         pod.setFuel(HangarTuning.DEFAULT.motorPoolFuel());
         pod.setHull(HangarTuning.DEFAULT.motorPoolHull());
         String serial = record(data, charter, owner, pod);
@@ -268,20 +270,21 @@ public final class MoleIssue {
             pod = derelict.get();
             PodComponents.register(pod, charter.id());
             Wrecks.restore(pod, pod.maxHull());
+            Pods.became(pod, PodReason.ISSUED);
         } else {
             Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.MOLE);
             if (slot.isEmpty()) {
                 return Optional.of("bay_full");
             }
-            pod = PodRegistry.POD.create(level, EntitySpawnReason.TRIGGERED);
-            if (pod == null) {
+            Optional<PodEntity> made =
+                    Pods.spawn(level, PodRegistry.POD, EntitySpawnReason.TRIGGERED, PodReason.ISSUED, spawned -> {
+                        spawned.setPos(slot.get());
+                        PodComponents.register(spawned, charter.id());
+                    });
+            if (made.isEmpty()) {
                 return Optional.of("pod_failed");
             }
-            pod.setPos(slot.get());
-            PodComponents.register(pod, charter.id());
-            if (!level.addFreshEntity(pod)) {
-                return Optional.of("pod_failed");
-            }
+            pod = made.get();
         }
         boolean first = data.isFirstIssue(owner.getUUID());
         String serial = record(data, charter, owner, pod);

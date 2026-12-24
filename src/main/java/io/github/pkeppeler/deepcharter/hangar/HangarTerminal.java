@@ -16,8 +16,10 @@ import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -274,19 +276,19 @@ public final class HangarTerminal {
         if (slot.isEmpty()) {
             return refuse("bay_full_tug");
         }
-        PodEntity tug = PodRegistry.TUG.create(level, EntitySpawnReason.TRIGGERED);
-        if (tug == null) {
-            return refuse("pod_failed");
-        }
-        tug.setPos(slot.get());
         if (!Serials.get(server).isReadable()) {
             return refuse("serials_unreadable");
         }
-        PodComponents.register(tug, charter.id());
         // The tug enters the world before the money leaves the account, so a world that refuses it takes nothing.
-        if (!level.addFreshEntity(tug)) {
+        Optional<PodEntity> made =
+                Pods.spawn(level, PodRegistry.TUG, EntitySpawnReason.TRIGGERED, PodReason.BOUGHT, pod -> {
+                    pod.setPos(slot.get());
+                    PodComponents.register(pod, charter.id());
+                });
+        if (made.isEmpty()) {
             return refuse("pod_failed");
         }
+        PodEntity tug = made.get();
         if (!tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE))) {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
@@ -501,7 +503,7 @@ public final class HangarTerminal {
             }
         }
         data.get().release(wreck.getUUID());
-        wreck.discard();
+        Pods.remove(wreck, PodReason.SCRAPPED);
         Records.salvaged(server, charter.id());
         context.player().sendOverlayMessage(Component.translatable("deepcharter.hangar.scrapped"));
         return Optional.empty();

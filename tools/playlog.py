@@ -231,6 +231,14 @@ def dollars(text: str) -> int:
     return int(text.replace(",", ""))
 
 
+def pod_lines(lines: list[dict]) -> list[str]:
+    """What happened to pods: made, removed, wrecked and brought back."""
+    pods = Counter((line["chassis"], line["why"]) for line in lines if line["type"] == "pod")
+    found = sorted({chassis for chassis, _ in pods})
+    each = [f"{chassis}: {tally(Counter({why: n for (of, why), n in pods.items() if of == chassis}))}" for chassis in found]
+    return ["## Pods", *(each or ["no pod line"])]
+
+
 def cannot_buy(session: dict, prices: dict[tuple[str, int], int]) -> bool:
     fitted = session["parts"]
     tracks = {track for track, _ in prices}
@@ -274,7 +282,7 @@ def report(log: Path, snapshot: Path) -> str:
     newer = f", and {unknown} of a kind it does not know" if unknown else ""
     out = [f"{count(len(lines), 'line')} read, skipped {count(skipped, 'line')}{newer}"]
     for part in (upgrade_lines(lines, upgrades), between_lines(lines), dive_lines(dives, zones), hull_lines(dives),
-                 loss_lines(lines, dives),
+                 loss_lines(lines, dives), pod_lines(lines),
                  session_lines(lines, part_prices(snapshot))):
         out += ["", *part]
     return "\n".join(out)

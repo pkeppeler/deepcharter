@@ -27,8 +27,10 @@ import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -48,6 +50,7 @@ import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.ParameterizedType;
@@ -74,6 +77,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -701,6 +705,38 @@ public class PlayLogTest {
         });
     }
 
+    /** What the pod door does is logged, whoever asked: a pod made and a pod taken out of the world. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void everyPodMadeOrRemovedIsLogged(GameTestHelper helper) {
+        staged(helper, X + 576, (stage, charter, founder) -> {
+            long from = size(stage);
+            PodEntity pod = Pods.spawn(
+                            stage.level(),
+                            PodRegistry.POD,
+                            EntitySpawnReason.COMMAND,
+                            PodReason.SPAWNED,
+                            made -> made.setPos(stage.away()))
+                    .orElseThrow();
+            has(stage, one(stage, from, "pod"), "{\"v\":1,\"why\":\"spawned\",\"chassis\":\"mole\"}");
+            from = size(stage);
+            HullLosses.take(pod, HullCause.LAVA, 10_000f);
+            has(stage, one(stage, from, "pod"), "{\"why\":\"wrecked\"}");
+            from = size(stage);
+            Wrecks.restore(pod, pod.maxHull());
+            has(stage, one(stage, from, "pod"), "{\"why\":\"restored\"}");
+            from = size(stage);
+            Pods.remove(pod, PodReason.SCRAPPED);
+            has(stage, one(stage, from, "pod"), "{\"why\":\"scrapped\"}");
+
+            PodEntity tug = pod(stage, PodRegistry.TUG, stage.away());
+            from = size(stage);
+            HullLosses.take(tug, HullCause.LAVA, 10_000f);
+            if (!PlayLogLines.after(stage.server(), from, "pod").isEmpty()) {
+                throw failure(helper, "a tug is lost when it is removed, at the end of the tick");
+            }
+        });
+    }
+
     /** After a crash the world holds a stay nobody closed: the next join writes it, once. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aStayCutShortIsWrittenWhenThePlayerNextJoins(GameTestHelper helper) {
@@ -774,7 +810,8 @@ public class PlayLogTest {
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException("cannot make a sample " + kind.getSimpleName(), e);
             }
-            Set<String> written = new TreeSet<>(Line.write(line).keySet());
+            Set<String> written = new TreeSet<>(
+                    JsonParser.parseString(Line.write(line)).getAsJsonObject().keySet());
             if (!written.equals(expected)) {
                 throw failure(helper, "%s should write %s, writes %s", kind.getSimpleName(), expected, written);
             }
