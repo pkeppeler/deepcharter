@@ -259,12 +259,7 @@ public final class PodStatusHud {
         return Optional.of(
                 player.getAirSupply() <= 0
                         ? Component.translatable("hud.deepcharter.pod.drowning")
-                        : Component.translatable("hud.deepcharter.pod.air_left", airSeconds(player)));
-    }
-
-    /** The seconds of air {@code player} has left at a leaking cab's rate, rounded up. */
-    private static int airSeconds(LocalPlayer player) {
-        return (int) Math.ceil(player.getAirSupply() / PodWaterTuning.DEFAULT.leakAirShare() / 20.0);
+                        : Component.translatable("hud.deepcharter.pod.air_left", PodSeals.airSecondsLeft(player)));
     }
 
     /** Amber, red at and under {@link PodWaterTuning#urgentAirSeconds}, and blinking red for DROWNING. */
@@ -274,9 +269,7 @@ public final class PodStatusHud {
                     ? look.podBurningColor()
                     : look.podStatusColor();
         }
-        return airSeconds(player) <= PodWaterTuning.DEFAULT.urgentAirSeconds()
-                ? look.podBurningColor()
-                : look.podHardLandingColor();
+        return PodSeals.airUrgent(player) ? look.podBurningColor() : look.podHardLandingColor();
     }
 
     /** The line shown while the pod is in water (#2163): water drags the drive, so the pilot sees why it is slow. */

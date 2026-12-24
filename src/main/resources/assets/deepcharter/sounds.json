@@ -13,6 +13,8 @@
 	"pod.coolant_quench": { "sounds": [{ "name": "deepcharter:pod/coolant_quench", "volume": 0.9 }] },
 	"pod.glaze_burn": { "sounds": [{ "name": "minecraft:block.fire.ambient", "type": "event", "pitch": 1.5, "volume": 0.7 }] },
 	"pod.seep_hiss": { "sounds": [{ "name": "minecraft:block.fire.extinguish", "type": "event", "pitch": 1.6, "volume": 0.5 }] },
+	"pod.cab_leak": { "sounds": [{ "name": "deepcharter:pod/cab_leak", "volume": 0.85 }], "subtitle": "subtitles.deepcharter.pod.cab_leak" },
+	"pod.air_low": { "sounds": [{ "name": "deepcharter:pod/air_low", "volume": 0.75 }], "subtitle": "subtitles.deepcharter.pod.air_low" },
 	"pod.signal_crackle": { "sounds": [{ "name": "minecraft:block.sculk_sensor.clicking", "type": "event", "pitch": 0.5, "volume": 0.6 }] },
 	"pod.signal_lost": { "sounds": [{ "name": "minecraft:entity.warden.heartbeat", "type": "event", "pitch": 0.7 }] },
 	"creature.approach": { "sounds": [{ "name": "deepcharter:ambient/layer_1_creak", "pitch": 0.7 }] },

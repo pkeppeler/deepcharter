@@ -3658,7 +3658,7 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 
 **The rules.**
 - **A sealed cab.** While the seals hold, every rider whose head is under water keeps a full breath (the pilot and a crew seat alike; the rule keys on the pod, not the chassis). Seals are passive: a stranded pod or one with no power seals as well.
-- **The leak.** The cab leaks where the depth's pressure is above what the hull's tier seals (a depth with no row, the unbuilt depth, asks the highest level, as the suit reads it), or where the hull is under a quarter of its most. A submerged rider then loses air at half open water's rate, so 30 s of air; once it is spent the cab gives nothing back and the rider drowns at vanilla's pace. A leak that starts on a submerged rider hisses once at the pod (`pod.seep_hiss`, the sounder's seep). The first time a rider's cab leaks for each cause, one chat line says why and what fixes it (one mark per cause).
+- **The leak.** The cab leaks where the depth's pressure is above what the hull's tier seals (a depth with no row, the unbuilt depth, asks the highest level, as the suit reads it), or where the hull is under a quarter of its most. A submerged rider then loses air at half open water's rate, so 30 s of air; once it is spent the cab gives nothing back and the rider drowns at vanilla's pace. A leak that starts on a submerged rider is heard once by the crew (see Cues below). The first time a rider's cab leaks for each cause, one chat line says why and what fixes it (one mark per cause).
 - **The HUD.** While the pod is in water, the readout says WATER DRAG  DRIVE 60%. While a rider's head is under water and the cab leaks, an alert in the hard-landing amber: CAB LEAKING: HULL TIER 3 SEALS HERE (the lowest tier this chassis fits that seals the depth), CAB LEAKING: TOO DEEP FOR THIS POD (when no tier it fits does), or CAB LEAKING: HULL UNDER 25%. Under it, while the pilot's head is under water, AIR 24 S: LEAVE THE WATER (the seconds to drowning at the leak's rate), amber, then red from 10 s, then DROWNING: LEAVE THE WATER, blinking at the suit gauge's blink. The cockpit hides vanilla's air bubbles, so the readout carries the clock. Every line fits the smallest GUI and the cockpit's plate (`PodSealsClientTest`, `CockpitHudClientTest`).
 - **Movement.** In water (`isInWater`, any of the pod's box in water) a pod keeps 60% of its drive, through `PodStats` as the sprint boost does. The fall, the rotor and the drill are unchanged: a fall into water already did no damage on main (vanilla clears the fall). There is no buoyancy.
 - **The lights.** A pod's light takes a still water source cell as well as air. It is placed waterlogged with no neighbour's shape updated, and the water is put back as a still source the same way, so a source beside an air pocket never starts to flow (`PodUnderWaterTest` cuts such pockets beside a moving lit pod).
@@ -3676,13 +3676,14 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 - Water slows only the drive, to 60%. A sink rule would need `PodMovement`, which takes no more changes (m2-rules); a fall into water is already harmless. Nothing shipped is harder: no built layer has water a pod meets on the way down.
 - The lights work under water.
 
-**Knobs.** `PodWaterTuning.DEFAULT` (the seal per hull tier, the leak's hull share and air share, the drive share in water, the urgent air seconds); `RatingTuning.DEFAULT` (the depth rows); `theme/suit.json` `blinkTicks` (the DROWNING blink).
+**Knobs.** `PodWaterTuning.DEFAULT` (the seal per hull tier, the leak's hull share and air share, the drive share in water, the urgent air seconds, the cues' quiet seconds); `RatingTuning.DEFAULT` (the depth rows); `theme/suit.json` `blinkTicks` (the DROWNING blink).
 
 **Open questions.**
 - The readout's OVERLOADED: FALLS LAND HARD line and the SINK gauge's free-fall sums (`HardLanding.freeFallSpeed`) count a fall as in air: in water a fall never lands hard, so they overstate the danger there.
 - Whether a pod should sink slowly in water (a `PodEvents` hook would be needed), and whether it should be buoyant when its bay is empty.
 - Whether a leaking cab should also cost the hull, as CREATURES' limpets do ("leaks first, then pressure damage").
-- The leak's hiss borrows the sounder's seep sound; a sound of its own is a later sound-pass item.
+
+**Cues (#2171).** The leak has a sound of its own, `pod.cab_leak`: water gushing into a small space, so it is never taken for the sounder's seep hiss. As the air line turns red, `pod.air_low` taps three times on a hollow air bottle. Both go to the pod's riders only, at their ears: the water is coming into the cab, and a player outside has nothing to act on. They sit on the UI slider with the pod's other warnings (the hull and fuel alarms), so turning creatures or the engine loops down does not lose them. Each plays again only once its cause has been gone for `cueQuietSeconds` (10 s), so a pod bobbing at the surface cues once.
 
 ## The breach and the cave-in sound like rock, not blasts (#1293, A)
 
