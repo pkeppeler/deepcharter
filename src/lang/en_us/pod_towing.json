@@ -1,6 +1,6 @@
 {
-  "deepcharter.pod.rescue.left": "%s waits low on fuel in layer %s at %s, %s, %s. Someone with a tow cable can tow her home.",
-  "deepcharter.pod.rescue.stranded": "%s is stranded in layer %s at %s, %s, %s. Someone with a tow cable can tow her home.",
+  "deepcharter.pod.rescue.left": "%s waits low on fuel in layer %s at %s, %s, %s. Bring her a Fuel Can filled at the FUEL PUMP, or coal, and use it on her. Or tow her home with a tow cable.",
+  "deepcharter.pod.rescue.stranded": "%s is stranded, out of fuel, in layer %s at %s, %s, %s. Bring her a Fuel Can filled at the FUEL PUMP, or coal, and use it on her. Or tow her home with a tow cable.",
   "deepcharter.pod.rescue.unnamed": "A pod",
   "item.deepcharter.tow_cable": "Tow Cable",
   "message.deepcharter.towing.attached": "Hooked %s: the picked pod tows it",

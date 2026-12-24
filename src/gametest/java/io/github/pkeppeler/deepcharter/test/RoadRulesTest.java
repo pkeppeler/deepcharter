@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
@@ -257,13 +258,40 @@ public class RoadRulesTest {
         });
     }
 
+    /** A can is kept once poured (#2275): the hauler fills that one again, and gives no second. */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void theHaulerFillsAPouredCanAgain(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer mock = member(helper, "poured");
+            openTheToolbox(helper, mock.player());
+            letTheWaitPass(mock.player());
+            openTheToolbox(helper, mock.player());
+            expect(helper, cans(mock.player()).size() == 1, "a full can is left alone");
+            cans(mock.player()).getFirst().remove(FuelRegistry.FUEL_LITRES);
+            expect(helper, !FuelCan.carriesFuel(mock.player()), "poured out");
+            openTheToolbox(helper, mock.player());
+            List<ItemStack> after = cans(mock.player());
+            expect(helper, after.size() == 1 && FuelCan.room(after.getFirst()) == 0f, "one can, full again: %s", after);
+            after.getFirst().remove(FuelRegistry.FUEL_LITRES);
+            openTheToolbox(helper, mock.player());
+            expect(helper, !FuelCan.carriesFuel(mock.player()), "not twice within the wait");
+            return mock::leave;
+        });
+    }
+
+    private static List<ItemStack> cans(ServerPlayer player) {
+        return player.getInventory().getNonEquipmentItems().stream()
+                .filter(stack -> stack.is(FuelRegistry.FUEL_CAN))
+                .toList();
+    }
+
     /** The road's line names getting out to a seated player with a can, and at a dark town's gate the fuse. */
     @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
     public void theRoadLineNamesGettingOutAndTheGatesFuse(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer mock = member(helper, "seated");
             PodEntity pod = issue(helper, mock);
-            mock.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
+            mock.player().getInventory().add(FuelCan.full());
             expect(helper, mock.player().startRiding(pod), "boards the dry Mole");
             expectLine(helper, mock.player(), "road.get_out");
             // Fuelled, and past the old shaft: what is left is the town.
@@ -306,7 +334,7 @@ public class RoadRulesTest {
             mock.player().stopRiding();
             mock.teleportTo(server(helper).overworld(), besideTheBays(road), 0f, 0f);
             expectLine(helper, mock.player(), "road.hauler");
-            mock.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
+            mock.player().getInventory().add(FuelCan.full());
             expectLine(helper, mock.player(), "road.fuel");
             Vec3 town =
                     Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)).add(0, 0, 8);

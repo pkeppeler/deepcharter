@@ -95,7 +95,8 @@ public final class RepairStation {
                     consumable.counter(),
                     BUY,
                     ware(consumable),
-                    "deepcharter.spec.item." + consumable.itemId().getPath());
+                    "deepcharter.spec.item." + consumable.itemId().getPath(),
+                    consumable.lineArgs());
         }
     }
 
