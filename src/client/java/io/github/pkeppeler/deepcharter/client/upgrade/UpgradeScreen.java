@@ -440,7 +440,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         List<String> lines = new ArrayList<>();
         lines.addAll(wrap(
                 Component.translatable(
-                        "screen.deepcharter.upgrade.about." + offer.track().id()),
+                        "screen.deepcharter.upgrade.about." + offer.track().id(),
+                        // Only the map's line names a key.
+                        Component.keybind(ScannerViewKeys.OPEN.getName())),
                 tierWidth));
         lines.addAll(wrap(offer.fittedLine(), tierWidth));
         offer.nextLine().ifPresent(next -> lines.addAll(wrap(next, tierWidth)));
@@ -498,6 +500,17 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             case LOCKED -> {
                 Component why = Component.translatable(
                         "screen.deepcharter.upgrade.locked.order", tier, Money.format(price), held + 1);
+                if (CrtText.width(font, why.getString()) > tierWidth - LABEL_ROOM) {
+                    tips.add(why);
+                }
+                wordings.add(why);
+                wordings.add(Component.translatable(
+                        "screen.deepcharter.upgrade.locked.order_short", tier, Money.format(price)));
+            }
+            case NEEDS_PART -> {
+                Component needed = TierRefusal.needed(offer.track());
+                Component why = Component.translatable(
+                        "screen.deepcharter.upgrade.locked.part", tier, Money.format(price), needed);
                 if (CrtText.width(font, why.getString()) > tierWidth - LABEL_ROOM) {
                     tips.add(why);
                 }

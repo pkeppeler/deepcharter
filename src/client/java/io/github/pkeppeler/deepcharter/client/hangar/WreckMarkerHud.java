@@ -2,8 +2,8 @@ package io.github.pkeppeler.deepcharter.client.hangar;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
-import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.WreckMarkerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -125,13 +125,13 @@ public final class WreckMarkerHud {
     }
 
     /**
-     * The line's words for {@code target}, ending with the list's key: "← 30 m Your wrecked Mole, 80 m down [M]". With
-     * a scan the key opens the map, which has no switch for the wreck until #2289, so it is left off.
+     * The line's words for {@code target}, ending with the list's key: "← 30 m Your wrecked Mole, 80 m down [M]". Where
+     * the key opens a map, which has no switch for the wreck until #2289, so it is left off.
      */
     // test-seam: the client test reads the arrow, which reaches the screen only as a glyph
     public static Component words(LocalPlayer player, PlaceMarker.Target target) {
         Component words = whereabouts(player, target);
-        return ScannerViewKeys.OPEN.isUnbound() || ScannerHud.hasMap()
+        return ScannerViewKeys.OPEN.isUnbound() || ScannerViewScreen.opens(Minecraft.getInstance())
                 ? words
                 : Component.translatable(
                         "hud.deepcharter.marker.line.key", words, ScannerViewKeys.OPEN.getTranslatedKeyMessage());

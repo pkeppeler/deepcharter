@@ -19,8 +19,10 @@ import net.minecraft.network.chat.MutableComponent;
  * @param cap   the best tier the pod's chassis works a part at
  * @param tug   true on a rescue tug (#1627): only its fuel tank track offers anything, in the tug's own litres
  * @param navigatorSeat true when the pod has a navigator seat, without which it takes no passive listener (#1028)
+ * @param hasNeeded true when the pod has the working part this one works over, or it works over none (#2264)
  */
-public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, boolean tug, boolean navigatorSeat) {
+public record TrackOffer(
+        ComponentTrack track, UpgradeView.Slot slot, int cap, boolean tug, boolean navigatorSeat, boolean hasNeeded) {
     /**
      * A tier the screen shows above what is fitted: for sale, or not and why.
      *
@@ -33,6 +35,8 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
             FOR_SALE,
             /** Sold only over the tier below, which is not held (#1610). */
             LOCKED,
+            /** Sold only once the part it works over is fitted (#2264). */
+            NEEDS_PART,
             /** Above the pod's chassis cap (#1672). */
             OVER_CAP
         }
@@ -45,7 +49,11 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
         }
 
         public State state() {
-            return refusal.map(r -> r.kind() == TierRefusal.Kind.OVER_CAP ? State.OVER_CAP : State.LOCKED)
+            return refusal.map(r -> switch (r.kind()) {
+                        case OVER_CAP -> State.OVER_CAP;
+                        case NEEDS_PART -> State.NEEDS_PART;
+                        case SKIPS_TIER, NOT_SOLD, NOT_AN_UPGRADE -> State.LOCKED;
+                    })
                     .orElse(State.FOR_SALE);
         }
 
@@ -56,11 +64,16 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
 
     /** The offer of {@code track} to {@code pod}. */
     public static TrackOffer of(UpgradeView.Pod pod, ComponentTrack track) {
-        UpgradeView.Slot slot = pod.slots().stream()
+        boolean hasNeeded =
+                track.needs().map(needs -> slot(pod, needs).effective() > 0).orElse(true);
+        return new TrackOffer(track, slot(pod, track), pod.cap(), pod.tug(), pod.navigatorSeat(), hasNeeded);
+    }
+
+    private static UpgradeView.Slot slot(UpgradeView.Pod pod, ComponentTrack track) {
+        return pod.slots().stream()
                 .filter(held -> held.track() == track)
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("the view has no slot for " + track));
-        return new TrackOffer(track, slot, pod.cap(), pod.tug(), pod.navigatorSeat());
     }
 
     /**
@@ -113,7 +126,7 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
         }
         int last = Math.min(track.maxTier(), cap + 1);
         return IntStream.rangeClosed(held() + 1, last)
-                .mapToObj(tier -> new Row(tier, TierRefusal.of(track, tier, held(), cap)))
+                .mapToObj(tier -> new Row(tier, TierRefusal.of(track, tier, held(), cap, hasNeeded)))
                 .toList();
     }
 

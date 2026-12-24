@@ -135,7 +135,10 @@ public final class HandbookControls {
                     List.of(
                             new Row("view", List.of(options -> ScannerViewKeys.OPEN)),
                             new Row("land"),
-                            new Row("move"))),
+                            new Row("move"),
+                            new Row("map"),
+                            new Row("views"),
+                            new Row("levels"))),
             new Sheet(
                     "tow",
                     step("met/recovery"),

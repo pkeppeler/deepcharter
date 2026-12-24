@@ -4,10 +4,12 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene.player;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
@@ -16,11 +18,13 @@ import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -178,6 +182,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             context.waitTicks(3);
             context.takeScreenshot("wreck-marker-seated");
 
+            withMapMemoryTheKeyIsTheMaps(context, singleplayer);
             withAScanTheKeyIsTheMaps(context, singleplayer);
 
             BlockPos below = ground.below(DOWN * 2);
@@ -359,6 +364,33 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                         ClientSession.player(client),
                         WreckMarkerHud.target(client).orElseThrow())
                 .getString();
+    }
+
+    /** Map memory opens the explored map with no scanner fitted, so there too the wreck's line leaves the key off. */
+    private static void withMapMemoryTheKeyIsTheMaps(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        Versioned<PodComponents.State> before = singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = player(server);
+            PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+            Versioned<PodComponents.State> parts = pod.getAttachedOrCreate(PodComponents.STATE);
+            ScannerPods.fit(server, player, pod, ComponentTrack.MAP_MEMORY, 1);
+            return parts;
+        });
+        ClientWait.until(context, "Map memory's map to open", ScannerViewScreen::opens);
+        context.runOnClient(client -> {
+            require(!ScannerHud.hasMap(), "the pod should have no scan");
+            require(!wreckWords(client).contains("["), "the line leaves the key off: " + wreckWords(client));
+        });
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, ExploredViewScreen.class);
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the explored map closed", client -> client.gui.screen() == null);
+        singleplayer
+                .getServer()
+                .runOnServer(server ->
+                        TestEntities.vehicle(player(server), PodEntity.class).setAttached(PodComponents.STATE, before));
+        ClientWait.until(context, "no map to open, the part taken out", client -> !ScannerViewScreen.opens(client));
+        theKeyOpensTheListWithNoScan(context);
     }
 
     /** Aboard a pod with a map to show, M opens the map, so the wreck's line does not name it. */

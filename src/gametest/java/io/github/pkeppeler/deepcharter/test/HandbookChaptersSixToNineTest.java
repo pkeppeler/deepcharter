@@ -133,7 +133,8 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "seeing_below.title", "Seeing Below");
         CANON.put(
                 base + "seeing_below.text.1",
-                "The scanner slices the ground around your pod. Higher tiers see farther and show more. Look before you dig.");
+                "The scanner slices the ground around your pod. Higher tiers see farther and show more. "
+                        + "Look before you dig. Its full view shows that same scan; with map memory, all you have explored.");
         CANON.put(base + "seeing_below.margin", "If a shape on the scanner moves, it isn't ore. —R.");
         CANON.put("deepcharter.handbook.directive.seeing_below.install_scanner", "Buy a scanner.");
         CANON.put("deepcharter.handbook.directive.seeing_below.find_ore", "Find ore on the scanner.");

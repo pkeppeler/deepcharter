@@ -29,6 +29,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -172,10 +173,7 @@ final class ScannerMap {
         int width = area.columns() * pixels;
         int height = area.rows() * pixels;
         Minecraft client = Minecraft.getInstance();
-        if (models != tilesFrom) {
-            TILES.clear();
-            tilesFrom = models;
-        }
+        readTilesFrom(models);
         if (texture == null || width != textureWidth || height != textureHeight) {
             if (texture != null) {
                 client.getTextureManager().release(id);
@@ -192,14 +190,11 @@ final class ScannerMap {
                 Cell found = slice.cell(ahead, up);
                 int x = (ahead + area.halfWidth()) * pixels;
                 int y = (area.up() - up) * pixels;
+                Optional<Integer> mark = small ? smallMark(look, found) : Optional.empty();
                 if (found instanceof Cell.Air) {
                     fillTile(image, x, y, pixels, 0);
-                } else if (small && found instanceof Cell.Ore ore) {
-                    fillTile(image, x, y, pixels, oreMark(look, ore));
-                } else if (small && found instanceof Cell.FindGlint glint) {
-                    fillTile(image, x, y, pixels, glintColor(look, glint));
-                } else if (small && found instanceof Cell.Find find) {
-                    fillTile(image, x, y, pixels, findMark(look, find));
+                } else if (mark.isPresent()) {
+                    fillTile(image, x, y, pixels, mark.get());
                 } else {
                     // The scanner draws a rock as the world does: the neutral texture times the colour of its depth.
                     int tint = ScannerTint.quantise(
@@ -224,6 +219,51 @@ final class ScannerMap {
             }
         }
         texture.upload();
+    }
+
+    /**
+     * A cell of the explored map (#2264) as this map draws one, {@code pixels} square, but for its rock grain: the
+     * block's texture at the tint of the height {@code y}, or a flat mark where a cell is too small for a texture.
+     */
+    static int[] drawn(ScannerLook look, Cell found, BlockState state, int y, int pixels) {
+        readTilesFrom(Minecraft.getInstance().getModelManager().getBlockStateModelSet());
+        boolean small = pixels < look.oreMarkBelowPixels();
+        int[] cell = new int[pixels * pixels];
+        Optional<Integer> flat = small ? smallMark(look, found) : Optional.empty();
+        Optional<int[]> tile = flat.isPresent()
+                ? Optional.empty()
+                : tile(
+                        ScannerSprites.of(found, state),
+                        pixels,
+                        look.airColor(),
+                        ScannerTint.quantise(RockTint.of(state, y)));
+        int colour = OPAQUE | flat.orElseGet(() -> flatColour(look, found));
+        int outline = pixels >= look.oreOutlineMinPixels() ? outline(look, found) : 0;
+        for (int i = 0; i < cell.length; i++) {
+            int argb = tile.isPresent() ? over(overlay(look, found, small), tile.get()[i]) : colour;
+            int x = i % pixels;
+            boolean edge = x == 0 || x == pixels - 1 || i < pixels || i >= cell.length - pixels;
+            cell[i] = edge ? over(outline, argb) : argb;
+        }
+        return cell;
+    }
+
+    /** Drops the scaled tiles of another model set than {@code models}. */
+    private static void readTilesFrom(BlockStateModelSet models) {
+        if (models != tilesFrom) {
+            TILES.clear();
+            tilesFrom = models;
+        }
+    }
+
+    /** The flat mark of a cell too small for a texture; empty for one that keeps its texture there. */
+    private static Optional<Integer> smallMark(ScannerLook look, Cell cell) {
+        return switch (cell) {
+            case Cell.Ore ore -> Optional.of(oreMark(look, ore));
+            case Cell.FindGlint glint -> Optional.of(glintColor(look, glint));
+            case Cell.Find find -> Optional.of(findMark(look, find));
+            case Cell.Air _, Cell.Rock _, Cell.Lava _, Cell.LavaNear _, Cell.Gas _ -> Optional.empty();
+        };
     }
 
     private static void fillTile(NativeImage image, int x, int y, int pixels, int argb) {

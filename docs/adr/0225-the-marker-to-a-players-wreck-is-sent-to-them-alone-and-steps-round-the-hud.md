@@ -21,7 +21,7 @@ status: accepted
 ## The show and hide switch (user decision, 2026-12-23)
 
 - **The wreck is a waypoint the game makes, the first row of a waypoint list** (`client/ui/WaypointsScreen`). A row can be shown or hidden; this one cannot be renamed or removed. A row says so itself (`client/ui/Waypoint`), for #2289's own waypoints.
-- **M opens the list when there is no scan to show:** on foot, and in a pod without one. With a scan it opens the map, as before. No new key.
+- **M opens the list when it has no map to open:** on foot, and in a pod with neither a scan nor Map memory (#2264). With a scan or Map memory it opens the map. No new key.
 - **The choice is the server's, kept on the wreck's sighting** (`WreckSightings`, version 2). It holds over a relog, and a restore forgets the sighting, so the next wreck shows again.
 - **It covers the line and the cross**, and is not tied to the objective line's own hidden state. The line ends with the key, so a player finds the switch.
 
