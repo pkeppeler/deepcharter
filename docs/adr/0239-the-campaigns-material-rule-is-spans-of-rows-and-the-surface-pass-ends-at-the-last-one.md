@@ -27,5 +27,5 @@ Issue [#1406](https://github.com/pkeppeler/deepcharter/issues/1406): a new world
 ## Consequences
 
 - A new layer adds its spans to `campaign.json`; `CampaignTerrainTest` checks the floors against `CampaignBands`.
-- `campaign_sample` keeps the tree of conditions on purpose: `StrataPrefillTest` compares the two worlds block by block.
+- No test compares the spans with the old conditions. It was proved once: every block and heightmap of the colony, the road and two patches of 6 x 6 chunks, floor to sky, hashed the same before and after on three seeds (the PR has the hashes).
 - A Minecraft update that adds a reader of the walk's lowest row to `buildSurface` is not seen by the mixin. Re-read the method when the version moves.

@@ -23,9 +23,8 @@ import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
 import net.minecraft.world.level.levelgen.material.rule.SequenceRule;
 
 /**
- * The spans rule (#1406, ADR 0239): its order, and the row the surface pass ends at. That it lays what the same tree of
- * {@code y_above} conditions lays is {@link StrataPrefillTest}'s: {@code campaign_sample} keeps the conditions, and it
- * must hold the campaign's blocks.
+ * The spans rule (#1406, ADR 0239): its order, and the row the surface pass ends at. That the campaign's bands lie
+ * where the band table says is {@link CampaignTerrainTest}'s.
  */
 public class SpansRuleTest {
     private static final int WORLD_FLOOR = -2032;

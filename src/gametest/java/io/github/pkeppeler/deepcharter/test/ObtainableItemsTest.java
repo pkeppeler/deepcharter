@@ -1341,7 +1341,8 @@ public class ObtainableItemsTest {
      * gradient bound the rows, a {@code not} swaps where its condition may and may not hold, a sequence tries its rules
      * in turn on the rows the ones before may leave bare, and any other condition (noise, stone depth, a Y condition
      * moved by the surface depth) may hold or not on any row. A strata rule may lay any of its rocks over all its
-     * rows, and a spans rule walks each span's rule over the span's own rows. A rule of a kind not taught here fails, naming it.
+     * rows, and a spans rule walks each span's rule over the span's own rows. A rule of a kind not taught here fails,
+     * naming it.
      */
     private static final class RuleRegions {
         private final GameTestHelper helper;
