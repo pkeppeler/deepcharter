@@ -86,6 +86,20 @@ public final class PodDump {
     }
 
     /**
+     * Server only: dumps up to {@code count} of the stack in hopper or rack slot {@code index} under the pod (#2274),
+     * as a hold slot's is. Whoever calls this has checked the player may use the pod and the lining state can be read.
+     */
+    static void dumpStoreSlot(PodEntity pod, boolean rack, int index, int count) {
+        PodLining.State state = Versioned.orThrow(pod, PodLining.STATE);
+        ItemStack there = state.store(rack).get(index).copy();
+        ItemStack taken = there.split(count);
+        if (!taken.isEmpty()) {
+            pod.setAttached(PodLining.STATE, Versioned.of(state.withStore(rack, index, there)));
+            drop(pod, List.of(taken));
+        }
+    }
+
+    /**
      * Whether {@code player} may not pick up {@code item}: a player seated in a pod picks up nothing a pod dumped,
      * which would land back in the seat. An item whose mark cannot be read counts as dumped. On foot anyone picks it
      * up.

@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -106,7 +107,7 @@ public class PodHeatShieldTiersScenario extends EvidenceScenario {
                 pod.setPos(X, FLOOR_Y, Z);
                 one.addFreshEntity(pod);
                 ScannerPods.fit(server, player, pod, ComponentTrack.HEAT_SHIELD, 3);
-                PodLining.modify(pod, state -> new PodLining.State(0, RACK, 0, false, false));
+                PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
                 player.getInventory().add(new ItemStack(SlagBrick.item(), PACK));
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the pod");

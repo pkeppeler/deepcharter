@@ -8,6 +8,9 @@ import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
@@ -17,7 +20,9 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
@@ -148,6 +153,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             WreckMarkerScene.seat(context, singleplayer);
             theKeyOpensTheListWithNoScan(context); // in a pod without a scan
             context.runOnClient(client -> require(CockpitHud.seated(client).isPresent(), "the cockpit is up"));
+            context.runOnClient(client -> require(
+                    wreckWords(client).endsWith("[M]"), "with no scan the line names the key: " + wreckWords(client)));
             for (float yaw : new float[] {SOUTH, WEST, NORTH, EAST}) {
                 for (float pitch : new float[] {-60f, 0f, 30f, AT_WRECK, 89f}) {
                     singleplayer.getServer().runOnServer(server -> {
@@ -170,6 +177,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             });
             context.waitTicks(3);
             context.takeScreenshot("wreck-marker-seated");
+
+            withAScanTheKeyIsTheMaps(context, singleplayer);
 
             BlockPos below = ground.below(DOWN * 2);
             singleplayer.getServer().runOnServer(server -> {
@@ -343,6 +352,31 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                                 "a hidden HUD has no line and no cross");
                     }
                 }));
+    }
+
+    private static String wreckWords(Minecraft client) {
+        return WreckMarkerHud.words(
+                        ClientSession.player(client),
+                        WreckMarkerHud.target(client).orElseThrow())
+                .getString();
+    }
+
+    /** Aboard a pod with a map to show, M opens the map, so the wreck's line does not name it. */
+    private static void withAScanTheKeyIsTheMaps(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            if (!(player.getVehicle() instanceof PodEntity pod)) {
+                throw new AssertionError("the player should be seated");
+            }
+            ScannerPods.fit(server, player, pod, ComponentTrack.SCANNER, 1);
+        });
+        ClientWait.until(context, "a map to show", client -> ScannerHud.hasMap());
+        context.runOnClient(client ->
+                require(!wreckWords(client).contains("["), "the line leaves the key off: " + wreckWords(client)));
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, ScannerViewScreen.class);
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
     }
 
     /** M on foot opens the list; its switch hides the line and the cross, and shows them again. */

@@ -7,6 +7,7 @@
 	"hud.deepcharter.marker.down": "%s m across, %s m down",
 	"hud.deepcharter.marker.up": "%s m across, %s m up",
 	"screen.deepcharter.waypoints.title": "Waypoints",
+	"screen.deepcharter.waypoints.hint": "%s / Esc closes",
 	"screen.deepcharter.waypoints.hide": "HIDE",
 	"screen.deepcharter.waypoints.show": "SHOW",
 	"screen.deepcharter.waypoints.empty": "Nothing yet. A wrecked Mole is marked here by itself.",

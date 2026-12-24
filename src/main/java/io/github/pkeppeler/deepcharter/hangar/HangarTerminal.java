@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStores;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.records.Records;
@@ -408,7 +409,7 @@ public final class HangarTerminal {
                         && !Hangar.isUnrepairedDerelict(data, pod)
                         && !data.isCondemned(pod.getUUID())
                         && !TowJob.holds(context.server(), pod.getUUID())
-                        && Hangar.isHome(context.pos(), pod.position()))
+                        && Hangar.isHome(context.pos(), Vec3.atBottomCenterOf(pod.blockPosition())))
                 .sorted(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(console)))
                 .toList();
     }
@@ -494,8 +495,9 @@ public final class HangarTerminal {
         }
         handBackPack(server, wreck, holder);
         Wrecks.salvage(context.player(), wreck);
-        // What a strongbox kept (its pod had no owner when it went down, #1878) goes with the hold, to the scrapper.
-        for (ItemStack kept : PodStrongbox.takeAll(wreck)) {
+        // The salvage took the hold, hopper and rack. What is left goes to the scrapper too: the fuel slot, and what a
+        // strongbox kept (its pod had no owner when it went down, #1878).
+        for (ItemStack kept : PodStores.takeAll(wreck)) {
             if (!context.player().getInventory().add(kept)) {
                 context.player().spawnAtLocation(context.player().level(), kept);
             }

@@ -131,6 +131,14 @@ public final class WaypointsScreen extends CrtScreen {
                             top + font.lineHeight + 1,
                             tuning.phosphorColor()));
         }
+        CrtDraw.glowText(
+                graphics,
+                font,
+                Component.translatable("screen.deepcharter.waypoints.hint", opener.getTranslatedKeyMessage())
+                        .getString(),
+                left,
+                contentBottom(MARGIN) - font.lineHeight,
+                tuning.phosphorColor());
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 }

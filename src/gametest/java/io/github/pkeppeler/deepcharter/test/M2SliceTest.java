@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.M2SliceEndState;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -353,7 +354,7 @@ public class M2SliceTest {
                         TerminalEvents.ACTED
                                 .invoker()
                                 .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.FUSE_SPOIL);
-                        PodLining.modify(mole, state -> new PodLining.State(0, 3, 1, false, false));
+                        PodLining.modify(mole, state -> LiningStocks.state(0, 3, 1, false, false));
                         expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
                         poll(mole);
                         first.stopRiding();

@@ -35,7 +35,7 @@
   "message.deepcharter.pad.no_town": "The colony is not ready",
   "message.deepcharter.pad.not_parked": "Park the pod at this terminal first",
   "message.deepcharter.pad.not_pilot": "Only the pilot sends the pod",
-  "message.deepcharter.pad.spoil": "Spoil aboard: press it at the processor first",
+  "message.deepcharter.pad.spoil": "Spoil aboard: drag it out or press it first",
   "message.deepcharter.pad.strongbox": "Empty the strongbox first: pads carry no cargo",
   "message.deepcharter.pad.towing": "Take the tow cable off first",
   "message.deepcharter.pad.unreadable": "The pad records cannot be read",

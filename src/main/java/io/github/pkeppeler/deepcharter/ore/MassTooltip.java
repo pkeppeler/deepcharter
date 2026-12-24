@@ -15,6 +15,13 @@ public final class MassTooltip {
 
     /** The line for {@code stack}, or empty when it is neither ore nor a {@link CargoWeight} item. */
     public static Optional<Component> line(ItemStack stack) {
+        // Mined rock and slag brick weigh only aboard a pod (#2274), and the line says so.
+        if (OreEncumbrance.podOnlyMass(stack) > 0f) {
+            return Optional.of(Component.translatable(
+                            "deepcharter.ore.tooltip.pod_mass",
+                            OreEncumbrance.shown(OreEncumbrance.tenths(OreEncumbrance.podMassOf(stack))))
+                    .withStyle(ChatFormatting.GRAY));
+        }
         if (OreRegistry.typeOf(stack).isEmpty() && !stack.has(OreRegistry.CARGO_WEIGHT)) {
             return Optional.empty();
         }
