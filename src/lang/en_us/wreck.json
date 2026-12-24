@@ -35,7 +35,7 @@
   "hud.deepcharter.wreck_locator.whose.other": "OTHER CREW",
   "hud.deepcharter.wreck_locator.hold": "HOLD %s %s",
   "hud.deepcharter.wreck_locator.hold_also": "+ %s %s",
-  "hud.deepcharter.wreck_locator.hold_more": "+%s MORE KINDS",
+  "hud.deepcharter.wreck_locator.hold_more": "+%s MORE",
   "hud.deepcharter.wreck_locator.hold_empty": "HOLD EMPTY",
   "hud.deepcharter.wreck_locator.hold_unknown": "HOLD UNKNOWN"
 }

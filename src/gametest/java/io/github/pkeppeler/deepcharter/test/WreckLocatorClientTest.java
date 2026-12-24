@@ -1,10 +1,14 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorHud;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorKeys;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -13,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.WreckHold;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +28,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 
 /**
@@ -121,6 +128,42 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                         "with nothing in reach the panel says so and names its reach, it reads: " + none);
             }
             expectClear(context, true);
+
+            // Tier 2 on nobody's wreck: the longest ore names, and a vanilla item too long for one line.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+                ScannerPods.fit(server, player, pod, ComponentTrack.LOCATOR, 2);
+                PodEntity wreck = TestEntities.create(PodRegistry.POD, player.level());
+                wreck.setPos(pod.getBlockX() - 30.5, pod.getBlockY(), pod.getBlockZ() + 40.5);
+                wreck.setNoGravity(true);
+                wreck.setHull(0f);
+                player.level().addFreshEntity(wreck);
+                wreck.cargo().setAt(wreck, HoldReason.BY_HAND, 0, OreRegistry.stack(OreType.MENDELEVIUM));
+                wreck.cargo()
+                        .setAt(wreck, HoldReason.BY_HAND, 1, new ItemStack(Items.HEAVY_WEIGHTED_PRESSURE_PLATE, 64));
+                wreck.cargo().setAt(wreck, HoldReason.BY_HAND, 2, new ItemStack(Items.STICK));
+            });
+            ClientWait.until(
+                    context,
+                    "tier 2 reading the wreck's hold",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && WreckLocator.reading(pod)
+                                    .flatMap(WreckLocator.Reading::hold)
+                                    .map(hold -> hold.best().size() == WreckHold.SHOWN && hold.more() == 1)
+                                    .orElse(false));
+            context.waitTicks(5);
+            String held = context.computeOnClient(WreckLocatorClientTest::text);
+            for (String wanted : List.of("UNOWNED", "HOLD 1 ", "Heavy Weighted", "+1 MORE")) {
+                if (!held.contains(wanted)) {
+                    throw new AssertionError("the tier 2 panel reads " + wanted + ", it reads: " + held);
+                }
+            }
+            expectClear(context, true);
+            context.runOnClient(client -> DeepCharter.LOGGER.info(
+                    "Tier 2 panel at 320 x 240: {}, clear of {}",
+                    WreckLocatorHud.box(client, 320, 240),
+                    HudKeepClear.rects(client, 320, 240)));
         }
     }
 
@@ -153,7 +196,9 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                 CockpitLook look = CockpitLook.current();
                 if (box.width() > look.ribbon().cap().width()
                         || box.height() > look.ribbon().cap().height()) {
-                    throw new AssertionError("the panel " + box + " is no bigger than the scanner's bezel");
+                    throw new AssertionError("the panel " + box + " is bigger than the scanner's bezel "
+                            + look.ribbon().cap().width() + " x "
+                            + look.ribbon().cap().height());
                 }
                 if (smallest < 0) {
                     smallest = box.height();

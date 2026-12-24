@@ -4,6 +4,9 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorHud;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorKeys;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -15,6 +18,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
+import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -28,9 +32,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "wreck-locator" (#1676): a pilot in a Mole with a scanner and a tier 1 wreck locator, in a room in
- * layer 1. The charter's own lost Mole lies in a pocket 17 blocks east, 18 north and 10 down. The panel beside the
+ * layer 1; then tier 2 (#2420), with nobody's wreck nearer and ore in its hold. The charter's own lost Mole lies in a pocket 17 blocks east, 18 north and 10 down. The panel beside the
  * scanner points to it (NE, 25 m across, DOWN 10 m); the locator's key folds the panel to its title and opens it again;
- * with the wreck gone the panel says no wreck is in reach.
+ * with the wrecks gone the panel says there is no signal.
  */
 public class WreckLocatorScenario extends EvidenceScenario {
     private static final int X = 6100;
@@ -120,6 +124,30 @@ public class WreckLocatorScenario extends EvidenceScenario {
             context.getInput().pressKey(WreckLocatorKeys.TOGGLE);
             ClientWait.until(context, "the panel open again", client -> WreckLocatorHud.expanded());
             frames(context);
+
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+                ScannerPods.fit(server, player, pod, ComponentTrack.LOCATOR, 2);
+                PodEntity derelict = TestEntities.create(PodRegistry.POD, player.level());
+                derelict.setPos(pod.getX() - 12, pod.getY() - 6, pod.getZ() + 8);
+                derelict.setNoGravity(true);
+                derelict.setHull(0f);
+                player.level().addFreshEntity(derelict);
+                for (OreType ore : List.of(OreType.GOLDIUM, OreType.SILVERIUM, OreType.IRONIUM)) {
+                    derelict.cargo().tryAdd(derelict, HoldReason.MINED, OreRegistry.stack(ore));
+                }
+            });
+            ClientWait.until(
+                    context,
+                    "tier 2 reading nobody's wreck and its hold",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && WreckLocator.reading(pod)
+                                    .map(reading -> reading.whose() == WreckLocator.Whose.NOBODY
+                                            && reading.hold().isPresent())
+                                    .orElse(false));
+            settle(context);
+            screenshot(context, "wreck-locator-unowned-hold");
 
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();

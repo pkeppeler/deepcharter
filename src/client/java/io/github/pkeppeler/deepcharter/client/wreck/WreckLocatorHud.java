@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.wreck;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook.Layout;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -22,6 +23,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
@@ -97,13 +99,18 @@ public final class WreckLocatorHud {
                 depth);
     }
 
-    /** The lines under the dial: what is in the hold, for a locator that reads it. */
-    private static List<Component> hold(WreckLocator.Reading reading) {
-        return reading.hold().map(WreckLocatorHud::holdLines).orElse(List.of());
+    /**
+     * The lines under the dial: what is in the hold, for a locator that reads it. A name too long for {@code width}
+     * wraps: a hold takes any item.
+     */
+    private static List<Component> hold(Font font, WreckLocator.Reading reading, int width) {
+        return reading.hold().map(WreckLocatorHud::holdLines).orElse(List.of()).stream()
+                .flatMap(line -> font.getSplitter().splitLines(line, width, Style.EMPTY).stream())
+                .<Component>map(line -> Component.literal(line.getString()))
+                .toList();
     }
 
-    /** Public for the test that fits the longest line on the smallest GUI. */
-    public static List<Component> holdLines(WreckHold hold) {
+    private static List<Component> holdLines(WreckHold hold) {
         if (!hold.known()) {
             return List.of(Component.translatable(KEY + "hold_unknown"));
         }
@@ -129,7 +136,7 @@ public final class WreckLocatorHud {
             if (expanded()) {
                 WreckLocator.Reading reading = WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE);
                 lines.addAll(body(pod, reading));
-                lines.addAll(hold(reading));
+                reading.hold().ifPresent(held -> lines.addAll(holdLines(held)));
             }
         });
         return lines;
@@ -144,22 +151,6 @@ public final class WreckLocatorHud {
         ScannerLook.Locator look = ScannerLook.current().locator();
         Font font = client.font;
         int inner = 1 + look.pad();
-        int content = font.width(lines.getFirst());
-        int height = 2 * inner + font.lineHeight - 1;
-        Optional<PodEntity> ridden = pod(client);
-        if (lines.size() > 1 && ridden.isPresent()) {
-            WreckLocator.Reading reading = WreckLocator.reading(ridden.get()).orElse(WreckLocator.Reading.NONE);
-            List<Component> beside = body(ridden.get(), reading);
-            for (Component line : beside) {
-                content = Math.max(content, look.dialPixels() + look.gap() + font.width(line));
-            }
-            List<Component> below = hold(reading);
-            for (Component line : below) {
-                content = Math.max(content, font.width(line));
-            }
-            height += 1 + bodyHeight(font, look, beside.size()) + below.size() * font.lineHeight;
-        }
-        int width = 2 * inner + content;
         int right;
         int top;
         Optional<Layout> seated = CockpitHud.seated(client, guiWidth, guiHeight);
@@ -172,7 +163,29 @@ public final class WreckLocatorHud {
             right = scanner.map(rect -> rect.x() - look.gap()).orElse(guiWidth - margin);
             top = scanner.map(HudKeepClear.Rect::y).orElse(HudTop.margin(client) + margin);
         }
+        int content = font.width(lines.getFirst());
+        int height = 2 * inner + font.lineHeight - 1;
+        Optional<PodEntity> ridden = pod(client);
+        if (lines.size() > 1 && ridden.isPresent()) {
+            WreckLocator.Reading reading = WreckLocator.reading(ridden.get()).orElse(WreckLocator.Reading.NONE);
+            List<Component> beside = body(ridden.get(), reading);
+            for (Component line : beside) {
+                content = Math.max(content, look.dialPixels() + look.gap() + font.width(line));
+            }
+            List<Component> below = hold(font, reading, holdWidth(right));
+            for (Component line : below) {
+                content = Math.max(content, font.width(line));
+            }
+            height += 1 + bodyHeight(font, look, beside.size()) + below.size() * font.lineHeight;
+        }
+        int width = 2 * inner + content;
         return Optional.of(new HudKeepClear.Rect("wreck locator", right - width, top, width, height));
+    }
+
+    /** The room for a line of the hold in a panel ending at {@code right}: no wider than the scanner's bezel. */
+    private static int holdWidth(int right) {
+        return Math.min(right, CockpitLook.current().ribbon().cap().width())
+                - 2 * (1 + ScannerLook.current().locator().pad());
     }
 
     private static int bodyHeight(Font font, ScannerLook.Locator look, int lines) {
@@ -216,7 +229,7 @@ public final class WreckLocatorHud {
             textTop += font.lineHeight;
         }
         textTop = bodyTop + bodyHeight + 1;
-        for (Component line : hold(reading)) {
+        for (Component line : hold(font, reading, holdWidth(box.right()))) {
             graphics.text(font, line, left, textTop, colour);
             textTop += font.lineHeight;
         }
