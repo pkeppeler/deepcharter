@@ -697,9 +697,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 return at(key("dry.hand", use()), at);
             }
             // The pump cannot reach the bay. Its can does, for one who has it or can buy it with a litre to put in.
-            long needed = FuelPrices.litre() + (FuelCan.carriesOne(player) ? 0 : Consumable.FUEL_CAN.price());
+            boolean hasCan = FuelCan.carriesOne(player);
+            long needed = FuelPrices.litre() + (hasCan ? 0 : Consumable.FUEL_CAN.price());
             return townLit() && charter.orElseThrow().account() >= needed
-                    ? at(key(FuelCan.carriesOne(player) ? "dry.fill_can" : "dry.can"), ObjectivePlace.FUEL_PUMP)
+                    ? at(key(hasCan ? "dry.fill_can" : "dry.can"), ObjectivePlace.FUEL_PUMP)
                     : at(key("dry.bring"), at);
         }
 
