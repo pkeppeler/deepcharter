@@ -1209,14 +1209,33 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 true,
                 () -> {},
                 () -> {},
+                Optional.empty(),
                 own ? Optional.of(back -> {}) : Optional.empty());
+    }
+
+    /** One that a crewmate shares, with the longest names, for a player who has no room for a copy. */
+    private static WaypointRow crewsWaypoint() {
+        WaypointRow like = farthestWaypoint(true);
+        return new WaypointRow(
+                Component.translatable("screen.deepcharter.waypoints.crews", like.name(), "W".repeat(16)),
+                like.colour(),
+                like.shape(),
+                like.target(),
+                true,
+                false,
+                () -> {},
+                () -> {},
+                Optional.of(new WaypointRow.Keep(false, () -> {})),
+                Optional.empty());
     }
 
     /** The list with the wreck and {@code own} waypoints, and the longest line over its foot. */
     private static WaypointsScreen waypoints(int own) {
-        List<WaypointRow> rows = Stream.concat(
+        List<WaypointRow> rows = Stream.of(
                         Stream.of(farthestWaypoint(false)),
+                        Stream.of(crewsWaypoint()).limit(own),
                         Stream.generate(() -> farthestWaypoint(true)).limit(own))
+                .flatMap(row -> row)
                 .toList();
         Component refusal = Component.translatable(
                 "screen.deepcharter.waypoints.locked",

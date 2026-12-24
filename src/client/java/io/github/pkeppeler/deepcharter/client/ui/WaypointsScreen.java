@@ -45,12 +45,17 @@ public final class WaypointsScreen extends CrtScreen {
     public record Adding(Optional<Component> refusal, Consumer<Screen> add) {}
 
     /** What of the list the buttons were laid out for. */
-    private record Laid(List<Component> names, List<Boolean> shown, List<Boolean> followed, Optional<Component> no) {}
+    private record Laid(
+            List<Component> names,
+            List<Boolean> shown,
+            List<Boolean> followed,
+            List<Optional<Boolean>> room,
+            Optional<Component> no) {}
 
     private final Supplier<List<WaypointRow>> entries;
     private final Supplier<Adding> adding;
     private final Optional<Screen> back;
-    private Laid laid = new Laid(List.of(), List.of(), List.of(), Optional.empty());
+    private Laid laid = new Laid(List.of(), List.of(), List.of(), List.of(), Optional.empty());
     private final ScrollList list = new ScrollList(
             "screen.deepcharter.waypoints.scroll", () -> entries().size(), this::rowsShown, this::rebuildWidgets);
 
@@ -76,6 +81,7 @@ public final class WaypointsScreen extends CrtScreen {
                 rows.stream().map(WaypointRow::name).toList(),
                 rows.stream().map(WaypointRow::shown).toList(),
                 rows.stream().map(WaypointRow::followed).toList(),
+                rows.stream().map(row -> row.keep().map(WaypointRow.Keep::room)).toList(),
                 adding.get().refusal());
     }
 
@@ -156,15 +162,19 @@ public final class WaypointsScreen extends CrtScreen {
                     Component.translatable("screen.deepcharter.waypoints." + (entry.shown() ? "hide" : "show")),
                     button -> entry.toggle().run());
             addRenderableWidget(show.narration(said(show.getMessage(), entry)));
+            String label = entry.keep().isPresent() ? "keep" : entry.followed() ? "followed" : "follow";
             CrtButton follow = new CrtButton(
                             followLeft,
                             stacked ? top + BUTTON_HEIGHT + 1 : buttonTop,
                             FOLLOW_WIDTH,
                             BUTTON_HEIGHT,
-                            Component.translatable(
-                                    "screen.deepcharter.waypoints." + (entry.followed() ? "followed" : "follow")),
-                            button -> entry.follow().run())
+                            Component.translatable("screen.deepcharter.waypoints." + label),
+                            button -> entry.keep()
+                                    .map(WaypointRow.Keep::take)
+                                    .orElse(entry.follow())
+                                    .run())
                     .selected(entry.followed());
+            follow.active = entry.keep().map(WaypointRow.Keep::room).orElse(true);
             addRenderableWidget(list.shown(follow.narration(said(follow.getMessage(), entry))));
         }
         Adding add = adding.get();

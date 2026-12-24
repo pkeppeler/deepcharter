@@ -85,6 +85,11 @@ public record Waypoint(int id, String name, WaypointMark mark, Spot spot, boolea
         return new Waypoint(id, newName, newMark, spot, shown);
     }
 
+    /** This under another id: that of a player's own copy, or its number among a charter's. */
+    Waypoint numbered(int number) {
+        return new Waypoint(number, name, mark, spot, shown);
+    }
+
     Waypoint shown(boolean show) {
         return new Waypoint(id, name, mark, spot, show);
     }

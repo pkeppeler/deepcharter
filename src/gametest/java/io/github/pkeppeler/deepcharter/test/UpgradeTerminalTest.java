@@ -783,7 +783,7 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * #2264: a Mole buys the three map parts in order. One whose part below is missing is refused by name and charged
+     * #2264: a Mole buys the four map parts in order. One whose part below is missing is refused by name and charged
      * nothing, and what the pod shows of the map grows with each.
      */
     @GameTest
@@ -800,14 +800,17 @@ public class UpgradeTerminalTest {
                                 Component.translatable("deepcharter.upgrade.track.map_above"))),
                         "the reason for outlines with no view from above");
                 expectEqual(helper, "nothing was charged", 10_000, balance(helper, scene));
-                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(false, false, false), "a stock Mole");
+                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(false, false, false, false), "a stock Mole");
                 expectDone(helper, buy(scene, ComponentTrack.MAP_MEMORY, 1), "buying Map memory");
-                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, false, false), "Map memory");
+                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, false, false, false), "Map memory");
                 expectDone(helper, buy(scene, ComponentTrack.MAP_ABOVE, 1), "buying the view from above");
-                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, true, false), "from above");
+                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, true, false, false), "from above");
                 expectDone(helper, buy(scene, ComponentTrack.MAP_OUTLINES, 1), "buying outlines");
-                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, true, true), "outlines");
-                expectEqual(helper, "all three at their prices", 10_000 - 250 - 750 - 1000, balance(helper, scene));
+                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, true, true, false), "outlines");
+                expectDone(helper, buy(scene, ComponentTrack.MAP_CREW, 1), "buying the crew map");
+                expectSame(helper, MapFeatures.of(scene.pod()), new MapFeatures(true, true, true, true), "the crew map");
+                expectEqual(
+                        helper, "all four at their prices", 10_000 - 250 - 750 - 1000 - 2500, balance(helper, scene));
                 helper.succeed();
             } finally {
                 clean(helper, scene);

@@ -211,7 +211,7 @@ public final class ExploredSection {
      * A packed cube with each reading's number {@code n} made {@code numbers[n]}, without unpacking its cells. Throws
      * {@link RuntimeException} when {@code packed} names a number that {@code numbers} does not hold.
      */
-    static byte[] renumber(byte[] packed, int[] numbers) {
+    public static byte[] renumber(byte[] packed, int[] numbers) {
         ByteBuffer bytes = ByteBuffer.wrap(packed.clone());
         int count = bytes.getShort(0);
         for (int i = 1; i <= count; i++) {

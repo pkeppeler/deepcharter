@@ -119,7 +119,8 @@ final class ExploredRecorder {
         });
     }
 
-    private static boolean counts(ServerPlayer player) {
+    /** Whether {@code player} is where the map goes, and not a spectator. */
+    static boolean counts(ServerPlayer player) {
         return !player.isSpectator()
                 && (LayerChain.isCampaign(player.level())
                         || LayerChain.bandAt(player.level(), player.getBlockY()).isPresent());

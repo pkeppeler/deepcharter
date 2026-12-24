@@ -59,13 +59,15 @@
   "screen.deepcharter.explored.waypoint_list": "Right-click: the waypoint list",
   "screen.deepcharter.explored.zoom_in": "ZOOM %sX",
   "screen.deepcharter.explored.zoom_out": "ZOOM 1/%sX",
-  "screen.deepcharter.explored.hint.side.1": "Drag · Scroll · Click cuts · Right-click marks",
-  "screen.deepcharter.explored.hint.side.2": "Shift+scroll slices · 1 2 3 views · %2$s pod · %1$s/Esc",
-  "screen.deepcharter.explored.hint.above.1": "Drag · Scroll · Click cuts · Right-click marks",
-  "screen.deepcharter.explored.hint.above_all.2": "L level · Up/Dn · PgUp/Dn · 1 2 3 · %2$s pod · %1$s/Esc",
-  "screen.deepcharter.explored.hint.above_level.2": "L all · Up/Dn · PgUp/Dn · 1 2 3 · %2$s pod · %1$s/Esc",
-  "screen.deepcharter.explored.hint.memory.1": "Drag · Scroll · Right-click marks · %1$s pod · %2$s/Esc",
+  "screen.deepcharter.explored.hint.side.1": "Click: cut here · Right-click: waypoint · Drag · Scroll",
+  "screen.deepcharter.explored.hint.side.2": "Shift+scroll slices · 1 2 3 views · %2$s pod · %1$s closes",
+  "screen.deepcharter.explored.hint.above.1": "Click: cut here · Right-click: waypoint · Drag · Scroll",
+  "screen.deepcharter.explored.hint.above_all.2": "L level · Up/Dn · PgUp/Dn · 1 2 3 · %2$s pod · %1$s closes",
+  "screen.deepcharter.explored.hint.above_level.2": "L all · Up/Dn · PgUp/Dn · 1 2 3 · %2$s pod · %1$s closes",
+  "screen.deepcharter.explored.hint.memory.1": "Drag · Scroll · Right-click: waypoint · %1$s pod · %2$s closes",
   "screen.deepcharter.explored.hint.memory.2": "Shows the way the pod faces. Close to turn her.",
   "screen.deepcharter.explored.hint.with_scan": "%s · Framed: live scan",
-  "screen.deepcharter.explored.hint.with_scan_above": "%s · Blue line: live scan"
+  "screen.deepcharter.explored.hint.with_scan_above": "%s · Blue line: live scan",
+  "screen.deepcharter.explored.hint.with_crew": "%s · Hatched: crew",
+  "screen.deepcharter.explored.crews": "%s, crew's"
 }

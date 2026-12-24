@@ -66,6 +66,7 @@ public final class WreckMarkerHud {
                 followed && switchedOn,
                 WreckMarkerHud::toggle,
                 follow,
+                Optional.empty(),
                 // The game made it, so it is the player's neither to rename nor to remove.
                 Optional.empty()));
     }

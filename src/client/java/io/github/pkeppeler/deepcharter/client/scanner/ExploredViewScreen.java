@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
+import io.github.pkeppeler.deepcharter.scanner.explored.CrewPlacesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredViewPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import java.util.ArrayList;
@@ -37,6 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -64,6 +66,9 @@ import net.minecraft.world.phys.Vec3;
  * <p>What the scanner shows now lies in a frame, at full brightness; what is only remembered is darker. A pod that is
  * not in the level or cut shown is a hollow mark, with how far off it is and which way. The controls copy {@link
  * ScannerViewScreen}'s.
+ *
+ * <p>With the crew map the ground that only the rest of the charter explored is hatched, and each of them who is in
+ * play is a small figure with their name (#2290).
  */
 public final class ExploredViewScreen extends Screen {
     private static final int MARGIN = 6;
@@ -129,6 +134,10 @@ public final class ExploredViewScreen extends Screen {
 
     /** How opaque the icon of a waypoint off the cut is, of 255. */
     private static final int OFF_CUT_ALPHA = 170;
+
+    /** A crewmate: a head on a body, which no waypoint's icon is like. */
+    private static final PlaceMarker.Shape CREWMATE = (dx, dy, half) ->
+            dy < 0 ? Math.abs(dx) <= 1 && dy >= -half : Math.abs(dx) <= Math.min(half, dy + 1) && dy <= half;
 
     /** The width a waypoint's name is cut to where the whole one has no room. */
     private static final int SHORT_NAME = 60;
@@ -283,7 +292,7 @@ public final class ExploredViewScreen extends Screen {
     /** Whether the view says that the map is still on its way. */
     // test-seam: the client test reads that the line goes once the map is whole
     public boolean loading() {
-        return !ClientExplored.filled();
+        return !ClientExplored.filled() || (features.crew() && !ClientExplored.crewFilled());
     }
 
     /** The middle of the large view, in GUI pixels. */
@@ -313,11 +322,13 @@ public final class ExploredViewScreen extends Screen {
         int room = width - 2 * MARGIN;
         int deepest = level().getMinY();
         for (Block block : BuiltInRegistries.BLOCK) {
-            lines.add(new int[] {wrapped(line(block.getName(), deepest, FAR)).size(), 2});
+            Component crews = Component.translatable("screen.deepcharter.explored.crews", block.getName());
+            lines.add(new int[] {wrapped(line(crews, deepest, FAR)).size(), 2});
         }
         for (FindKind kind : FindKind.values()) {
             Component name = Component.translatable(kind.nameKey());
-            lines.add(new int[] {font.width(type(line(name, deepest, FAR))), room});
+            Component crews = Component.translatable("screen.deepcharter.explored.crews", name);
+            lines.add(new int[] {font.width(type(line(crews, deepest, FAR))), room});
             lines.add(new int[] {font.width(type(ScannerViewScreen.worth(kind))), room});
         }
         return lines;
@@ -452,6 +463,10 @@ public final class ExploredViewScreen extends Screen {
         if (waypoint.isPresent()) {
             return waypoint.flatMap(row -> placeOf(row).map(pos -> line(row.name(), pos)));
         }
+        Optional<CrewPlacesPayload.Place> mate = mateAt(mouseX, mouseY);
+        if (mate.isPresent()) {
+            return mate.map(found -> line(Component.literal(found.name()), placeOf(found)));
+        }
         Optional<BlockPos> at = blockAt(mouseX, mouseY);
         Optional<Pane> pane = paneAt(mouseX, mouseY);
         if (at.isEmpty() || pane.isEmpty()) {
@@ -462,7 +477,13 @@ public final class ExploredViewScreen extends Screen {
                     .map(pos -> line(Component.translatable("screen.deepcharter.scanner_view.open"), pos));
         }
         return seen(mouseX, mouseY)
-                .map(seen -> line(ScannerViewScreen.name(seen.cell(), seen.state(), seen.pos()), seen.pos()));
+                .map(seen -> line(named(seen), seen.pos()));
+    }
+
+    /** What the line under the map calls a block: one that only the crew explored says so. */
+    private static Component named(ExploredPicture.Seen seen) {
+        Component name = ScannerViewScreen.name(seen.cell(), seen.state(), seen.pos());
+        return seen.crews() ? Component.translatable("screen.deepcharter.explored.crews", name) : name;
     }
 
     private Component line(Component name, BlockPos pos) {
@@ -494,7 +515,10 @@ public final class ExploredViewScreen extends Screen {
                                 .at(pane.plane().across(at), pane.plane().down(at))));
     }
 
-    /** The controls, in two lines that fit the smallest GUI; a wider one also names the frame round the scan. */
+    /**
+     * The controls, in two lines that fit the smallest GUI; a wider one also names the frame round the scan and the
+     * crew's hatching.
+     */
     private List<Component> hints() {
         Component key = ScannerViewKeys.OPEN.getTranslatedKeyMessage();
         boolean above = large == MapPlane.ABOVE;
@@ -503,8 +527,12 @@ public final class ExploredViewScreen extends Screen {
         String hint = "screen.deepcharter.explored.hint.";
         Component first = Component.translatable(hint + view + ".1", ScannerViewScreen.CENTRE_KEY_NAME, key);
         Component wide = Component.translatable(hint + (above ? "with_scan_above" : "with_scan"), first);
+        Component widest = features.crew() ? Component.translatable(hint + "with_crew", wide) : wide;
         return List.of(
-                font.width(type(wide)) <= width - 2 * MARGIN ? wide : first,
+                Stream.of(widest, wide)
+                        .filter(line -> font.width(type(line)) <= width - 2 * MARGIN)
+                        .findFirst()
+                        .orElse(first),
                 Component.translatable(hint + keys + ".2", key, ScannerViewScreen.CENTRE_KEY_NAME));
     }
 
@@ -580,6 +608,7 @@ public final class ExploredViewScreen extends Screen {
         }
         notice(pane, labels, look);
         waypoints(graphics, pane, labels, look);
+        crewmates(graphics, pane, labels, look);
         podMark(graphics, pane, labels, look);
         if (plane.isUpright()) {
             ruler(graphics, pane, labels, look);
@@ -887,17 +916,25 @@ public final class ExploredViewScreen extends Screen {
 
     /** The waypoint whose icon is under the pointer, the one on top first. */
     private Optional<WaypointRow> waypointAt(double mouseX, double mouseY) {
-        int reach = ICON_HALF + 1;
+        return waypoints().reversed().stream()
+                .filter(row -> placeOf(row)
+                        .filter(pos -> isOnIcon(pos, mouseX, mouseY))
+                        .isPresent())
+                .findFirst();
+    }
+
+    private Optional<CrewPlacesPayload.Place> mateAt(double mouseX, double mouseY) {
+        return mates().reversed().stream()
+                .filter(mate -> isOnIcon(placeOf(mate), mouseX, mouseY))
+                .findFirst();
+    }
+
+    private boolean isOnIcon(BlockPos pos, double mouseX, double mouseY) {
         return paneAt(mouseX, mouseY)
-                .flatMap(pane -> waypoints().reversed().stream()
-                        .filter(row -> placeOf(row)
-                                .map(pos -> iconAt(pane, pos))
-                                .filter(at -> mouseX >= at.x() - reach
-                                        && mouseX < at.x() + reach + 1
-                                        && mouseY >= at.y() - reach
-                                        && mouseY < at.y() + reach + 1)
-                                .isPresent())
-                        .findFirst());
+                .map(pane -> iconBox(iconAt(pane, pos)))
+                .filter(box ->
+                        mouseX >= box.left() && mouseX < box.right() && mouseY >= box.top() && mouseY < box.bottom())
+                .isPresent();
     }
 
     /**
@@ -906,32 +943,69 @@ public final class ExploredViewScreen extends Screen {
      * short and then left out: the line under the map has it.
      */
     private void waypoints(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look) {
+        // All of the icons first, so that no name is written over one that is drawn after it.
+        for (BlockPos pos : Stream.concat(
+                        waypoints().stream().flatMap(row -> placeOf(row).stream()),
+                        mates().stream().map(ExploredViewScreen::placeOf))
+                .toList()) {
+            labels.keepClear(iconBox(iconAt(pane, pos)));
+        }
         for (WaypointRow row : waypoints()) {
             BlockPos pos = placeOf(row).orElseThrow();
-            ScreenPosition at = iconAt(pane, pos);
-            if (!pane.contains(at.x(), at.y())) {
-                continue;
-            }
-            int off = offCut(pane.plane(), pos);
-            PlaceMarker.icon(
-                    graphics,
-                    off == 0 ? row.shape() : PlaceMarker.hollow(row.shape()),
-                    at.x(),
-                    at.y(),
-                    ICON_HALF,
-                    off == 0 ? row.colour() : PlaceMarker.faded(row.colour(), OFF_CUT_ALPHA),
-                    look.rulerLabelBackColor());
-            labels.keepClear(new ScreenRectangle(
-                    at.x() - ICON_HALF - 1, at.y() - ICON_HALF - 1, 2 * ICON_HALF + 3, 2 * ICON_HALF + 3));
-            if (pane.plane() == large) {
-                nameWaypoint(pane, labels, row, at, off);
-            }
+            mark(graphics, pane, labels, look, new Mark(row.name().getString(), pos, row.shape(), row.colour()));
         }
     }
 
-    private void nameWaypoint(Pane pane, MapLabels labels, WaypointRow row, ScreenPosition at, int off) {
-        String whole = row.name().getString();
-        for (String name : List.of(whole, CrtText.cut(font, whole, SHORT_NAME))) {
+    /** The player's crewmates in play, as the waypoints are. */
+    private void crewmates(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look) {
+        for (CrewPlacesPayload.Place mate : mates()) {
+            mark(
+                    graphics,
+                    pane,
+                    labels,
+                    look,
+                    new Mark(mate.name(), placeOf(mate), CREWMATE, look.explored().crewColor()));
+        }
+    }
+
+    private List<CrewPlacesPayload.Place> mates() {
+        return features.crew() ? ClientCrew.places() : List.of();
+    }
+
+    private static BlockPos placeOf(CrewPlacesPayload.Place mate) {
+        return new BlockPos(mate.x(), Depth.of(level(), 0) - mate.depth(), mate.z());
+    }
+
+    /** Something with a name and a place that every view shows. */
+    private record Mark(String name, BlockPos pos, PlaceMarker.Shape shape, int colour) {}
+
+    private void mark(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look, Mark mark) {
+        ScreenPosition at = iconAt(pane, mark.pos());
+        if (!pane.contains(at.x(), at.y())) {
+            return;
+        }
+        int off = offCut(pane.plane(), mark.pos());
+        PlaceMarker.icon(
+                graphics,
+                off == 0 ? mark.shape() : PlaceMarker.hollow(mark.shape()),
+                at.x(),
+                at.y(),
+                ICON_HALF,
+                off == 0 ? mark.colour() : PlaceMarker.faded(mark.colour(), OFF_CUT_ALPHA),
+                look.rulerLabelBackColor());
+        if (pane.plane() == large) {
+            nameMark(pane, labels, mark, at, off);
+        }
+    }
+
+    /** What an icon at {@code at} covers, its line included. */
+    private static ScreenRectangle iconBox(ScreenPosition at) {
+        return new ScreenRectangle(
+                at.x() - ICON_HALF - 1, at.y() - ICON_HALF - 1, 2 * ICON_HALF + 3, 2 * ICON_HALF + 3);
+    }
+
+    private void nameMark(Pane pane, MapLabels labels, Mark mark, ScreenPosition at, int off) {
+        for (String name : List.of(mark.name(), CrtText.cut(font, mark.name(), SHORT_NAME))) {
             Component text = off == 0
                     ? Component.literal(name)
                     : Component.translatable(
@@ -940,11 +1014,11 @@ public final class ExploredViewScreen extends Screen {
                             pane.plane().offset(off));
             int beside = ICON_HALF + 1 + 2 * CLEAR;
             int width = labels.width(text);
-            int row0 = at.y() - LETTERS / 2;
-            if (labels.place(text, at.x() + beside, row0, row.colour())
-                    || labels.place(text, at.x() - beside - width, row0, row.colour())
-                    || labels.place(text, at.x() - width / 2, at.y() - beside - LETTERS, row.colour())
-                    || labels.place(text, at.x() - width / 2, at.y() + beside, row.colour())) {
+            int row = at.y() - LETTERS / 2;
+            if (labels.place(text, at.x() + beside, row, mark.colour())
+                    || labels.place(text, at.x() - beside - width, row, mark.colour())
+                    || labels.place(text, at.x() - width / 2, at.y() - beside - LETTERS, mark.colour())
+                    || labels.place(text, at.x() - width / 2, at.y() + beside, mark.colour())) {
                 return;
             }
         }
@@ -1527,6 +1601,7 @@ public final class ExploredViewScreen extends Screen {
     @Override
     public void removed() {
         ClientPlayNetworking.send(new ExploredViewPayload(false));
+        ClientCrew.forget();
         pictures.values().forEach(ExploredPicture::release);
         super.removed();
     }

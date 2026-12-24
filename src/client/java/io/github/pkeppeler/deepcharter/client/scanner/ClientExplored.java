@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
+import io.github.pkeppeler.deepcharter.scanner.explored.CrewCubesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredCubesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredSection;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
@@ -12,6 +13,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
@@ -19,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -33,6 +36,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * What the server has sent of the player's explored map (#2264), kept until the player disconnects. It holds the level
  * the last cubes were in; the campaign world is one level. Client thread only.
+ *
+ * <p>What the rest of the charter explored lies under it as a layer of its own (#2290): a block is the crew's where
+ * the player's map says nothing of it, or less ({@link Reading#addsTo}). It has readings of its own numbers, so a
+ * number alone says whose a block is.
  */
 final class ClientExplored {
     /** Cubes held unpacked: enough for the cut of one wide view, at 8 KB each. */
@@ -46,7 +53,22 @@ final class ClientExplored {
     /** The place of each reading in the order a cut draws them ({@link Kind#drawOrder}), by its number. */
     private static final ByteArrayList ORDERS = new ByteArrayList(new byte[] {0});
 
+    /** The numbers that are the crew's. */
+    private static final BitSet CREWS = new BitSet();
+
+    /** The number here of each of the server's numbers, for the player's own map and for the crew's; 0 is 0. */
+    private static final IntArrayList OWN_NUMBERS = new IntArrayList(new int[] {0});
+
+    private static final IntArrayList CREW_NUMBERS = new IntArrayList(new int[] {0});
+
+    /** The player's own cubes and the crew's, packed, with the numbers here. */
     private static final Long2ObjectOpenHashMap<byte[]> CUBES = new Long2ObjectOpenHashMap<>();
+
+    private static final Long2ObjectOpenHashMap<byte[]> CREW_CUBES = new Long2ObjectOpenHashMap<>();
+
+    /** How many cubes have something in them, the player's own or the crew's. */
+    private static int known;
+
     private static final Long2ObjectLinkedOpenHashMap<short[]> OPEN = new Long2ObjectLinkedOpenHashMap<>();
     private static final Long2ObjectOpenHashMap<Column> COLUMNS = new Long2ObjectOpenHashMap<>();
 
@@ -69,6 +91,9 @@ final class ClientExplored {
     /** Whether the server has sent all it had of this level when the map was opened. */
     private static boolean filled;
 
+    /** As {@link #filled}, of what the crew explored. */
+    private static boolean crewFilled;
+
     static {
         for (MapPlane plane : MapPlane.values()) {
             PIECES.put(plane, new Long2ObjectOpenHashMap<>());
@@ -78,26 +103,44 @@ final class ClientExplored {
     private ClientExplored() {}
 
     /**
-     * For the 256 block columns of a chunk: how many blocks of each are known, open, and visited by the player, how
-     * high the highest open one lies ({@link #NO_TOP} for none), and the highest and lowest visited. A height that is
-     * filled in again stays until the next session.
+     * For the 256 block columns of a chunk: how many blocks of each are known, open, and visited, how many of the known
+     * and of the visited are the player's own, how high the highest open one lies ({@link #NO_TOP} for none), and the
+     * highest and lowest visited. A height that is filled in again stays until the next session.
      */
     @SuppressWarnings("ArrayRecordComponent") // never compared, and counted in place
-    record Column(int[] known, int[] open, int[] visited, int[] tops, int[] visitedTops, int[] visitedLows) {
+    record Column(
+            int[] known,
+            int[] open,
+            int[] visited,
+            int[] ownKnown,
+            int[] ownVisited,
+            int[] tops,
+            int[] visitedTops,
+            int[] visitedLows) {
         static Column empty() {
             int[] tops = new int[256];
             Arrays.fill(tops, NO_TOP);
             int[] lows = new int[256];
             Arrays.fill(lows, Integer.MAX_VALUE);
-            return new Column(new int[256], new int[256], new int[256], tops, tops.clone(), lows);
+            return new Column(
+                    new int[256], new int[256], new int[256], new int[256], new int[256], tops, tops.clone(), lows);
+        }
+
+        /** Whether what a view from above draws of the column {@code at} is the crew's alone. */
+        boolean isCrews(int at) {
+            return visited[at] > 0 ? ownVisited[at] == 0 : ownKnown[at] == 0;
         }
     }
 
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(ExploredCubesPayload.TYPE, (payload, context) -> receive(payload));
+        ClientPlayNetworking.registerGlobalReceiver(CrewCubesPayload.TYPE, (payload, context) -> receive(payload));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             READINGS.subList(1, READINGS.size()).clear();
             ORDERS.size(1);
+            CREWS.clear();
+            OWN_NUMBERS.size(1);
+            CREW_NUMBERS.size(1);
             forget();
             level = null;
         });
@@ -122,6 +165,8 @@ final class ClientExplored {
 
     private static void forget() {
         CUBES.clear();
+        CREW_CUBES.clear();
+        known = 0;
         OPEN.clear();
         COLUMNS.clear();
         PIECES.values().forEach(Long2ObjectOpenHashMap::clear);
@@ -129,41 +174,76 @@ final class ClientExplored {
         highestSpace = Integer.MIN_VALUE;
         lowestSpace = Integer.MAX_VALUE;
         filled = false;
+        crewFilled = false;
         SHOWN.forEach(ExploredPicture::forget);
     }
 
     static void receive(ExploredCubesPayload payload) {
         show(payload.level());
         filled |= !payload.more();
-        for (Reading reading : payload.readings()) {
-            READINGS.add(Optional.of(reading));
-            ORDERS.add((byte) reading.kind().drawOrder());
-        }
+        payload.readings().forEach(reading -> OWN_NUMBERS.add(number(reading, false)));
         for (ExploredCubesPayload.Cube cube : payload.cubes()) {
-            unpack(cube.packed()).ifPresent(cells -> add(cube.section(), cube.packed(), cells));
+            numbered(cube, OWN_NUMBERS).ifPresent(packed -> add(CUBES, cube.section(), packed));
         }
     }
 
-    /** The cells of {@code packed}, or empty for a damaged cube, which is left out of the map. */
-    private static Optional<short[]> unpack(byte[] packed) {
+    static void receive(CrewCubesPayload payload) {
+        if (payload.afresh()) {
+            forgetCrew();
+        }
+        if (payload.cubes().isEmpty() && payload.more()) {
+            // Only to forget the crew: the level may be one that the player's own map is not of.
+            return;
+        }
+        show(payload.level());
+        crewFilled |= !payload.more();
+        payload.readings().forEach(reading -> CREW_NUMBERS.add(number(reading, true)));
+        for (ExploredCubesPayload.Cube cube : payload.cubes()) {
+            numbered(cube, CREW_NUMBERS).ifPresent(packed -> add(CREW_CUBES, cube.section(), packed));
+        }
+    }
+
+    private static int number(Reading reading, boolean crews) {
+        int number = READINGS.size();
+        READINGS.add(Optional.of(reading));
+        ORDERS.add((byte) reading.kind().drawOrder());
+        CREWS.set(number, crews);
+        return number;
+    }
+
+    /** Leaves the player's own map as it was before any of the crew's came. */
+    private static void forgetCrew() {
+        CREW_NUMBERS.size(1);
+        crewFilled = false;
+        if (CREW_CUBES.isEmpty()) {
+            return;
+        }
+        // What was counted of the two together cannot be told apart again, so the player's own is counted anew.
+        Long2ObjectOpenHashMap<byte[]> own = CUBES.clone();
+        boolean whole = filled;
+        forget();
+        filled = whole;
+        own.long2ObjectEntrySet().forEach(cube -> add(CUBES, cube.getLongKey(), cube.getValue()));
+    }
+
+    /** The packed bytes of {@code cube} with the numbers here, or empty for a damaged cube, which is left out. */
+    private static Optional<byte[]> numbered(ExploredCubesPayload.Cube cube, IntArrayList numbers) {
         try {
-            short[] cells = ExploredSection.unpack(packed);
-            for (short cell : cells) {
-                if (cell < 0 || cell >= READINGS.size()) {
-                    throw new IllegalArgumentException("a cube names the reading " + cell + " of " + READINGS.size());
-                }
-            }
-            return Optional.of(cells);
-        } catch (IllegalArgumentException e) {
+            ExploredSection.unpack(cube.packed());
+            return Optional.of(ExploredSection.renumber(cube.packed(), numbers.toIntArray()));
+        } catch (RuntimeException e) {
             DeepCharter.LOGGER.warn("A damaged piece of the explored map is not shown: {}", e.toString());
             return Optional.empty();
         }
     }
 
-    private static void add(long section, byte[] packed, short[] cells) {
+    private static void add(Long2ObjectOpenHashMap<byte[]> layer, long section, byte[] packed) {
         BlockPos corner = SectionPos.of(section).origin();
-        byte[] before = CUBES.put(section, packed);
+        short[] before = cells(section);
+        layer.put(section, packed);
+        short[] now = Objects.requireNonNull(laid(section), "it was just put there");
         if (before == null) {
+            known++;
             for (MapPlane plane : MapPlane.values()) {
                 pieces(plane)
                         .computeIfAbsent(
@@ -175,11 +255,28 @@ final class ClientExplored {
             reach = Optional.of(
                     reach.map(box -> BoundingBox.encapsulating(box, cube)).orElse(cube));
         } else {
-            count(section, ExploredSection.unpack(before), -1);
+            count(section, before, -1);
         }
-        count(section, cells, 1);
-        open(section, cells);
+        count(section, now, 1);
+        open(section, now);
         SHOWN.forEach(picture -> picture.arrived(corner));
+    }
+
+    /** The player's own cells of a cube with the crew's laid under them, or null when neither knows any. */
+    private static short @Nullable [] laid(long section) {
+        byte[] own = CUBES.get(section);
+        byte[] crew = CREW_CUBES.get(section);
+        if (own == null || crew == null) {
+            return own != null ? ExploredSection.unpack(own) : crew != null ? ExploredSection.unpack(crew) : null;
+        }
+        short[] cells = ExploredSection.unpack(own);
+        short[] under = ExploredSection.unpack(crew);
+        for (int i = 0; i < cells.length; i++) {
+            if (under[i] != 0 && (cells[i] == 0 || reading(under[i]).addsTo(reading(cells[i])))) {
+                cells[i] = under[i];
+            }
+        }
+        return cells;
     }
 
     private static void count(long section, short[] cells, int by) {
@@ -193,7 +290,9 @@ final class ClientExplored {
             int at = i & 255;
             int y = bottom + (i >> 8);
             Kind kind = reading(cells[i]).kind();
+            int own = isCrews(cells[i]) ? 0 : by;
             column.known()[at] += by;
+            column.ownKnown()[at] += own;
             if (kind.isSpace()) {
                 column.open()[at] += by;
                 column.tops()[at] = Math.max(column.tops()[at], y);
@@ -202,6 +301,7 @@ final class ClientExplored {
             }
             if (kind == Kind.VISITED) {
                 column.visited()[at] += by;
+                column.ownVisited()[at] += own;
                 column.visitedTops()[at] = Math.max(column.visitedTops()[at], y);
                 column.visitedLows()[at] = Math.min(column.visitedLows()[at], y);
             }
@@ -219,14 +319,23 @@ final class ClientExplored {
         return filled;
     }
 
-    /** How many numbers have a reading, the 0 of the unknown among them. */
+    static boolean crewFilled() {
+        return crewFilled;
+    }
+
+    /** Whether the number {@code number} is of ground that only the crew explored. */
+    static boolean isCrews(int number) {
+        return CREWS.get(number);
+    }
+
+    /** How many numbers the player's own map has, the 0 of the unknown among them. */
     // test-seam: the test of a large map numbers its readings after the player's own
     static int readings() {
-        return READINGS.size();
+        return OWN_NUMBERS.size();
     }
 
     static int cubes() {
-        return CUBES.size();
+        return known;
     }
 
     /** The lowest row of the lowest cube that anything is known of. */
@@ -261,7 +370,9 @@ final class ClientExplored {
     }
 
     static long bytes() {
-        return CUBES.values().stream().mapToLong(cube -> cube.length).sum();
+        return Stream.concat(CUBES.values().stream(), CREW_CUBES.values().stream())
+                .mapToLong(cube -> cube.length)
+                .sum();
     }
 
     static Long2ObjectOpenHashMap<IntArrayList> pieces(MapPlane plane) {
@@ -276,11 +387,10 @@ final class ClientExplored {
     static short @Nullable [] cells(long section) {
         short[] cells = OPEN.getAndMoveToLast(section);
         if (cells == null) {
-            byte[] packed = CUBES.get(section);
-            if (packed == null) {
+            cells = laid(section);
+            if (cells == null) {
                 return null;
             }
-            cells = ExploredSection.unpack(packed);
             open(section, cells);
         }
         return cells;

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.waypoint;
 
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.theme.WaypointLook;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
@@ -9,11 +10,15 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
+import io.github.pkeppeler.deepcharter.waypoint.CrewWaypointsPayload;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Follow;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Request;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Keep;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Share;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Show;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.ShowCrews;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointState;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
 import java.util.ArrayList;
@@ -38,7 +43,7 @@ public final class ClientWaypoints {
         return client.player == null ? WaypointState.NONE : Waypoints.of(client.player);
     }
 
-    /** The waypoint list: the player's wreck first, while there is one, then their own, oldest first. */
+    /** The waypoint list: the player's wreck first, while there is one, then their own, oldest first, then their crew's. */
     public static List<WaypointRow> rows(Minecraft client) {
         WaypointState state = state(client);
         List<WaypointRow> rows = new ArrayList<>();
@@ -48,6 +53,9 @@ public final class ClientWaypoints {
             boolean followed =
                     state.followed().filter(id -> id == waypoint.id()).isPresent();
             rows.add(row(client, waypoint, followed));
+        }
+        for (CrewWaypointsPayload.Shared shared : ClientCrewWaypoints.crews()) {
+            rows.add(crewRow(client, shared, !state.full()));
         }
         return rows;
     }
@@ -74,7 +82,43 @@ public final class ClientWaypoints {
                 followed,
                 () -> toggle(client, waypoint.id()),
                 () -> follow(client, waypoint.id()),
+                Optional.empty(),
                 Optional.of(back -> edit(client, waypoint.id(), back)));
+    }
+
+    /** One that a crewmate shares: the list and the map say whose it is, and the world its name alone. */
+    private static WaypointRow crewRow(Minecraft client, CrewWaypointsPayload.Shared shared, boolean room) {
+        Waypoint waypoint = shared.waypoint();
+        int colour = WaypointLook.current().color(waypoint.mark());
+        PlaceMarker.Shape shape = MarkShapes.of(waypoint.mark());
+        Waypoint.Spot spot = waypoint.spot();
+        return new WaypointRow(
+                Component.translatable("screen.deepcharter.waypoints.crews", waypoint.name(), shared.owner()),
+                colour,
+                shape,
+                PlaceMarker.toward(
+                        client,
+                        Component.literal(waypoint.name()),
+                        colour,
+                        shape,
+                        spot.x(),
+                        spot.depth(),
+                        spot.z()),
+                waypoint.shown(),
+                false,
+                () -> ask(new ShowCrews(waypoint.id(), !waypoint.shown())),
+                () -> {},
+                Optional.of(new WaypointRow.Keep(room, () -> ask(new Keep(waypoint.id())))),
+                Optional.empty());
+    }
+
+    static void share(int id) {
+        ask(new Share(id, !ClientCrewWaypoints.isShared(id)));
+    }
+
+    /** Whether there is a crew to share one with. */
+    static boolean hasCrew() {
+        return ClientCharter.view().isPresent();
     }
 
     // Each of these reads the waypoint when it is asked for: a row may have been made before the last change arrived.
