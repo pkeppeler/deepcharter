@@ -28,6 +28,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -173,6 +174,9 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
             pod.setFuel(100f);
             player.getInventory().add(new ItemStack(PartUnits.unit(ComponentTrack.DRILL)));
             player.getInventory().add(new ItemStack(PartUnits.unit(ComponentTrack.HULL)));
+            player.getInventory().add(new ItemStack(PartUnits.unit(ComponentTrack.SPOIL_HOPPER)));
+            player.getInventory().add(new ItemStack(Items.STONE, SPOIL));
+            player.getInventory().add(new ItemStack(Items.TORCH, TORCHES));
             player.getInventory().add(new ItemStack(Items.COAL, COAL));
             player.getInventory().add(new ItemStack(SlagBrick.item(), BRICKS));
             return pod.getId();
@@ -192,35 +196,58 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the pack on the client", client -> held(screen, Items.COAL) == COAL);
         resize(context, screen, true);
 
-        // In view: a unit fitted from the parts' view is not said, here or after a turn.
-        shiftFromPack(context, singleplayer, screen, PartUnits.unit(ComponentTrack.HULL));
-        context.clickScreenButton("CARGO");
-        saysNot(context, screen, Component.translatable("item.deepcharter.part_hull"));
+        Component hullFitted = fitted("hull");
+        Component drillFitted = fitted("drill");
+        Component toFuel = Component.translatable("screen.deepcharter.pod.to_fuel_slot");
+        Component toRack = Component.translatable("screen.deepcharter.pod.to_rack");
+        Component toHold = Component.translatable("screen.deepcharter.pod.to_hold");
+        Component toHopper = Component.translatable("screen.deepcharter.pod.to_hopper");
 
+        // The parts' view. A unit fitted in view is not said; what goes to the hold or the hopper is, merged or not.
+        shiftFromPack(context, singleplayer, screen, PartUnits.unit(ComponentTrack.HULL));
+        saysNot(context, screen, hullFitted);
+        shiftFromPack(context, singleplayer, screen, PartUnits.unit(ComponentTrack.SPOIL_HOPPER));
+        shiftFromPack(context, singleplayer, screen, Items.STONE);
+        says(context, screen, toHopper);
+        shiftFromPack(context, singleplayer, screen, Items.TORCH);
+        says(context, screen, toHold);
+        give(context, singleplayer, screen, Items.TORCH);
+        saysNot(context, screen, toHopper);
+        shiftFromPack(context, singleplayer, screen, Items.TORCH);
+        says(context, screen, toHold);
+
+        // The cargo view. The hold is in view; the fitting, the fuel slot and the rack are not.
+        context.clickScreenButton("CARGO");
+        saysNot(context, screen, toHold);
+        give(context, singleplayer, screen, Items.TORCH);
+        shiftFromPack(context, singleplayer, screen, Items.TORCH);
+        saysNot(context, screen, toHold);
         shiftFromPack(context, singleplayer, screen, PartUnits.unit(ComponentTrack.DRILL));
-        Component drillFitted = Component.translatable(
-                "message.deepcharter.upgrade.fitting.fitted", Component.translatable("item.deepcharter.part_drill"), 1);
         says(context, screen, drillFitted);
         shiftFromPack(context, singleplayer, screen, Items.COAL);
-        says(context, screen, Component.translatable("screen.deepcharter.pod.to_fuel_slot"));
+        says(context, screen, toFuel);
         context.clickScreenButton("PARTS");
         context.clickScreenButton("CARGO");
-        saysNot(context, screen, Component.translatable("screen.deepcharter.pod.to_fuel_slot"));
+        saysNot(context, screen, toFuel);
         shiftFromPack(context, singleplayer, screen, SlagBrick.item());
-        says(context, screen, Component.translatable("screen.deepcharter.pod.to_rack"));
+        says(context, screen, toRack);
 
-        // Refused: a second drill unit stays in the pack, and the line says why, not that it fitted.
-        singleplayer
-                .getServer()
-                .runOnServer(server ->
-                        player(server).getInventory().add(new ItemStack(PartUnits.unit(ComponentTrack.DRILL))));
-        ClientWait.until(
-                context, "a second drill unit", client -> held(screen, PartUnits.unit(ComponentTrack.DRILL)) == 1);
+        // The offhand goes to the pack, so nothing was loaded or fitted and nothing is said.
+        shiftFromOffhand(context, singleplayer, screen, Items.COAL);
+        saysNot(context, screen, toFuel);
+        shiftFromOffhand(context, singleplayer, screen, SlagBrick.item());
+        saysNot(context, screen, toRack);
+        shiftFromOffhand(context, singleplayer, screen, PartUnits.unit(ComponentTrack.DRILL));
+        saysNot(context, screen, drillFitted);
+
+        // Refused: a second drill unit stays in the pack. The offhand left one there.
         SlotClicks.shiftClick(
                 context, screen, SlotClicks.inventorySlot(context, screen, PartUnits.unit(ComponentTrack.DRILL)));
-        ClientWait.until(
-                context, "the refusal", client -> screen.getMenu().refusal().isPresent());
-        saysNot(context, screen, drillFitted);
+        onServer(
+                context,
+                singleplayer,
+                "the refusal",
+                player -> menu(player).refusal().isPresent());
 
         resize(context, screen, false);
         PodScreenLayoutClientTest.close(context);
@@ -228,6 +255,47 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 .getServer()
                 .runOnServer(server ->
                         PodScreenLayoutClientTest.pod(player(server), id).discard());
+    }
+
+    private static Component fitted(String part) {
+        return Component.translatable(
+                "message.deepcharter.upgrade.fitting.fitted",
+                Component.translatable("item.deepcharter.part_" + part),
+                1);
+    }
+
+    /** Puts one more {@code item} in the pack and waits for it on the client. */
+    private static void give(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, Item item) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> player(server).getInventory().add(new ItemStack(item)));
+        ClientWait.until(context, item + " in the pack", client -> held(screen, item) > 0);
+    }
+
+    /** Shift-clicks one {@code item} out of the offhand and waits until it has left on both sides. */
+    private static void shiftFromOffhand(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, Item item) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> player(server).setItemInHand(InteractionHand.OFF_HAND, new ItemStack(item)));
+        ClientWait.until(
+                context,
+                item + " in the offhand",
+                client -> screen.getMenu().offhandSlot().getItem().is(item));
+        SlotClicks.shiftClick(
+                context,
+                screen,
+                context.computeOnClient(client -> screen.getMenu().offhandSlot()));
+        onServer(
+                context,
+                singleplayer,
+                item + " out of the offhand",
+                player -> player.getOffhandItem().isEmpty());
+        ClientWait.until(
+                context,
+                item + " out of the client's offhand",
+                client -> !screen.getMenu().offhandSlot().hasItem());
     }
 
     private static void says(ClientGameTestContext context, PodScreen screen, Component line) {

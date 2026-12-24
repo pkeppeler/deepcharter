@@ -14,6 +14,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Evidence scenario "pod-screen-layout" for #2361: the pod screen of a Mole, a Prospector, a Badger and a tug, each
@@ -49,6 +52,7 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
                 }
                 if (type == PodRegistry.POD) {
                     messageLine(context, singleplayer, screen, id);
+                    shiftLines(context, singleplayer, id);
                 }
                 context.setScreen(() -> null);
                 singleplayer
@@ -68,6 +72,45 @@ public class PodScreenLayoutScenario extends EvidenceScenario {
         context.clickScreenButton("PARTS");
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(10);
+    }
+
+    /** The line a shift-click into the view not shown leaves, at 320 x 240: in the parts' view, then the cargo's. */
+    private void shiftLines(ClientGameTestContext context, TestSingleplayerContext singleplayer, int id) {
+        context.setScreen(() -> null);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.getInventory().clearContent();
+            player.getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
+            player.getInventory().add(new ItemStack(Items.COAL, 4));
+        });
+        PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(20);
+        shiftStill(context, screen, OreRegistry.item(OreType.GOLDIUM), "mole-shift-line-320x240");
+        context.clickScreenButton("CARGO");
+        shiftStill(context, screen, Items.COAL, "mole-shift-line-320x240-cargo");
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(10);
+        context.setScreen(() -> null);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .clearContent());
+    }
+
+    private void shiftStill(ClientGameTestContext context, PodScreen screen, Item item, String name) {
+        ClientWait.until(
+                context,
+                item + " in the pack",
+                client -> screen.getMenu().slots.stream()
+                        .anyMatch(slot -> slot.getItem().is(item)));
+        SlotClicks.shiftClick(context, screen, SlotClicks.inventorySlot(context, screen, item));
+        context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+        context.waitTicks(10);
+        resizedStill(context, name);
     }
 
     /** The line under the parts: a refused click on a fitted part, then the pilot's ore in the pack. */

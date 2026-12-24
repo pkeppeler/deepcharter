@@ -45,6 +45,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The pod screen (ADR 0102): one slot for each part track, the fuel slot, the spoil hopper's and the slag rack's
@@ -879,10 +880,14 @@ public final class PodMenu extends SlottedMenu {
                 ? slots.get(index).getItem().copy()
                 : ItemStack.EMPTY;
         int held = countOf(hold, sent);
+        // Every typed slot as it was, so what a shift-click claims below is what a slot gained, whatever it came from.
+        List<ItemStack> before = server.isPresent() && !sent.isEmpty()
+                ? ruleSlots().stream().map(slot -> slot.getItem().copy()).toList()
+                : List.of();
         super.clicked(index, button, input, player);
         int toHold = countOf(hold, sent) - held;
-        if (server.isPresent() && !sent.isEmpty()) {
-            tellMoved(server.get(), index, sent, toHold);
+        if (server.isPresent() && !before.isEmpty()) {
+            tellMoved(server.get().player(), before);
         }
         // A shift-click past a store's limit goes on to the hold: say so, on the server, which tells the client.
         if (server.isEmpty() || toHold <= 0) {
@@ -896,31 +901,42 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /**
-     * Tells the client where a shift-click from pack slot {@code index} put {@code sent}, when that is a part slot, the
-     * fuel slot or the rack: {@code toHold} of it went to the hold instead. Called after the click.
+     * Tells the client the first typed slot that gained something since {@code before}, in the order a shift-click tries
+     * them. A click that filled none says nothing.
      */
-    private void tellMoved(Server own, int index, ItemStack sent, int toHold) {
-        ItemStack left = slots.get(index).getItem();
-        int stayed = ItemStack.isSameItemSameComponents(left, sent) ? left.getCount() : 0;
-        if (sent.getCount() - stayed <= toHold) {
-            return;
-        }
-        Optional<ComponentTrack> unit = PartUnits.trackOf(sent);
-        if (unit.isPresent()) {
-            ComponentTrack track = unit.get();
-            int tier = PartUnits.tierOf(sent);
-            if (PodComponents.partOf(own.pod(), track).map(PartLabel::tier).equals(Optional.of(tier))) {
-                Component name = Component.translatable("item.deepcharter.part_" + track.id());
-                sendMoved(
-                        own.player(),
-                        partSlot(track),
-                        Component.translatable("message.deepcharter.upgrade.fitting.fitted", name, tier));
+    private void tellMoved(ServerPlayer player, List<ItemStack> before) {
+        for (int i = 0; i < before.size(); i++) {
+            RuleSlot slot = ruleSlots().get(i);
+            ItemStack now = slot.getItem();
+            ItemStack was = before.get(i);
+            boolean same = ItemStack.isSameItemSameComponents(now, was);
+            if (!now.isEmpty() && (!same || now.getCount() > was.getCount())) {
+                movedLine(slot, now).ifPresent(line -> sendMoved(player, slot, line));
+                return;
             }
-        } else if (sent.is(PodFuelItems.TAG)) {
-            sendMoved(own.player(), fuelSlot, Component.translatable("screen.deepcharter.pod.to_fuel_slot"));
-        } else if (sent.is(SlagBrick.item())) {
-            sendMoved(own.player(), rackSlots[0], Component.translatable("screen.deepcharter.pod.to_rack"));
         }
+    }
+
+    /** What to say of a shift-click that put {@code now} in {@code slot}. */
+    private Optional<Component> movedLine(RuleSlot slot, ItemStack now) {
+        if (slot.container == parts) {
+            ComponentTrack track = ComponentTrack.values()[slot.getContainerSlot()];
+            Component name = Component.translatable("item.deepcharter.part_" + track.id());
+            return ComponentItems.labelOf(now)
+                    .map(label ->
+                            Component.translatable("message.deepcharter.upgrade.fitting.fitted", name, label.tier()));
+        }
+        @Nullable String key = null;
+        if (slot == fuelSlot) {
+            key = "screen.deepcharter.pod.to_fuel_slot";
+        } else if (isHopper(slot)) {
+            key = "screen.deepcharter.pod.to_hopper";
+        } else if (isStore(slot)) {
+            key = "screen.deepcharter.pod.to_rack";
+        } else if (isHold(slot)) {
+            key = "screen.deepcharter.pod.to_hold";
+        }
+        return Optional.ofNullable(key).map(Component::translatable);
     }
 
     private void sendMoved(ServerPlayer player, Slot to, Component line) {

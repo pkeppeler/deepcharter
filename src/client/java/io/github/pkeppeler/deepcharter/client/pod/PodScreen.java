@@ -387,7 +387,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         // Narrow: on the title's line, in both views, so a stack shift-clicked into the hold still shows somewhere.
         // In the cargo view it ends at the hold's right edge, to read as the hold's and not the stores'.
         String held = hold.getString().toUpperCase(Locale.ROOT);
-        int heldRight = view == View.CARGO ? leftPos + PACK_X + PodMenu.HOLD_COLUMNS * SLOT - 1 : contentRight();
+        // A hold of less than a row is narrower than the grid.
+        int columns = Math.min(PodMenu.HOLD_COLUMNS, menu.shown());
+        int heldRight = view == View.CARGO ? leftPos + PACK_X + columns * SLOT - 1 : contentRight();
         CrtDraw.glowText(
                 graphics,
                 font,
@@ -395,6 +397,15 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 narrow ? heldRight - CrtText.width(font, held) : leftPos + PodMenu.HOLD_X,
                 narrow ? topPos : topPos + LABEL_Y,
                 tuning.phosphorColor());
+        // Narrow: the hopper's count over its column, as the readouts that say it are in the other view.
+        if (narrow && view == View.CARGO && menu.hopperShown() && menu.spoil() >= 0) {
+            String spoil = Component.translatable(
+                            "screen.deepcharter.pod.spoil", menu.spoil(), PodLiningTuning.DEFAULT.spoilCapacity())
+                    .getString()
+                    .toUpperCase(Locale.ROOT);
+            int x = leftPos + NARROW_WIDTH - 1 - CrtText.width(font, spoil);
+            CrtDraw.glowText(graphics, font, spoil, x, topPos, tuning.phosphorColor());
+        }
         if (narrow && view == View.CARGO && menu.pages() > 1) {
             String paged = Component.translatable("screen.deepcharter.pod.page", menu.page() + 1, menu.pages())
                     .getString()
