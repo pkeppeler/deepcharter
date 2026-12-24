@@ -554,7 +554,8 @@ class ResourceTest(unittest.TestCase):
         ogg = "src/main/resources/assets/deepcharter/sounds/ui/hum.ogg"
         hum = plan([ogg], files={self.SOUNDS: sounds, ogg: "x"}, old={})
         self.assertEqual([], names(hum, "server"), "HUM plays ui/hum; no test uses HUM")
-        self.assertIn("reach no client test", hum["why-full"], "no client test uses HUM either (#2376)")
+        self.assertEqual("true", hum["client-full"], "no client test uses HUM either (#2376)")
+        self.assertIn("no client test refers to their packages", hum["why-full"])
 
     def test_an_asset_reaches_the_members_that_name_it_and_one_nothing_names_runs_the_client_suite(self):
         sprite = "src/main/resources/assets/deepcharter/textures/gui/sprites/hud/fuel.png"
@@ -624,7 +625,24 @@ class UnseenAssetTest(unittest.TestCase):
 
     def test_a_sound(self):
         sounds = '{"ui.beep": {"sounds": ["deepcharter:ui/beep"]}}'
-        self.assert_fallback(*self.select("sounds.json", sounds, sounds.replace("ui/beep", "ui/old")), "sounds.json")
+        self.assert_fallback(*self.select("sounds.json", sounds, sounds.replace("ui/beep", "ui/old")), "sounds.json event ui.beep")
+
+    def test_a_sounds_json_that_changes_no_event_runs_nothing(self):
+        sounds = '{"ui.beep": {"sounds": ["deepcharter:ui/beep"]}, "ui.hum": {"sounds": ["deepcharter:ui/hum"]}}'
+        moved = '{\n  "ui.hum": {"sounds": ["deepcharter:ui/hum"]},\n  "ui.beep": {"sounds": ["deepcharter:ui/beep"]}\n}'
+        result, _ = self.select("sounds.json", moved, sounds)
+        self.assertEqual(("false", "0", ""), (result["client-full"], result["client-count"], result["why-full"]))
+
+    def test_a_seen_event_hides_no_unseen_one_of_the_same_change(self):
+        sounds = '{"ui.beep": {"sounds": ["deepcharter:ui/beep"]}, "ui.hum": {"sounds": ["deepcharter:ui/hum"]}}'
+        seen = f"{PKG}/HumClientTest.java"
+        files = {seen: 'public class HumClientTest implements FabricClientGameTest { void runTest() { Sounds s = Sounds.HUM; } }\n'}
+        files["gradle/client-test-weights.txt"] = FILES["gradle/client-test-weights.txt"] + "LookClientTest 1\nHumClientTest 1\n"
+        with mock.patch.dict(self.FILES, files):
+            result, _ = self.select("sounds.json", sounds, sounds.replace("ui/beep", "ui/a").replace("ui/hum", "ui/b"))
+        self.assertEqual(["HumClientTest", "LookClientTest"], names(result, "client"))
+        self.assertIn("sounds.json event ui.beep: the files that name it", result["why-full"])
+        self.assertNotIn("event ui.hum", result["why-full"])
 
     def test_no_client_test_anywhere_above_runs_the_client_suite(self):
         path = f"{self.ASSETS}/textures/gui/sprites/hud/gone.png"

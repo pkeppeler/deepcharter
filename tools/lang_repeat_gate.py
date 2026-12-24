@@ -4,14 +4,16 @@
 A PR push runs the GameTests its change can reach, and a lang key reaches a test by its name, not by its words, so a test that asserts a
 sentence word for word goes red only in the merge batch. For each value the branch changed or removed since the merge base of --base and
 --head, the old words are split at the placeholders, and each part of at least MIN_LETTERS letters that no value has any more is looked for
-in the string literals of src/gametest, a sentence wrapped over literals joined by `+` read as one. With no --head the working tree is read.
-CI and the pre-push hook pass --head, so they read commits only, and the hook passes --fetch.
+in the string literals of src/gametest. A sentence wrapped over literals is read as one when they are joined by `+` (a parenthesis or a char
+literal between included) or `.concat(`, and `%%` in a test's format string counts as `%`. With no --head the working tree is read. CI and the
+pre-push hook pass --head, so they read commits only.
 
-Not seen: a sentence a test builds from pieces shorter than MIN_LETTERS or holds through a constant, and an old value that is still inside
-the new one (a sentence added after it), which an equality check would still fail. tools/ci_affected.py runs the tests that repeat any
-part of a changed value, so the push shows that last case.
+Not seen: a sentence a test builds any other way (String.join or format, a StringBuilder, a ternary inside it), holds through a constant or a
+variable, or makes of pieces shorter than MIN_LETTERS; and an old value that is still inside the new one (a sentence added after it), which
+an equality check would still fail. tools/ci_affected.py runs the tests that repeat any part of a changed value, so the push shows that last
+case.
 
-Usage: tools/py tools/lang_repeat_gate.py [--base origin/main] [--head <commit>] [--fetch]
+Usage: tools/py tools/lang_repeat_gate.py [--base origin/main] [--head <commit>]
 """
 
 from __future__ import annotations
@@ -34,13 +36,19 @@ _TOKEN = re.compile(
     r"(?P<skip>/\*.*?\*/|//[^\n]*|\s+)"
     r"|(?P<block>\"\"\"(?:\\.|.)*?\"\"\")"
     r"|(?P<string>\"(?:\\.|[^\"\\\n])*\")"
+    r"|(?P<char>'(?:\\.|[^'\\\n])*')"
     r"|(?P<plus>\+(?![+=]))"
-    r"|(?P<other>'(?:\\.|[^'\\\n])*'|[^\s\"'/+]+|.)",
+    r"|(?P<concat>\.concat\b)"
+    r"|(?P<other>[()]|\.|[^\s\"'/+().]+|.)",
     re.S,
 )
 # For the cheap look at a whole file before it is lexed: where one literal ends and the next is joined on.
 _GAP = r"(?:\s|//[^\n]*\n|/\*.*?\*/)*"
-_JOIN = re.compile('"' + _GAP + r"\+" + _GAP + '"', re.S)
+_CHARS = r"(?:'((?:\\.|[^'\\\n]))')"  # the char a join puts in, which stays in the joined text
+_JOIN = re.compile(
+    '"' + _GAP + r"(?:\)" + _GAP + r")*(?:\+|\.concat" + _GAP + r"\()" + _GAP + r"(?:\(" + _GAP + r")*(?:" + _CHARS + _GAP + r"\+" + _GAP + ')?"',
+    re.S,
+)
 _ESCAPE = re.compile(r"\\(u[0-9a-fA-F]{4}|[0-7]{1,3}|\r?\n|.)", re.S)
 _ESCAPES = {"n": "\n", "t": "\t", "s": " ", "b": "\b", "f": "\f", "r": "\r", "\n": "", "\r\n": ""}
 
@@ -48,7 +56,7 @@ _ESCAPES = {"n": "\n", "t": "\t", "s": " ", "b": "\b", "f": "\f", "r": "\r", "\n
 @dataclass(frozen=True)
 class Piece:
     line: int
-    raw: str  # as written between the quotes, which is what ci_reach hashes
+    raw: str | None  # as written between the quotes, which is what ci_reach hashes; None for a char literal
     text: str  # what the literal holds when run
 
 
@@ -88,23 +96,48 @@ def _text_block(body: str) -> str:
 
 
 def literals(java: str) -> list[list[Piece]]:
-    """Each string literal of a Java file, those joined by `+` with nothing else between as one run."""
+    """Each string literal of a Java file, those joined by `+` or `.concat(` with nothing else between as one run, with the char literals
+    and the parentheses of the join."""
     runs: list[list[Piece]] = []
-    joining = False  # the last token was a `+` after a literal
-    last_was_string = False
+    after_piece = False  # the last token ended a part of the run: a literal, or a parenthesis opened inside the join
+    joining = concat = False
+    calls: list[bool] = []  # the open parentheses: True for a call's, whose value is not the literal inside it
+    before = ""
     line = 1
     for m in _TOKEN.finditer(java):
         kind, token = m.lastgroup, m[0]
-        if kind in ("string", "block"):
-            raw = token[3:-3] if kind == "block" else token[1:-1]
-            piece = Piece(line, raw, _text_block(raw) if kind == "block" else _unescape(raw))
+        if kind == "skip":
+            line += token.count("\n")
+            continue
+        if kind in ("string", "block") or kind == "char" and joining:
+            quotes = 3 if kind == "block" else 1
+            raw = token[quotes:-quotes]
+            piece = Piece(line, None if kind == "char" else raw, _text_block(raw) if kind == "block" else _unescape(raw))
             if joining:
                 runs[-1].append(piece)
             else:
                 runs.append([piece])
-        if kind != "skip":
-            joining = kind == "plus" and last_was_string
-            last_was_string = kind in ("string", "block")
+            after_piece, joining, concat = True, False, False
+            before = token
+        elif kind == "plus" and after_piece:
+            after_piece, joining, concat = False, True, False
+            before = token
+        elif kind == "concat" and after_piece:
+            after_piece, joining, concat = False, False, True
+            before = token
+        elif token == "(":
+            call = not concat and (before[-1:].isalnum() or before[-1:] in ("_", ")", "]"))
+            calls.append(call)
+            # The parenthesis of `.concat(` or a group inside the join keeps the run open.
+            joining, concat = joining or concat, False
+            after_piece = False
+        elif token == ")":
+            call = calls.pop() if calls else True
+            after_piece = after_piece and not call
+            joining = concat = False
+        else:
+            after_piece = joining = concat = False
+        before = token
         line += token.count("\n")
     return runs
 
@@ -131,12 +164,17 @@ def gone(changed: dict[str, list[str]], new: dict[str, str]) -> dict[str, list[s
     return {k: left for k, found in changed.items() if (left := [p for p in found if p not in values])}
 
 
+def _needles(stretch: str) -> list[str]:
+    """The stretch as a test shows it, and as its format string writes it."""
+    return [stretch, stretch.replace("%", "%%")] if "%" in stretch else [stretch]
+
+
 def repeats(sources: Iterable[tuple[str, str]], words: dict[str, list[str]]) -> list[Repeat]:
     """Each place where a literal of (path, Java text) holds one of the words of a key."""
     found = []
     if not words:
         return found
-    wanted = [s for stretches in words.values() for s in stretches]
+    wanted = [n for stretches in words.values() for s in stretches for n in _needles(s)]
     for path, java in sources:
         if not may_hold(java, wanted):
             continue
@@ -144,16 +182,18 @@ def repeats(sources: Iterable[tuple[str, str]], words: dict[str, list[str]]) -> 
             text = "".join(p.text for p in run)
             for key, stretches in words.items():
                 for stretch in stretches:
-                    at = text.find(stretch)
-                    if at < 0:
+                    for needle in _needles(stretch):
+                        if (at := text.find(needle)) >= 0:
+                            break
+                    else:
                         continue
                     covering = []
                     end = 0
                     for p in run:
                         start, end = end, end + len(p.text)
-                        if start < at + len(stretch) and end > at:
+                        if start < at + len(needle) and end > at:
                             covering.append(p)
-                    found.append(Repeat(path, covering[0].line, key, stretch, frozenset(p.raw for p in covering)))
+                    found.append(Repeat(path, covering[0].line, key, stretch, frozenset(p.raw for p in covering if p.raw is not None)))
                     break
     return found
 
@@ -162,7 +202,7 @@ def may_hold(java: str, stretches: list[str]) -> bool:
     """False when no literal of the file can hold any of these, without lexing it: the joins taken out and the escapes read."""
     if '"""' in java:
         return True
-    joined = _JOIN.sub("", java)
+    joined = _JOIN.sub(lambda m: m[1] or "", java)
     if "\\" in joined:
         joined = _unescape(joined)
     return any(s in joined for s in stretches)
@@ -211,7 +251,14 @@ def lang(files: Iterable[tuple[str, str]]) -> dict[str, str]:
 
 
 def violations(root: Path, base: str, head: str | None) -> list[Repeat]:
-    merge_base = git(root, "merge-base", base, head or "HEAD").strip()
+    found = subprocess.run(["git", "-C", str(root), "merge-base", base, head or "HEAD"], capture_output=True, text=True, check=False)
+    merge_base = found.stdout.strip()
+    if not merge_base:
+        reason = found.stderr.strip() or "a shallow clone or unrelated histories"
+        raise SystemExit(
+            f"lang_repeat_gate: no merge base of {base} and {head or 'HEAD'} ({reason}): "
+            "run `git fetch origin main`, with `--unshallow` in a shallow clone"
+        )
     new = lang(read(root, head, LANG, ".json"))
     words = gone(reworded(lang(read(root, merge_base, LANG, ".json")), new), new)
     return repeats(read(root, head, TESTS, ".java"), words) if words else []
@@ -221,11 +268,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--head", help="a commit to read; omitted, the working tree")
-    parser.add_argument("--fetch", action="store_true", help="fetch origin main first (CI's merge-main did)")
     args = parser.parse_args(argv)
     root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
-    if args.fetch:
-        git(root, "fetch", "--no-tags", "-q", "origin", "main")
     found = violations(root, args.base, args.head)
     for repeat in found:
         print(repeat.message(), file=sys.stderr)

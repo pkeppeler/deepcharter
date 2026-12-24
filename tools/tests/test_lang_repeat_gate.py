@@ -96,7 +96,35 @@ class LangRepeatGateTest(unittest.TestCase):
         self.assertEqual(1, code, output)
         self.assertIn(f"{TEST}:4: ", output)
 
+    def test_every_cheap_way_of_joining_is_read_as_one(self):
+        for body in (
+            'f("Stow the load in your pod " + ("to walk freely"));',
+            'f(("Stow the load in your pod ") + "to walk freely");',
+            'f(("Stow the load " + "in your pod ") + "to walk freely");',
+            'f("Stow the load in your pod ".concat("to walk freely"));',
+            'f("Stow the load in your pod".concat(" to " + "walk freely"));',
+            "f(\"Stow the load in your pod\" + ' ' + \"to walk freely\");",
+        ):
+            with self.subTest(body):
+                found = gate.repeats([(TEST, java(body))], {KEY: [OLD]})
+                self.assertEqual([KEY], [r.key for r in found])
+                self.assertNotIn(None, found[0].raws)
+
+    def test_a_format_string_that_writes_a_percent_twice_is_read(self):
+        code, output = self.run_gate("You walk 50%% slower than usual", "Half speed", 'f("You walk 50%% slower than usual".formatted());')
+        self.assertEqual(1, code, output)
+
+    def test_a_missing_merge_base_says_what_to_run(self):
+        self.commit({LANG: json.dumps({KEY: OLD}), TEST: java("")})
+        self.git("checkout", "-q", "--orphan", "other")
+        self.git("commit", "-q", "-m", "unrelated")
+        with self.assertRaises(SystemExit) as raised:
+            self.call("--base", "main", "--head", "HEAD")
+        self.assertIn("run `git fetch origin main`", str(raised.exception))
+
     def test_literals_that_are_not_joined_are_not_read_as_one(self):
+        self.assertEqual([["a"], ["b"]], [[p.text for p in run] for run in gate.literals('f(g("a") + "b");')])
+        self.assertEqual([["a"], ["b"]], [[p.text for p in run] for run in gate.literals('x.concat("a").and("b");')])
         self.assertEqual((0, ""), self.run_gate(OLD, NEW, 'expect("Stow the load in ", "your pod to walk freely");'))
         self.assertEqual(
             [["a", "b"], ["c"], ["d"]],

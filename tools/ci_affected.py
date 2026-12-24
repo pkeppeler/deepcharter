@@ -341,24 +341,27 @@ def _select_lang(graph: reach.Graph, root: Path, paths: list[str], texts: Texts,
 def _select_assets(graph: reach.Graph, paths: list[str], texts: Texts, out: Selection) -> None:
     for path in paths:
         relative = _ASSETS.match(path)[2]  # type: ignore[index]
+        # What is judged on its own: the asset, and each changed event of sounds.json, so that one event a client test sees hides no other.
+        units: dict[str, list[Callable[[str], bool]] | None]
         if relative == "sounds.json":
             events = reach.changed_keys(*texts(path))
-            matchers = [reach.names_sound_event(e) for e in events] if events is not None else None
+            units = {relative: None} if events is None else {f"{relative} event {e}": [reach.names_sound_event(e)] for e in sorted(events)}
         elif relative.startswith("sounds/") and relative.endswith(".ogg"):
             old, new = texts(path[: path.index("/sounds/")] + "/sounds.json")
             events = reach.sound_events_of(new or old, relative[len("sounds/") : -len(".ogg")])
-            matchers = [reach.names_sound_event(e) for e in events] if events else None
+            units = {relative: [reach.names_sound_event(e) for e in events] if events else None}
         else:
-            matchers = [reach.names_asset(relative)]
-        naming = [graph.files_naming(m) for m in matchers or []]
-        if matchers is None or not all(naming):
+            units = {relative: [reach.names_asset(relative)]}
+        naming = {label: None if matchers is None else [graph.files_naming(m) for m in matchers] for label, matchers in units.items()}
+        if any(found is None or not all(found) for found in naming.values()):
             out.widen({"client"}, f"{relative}: no Java file names it")
             continue
-        one = Selection()
-        for found in naming:
-            _seed_literals(graph, found, one)
-        out.merge(one)
-        out.by_asset[relative] = one
+        for label, found in naming.items():
+            one = Selection()
+            for files in found or []:
+                _seed_literals(graph, files, one)
+            out.merge(one)
+            out.by_asset[label] = one
 
 
 def _select(graph: reach.Graph, root: Path, changed: list[str], texts: Texts, out: Selection, base_known: bool) -> None:

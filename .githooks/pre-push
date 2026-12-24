@@ -103,6 +103,7 @@ for sha in "${pushed_shas[@]}"; do
   tools/py tools/comment_length_gate.py --fetch --head "$sha" \
     || fail "comment-length gate"
 done
+# It reads the origin/main the comment-length gate above has just fetched.
 echo "pre-push: tests that repeat reworded lang lines" >&2
 for sha in "${pushed_shas[@]}"; do
   tools/py tools/lang_repeat_gate.py --head "$sha" \
