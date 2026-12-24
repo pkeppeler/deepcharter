@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
@@ -144,6 +145,7 @@ public final class LaterStart {
                 BuildingPower.get(server).wakeAtOnce(building);
             }
         }
+        TownLights.redraw(server);
         TerminalActivity.syncLoaded();
         RampUp.leaveOut(server);
         PlayLog.startedAt(stage.getSerializedName(), crew, minutes);

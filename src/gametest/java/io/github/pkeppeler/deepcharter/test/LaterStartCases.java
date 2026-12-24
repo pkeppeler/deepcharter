@@ -48,6 +48,7 @@ import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.io.IOException;
@@ -76,6 +77,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -164,6 +166,14 @@ abstract class LaterStartCases implements FabricClientGameTest {
                 everybodyHasTheirShare(running);
                 heardOneLine(late);
             });
+            if (stage == Stage.WRECK_FOUND) {
+                theDigLetsItsChunksGo(context, server);
+            }
+            // A pod dives, and the world is saved and opened again, once for each stage: the crew's.
+            if (crew == 1) {
+                server.runOnServer(running -> late.leave());
+                return;
+            }
             dive(context, server, late);
             server.runOnServer(running -> {
                 late.leave();
@@ -307,11 +317,24 @@ abstract class LaterStartCases implements FabricClientGameTest {
 
     private void theTownIsAwake(MinecraftServer server) {
         require(TownLights.lit(server), "the town is not lit");
+        // The saved state is not the sight: what stood in view as the command ran has to change too.
+        ServerLevel level = server.overworld();
+        require(shows(level, TownLights.breaker(server).orElseThrow()), "the gate's breaker hangs open");
+        require(!shows(level, TownLights.fuseRack(server).orElseThrow()), "the town's fuse is still in its box");
+        for (Building building : Building.values()) {
+            require(
+                    shows(level, TownLights.breaker(server, building).orElseThrow()) == awake().contains(building),
+                    building.id() + "'s breaker does not show whether it is awake");
+        }
         for (Building building : Building.values()) {
             require(
                     Buildings.isAwake(server, building) == awake().contains(building),
                     building.id() + " should " + (awake().contains(building) ? "" : "not ") + "be awake");
         }
+    }
+
+    private static boolean shows(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getValue(TextureProperties.ACTIVE);
     }
 
     /** The buildings whose fuse a crew has put in by this stage. */
@@ -343,6 +366,20 @@ abstract class LaterStartCases implements FabricClientGameTest {
                             && !log.contains(player.getUUID().toString()),
                     "the play log names a player");
         }
+    }
+
+    /** The dig asked for the chunks out to the wreck, far from everybody: none stays loaded for it. */
+    private static void theDigLetsItsChunksGo(ClientGameTestContext context, TestServerContext server) {
+        ClientWait.until(
+                context,
+                "the wreck's chunk unloaded",
+                () -> server.computeOnServer(running -> {
+                    ServerLevel level = running.overworld();
+                    ChunkPos wreck = ChunkPos.containing(
+                            LayerStructures.prospector(level).orElseThrow().origin());
+                    return !level.getChunkSource().hasChunk(wreck.x(), wreck.z());
+                }),
+                () -> "still loaded");
     }
 
     /** A pod's way, three high, from the foot of the shaft to the Prospector: a flood of open blocks reaches her. */
