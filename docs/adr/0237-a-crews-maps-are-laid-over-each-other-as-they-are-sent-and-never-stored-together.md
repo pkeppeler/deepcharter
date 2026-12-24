@@ -30,11 +30,11 @@ Five players. A usual campaign is 27,000 cubes for each (the model of ADR 0219, 
 | Sent once a session, the four others all explored apart: the most there can be | 15.4 MB, in 437 payloads: 22 s at one a tick | 18 MB |
 | The same when the crew rode together | 24 B | 200 B |
 | One payload | 35 KB | 64 KB |
-| Four mates digging at 1.5 blocks a second with a tier 3 scan, map open | LIVE a second | 16 KB a second |
+| Four mates digging at 1.5 blocks a second with a tier 3 scan, map open | 2.1 KB a second | 4 KB a second |
 | Map closed, or a pod without the part | nothing | nothing |
 | Memory on the server for four offline mates' maps | 28 MB | 32 MB |
 | Disk, ground | nothing | |
-| Disk, waypoints: all that five players can share, names at their longest | SHARED | 40 KB |
+| Disk, waypoints: all that five players can share, names at their longest | 31 KB | 40 KB |
 | The laying, off the server thread | 10 s for the 15.4 MB | |
 | The longest the server thread was held in one tick, once at the opening | 17 ms, the first of a cold start; under 3 ms after | |
 
