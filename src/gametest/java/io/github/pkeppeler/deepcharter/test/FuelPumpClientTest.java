@@ -9,7 +9,9 @@ import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices.Unattended;
@@ -19,12 +21,14 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -170,13 +174,14 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                     afterRefusal == 0f,
                     "a purchase with an empty account must not fuel the pod, fuel is " + afterRefusal);
             coolantRow(context, singleplayer, screen, scene);
+            canButton(context, singleplayer, screen);
             debtAtTheSmallestGui(context, singleplayer, screen, scene);
             context.setScreen(() -> null);
         }
     }
 
     /**
-     * The LOAD COOLANT row (#1666): greyed with its reason while the pod has no coolant system, live once it has one
+     * The COOLANT row (#1666): greyed with its reason while the pod has no coolant system, live once it has one
      * and the account pays, greyed again on a full rack; inside the content and clear of CLOSE at the window's GUI and
      * the narrowest; the coolant line fits there, and the tip's readout rect is where the line is drawn. The tip
      * names the cells a canister quenches.
@@ -188,7 +193,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> !screen.coolantButton().active
                         && screen.coolantGreyed(clientPod(client, scene))
                                 .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.no_part"))),
-                "with no coolant system LOAD COOLANT is greyed and says why");
+                "with no coolant system COOLANT is greyed and says why");
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             ScannerPods.fit(server, player, pod(server), ComponentTrack.COOLANT, 2);
@@ -218,7 +223,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                         load.getX() >= close.getX() + close.getWidth()
                                 && load.getX() >= content.left()
                                 && load.getX() + load.getWidth() <= content.right(),
-                        "at " + size[0] + " wide LOAD COOLANT sits right of CLOSE and inside the content: load "
+                        "at " + size[0] + " wide COOLANT sits right of CLOSE and inside the content: load "
                                 + AboutTip.Rect.of(load) + ", close at " + close.getX() + "+" + close.getWidth()
                                 + ", content "
                                 + content);
@@ -233,7 +238,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                                 + screen.coolantLineY());
             });
         }
-        context.clickScreenButton("LOAD COOLANT");
+        context.clickScreenButton("COOLANT");
         ClientWait.until(
                 context,
                 "a full coolant rack",
@@ -242,7 +247,83 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         require(
                 context.computeOnClient(client -> screen.coolantGreyed(clientPod(client, scene))
                         .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.full"))),
-                "a full rack greys LOAD COOLANT and says so");
+                "a full rack greys COOLANT and says so");
+    }
+
+    /**
+     * The fuel can button (#2275): it sells a can to a player with none, then fills the one they carry, and greys out
+     * with the reason once that is full. The four buttons of its row stand clear of each other and hold their labels at
+     * the window's GUI and the narrowest.
+     */
+    private static void canButton(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, FuelPumpScreen screen) {
+        long before =
+                context.computeOnClient(client -> ClientCharter.view().get().balance());
+        long price = Consumable.FUEL_CAN.price();
+        String buy = "CAN $" + price;
+        require(live(context, screen, buy), "with no can in the pack '" + buy + "' is live");
+        rowFits(context, screen, buy);
+        context.clickScreenButton(buy);
+        ClientWait.until(
+                context,
+                "a can in the pack and FILL CAN live",
+                client -> screen.canButton().active
+                        && screen.canButton().getMessage().getString().equals("FILL CAN"),
+                client -> screen.canButton().getMessage().getString() + ", live " + screen.canButton().active);
+        rowFits(context, screen, "FILL CAN");
+        String fillLine = TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelCan.FILL))
+                .getString();
+        require(
+                context.computeOnClient(client -> screen.canButton()
+                                .about()
+                                .map(Component::getString)
+                                .orElse(""))
+                        .equals(fillLine),
+                "FILL CAN says what a fill does and costs");
+        context.clickScreenButton("FILL CAN");
+        ClientWait.until(
+                context,
+                "a full can, and the button greyed",
+                client -> !screen.canButton().active && FuelCan.carriesFuel(ClientSession.player(client)),
+                client -> "live " + screen.canButton().active);
+        require(
+                context.computeOnClient(client -> screen.canButton()
+                                .about()
+                                .map(Component::getString)
+                                .orElse(""))
+                        .equals("The fuel can is full"),
+                "a full can greys FILL CAN and says so");
+        rowFits(context, screen, "CAN FULL");
+        long paid = before
+                - context.computeOnClient(client -> ClientCharter.view().get().balance());
+        long due = price + FuelTuning.DEFAULT.can().shownLitres() * FuelTuning.DEFAULT.pricePerLitre();
+        require(paid == due, "the can and its litres cost $" + due + ", paid $" + paid);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .clearContent());
+    }
+
+    private static void rowFits(ClientGameTestContext context, FuelPumpScreen screen, String can) {
+        for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+            context.runOnClient(client -> screen.resize(size[0], size[1]));
+            context.waitTicks(2);
+            context.runOnClient(client -> {
+                int right = screen.tipBounds().left();
+                for (String label : List.of("CLOSE", "COOLANT", can, "TANK $" + Consumable.RESERVE_FUEL_TANK.price())) {
+                    Button button = ClientChecks.button(screen, label);
+                    require(button.getX() >= right, label + " overlaps the button before it at " + size[0]);
+                    require(
+                            client.font.width(label) <= button.getWidth() - 4,
+                            label + " is wider than its button at " + size[0]);
+                    right = button.getX() + button.getWidth();
+                }
+                require(right <= screen.tipBounds().right(), "the row leaves the content at " + size[0]);
+            });
+        }
     }
 
     /**

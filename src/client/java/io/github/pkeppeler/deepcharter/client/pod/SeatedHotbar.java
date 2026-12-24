@@ -137,9 +137,12 @@ public final class SeatedHotbar {
      * and down as it comes and goes.
      */
     private static void keepClearHeldName(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        heldName(client, guiWidth, guiHeight)
-                .filter(name -> !overPanel(client, guiWidth, guiHeight, name))
-                .ifPresent(into::add);
+        drawnName(client, guiWidth, guiHeight).ifPresent(into::add);
+    }
+
+    /** The seated pilot's held item's name where it is drawn; empty on foot and under a transmission. */
+    public static Optional<HudKeepClear.Rect> drawnName(Minecraft client, int guiWidth, int guiHeight) {
+        return heldName(client, guiWidth, guiHeight).filter(name -> !overPanel(client, guiWidth, guiHeight, name));
     }
 
     /** Whether the seated pilot's held item's name is where a transmission's panel is, so it is not drawn. */

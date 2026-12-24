@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.surface.SurfaceInit;
 import io.github.pkeppeler.deepcharter.terminal.TerminalInit;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionInit;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeInit;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointInit;
 import io.github.pkeppeler.deepcharter.wreck.WreckInit;
 import net.fabricmc.api.ModInitializer;
 import org.slf4j.Logger;
@@ -64,6 +65,7 @@ public class DeepCharter implements ModInitializer {
         TerminalInit.init();
         TransmissionInit.init();
         UpgradeInit.init();
+        WaypointInit.init();
         WreckInit.init();
         EconomyInit.init();
         LOGGER.info("Deep Charter initialised");

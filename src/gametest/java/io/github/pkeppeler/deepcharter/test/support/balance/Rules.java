@@ -121,7 +121,8 @@ public final class Rules {
             case SHAPED_CHARGE, BOLT -> new Rule.Aside(2, 2);
             case HULL_NANOBOTS_MK2, HULL_NANOBOTS_MK3, MATTER_TRANSMITTER, AIR_CANISTER -> new Rule.Aside(3, 1);
             // A tool is kept, so it is a Buy, and only what is a choice comes here.
-            case TETHER, TOW_CABLE, BOLT_DRIVER, HAND_DRILL, ROCK_DRILL, BLASTING_CHARGE -> new Rule.Counted();
+            case TETHER, TOW_CABLE, FUEL_CAN, BOLT_DRIVER, HAND_DRILL, ROCK_DRILL, BLASTING_CHARGE ->
+                new Rule.Counted();
         };
     }
 

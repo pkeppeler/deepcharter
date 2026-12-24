@@ -312,7 +312,7 @@ The original's rules, in 3D.
 
 - Fuel is the clock. It drains even idle while anyone is aboard, faster while moving and drilling. A parked pod with nobody aboard burns none. A beep warns when low.
 - Fuel is bought at the pump, which starts with the gate fuse. Coal, charcoal and biofuel held to a pod work anywhere.
-- Running dry leaves the pod stranded: powered off and dark until it is refuelled (a fuel item or a reserve tank) or a crewmate tows it home.
+- Running dry leaves the pod stranded: powered off and dark until it is refuelled (a fuel item, a fuel can filled at the pump, or a reserve tank) or a crewmate tows it home.
 - No one else rescues a stranded pod, for free or for a fee. Not getting stranded is the player's job, and the game guarantees no way out ([ADR 0104](adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md), user decisions of 2026-11-25 and 2026-11-26).
 
 ### Scanner
@@ -361,7 +361,7 @@ Passengers are allowed. Example: the Prospector's second seat, until the navigat
 - **Environment:** heat, pressure and toxic air outside the pod, worse with depth.
 - **Suit timer:** how long you can stay on foot outside a pod or habitable outpost.
 - **Suit:** upgraded separately: oxygen and toxins, heat, pressure, lamp battery.
-- **Where things are sold:** explosives, hull patches, suit tiers and tow cables are sold at the Company Store (section 3); the reserve fuel tank at the fuel pump. A hull patch is a field convenience: the repair station, never locked, is what mends a hull.
+- **Where things are sold:** explosives, hull patches, suit tiers and tow cables are sold at the Company Store (section 3); the reserve fuel tank and the fuel can at the fuel pump. A hull patch is a field convenience: the repair station, never locked, is what mends a hull.
 - **Food:** the world has no crops at the start, so the Company feeds a new hand: every player starts with a few sealed Company rations, the ore cars on the colony's track still hold the last shift's tins (a one-time find each), the canteen in the Lamp and Pick gives a ration every time it is used, and a salvage crate sometimes holds one. A fungal stalk cooks into a poor meal on a campfire or in a smoker, so food is renewable ([mechanics.md](design/mechanics.md#company-rations-838-a)).
 
 ## 10. Hazards
