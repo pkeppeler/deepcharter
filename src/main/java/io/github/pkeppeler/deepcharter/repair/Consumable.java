@@ -43,13 +43,13 @@ public enum Consumable {
     BLASTING_CHARGE("blasting_charge", 60, Kind.CONSUMED, Use.PILOT_SEAT, 1, Cost.Kind.RUNNING),
     // Layer 2 and 3 tool (#526): the same set-up as the blasting charge, but it clears a whole Company rock column.
     // $160 is under three blasting charges ($180), the three it replaces in a thick stretch.
-    SHAPED_CHARGE("shaped_charge", 190, Kind.CONSUMED, Use.PILOT_SEAT),
+    SHAPED_CHARGE("shaped_charge", 175, Kind.CONSUMED, Use.PILOT_SEAT),
     // SPEC section 11: an expensive escape, about 2 layer-2 runs; the cargo drop is the rest of the cost.
-    QUANTUM_TELEPORTER("quantum_teleporter", 690, Kind.CONSUMED, Use.PILOT_SEAT),
+    QUANTUM_TELEPORTER("quantum_teleporter", 1_100, Kind.CONSUMED, Use.PILOT_SEAT),
     // SPEC section 11: a layer-3 item measured as about 4 layer-2 runs (3.6 from the outpost, #320; $1,650 since #963,
     // which made fuel cheaper and a run's net $455); the cargo drop is
     // the rest of the cost.
-    MATTER_TRANSMITTER("matter_transmitter", 1_650, Kind.CONSUMED, Use.PILOT_SEAT),
+    MATTER_TRANSMITTER("matter_transmitter", 2_600, Kind.CONSUMED, Use.PILOT_SEAT),
     // Thrown by hand on foot (#985, CREATURES section 8): the operator's rounds without the launcher. Each costs a
     // fraction of a layer 1 run, so a fight costs money without ending the run. ThrownKitPacingTest holds the three to
     // their bands.
@@ -62,17 +62,17 @@ public enum Consumable {
     TETHER("tether", 90, Kind.TOOL, Use.OWN),
     // On foot (#987): a tool, kept. The driver costs two fifths of a layer 2 run. EconomyAffordabilityTest holds the
     // bands and BoltDriverPacingTest what a fight and a stretch of tunnel cost.
-    BOLT_DRIVER("bolt_driver", 175, Kind.TOOL, Use.OWN),
+    BOLT_DRIVER("bolt_driver", 190, Kind.TOOL, Use.OWN),
     // The driver's ammunition, bought in packs of 8 for a twentieth of a layer 2 run; the driver spends them.
     BOLT("bolt", 24, Kind.CONSUMED, Use.OWN, 8, Cost.Kind.CHOICE),
     // On foot (#1194): a layer 3 item, about a third of a Mole layer 2 run ($455). It tops up the suit's reserve
     // anywhere, so it is sold at the repair station and has no recipe.
-    AIR_CANISTER("air_canister", 150, Kind.CONSUMED, Use.SUIT),
+    AIR_CANISTER("air_canister", 190, Kind.CONSUMED, Use.SUIT),
     // On foot (#1647, ADR 0131): the hand tool ladder below layer 1, where no pick bites. Kept, and worn by
     // durability. Very dear on purpose, so the Mole stays the way down: the hand drill is about 5.5 Mole layer 2
     // runs ($452) and twice a tier 3 pod drill, the rock drill about 28 such runs, between tier 4 and 5 pod drills.
     // HandBreakTuning holds what each cuts and how fast.
-    HAND_DRILL("hand_drill", 4_500, Kind.TOOL, Use.OWN),
+    HAND_DRILL("hand_drill", 8_000, Kind.TOOL, Use.OWN),
     ROCK_DRILL("rock_drill", 16_000, Kind.TOOL, Use.OWN),
     // The tow feature's cable (PodRegistry.TOW_CABLE), sold ready made at the Company Store (#2205) as well as
     // crafted. Priced as the tether is. The rescue tug comes with its own, so a lost pod never waits for this one.

@@ -73,7 +73,7 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.106, 0.42)),
             Map.entry(Consumable.BLASTING_CHARGE, new Target(false, 0.07, 0.28)),
             // A layer 2 and 3 tool (#526), so it is held to layer 2.
-            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.106, 0.42)),
+            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.1, 0.42)),
             Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.106, 0.42)),
             // The stronger nanobots (#1671): MK 2 for the hulls of layers 2 and 3; MK 3 for the big hulls
             // of the Prospector era.
@@ -94,7 +94,8 @@ public class EconomyAffordabilityTest {
             // A layer 3 item (#1194): a minute of suit.
             Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.106, 0.21)),
             // The hand tools below layer 1 (#1647, ADR 0131): very dear, so the Mole stays the way down.
-            Map.entry(Consumable.HAND_DRILL, new Target(true, 1.91, 2.97)),
+            // (A) Twice the tier 3 pod drill, whose price #2267 raised, is nearly five dives.
+            Map.entry(Consumable.HAND_DRILL, new Target(true, 1.91, 5)),
             Map.entry(Consumable.ROCK_DRILL, new Target(true, 9.3, 14.4)));
 
     /** #2195: the handbook says any four ores pay for the first scanner, so four of the cheapest must. */

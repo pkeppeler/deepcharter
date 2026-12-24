@@ -123,7 +123,11 @@ public record UpgradeTuning(
     }
 
     /**
-     * The prices are the original's dollars times 1/4 (SPEC section 4: "scaled to fit"). Every tier is sold, tier 1
+     * Trial values of #2267, not agreed yet: each price and effect here is what the balance model needs to keep the hard
+     * ranges of balance/limits.txt. The scanner's and the map parts' prices are the user's (#2264). The notes on single
+     * tracks below still give the reasons of the older prices.
+     *
+     * <p>The prices were the original's dollars times 1/4 (SPEC section 4: "scaled to fit"). Every tier is sold, tier 1
      * at what it cost before it was a crafted unit (#2195). The exception is the scanner's: at $100 it costs less than
      * the first haul of a stock Mole in layer 1 (about $123, EconomyAffordabilityTest), so the first sale always buys
      * something. Each tier up costs about the 2.5 to 5 times the one below that the original's ladder has. The tiers
@@ -145,7 +149,7 @@ public record UpgradeTuning(
                 ComponentTrack.ENGINE,
                 new Tiers(
                         List.of(150f, 195f, 270f, 360f, 480f, 600f, 750f),
-                        List.of(0L, 600L, 1500L, 4500L, 15000L, 60000L, 240000L)));
+                        List.of(0L, 600L, 1400L, 4500L, 15000L, 60000L, 240000L)));
         tracks.put(
                 ComponentTrack.FUEL_TANK,
                 new Tiers(
@@ -158,7 +162,7 @@ public record UpgradeTuning(
                         List.of(0L, 1000L, 2500L, 6000L, 24000L, 90000L)));
         tracks.put(
                 ComponentTrack.CARGO_BAY,
-                new Tiers(List.of(7f, 10f, 14f, 20f, 28f, 40f), List.of(0L, 200L, 1700L, 3500L, 12000L, 50000L)));
+                new Tiers(List.of(7f, 10f, 14f, 20f, 28f, 40f), List.of(0L, 200L, 1600L, 3500L, 12000L, 50000L)));
         // Invented: the original has no scanner and no lights. The scanner's tier 1 is the first buy (#2195): $100,
         // under one first haul. Tier 2, $500, is the thermal tier that marks lava (#300): priced with the other tier 2
         // parts, it takes two runs in layer 2 at most (EconomyAffordabilityTest), and a Mole can fit it. Lights are
