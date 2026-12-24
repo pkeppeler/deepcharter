@@ -109,6 +109,12 @@ public sealed interface Line {
     /** A pod made, removed, wrecked, restored or towed home. {@code why} is a {@code PodReason}. */
     record Pod(String why, String chassis) implements Line {}
 
+    /**
+     * This world was started late (#2345): at {@code stage}, by {@code crew} players, which the balance model's crew
+     * reaches {@code modelMinutes} after its first dive.
+     */
+    record Start(String stage, int crew, int modelMinutes) implements Line {}
+
     /** The line as one line of JSON. */
     static String write(Line line) {
         JsonObject json = new JsonObject();
@@ -199,6 +205,11 @@ public sealed interface Line {
             case Pod pod -> {
                 json.addProperty("why", pod.why());
                 json.addProperty("chassis", pod.chassis());
+            }
+            case Start start -> {
+                json.addProperty("stage", start.stage());
+                json.addProperty("crew", start.crew());
+                json.addProperty("model_minutes", start.modelMinutes());
             }
         }
         return json.toString();

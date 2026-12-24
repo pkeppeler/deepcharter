@@ -18,7 +18,7 @@ public enum PodReason {
     /** A written-off wreck was destroyed. */
     GIVEN_UP,
     SCRAPPED,
-    /** The Company took it: a tug back in its bay, or a wreck delivered to it. */
+    /** The Company took it: a tug back in its bay, a wreck delivered to it, or one that a later start handed out. */
     TAKEN_BACK,
     /** A part was fitted outside the upgrade terminal. */
     FITTED,
