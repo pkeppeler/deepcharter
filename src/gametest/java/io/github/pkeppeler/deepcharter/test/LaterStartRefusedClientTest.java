@@ -63,6 +63,14 @@ public class LaterStartRefusedClientTest implements FabricClientGameTest {
         RampUpData driven = new RampUpData();
         driven.put(new RampUpData.Entry(player, "somebody", true, 100, Map.of(RampUpMark.POD, 100L)));
         WorldData.with(server, RampUpData.TYPE, driven, () -> refusedAs(server, "played"));
+        // Long play with no mark, by somebody who has left since: a player who walked, built and looted.
+        RampUpData walked = new RampUpData();
+        walked.put(new RampUpData.Entry(UUID.randomUUID(), "gone", true, 24_001, Map.of()));
+        WorldData.with(server, RampUpData.TYPE, walked, () -> refusedAs(server, "long"));
+        CharterData left = new CharterData();
+        left.found(player, "Left", CharterId.random());
+        left.leave(player);
+        WorldData.with(server, CharterData.TYPE, left, () -> refusedAs(server, "dormant"));
         CharterData two = new CharterData();
         two.found(player, "One", CharterId.random());
         two.found(UUID.randomUUID(), "Two", CharterId.random());

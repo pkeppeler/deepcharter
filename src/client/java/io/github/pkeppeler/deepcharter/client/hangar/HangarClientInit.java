@@ -9,5 +9,6 @@ public final class HangarClientInit {
 
     public static void init() {
         HangarClientRegistry.register();
+        WreckMarkerHud.init();
     }
 }

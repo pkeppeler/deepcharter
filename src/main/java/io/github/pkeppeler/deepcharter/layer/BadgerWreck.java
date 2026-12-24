@@ -3,8 +3,11 @@ package io.github.pkeppeler.deepcharter.layer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -14,6 +17,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -104,6 +108,34 @@ public final class BadgerWreck {
                     chunk.getPos(),
                     level.dimension().identifier(),
                     e);
+        }
+    }
+
+    /**
+     * Takes the wreck off its shrine for a crew that has its Badger already, in a world started late (#2345): the
+     * world has one. Does nothing while the shrine's chunk is not loaded, so it is asked again and again. The Notes
+     * and the offering stay.
+     */
+    public static void takeAway(ServerLevel level) {
+        ChunkPos at = BadgerShrine.chunk(level.getSeed());
+        if (!LoadedBlocks.isLoaded(level, at.getMiddleBlockPosition(0))) {
+            return;
+        }
+        AABB column = new AABB(
+                at.getMinBlockX(),
+                level.getMinY(),
+                at.getMinBlockZ(),
+                at.getMaxBlockX() + 1,
+                level.getMaxY(),
+                at.getMaxBlockZ() + 1);
+        // entity-query: one that is not there yet is taken at a later look
+        for (PodEntity pod : level.getEntitiesOfClass(PodEntity.class, column)) {
+            if (pod.chassis().equals(Chassis.BADGER)
+                    && pod.hull() <= 0
+                    && PodComponents.registration(pod).isEmpty()) {
+                pod.discard();
+                DeepCharter.LOGGER.info("Took the Badger's wreck {} off its shrine: a crew has it", pod.getUUID());
+            }
         }
     }
 

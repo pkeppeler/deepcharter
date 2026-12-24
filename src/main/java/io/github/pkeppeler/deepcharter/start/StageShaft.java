@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * <p>A crew's first shaft is as wide as its Prospector and runs through the hall on layer 1's floor. A Badger is wider
  * than the pit in a hall's floor, so its shaft goes down beside that hall, drops into the one on layer 3's floor, and
- * goes on round it.
+ * goes on round it to the rock, or the crust, it dives through next.
  */
 final class StageShaft {
     /** Blocks from the first shaft's middle to the Badger's, clear of the hall round the first. */
@@ -120,7 +120,7 @@ final class StageShaft {
             from = to - 1;
         }
         if (second) {
-            badger(steps, mouth.offset(0, 0, BESIDE), widest, stage, foot);
+            badger(steps, mouth.offset(0, 0, BESIDE), widest, foot);
         }
         if (stage == Stage.WRECK_FOUND) {
             LayerStructures.prospector(level).ifPresent(site -> toWreck(steps, mouth.atY(foot), first, site));
@@ -128,17 +128,15 @@ final class StageShaft {
         return List.copyOf(steps);
     }
 
-    private static void badger(List<Step> steps, BlockPos at, int width, Stage stage, int foot) {
+    private static void badger(List<Step> steps, BlockPos at, int width, int foot) {
         int floor = crustTop(BADGER_ALONE);
         steps.add(shaft(at, width, at.getY(), floor + 1));
         steps.add(new Step.Hall(at.atY(floor)));
-        if (stage.bottom()) {
-            // Round the hall: along over its roof, and down through the floor beside it.
-            BlockPos turn = at.atY(floor + OVER_HALL);
-            BlockPos beside = turn.offset(BESIDE + 1, 0, 0);
-            steps.add(passage(turn, beside, width));
-            steps.add(shaft(beside, width, turn.getY() - 1, foot));
-        }
+        // Round the hall: along over its roof, and down beside it.
+        BlockPos turn = at.atY(floor + OVER_HALL);
+        BlockPos beside = turn.offset(BESIDE + 1, 0, 0);
+        steps.add(passage(turn, beside, width));
+        steps.add(shaft(beside, width, turn.getY() - 1, foot));
     }
 
     /** From the foot of the shaft to the open floor before the wreck's nose, round the end of its scar. */
@@ -216,8 +214,11 @@ final class StageShaft {
                                         && pos.getY() < band.minY() + CampaignBands.crustRows()));
     }
 
-    /** Digs the {@code slab}th slab of {@code cut}, whose chunks are loaded. */
-    static void dig(ServerLevel level, Step.Cut cut, int slab) {
+    /**
+     * Digs the {@code slab}th slab of {@code cut}, whose chunks are loaded, and answers the first built block it left
+     * in the way.
+     */
+    static Optional<BlockPos> dig(ServerLevel level, Step.Cut cut, int slab) {
         BlockPos at = cut.at(slab);
         BlockPos min = cut.min();
         BlockPos max = cut.max();
@@ -236,15 +237,19 @@ final class StageShaft {
             }
         }
         RoomSeal.seal(level, min, max);
+        Optional<BlockPos> inTheWay = Optional.empty();
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && !isBuilt(level, pos, state)) {
+            if (isBuilt(level, pos, state)) {
+                inTheWay = inTheWay.or(() -> Optional.of(pos.immutable()));
+            } else if (!state.isAir()) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
         if (slab == cut.slabs() - 1) {
             LightSync.holdSendUntilLit(level, cut.min(), cut.max());
         }
+        return inTheWay;
     }
 
     /** The step a dig of {@code dug} slabs is at, and the slab of it; empty once all of {@code steps} are dug. */

@@ -11,6 +11,7 @@ CoolantPump spend 1 left out: a rack is at most $90 and is bought by choice agai
 FirstColonyVault deposit 1 left out: it needs six different relics, and few crews finish the set before they leave layer 2
 FuelPump spend 1 modelled: each dive buys back the litres it burned
 FuseSale spend 1 left out: one replacement for each building and charter, and a found fuse costs nothing; its price is in the snapshot
+Hangar deposit 1 left out: a parked tug's price paid back when the bay takes it, and the model's pilots buy no tug
 HangarTerminal borrow 1 left out: a write-off is the price of losing a pod, and the model's pilots lose none
 HangarTerminal spend 2 modelled: the Prospector's and the Badger's restores; the other call is a repaint, bought by choice
 HangarTerminal spendOnDebt 1 left out: a tug, a Mole restore or a new Mole follows a lost pod, and the model's pilots lose none

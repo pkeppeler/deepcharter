@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.market;
 
+import io.github.pkeppeler.deepcharter.charter.SaleSplit;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.netty.buffer.ByteBuf;
@@ -18,8 +19,9 @@ import net.minecraft.network.codec.StreamCodec;
  *               none holds is absent
  * @param bricks the slag brick in those pods' racks and in the player's pack, which MAKE SLAG BRICK changes (#1649);
  *               empty while the Brickworks is shut, and the screen then shows neither of its two services
+ * @param sales  what the two sales would bring in now, and the split of the one just made (#2277)
  */
-public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Bricks> bricks)
+public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Bricks> bricks, Sales sales)
         implements TerminalFeature {
     public static final StreamCodec<ByteBuf, ProcessorView> STREAM_CODEC = StreamCodec.composite(
             WorkOrdersView.STREAM_CODEC,
@@ -28,6 +30,8 @@ public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Br
             ProcessorView::cargo,
             ByteBufCodecs.optional(Bricks.STREAM_CODEC),
             ProcessorView::bricks,
+            Sales.STREAM_CODEC,
+            ProcessorView::sales,
             ProcessorView::new);
 
     /** How many of one ore the parked pods hold. */
@@ -56,6 +60,49 @@ public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Br
                 ByteBufCodecs.VAR_INT,
                 Bricks::carried,
                 Bricks::new);
+    }
+
+    /**
+     * The money side of the screen. The screen divides {@code cargo} and {@code carried} with {@link SaleSplit}, which
+     * is what the sale itself divides with, against the debt the client has now.
+     *
+     * @param cargo   what SELL ALL POD CARGO would bring in, in dollars
+     * @param carried what SELL ALL CARRIED CARGO would bring in, in dollars
+     * @param last    how the sale or work order reward this view answers was divided; empty when it answers none, or
+     *                the charter owed nothing
+     */
+    public record Sales(long cargo, long carried, Optional<Last> last) {
+        public Sales {
+            if (cargo < 0 || carried < 0) {
+                throw new IllegalArgumentException("sales of " + cargo + " and " + carried);
+            }
+        }
+
+        /** The sale just made, or with {@code order} the work order reward just paid. */
+        public record Last(SaleSplit split, boolean order) {}
+
+        public static final Sales NONE = new Sales(0, 0, Optional.empty());
+
+        private static final StreamCodec<ByteBuf, SaleSplit> SPLIT_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG,
+                SaleSplit::amount,
+                ByteBufCodecs.VAR_LONG,
+                SaleSplit::toDebt,
+                ByteBufCodecs.VAR_LONG,
+                SaleSplit::stillOwed,
+                SaleSplit::new);
+
+        private static final StreamCodec<ByteBuf, Last> LAST_CODEC =
+                StreamCodec.composite(SPLIT_CODEC, Last::split, ByteBufCodecs.BOOL, Last::order, Last::new);
+
+        public static final StreamCodec<ByteBuf, Sales> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG,
+                Sales::cargo,
+                ByteBufCodecs.VAR_LONG,
+                Sales::carried,
+                ByteBufCodecs.optional(LAST_CODEC),
+                Sales::last,
+                Sales::new);
     }
 
     public ProcessorView {

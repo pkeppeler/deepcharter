@@ -150,7 +150,8 @@ public final class CharterCommands {
                                 count(Noun.PERSON, found.roster().size()),
                                 count(Noun.APPLICATION, found.applications().size()),
                                 Money.format(found.account()),
-                                found.deepestPoint()),
+                                found.deepestPoint(),
+                                owesClause(found)),
                         false);
         return 1;
     }
@@ -167,10 +168,18 @@ public final class CharterCommands {
                                             : "deepcharter.charter.list.entry",
                                     charter.name(),
                                     count(Noun.PERSON, charter.roster().size()),
-                                    Money.format(charter.account())),
+                                    Money.format(charter.account()),
+                                    owesClause(charter)),
                             false);
         }
         return charters.size();
+    }
+
+    /** ", owes $2,000" after an account, or nothing for a charter that owes nothing (#2272). */
+    private static Component owesClause(Charter charter) {
+        return charter.debt() == 0
+                ? Component.empty()
+                : Component.translatable("deepcharter.charter.clause.owes", Money.format(charter.debt()));
     }
 
     /** A noun with a singular and a plural lang key. Public, with {@link #count}, so the cross-package GameTest can pin every noun. */

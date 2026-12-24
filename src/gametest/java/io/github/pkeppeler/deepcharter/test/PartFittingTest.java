@@ -645,7 +645,10 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.LISTENER, 2500L),
                 Map.entry(ComponentTrack.STRONGBOX, 0L),
                 Map.entry(ComponentTrack.FOSSIL_SENSOR, 0L),
-                Map.entry(ComponentTrack.RETURN_GAUGE, 500L));
+                Map.entry(ComponentTrack.RETURN_GAUGE, 500L),
+                Map.entry(ComponentTrack.MAP_MEMORY, 250L),
+                Map.entry(ComponentTrack.MAP_ABOVE, 750L),
+                Map.entry(ComponentTrack.MAP_OUTLINES, 1000L));
         Map<ComponentTrack, Long> tierTwo = Map.ofEntries(
                 Map.entry(ComponentTrack.DRILL, 500L),
                 Map.entry(ComponentTrack.HULL, 500L),

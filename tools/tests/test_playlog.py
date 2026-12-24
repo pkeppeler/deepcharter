@@ -98,6 +98,12 @@ class PlayLog(unittest.TestCase):
         self.assertIn("drill_1: player 1 at 135.0 min, player 2 at 151.0 min; crew first 135.0, all 151.0", text)
         self.assertIn("stone_benches: 4 dives, 3.5 min, $233 a sale | model: 3.8 min, $660\n", text)
 
+    def test_a_rotated_log_with_no_start_line_says_what_its_minutes_may_lack(self) -> None:
+        self.write(SAMPLE)
+        self.assertNotIn("rotated", self.report())
+        self.write(SAMPLE[:2], Path(f"{self.log}.1"))
+        self.assertIn("the log was rotated and has no start line", self.report())
+
     def test_dives_between_purchases_count_parts_only(self) -> None:
         self.write(SAMPLE)
         self.assertIn("dives between part purchases: player 1: 1, 2; player 2: 1; crew: 2, 2, 0", self.report())

@@ -95,7 +95,9 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint, J
         /** A free one is due and not yet in the bay. */
         DUE,
         WORKING,
-        WRECKED
+        WRECKED,
+        /** Working, loaded, and out of fuel. Last, so that the wire's places of the others stay. */
+        DRY
     }
 
     public static final StreamCodec<ByteBuf, HangarView> STREAM_CODEC = StreamCodec.composite(

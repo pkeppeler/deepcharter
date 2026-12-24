@@ -366,14 +366,8 @@ public class SeatedHotbarClientTest implements FabricClientGameTest {
             // The dismount hint fades on its own clock, in the rows over the held item's name.
             client.gui.hud.setOverlayMessage(Component.empty(), false);
         });
-        // The pilot's own section too: before the sections are first queued, "all rendered" is true of an empty world,
-        // and the slots' glass then shows a different picture than it does over the drawn one (#2341).
-        ClientWait.until(
-                context,
-                "the world round the pilot drawn",
-                client -> client.levelRenderer.isSectionCompiledAndVisible(
-                                ClientSession.player(client).blockPosition(), 0L)
-                        && client.levelRenderer.hasRenderedAllSections());
+        // The slots' glass shows a different picture over an undrawn world than over the drawn one (#2341).
+        ClientWait.worldDrawn(context);
         context.waitTicks(5); // tick-wait: the pod and the view settle for a few frames
         Path file = context.takeScreenshot(name);
         try {

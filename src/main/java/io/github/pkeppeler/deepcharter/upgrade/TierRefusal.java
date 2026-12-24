@@ -28,7 +28,9 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
          * The pod lacks the charter's tier below: tiers are bought in order, the first over the stock part or none
          * (#1610).
          */
-        SKIPS_TIER;
+        SKIPS_TIER,
+        /** The pod lacks the part this one works over ({@link ComponentTrack#needs}, #2264), so it would do nothing. */
+        NEEDS_PART;
 
         /** The refusal line's lang key, {@code deepcharter.upgrade.refusal.<kind>}. */
         public String translationKey() {
@@ -40,8 +42,11 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
      * Why the terminal does not sell {@code tier} of {@code track} to a pod whose part of the track stamped for the
      * buying charter is of {@code held} (0 for the stock part, none, or a void part of another charter) on a chassis
      * that caps parts at {@code cap}; empty when it sells it. The tier is a real one of the track.
+     *
+     * @param hasNeeded whether the pod has the charter's part that the track {@link ComponentTrack#needs}, true when it
+     *                  needs none
      */
-    public static Optional<TierRefusal> of(ComponentTrack track, int tier, int held, int cap) {
+    public static Optional<TierRefusal> of(ComponentTrack track, int tier, int held, int cap, boolean hasNeeded) {
         track.requirePartTier(tier);
         Kind kind;
         if (track.source() == ComponentTrack.Source.FIND_SET) {
@@ -52,6 +57,8 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
             kind = Kind.OVER_CAP;
         } else if (held < tier - 1) {
             kind = Kind.SKIPS_TIER;
+        } else if (!hasNeeded) {
+            kind = Kind.NEEDS_PART;
         } else {
             return Optional.empty();
         }
@@ -60,7 +67,8 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
 
     /**
      * The line the player reads: the cap and the smallest shipped chassis that takes the tier for {@link
-     * Kind#OVER_CAP}, the tier to buy first for {@link Kind#SKIPS_TIER}.
+     * Kind#OVER_CAP}, the tier to buy first for {@link Kind#SKIPS_TIER}, and the
+     * part to buy first for {@link Kind#NEEDS_PART}.
      */
     public Component message() {
         String key = kind.translationKey();
@@ -71,7 +79,15 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
                         .map(chassis -> Component.translatable(key, cap, tier, chassisName(chassis)))
                         .orElseGet(() -> Component.translatable(key + ".none", cap, tier));
             case SKIPS_TIER -> Component.translatable(key, tier - 1);
+            case NEEDS_PART -> Component.translatable(key, needed(track));
         };
+    }
+
+    /** The name of the part {@code track} works over, as the terminal's track list writes it. */
+    public static Component needed(ComponentTrack track) {
+        ComponentTrack needs = track.needs()
+                .orElseThrow(() -> new IllegalArgumentException("the " + track.id() + " part works over no other"));
+        return Component.translatable("deepcharter.upgrade.track." + needs.id());
     }
 
     /** A chassis' name, such as "Prospector". */

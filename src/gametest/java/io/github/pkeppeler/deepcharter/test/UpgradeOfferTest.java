@@ -207,7 +207,10 @@ public class UpgradeOfferTest {
     public void tierOneIsOfferedOverAStockPartAndTiersSellInOrder(GameTestHelper helper) {
         for (ComponentTrack track : ComponentTrack.values()) {
             // A navigator's part is not offered to a pod with no navigator seat: the listener has its own test.
-            if (track.source() != ComponentTrack.Source.SOLD || track.navigators()) {
+            // Nor is a part that works over another, to a pod without it: aMapPartIsLockedUntil... pins that.
+            if (track.source() != ComponentTrack.Source.SOLD
+                    || track.navigators()
+                    || track.needs().isPresent()) {
                 continue;
             }
             for (int installed : List.of(0, 1)) {
@@ -325,7 +328,13 @@ public class UpgradeOfferTest {
                         }
                         int held = effective > 0 ? installed : 0;
                         for (TrackOffer.Row row : offer.rows()) {
-                            if (!row.refusal().equals(TierRefusal.of(track, row.tier(), held, cap))) {
+                            if (!row.refusal()
+                                    .equals(TierRefusal.of(
+                                            track,
+                                            row.tier(),
+                                            held,
+                                            cap,
+                                            track.needs().isEmpty()))) {
                                 throw failure(
                                         helper,
                                         "%s at %d/%d cap %d: row %s",
@@ -337,8 +346,13 @@ public class UpgradeOfferTest {
                             }
                         }
                         for (int tier = 1; tier <= track.maxTier(); tier++) {
-                            boolean sold =
-                                    TierRefusal.of(track, tier, held, cap).isEmpty();
+                            boolean sold = TierRefusal.of(
+                                            track,
+                                            tier,
+                                            held,
+                                            cap,
+                                            track.needs().isEmpty())
+                                    .isEmpty();
                             if (sold != forSale(offer).contains(tier)) {
                                 throw failure(
                                         helper,
@@ -355,6 +369,27 @@ public class UpgradeOfferTest {
                     }
                 }
             }
+        }
+        helper.succeed();
+    }
+
+    /** #2264: the view from above is a locked row that names Map memory, and for sale once a pod works that. */
+    @GameTest
+    public void aMapPartIsLockedUntilThePartItWorksOverIsFitted(GameTestHelper helper) {
+        TrackOffer bare = TrackOffer.of(pod(ComponentTrack.MAP_MEMORY, 0, 0), ComponentTrack.MAP_ABOVE);
+        TrackOffer dead = TrackOffer.of(pod(ComponentTrack.MAP_MEMORY, 1, 0), ComponentTrack.MAP_ABOVE);
+        TrackOffer over = TrackOffer.of(pod(ComponentTrack.MAP_MEMORY, 1, 1), ComponentTrack.MAP_ABOVE);
+        for (TrackOffer locked : List.of(bare, dead)) {
+            if (!locked.rows().stream()
+                    .map(TrackOffer.Row::state)
+                    .toList()
+                    .equals(List.of(TrackOffer.Row.State.NEEDS_PART))) {
+                throw failure(helper, "without Map memory the view from above is locked by it, got %s", locked.rows());
+            }
+        }
+        String named = TierRefusal.needed(ComponentTrack.MAP_ABOVE).getString();
+        if (!named.equals("MAP MEMORY") || !forSale(over).equals(List.of(1))) {
+            throw failure(helper, "the lock names '%s', and over Map memory it sells %s", named, forSale(over));
         }
         helper.succeed();
     }

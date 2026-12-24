@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.RoadArrival;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
+import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
@@ -57,9 +58,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -99,6 +101,12 @@ public final class LaterStart {
     /** Blocks from the middle of a slab or a hall to the farthest block its digging reads. */
     private static final int REACH = 7;
 
+    /**
+     * Play time, in ticks, after which a world is no longer new: 20 minutes. By then the normal start has handed out
+     * a Mole, and friends who are slow to join are in.
+     */
+    private static final long NEW_WORLD_TICKS = 20 * 60 * 20;
+
     private static final String CHARTER_NAME = "Later Start";
 
     /** A player who has not come to town this many ticks after they were sent is sent again. */
@@ -107,8 +115,11 @@ public final class LaterStart {
     /** Players on their way to town, with the server tick they were sent. */
     private static final Map<UUID, Integer> TRAVELLING = new HashMap<>();
 
-    /** What has failed since the server started, so that each is logged once. */
+    /** What has failed since the server started, so that each is told once. */
     private static final Set<String> FAILED = new HashSet<>();
+
+    /** Players told that their bigger pod waits for room. */
+    private static final Set<UUID> NO_ROOM = new HashSet<>();
 
     /** The chunk a dig waits for, so that it is asked for once. */
     private static Optional<ChunkPos> asked = Optional.empty();
@@ -120,6 +131,7 @@ public final class LaterStart {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             TRAVELLING.clear();
             FAILED.clear();
+            NO_ROOM.clear();
             asked = Optional.empty();
         });
     }
@@ -185,6 +197,9 @@ public final class LaterStart {
                                 charter.account() > 0 || charter.debt() > 0 || charter.deepestPoint() >= layerOne)) {
             return Optional.of("played");
         }
+        if (RampUp.longestPlayed(server) > NEW_WORLD_TICKS) {
+            return Optional.of("long");
+        }
         if (TownPower.get(server).powered()) {
             return Optional.of("power");
         }
@@ -194,7 +209,11 @@ public final class LaterStart {
                 || !pods.reissued().isEmpty()) {
             return Optional.of("mole");
         }
-        return charters.size() > 1 ? Optional.of("charters") : Optional.empty();
+        if (charters.size() > 1) {
+            return Optional.of("charters");
+        }
+        // Nobody can sign on to one whose crew has left.
+        return charters.stream().anyMatch(Charter::dormant) ? Optional.of("dormant") : Optional.empty();
     }
 
     /** Whether a crew has put {@code building}'s fuse in by {@code stage}: it has been past where the fuse turns up. */
@@ -214,7 +233,7 @@ public final class LaterStart {
         if (started.isEmpty()) {
             return;
         }
-        guard("shafts", () -> dig(server, data, started.get()));
+        guard(server, "shafts", () -> dig(server, data, started.get()));
         if (server.getTickCount() % CHECK_TICKS != 0) {
             return;
         }
@@ -225,11 +244,15 @@ public final class LaterStart {
                     && player.isAlive()
                     && now - TRAVELLING.getOrDefault(id, now - TRAVEL_TICKS) >= TRAVEL_TICKS) {
                 TRAVELLING.put(id, now);
-                RoadArrival.toTown(server, player, () -> guard("sign on", () -> signOn(server, data, player)));
+                RoadArrival.toTown(server, player, () -> guard(server, "sign_on", () -> signOn(server, data, player)));
             }
         }
         for (UUID id : started.get().unfitted()) {
-            guard("pod", () -> fitOut(server, data, id));
+            guard(server, "pod", () -> fitOut(server, data, id));
+        }
+        if (StageKits.of(started.get().stage(), started.get().crew()).pods().stream()
+                .anyMatch(rig -> rig.chassis().equals(Chassis.BADGER))) {
+            guard(server, "badger", () -> BadgerWreck.takeAway(server.overworld()));
         }
     }
 
@@ -364,42 +387,58 @@ public final class LaterStart {
             return;
         }
         StageKits.Rig rig = StageKits.rig(started.stage(), started.crew(), numberOf(data, id));
-        boolean bigger = !rig.chassis().equals(Chassis.MOLE);
-        Optional<PodEntity> place = bigger ? place(server, rig.chassis(), charter) : mole;
-        if (place.isEmpty()) {
+        if (rig.chassis().equals(Chassis.MOLE)) {
+            fit(server, mole.get(), rig, charter);
+            data.fitted(id);
             return;
         }
-        PodEntity pod = place.get();
+        ServerLevel level = server.overworld();
+        Optional<BlockPos> bay = Colony.anchor(server, ColonyAnchor.HANGAR).filter(level::isPositionEntityTicking);
+        if (bay.isEmpty()) {
+            return;
+        }
+        Optional<Vec3> slot = slot(level, bay.get(), rig.chassis());
+        if (slot.isEmpty()) {
+            if (NO_ROOM.add(id)) {
+                player.sendSystemMessage(Component.translatable(
+                        "deepcharter.start.bay_full",
+                        Component.translatable(
+                                "deepcharter.chassis." + rig.chassis().id())));
+            }
+            return;
+        }
+        PodEntity pod = PodRegistry.typeOf(rig.chassis()).create(level, EntitySpawnReason.TRIGGERED);
+        if (pod == null) {
+            throw new IllegalStateException("no " + rig.chassis().id() + " could be made");
+        }
+        // Whole before it is in the world: a failure on the way leaves no pod behind, and the next try makes one.
+        pod.setPos(slot.get());
+        PodComponents.register(pod, charter);
+        fit(server, pod, rig, charter);
+        if (!level.addFreshEntity(pod)) {
+            throw new IllegalStateException(
+                    "the world refused a " + rig.chassis().id());
+        }
+        ObjectiveMemory.practised(player, Optional.of(mole.get().getUUID()));
+        data.fitted(id);
+    }
+
+    private static void fit(MinecraftServer server, PodEntity pod, StageKits.Rig rig, CharterId charter) {
         rig.parts()
                 .forEach(
                         (track, tier) -> PodComponents.install(pod, ComponentItems.mint(server, track, tier, charter)));
         pod.setHull(pod.maxHull());
         PodFuel.fillTank(pod);
-        if (bigger) {
-            ObjectiveMemory.practised(player, Optional.of(mole.get().getUUID()));
-        }
-        data.fitted(id);
     }
 
     /**
-     * A pod of {@code chassis}, {@code charter}'s, in the bay, or before its door once the bay is full. Empty while
-     * neither has room, or they are not loaded.
+     * Where a pod of {@code chassis} goes: in the bay while that leaves room for the next player's Mole, else before
+     * its door. Empty when neither has room.
      */
-    private static Optional<PodEntity> place(MinecraftServer server, Chassis chassis, CharterId charter) {
-        ServerLevel level = server.overworld();
-        Optional<Vec3> slot = Colony.anchor(server, ColonyAnchor.HANGAR)
-                .filter(level::isPositionEntityTicking)
-                .flatMap(bay -> Stream.of(bay, bay.east(APRON_EAST))
-                        .flatMap(anchor ->
-                                Hangar.freeSlot(level, anchor, chassis, at -> nobodyIn(level, chassis, at)).stream())
-                        .findFirst());
-        PodEntity pod = slot.isEmpty() ? null : PodRegistry.typeOf(chassis).create(level, EntitySpawnReason.TRIGGERED);
-        if (pod == null) {
-            return Optional.empty();
-        }
-        pod.setPos(slot.get());
-        PodComponents.register(pod, charter);
-        return level.addFreshEntity(pod) ? Optional.of(pod) : Optional.empty();
+    private static Optional<Vec3> slot(ServerLevel level, BlockPos bay, Chassis chassis) {
+        Predicate<Vec3> free = at -> nobodyIn(level, chassis, at);
+        return Hangar.freeSlotBesideAMole(level, bay, chassis, free)
+                .or(() -> Hangar.freeSlot(level, bay.east(APRON_EAST), chassis, free));
     }
 
     private static boolean nobodyIn(ServerLevel level, Chassis chassis, Vec3 at) {
@@ -437,9 +476,13 @@ public final class LaterStart {
             }
             switch (step) {
                 case StageShaft.Step.Cut cut ->
-                    StageShaft.dig(level, cut, place.get().slab());
-                case StageShaft.Step.Hall hall ->
-                    OutpostBuilder.place(level, started.charter().get(), hall.floor());
+                    StageShaft.dig(level, cut, place.get().slab())
+                            .ifPresent(built -> tell(server, "blocked", built.toShortString()));
+                case StageShaft.Step.Hall hall -> {
+                    if (!OutpostBuilder.place(level, started.charter().get(), hall.floor())) {
+                        tell(server, "outpost", hall.floor().toShortString());
+                    }
+                }
             }
             dug++;
         }
@@ -466,7 +509,7 @@ public final class LaterStart {
 
     /**
      * Whether every chunk within a hall's reach of {@code pos} is loaded. One that is not is asked for, off the server
-     * thread, with a ticket that lapses.
+     * thread, with a ticket that lapses. One that fails is asked for again, and the operators are told.
      */
     private static boolean loaded(ServerLevel level, BlockPos pos) {
         for (ChunkPos chunk : ChunkPos.rangeClosed(
@@ -480,7 +523,14 @@ public final class LaterStart {
                 asked = Optional.of(chunk);
                 var _ = level.getChunkSource()
                         .addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, chunk, 1)
-                        .thenRunAsync(() -> asked = Optional.empty(), level.getServer());
+                        .whenCompleteAsync(
+                                (done, failure) -> {
+                                    asked = Optional.empty();
+                                    if (failure != null) {
+                                        failed(level.getServer(), "shafts", failure);
+                                    }
+                                },
+                                level.getServer());
             }
             return false;
         }
@@ -494,13 +544,32 @@ public final class LaterStart {
                         .anyMatch(player -> player.position().distanceTo(Vec3.atBottomCenterOf(at)) < MOUTH_CLEAR);
     }
 
-    /** Runs {@code body}; a failure is logged once for each {@code what}, and the next check tries again. */
-    private static void guard(String what, Runnable body) {
+    /** Runs {@code body}; a failure is told once for each {@code what}, and the next check tries again. */
+    private static void guard(MinecraftServer server, String what, Runnable body) {
         try {
             body.run();
         } catch (RuntimeException e) {
-            if (FAILED.add(what)) {
-                DeepCharter.LOGGER.error("Later start: {} failed", what, e);
+            failed(server, what, e);
+        }
+    }
+
+    private static void failed(MinecraftServer server, String what, Throwable failure) {
+        if (!FAILED.contains(what)) {
+            DeepCharter.LOGGER.error("Later start: {} failed", what, failure);
+        }
+        tell(server, what);
+    }
+
+    /** Tells the operators online, and the log, once what is wrong with the start they asked for. */
+    private static void tell(MinecraftServer server, String what, Object... args) {
+        if (!FAILED.add(what)) {
+            return;
+        }
+        Component line = Component.translatable("deepcharter.start.failed." + what, args);
+        DeepCharter.LOGGER.warn("Later start: {} {}", what, List.of(args));
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack())) {
+                player.sendSystemMessage(line);
             }
         }
     }

@@ -107,8 +107,8 @@ def upgrade_lines(lines: list[dict], figures: dict[str, str], ahead: float) -> l
     bought: dict[str, dict[int, float]] = defaultdict(dict)
     for line in lines:
         if line["type"] == "purchase" and line["kind"] == "part" and line["player"] in started:
-            bought[line["what"]].setdefault(line["player"], 
-                ahead + max(0.0, line["minutes"] - started[line["player"]]))
+            bought[line["what"]].setdefault(
+                line["player"], ahead + max(0.0, line["minutes"] - started[line["player"]]))
     out = ["## Minutes to each upgrade, from the first dive"]
     for part, times in sorted(bought.items(), key=lambda item: min(item[1].values())):
         each = ", ".join(f"player {player} at {at:.1f} min" for player, at in sorted(times.items()))
@@ -204,6 +204,10 @@ def report(log: Path, snapshot: Path) -> str:
     if start:
         out.append(f"started at {start['stage']} by a crew of {start['crew']}: every minute below counts from the model's"
                    f" minute {ahead:.0f}, and nobody's first quarter hour is in here")
+    elif Path(f"{log}.1").is_file():
+        # The game keeps two files, so the first lines of a long log are gone, a `start` line among them.
+        out.append("the log was rotated and has no start line: if this world was started late, its minutes below are"
+                   " too low, and they count from the first dive still in the log")
     for part in (upgrade_lines(lines, upgrades, ahead), between_lines(lines), dive_lines(dives, zones), hull_lines(dives),
                  loss_lines(lines, dives)):
         out += ["", *part]

@@ -18,10 +18,13 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
+import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
@@ -81,6 +84,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -104,6 +109,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
 
     /** Rows of plain rock laid under a pilot who bores on from the shaft's floor. */
     private static final int DIG_ROWS = 12;
+
+    /** From a hall's floor to the way over its roof. */
+    private static final int HALL_ROWS = 8;
 
     private final Stage stage;
     private final int crew;
@@ -170,6 +178,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
             });
             if (stage == Stage.WRECK_FOUND) {
                 theDigLetsItsChunksGo(context, server);
+            }
+            if (stage.layer() >= 3) {
+                theShrineHasTheWreck(context, server, stage == Stage.LAYER_3);
             }
             // A pod dives, and the world is saved and opened again, once for each stage: the crew's.
             if (crew == 1) {
@@ -382,6 +393,35 @@ abstract class LaterStartCases implements FabricClientGameTest {
         }
     }
 
+    /** The one Badger wreck: on its shrine while nobody has a Badger, and gone once a stage has handed one out. */
+    private static void theShrineHasTheWreck(ClientGameTestContext context, TestServerContext server, boolean stands) {
+        int[] looks = {0};
+        ClientWait.until(
+                context,
+                "the Badger's shrine " + (stands ? "with" : "without") + " its wreck",
+                () -> server.computeOnServer(running -> {
+                    ServerLevel level = running.overworld();
+                    ChunkPos at = BadgerShrine.chunk(level.getSeed());
+                    LevelChunk chunk = level.getChunk(at.x(), at.z());
+                    require(
+                            BadgerWreck.floor(chunk, TestLayers.band(level, BadgerShrine.LAYER))
+                                    .isPresent(),
+                            "the shrine is not in its chunk");
+                    boolean there = level
+                            .getEntitiesOfClass(
+                                    PodEntity.class,
+                                    AABB.encapsulatingFullBlocks(
+                                            at.getBlockAt(0, level.getMinY(), 0),
+                                            at.getBlockAt(15, level.getMaxY(), 15)))
+                            .stream()
+                            .anyMatch(pod -> pod.chassis().equals(Chassis.BADGER)
+                                    && PodComponents.registration(pod).isEmpty());
+                    // Two looks of the start's own pass, so that a wreck it must leave has been looked at.
+                    return ++looks[0] > 50 && there == stands;
+                }),
+                () -> "it is not so after " + looks[0] + " looks");
+    }
+
     /** The dig asked for the chunks out to the wreck, far from everybody: none stays loaded for it. */
     private static void theDigLetsItsChunksGo(ClientGameTestContext context, TestServerContext server) {
         ClientWait.until(
@@ -453,8 +493,12 @@ abstract class LaterStartCases implements FabricClientGameTest {
                         mouth,
                         LayerStructures.prospector(level).orElseThrow().origin().getY()));
             case LAYER_3 -> List.of(new Way(mouth, over(2)));
-            case LAYER_4 -> List.of(new Way(mouth, over(2)), new Way(badgers, over(3)));
-            // Past the outpost the Badger's way goes down beside it, to the top row of the Basin.
+            // Past the outpost the Badger's way goes down beside it: to the crust, or to the top row of the Basin.
+            case LAYER_4 ->
+                List.of(
+                        new Way(mouth, over(2)),
+                        new Way(badgers, over(3)),
+                        new Way(badgers.offset(10, 0, 0).atY(over(3) + HALL_ROWS), over(3)));
             case LAYER_4_BOTTOM ->
                 List.of(
                         new Way(mouth, over(2)),
@@ -509,7 +553,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
             Way way = last(running);
             BlockPos mouth = way.top();
             // The Badger is the first pilot's, and anybody of the crew may drive it.
-            int whose = stage == Stage.LAYER_4_BOTTOM ? 1 : crew + 1;
+            int whose = stage.layer() == 4 ? 1 : crew + 1;
             PodEntity own = podOf(
                     running,
                     started(running).players().get(whose - 1),
@@ -528,7 +572,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
             // Plain rock with ore in it under the crust the pilot bores through: what they would find there is luck.
             BlockPos under = mouth.atY(way.foot() - 1);
             for (BlockPos pos : BlockPos.betweenClosed(under.offset(-2, -DIG_ROWS, -2), under.offset(3, 0, 3))) {
-                if (!level.getBlockState(pos).is(LayerBlocks.BREACH_CRUST)) {
+                BlockState there = level.getBlockState(pos);
+                // The crust and an outpost's own floor are what the pilot has to get past: they stay.
+                if (!there.is(LayerBlocks.BREACH_CRUST) && !isKit(level, pos, there)) {
                     level.setBlockAndUpdate(
                             pos, LayerBlocks.groundOf(level, pos.getY()).defaultBlockState());
                 }
@@ -576,6 +622,11 @@ abstract class LaterStartCases implements FabricClientGameTest {
             require(refusal.isEmpty(), "the haul does not sell: " + refusal);
             require(account(running) > before, "the haul brought nothing");
         });
+    }
+
+    /** A block no drill breaks that a player's kit or the Company has set there. */
+    private static boolean isKit(ServerLevel level, BlockPos pos, BlockState state) {
+        return state.getDestroySpeed(level, pos) < 0 && !state.is(HazardBlocks.COMPANY_ROCK);
     }
 
     private static long account(MinecraftServer server) {

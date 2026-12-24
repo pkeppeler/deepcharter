@@ -66,6 +66,17 @@ public final class RampUp {
                 || data.entries().stream().anyMatch(entry -> !entry.marks().isEmpty());
     }
 
+    /** The longest anybody has played in this world, who has left included, in ticks. 0 when it cannot be told. */
+    public static long longestPlayed(MinecraftServer server) {
+        RampUpData data = RampUpData.get(server);
+        return data.isReadable()
+                ? data.entries().stream()
+                        .mapToLong(RampUpData.Entry::played)
+                        .max()
+                        .orElse(0)
+                : 0;
+    }
+
     /** The player's play time in this world, in ticks. */
     static long playTime(ServerPlayer player) {
         return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME));
