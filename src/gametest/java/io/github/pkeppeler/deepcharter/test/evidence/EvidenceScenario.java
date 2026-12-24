@@ -140,7 +140,10 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
         try {
             record(context);
         } catch (Throwable failure) {
-            LOGGER.error("EVIDENCE FAIL {} {}", name(), failure.toString().lines().findFirst().orElse(""));
+            LOGGER.error(
+                    "EVIDENCE FAIL {} {}",
+                    name(),
+                    failure.toString().lines().findFirst().orElse(""));
             throw failure;
         }
         LOGGER.info("EVIDENCE PASS {}", name());
