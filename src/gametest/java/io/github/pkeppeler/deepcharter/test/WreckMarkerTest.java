@@ -392,6 +392,27 @@ public class WreckMarkerTest {
         helper.succeed();
     }
 
+    /** Without its id a wreck would be a new one after a restart, and take the line from a waypoint again. */
+    @GameTest
+    public void aWrecksOwnIdSurvivesASave(GameTestHelper helper) {
+        CompoundTag saved = snbt("""
+                {version: 3, sightings: [{pod: [I; 0, 1, 0, 2], level: "minecraft:overworld", pos: [I; 5, -40, 7],
+                lore: 0b, hidden: 0b, wreck: [I; 0, 3, 0, 4]}]}""");
+        CompoundTag again = (CompoundTag) WreckSightings.CODEC
+                .encodeStart(
+                        NbtOps.INSTANCE,
+                        WreckSightings.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
+                .getOrThrow();
+        Optional<UUID> wreck =
+                again.getListOrEmpty("sightings").getCompoundOrEmpty(0).read("wreck", UUIDUtil.CODEC);
+        expect(
+                helper,
+                wreck.equals(Optional.of(UUID.fromString("00000000-0000-0003-0000-000000000004"))),
+                "the wreck keeps its own id, not its pod's, got %s",
+                again);
+        helper.succeed();
+    }
+
     private static CompoundTag snbt(String text) {
         try {
             return TagParser.parseCompoundFully(text);

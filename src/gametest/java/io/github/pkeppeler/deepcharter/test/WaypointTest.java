@@ -101,6 +101,27 @@ public class WaypointTest {
                 .thenSucceed();
     }
 
+    @GameTest(maxTicks = 60)
+    public void aPodWithoutMapMemoryOpensNone(GameTestHelper helper) {
+        ServerPlayer player = MockPlayers.join(helper, "waypoint-no-memory").player();
+        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
+        expect(helper, player.startRiding(pod), "the player boards");
+        // Longer than the server's own check takes to come round.
+        helper.startSequence()
+                .thenIdle(25)
+                .thenExecute(() -> {
+                    expect(helper, player.getVehicle() == pod, "the player still sits in it");
+                    expect(helper, !Waypoints.of(player).unlocked(), "a ride without Map memory opens nothing");
+                    add(player, "Refused");
+                    expect(
+                            helper,
+                            names(player).isEmpty() && !Waypoints.of(player).unlocked(),
+                            "nor does asking for one, got %s",
+                            names(player));
+                })
+                .thenSucceed();
+    }
+
     @GameTest
     public void aPlayerNamesMarksHidesAndRemovesThem(GameTestHelper helper) {
         ServerPlayer player = opened(helper, "waypoint-edits");
