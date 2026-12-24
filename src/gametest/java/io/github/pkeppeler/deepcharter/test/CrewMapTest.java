@@ -106,6 +106,25 @@ public class CrewMapTest {
         helper.succeed();
     }
 
+    /** Of two mates the one who says more is believed, whichever of them the player's map asks first. */
+    @GameTest
+    public void ofTwoMatesTheOneWhoSaysMoreIsBelieved(GameTestHelper helper) {
+        CrewProbe probe = new CrewProbe(helper.getLevel());
+        Optional<UUID> one = Optional.of(probe.join());
+        Optional<UUID> two = Optional.of(probe.join());
+        BlockPos first = new BlockPos(1, 0, 0);
+        BlockPos second = new BlockPos(2, 0, 0);
+        probe.remember(one, first, rock());
+        probe.remember(two, first, Reading.VISITED);
+        probe.remember(one, second, Reading.VISITED);
+        probe.remember(two, second, rock());
+        probe.fill(BlockPos.ZERO);
+        for (BlockPos pos : List.of(first, second)) {
+            expect(helper, probe.at(pos).equals(Optional.of(Reading.VISITED)), "dug at %s, got %s", pos, probe.at(pos));
+        }
+        helper.succeed();
+    }
+
     /** Three mates' maps at random: all that one of them knows arrives, and nothing that none of them does. */
     @GameTest
     public void whatNobodyHasSeenIsNeverSent(GameTestHelper helper) {
