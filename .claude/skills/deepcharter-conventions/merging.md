@@ -40,6 +40,7 @@ Merge only through the merge tools, which refuse and give the reason; review-pas
 ## Balance lines
 
 A conflict in `balance/snapshot.txt` ([ADR 0222](../../../docs/adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) means that both sides moved the balance: take either side, then run `tools/balance.sh`, which rewrites it. Two PRs that each keep the balance can move it together: the batch's full server suite then fails in `BalanceModelTest`, which prints the lines that moved. Drop one PR from the batch, land the other, merge main into the dropped one and run `tools/balance.sh` there.
+- **Deadline warnings (#2403).** The summary's `client shards near their deadline (warning)` line names each client shard of a batch head whose tests passed 80% of the seconds the job deadline left them, a re-run's earlier attempt included. It holds nothing. One shard in one batch is a slow runner; the line in two batches in a row means `gradle/client-test-weights.txt` has drifted: open an issue to regenerate it (`tools/client_weights.py`, its docstring) before a shard runs out of time.
 
 ## Gate sweep
 

@@ -43,6 +43,17 @@ case "$1 $method" in
     fi
     if [[ $path == */git/ref/heads/* ]]; then git --git-dir="$ORIGIN" rev-parse -q --verify "refs/heads/${path#*/git/ref/heads/}" || exit 1; exit 0; fi
     if [[ $path == */actions/runs\?head_sha=* ]]; then cat "$ST/wfruns" 2>/dev/null || true; exit 0; fi
+    # The client shards' check runs and annotations are JSON, and the tool's own --jq runs over them.
+    if [[ $path == */commits/*/check-runs* ]]; then
+      [[ ! -e $ST/checkruns_fail ]] || { echo "gh: Server Error (HTTP 404)" >&2; exit 1; }
+      jq -r "$jq" "$ST/checkruns" 2>/dev/null || true
+      exit 0
+    fi
+    if [[ $path == */check-runs/*/annotations* ]]; then
+      id=${path%/annotations*}
+      jq -r "$jq" "$ST/annotations.${id##*/}" 2>/dev/null || true
+      exit 0
+    fi
     if [[ $path == */actions/runs/*/jobs* ]]; then
       id=${path%/jobs*}
       cat "$ST/jobs.${id##*/}" 2>/dev/null || true
@@ -816,6 +827,47 @@ run_b --solo "P0 crash on login" 1
 exited "solo: with a reason, one PR merges" 0
 printed "solo: the reason is said" "a batch of one (--solo): P0 crash on login"
 printed "solo: merged" "merged:  #1"
+
+# --- #2403: client shards that warned they were near the job deadline are listed in the summary, and hold nothing ---
+# The action's own words: the tool matches the start of this message.
+warning_prefix="Client GameTests passed 80%"
+if grep -qF "::warning::$warning_prefix" "$tools/../.github/actions/client-gametest/action.yml"; then
+  pass "near deadline: the client action still warns with the words the tool looks for"
+else
+  fail "near deadline: the client action no longer warns '$warning_prefix': update note_near_deadline in tools/merge-batch.sh"
+fi
+# shard_runs <id name conclusion>...: the batch head's check runs.
+shard_runs() {
+  printf '%s\n' "$@" | jq -R 'split(":") | {id: (.[0] | tonumber), name: .[1], conclusion: .[2]}' | jq -s '{check_runs: .}' >"$ST/checkruns"
+}
+# annotation <id> <level> <message>
+annotation() { jq -n --arg l "$2" --arg m "$3" '[{annotation_level: $l, message: $m}]' >"$ST/annotations.$1"; }
+reset
+mkpr 1; mkpr 2
+shard_runs "11:client-gametest-shard 3:success" "12:client-gametest-shard 8:failure" "13:client-gametest-shard 9:success" \
+  "14:client-gametest-shard 4:skipped" "15:build:success"
+annotation 11 notice "merged-main sha"
+annotation 12 warning "$warning_prefix of the 187 seconds the job deadline left them: rebalance"
+annotation 13 warning "$warning_prefix of the 190 seconds the job deadline left them: rebalance"
+annotation 15 warning "$warning_prefix of something that is no client shard"
+run_b 1 2
+exited "near deadline: the batch still lands" 0
+printed "near deadline: both warned shards are listed" "client shards near their deadline (warning): shard 8 of batch #100, shard 9 of batch #100"
+not_logged "near deadline: a skipped shard is not read" "check-runs/14/annotations"
+not_logged "near deadline: another job is not read" "check-runs/15/annotations"
+reset
+mkpr 1; mkpr 2
+shard_runs "11:client-gametest-shard 3:success"
+annotation 11 warning "some other warning"
+run_b 1 2
+if [[ $out == *"near their deadline"* ]]; then fail "near deadline: no line without the warning (out: $out)"; else pass "near deadline: no line without the warning"; fi
+reset
+mkpr 1; mkpr 2
+: >"$ST/checkruns_fail"
+run_b 1 2
+exited "near deadline: an unreadable listing stops nothing" 0
+printed "near deadline: an unreadable listing is said" "any deadline warning goes unlisted"
+printed "near deadline: the PRs still merge" "merged:  #1 #2"
 
 echo "$cases cases, $failures failures"
 [[ $failures -eq 0 ]]

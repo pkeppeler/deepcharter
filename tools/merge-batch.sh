@@ -101,6 +101,7 @@ dropped=()
 refused=()
 stopped=
 not_attempted=()
+near_deadline=()
 build_seq=0
 # Chains: chain_prev[n] is the nearest listed PR (preflight-refused ones too) whose head is an ancestor of n's head
 # (n's branch merged it); chain_head[n] is the head sha read when the chains were found.
@@ -418,6 +419,28 @@ prepare_landing() {
   drop_land_wt
 }
 
+# note_near_deadline <sha>: adds to near_deadline each client shard of the batch head whose action warned that it passed 80%
+# of the seconds its job deadline left the tests, a re-run's earlier attempt included (#2403). The warning on its own is read
+# by nobody, and it shows drifted weights while runs are still green. Advisory: a read that fails is said and stops nothing.
+note_near_deadline() {
+  local shards warned id name
+  if ! gh_list shards "repos/$repo/commits/$1/check-runs?filter=all&per_page=100" \
+    '.check_runs[] | select((.name | startswith("client-gametest-shard ")) and .conclusion != "skipped") | "\(.id) \(.name)"'; then
+    say "could not read the client shards of ${1:0:9}, so any deadline warning goes unlisted: $gh_list_err"
+    return 0
+  fi
+  # shellcheck disable=SC2154 # gh_list assigns shards by name
+  while read -r id name; do
+    [[ -n $id ]] || continue
+    if ! gh_list warned "repos/$repo/check-runs/$id/annotations?per_page=100" \
+      '.[] | select(.annotation_level == "warning" and (.message | startswith("Client GameTests passed 80%"))) | .message'; then
+      say "could not read every client shard's annotations on ${1:0:9}, so a deadline warning may go unlisted: $gh_list_err"
+      return 0
+    fi
+    [[ -z $warned ]] || near_deadline+=("shard ${name#client-gametest-shard } of batch #$bpr")
+  done <<<"$shards"
+}
+
 # process_group <pr>...: merge them as one batch, or split on red. Sets $stopped when the tool must stop.
 process_group() {
   local prs=("$@") stale_n=0 client_n=0 pending_n=0 settled half out rc sha verdict reason push_out
@@ -485,6 +508,7 @@ process_group() {
         return 0
       fi
     done
+    note_near_deadline "$sha"
     case $verdict in
       green)
         git fetch origin main >/dev/null 2>&1 || { stopped="batch PR #$bpr: could not fetch origin/main before landing it"; return 0; }
@@ -572,6 +596,9 @@ echo "  dropped: ${dropped[*]:-none}"
 echo "  refused: ${refused[*]:-none}"
 echo "  branches deleted: ${branches_deleted[*]:-none}"
 ((${#branches_left[@]} == 0)) || echo "  branches left (warning): ${branches_left[*]}"
+if ((${#near_deadline[@]} > 0)); then
+  echo "  client shards near their deadline (warning): $(printf '%s, ' "${near_deadline[@]}" | sed 's/, $//')"
+fi
 if [[ -n $stopped ]]; then
   echo "  stopped: $stopped"
   echo "  not attempted: ${not_attempted[*]:-none}"
