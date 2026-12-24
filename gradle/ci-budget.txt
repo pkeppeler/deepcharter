@@ -46,10 +46,9 @@ client-deadline-margin-seconds 15
 # Seconds of client tests (gradle/client-test-weights.txt) one client shard holds. The margin would allow (270 - 15) / 1.3 - 82 = 114.
 # 107 is the figure before #2281 raised it for classes #2283 has since split: (82 + 107) * 1.3 = 246 s. A shard's tests ran up to
 # 1.35 times their weight on a slow runner (#1730's budget run), and (82 + 107) * 1.35 = 255 s leaves 15 s of the deadline at that
-# factor. The heaviest class (LayerAtmosphereClientTest) needs 96, but the suite's total holds the figure: 7450 s of weight on 12-24
-# fits 73 shards at the least, so CLIENT_SHARDS is 76, which is the same 8 waves of max-parallel (the loads then average 98 s). A
-# lower figure needs more shards (100 takes 77 at the least), each paying the overhead again, and under 96 that class must be split
-# first (#2324, #2403).
+# factor. The suite's total holds the figure, not the heaviest class (LayerAtmosphereClientTest, 96): 7450 s of weight on 12-24
+# needs 73 shards, so CLIENT_SHARDS is 76 (spare-shards more, still 8 waves of max-parallel; loads average 98 s). A lower figure
+# needs more shards (100 takes 77), each paying the overhead again, and under 96 that class must be split first (#2324, #2403).
 client-shard-seconds 107
 # Seconds of server GameTests (gradle/server-test-weights.txt) one build shard holds. Over the 63 finished shard jobs of #2281's five
 # runs a shard's suite took 0.60 to 2.18 times its weight (median 0.99): a batch waits for its slowest test, which the weights spread

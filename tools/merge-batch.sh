@@ -421,11 +421,11 @@ prepare_landing() {
 }
 
 # note_near_deadline <batch pr> <head sha>: adds to near_deadline each client shard of that head whose action warned that it
-# passed 80% of the seconds its job deadline left the tests, a re-run's earlier attempt included, each shard once (#2403). The
-# warning on its own is read by nobody, and it shows drifted weights while runs are still green. Advisory: a read that fails
-# is said and stops nothing. One read per shard, so it runs after the landings: during one, main could move.
+# passed 80% of the seconds its job deadline left the tests, a re-run's earlier attempt included, so a shard can be added
+# twice and the summary drops the repeat (#2403). Advisory: a read that fails is said and stops nothing. One read per shard,
+# so it runs after the landings: during one, main could move.
 note_near_deadline() {
-  local shards warned id name entry
+  local shards warned id name
   if ! gh_list shards "repos/$repo/commits/$2/check-runs?filter=all&per_page=100" \
     '.check_runs[] | select((.name | startswith("client-gametest-shard ")) and .conclusion != "skipped") | "\(.id) \(.name)"'; then
     say "could not read the client shards of ${2:0:9}, so any deadline warning goes unlisted: $gh_list_err"
@@ -439,9 +439,7 @@ note_near_deadline() {
       say "could not read every client shard's annotations on ${2:0:9}, so a deadline warning may go unlisted: $gh_list_err"
       return 0
     fi
-    [[ -n $warned ]] || continue
-    entry="shard ${name#client-gametest-shard } of batch #$1"
-    [[ $'\n'$(printf '%s\n' ${near_deadline[@]+"${near_deadline[@]}"})$'\n' == *$'\n'"$entry"$'\n'* ]] || near_deadline+=("$entry")
+    [[ -z $warned ]] || near_deadline+=("shard ${name#client-gametest-shard } of batch #$1")
   done <<<"$shards"
 }
 
@@ -605,7 +603,7 @@ echo "  refused: ${refused[*]:-none}"
 echo "  branches deleted: ${branches_deleted[*]:-none}"
 ((${#branches_left[@]} == 0)) || echo "  branches left (warning): ${branches_left[*]}"
 if ((${#near_deadline[@]} > 0)); then
-  echo "  client shards near their deadline (warning): $(printf '%s, ' "${near_deadline[@]}" | sed 's/, $//')"
+  echo "  client shards near their deadline (warning): $(printf '%s\n' "${near_deadline[@]}" | awk '!seen[$0]++ { printf "%s%s", sep, $0; sep = ", " }')"
 fi
 if [[ -n $stopped ]]; then
   echo "  stopped: $stopped"
