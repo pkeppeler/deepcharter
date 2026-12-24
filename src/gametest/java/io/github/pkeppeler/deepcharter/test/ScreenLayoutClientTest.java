@@ -40,6 +40,7 @@ import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
@@ -125,6 +126,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -319,6 +322,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     book.rebuildCollections();
                 });
             }
+            checkNarrowPodIntro(context, problems);
             checkWithACharter(context, world, problems);
             context.setScreen(() -> null);
             System.out.println("[screen-layout] checked " + cases.size() + " screens at " + WIDTH + " x " + HEIGHT
@@ -551,6 +555,35 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             return found;
         }));
         System.out.println("[screen-layout] " + name + ": the pod switch checked");
+    }
+
+    /**
+     * The pod screen at the narrowest GUI: its intro stays clear of the part slots (#2274). The screen itself is wider
+     * than that GUI, its hold's last columns off it, as before, so the rest of the gate is not run on it there.
+     */
+    private static void checkNarrowPodIntro(ClientGameTestContext context, List<String> problems) {
+        Case pod = menuCases().stream()
+                .filter(menu -> menu.name().startsWith("menu pod"))
+                .findFirst()
+                .orElseThrow();
+        Screen screen = context.computeOnClient(client -> pod.screen().get());
+        context.setScreen(() -> screen);
+        ClientWait.until(context, "the pod screen", client -> client.gui.screen() == screen);
+        problems.addAll(context.computeOnClient(client -> {
+            screen.resize(NARROW_WIDTH, HEIGHT);
+            finishTyping(screen);
+            int parts = intField((AbstractContainerScreen<?>) screen, "topPos") + PodMenu.PARTS_Y - 1;
+            String intro =
+                    Component.translatable("screen.deepcharter.pod.intro").getString();
+            List<String> found = DrawnText.of(screen).stream()
+                    .filter(drawn ->
+                            intro.contains(drawn.shortText()) && drawn.box().bottom() > parts)
+                    .map(drawn -> "pod screen at " + NARROW_WIDTH + ": the intro '" + drawn.shortText()
+                            + "' reaches the part slots")
+                    .toList();
+            screen.resize(WIDTH, HEIGHT);
+            return found;
+        }));
     }
 
     /** Text drawn where the pod switch's swatch stands, left of the switch's button. Client thread. */
@@ -1104,6 +1137,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                     new PodMenu.Opening(-1, false));
                             // The hold's size, as the server sends it.
                             menu.setData(PodMenu.CAPACITY, bay);
+                            // A stack in each store, so their slots show.
+                            menu.hopperSlot(0).set(new ItemStack(Items.STONE, 64));
+                            menu.rackSlot(0).set(new ItemStack(SlagBrick.item(), 24));
                             return menu;
                         },
                         "pod screen, hold of " + bay,

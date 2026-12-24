@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -97,7 +98,7 @@ public class PodHeatShieldTest {
         } else {
             ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod, ComponentTrack.SCANNER, 1);
         }
-        PodLining.modify(pod, state -> new PodLining.State(0, rack, 0, false, false));
+        PodLining.modify(pod, state -> LiningStocks.state(0, rack, 0, false, false));
         MockPlayer pilot = stranger ? MockPlayers.join(helper, "Shield stranger " + OWNERS.incrementAndGet()) : owner;
         if (seated || stranger) {
             pilot.player().setGameMode(GameType.SURVIVAL);

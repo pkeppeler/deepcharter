@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -328,7 +329,7 @@ public class PodCoolantTest {
             PodCoolant.setQuenches(pod, PodCoolant.capacityAt(2));
             if (liner) {
                 ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.LINER, 2);
-                PodLining.modify(pod, state -> new PodLining.State(0, 200, 0, false, false));
+                PodLining.modify(pod, state -> LiningStocks.state(0, 200, 0, false, false));
             }
             pilot.setInput(SPRINT);
             start[0] = PodFootprint.of(pod).feetY();
