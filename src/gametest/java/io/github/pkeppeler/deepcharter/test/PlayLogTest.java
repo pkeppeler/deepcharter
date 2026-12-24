@@ -787,13 +787,14 @@ public class PlayLogTest {
             {version:1,log:{
               players:["00000000-0000-0000-0000-000000000007"],
               dives:[{pilot:"00000000-0000-0000-0000-000000000007",pod:"00000000-0000-0000-0000-000000000008",
-                crew:[],start:100L,seen:200L,aboard:100L,arrived:0b,teleported:0b,
+                crew:[],start:100L,seen:200L,aboard:100L,arrived:1b,ended:"fuel",teleported:0b,
                 build:{chassis:"mole",parts:{}},reach:{layer:1,zone:"stone_benches",depth:90},
                 before:{ores:{},colony_dollars:0L,outpost_dollars:0L,full:0b,heavy:0b},
                 hold:{ores:{ironium:2},colony_dollars:60L,outpost_dollars:48L,full:0b,heavy:0b},
                 burn:{litres:1.0f,in_tank:9.0f,stranded:0b},hull:{}}],
               losses:[{pod:"00000000-0000-0000-0000-000000000009",pilot:"00000000-0000-0000-0000-000000000007",
-                at:50L,chassis:"mole",layer:1,zone:"stone_benches",at_home:0b,cost:0L}]}}
+                owner:"00000000-0000-0000-0000-000000000007",at:50L,chassis:"mole",layer:1,zone:"stone_benches",
+                at_home:0b,outcome:"restored",cost:100L}]}}
             """;
 
     /** A record of the version before this one keeps its players and is written back as this one. */
@@ -811,11 +812,13 @@ public class PlayLogTest {
                         PlayLogData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
                 .getOrThrow();
         CompoundTag log = again.getCompoundOrEmpty("log");
+        CompoundTag read = saved.getCompoundOrEmpty("log");
         if (again.getIntOr("version", 0) != PlayLogData.VERSION
                 || PlayLogData.VERSION == 1
-                || log.getListOrEmpty("players").size() != 1
-                || log.getListOrEmpty("dives").size() != 1
-                || log.getListOrEmpty("losses").size() != 1) {
+                // Version 2 adds lists and changes no field of these, so each is written back as it was read.
+                || !log.getListOrEmpty("players").equals(read.getListOrEmpty("players"))
+                || !log.getListOrEmpty("dives").equals(read.getListOrEmpty("dives"))
+                || !log.getListOrEmpty("losses").equals(read.getListOrEmpty("losses"))) {
             throw failure(helper, "a version 1 record should be read and kept, wrote %s", again);
         }
         helper.succeed();

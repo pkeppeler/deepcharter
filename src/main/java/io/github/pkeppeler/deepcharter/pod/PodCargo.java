@@ -380,11 +380,21 @@ public final class PodCargo {
     }
 
     /**
-     * Server only: puts {@code stack} itself in slot {@code index}, over what was there, or empties it. Whoever calls
+     * Server only: puts a copy of {@code stack} in slot {@code index}, over what was there, or empties it. Whoever calls
      * this has checked the slot may take it.
      */
+    // test-seam: tests set a slot up; the pod screen uses setLiveAt
     // const-param: every verb that changes a hold names why, so that none changes one unsaid (#2350)
     public void setAt(PodEntity pod, HoldReason why, int index, ItemStack stack) {
+        setLiveAt(pod, why, index, stack.copy());
+    }
+
+    /**
+     * As {@link #setAt}, but keeps {@code stack} itself, as the pod screen's container must: vanilla goes on changing
+     * the stack it put down, and reports that with {@link #changed}.
+     */
+    // const-param: every verb that changes a hold names why, so that none changes one unsaid (#2350)
+    void setLiveAt(PodEntity pod, HoldReason why, int index, ItemStack stack) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         if (index < 0 || index >= MOST_SLOTS) {

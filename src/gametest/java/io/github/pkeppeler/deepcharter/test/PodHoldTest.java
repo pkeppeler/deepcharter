@@ -206,6 +206,27 @@ public class PodHoldTest {
         helper.succeed();
     }
 
+    /**
+     * #2350: the hold keeps a copy of what is set in it, so a change to the caller's stack is no change to the hold.
+     */
+    @GameTest
+    public void aStackSetInTheHoldIsNotTheCallersToChange(GameTestHelper helper) {
+        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
+        try {
+            ItemStack mine = new ItemStack(scrap("scrap_iron"), 5);
+            pod.cargo().setAt(pod, HoldReason.BY_HAND, 0, mine);
+            mine.shrink(3);
+            expect(
+                    helper,
+                    pod.cargo().stackAt(0).getCount() == 5,
+                    "the hold should still have 5, has %s",
+                    pod.cargo().stackAt(0));
+            helper.succeed();
+        } finally {
+            pod.discard();
+        }
+    }
+
     /** #1959: drilled scrap tops up a stack of its own kind before it takes a free slot, as a pack takes a pickup. */
     @GameTest
     public void scrapTopsUpAStackOfItsKind(GameTestHelper helper) {
