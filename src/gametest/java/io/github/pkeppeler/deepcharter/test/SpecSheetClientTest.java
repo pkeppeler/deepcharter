@@ -276,8 +276,8 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         }
         // The figures themselves, written out, so a tuning that moves must move this too.
         require(
-                drill.contains("SPEED x2") && drill.contains("T2 $500") && drill.contains("SPEED x6"),
-                "the drill part reads tier 2 as SPEED x2 at $500 and tier 6 as SPEED x6, it draws " + drill);
+                drill.contains("SPEED x2") && drill.contains("T2 $1,300") && drill.contains("SPEED x6.3"),
+                "the drill part reads tier 2 as SPEED x2 at $1,300 and tier 6 as SPEED x6.3, it draws " + drill);
         // The scanner's figures are the area gameplay scans (ScannerTuning.area, #1507), not the tuning's raw value.
         List<String> scanner = textsOf(item("part_scanner"));
         for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
