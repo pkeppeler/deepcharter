@@ -76,7 +76,15 @@ public sealed interface Rule {
 
         /** An ore bought at the catalyst shop, for the shop's price. Throws for one it does not sell. */
         static Even bought(EconomyEntry ore) {
+            if (!ore.id().getPath().startsWith("ore/")) {
+                throw new IllegalArgumentException("the catalyst shop sells no " + ore);
+            }
             return new Even(Entries.of(ore.id().getPath().replace("ore/", "catalyst/")), 1);
+        }
+
+        /** True when {@code other} has the same given up. */
+        boolean same(Even other) {
+            return givenUp == other.givenUp && count == other.count;
         }
 
         EconomyEntry givenUp() {

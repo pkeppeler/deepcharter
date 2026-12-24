@@ -99,6 +99,10 @@ case "$method $path" in
   "GET "*/check-runs*)
     fails_first RUNS
     echo "${STUB_RUNS-$DEFAULT_RUNS}" ;;
+  "GET "*/issues/comments/*)
+    # The comment a "User decision:" line links (#2315), as the gate's --jq prints it: its URL, then its body.
+    [[ -n ${STUB_DECISION-} ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+    printf '%s\n' "$STUB_DECISION" ;;
   "GET "*/issues/*/labels*)
     # The closing issue's labels (#2258), as the gate's --jq prints them: one name a line.
     [[ ${STUB_ISSUE_LABELS_FAIL-0} == 1 ]] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
@@ -1476,20 +1480,48 @@ for who in mark merge preflight; do
 done
 gs_run mark 7 "" "$ba_snapshot"
 not_logged "mark refuses a balance PR with no line before writing anything" "^gh api -X POST"
-# The limits of the balance (#2315): a PR that changes balance/limits.txt links the user's decision.
+# The limits of the balance (#2315): a PR that changes balance/limits.txt links a comment that is a user decision.
 bl_limits="STUB_FILES=$(files modified:balance/limits.txt)"
 bl_link="https://github.com/pkeppeler/deepcharter/issues/2267#issuecomment-123"
+bl_allowed() { # <name>
+  if [[ $out == *"user's decision"* || $out == *"User decision"* ]]; then fail "$1 (out: $out)"; else pass "$1"; fi
+}
 for who in mark merge preflight; do
   gs_run "$who" 7 "" "$bl_limits"
   gs_refused "$who: a PR that changes a limit with no decision is refused" "no 'User decision:"
   gs_run "$who" 7 "User decision: they said it is fine" "$bl_limits"
   gs_refused "$who: a decision with no link is refused" "no 'User decision:"
+  gs_run "$who" 7 "User decision: https://github.com/pkeppeler/other/issues/1#issuecomment-1" "$bl_limits"
+  gs_refused "$who: a link to another repo is refused" "no 'User decision:"
+  gs_run "$who" 7 "User decision: $bl_link" "$bl_limits" "STUB_DECISION=$bl_link${nl}**User decision (2026-12-24)**${nl}raise it"
+  bl_allowed "$who: a linked decision passes"
+  gs_run "$who" 7 "User decision: $bl_link" "$bl_limits" "STUB_DECISION=$bl_link${nl}I think we may raise it"
+  gs_refused "$who: a link to any other comment is refused" "no comment here that starts with"
+  gs_run "$who" 7 "User decision: $bl_link" "$bl_limits" "STUB_DECISION=${bl_link/2267/9}${nl}**User decision**"
+  gs_refused "$who: a comment of another issue than the link says is refused" "no comment here that starts with"
   gs_run "$who" 7 "User decision: $bl_link" "$bl_limits"
-  if [[ $out == *"User decision"* ]]; then fail "$who: a linked decision passes (out: $out)"; else pass "$who: a linked decision passes"; fi
+  gs_refused "$who: a comment that is not there is refused" "no comment here that starts with"
   gs_run "$who" 7 "" "STUB_FILES=$(files removed:balance/limits.txt)"
   gs_refused "$who: taking the limits away is a change to them" "no 'User decision:"
   gs_run "$who" 7 "" "STUB_FILES=$(files added:balance/limits.txt)"
-  if [[ $out == *"User decision"* ]]; then fail "$who: the first limits need no decision (out: $out)"; else pass "$who: the first limits need no decision"; fi
+  bl_allowed "$who: the first limits need no decision"
+done
+# The rules of the balance model and the list of where money moves (#2315): a PR that changes one says why.
+br_rules=src/gametest/java/io/github/pkeppeler/deepcharter/test/support/balance/Rules.java
+br_allowed() { # <name>
+  if [[ $out == *"Balance rules"* ]]; then fail "$1 (out: $out)"; else pass "$1"; fi
+}
+for who in mark merge preflight; do
+  for file in balance/money-moves.txt "$br_rules"; do
+    gs_run "$who" 7 "" "STUB_FILES=$(files "modified:$file")"
+    gs_refused "$who: a change to ${file##*/} with no line is refused" "no 'Balance rules:"
+    gs_run "$who" 7 "Balance rules: because" "STUB_FILES=$(files "modified:$file")"
+    gs_refused "$who: a one-word reason for ${file##*/} is refused" "no 'Balance rules:"
+    gs_run "$who" 7 "Balance rules: the flare gun is a choice, bought once" "STUB_FILES=$(files "modified:$file")"
+    br_allowed "$who: a change to ${file##*/} that says why passes"
+  done
+  gs_run "$who" 7 "" "STUB_FILES=$(files "added:$br_rules")"
+  br_allowed "$who: the first rules need no line"
 done
 # The user's sign-off (#2258): a PR whose closing issue carries needs-signoff is refused. The labels are the ISSUE's
 # (#12, from the branch), not the PR's. gs_run serves: it runs mark, the merge or the preflight.

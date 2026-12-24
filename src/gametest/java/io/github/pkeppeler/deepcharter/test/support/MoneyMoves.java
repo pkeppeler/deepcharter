@@ -58,7 +58,7 @@ public final class MoneyMoves {
     private static final Map<ClassDesc, Set<String>> VERBS = Map.of(
             desc(Charters.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow", "refund"),
             desc(CharterData.class), Set.of("deposit", "sell", "spend", "spendOnDebt", "borrow", "refund"),
-            desc(Charter.class), Set.of("withAccount", "withDebt"));
+            desc(Charter.class), Set.of("withAccount", "withDebt", "<init>"));
     /** What makes money by its nature: only its callers are of interest. */
     private static final Set<String> MAKERS = Set.of(
             Income.class.getName(),
