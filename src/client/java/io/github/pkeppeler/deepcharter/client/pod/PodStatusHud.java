@@ -285,9 +285,13 @@ public final class PodStatusHud {
         if (pod.getPassengers().stream().anyMatch(rider -> PodSeat.isOperator(pod, rider))) {
             return Component.translatable("hud.deepcharter.pod.limpets_fix_arm");
         }
-        return hot > 0
-                ? Component.translatable("hud.deepcharter.pod.limpets_fix_hot", hot)
-                : Component.translatable("hud.deepcharter.pod.limpets_fix_dry");
+        if (hot > 0) {
+            return Component.translatable("hud.deepcharter.pod.limpets_fix_hot", hot);
+        }
+        OptionalInt air = PodLimpets.airAbove(pod);
+        return air.isPresent()
+                ? Component.translatable("hud.deepcharter.pod.limpets_fix_dry", air.getAsInt())
+                : Component.translatable("hud.deepcharter.pod.limpets_fix_hand");
     }
 
     /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
@@ -533,6 +537,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.limpets_fix_arm", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_hot", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.limpets_fix_dry", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_fix_hand", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.air_left", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.drowning", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.glaze_holding", Kind.ALERT),

@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -36,13 +37,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Client GameTest for #921, one player alone in a flooded cavern of layer 4. In the pilot's seat of a Badger with a
  * radiator the gauges say a limpet is on, when it cracks the seal and that a sprint heats it off, all of it inside the
  * narrowest GUI, and it is drawn on the hull. From the operator's seat the panel is the arm's, the mark stands on the
  * limpet the arm takes next, the attack button alone takes them off one by one, and with none left the panel is the
- * launcher's again.
+ * launcher's again. On foot one click of the crosshair has one off a hull turned askew.
  */
 public class LimpetClientTest implements FabricClientGameTest {
     private static final int SETTLE_TICKS = 5;
@@ -86,6 +88,7 @@ public class LimpetClientTest implements FabricClientGameTest {
             thePilotIsToldWhatAndWhatToDo(context, singleplayer);
             everyLineFitsTheNarrowestGui(context);
             theOperatorTakesThemOff(context, singleplayer);
+            aHandOnFootReachesPastTheHull(context, singleplayer);
         }
     }
 
@@ -159,7 +162,8 @@ public class LimpetClientTest implements FabricClientGameTest {
                 Component.translatable(pod + "heating", hot, hot),
                 Component.translatable(pod + "fix_arm"),
                 Component.translatable(pod + "fix_hot", hot),
-                Component.translatable(pod + "fix_dry"));
+                Component.translatable(pod + "fix_dry", PodLimpetTuning.DEFAULT.airRows()),
+                Component.translatable(pod + "fix_hand"));
         return lines.stream()
                 .filter(line -> margin + client.font.width(line) > width)
                 .map(Component::getString)
@@ -217,6 +221,57 @@ public class LimpetClientTest implements FabricClientGameTest {
                 panel(context).stream().anyMatch(line -> line.contains("NO CHARGE LOADED")),
                 "the panel is the launcher's again: " + panel(context));
         require(markStrokes(context) == 0, "no mark is left with nothing to take");
+    }
+
+    /** Out of the pod, turned askew so that its box is widest: the crosshair finds the limpet and one click has it. */
+    private static void aHandOnFootReachesPastTheHull(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        int podId = singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+            player.stopRiding();
+            pod.setYRot(45f);
+            PodLimpets.settle(pod, HullSpot.LEFT);
+            Vec3 at = HullSpot.LEFT.hold(pod).add(HullSpot.LEFT.outward(45f).scale(1.6));
+            // arrived-ok: a few blocks inside the room the client already holds
+            player.teleportTo(LimpetScene.level(server), at.x, LimpetScene.FLOOR_Y, at.z, Set.of(), 0f, 0f, true);
+            return pod.getId();
+        });
+        ClientWait.until(
+                context,
+                "the player on foot and the limpet on the turned hull",
+                client -> client.player != null && !client.player.isPassenger() && onHull(client, podId) != null);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the player comes to rest after the teleport
+        context.runOnClient(client -> {
+            LocalPlayer player = ClientSession.player(client);
+            Limpet limpet = Objects.requireNonNull(onHull(client, podId));
+            float[] look = LauncherScene.look(
+                    player.getEyePosition(), limpet.getBoundingBox().getCenter());
+            player.setYRot(look[0]);
+            player.setXRot(look[1]);
+        });
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the crosshair picks what the new look hits
+        context.takeScreenshot("limpet-by-hand");
+        context.getInput().pressKey(options -> options.keyAttack);
+        ClientWait.until(
+                context,
+                "a clear hull after one click",
+                client -> client.level != null
+                        && client.level.getEntity(podId) instanceof PodEntity pod
+                        && PodLimpets.of(pod).grips().isEmpty(),
+                client -> "the crosshair is on " + client.hitResult);
+    }
+
+    private static @Nullable Limpet onHull(Minecraft client, int podId) {
+        if (client.level == null || !(client.level.getEntity(podId) instanceof PodEntity pod)) {
+            return null;
+        }
+        return client
+                .level
+                .getEntitiesOfClass(Limpet.class, pod.getBoundingBox().inflate(3), limpet -> limpet.holder() == pod)
+                .stream()
+                .findFirst()
+                .orElse(null);
     }
 
     /** Fills in the mark's colour within its reach of the middle of the screen, where the look is. */

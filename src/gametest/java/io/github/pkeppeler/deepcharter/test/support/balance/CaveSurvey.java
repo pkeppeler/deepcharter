@@ -143,6 +143,81 @@ public final class CaveSurvey {
     }
 
     /**
+     * How far up dry air is for a pod that has bored down into each zone of the flooded layer (#921), in every column
+     * of the survey, and how long a stock engine climbs to it: a sentence for each zone. Water runs down a bore and
+     * never up it, so the bore is dry down to the first cavern it opens and wet from there to its foot. Call once every
+     * chunk is read.
+     */
+    public List<String> air() {
+        CampaignBands.Band band = CampaignBands.layer(Dive.FLOODED);
+        List<String> names = EarlyRunModel.zoneNames(Dive.FLOODED);
+        int width = podOf(Dive.FLOODED).boreWidth();
+        double climb = EarlyRunModel.climbSpeed(
+                        RealPods.fit(podOf(Dive.FLOODED), Map.of()).stats(), 0f)
+                * 20;
+        List<List<Integer>> up = new ArrayList<>();
+        List<Integer> dry = new ArrayList<>();
+        names.forEach(_ -> {
+            up.add(new ArrayList<>());
+            dry.add(0);
+        });
+        for (byte[] patch : patches) {
+            for (int x = COLUMN_MARGIN; x < SIDE - COLUMN_MARGIN; x += COLUMN_STEP) {
+                for (int z = COLUMN_MARGIN; z < SIDE - COLUMN_MARGIN; z += COLUMN_STEP) {
+                    int wetFrom = Integer.MIN_VALUE;
+                    for (int y = band.maxY(); y >= band.minY() + CampaignBands.crustRows(); y--) {
+                        if (wetFrom < y && opensWater(patch, x, y - minY, z, width)) {
+                            wetFrom = y;
+                        }
+                        int zone = Zones.index(names.size(), band.minY(), band.height(), y);
+                        if (wetFrom < y) {
+                            dry.set(zone, dry.get(zone) + 1);
+                        } else {
+                            up.get(zone).add(wetFrom - y + 1);
+                        }
+                    }
+                }
+            }
+        }
+        List<String> facts = new ArrayList<>();
+        for (int zone = 0; zone < names.size(); zone++) {
+            List<Integer> rows = up.get(zone);
+            if (rows.isEmpty()) {
+                facts.add("air: %s, every one of %d rows of a bore is dry".formatted(names.get(zone), dry.get(zone)));
+                continue;
+            }
+            Collections.sort(rows);
+            facts.add(("air: %s, %d of %d rows of a bore are wet; dry air is %d, %d and %d rows up (10th, 50th, 90th of"
+                            + " 100), a stock engine's climb of %.0f, %.0f and %.0f s at %.1f blocks a second")
+                    .formatted(
+                            names.get(zone),
+                            rows.size(),
+                            rows.size() + dry.get(zone),
+                            at(rows, 10),
+                            at(rows, 50),
+                            at(rows, 90),
+                            at(rows, 10) / climb,
+                            at(rows, 50) / climb,
+                            at(rows, 90) / climb,
+                            climb));
+        }
+        return facts;
+    }
+
+    /** Whether a row bored at {@code y} opens water: in the bore or beside it. */
+    private static boolean opensWater(byte[] patch, int x, int y, int z, int width) {
+        for (int bz = z - 1; bz <= z + width; bz++) {
+            for (int bx = x - 1; bx <= x + width; bx++) {
+                boolean corner = (bx < x || bx >= x + width) && (bz < z || bz >= z + width);
+                if (!corner && patch[(y * SIDE + bz) * SIDE + bx] == CaveWalk.WATER) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * How far luck with gold seams spreads one player's Mole, over {@code charters} seeded charters that draw their
      * caves from the ones flown here: a sentence for each fact. It is the one thing the averages cannot show, and needs
      * the caves themselves, so it is told here and not in the snapshot.

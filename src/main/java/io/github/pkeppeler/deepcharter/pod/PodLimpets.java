@@ -15,19 +15,23 @@ import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Set;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The limpets on a pod's hull (#921). Each sits on a {@link HullSpot}, knocks as it settles, and after a while cracks
@@ -195,6 +199,26 @@ public final class PodLimpets {
     /** Seconds of sprint that make this pod's hull too hot for a limpet; 0 when its radiator cannot. */
     public static int heatSeconds(PodEntity pod) {
         return PodLimpetTuning.DEFAULT.heatSeconds().get(PodComponents.effectiveTier(pod, ComponentTrack.RADIATOR));
+    }
+
+    /**
+     * Rows that {@code pod} has to climb straight up into dry air, through nothing but water; empty where rock comes
+     * first or the air is farther than {@link PodLimpetTuning#airRows()}. Water runs down a bore, so in the deeper
+     * zones the nearest air is most of the layer up. Either side.
+     */
+    public static OptionalInt airAbove(PodEntity pod) {
+        int feet = pod.getBlockY();
+        BlockPos.MutableBlockPos cell = pod.blockPosition().mutable();
+        for (int rows = Mth.ceil(pod.getBbHeight()); rows <= PodLimpetTuning.DEFAULT.airRows(); rows++) {
+            BlockState state = pod.level().getBlockState(cell.setY(feet + rows));
+            if (!state.getCollisionShape(pod.level(), cell).isEmpty()) {
+                return OptionalInt.empty();
+            }
+            if (state.getFluidState().isEmpty()) {
+                return OptionalInt.of(rows);
+            }
+        }
+        return OptionalInt.empty();
     }
 
     /** The spots a limpet can still take: none on a wreck, or where what is there cannot be read. */

@@ -358,7 +358,7 @@ public class BalanceModelTest {
     /**
      * A dive under water meets limpets (#921) now and then, and they cost it some seconds, with a radiator to sprint
      * them off and with
-     * none, and never more than a twentieth of what a minute there earns.
+     * 10 s without drilling with none, and never more than a tenth of what a minute there earns.
      */
     @GameTest
     public void limpetsCostADiveUnderWaterALittle(GameTestHelper helper) {
@@ -387,7 +387,7 @@ public class BalanceModelTest {
                         dive.limpets());
                 expect(
                         helper,
-                        share > 0.005 && share < 0.05,
+                        share > 0.005 && share < 0.1,
                         "in %s with radiator %s limpets cost %s of a minute's pay",
                         zone,
                         radiator,

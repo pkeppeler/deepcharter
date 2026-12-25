@@ -46,7 +46,7 @@ import org.jspecify.annotations.Nullable;
  * @param spare     the share of the tank left on landing
  * @param cutShort  the chance that the pilot went home early for the hull's sake
  * @param wreck     the chance that it ended in a wreck
- * @param limpets   limpets that seal onto the hull of a dive that nothing cuts short
+ * @param limpets   limpets that come to a dive that nothing cuts short
  * @param harm      hull points that the rock takes on average from a dive that nothing cuts short
  */
 public record Dive(
@@ -162,8 +162,6 @@ public record Dive(
         double drilling = stats.drillingLitresPerSecond() + stats.idleLitresPerSecond();
         double leastClimb = pilot.get(Assumption.LEAST_CLIMB) * EarlyRunModel.climbSpeed(stats, 0f);
         double waste = 1 - zone.chanceInRock();
-        double zoneRows = CampaignBands.layer(layer).height()
-                / (double) EarlyRunModel.zoneNames(layer).size();
         double oreInSlab = 1 - Math.pow(waste, chassis.slabCells());
         Hazards hazards = new Hazards(pilot, fit);
         double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft), (float) hazards.extraMass());
@@ -246,7 +244,7 @@ public record Dive(
             double limpets = hazards.limpets(zone, part * drill);
             if (limpets > 0) {
                 sealed += limpets;
-                Hazards.Shedding each = hazards.shedding(zoneRows, mass + hazards.extraMass());
+                Hazards.Shedding each = hazards.shedding();
                 work += limpets * each.seconds();
                 litres += limpets * each.litres();
             }

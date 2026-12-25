@@ -23,6 +23,9 @@ import org.joml.Vector3f;
  */
 public final class LimpetRenderer extends GeoReplacedEntityRenderer<LimpetAnimatable, Limpet, LimpetRenderState> {
     private static final Vector3f UP = new Vector3f(0, 1, 0);
+    /** Blocks its foot is drawn off the plate, so that the two never share a plane: a cab window shows both. */
+    private static final double OFF_THE_PLATE = 0.03;
+
     /** Radians between the turns of two limpets with ids next to each other: far from any whole share of a circle. */
     private static final float TURN_EACH = 2.4f;
 
@@ -65,7 +68,9 @@ public final class LimpetRenderer extends GeoReplacedEntityRenderer<LimpetAnimat
                 if (holder instanceof PodEntity pod) {
                     float yaw = pod.getYRot(partialTick);
                     out = limpet.spot().outward(yaw);
-                    at = pod.getPosition(partialTick).add(limpet.spot().plate(pod.chassis(), yaw));
+                    at = pod.getPosition(partialTick)
+                            .add(limpet.spot().plate(pod.chassis(), yaw))
+                            .add(out.scale(OFF_THE_PLATE));
                 }
             }
             case SUIT -> {

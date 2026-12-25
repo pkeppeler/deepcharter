@@ -140,12 +140,13 @@ def cap():
     foot.box(-4, 1, -4, 4, 3, 4, "flesh")
     shell = model.bone("shell", "root", (0, 1, 5))
     shell.box(-7, 1, -5, 7, 3, 5, "stone")
-    shell.box(-5, 1, -7, 5, 3, 7, "stone")
+    # A hair off the slab it crosses: seen through a cab window, two faces in one plane flicker.
+    shell.box(-5, 1.0625, -7, 5, 3.0625, 7, "stone")
     shell.box(-5, 3, -5, 5, 5, 5, "stone")
     shell.box(-4, 5, -3, 3, 7, 4, "stone")
     shell.box(-2, 7, 0, 1, 8, 3, "stone")
     for x, z in ((-7, -7), (5, -7), (-7, 5), (5, 5)):
-        shell.box(x + (1 if x < 0 else -1), 1, z + (1 if z < 0 else -1), x + 2 + (1 if x < 0 else -1), 2, z + 2 + (1 if z < 0 else -1), "stone")
+        shell.box(x + (1 if x < 0 else -1), 1.125, z + (1 if z < 0 else -1), x + 2 + (1 if x < 0 else -1), 2.125, z + 2 + (1 if z < 0 else -1), "stone")
 
     def feeler(bone, at):
         x, y, z = at

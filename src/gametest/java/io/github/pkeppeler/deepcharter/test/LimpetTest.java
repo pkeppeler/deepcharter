@@ -40,6 +40,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -65,6 +66,8 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Server GameTests for limpets (#921), in flooded rooms cut in layer 4's siltstone: a working drill draws one, which
@@ -73,6 +76,7 @@ import net.minecraft.world.phys.Vec3;
  * Then the same on a suit, and what a parked, wrecked, reloaded or unreadable pod does.
  */
 public class LimpetTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(LimpetTest.class);
     private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final int LAYER = 4;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 900;
@@ -569,7 +573,23 @@ public class LimpetTest {
                 .thenIdle(SECOND)
                 .thenExecute(() -> {
                     expect(helper, into[0].limpets().size() == 3, "each has its body: %s", into[0].limpets());
-                    into[0].fill(Blocks.AIR);
+                    Dive dive = into[0];
+                    expect(
+                            helper,
+                            PodLimpets.airAbove(dive.pod).isEmpty(),
+                            "under a roof of rock there is no air to fly to: %s",
+                            PodLimpets.airAbove(dive.pod));
+                    dive.level.setBlock(
+                            BlockPos.containing(dive.x + 0.5, FLOOR + HEIGHT, Z + 0.5),
+                            Blocks.AIR.defaultBlockState(),
+                            STILL);
+                    expect(
+                            helper,
+                            PodLimpets.airAbove(dive.pod).orElse(0) == HEIGHT,
+                            "the air is %s rows over the pod: %s",
+                            HEIGHT,
+                            PodLimpets.airAbove(dive.pod));
+                    dive.fill(Blocks.AIR);
                 })
                 .thenIdle((TUNING.drySeconds() - 1) * 20 - 5)
                 .thenExecute(() -> expect(helper, into[0].on() == 3, "they hold on for a moment, %s do", into[0].on()))
@@ -864,6 +884,73 @@ public class LimpetTest {
                     }
                     expect(helper, !dive.sends(dive.pod) && !dive.sends(other[0]), "a full place sends no more");
                     other[0].discard();
+                    end(into).run();
+                });
+    }
+
+    /** It is the pod whose drill drew it that gets it, though an empty pod stands nearer to where it swims by. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void anEmptyPodBesideTheDrillGetsNone(GameTestHelper helper) {
+        Dive[] into = {null};
+        PodEntity[] empty = {null};
+        dive(helper, 18, PodRegistry.POD, Map.of(), 1, into)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    empty[0] = TestEntities.create(PodRegistry.POD, dive.level);
+                    empty[0].setPos(dive.x + 4.5, FLOOR, Z + 0.5);
+                    empty[0].setFuel(100f);
+                    dive.level.addFreshEntity(empty[0]);
+                    dive.pilot().setInput(SPRINT);
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    expect(helper, dive.sends(dive.pod), "one should come to the drill");
+                    // Put so that the empty pod is the nearer of the two.
+                    dive.limpets().getFirst().setPos(dive.x + 8.5, FLOOR + 1, Z + 0.5);
+                })
+                .thenWaitUntil(() -> expect(helper, into[0].on() == 1, "nothing on the working pod yet"))
+                .thenExecute(() -> {
+                    expect(helper, PodLimpets.of(empty[0]).grips().isEmpty(), "the empty pod has none");
+                    empty[0].discard();
+                    end(into).run();
+                });
+    }
+
+    /** The weakest pod there is, a stock Mole, whose crew does nothing: over 90 s from the knock with one limpet. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS + 2000)
+    public void oneLeftOnAStockMoleLeavesAMinuteAndAHalf(GameTestHelper helper) {
+        leftOn(helper, 16, 90, HullSpot.LEFT);
+    }
+
+    /** Three that knock at once, which takes three that nobody answered. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS + 2000)
+    public void threeLeftOnAStockMoleLeaveOverAMinute(GameTestHelper helper) {
+        leftOn(helper, 17, 60, HullSpot.values());
+    }
+
+    private static void leftOn(GameTestHelper helper, int index, int atLeast, HullSpot... spots) {
+        Dive[] into = {null};
+        long[] knocked = {0};
+        dive(helper, index, PodRegistry.POD, Map.of(), 1, into)
+                .thenExecute(() -> {
+                    Dive dive = into[0];
+                    // The cab leaks for the depth alone, and this is about the pod.
+                    dive.pilot().player().setPermanentlyInvulnerable(true);
+                    // The first ever gives longer: this crew has had it.
+                    PodLimpets.settle(dive.pod, HullSpot.LEFT);
+                    PodLimpets.pry(dive.pod, HullSpot.LEFT);
+                    for (HullSpot spot : spots) {
+                        PodLimpets.settle(dive.pod, spot);
+                    }
+                    knocked[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> expect(helper, Wrecks.isWreck(into[0].pod), "the pod still works"))
+                .thenExecute(() -> {
+                    long seconds = (helper.getTick() - knocked[0]) / 20;
+                    LOGGER.info(
+                            "[limpets] {} left on a stock Mole: a wreck {} s after the knock", spots.length, seconds);
+                    expect(helper, seconds >= atLeast, "%s s from the knock to the wreck is too few", seconds);
                     end(into).run();
                 });
     }

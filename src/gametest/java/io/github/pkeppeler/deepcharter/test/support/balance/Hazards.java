@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
-import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
@@ -111,9 +110,9 @@ final class Hazards {
     }
 
     /**
-     * Limpets that seal onto the hull on average (#921) while the drill works {@code seconds} more: none comes in the
-     * first of them. Each is shed at its knock, long before it cracks a seal, so it costs time and fuel ({@link
-     * #shedding}) and no hull.
+     * Limpets that a dive meets on average (#921) while the drill works {@code seconds} more: none comes in the
+     * first of them. Each is waited out or shed at its knock, long before it cracks a seal, so it costs time and fuel
+     * ({@link #shedding}) and no hull.
      */
     double limpets(ZoneOre zone, double seconds) {
         double warm = LimpetTuning.DEFAULT.warmTicks() / TICKS_PER_SECOND;
@@ -124,23 +123,19 @@ final class Hazards {
 
     /**
      * What it costs a pilot alone to be rid of one: seconds, and litres. A radiator lets them sprint the hull hot.
-     * Without one they leave the water, up half a zone to the last cave they came through, and come back.
-     *
-     * @param rows   rows of the zone
-     * @param mass   what the pod carries
+     * Without one they stop the drill as it stirs and wait till it gives up, which works in every zone: air is most
+     * of the layer up in the deeper ones ({@link CaveSurvey#air}).
      */
-    Shedding shedding(double rows, double mass) {
+    Shedding shedding() {
         PodStats stats = fit.stats();
-        double moving = stats.movingLitresPerSecond();
         double idle = stats.idleLitresPerSecond();
         int hot = PodLimpets.heatSeconds(pod);
         if (hot > 0) {
-            return new Shedding(hot, hot * (moving * PodSteeringTuning.DEFAULT.sprintBurn() + idle));
+            return new Shedding(
+                    hot, hot * (stats.movingLitresPerSecond() * PodSteeringTuning.DEFAULT.sprintBurn() + idle));
         }
-        double seconds = Dive.upSeconds(stats, rows / 2, mass)
-                + PodLimpetTuning.DEFAULT.drySeconds()
-                + Dive.downSeconds(rows / 2);
-        return new Shedding(seconds, seconds * (moving + idle));
+        double quiet = LimpetTuning.DEFAULT.calmTicks() / TICKS_PER_SECOND;
+        return new Shedding(quiet, quiet * idle);
     }
 
     record Shedding(double seconds, double litres) {}
