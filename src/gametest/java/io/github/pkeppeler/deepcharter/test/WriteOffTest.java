@@ -1067,10 +1067,7 @@ public class WriteOffTest {
             PodEntity mole = scene.mole();
             scene.lose(mole, 500);
             mole.setPos(scene.home());
-            expectDone(
-                    helper,
-                    act(scene.director().player(), scene.console(), HangarTerminal.SCRAP_WRECK),
-                    "scrapping the wreck");
+            expectDone(helper, MoleSlotTest.scrap(helper, scene.director(), scene.console()), "scrapping the wreck");
             expect(helper, scene.view(scene.director()).lastMole() == 500, "the console prices the next by 500 m");
             expectDone(
                     helper,
@@ -1100,8 +1097,7 @@ public class WriteOffTest {
                     data(helper).slotOf(leaver.player().getUUID()).orElseThrow().pod());
             scene.lose(mole, 500);
             mole.setPos(scene.home());
-            expectDone(
-                    helper, act(leaver.player(), scene.console(), HangarTerminal.SCRAP_WRECK), "scrapping the wreck");
+            expectDone(helper, MoleSlotTest.scrap(helper, leaver, scene.console()), "scrapping the wreck");
             expect(
                     helper,
                     Charters.leave(server(helper), leaver.player().getUUID()).isEmpty(),
@@ -1126,10 +1122,7 @@ public class WriteOffTest {
             PodComponents.installAndDropReplaced(mole, theirs);
             scene.lose(mole, 0);
             mole.setPos(scene.home());
-            expectDone(
-                    helper,
-                    act(scene.director().player(), scene.console(), HangarTerminal.SCRAP_WRECK),
-                    "scrapping the wreck");
+            expectDone(helper, MoleSlotTest.scrap(helper, scene.director(), scene.console()), "scrapping the wreck");
             expect(
                     helper,
                     scene.view(scene.director()).lost().isEmpty()
