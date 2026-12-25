@@ -138,7 +138,7 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
         int refusalY = topPos + refusalTop(below);
         Optional<Component> refusal = menu.refusal();
         if (refusal.isPresent()) {
-            String said = refusal.get().getString().toUpperCase(Locale.ROOT);
+            String said = refusalText(refusal.get()).toUpperCase(Locale.ROOT);
             wrappedText(graphics, said, refusalY, tuning.refusalColor());
         } else {
             idleLine().ifPresent(line -> wrappedText(graphics, line.getString(), refusalY, tuning.dimColor()));
@@ -161,6 +161,11 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
     /** Whether the intro shows now. A screen that puts it on a shared line hides it while that line is in use. */
     protected boolean introShown() {
         return true;
+    }
+
+    /** What the refusal line says of {@code refusal}: its words, unless the screen has more to add. */
+    protected String refusalText(Component refusal) {
+        return refusal.getString();
     }
 
     /** What the refusal line says while there is no refusal: nothing, unless the screen has a hint to give there. */

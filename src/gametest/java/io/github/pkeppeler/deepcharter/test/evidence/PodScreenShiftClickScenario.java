@@ -22,13 +22,19 @@ import net.minecraft.world.item.Items;
 
 /**
  * Evidence scenario "pod-screen-shift-click" for #2412: a Badger whose hold page 1 is full takes a shift-clicked stack
- * on page 2 and says so, then the page is turned to it; then a tier 2 drill unit is shift-clicked onto the fitted tier
- * 1 drill and swaps in. Stills of each step.
+ * on page 2 and says so, in the narrow window too, then the page is turned to it; then a tier 2 drill unit is
+ * shift-clicked onto the fitted tier 1 drill, swaps in and is said. Stills of each step.
  */
 public class PodScreenShiftClickScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int TYPING_FRAMES = 60;
     private static final int HOLD_FRAMES = 12;
+    /** The default window, and the smallest, both at GUI scale 2. */
+    private static final int WINDOW_WIDTH = 854;
+
+    private static final int WINDOW_HEIGHT = 480;
+    private static final int NARROW_WIDTH = 640;
+    private static final int NARROW_HEIGHT = 480;
     /** Where the cursor waits: off the window, so no slot shows a tooltip. */
     private static final double OFF_SCREEN = -10_000;
 
@@ -68,6 +74,17 @@ public class PodScreenShiftClickScenario extends EvidenceScenario {
 
             shiftClick(context, screen, SlotClicks.inventorySlot(context, screen, Items.TORCH));
             still(context, "stowed-on-page-two");
+            context.getInput().resizeWindow(NARROW_WIDTH, NARROW_HEIGHT);
+            ClientWait.until(
+                    context,
+                    "the narrow layout",
+                    client -> !screen.shows(screen.getMenu().holdSlot(0)));
+            resizedStill(context, "narrow-stowed-on-page-two");
+            context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
+            ClientWait.until(
+                    context,
+                    "the wide layout",
+                    client -> screen.shows(screen.getMenu().holdSlot(0)));
             context.clickScreenButton(">");
             ClientWait.until(context, "page 2", client -> screen.getMenu().page() == 1);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);

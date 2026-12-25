@@ -796,6 +796,7 @@ public class PodScreenTest {
         PodMenu predicting = new PodMenu(
                 7, player.getInventory(), new PodMenu.Opening(scene.pod().getId(), false));
         predicting.setData(PodMenu.CAPACITY, menu.capacity());
+        predicting.setData(PodMenu.REACH_SLOTS, scene.pod().cargo().reach());
         for (int i = 0; i < menu.ruleSlots().size(); i++) {
             predicting.ruleSlots().get(i).set(menu.ruleSlots().get(i).getItem().copy());
         }
@@ -820,8 +821,9 @@ public class PodScreenTest {
             // A fitted part is minted on the server: the client cannot know its stamp.
             expect(
                     helper,
-                    !menu.isHold(slot) || ItemStack.matches(predicted.get(i), slot.getItem()),
-                    "the client predicts %s in hold slot %s, the server has %s",
+                    // The part slots are first in the menu.
+                    i < ComponentTrack.values().length || ItemStack.matches(predicted.get(i), slot.getItem()),
+                    "the client predicts %s in slot %s, the server has %s",
                     predicted.get(i),
                     slot.getContainerSlot(),
                     slot.getItem());
@@ -906,7 +908,7 @@ public class PodScreenTest {
     }
 
     @GameTest
-    public void aHoldFullOnEveryPageStaysSilent(GameTestHelper helper) {
+    public void aHoldFullOnEveryPageSaysSo(GameTestHelper helper) {
         Scene scene = holdScene(helper, TWO_PAGES);
         try {
             PodEntity pod = scene.pod();
@@ -918,8 +920,10 @@ public class PodScreenTest {
                     helper,
                     held(scene.player(), Items.TORCH) == 5
                             && inHold(pod, Items.TORCH) == 0
-                            && menu.refusal().isEmpty(),
-                    "a full hold takes nothing and says nothing: %s in the pack, refusal %s",
+                            && menu.refusal()
+                                    .equals(Optional.of(Component.translatable(
+                                            "deepcharter.pod.screen.refusal.hold_full", TWO_PAGES))),
+                    "a full hold takes nothing and says it is full: %s in the pack, refusal %s",
                     held(scene.player(), Items.TORCH),
                     menu.refusal());
             helper.succeed();
@@ -976,6 +980,131 @@ public class PodScreenTest {
             second.leave();
             scene.clean();
         }
+    }
+
+    /** Hidden slots get no click: vanilla's shift double-click sends one for every matching slot of the menu. */
+    @GameTest
+    public void noClickActsOnAHoldSlotOfAPageNotShown(GameTestHelper helper) {
+        Scene scene = holdScene(helper, TWO_PAGES);
+        try {
+            PodEntity pod = scene.pod();
+            ServerPlayer player = scene.player();
+            stow(pod, PodMenu.HOLD_WINDOW, PodMenu.HOLD_WINDOW + 1, Items.TORCH, 5);
+            PodMenu menu = open(helper, player, pod);
+            int hidden = menu.ruleSlots().stream()
+                    .filter(slot -> menu.isHold(slot) && slot.getContainerSlot() == PodMenu.HOLD_WINDOW)
+                    .findFirst()
+                    .orElseThrow()
+                    .index;
+            click(menu, player, hidden, ContainerInput.QUICK_MOVE);
+            click(menu, player, hidden, ContainerInput.THROW);
+            expect(
+                    helper,
+                    inHold(pod, Items.TORCH) == 5 && held(player, Items.TORCH) == 0,
+                    "a shift-click or a drop at a hidden slot moves nothing: %s held, %s in the hold",
+                    held(player, Items.TORCH),
+                    inHold(pod, Items.TORCH));
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    @GameTest
+    public void aDoubleClickGathersFromThePageShownOnly(GameTestHelper helper) {
+        Scene scene = holdScene(helper, TWO_PAGES);
+        try {
+            PodEntity pod = scene.pod();
+            ServerPlayer player = scene.player();
+            stow(pod, 0, 2, Items.TORCH, 5);
+            stow(pod, PodMenu.HOLD_WINDOW, PodMenu.HOLD_WINDOW + 1, Items.TORCH, 7);
+            PodMenu menu = open(helper, player, pod);
+            click(menu, player, menu.holdSlot(0).index, ContainerInput.PICKUP);
+            click(menu, player, menu.holdSlot(0).index, ContainerInput.PICKUP_ALL);
+            expect(
+                    helper,
+                    menu.getCarried().getCount() == 10
+                            && pod.cargo().stackAt(PodMenu.HOLD_WINDOW).getCount() == 7,
+                    "the double click takes page 1's torches and leaves page 2's: %s carried, %s on page 2",
+                    menu.getCarried(),
+                    pod.cargo().stackAt(PodMenu.HOLD_WINDOW));
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    @GameTest
+    public void anEmptyFuelSlotTakesCoalBeforeAStackOnAPageNotShown(GameTestHelper helper) {
+        Scene scene = holdScene(helper, TWO_PAGES);
+        try {
+            PodEntity pod = scene.pod();
+            stow(pod, PodMenu.HOLD_WINDOW, PodMenu.HOLD_WINDOW + 1, Items.COAL, 10);
+            scene.player().getInventory().add(new ItemStack(Items.COAL, 4));
+            PodMenu menu = open(helper, scene.player(), pod);
+            predictedShiftClick(helper, menu, scene, Items.COAL);
+            expect(
+                    helper,
+                    menu.fuelSlot().getItem().getCount() == 4
+                            && pod.cargo().stackAt(PodMenu.HOLD_WINDOW).getCount() == 10,
+                    "the coal goes to the empty fuel slot, not page 2: %s slotted, %s on page 2",
+                    menu.fuelSlot().getItem(),
+                    pod.cargo().stackAt(PodMenu.HOLD_WINDOW));
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    @GameTest
+    public void anEmptyHopperTakesStoneBeforeAStackOnAPageNotShown(GameTestHelper helper) {
+        Scene scene = holdScene(helper, TWO_PAGES);
+        try {
+            PodEntity pod = scene.pod();
+            PodComponents.installAndDropReplaced(
+                    pod,
+                    ComponentItems.mint(
+                            helper.getLevel().getServer(), ComponentTrack.SPOIL_HOPPER, 1, scene.charter()));
+            stow(pod, PodMenu.HOLD_WINDOW, PodMenu.HOLD_WINDOW + 1, Items.STONE, 10);
+            scene.player().getInventory().add(new ItemStack(Items.STONE, 4));
+            PodMenu menu = open(helper, scene.player(), pod);
+            predictedShiftClick(helper, menu, scene, Items.STONE);
+            expect(
+                    helper,
+                    menu.hopperCount() == 4
+                            && pod.cargo().stackAt(PodMenu.HOLD_WINDOW).getCount() == 10,
+                    "the stone goes to the empty hopper, not page 2: %s in the hopper, %s on page 2",
+                    menu.hopperCount(),
+                    pod.cargo().stackAt(PodMenu.HOLD_WINDOW));
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /** As in a use on the pod, a player in creative keeps the unit. */
+    @GameTest
+    public void aPlayerInCreativeKeepsTheUnitThatFits(GameTestHelper helper) {
+        for (boolean fitted : new boolean[] {false, true}) {
+            Scene scene = fitted ? drilled(helper) : scene(helper);
+            try {
+                ServerPlayer player = scene.player();
+                player.setGameMode(GameType.CREATIVE);
+                player.getInventory().clearContent();
+                player.getInventory().setItem(0, drillUnit(fitted ? 2 : 1));
+                PodMenu menu = open(helper, player, scene.pod());
+                shiftClickFromInventory(menu, player, PartUnits.unit(ComponentTrack.DRILL));
+                expect(
+                        helper,
+                        drillTier(scene) == (fitted ? 2 : 1) && held(player, PartUnits.unit(ComponentTrack.DRILL)) == 1,
+                        "creative fits tier %s and keeps the unit, %s held",
+                        drillTier(scene),
+                        held(player, PartUnits.unit(ComponentTrack.DRILL)));
+            } finally {
+                scene.clean();
+            }
+        }
+        helper.succeed();
     }
 
     private static ItemStack drillUnit(int tier) {

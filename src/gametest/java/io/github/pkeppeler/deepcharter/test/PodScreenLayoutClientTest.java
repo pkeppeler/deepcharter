@@ -301,6 +301,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             List<Component> lines = new ArrayList<>(refusals(client));
             lines.add(Component.translatable("screen.deepcharter.pod.intro"));
             lines.add(looseLine());
+            lines.addAll(messageLines(client));
             List<String> found = new ArrayList<>();
             for (Component line : lines) {
                 screen.getMenu().refusedByServer(line);
@@ -320,6 +321,26 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             }
             return found;
         });
+    }
+
+    /** What the message line says of a swapped part, and of a stack on a page not shown, at their widest. */
+    private static List<Component> messageLines(Minecraft client) {
+        Component part = widest(
+                client,
+                Arrays.stream(ComponentTrack.values())
+                        .filter(ComponentTrack::hasUnit)
+                        .map(track -> "item.deepcharter.part_" + track.id())
+                        .toList());
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("screen.deepcharter.pod.swapped", part, 5, 4));
+        lines.add(Component.translatable("screen.deepcharter.pod.swapped_void", part));
+        for (String reason : List.of("wreck_short", "overflow_short", "rack_overflow_short")) {
+            lines.add(Component.translatable(REFUSALS + reason)
+                    .append(" ")
+                    .append(Component.translatable("screen.deepcharter.pod.to_hold_page", 4)));
+        }
+        lines.add(Component.translatable("screen.deepcharter.pod.to_hold_page_tab", 4));
+        return lines;
     }
 
     private static Component looseLine() {

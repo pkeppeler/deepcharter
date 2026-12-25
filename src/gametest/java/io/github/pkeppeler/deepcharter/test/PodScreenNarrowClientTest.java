@@ -17,10 +17,13 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -296,7 +299,8 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
 
     /**
      * #2412: with page 1 full, a shift-click lands on page 2, which the message line names in either layout while the
-     * page is not on show.
+     * page is not on show: by its tab where no page number shows, and after the reason when a wreck's fuel slot passed
+     * the stack by. A swapped part is said by a click and by a shift-click, in either layout.
      */
     private static void saysWhichPageTookTheStack(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         clearPack(singleplayer);
@@ -310,11 +314,15 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
         });
         PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
         Component toPageTwo = Component.translatable("screen.deepcharter.pod.to_hold_page", 2);
+        Component toTab = Component.translatable("screen.deepcharter.pod.to_hold_page_tab", 2);
         for (boolean narrow : new boolean[] {false, true}) {
             resize(context, screen, narrow);
             give(context, singleplayer, screen, Items.TORCH);
             shiftFromPack(context, singleplayer, screen, Items.TORCH);
-            says(context, screen, toPageTwo);
+            says(context, screen, narrow ? toTab : toPageTwo);
+            for (boolean shift : new boolean[] {false, true}) {
+                swapsAndSaysSo(context, singleplayer, screen, id, shift);
+            }
         }
         context.clickScreenButton("CARGO");
         turnPage(context, singleplayer, screen, ">", 1);
@@ -323,12 +331,75 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 context.computeOnClient(
                         client -> screen.getMenu().holdSlot(0).getItem().getCount() == 2),
                 "page 2 should show both torches in its first slot");
+        turnPage(context, singleplayer, screen, "<", 0);
         resize(context, screen, false);
+
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = PodScreenLayoutClientTest.pod(player(server), id);
+            pod.damageHull(pod.maxHull());
+        });
+        ClientWait.until(
+                context,
+                "the wreck on the client",
+                client -> ClientSession.player(client).level().getEntity(id) instanceof PodEntity pod
+                        && Wrecks.isWreck(pod));
+        give(context, singleplayer, screen, Items.COAL);
+        shiftFromPack(context, singleplayer, screen, Items.COAL);
+        says(
+                context,
+                screen,
+                Component.translatable("deepcharter.pod.screen.refusal.wreck_short")
+                        .append(" ")
+                        .append(toPageTwo));
         PodScreenLayoutClientTest.close(context);
         singleplayer
                 .getServer()
                 .runOnServer(server ->
                         PodScreenLayoutClientTest.pod(player(server), id).discard());
+    }
+
+    /** A tier 2 drill unit over a fitted tier 1 drill, by a shift-click or by a click of the unit on the slot. */
+    private static void swapsAndSaysSo(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            PodScreen screen,
+            int id,
+            boolean shift) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            ScannerPods.fit(server, player, PodScreenLayoutClientTest.pod(player, id), ComponentTrack.DRILL, 1);
+            ItemStack unit = new ItemStack(PartUnits.unit(ComponentTrack.DRILL));
+            unit.set(PartUnits.UNIT_TIER, new UnitTier(2));
+            player.getInventory().add(unit);
+        });
+        Item unit = PartUnits.unit(ComponentTrack.DRILL);
+        ClientWait.until(
+                context,
+                "the unit and the tier 1 drill on the client",
+                client -> held(screen, unit) == 1
+                        && ComponentItems.labelOf(screen.getMenu()
+                                        .partSlot(ComponentTrack.DRILL)
+                                        .getItem())
+                                .map(label -> label.tier() == 1)
+                                .orElse(false));
+        if (shift) {
+            shiftFromPack(context, singleplayer, screen, unit);
+        } else {
+            // The part slots are in the parts view.
+            if (context.computeOnClient(client -> !screen.shows(screen.getMenu().partSlot(ComponentTrack.DRILL)))) {
+                context.clickScreenButton("PARTS");
+            }
+            SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, unit));
+            SlotClicks.click(
+                    context,
+                    screen,
+                    context.computeOnClient(client -> screen.getMenu().partSlot(ComponentTrack.DRILL)));
+        }
+        says(
+                context,
+                screen,
+                Component.translatable(
+                        "screen.deepcharter.pod.swapped", Component.translatable("item.deepcharter.part_drill"), 2, 1));
     }
 
     private static Component fitted(String part) {

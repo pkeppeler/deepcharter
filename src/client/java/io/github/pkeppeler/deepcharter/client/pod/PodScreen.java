@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
+import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -148,11 +149,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     }
 
     /**
-     * The server put a shift-click into menu slot {@code slot}, as {@code line} says: said while the slot is out of
-     * sight, in the narrow layout's other view or on a hold page not shown.
+     * The server put something into menu slot {@code slot}, as {@code line} says: said while the slot is out of sight,
+     * in the narrow layout's other view or on a hold page not shown. {@link PodMovedPayload#ANY_SLOT} is said whatever
+     * is in view.
      */
     void moved(int slot, Component line) {
-        if (!inSight(menu.getSlot(slot))) {
+        if (slot == PodMovedPayload.ANY_SLOT || !inSight(menu.getSlot(slot))) {
             note = line;
             noteSlot = slot;
         }
@@ -170,7 +172,41 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     }
 
     private boolean noteShown() {
-        return note != null && menu.refusal().isEmpty() && !inSight(menu.getSlot(noteSlot));
+        if (note == null || menu.refusal().isPresent()) {
+            return false;
+        }
+        if (noteSlot == PodMovedPayload.ANY_SLOT) {
+            return true;
+        }
+        // The loose-ore warning outranks a line about another hold page.
+        return !inSight(menu.getSlot(noteSlot)) && !(onAnotherPage(noteSlot) && looseOreAboard());
+    }
+
+    /** Whether menu slot {@code slot} is a hold slot of a page not shown. */
+    private boolean onAnotherPage(int slot) {
+        Slot at = menu.getSlot(slot);
+        return menu.isHold(at) && at.getContainerSlot() / PodMenu.HOLD_WINDOW != menu.page();
+    }
+
+    /** What the note says. In the narrow parts view no page number shows, so there a hold page points to its tab. */
+    private String noteText() {
+        Component line = Objects.requireNonNull(note, "a note to say");
+        if (narrow && view == View.PARTS && noteSlot != PodMovedPayload.ANY_SLOT && onAnotherPage(noteSlot)) {
+            int page = menu.getSlot(noteSlot).getContainerSlot() / PodMenu.HOLD_WINDOW + 1;
+            line = Component.translatable("screen.deepcharter.pod.to_hold_page_tab", page);
+        }
+        return line.getString();
+    }
+
+    /** A reason and where the rest went, when both are to be said: a full store, or a wreck's fuel slot. */
+    @Override
+    protected String refusalText(Component refusal) {
+        boolean elsewhere = note != null && noteSlot != PodMovedPayload.ANY_SLOT && onAnotherPage(noteSlot);
+        return elsewhere ? refusal.getString() + " " + noteText() : refusal.getString();
+    }
+
+    private boolean looseOreAboard() {
+        return menu.seated() && packHoldsOre();
     }
 
     /** Whether what {@code part} holds is drawn now: the wide layout draws both. */
@@ -307,7 +343,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     /** Whether the message line says what loose ore costs: from a seat, with ore in the pack and no refusal to show. */
     private boolean looseOreShown() {
-        return menu.seated() && menu.refusal().isEmpty() && !noteShown() && packHoldsOre();
+        return menu.refusal().isEmpty() && !noteShown() && looseOreAboard();
     }
 
     @Override
@@ -434,7 +470,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                     tuning.phosphorColor());
         }
         if (noteShown()) {
-            String said = Objects.requireNonNull(note, "shown").getString().toUpperCase(Locale.ROOT);
+            String said = noteText().toUpperCase(Locale.ROOT);
             wrappedText(graphics, said, topPos + messageTop(), tuning.phosphorColor());
         }
         if (looseOreShown()) {
@@ -496,12 +532,30 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         }
         // A shift-click fits a unit without the cursor ever reaching an empty slot, so the unit says it too (#2217).
         if (hovered != null && !isPart(hovered) && PartUnits.trackOf(stack).isPresent()) {
-            lines.add(PodMenu.fittedForGood());
+            lines.add(replaces(stack).orElseGet(PodMenu::fittedForGood));
         }
         if (hovered != null && isPart(hovered)) {
             ComponentItems.trackOf(stack).ifPresent(track -> lines.addAll(menu.conditionLines(track)));
         }
         return lines;
+    }
+
+    /**
+     * What putting {@code unit} on its filled slot does to the part there, said before it is done. Empty for an empty
+     * slot, or a unit that would not fit.
+     */
+    private Optional<Component> replaces(ItemStack unit) {
+        ComponentTrack track = PartUnits.trackOf(unit).orElseThrow();
+        SlottedMenu.RuleSlot slot = menu.partSlot(track);
+        if (!slot.hasItem() || slot.rule().refusal(unit).isPresent()) {
+            return Optional.empty();
+        }
+        int tier = PartUnits.tierOf(unit);
+        // Only a void part of another charter is under a tier 1 unit that fits.
+        return Optional.of(
+                tier == 1
+                        ? Component.translatable("screen.deepcharter.pod.replaces_void")
+                        : Component.translatable("screen.deepcharter.pod.replaces", tier - 1));
     }
 
     /**
@@ -518,6 +572,14 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             Component swap = minecraft.options.keySwapOffhand.getTranslatedKeyMessage();
             graphics.setTooltipForNextFrame(
                     font, Component.translatable("screen.deepcharter.pod.offhand", swap), mouseX, mouseY);
+        }
+        ItemStack carried = menu.getCarried();
+        if (hovered != null
+                && PartUnits.trackOf(carried)
+                        .map(track -> menu.partSlot(track) == hovered)
+                        .orElse(false)) {
+            replaces(carried)
+                    .ifPresent(line -> graphics.setTooltipForNextFrame(font, ghostTooltip(font, line), mouseX, mouseY));
         }
         if (hovered != null) {
             List<FormattedCharSequence> tip = emptySlotTooltip(hovered);
