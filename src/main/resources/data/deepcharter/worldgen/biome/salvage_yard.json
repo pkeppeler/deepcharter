@@ -1,6 +1,6 @@
 {
   "attributes": {
-    "minecraft:visual/water_fog_color": "#090700",
+    "minecraft:visual/water_fog_color": "#050400",
     "minecraft:audio/ambient_sounds": {
       "loop": "deepcharter:ambient.surface_loop",
       "additions": [

@@ -87,6 +87,9 @@ public class UnderwaterFogClientTest implements FabricClientGameTest {
                         && ruled.stream().anyMatch(pool -> pool.biome().equals(TOPSOIL)),
                 "found no water fog colour on the surface or none in " + TOPSOIL + ": " + all);
         List<String> wrong = new ArrayList<>();
+        CEILINGS.keySet().stream()
+                .filter(biome -> all.stream().noneMatch(pool -> pool.biome().equals(biome)))
+                .forEach(biome -> wrong.add(biome + ": a ceiling for no biome with a water fog colour"));
         for (UnderwaterFogPools.Pool pool : all) {
             if (ruled.contains(pool)) {
                 continue;
@@ -113,6 +116,9 @@ public class UnderwaterFogClientTest implements FabricClientGameTest {
                 LOGGER.info("[underwater-fog] {}: {}", pool.biome(), sample);
                 if (!sample.showsFog(pool.fog())) {
                     wrong.add("%s: the middle of the picture is not its water fog, read %s"
+                            .formatted(pool.biome(), sample));
+                } else if (sample.wallLost()) {
+                    wrong.add("%s: the picture shows no wall beside the camera, only fog, %s"
                             .formatted(pool.biome(), sample));
                 } else if (sample.farOverNear() > ROUNDING) {
                     wrong.add("%s: the water far off is brighter than the unlit rock beside the camera, %s"

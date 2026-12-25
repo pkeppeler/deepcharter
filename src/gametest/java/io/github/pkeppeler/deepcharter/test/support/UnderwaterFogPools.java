@@ -4,18 +4,14 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
-import java.awt.image.BufferedImage;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.core.BlockPos;
@@ -24,7 +20,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -37,8 +36,9 @@ import org.joml.Vector3fc;
  * A long, narrow pool in rock for a biome that states a water fog colour (#2496), with the camera under its water
  * between two walls about two blocks off, looking along it to water past the fog's end. The surface's pool is open to
  * the night sky; the others are closed rock, in layer 1. One pool stands for every biome of its kind: each biome is
- * painted over the camera in turn. {@code UnderwaterFogClientTest} asserts the far water of the surface's pools is no
- * brighter than the walls and the {@code underwater-fog} scenario shows the pools, so the two cannot drift.
+ * painted over the camera in turn. {@code UnderwaterFogClientTest} asserts that the far water is no brighter than the
+ * walls in the surface's biomes and Topsoil Claims, and the {@code underwater-fog} scenario shows the same pools, so
+ * the two cannot drift.
  */
 public final class UnderwaterFogPools {
     /** Far from the colony and from every other test's site. */
@@ -55,6 +55,8 @@ public final class UnderwaterFogPools {
     private static final int RENDER_DISTANCE = 8;
     /** Water over the camera's feet: the pool of the issue, four blocks deep at the surface. */
     private static final int ABOVE = 3;
+    /** How far above the pool the camera waits dry: in the sky, or in spectator inside the rock. */
+    private static final int DRY = 30;
 
     /** Half of the box of biome painted round the camera, well past the camera's biome blend. */
     private static final int PAINT = 16;
@@ -74,12 +76,6 @@ public final class UnderwaterFogPools {
      * @param fog its water fog colour, {@code 0xRRGGBB}
      */
     public record Pool(String biome, boolean surface, int fog) {}
-
-    /** What a tour does at each pool, once the camera sits under its water. */
-    @FunctionalInterface
-    public interface AtPool {
-        void at(Pool pool);
-    }
 
     /** The luminance, 0 to 255, of {@code rgb}, {@code 0xRRGGBB}. */
     public static double luminance(int rgb) {
@@ -127,7 +123,11 @@ public final class UnderwaterFogPools {
 
     /** Stands the camera in the pool of each of {@code pools}, with a pod's lamp by it if {@code lamp}. */
     public static void tour(
-            ClientGameTestContext context, TestServerContext server, List<Pool> pools, boolean lamp, AtPool atPool) {
+            ClientGameTestContext context,
+            TestServerContext server,
+            List<Pool> pools,
+            boolean lamp,
+            Consumer<Pool> atPool) {
         BlockPos surface = new BlockPos(SURFACE_X, SURFACE_Y, Z);
         BlockPos cave = server.computeOnServer(s -> {
             var level = TestLayers.level(s, 1);
@@ -146,29 +146,66 @@ public final class UnderwaterFogPools {
                 CavernSky.stand(
                         context,
                         server,
-                        MinecraftServer::overworld,
+                        level -> TestLayers.level(level, 1),
                         feet,
                         new CavernSky.View("underwater-pool", 0, -90, 0));
                 for (Pool pool : here) {
                     paint(context, server, feet, pool);
-                    atPool.at(pool);
+                    dive(context, server, feet, 0f);
+                    atPool.accept(pool);
                 }
             }
         });
     }
 
-    /** The darkest rock of the ground there, so a colour that passes beside it passes beside the others. */
+    /**
+     * Takes the camera out of the water and back to {@code feet}, looking east, and returns once its world is drawn.
+     * The water fog's end grows with the time the eyes have been under water, so each picture starts them over, and
+     * shows what someone who has just got in sees.
+     */
+    public static void dive(ClientGameTestContext context, TestServerContext server, BlockPos feet, float pitch) {
+        move(context, server, feet.above(DRY), pitch);
+        ClientWait.until(
+                context,
+                "the eyes out of the water long enough to start over",
+                client -> client.player != null && client.player.getWaterVision() == 0f);
+        move(context, server, feet, pitch);
+        ClientWait.until(
+                context,
+                "the camera under the water at " + feet.toShortString() + ", drawn",
+                client -> client.player != null && client.player.isUnderWater() && ClientWait.isWorldDrawn(client));
+    }
+
+    private static void move(ClientGameTestContext context, TestServerContext server, BlockPos feet, float pitch) {
+        server.runOnServer(s -> {
+            ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
+            player.setGameMode(GameType.SPECTATOR);
+            player.teleportTo(
+                    TestLayers.level(s, 1),
+                    feet.getX() + 0.5,
+                    feet.getY(),
+                    feet.getZ() + 0.5,
+                    Set.of(),
+                    -90f,
+                    pitch,
+                    true);
+        });
+        ClientWait.arrived(context, server);
+    }
+
+    /**
+     * The darkest rock of the ground there, so a colour that passes beside it passes beside the others: at the surface
+     * the basalt patches' outcrop, under it layer 1's shale.
+     */
     private static void dig(TestServerContext server, BlockPos feet, boolean open, boolean lamp) {
         server.runOnServer(s -> {
+            ServerLevel level = TestLayers.level(s, 1);
             Block rock = BuiltInRegistries.BLOCK.getValue(
-                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, open ? "regolith" : "packed_shale"));
+                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, open ? "basalt_outcrop" : "packed_shale"));
             RoomCarver.carve(
-                    s.overworld(),
-                    feet.offset(-3, -4, -3),
-                    feet.offset(LENGTH + 2, ABOVE, 3),
-                    rock.defaultBlockState());
+                    level, feet.offset(-3, -4, -3), feet.offset(LENGTH + 2, ABOVE, 3), rock.defaultBlockState());
             RoomCarver.carve(
-                    s.overworld(),
+                    level,
                     feet.offset(0, -1, -1),
                     feet.offset(LENGTH, open ? ABOVE : ABOVE - 1, 1),
                     Blocks.WATER.defaultBlockState());
@@ -176,8 +213,7 @@ public final class UnderwaterFogPools {
                     .defaultBlockState()
                     .setValue(LightBlock.LEVEL, LAMP)
                     .setValue(LightBlock.WATERLOGGED, true);
-            s.overworld()
-                    .setBlock(feet.offset(1, 1, 0), lamp ? light : Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(feet.offset(1, 1, 0), lamp ? light : Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
         });
     }
 
@@ -225,36 +261,16 @@ public final class UnderwaterFogPools {
         private static final int FOG_TOLERANCE = 3;
 
         public static Sample read(Path shot) {
-            BufferedImage image;
-            try {
-                image = ImageIO.read(shot.toFile());
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-            int x = image.getWidth() / 2;
-            int y = image.getHeight() / 2;
-            int aside = (int) (image.getWidth() * ASIDE);
-            return new Sample(patch(image, x, y), patch(image, x - aside, y), patch(image, x + aside, y));
+            return new Sample(patch(shot, 0), patch(shot, -ASIDE), patch(shot, ASIDE));
         }
 
-        private static int patch(BufferedImage image, int cx, int cy) {
-            int[][] channels = new int[3][4 * HALF * HALF];
-            int i = 0;
-            for (int y = cy - HALF; y < cy + HALF; y++) {
-                for (int x = cx - HALF; x < cx + HALF; x++) {
-                    int rgb = image.getRGB(x, y);
-                    for (int c = 0; c < 3; c++) {
-                        channels[c][i] = channel(rgb, c);
-                    }
-                    i++;
-                }
-            }
-            int median = 0;
-            for (int[] channel : channels) {
-                Arrays.sort(channel);
-                median = median << 8 | channel[channel.length / 2];
-            }
-            return median;
+        private static int patch(Path shot, double aside) {
+            return ScreenBox.box(shot, aside, HALF, HALF).medianRgb();
+        }
+
+        /** Whether the middle is {@code fog}: no wall is in the way of the water far off. */
+        public boolean showsFog(int fog) {
+            return IntStream.range(0, 3).allMatch(c -> Math.abs(channel(far, c) - channel(fog, c)) <= FOG_TOLERANCE);
         }
 
         /** Channel {@code c} (0 red, 1 green, 2 blue) of {@code rgb}. */
@@ -262,9 +278,9 @@ public final class UnderwaterFogPools {
             return (rgb >> (16 - 8 * c)) & 0xFF;
         }
 
-        /** Whether the middle is {@code fog}: no wall is in the way of the water far off. */
-        public boolean showsFog(int fog) {
-            return IntStream.range(0, 3).allMatch(c -> Math.abs(channel(far, c) - channel(fog, c)) <= FOG_TOLERANCE);
+        /** Whether a wall's patch is the very colour of the middle: then there is no wall in it to compare with. */
+        public boolean wallLost() {
+            return left == far || right == far;
         }
 
         /** How much brighter, in luminance, the middle is than the darker wall. */

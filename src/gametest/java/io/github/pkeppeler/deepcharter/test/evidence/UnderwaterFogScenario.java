@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
-import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UnderwaterFog;
@@ -20,8 +20,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
@@ -31,8 +29,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /**
  * Evidence for #1187 and #2496: the view of {@code UnderwaterFogClientTest} in each layer ({@code UnderwaterFog.tour})
  * its pool in each surface biome and Topsoil Claims ({@code UnderwaterFogPools.tour}), a pool dug into the surface's
- * own ground, unlit and by a pod's lamp, and a pool with its end wall 25 blocks off in a zone of layers 1 to 3, the
- * ground and the zone pools seen as someone who has just got in sees them.
+ * own ground, unlit and by a pod's lamp, and a pool with its end wall 25 blocks off in a zone of each layer. Every
+ * pool is seen as someone who has just got in sees it.
  */
 public class UnderwaterFogScenario extends EvidenceScenario {
     /** Far from the colony and from the pools of {@code UnderwaterFogPools}. */
@@ -48,6 +46,8 @@ public class UnderwaterFogScenario extends EvidenceScenario {
     private static final int GROUND_DEPTH = 5;
     /** The end wall's distance in the zones' pools. */
     private static final int DEEP_LENGTH = 25;
+    /** The rock of each layer's second zone, layer 1 first. */
+    private static final List<String> DEEP_ROCKS = List.of("packed_shale", "green_shale", "basalt_core", "siltstone");
     /** The biomes whose pool is also shown by a lamp: the surface's and the zone the surface opens into. */
     private static final Set<String> LAMP_BIOMES = Set.of("regolith_plains", "topsoil_claims");
 
@@ -126,18 +126,8 @@ public class UnderwaterFogScenario extends EvidenceScenario {
                 Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 12).setValue(LightBlock.WATERLOGGED, true);
         server.runOnServer(s -> s.overworld()
                 .setBlock(feet.offset(1, 1, 0), lamp ? light : Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL));
-        // Dry first, then in: the eyes start over, so the water's fog ends about 24 blocks off, as in the issue's
-        // picture, taken just after getting in.
-        enter(context, server, feet.above(30), 0);
-        ClientWait.until(
-                context,
-                "the eyes out of the water long enough to start over",
-                client -> client.player != null && client.player.getWaterVision() == 0f);
-        enter(context, server, feet, 0);
-        ClientWait.until(
-                context,
-                "the camera under the water of the ground pool, drawn",
-                client -> client.player != null && client.player.isUnderWater() && ClientWait.isWorldDrawn(client));
+        // The water's fog then ends about 24 blocks off, as in the issue's picture.
+        UnderwaterFogPools.dive(context, server, feet, -8f);
         // tick-wait: the lightmap and the lamp's light reach the meshes, all still being built 10 ticks in; the fog
         // ends short of the end wall yet
         context.waitTicks(25);
@@ -145,25 +135,14 @@ public class UnderwaterFogScenario extends EvidenceScenario {
         frame(context);
     }
 
-    /** Layers 1 to 3 under the water of their second zone, whose colours #2496 left as they were. */
+    /** Each layer under the water of its second zone, whose colours #2496 left as they were. */
     private void deepPools(ClientGameTestContext context, TestServerContext server) {
         ClientChecks.withHudHidden(
                 context,
                 ParticleStatus.MINIMAL,
-                () -> IntStream.rangeClosed(1, 3).forEach(layer -> {
+                () -> IntStream.rangeClosed(1, CampaignBands.lastLayer()).forEach(layer -> {
                     BlockPos feet = server.computeOnServer(s -> digDeepPool(s, layer));
-                    enter(context, server, feet.above(30), layer);
-                    ClientWait.until(
-                            context,
-                            "the eyes out of the water long enough to start over",
-                            client -> client.player != null && client.player.getWaterVision() == 0f);
-                    enter(context, server, feet, layer);
-                    ClientWait.until(
-                            context,
-                            "the camera under the water of layer " + layer + ", drawn",
-                            client -> client.player != null
-                                    && client.player.isUnderWater()
-                                    && ClientWait.isWorldDrawn(client));
+                    UnderwaterFogPools.dive(context, server, feet, -8f);
                     // tick-wait: the meshes are still being built 10 ticks in; the eyes have barely adjusted
                     context.waitTicks(25);
                     screenshot(context, "deep-pool-layer-" + layer);
@@ -176,7 +155,7 @@ public class UnderwaterFogScenario extends EvidenceScenario {
         Zones.Span zone = Zones.span(TestLayers.band(level, layer), 1);
         BlockPos feet = new BlockPos(GROUND_X, (zone.low() + zone.high()) / 2, GROUND_Z);
         Block rock = BuiltInRegistries.BLOCK.getValue(
-                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, layer == 1 ? "packed_shale" : "green_shale"));
+                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, DEEP_ROCKS.get(layer - 1)));
         RoomCarver.carve(
                 level,
                 feet.offset(-3, -4, -GROUND_HALF_WIDTH - 1),
@@ -188,16 +167,6 @@ public class UnderwaterFogScenario extends EvidenceScenario {
                 feet.offset(DEEP_LENGTH, 3, GROUND_HALF_WIDTH),
                 Blocks.WATER.defaultBlockState());
         return feet;
-    }
-
-    private static void enter(ClientGameTestContext context, TestServerContext server, BlockPos feet, int layer) {
-        server.runOnServer(s -> {
-            ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
-            player.setGameMode(GameType.SPECTATOR);
-            ServerLevel level = layer == 0 ? s.overworld() : TestLayers.level(s, layer);
-            player.teleportTo(level, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, Set.of(), -90f, -8f, true);
-        });
-        ClientWait.arrived(context, server);
     }
 
     private void poolStill(ClientGameTestContext context, String name) {
