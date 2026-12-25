@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.hangar;
 
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.server.MinecraftServer;
@@ -32,7 +33,25 @@ public final class HangarEvents {
                 }
             });
 
+    /** The hangar has charged for the way back from a lost pod: its restore, or giving it up. */
+    public static final Event<LossPaid> LOSS_PAID =
+            EventFactory.createArrayBacked(LossPaid.class, listeners -> (server, pod, way, dollars) -> {
+                for (LossPaid listener : listeners) {
+                    listener.onLossPaid(server, pod, way, dollars);
+                }
+            });
+
+    public enum WayBack {
+        RESTORED,
+        GIVEN_UP
+    }
+
     private HangarEvents() {}
+
+    @FunctionalInterface
+    public interface LossPaid {
+        void onLossPaid(MinecraftServer server, UUID pod, WayBack way, long dollars);
+    }
 
     @FunctionalInterface
     public interface Issued {

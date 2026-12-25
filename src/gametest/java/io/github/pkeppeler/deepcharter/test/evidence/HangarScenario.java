@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
@@ -10,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -109,7 +111,7 @@ public class HangarScenario extends EvidenceScenario {
 
             HangarTuning tuning = HangarTuning.DEFAULT;
             // The founder has their one Mole: a second is refused, with the reason on the screen.
-            context.clickScreenButton("NEW MOLE: $" + tuning.newMolePrice());
+            context.clickScreenButton("NEW MOLE: $" + HangarPrices.newMole(0));
             context.waitTicks(10);
             still(context, "a-second-mole-is-refused");
 
@@ -126,12 +128,14 @@ public class HangarScenario extends EvidenceScenario {
             still(context, "a-wreck-keeps-the-place");
 
             // The wreck cannot be reached: write it off.
-            // The first press only arms it: the screen then shows the terms and the button asks to confirm.
-            context.clickScreenButton("WRITE OFF: $" + Money.format(tuning.writeOffCost()) + " DEBT");
+            // The console asks on a screen of its own, with the terms in full; the first press only arms it.
+            context.clickScreenButton("WRITE OFF: $" + Money.format(HangarPrices.writeOff(0)) + " DEBT");
+            ClientWait.screen(context, HangarWriteOffScreen.class);
+            context.clickScreenButton("WRITE OFF: $" + Money.format(HangarPrices.writeOff(0)) + " DEBT");
             // tick-wait: the confirm button stays off this long, so a double click writes nothing off
             context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
             still(context, "write-off-asks-to-confirm");
-            context.clickScreenButton("CONFIRM: $" + Money.format(tuning.writeOffCost()) + " DEBT");
+            context.clickScreenButton("CONFIRM: $" + Money.format(HangarPrices.writeOff(0)) + " DEBT");
             // The wreck goes at once, for debt, and the bare Mole is in the bay.
             await(context, singleplayer, server -> HangarPods.derelict(server).isEmpty());
             context.waitTicks(20);
@@ -248,14 +252,13 @@ public class HangarScenario extends EvidenceScenario {
     }
 
     /**
-     * The repair station sells the Einsteinium (#1679). SHORTCUT: the town is powered from the server,
-     * and the account is granted the station's price, as if earned. The row is scrolled into view, shown, and bought.
+     * The repair station sells the Einsteinium (#1679). SHORTCUT: the account is granted the station's price, as if
+     * earned. The row is scrolled into view, shown, and bought.
      */
     private void buyEinsteinium(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, HangarTuning tuning) {
         HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
         BlockPos station = singleplayer.getServer().computeOnServer(server -> {
-            TownPowers.switchOn(server);
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             TestMoney.deposit(
                     server,
@@ -343,6 +346,8 @@ public class HangarScenario extends EvidenceScenario {
         player.getInventory().clearContent();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
+        // SHORTCUT: the console is dead until the gate fuse is in.
+        TownPowers.switchOn(server);
         return HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar"));
     }
 
