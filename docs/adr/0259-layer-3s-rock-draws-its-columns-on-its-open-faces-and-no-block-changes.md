@@ -52,7 +52,7 @@ The fall comes from the caverns' lining, which drew every side of every column. 
 
 - No world changes: no chunk generates differently, no new world is needed, and shafts dug before this show columns.
 - Digging costs no extra chunk rebuild. The game already meshes again every section within one block of a changed block, and the model reads no further than that.
-- Rock with no open face draws nothing, and a column leaves out the faces that look away from every open side. On a floor or a roof that is none of its flanks: they show down the grooves.
+- Rock with no open face and no lava beside it draws nothing, and a column leaves out the faces that look away from every open side. On a floor or a roof that is none of its flanks: they show down the grooves.
 - The core stays a full cube to light, collision, creatures and culling. Its neighbours leave out the face they have towards it, so the model closes the ends of its grooves itself.
 - The hit box stays the full cube, so the outline, the overgrowth's film and what hangs on a wall sit at the block's face, up to 7 pixels before a groove, as they do on the lining.
 - The breaking overlay, and a block a piston moves or that falls, are drawn with nothing round them, so as a whole column. The overlay is drawn at the block's place, where that is the column shown, so the cracks lie on it.

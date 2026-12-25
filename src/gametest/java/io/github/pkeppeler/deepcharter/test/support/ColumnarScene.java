@@ -38,8 +38,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Staging for the look of layer 3's rock (#504), shared by {@code ColumnarSurfacesClientTest} and the {@code
- * columnar-surfaces} scenario: a room cut by a wall of that rock with a bright backdrop behind it, where any gap in the
- * wall shows, and the count of the faces a place is drawn with.
+ * columnar-surfaces} and {@code columnar-use} scenarios: a room cut by a wall of that rock with a bright backdrop
+ * behind it, where any gap in the wall shows, the camera that looks at it, and the faces a place is drawn with.
  */
 public final class ColumnarScene {
     public static final int LAYER = 3;
@@ -245,7 +245,7 @@ public final class ColumnarScene {
             if (state.isAir()) {
                 continue;
             }
-            int faces = facesAt(client, level, pos.immutable(), state);
+            int faces = facesAt(client, pos.immutable());
             all += faces;
             if (state.is(LayerBlocks.COLUMNAR_BASALT) || state.is(LayerBlocks.BASALT_CORE)) {
                 rock += faces;
@@ -255,21 +255,26 @@ public final class ColumnarScene {
     }
 
     /** The faces one block is drawn with where it stands. */
-    public static int facesAt(Minecraft client, ClientLevel level, BlockPos pos, BlockState state) {
-        return colours(client, level, pos, state).size();
+    public static int facesAt(Minecraft client, BlockPos pos) {
+        return colours(client, pos).size();
     }
 
     /** The colour each face of one block is multiplied by where it stands, one entry a face drawn. */
-    public static List<Integer> colours(Minecraft client, ClientLevel level, BlockPos pos, BlockState state) {
-        return quads(client, level, pos, state, quad -> quad.color(0));
+    public static List<Integer> colours(Minecraft client, BlockPos pos) {
+        return quads(client, ClientLight.clientLevel(client), pos, quad -> quad.color(0));
+    }
+
+    /** The slanted flanks of the column a block shows where it stands. */
+    public static List<Vec3> flanks(Minecraft client, BlockPos pos) {
+        return flanks(client, ClientLight.clientLevel(client), pos);
     }
 
     /**
      * The slanted flanks a block's column is drawn with, each by where it starts, across, along and up; {@code around}
      * is what the block sees round it. Nothing else of the rock is slanted, so none is a groove's wall.
      */
-    public static List<Vec3> flanks(Minecraft client, BlockAndTintGetter around, BlockPos pos, BlockState state) {
-        List<Optional<Vec3>> starts = quads(client, around, pos, state, quad -> {
+    public static List<Vec3> flanks(Minecraft client, BlockAndTintGetter around, BlockPos pos) {
+        List<Optional<Vec3>> starts = quads(client, around, pos, quad -> {
             Vector3fc normal = quad.faceNormal();
             boolean slanted = Math.abs(normal.x()) > SLANTED && Math.abs(normal.z()) > SLANTED;
             return slanted ? Optional.of(new Vec3(quad.x(0), quad.y(0), quad.z(0))) : Optional.empty();
@@ -278,7 +283,8 @@ public final class ColumnarScene {
     }
 
     private static <T> List<T> quads(
-            Minecraft client, BlockAndTintGetter level, BlockPos pos, BlockState state, Function<QuadView, T> read) {
+            Minecraft client, BlockAndTintGetter level, BlockPos pos, Function<QuadView, T> read) {
+        BlockState state = ClientLight.clientLevel(client).getBlockState(pos);
         BlockStateModel model = client.getModelManager().getBlockStateModelSet().get(state);
         Predicate<@Nullable Direction> culled =
                 side -> side != null && !Block.shouldRenderFace(state, level.getBlockState(pos.relative(side)), side);

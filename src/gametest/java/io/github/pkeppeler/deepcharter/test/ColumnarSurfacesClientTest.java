@@ -20,7 +20,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
@@ -113,30 +112,27 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
             level.setBlock(middle.offset(1, 0, 1), Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
         });
         ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
-        int open = context.computeOnClient(client -> faces(client, middle));
-        int buried = context.computeOnClient(client -> faces(client, middle.offset(-1, 0, 1)));
-        int byLava = context.computeOnClient(client -> faces(client, middle.offset(0, 0, 1)));
+        int open = context.computeOnClient(client -> ColumnarScene.facesAt(client, middle));
+        int buried = context.computeOnClient(client -> ColumnarScene.facesAt(client, middle.offset(-1, 0, 1)));
+        int byLava = context.computeOnClient(client -> ColumnarScene.facesAt(client, middle.offset(0, 0, 1)));
         LOGGER.info(
                 "[columnar] core open to a shaft: {} faces, core inside the rock: {}, by buried lava: {}",
                 open,
                 buried,
                 byLava);
-        List<Vec3> flanks = context.computeOnClient(client -> flanks(client, middle));
+        List<Vec3> flanks = context.computeOnClient(client -> ColumnarScene.flanks(client, middle));
         if (flanks.isEmpty()) {
             faults.add("the core a shaft lays open shows no column's flank (" + open + " faces)");
         }
         for (int up = -1; up <= 1; up += 2) {
             int row = up;
-            if (!flanks.equals(context.computeOnClient(client -> flanks(client, middle.above(row))))) {
+            if (!flanks.equals(context.computeOnClient(client -> ColumnarScene.flanks(client, middle.above(row))))) {
                 faults.add("the column does not run on into the block " + (row > 0 ? "over" : "under") + " it");
             }
         }
         // The breaking overlay draws the block with nothing round it: its cracks must lie on the column shown.
-        List<Vec3> alone = context.computeOnClient(client -> ColumnarScene.flanks(
-                client,
-                BlockAndTintGetter.EMPTY,
-                middle,
-                ClientLight.clientLevel(client).getBlockState(middle)));
+        List<Vec3> alone =
+                context.computeOnClient(client -> ColumnarScene.flanks(client, BlockAndTintGetter.EMPTY, middle));
         if (!alone.containsAll(flanks)) {
             faults.add("the breaking overlay is drawn on another column than the block's");
         }
@@ -166,24 +162,19 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                         && ClientLight.clientLevel(client)
                                 .getBlockState(spores.above())
                                 .isAir());
-        for (int colour : context.computeOnClient(client -> colours(client, garden))) {
+        for (int colour : context.computeOnClient(client -> ColumnarScene.colours(client, garden))) {
             if ((colour & 0xFFFFFF) != 0xFFFFFF) {
                 faults.add("a Garden shaft's columns are tinted " + Integer.toHexString(colour));
                 break;
             }
         }
-        for (int colour : context.computeOnClient(client -> colours(client, spores))) {
+        for (int colour : context.computeOnClient(client -> ColumnarScene.colours(client, spores))) {
             int green = (colour >> 8) & 0xFF;
             if (green < 0xF0 || ((colour >> 16) & 0xFF) > green * 0.8 || (colour & 0xFF) > green * 0.8) {
                 faults.add("a Spore Fields shaft's columns are tinted " + Integer.toHexString(colour));
                 break;
             }
         }
-    }
-
-    private static List<Integer> colours(Minecraft client, BlockPos pos) {
-        var level = ClientLight.clientLevel(client);
-        return ColumnarScene.colours(client, level, pos, level.getBlockState(pos));
     }
 
     /** A floor and a roof show their columns' flanks down the grooves, not only their flat ends over a dark body. */
@@ -194,8 +185,8 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                     ColumnarScene.floorAndRoof(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, rock));
             ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
             for (BlockPos middle : middles) {
-                int flanks =
-                        context.computeOnClient(client -> flanks(client, middle).size());
+                int flanks = context.computeOnClient(
+                        client -> ColumnarScene.flanks(client, middle).size());
                 String what = (middle == middles.getFirst() ? "floor" : "roof") + " of " + rock;
                 LOGGER.info("[columnar] {}: {} flanks of a column", what, flanks);
                 if (flanks < SIX_SIDES - 2) {
@@ -203,16 +194,6 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                 }
             }
         }
-    }
-
-    private static List<Vec3> flanks(Minecraft client, BlockPos pos) {
-        var level = ClientLight.clientLevel(client);
-        return ColumnarScene.flanks(client, level, pos, level.getBlockState(pos));
-    }
-
-    private static int faces(Minecraft client, BlockPos pos) {
-        var level = ClientLight.clientLevel(client);
-        return ColumnarScene.facesAt(client, level, pos, level.getBlockState(pos));
     }
 
     /** A wall with one block out shows the backdrop, so a wall that shows none is closed and not merely dark. */

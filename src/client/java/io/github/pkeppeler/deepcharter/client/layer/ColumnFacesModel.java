@@ -41,7 +41,7 @@ import org.jspecify.annotations.Nullable;
  * to the same side, and ends at a wall otherwise: the neighbour there leaves out the face it has towards a full cube.
  * Where two open sides meet at an edge that more rock stands across, a post fills the groove's corner, or the two would
  * part along that edge. The columns keep only the faces that look towards an open side, and rock with no open side
- * draws nothing.
+ * and no lava beside it draws nothing.
  */
 final class ColumnFacesModel implements BlockStateModel {
     private static final Direction[] SIDES = Direction.values();
@@ -155,7 +155,6 @@ final class ColumnFacesModel implements BlockStateModel {
                 light[side.ordinal()] = LightCoordsUtil.getLightCoords(level, at.setWithOffset(pos, side));
             }
         }
-        int sides = open;
         int cast = zoneCast(RockTint.of(state, pos.getY()), RockTint.homeOf(state));
         emitter.pushTransform(quad -> {
             quad.multiplyColor(cast);
@@ -166,17 +165,16 @@ final class ColumnFacesModel implements BlockStateModel {
                 face(emitter, side, new float[3], new float[] {1f, 1f, 1f}, light[side.ordinal()]);
             }
         }
-        if (open == 0) {
+        if (open != 0) {
+            int sides = open;
+            emitter.pushTransform(quad -> facesOpen(quad, sides, light));
+            // One look for a whole column of blocks, or each would turn and shift its own piece and a wall seen from
+            // above would read as loose shards.
+            random.setSeed(state.getSeed(pos.atY(0)));
+            columns.emitQuads(emitter, level, pos, state, random, cullTest);
             emitter.popTransform();
-            return;
+            body(emitter, level, pos, state, open, light);
         }
-        emitter.pushTransform(quad -> facesOpen(quad, sides, light));
-        // One look for a whole column of blocks, or each would turn and shift its own piece and a wall seen from above
-        // would read as loose shards.
-        random.setSeed(state.getSeed(pos.atY(0)));
-        columns.emitQuads(emitter, level, pos, state, random, cullTest);
-        emitter.popTransform();
-        body(emitter, level, pos, state, open, light);
         emitter.popTransform();
     }
 
