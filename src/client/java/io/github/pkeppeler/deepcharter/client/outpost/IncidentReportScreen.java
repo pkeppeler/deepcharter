@@ -4,6 +4,9 @@ import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
+import io.github.pkeppeler.deepcharter.client.ui.CrtText;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload.Line;
@@ -85,11 +88,40 @@ public final class IncidentReportScreen extends CrtScreen {
                 .orElseGet(() -> Component.literal(line.item().toString()));
     }
 
+    /** Where the report's first line is drawn, under the header. */
+    private int bodyTop() {
+        return contentTop(MARGIN) + font.lineHeight + BODY_GAP;
+    }
+
+    private int filedTop() {
+        return contentBottom(MARGIN) - BUTTON_HEIGHT;
+    }
+
+    /**
+     * How this report fits: its title across the content, its last line above FILED, and FILED in its button. The
+     * screen must be the open one, so that it measures in the font and the frame it draws in.
+     */
+    // test-seam: the lang-fit gate (#2167) measures the report at its longest against the room the screen lays out
+    public TextFit reportFit() {
+        int lines = CrtText.wrap(font, body.text(), contentWidth(MARGIN)).size();
+        int bottom = bodyTop() + lines * (font.lineHeight + CrtTuning.current().lineSpacing());
+        int heading = CrtText.width(font, title.getString().toUpperCase(Locale.ROOT)) - contentWidth(MARGIN);
+        int filed = CrtText.width(
+                        font,
+                        Component.translatable("screen.deepcharter.incident_report.filed")
+                                .getString())
+                - CrtButton.labelRoom(BUTTON_WIDTH);
+        return new TextFit(
+                Math.max(bottom - filedTop(), Math.max(heading, filed)),
+                "a report " + contentWidth(MARGIN) + " px wide whose text ends above FILED at y " + filedTop());
+    }
+
     @Override
     protected void layout() {
+        // lang-fit: incident_report
         addRenderableWidget(new CrtButton(
                 contentLeft(MARGIN),
-                contentBottom(MARGIN) - BUTTON_HEIGHT,
+                filedTop(),
                 BUTTON_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.incident_report.filed"),
@@ -110,12 +142,7 @@ public final class IncidentReportScreen extends CrtScreen {
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
-        drawTypewriter(
-                graphics,
-                body,
-                contentLeft(MARGIN),
-                contentTop(MARGIN) + font.lineHeight + BODY_GAP,
-                contentWidth(MARGIN));
+        drawTypewriter(graphics, body, contentLeft(MARGIN), bodyTop(), contentWidth(MARGIN));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 }

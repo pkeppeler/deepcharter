@@ -996,13 +996,13 @@ public final class HandbookScreen extends Screen {
 
         /** The letter's signature, a line of its own centred on {@code x}, off the middle of the sheet. */
         void signature(int x) {
-            String key = "letter.signature";
-            Component text = tr(key);
+            Component text = tr("letter.signature");
             int top = y;
             int half = (font.width(PaperDraw.ink(text, 0)) + 1) / 2;
             ink.add(graphics -> PaperDraw.centered(graphics, font, text, x, top, 1, tuning().inkColor()));
             sides.put(
-                    key, Math.max(x + half - (paperLeft + paperWidth), paperLeft + tuning().bindingWidth() - x + half));
+                    "letter.signature",
+                    Math.max(x + half - (paperLeft + paperWidth), paperLeft + tuning().bindingWidth() - x + half));
             inkBottom = top + font.lineHeight;
             y = inkBottom + 2;
         }

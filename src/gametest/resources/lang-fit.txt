@@ -42,3 +42,24 @@ pencil_box      deepcharter.handbook.note.n07.title deepcharter.handbook.note.n1
 
 # A step box shows two lines and ends in dots: the user's decision on #1413 (2026-11-26), with the click cue of #1480.
 truncate-ok quest_step deepcharter.handbook.directive.*.*  the index card shows the picked step whole (index_card is measured), and the popup when it is done
+
+# The contract terminal's screen, at every role. A new row of ContractScreen goes here and in its lineFit.
+contract_screen block.deepcharter.contract_terminal screen.deepcharter.terminal.close screen.deepcharter.terminal.debt
+contract_screen screen.deepcharter.contract.apply screen.deepcharter.contract.approval.admits screen.deepcharter.contract.approval.admits_road
+contract_screen screen.deepcharter.contract.approval.toggle_off screen.deepcharter.contract.approval.toggle_on screen.deepcharter.contract.approve
+contract_screen screen.deepcharter.contract.crew screen.deepcharter.contract.crew.apply screen.deepcharter.contract.crew.back
+contract_screen screen.deepcharter.contract.crew.confirm screen.deepcharter.contract.crew.none screen.deepcharter.contract.crew.open
+contract_screen screen.deepcharter.contract.crew.money screen.deepcharter.contract.crew.mole screen.deepcharter.contract.crew.remove
+contract_screen screen.deepcharter.contract.crew.require_approval screen.deepcharter.contract.deny screen.deepcharter.contract.found
+contract_screen screen.deepcharter.contract.intro screen.deepcharter.contract.join screen.deepcharter.contract.leave
+contract_screen screen.deepcharter.contract.loading screen.deepcharter.contract.more screen.deepcharter.contract.name_hint
+contract_screen screen.deepcharter.contract.outposts.private screen.deepcharter.contract.outposts.shared screen.deepcharter.contract.outposts.toggle_off
+contract_screen screen.deepcharter.contract.outposts.toggle_on screen.deepcharter.contract.refused screen.deepcharter.contract.revive
+contract_screen screen.deepcharter.contract.shown screen.deepcharter.contract.status.applicant screen.deepcharter.contract.status.applicant_waits
+contract_screen screen.deepcharter.contract.status.crew screen.deepcharter.contract.status.crew_list screen.deepcharter.contract.status.director
+contract_screen screen.deepcharter.contract.status.director_open screen.deepcharter.contract.status.none screen.deepcharter.contract.withdraw
+contract_screen screen.deepcharter.contract.report_straight screen.deepcharter.contract.road
+contract_screen deepcharter.charter.refusal.*
+
+# The incident report: its title, its body above FILED at its longest, and FILED.
+incident_report screen.deepcharter.incident_report.**

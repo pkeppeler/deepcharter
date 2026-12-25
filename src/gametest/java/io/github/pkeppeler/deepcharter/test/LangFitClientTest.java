@@ -5,6 +5,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
@@ -12,6 +14,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
+import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
@@ -19,6 +22,12 @@ import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
+import io.github.pkeppeler.deepcharter.outpost.VisitCause;
+import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -29,6 +38,8 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -47,10 +58,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.item.ItemStack;
 
 /** #1559: every lang key of a family in {@code lang-fit.txt} fits the panel that draws it; the list says how. */
 public class LangFitClientTest implements FabricClientGameTest {
@@ -137,6 +152,8 @@ public class LangFitClientTest implements FabricClientGameTest {
         panels.put("book_button", new Panel((room, key) -> room.handbook().buttonFit(key), SHORTEN));
         panels.put("chapter_map", new Panel(LangFitClientTest::chapterMap, SHORTEN));
         panels.put("pencil_box", new Panel((room, key) -> room.handbook().pencilFit(key), SHORTEN));
+        panels.put("contract_screen", new Panel(LangFitClientTest::contractLine, SHORTEN));
+        panels.put("incident_report", new Panel(LangFitClientTest::incidentReport, SHORTEN));
         panels.put("note_row", new Panel(LangFitClientTest::noteRow, SHORTEN));
         panels.put(
                 "margin_note",
@@ -295,6 +312,7 @@ public class LangFitClientTest implements FabricClientGameTest {
                 }
             }
         }
+        client.gui.setScreen(null);
         for (Truncates truncate : truncates) {
             String line = TRUNCATE_OK + " " + truncate.panel() + " " + truncate.keys();
             if (!marking.contains(truncate)) {
@@ -364,6 +382,57 @@ public class LangFitClientTest implements FabricClientGameTest {
             throw new Unmeasurable("the title or map note of no shipped chapter");
         }
         return room.handbook().chapterMapFit(number);
+    }
+
+    /**
+     * {@code screen} opened as the game opens it, at {@code room}'s size: a terminal screen measures in the font and
+     * the frame of the open screen.
+     */
+    private static <T extends Screen> T open(Room room, T screen) {
+        Minecraft.getInstance().gui.setScreen(screen);
+        screen.resize(room.size().width(), room.size().height());
+        return screen;
+    }
+
+    private static TextFit contractLine(Room room, String key) {
+        TerminalView view = new TerminalView(
+                BlockPos.ZERO, ContractTerminal.TYPE.id(), Optional.empty(), List.of(), PodChoice.NONE);
+        return open(room, new ContractScreen(view)).lineFit(key, WIDEST_CHARTER, WIDEST_PLAYER);
+    }
+
+    /**
+     * The incident report at its longest that shows {@code key}: every cause, every line the report holds, of the
+     * longest item's name, and the heaps.
+     */
+    private static TextFit incidentReport(Room room, String key) {
+        String name = key.substring("screen.deepcharter.incident_report.".length());
+        IncidentReportPayload.Kind kind = name.equals("fuel")
+                ? IncidentReportPayload.Kind.FUEL
+                : name.equals("ore") ? IncidentReportPayload.Kind.ORE : IncidentReportPayload.Kind.BROKEN;
+        boolean none = name.equals("none");
+        // The longest name of what such a line counts: a fuel, an ore, or anything of ours that a visit breaks.
+        Identifier item = BuiltInRegistries.ITEM.stream()
+                .filter(candidate ->
+                        BuiltInRegistries.ITEM.getKey(candidate).getNamespace().equals(DeepCharter.MOD_ID))
+                .filter(candidate -> switch (kind) {
+                    case FUEL -> new ItemStack(candidate).is(PodFuelItems.TAG);
+                    case ORE -> OreRegistry.typeOf(new ItemStack(candidate)).isPresent();
+                    case BROKEN -> true;
+                })
+                .max(Comparator.comparingInt(candidate -> room.font().width(new ItemStack(candidate).getHoverName())))
+                .map(BuiltInRegistries.ITEM::getKey)
+                .orElseThrow();
+        IncidentReportPayload report = new IncidentReportPayload(
+                9,
+                name.equals("visits.one") ? 1 : 99,
+                none
+                        ? List.of()
+                        : Collections.nCopies(
+                                IncidentReportPayload.MAX_LINES, new IncidentReportPayload.Line(item, 9999, kind)),
+                none ? 0 : name.equals("more.one") ? 1 : 99,
+                none ? 0 : 99,
+                List.of(VisitCause.values()));
+        return open(room, new IncidentReportScreen(report, null)).reportFit();
     }
 
     /** The index card of the step whose text {@code key} is: the one place a step not yet done shows whole. */

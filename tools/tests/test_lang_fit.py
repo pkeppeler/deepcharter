@@ -47,7 +47,12 @@ DRAW_SITES = {
     "book_button": "HandbookScreen.java",
     "chapter_map": "HandbookScreen.java",
     "pencil_box": "HandbookScreen.java",
+    "contract_screen": "ContractScreen.java",
+    "incident_report": "IncidentReportScreen.java",
 }
+CONTRACT_SCREEN = CLIENT / "io/github/pkeppeler/deepcharter/client/charter/terminal/ContractScreen.java"
+# The lang keys a terminal screen names whole.
+SCREEN_KEY = re.compile(r'"((?:screen\.deepcharter|block\.deepcharter)\.[a-z0-9_.]*[a-z0-9_])"')
 TRUNCATE_OK = "truncate-ok"
 PENCIL_PATHS = Path("src/main/java/io/github/pkeppeler/deepcharter/handbook/PencilPaths.java")
 PENCIL_PATH = re.compile(r'new PencilPath\(\s*"([a-z0-9_]+)",\s*(\d+)')
@@ -149,6 +154,11 @@ def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
         paths = PENCIL_PATH.findall((root / PENCIL_PATHS).read_text(encoding="utf-8"))
         return ({f"deepcharter.handbook.pencil.{name}.{end}" for name, _ in paths for end in ("hint", "place")}
                 | {f"deepcharter.handbook.note.n{int(note):02d}.title" for _, note in paths})
+    if panel == "contract_screen":
+        return (set(SCREEN_KEY.findall((root / CONTRACT_SCREEN).read_text(encoding="utf-8")))
+                | {key for key in keys if key.startswith("deepcharter.charter.refusal.")})
+    if panel == "incident_report":
+        return {key for key in keys if key.startswith("screen.deepcharter.incident_report.")}
     if panel == "upgrade_track":
         return {f"deepcharter.upgrade.track.{track}" for track in ENUM_ID.findall((root / TRACKS).read_text(encoding="utf-8"))}
     return None
@@ -325,6 +335,13 @@ class FixtureTest(unittest.TestCase):
             f"{LIST}: chapter_map draws {stem}.margin, which none of its globs match; widen a glob or add one",
             f"{LIST}: pencil_box draws deepcharter.handbook.note.n10.title, which none of its globs match;"
             " widen a glob or add one"], problems(self.root))
+
+    def test_a_new_row_on_the_contract_screen_fails(self):
+        self.write(str(CONTRACT_SCREEN), 'class ContractScreen {\n    // lang-fit: contract_screen\n'
+                   '    String a = "screen.deepcharter.contract.found", b = "screen.deepcharter.contract.new_row";\n}\n')
+        self.write(str(LIST), self.FAMILIES + "contract_screen screen.deepcharter.contract.found\n")
+        self.assertEqual([f"{LIST}: contract_screen draws screen.deepcharter.contract.new_row, which none of its globs match;"
+                          " widen a glob or add one"], problems(self.root))
 
     def test_an_unknown_panel_fails(self):
         self.write(str(LIST), self.FAMILIES + "tooltip  item.deepcharter.*\n")
