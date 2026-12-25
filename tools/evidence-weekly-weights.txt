@@ -36,6 +36,8 @@ company-rock-blast 45
 company-rock-rungs 66
 company-smoker-blast 43
 company-workstations 50
+crashed-lander 116
+crashed-lander-fall 52
 crate-caves 109
 creature-sounds 102
 crew-map 115
@@ -200,7 +202,6 @@ salvage-cloth 20
 salvage-concepts 85
 salvage-gather 53
 salvage-lots 60
-salvage-prefab-concepts 96
 salvage-renewal 39
 scanner-descent 72
 scanner-full-view 105

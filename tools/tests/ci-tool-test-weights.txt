@@ -68,7 +68,6 @@ test_unused_check.py 5
 test_vanilla_standins.py 1
 test_vorbis_guard.py 1
 test_workflow_writes.py 1
-test_wrecks.py 4
 build-audio-pack.test.sh 3
 branch-sweep.test.sh 3
 ci-client-needed.test.sh 1
