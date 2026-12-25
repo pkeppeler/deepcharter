@@ -28,7 +28,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -42,6 +44,7 @@ public class ScrappedPartsScenario extends EvidenceScenario {
     private static final int HOTBAR_MENU_START = 36;
     private static final int HALF_SLOT = 8;
     private static final double OFF_SCREEN = -10_000;
+    private static final int PART_HOTBAR = 1;
 
     @Override
     protected String name() {
@@ -92,8 +95,11 @@ public class ScrappedPartsScenario extends EvidenceScenario {
             context.setScreen(() -> null);
             still(context, "scrapped-and-what-to-do-with-the-parts");
 
-            // Walk onto the dropped part.
-            ClientWait.until(context, "the drill part dropped", client -> dropped(client) != null);
+            // Walk onto the dropped part. It goes to hotbar slot 1: slot 0 holds the handbook.
+            ClientWait.until(context, "the drill part lying still", client -> {
+                ItemEntity item = dropped(client);
+                return item != null && item.onGround();
+            });
             Vec3 drop = context.computeOnClient(
                     client -> Objects.requireNonNull(dropped(client), "the part is waited for above")
                             .position());
@@ -101,13 +107,29 @@ public class ScrappedPartsScenario extends EvidenceScenario {
             ClientWait.until(
                     context,
                     "the drill part in the pack",
+                    client -> ClientSession.player(client)
+                            .getInventory()
+                            .contains(stack -> ComponentItems.trackOf(stack).isPresent()));
+            singleplayer.getServer().runOnServer(server -> {
+                Inventory inventory = player(server).getInventory();
+                for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                    if (ComponentItems.trackOf(inventory.getItem(slot)).isPresent()) {
+                        ItemStack part = inventory.removeItem(slot, 1);
+                        inventory.setItem(PART_HOTBAR, part);
+                        break;
+                    }
+                }
+            });
+            ClientWait.until(
+                    context,
+                    "the part in the hotbar",
                     client -> ComponentItems.trackOf(
-                                    ClientSession.player(client).getInventory().getItem(0))
+                                    ClientSession.player(client).getInventory().getItem(PART_HOTBAR))
                             .isPresent());
             context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
             context.setScreen(() -> new InventoryScreen(ClientSession.player(Minecraft.getInstance())));
             ClientWait.screen(context, InventoryScreen.class);
-            hover(context, 0);
+            hover(context, PART_HOTBAR);
             still(context, "the-part-says-how-to-fit-it");
             context.setScreen(() -> null);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
@@ -120,7 +142,7 @@ public class ScrappedPartsScenario extends EvidenceScenario {
                 if (Hangar.moleOf(server, player.getUUID()).isPresent()) {
                     throw new AssertionError("the scrap should have freed the place");
                 }
-                player.getInventory().setSelectedSlot(0);
+                player.getInventory().setSelectedSlot(PART_HOTBAR);
             });
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);
@@ -137,11 +159,11 @@ public class ScrappedPartsScenario extends EvidenceScenario {
             PodEntity pod = clientEntity(context, id, PodEntity.class);
             Vec3 by = singleplayer
                     .getServer()
-                    .computeOnServer(server -> mole(server).position().add(-3, 0, 0));
+                    .computeOnServer(server -> mole(server).position().add(-2, 0, 0));
             teleportLooking(singleplayer, by, by.add(0, 1.62, 0), pod.position().add(0, 1, 0));
             ClientWait.arrived(context, singleplayer.getServer());
             context.runOnClient(
-                    client -> ClientSession.player(client).getInventory().setSelectedSlot(0));
+                    client -> ClientSession.player(client).getInventory().setSelectedSlot(PART_HOTBAR));
             rightClick(context, pod);
             context.waitTicks(10); // tick-wait: the fit and its line reach the client
             still(context, "the-drill-part-fitted-to-the-new-mole");
@@ -151,7 +173,9 @@ public class ScrappedPartsScenario extends EvidenceScenario {
                     .getServer()
                     .runOnServer(server -> player(server)
                             .getInventory()
-                            .setItem(0, ComponentItems.mint(server, ComponentTrack.DRILL, 1, charter(server))));
+                            .setItem(
+                                    PART_HOTBAR,
+                                    ComponentItems.mint(server, ComponentTrack.DRILL, 1, charter(server))));
             ClientWait.until(
                     context,
                     "the worse part in hand",
