@@ -171,7 +171,7 @@ public final class GrainedCrust {
 
     /** The pulse squeezes everyone in the crust in one tick: those who stand together hear it once. */
     private static void squeezeSound(ServerLevel level, Entity squeezed, SoundSource source) {
-        SpacedSounds.play(level, squeezed, DeepSound.GRAIN_SQUEEZE, source, SpacedSounds.ONCE_A_TICK);
+        SpacedSounds.play(level, squeezed, DeepSound.GRAIN_SQUEEZE, source);
     }
 
     /**
@@ -180,7 +180,7 @@ public final class GrainedCrust {
      */
     private static void warn(Level level, Entity squeezed) {
         if (level instanceof ServerLevel server) {
-            SpacedSounds.play(server, squeezed, DeepSound.GRAIN_TIGHTEN, SoundSource.NEUTRAL, SpacedSounds.ONCE_A_TICK);
+            SpacedSounds.play(server, squeezed, DeepSound.GRAIN_TIGHTEN, SoundSource.NEUTRAL);
             server.sendParticles(
                     ParticleTypes.ASH,
                     squeezed.getX(),

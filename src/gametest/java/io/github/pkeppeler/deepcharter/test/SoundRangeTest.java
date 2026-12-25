@@ -64,8 +64,9 @@ public class SoundRangeTest {
      */
     private static final Map<DeepSound, String> AT_EARS = new EnumMap<>(DeepSound.class);
     /**
-     * The sounds some call plays louder than volume 1, at the loudest such volume. Copies of the play sites' constants:
-     * a louder call raises the range, so a change there must change this line.
+     * The sounds some call plays louder than volume 1, at the loudest such volume. The play sites' constants are
+     * private: {@code LoudCallsTest} in tools/tests/test_soundgen.py reads them, and fails when a line here is not what
+     * they say.
      */
     private static final Map<DeepSound, Float> LOUDER = new EnumMap<>(DeepSound.class);
     /**
@@ -131,7 +132,7 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.LANDER_FALL, 4f); // LanderFall.CRASH_VOLUME: hundreds of plates land, heard over the yard
         LOUDER.put(DeepSound.FIND_SET_COMPLETE, 2f); // FindSets: the pit bell of a whole set rings across the colony
         LOUDER.put(DeepSound.TOWN_BREAKER, 5f); // TownPowerTuning.breakerVolume: the breaker's slam carries the town
-        LOUDER.put(DeepSound.TOWN_LAMPS, 2f); // TownLights: a bank of lamps coming on
+        LOUDER.put(DeepSound.TOWN_LAMPS, 2.5f); // HaulRoadEvents.LAMP_VOLUME: the road's lamps coming on, ahead
 
         // PodLoops: placed at every other client's pod; the pilot hears it in the cab, with no position.
         NOT_BROADCAST.addAll(List.of(

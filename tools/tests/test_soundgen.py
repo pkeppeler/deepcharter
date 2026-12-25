@@ -51,9 +51,16 @@ UI_VOLUME = 0.25
 
 
 @functools.cache
+def sound_events():
+    """The event each DeepSound constant names."""
+    source = REPO / "src/main/java/io/github/pkeppeler/deepcharter/sound/DeepSound.java"
+    return dict(re.findall(r'^    ([A-Z_\d]+)\("([\w.]+)"', source.read_text(), re.M))
+
+
+@functools.cache
 def ui_volumes():
     """The volume of each event the client plays through SimpleSoundInstance.forUI, read from the calls that name their event."""
-    events = dict(re.findall(r'^    ([A-Z_\d]+)\("([\w.]+)"', (REPO / "src/main/java/io/github/pkeppeler/deepcharter/sound/DeepSound.java").read_text(), re.M))
+    events = sound_events()
     volumes = {}
     for source in sorted((REPO / "src/client/java").rglob("*.java")):
         text = source.read_text()
@@ -98,6 +105,67 @@ def tuned(path, record, name):
     return float(values[names.index(name)].strip().rstrip("fF").replace("_", ""))
 
 
+def _split(text, start):
+    """The arguments of the call whose first one starts at `start`, split at its own commas."""
+    depth, found = 0, []
+    for at in range(start, len(text)):
+        if text[at] in ")]}" and depth == 0:
+            return [part.strip() for part in [*found, text[start:at]]]
+        if text[at] == "," and depth == 0:
+            found.append(text[start:at])
+            start = at + 1
+        depth += (text[at] in "([{") - (text[at] in ")]}")
+    raise ValueError("an unclosed call")
+
+
+def _values(expression, text):
+    """Every value a call's argument can take, from the literals, constants, locals and tuning it names; none if one of them is worked out."""
+    expression = expression.strip()
+    if number := re.fullmatch(r"([\d.]+)[fF]?", expression):
+        return {float(number[1])}
+    if branch := re.fullmatch(r"\w+ \? ([\w.]+) : ([\w.]+)", expression):
+        return _values(branch[1], text) | _values(branch[2], text)
+    if blend := re.fullmatch(r"Mth\.lerp\(\w+, (.+?), (.+)\)", expression):
+        return _values(blend[1], text) | _values(blend[2], text)
+    if record := re.fullmatch(r"(\w+)\.DEFAULT\.(\w+)\(\)", expression):
+        [path] = MAIN.rglob(f"{record[1]}.java")
+        return {tuned(path.relative_to(MAIN), record[1], record[2])}
+    if re.fullmatch(r"\w+", expression):
+        return set().union(*(_values(given, text) for given in re.findall(rf"^[ \w]*\b{expression} = ([^;]+);", text, re.M)))
+    return set()
+
+
+@functools.cache
+def server_calls():
+    """The loudest volume and the pitches at which the server's calls play each event they name. A pitch the code works out is left out."""
+    events = sound_events()
+    calls = collections.defaultdict(lambda: [0.0, set()])
+    for source in sorted(MAIN.rglob("*.java")):
+        text = source.read_text()
+        for call in re.finditer(r"\b(playSound|playTo|SpacedSounds\.play)\(", text):
+            arguments = _split(text, call.end())
+            at = next((i for i, argument in enumerate(arguments) if re.fullmatch(r"DeepSound\.[A-Z_\d]+(\.event\(\))?", argument)), None)
+            if at is None:
+                continue
+            event = events[arguments[at].split(".")[1]]
+            # playSound(..., event, source, volume, pitch); SoundPackets.playTo(player, sound, source, pitch); SpacedSounds.play(..., gap) is 1 and 1.
+            tail = arguments[at + 2 :]
+            volume, pitch = {"playSound": tail or ["1", "1"], "playTo": ["1", *(tail or ["1"])], "SpacedSounds.play": ["1", "1"]}[call[1]]
+            volumes = _values(volume, text)
+            assert volumes, f"{source.name}: the volume of {event}, {volume}, is not one this can read"
+            calls[event][0] = max(calls[event][0], *volumes)
+            calls[event][1] |= _values(pitch, text)
+    return {event: (volume, pitches) for event, (volume, pitches) in calls.items()}
+
+
+def called(event, pitch=None):
+    """The loudest volume the server plays an event at, and its pitch: `pitch` for one that its code works out, or plays at several."""
+    volume, pitches = server_calls()[event]
+    if pitch is None:
+        [pitch] = pitches
+    return volume, pitch
+
+
 def constant(path, name):
     return int(re.search(rf"int {name} = (\d+);", path.read_text())[1])
 
@@ -121,7 +189,7 @@ def repeat_ticks():
         "pod.seep_hiss": slab,
         "pod.signal_crackle": theme["decayCueFastTicks"] / 2,
         "creature.alarm_drone": tuned("creature/DrifterTuning.java", "Alarm", "droneTicks"),
-        "creature.drifter_hiss": 20,
+        "creature.drifter_hiss": constant(MAIN / "creature/Drifter.java", "SWELL_HISS_TICKS"),
         "fuel.low": constant(beep, "SLOW_INTERVAL_TICKS"),
         "alarm.fuel_critical": constant(beep, "FAST_INTERVAL_TICKS"),
         "alarm.hull_critical": constant(MAIN / "pod/HullAlarm.java", "FAST_TICKS"),
@@ -437,47 +505,33 @@ class OwnCuesTest(unittest.TestCase):
     in its file, sits at its neighbours' level, and is told apart from what it can play beside. Loudness is the loudest 0.4 s of one play, in
     LUFS, as played: the file, times its sounds.json volume, times the volume of the call."""
 
-    # Each event with the volume and pitch of its loudest call: PodSonar's 2 is clamped to 1.
+    # Each event with the volume and pitch of its loudest call, read from the Java. The game plays a volume over 1 as 1, and farther off.
     CALLS = {
-        "cargo.collect": (1.0, 1.0),
-        "cargo.full": (1.0, 1.0),
-        "fuel.refuel": (1.0, 1.0),
-        "repair.nanobots": (1.0, 1.0),
-        "pod.crash": (1.0, 0.75),
-        "scanner.ping": (1.0, 1.0),
-        "ui.confirm": (1.0, 1.0),
-        "terminal.teleport": (1.0, 1.0),
-        "transmission.incoming": (transmission_volume(), 1.0),
-        "cave_in.bolt": (1.0, 1.0),
+        **{
+            event: called(event)
+            for event in (
+                "fuel.refuel", "repair.nanobots", "scanner.ping", "ui.confirm", "terminal.teleport", "cave_in.bolt", "cargo.jettison", "cave_in.creak",
+                "cave_in.shatter", "grain.tighten", "grain.squeeze", "grain.soak", "drill.skate", "tool.winch", "tool.bolt_shot", "tool.throw", "tool.decoy",
+                "light.flare", "pod.hull_burning", "pod.lining_place", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low", "creature.alarm_drone",
+                "creature.drifter_burst",
+            )
+        },
+        "cargo.collect": called("cargo.collect", 1.0),
+        "cargo.full": called("cargo.full", 1.0),
+        "pod.crash": called("pod.crash", tuned("pod/PodCuesTuning.java", "PodCuesTuning", "crashHeavyPitch")),
+        # A great stalk plays at 0.5 to 0.7 and is loudest about here; a small one, at volume 0.8 and pitch 0.8 to 1, is 2 LU quieter.
+        "stalk.collapse": called("stalk.collapse", 0.55),
+        # Drawn: a swelling one rises from 0.7 to 1.4, below.
+        "creature.drifter_hiss": called("creature.drifter_hiss", 1.0),
+        # SuitTicker picks its event and its pitch together, and a mob's own voice is vanilla's 1 and 1.
         "suit.warning": (1.0, 1.2),
         "suit.critical": (1.0, 0.6),
-        "cargo.jettison": (1.0, 1.0),
-        "cave_in.creak": (1.0, 1.0),
-        "cave_in.shatter": (1.0, 1.0),
-        "grain.tighten": (1.0, 1.0),
-        "grain.squeeze": (1.0, 1.0),
-        "grain.soak": (1.0, 1.0),
-        "drill.skate": (1.0, 1.0),
-        "tool.winch": (1.0, 1.0),
-        "tool.bolt_shot": (1.0, 1.0),
-        "tool.throw": (1.0, 1.0),
-        "tool.decoy": (1.0, 1.0),
-        "light.flare": (1.0, 1.0),
-        # A great stalk plays at 0.5 to 0.7 and is loudest about here; a small one, at volume 0.8 and pitch 0.8 to 1, is 2 LU quieter.
-        "stalk.collapse": (1.2, 0.55),
-        "pod.hull_burning": (1.0, 1.0),
-        "pod.lining_place": (1.0, 1.0),
-        "pod.glaze_burn": (1.0, 1.0),
-        "pod.seep_hiss": (1.0, 1.0),
-        "pod.air_low": (1.0, 1.0),
-        "pod.signal_crackle": blackout_crackle(),
-        "pod.signal_lost": (ui_volumes()["pod.signal_lost"], 1.0),
         "creature.hurt": (1.0, 1.0),
         "creature.death": (1.0, 1.0),
-        "creature.alarm_drone": (1.0, 1.0),
-        "creature.drifter_hiss": (1.6, 1.0),
-        "creature.drifter_burst": (1.5, 1.0),
+        "transmission.incoming": (transmission_volume(), 1.0),
         "transmission.menace": (transmission_volume(), 1.0),
+        "pod.signal_crackle": blackout_crackle(),
+        "pod.signal_lost": (ui_volumes()["pod.signal_lost"], 1.0),
     }
     # What warns, and what only informs where it is heard (#2448).
     WARNINGS = {
@@ -624,7 +678,7 @@ class OwnCuesTest(unittest.TestCase):
         # Drifter plays it once a second as it swells, at pitch 0.7 up to 1.4: over the drill at both ends, and never cut far short of the next.
         drill = max(self.loudest(loop) for loop in self.DRILLS)
         for pitch in (0.7, 1.4):
-            self.assertGreater(self.loudest("creature.drifter_hiss", 1.6, pitch), drill + 2, pitch)
+            self.assertGreater(self.loudest("creature.drifter_hiss", self.CALLS["creature.drifter_hiss"][0], pitch), drill + 2, pitch)
         left = recipes.render("creature/drifter_hiss").left
         self.assertGreater(len(left) / recipes.RATE / 1.4, 0.6)
         steps = self.windows(left, 0.1)
@@ -707,6 +761,17 @@ class OwnCuesTest(unittest.TestCase):
         # Short: dozens of them make a hold.
         for entry in self.entries("cargo.collect"):
             self.assertLessEqual(len(recipes.render(self.name(entry)).left) / recipes.RATE, 0.3)
+
+
+class LoudCallsTest(unittest.TestCase):
+    """#2448: SoundRangeTest works out how far a sound is heard from a table of the calls louder than 1. The table has to be what the calls say."""
+
+    TABLE = REPO / "src/gametest/java/io/github/pkeppeler/deepcharter/test/SoundRangeTest.java"
+
+    def test_the_range_tests_table_is_what_the_calls_say(self):
+        events = sound_events()
+        table = {events[name]: float(volume) for name, volume in re.findall(r"LOUDER\.put\(DeepSound\.(\w+), ([\d.]+)f\);", self.TABLE.read_text())}
+        self.assertEqual({event: volume for event, (volume, _) in server_calls().items() if volume > 1}, table)
 
 
 class ChannelTest(unittest.TestCase):

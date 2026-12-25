@@ -13,7 +13,7 @@ or `...-as-played` show what a player sees; the other layer stills use night vis
 ## How to read an entry
 
 - **Vanilla:** `yes` means Minecraft's own asset or behaviour, unchanged. `partly` means vanilla content used in a new way (a vanilla block as
-  a model, a vanilla sound as a placeholder). `no` means the mod made it.
+  a model, a vanilla particle in a hazard's cue). `no` means the mod made it.
 - **Swap** says how to replace the look, in three kinds:
   - **(a) Resource-pack file.** The asset path. Replace the file and the look changes, with no code change.
   - **(b) Data.** A JSON or datapack value (dimension type, biome colour, worldgen).
@@ -667,7 +667,7 @@ Already marked placeholder in code or issues:
 - ~~**Lampless figure (behaviour):** `main/creature/LamplessFigure.java:20` ("PLACEHOLDER until the creatures session (#13)"), `CreatureRegistry.java:19`; its look is built since #250; issue #83 "M2 (placeholder): the lampless figure"~~ Done in #449 for the Retained as a mob: [ADR 0046](../adr/0046-the-retained-are-a-monster-that-never-attacks-and-the-lamp-carrier-has-its-own-files.md); the other creatures, and the Chairman, are the creatures session (#13)
 - **Pod status HUD:** `client/pod/PodStatusHud.java:19`: "Plain text readout of the ridden pod; the real HUD design comes later"
 - **Transmission texts:** `src/lang/en_us/transmission.json:10-27`: every body of T01 to T18 starts "[PLACEHOLDER Txx: the lore session writes this text]"
-- ~~**All sounds and music**~~ Done in #249, #1700 and #2448: every sound event the mod plays is ours; blocks still make Minecraft's own sounds when they are broken, placed or walked on (their `SoundType`); the layers' music slots are silent, and a private audio pack (#57) may still replace what it maps
+- ~~**All sounds and music**~~ Done in #249, #1700 and #2448: every sound event the mod plays is ours; blocks still make Minecraft's own sounds when they are broken, placed or walked on (their `SoundType`), doors, gates, buttons and plates when they move (`BlockSetType`, `WoodType`), and a piece of the crashed lander breaks with its block's own (`LanderFall`); the layers' music slots are silent, and a private audio pack (#57) may still replace what it maps
 - **Text, sounds and models in general:** `docs/PLAYING.md:45`: "only the surface and layers 1 and 2 exist, with placeholder text and models. The lore and the creatures are unfinished."
 - **Handbook chapter text test fixtures:** `src/gametest/.../evidence/HandbookScreenScenario.java` uses "PLACEHOLDER:" chapter titles; the shipped chapters do not
 
@@ -706,7 +706,7 @@ Every look that is fixed in Java and cannot be replaced by swapping a resource-p
 - **Unchanged:** the surface's sky, sun, moon, clouds, weather and night monsters (its terrain, biomes and blocks are ours since #240), the font, the hotbar and inventory screens, health and hunger bars,
   the crosshair, chat, the particle used for the tow cable, the light block, every block in the colony and the structures except the terminals, the Conduit and the Notes.
 - **Reused as the look of a mod thing:** Mole (raw copper block), Prospector (iron block), wrecks (coal block), the Gas Pocket's
-  texture (stone), what a block sounds like when it is broken, placed or walked on (its `SoundType`), the layer rock (stone).
+  texture (stone), what a block sounds like when it is broken, placed, walked on, opened or pressed, the layer rock (stone).
 
 ---
 

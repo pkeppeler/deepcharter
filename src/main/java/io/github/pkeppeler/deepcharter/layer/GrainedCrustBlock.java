@@ -9,7 +9,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
@@ -134,7 +133,7 @@ public final class GrainedCrustBlock extends Block {
     private static void absorb(ServerLevel level, BlockPos at) {
         // removeBlock would put the fluid back: it sets the block's own fluid in place of it.
         level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-        SpacedSounds.play(level, at, DeepSound.GRAIN_SOAK, SoundSource.BLOCKS, SOAK_GAP_TICKS);
+        SpacedSounds.play(level, at, DeepSound.GRAIN_SOAK, SOAK_GAP_TICKS);
         level.sendParticles(
                 ParticleTypes.SMOKE, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 6, 0.25, 0.25, 0.25, 0.01);
     }
@@ -143,6 +142,6 @@ public final class GrainedCrustBlock extends Block {
     private static void crumble(ServerLevel level, BlockPos at) {
         GrainedCrust.explainCrumble(level, at);
         level.destroyBlock(at, false);
-        SpacedSounds.play(level, at, DeepSound.GRAIN_CRUMBLE, SoundSource.BLOCKS, SpacedSounds.ONCE_A_TICK);
+        SpacedSounds.play(level, at, DeepSound.GRAIN_CRUMBLE, SpacedSounds.ONCE_A_TICK);
     }
 }

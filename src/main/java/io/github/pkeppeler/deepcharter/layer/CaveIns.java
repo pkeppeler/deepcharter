@@ -272,8 +272,7 @@ public final class CaveIns {
     /** The roof creaks, once for everyone near, in the middle of the stretch. A roof that bolts hold is silent. */
     private static void creak(ServerLevel level, BlockPos feet) {
         if (!looseRoof(level, feet).isEmpty()) {
-            SpacedSounds.play(
-                    level, feet, DeepSound.CAVE_IN_CREAK, SoundSource.BLOCKS, CaveInTuning.DEFAULT.creakTicks());
+            SpacedSounds.play(level, feet, DeepSound.CAVE_IN_CREAK, CaveInTuning.DEFAULT.creakTicks());
         }
     }
 
@@ -327,8 +326,7 @@ public final class CaveIns {
                     0.3,
                     0.3,
                     0.05);
-            SpacedSounds.play(
-                    level, rock.blockPosition(), DeepSound.CAVE_IN_SHATTER, SoundSource.BLOCKS, SHATTER_GAP_TICKS);
+            SpacedSounds.play(level, rock.blockPosition(), DeepSound.CAVE_IN_SHATTER, SHATTER_GAP_TICKS);
             rock.discard();
             return true;
         }

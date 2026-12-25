@@ -33,15 +33,15 @@ public final class SpacedSounds {
     }
 
     /** Plays {@code sound} in the middle of {@code at}, unless it played near there within {@code gap} ticks. */
-    public static void play(ServerLevel level, BlockPos at, DeepSound sound, SoundSource source, int gap) {
+    public static void play(ServerLevel level, BlockPos at, DeepSound sound, int gap) {
         if (due(level, Vec3.atCenterOf(at), sound, gap)) {
-            level.playSound(null, at, sound.event(), source);
+            level.playSound(null, at, sound.event(), SoundSource.BLOCKS);
         }
     }
 
-    /** As the other, at {@code from}, and moving with it. */
-    public static void play(ServerLevel level, Entity from, DeepSound sound, SoundSource source, int gap) {
-        if (due(level, from.position(), sound, gap)) {
+    /** Plays {@code sound} at {@code from}, moving with it, unless it played near there in this tick. */
+    public static void play(ServerLevel level, Entity from, DeepSound sound, SoundSource source) {
+        if (due(level, from.position(), sound, ONCE_A_TICK)) {
             level.playSound(null, from, sound.event(), source, 1f, 1f);
         }
     }
