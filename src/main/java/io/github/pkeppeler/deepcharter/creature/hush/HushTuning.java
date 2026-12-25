@@ -38,7 +38,7 @@ public record HushTuning(
             6,
             160,
             new Speed(0.28, 0.17, 0.1, 0.9, 0.35),
-            new Noise(6, 18, 24, 30, 26, 44, 50, 60, 90, 60, 100, 160, 0.4),
+            new Noise(6, 18, 24, 30, 26, 40, 44, 50, 60, 90, 60, 100, 160, 0.4),
             new Hold(30, 20, 1.5f, 0.03f, 120f, 40, 60),
             new Nerve(5, 0.5, 0.25, 8, 400, 600),
             new Growth(8, 5, 15));
@@ -67,6 +67,7 @@ public record HushTuning(
      * @param dig        a block broken by hand
      * @param cut        a cut at the Badger's growth
      * @param pod        a pod under its pilot's hand
+     * @param bang       a bolt driven or fired, a pod that crashes ({@code DrawSources.BANG})
      * @param tow        a pod that tows
      * @param drill      a pod's drill
      * @param decoy      a decoy or a winch ({@code DrawSources}), which it goes to before all of these
@@ -82,6 +83,7 @@ public record HushTuning(
             double dig,
             double cut,
             double pod,
+            double bang,
             double tow,
             double drill,
             double decoy,

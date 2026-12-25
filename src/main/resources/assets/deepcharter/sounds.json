@@ -25,7 +25,7 @@
 	"creature.tally_clamp": { "sounds": [{ "name": "deepcharter:creature/tally_clamp" }], "subtitle": "subtitles.deepcharter.creature.tally_clamp" },
 	"creature.tally_break": { "sounds": [{ "name": "deepcharter:creature/tally_break" }], "subtitle": "subtitles.deepcharter.creature.tally_break" },
 	"creature.tally_take": { "sounds": [{ "name": "deepcharter:creature/tally_take" }], "subtitle": "subtitles.deepcharter.creature.tally_take" },
-	"creature.hush_ripple": { "sounds": [{ "name": "deepcharter:creature/hush_ripple", "volume": 0.55 }], "subtitle": "subtitles.deepcharter.creature.hush_ripple" },
+	"creature.hush_ripple": { "sounds": [{ "name": "deepcharter:creature/hush_ripple" }], "subtitle": "subtitles.deepcharter.creature.hush_ripple" },
 	"creature.hush_lower": { "sounds": [{ "name": "deepcharter:creature/hush_lower", "volume": 0.9 }], "subtitle": "subtitles.deepcharter.creature.hush_lower" },
 	"creature.hush_hold": { "sounds": [{ "name": "deepcharter:creature/hush_hold" }], "subtitle": "subtitles.deepcharter.creature.hush_hold" },
 	"creature.hush_let_go": { "sounds": [{ "name": "deepcharter:creature/hush_let_go" }], "subtitle": "subtitles.deepcharter.creature.hush_let_go" },

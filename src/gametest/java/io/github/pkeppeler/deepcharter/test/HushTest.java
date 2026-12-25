@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.LEFT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.RIGHT;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -14,12 +15,15 @@ import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.hush.HushData;
 import io.github.pkeppeler.deepcharter.creature.hush.HushRipplePayload;
 import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
+import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodCues;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
@@ -28,7 +32,9 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.ThrownKit;
+import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HushArena;
@@ -43,12 +49,24 @@ import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -85,7 +103,7 @@ public class HushTest {
     private static final int COST_HALL = 10;
     private static final int COST_ROUNDS = 2000;
 
-    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2 * DOWN_TICKS;
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2 * HushArena.MOST_TURNS * DOWN_TICKS;
 
     private static boolean told(MockPlayer person, String key) {
         String line = Component.translatable("creature.deepcharter." + key).getString();
@@ -974,6 +992,14 @@ public class HushTest {
             slips[0] += was[0] && !held ? 1 : 0;
             was[0] = held;
             arena.pace(walker.player(), 8, since % 26 < 20 ? 0 : 6);
+            if (held && since >= 40) {
+                expect(
+                        helper,
+                        walker.player().getAttributeValue(Attributes.MOVEMENT_SPEED) < 0.05f
+                                && !walker.player().hasEffect(OreRegistry.OVERBURDENED),
+                        "the held are slow, %s, and are not told that it is a load",
+                        walker.player().getAttributeValue(Attributes.MOVEMENT_SPEED));
+            }
             if (since == 130) {
                 expect(helper, slips[0] >= 3, "it should have slipped off them %d times", slips[0]);
                 expect(
@@ -1056,6 +1082,189 @@ public class HushTest {
                         }
                         arena.succeed();
                     }
+                });
+    }
+
+    /** A thrown decoy that the Hush has silenced is gone: it rings no more. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aSilencedDecoyRingsNoMore(GameTestHelper helper) {
+        MockPlayer[] thrower = {null};
+        int[] silencedAt = {-1};
+        HushArena.start(helper, 26, arena -> thrower[0] = arena.person("HushThrower", 0, 8), arena -> {
+            // The player's own throw, that lands and sounds.
+            if (arena.ticks() == 2) {
+                var refused =
+                        ThrownKit.throwFrom(thrower[0].player(), Consumable.THROWN_DECOY, ThrownKitTuning.DEFAULT);
+                expect(helper, refused.isEmpty(), "the decoy was not thrown: %s", refused);
+            }
+            AABB hall = new AABB(arena.at(0, 0), arena.at(0, 0)).inflate(HushArena.HALF);
+            List<ThrownKitEntity> decoys = arena.level().getEntitiesOfClass(ThrownKitEntity.class, hall);
+            if (silencedAt[0] < 0) {
+                for (Vec3 sounding : DrawSources.sounding(arena.level())) {
+                    if (hall.contains(sounding)) {
+                        expect(helper, decoys.size() == 1, "one decoy sounds, %s are there", decoys.size());
+                        DrawSources.removeDecoy(arena.level(), sounding);
+                        silencedAt[0] = arena.ticks();
+                    }
+                }
+                expect(helper, arena.ticks() < 200, "the decoy should land and sound");
+            } else if (arena.ticks() - silencedAt[0] == 3) {
+                expect(helper, decoys.isEmpty(), "a silenced decoy is still there: %s", decoys);
+                arena.succeed();
+            }
+        });
+    }
+
+    /** What is loud and over at once ripples the skin: a bolt, a crash, a gas pocket, a stick set off from the seat. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itHearsBoltsCrashesGasAndDynamiteFromTheSeat(GameTestHelper helper) {
+        MockPlayer[] shooter = {null};
+        MockPlayer[] pilot = {null};
+        PodEntity[] pod = {null};
+        HushArena.start(
+                helper,
+                27,
+                arena -> {
+                    shooter[0] = arena.person("HushShooter", 9, 0);
+                    shooter[0].announceChannel(HushRipplePayload.TYPE);
+                    pod[0] = arena.pod(PodRegistry.POD, -9, 0);
+                    pilot[0] = arena.person("HushBlaster", -9, 4);
+                    expect(helper, pilot[0].player().startRiding(pod[0]), "the pilot boards");
+                },
+                arena -> {
+                    double bang = TUNING.noise().bang();
+                    double blast = TUNING.noise().blast();
+                    switch (arena.ticks()) {
+                        case 20 -> {
+                            ServerPlayer player = shooter[0].player();
+                            player.getInventory().add(new ItemStack(RepairRegistry.item(Consumable.BOLT), 4));
+                            use(player, Consumable.BOLT_DRIVER);
+                        }
+                        case 25 -> expectRipples(helper, arena, shooter[0], bang, 1, "a bolt");
+                        case 30 ->
+                            PodCues.hurtHull(
+                                    pod[0],
+                                    HullCause.HARD_LANDING,
+                                    5f,
+                                    shown -> Component.empty(),
+                                    PodCues.HitSound.CRASH,
+                                    ParticleTypes.SMOKE,
+                                    1);
+                        case 35 -> expectRipples(helper, arena, shooter[0], bang, 2, "a crash");
+                        case 40 -> GasHazard.vent(arena.level(), arena.floor().offset(0, 6, 9));
+                        case 45 -> expectRipples(helper, arena, shooter[0], blast, 1, "a gas pocket");
+                        case 50 -> {
+                            expect(helper, pod[0].onGround(), "the pod is parked");
+                            use(pilot[0].player(), Consumable.DYNAMITE);
+                        }
+                        case 55 -> {
+                            expectRipples(helper, arena, shooter[0], blast, 2, "dynamite from the seat");
+                            arena.succeed();
+                        }
+                        default -> {}
+                    }
+                });
+    }
+
+    private static void use(ServerPlayer player, Consumable item) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(RepairRegistry.item(item)));
+        player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+    }
+
+    /** That {@code witness} has seen {@code count} ripples as loud as {@code loud} over this hall so far. */
+    private static void expectRipples(
+            GameTestHelper helper, HushArena arena, MockPlayer witness, double loud, int count, String what) {
+        long seen = witness.payloadsOf(HushRipplePayload.class).stream()
+                .filter(ripple -> ripple.loud() == (float) loud)
+                .filter(ripple -> Math.abs(ripple.z() - arena.at(0, 0).z) < HushArena.HALF)
+                .count();
+        expect(helper, seen == count, "%s should ripple the skin: %s ripples of %s, not %s", what, seen, loud, count);
+    }
+
+    /** A pilot who drills beside the grown-in wreck is told what cuts it. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPilotWhoDrillsAtTheWreckIsToldToGetOut(GameTestHelper helper) {
+        MockPlayer[] pilot = {null};
+        HushArena.start(
+                helper,
+                28,
+                arena -> {
+                    // Dirt: a new Mole's drill cuts no rock down here.
+                    for (BlockPos pos : BlockPos.betweenClosed(
+                            arena.floor().offset(2, -4, -2), arena.floor().offset(6, -1, 2))) {
+                        arena.level().setBlockAndUpdate(pos, Blocks.DIRT.defaultBlockState());
+                    }
+                    PodEntity pod = arena.pod(PodRegistry.POD, 4, 0);
+                    pilot[0] = arena.person("HushDriller", 4, 4);
+                    expect(helper, pilot[0].player().startRiding(pod), "the pilot boards");
+                },
+                arena -> {
+                    pilot[0].setInput(SPRINT);
+                    if (told(pilot[0], "hush_get_out")) {
+                        arena.succeed();
+                    }
+                    expect(helper, arena.ticks() < 200, "the driller should be told");
+                });
+    }
+
+    /**
+     * A pod held in the air goes with its lone pilot as they log off, and comes back with them: it is set down then as
+     * it would have been, for no hull.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aHeldPodWhosePilotLogsOffIsSetDownAsItComesBack(GameTestHelper helper) {
+        MockPlayer[] pilot = {null};
+        PodEntity[] pod = {null};
+        CompoundTag[] saved = {null};
+        int[] backAt = {-1};
+        HushArena.start(
+                helper,
+                29,
+                arena -> {
+                    pod[0] = arena.pod(PodRegistry.PROSPECTOR, 8, 0);
+                    pilot[0] = arena.person("HushLeaver", 8, 4);
+                    expect(helper, pilot[0].player().startRiding(pod[0]), "the pilot boards");
+                    arena.wake();
+                },
+                arena -> {
+                    if (saved[0] == null) {
+                        pilot[0].setInput(JUMP);
+                        pod[0].setPos(arena.at(8, 0).add(0, FLYING_BLOCKS, 0));
+                        pod[0].setDeltaMovement(Vec3.ZERO);
+                        if (Hush.isHeld(pod[0])) {
+                            TagValueOutput output = TagValueOutput.createWithContext(
+                                    ProblemReporter.DISCARDING, arena.level().registryAccess());
+                            pod[0].saveWithoutId(output);
+                            saved[0] = output.buildResult();
+                            pilot[0].leave();
+                            expect(helper, pod[0].isRemoved(), "the game takes the pod of a lone pilot along");
+                        }
+                        expect(helper, arena.ticks() < DOWN_TICKS, "it should take the pod, it is at %s", arena.lobe());
+                    } else if (backAt[0] < 0) {
+                        Entity back = EntityType.create(
+                                        PodRegistry.PROSPECTOR,
+                                        TagValueInput.create(
+                                                ProblemReporter.DISCARDING,
+                                                arena.level().registryAccess(),
+                                                saved[0]),
+                                        arena.level(),
+                                        EntitySpawnReason.LOAD)
+                                .orElseThrow(() -> failure(helper, "the saved pod did not load"));
+                        pod[0] = (PodEntity) back;
+                        arena.level().addFreshEntity(back);
+                        backAt[0] = arena.ticks();
+                    } else if (pod[0].onGround()) {
+                        float hull = pod[0].hull();
+                        pod[0].discard();
+                        expect(
+                                helper,
+                                arena.ticks() - backAt[0] > 60,
+                                "it fell in %d ticks",
+                                arena.ticks() - backAt[0]);
+                        expect(helper, hull == pod[0].maxHull(), "the way down cost hull: %s", hull);
+                        arena.succeed();
+                    }
+                    expect(helper, backAt[0] < 0 || arena.ticks() - backAt[0] < 400, "it should be down by now");
                 });
     }
 

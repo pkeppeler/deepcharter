@@ -55,6 +55,9 @@ final class HushEar {
     /** Ticks a block broken by hand is heard for, and the least between two that one person is heard to break. */
     private static final int DIG_TICKS = 20;
 
+    /** Ticks a bolt or a crash is heard for. */
+    private static final int BANG_TICKS = 40;
+
     /** The game time at which each person was last heard to break a block. */
     private static final Map<UUID, Long> LAST_DIG = new HashMap<>();
 
@@ -73,6 +76,7 @@ final class HushEar {
         });
         ServerTickEvents.END_LEVEL_TICK.register(HushEar::tick);
         SonarEvents.PINGED.register(HushEar::pinged);
+        DrawSources.BANG.register(HushEar::banged);
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> dug(level, player, pos));
     }
 
@@ -80,6 +84,12 @@ final class HushEar {
         if (HushShape.inQuiet(ping.level(), ping.pod().getBlockY())) {
             HushTuning.Noise loud = HushTuning.DEFAULT.noise();
             echo(ping.level(), top(ping.pod()), loud.ping(), loud.pingTicks());
+        }
+    }
+
+    private static void banged(ServerLevel level, Vec3 at) {
+        if (HushShape.inQuiet(level, (int) Math.floor(at.y))) {
+            echo(level, at, HushTuning.DEFAULT.noise().bang(), BANG_TICKS);
         }
     }
 

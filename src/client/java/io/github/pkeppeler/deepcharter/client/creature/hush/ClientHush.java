@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.creature.hush.HushRipplePayload;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.creature.hush.HushStatePayload;
-import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -33,7 +32,7 @@ public final class ClientHush {
     static final class Ripple {
         final double x;
         final double z;
-        /** How strongly it shows, 0 to 1. */
+        /** How strongly it shows: 1 is a crest some 1 block high. */
         final double strength;
 
         int age;
@@ -41,10 +40,16 @@ public final class ClientHush {
         Ripple(HushRipplePayload from) {
             x = from.x();
             z = from.z();
-            // Full strength at a decoy's loudness.
-            strength = Mth.clamp(from.loud() / HushTuning.DEFAULT.noise().decoy(), 0.15, 1);
+            strength = Math.min(MOST, FAINTEST + from.loud() / DOUBLED);
         }
     }
+
+    /** What the faintest noise shows at, so that a step is seen from the floor, some 29 blocks under the skin. */
+    private static final double FAINTEST = 0.4;
+    /** The loudness that adds 1 to that. */
+    private static final double DOUBLED = 45;
+
+    static final double MOST = 2;
 
     private static final class Moving {
         HushShape.Lobe before;

@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -48,6 +50,21 @@ public final class DrawSources {
     private static final Map<ResourceKey<Level>, List<Flare>> FLARES = new HashMap<>();
     private static final Map<ResourceKey<Level>, List<Decoy>> DECOYS = new HashMap<>();
     private static final Map<ResourceKey<Level>, Map<BlockPos, Tower>> TOWERS = new HashMap<>();
+
+    /**
+     * A person or a pod has made a noise that is over at once and carries: a bolt driven or fired, a pod that crashes.
+     * Fires on the server thread. The Hush hears it; what goes to the drill does not.
+     */
+    public static final Event<Bang> BANG = EventFactory.createArrayBacked(Bang.class, listeners -> (level, at) -> {
+        for (Bang listener : listeners) {
+            listener.onBang(level, at);
+        }
+    });
+
+    @FunctionalInterface
+    public interface Bang {
+        void onBang(ServerLevel level, Vec3 at);
+    }
 
     private DrawSources() {}
 

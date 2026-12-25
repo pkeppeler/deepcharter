@@ -40,7 +40,8 @@ import org.slf4j.LoggerFactory;
  */
 public class HushSoloTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(HushSoloTest.class);
-    private static final int HALL = 9;
+    /** A hall of its own, before the first of those that {@link HushTest} shares. */
+    private static final int HALL = -1;
     /** The Prospector's place, east of the wreck, under the shaft it leaves by. */
     private static final double POD_EAST = 8;
     /** The longest the whole of it may take: the three minutes the thrown kit's prices were set for. */

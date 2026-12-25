@@ -176,7 +176,7 @@ public final class HushRenderer {
                         * (Math.exp(-off * off / 5) + 0.5 * Math.exp(-(off + 5) * (off + 5) / 4));
             }
         }
-        return Math.min(1.2, wave);
+        return Math.min(ClientHush.MOST, wave);
     }
 
     private static double sag(int gx, int gz) {

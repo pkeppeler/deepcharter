@@ -102,8 +102,8 @@ public final class PodCharge {
     }
 
     /**
-     * A charge of any kind has gone off, a pod's, a thrown, a dropped or a set one. Fires on the server thread after
-     * the blast has cleared rock and hurt pods, with the volume it blew in.
+     * A charge of any kind has gone off, a pod's, a thrown, a dropped or a set one, or a gas pocket. Fires on the
+     * server thread after the blast has cleared rock and hurt pods, with the volume it blew in.
      */
     public static final Event<Blasted> BLASTED =
             EventFactory.createArrayBacked(Blasted.class, listeners -> (level, volume) -> {

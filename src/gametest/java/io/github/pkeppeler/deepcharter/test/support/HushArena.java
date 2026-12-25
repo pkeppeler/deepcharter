@@ -9,10 +9,13 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -30,6 +33,20 @@ public final class HushArena {
     public static final int Z = 17_032;
     /** Blocks between two halls. */
     public static final int APART = 128;
+
+    /** The halls there are. */
+    private static final int HALLS = 8;
+    /** Ticks a hall rests between two tests, in which the last noise of the one is over ({@code Noise.blastTicks}). */
+    private static final int QUIET_TICKS = HushTuning.DEFAULT.noise().blastTicks() + 20;
+
+    /** The most tests that share a hall, for a test's {@code maxTicks}. */
+    public static final int MOST_TURNS = 4;
+
+    /** The tests that wait for each hall, the one in it first. */
+    private static final Map<Integer, List<GameTestInfo>> QUEUES = new HashMap<>();
+
+    /** What the last test in each hall left, if it failed. */
+    private static final Map<Integer, HushArena> LAST = new HashMap<>();
 
     /** How far over the Quiet's lowest row the floor lies: about the shrine's. */
     private static final int ROWS_UP = 19;
@@ -62,31 +79,58 @@ public final class HushArena {
     }
 
     /**
-     * Builds hall {@code index} once its chunks tick, runs {@code begin} in it, then {@code each} on every tick after.
+     * Builds a hall once its chunks tick, runs {@code begin} in it, then {@code each} on every tick after. Tests whose
+     * {@code index} is the same modulo {@link #HALLS} take turns in one hall: a hall for each would have the batch wait
+     * minutes for its rock.
      */
     public static void start(GameTestHelper helper, int index, Consumer<HushArena> begin, Consumer<HushArena> each) {
         ServerLevel level = TestLayers.level(helper, HushShape.LAYER);
         int y = Zones.span(TestLayers.band(level, HushShape.LAYER), HushShape.ZONE)
                         .low()
                 + ROWS_UP;
-        BlockPos floor = new BlockPos(X, y, Z + index * APART);
+        int hall = index % HALLS;
+        BlockPos floor = new BlockPos(X, y, Z + hall * APART);
         List<BlockPos> chunks = new ArrayList<>();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 chunks.add(floor.offset(dx * HALF, 0, dz * HALF));
             }
         }
+        GameTestInfo self = MockPlayers.testInfo(helper);
+        List<GameTestInfo> queue = QUEUES.computeIfAbsent(hall, key -> new ArrayList<>());
+        queue.removeIf(GameTestInfo::isDone);
+        queue.add(self);
         HushArena[] made = {null};
+        boolean[] loaded = {false};
+        long[] freeAt = {queue.size() > 1 ? Long.MAX_VALUE : 0};
+        Runnable build = TestSites.attributed(() -> {
+            HushArena before = LAST.remove(hall);
+            if (before != null) {
+                before.clear();
+            }
+            DrawSources.sounding(level).stream()
+                    .filter(decoy -> decoy.distanceTo(Vec3.atCenterOf(floor)) < APART / 2.0)
+                    .forEach(decoy -> DrawSources.removeDecoy(level, decoy));
+            HushArena arena = new HushArena(helper, level, floor);
+            LAST.put(hall, arena);
+            begin.accept(arena);
+            made[0] = arena;
+        });
+        FarChunks.awaitAllEntityTicking(helper, level, chunks, () -> loaded[0] = true);
         TestTicks.each(helper, () -> {
             if (made[0] != null) {
                 made[0].ticks++;
                 each.accept(made[0]);
+                return;
             }
-        });
-        FarChunks.awaitAllEntityTicking(helper, level, chunks, () -> {
-            HushArena arena = new HushArena(helper, level, floor);
-            begin.accept(arena);
-            made[0] = arena;
+            long now = level.getGameTime();
+            queue.removeIf(GameTestInfo::isDone);
+            if (freeAt[0] == Long.MAX_VALUE && queue.getFirst() == self) {
+                freeAt[0] = now + QUIET_TICKS;
+            }
+            if (loaded[0] && now >= freeAt[0]) {
+                build.run();
+            }
         });
     }
 

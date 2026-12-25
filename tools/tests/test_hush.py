@@ -48,7 +48,11 @@ class HushTextureTest(unittest.TestCase):
 
     def test_a_blow_is_over_before_the_same_persons_next(self):
         strand = 20 * len(recipes.render("creature/hush_strand").left) / recipes.RATE
-        self.assertLessEqual(strand / 1.9, 15)  # Hush.BLOW_PITCH, HushTuning.Growth.cutTicks
+        pitch = float(re.search(r"float BLOW_PITCH = ([\d.]+)f;", (ROOT / JAVA / "Hush.java").read_text())[1])
+        tuning = (ROOT / JAVA / "HushTuning.java").read_text()
+        names = re.findall(r"int (\w+)", re.search(r"record Growth\(([^)]*)\)", tuning)[1])
+        values = re.search(r"new Growth\(([^)]*)\)", tuning)[1].split(",")
+        self.assertLessEqual(strand / pitch, int(dict(zip(names, values, strict=True))["cutTicks"]))
 
 
 if __name__ == "__main__":
