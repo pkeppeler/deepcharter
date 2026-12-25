@@ -81,14 +81,14 @@ public class CrashedLanderTest {
     private static final int LEAST_SEEN = 15;
 
     /** Where the test builds them, in the sample world: the foot of each, with room for either way round. */
-    private static final int SITE_X = 171_056;
+    private static final int SITE_X = 172_080;
 
     private static final int SOUTHERN_Z = 171_032;
     private static final int NORTHERN_Z = 171_096;
     private static final int GROUND = 70;
 
     /** The stair's post, between the two, a chunk's edge under the stair's middle. */
-    private static final int STAIR_X = 171_044;
+    private static final int STAIR_X = 172_068;
 
     private static final int STAIR_Z = 171_070;
 
@@ -558,7 +558,7 @@ public class CrashedLanderTest {
 
     /**
      * A second cut into what is coming down drops nothing twice and holds nothing up: 32 crates round a post, which
-     * give a plank to three each.
+     * give one to three salvage timber each.
      */
     @GameTest(maxTicks = 60)
     public void aSecondCutHalfWayDownDropsNothingTwice(GameTestHelper helper) {
@@ -580,7 +580,7 @@ public class CrashedLanderTest {
         helper.runAfterDelay(2, () -> {
             expect(helper, helper.getBlockState(new BlockPos(2, 4, 2)).is(SurfaceBlocks.SALVAGE_CRATE), "all down");
             expect(helper, helper.getBlockState(new BlockPos(2, 7, 2)).isAir(), "none down");
-            // A standing crate gives a plank at least.
+            // A standing crate gives one salvage timber at least.
             BlockPos falling = helper.absolutePos(new BlockPos(2, 4, 2));
             List<ItemStack> again =
                     Block.getDrops(helper.getLevel().getBlockState(falling), helper.getLevel(), falling, null);
@@ -594,7 +594,7 @@ public class CrashedLanderTest {
                     expect(helper, helper.getBlockState(pos).isAir(), "%s hangs", pos);
                 }
             }
-            int planks = helper
+            int timber = helper
                     .getLevel()
                     .getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(3))
                     .stream()
@@ -607,7 +607,7 @@ public class CrashedLanderTest {
                             .anyMatch(sound -> sound.getPath().endsWith(".break")),
                     "it came down without a sound: %s",
                     mock.soundsInTheWorld());
-            expect(helper, planks >= round && planks <= 3 * round, "%s crates gave %s planks", round, planks);
+            expect(helper, timber >= round && timber <= 3 * round, "%s crates gave %s salvage timber", round, timber);
             helper.succeed();
         });
     }
