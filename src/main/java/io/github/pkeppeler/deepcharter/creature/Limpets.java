@@ -15,10 +15,14 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.OnFoot;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -44,7 +48,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /**
  * What brings limpets (#921): heat in layer 4's water, a pod's drill or a block dug by hand. Each pod and each person
@@ -203,8 +206,8 @@ public final class Limpets {
     }
 
     /**
-     * Sends one to {@code source}, if there is a spot for it and a place on the rock for it to start
-     * from.
+     * Sends one to {@code source}, if there is a spot for it and a place on the rock for it to start from, with a way
+     * through the water to the drill.
      */
     public static void send(ServerLevel level, Entity source, RandomSource random) {
         LimpetTuning tuning = LimpetTuning.DEFAULT;
@@ -216,38 +219,68 @@ public final class Limpets {
         if (about.size() >= tuning.areaCap() || coming >= Math.min(tuning.coming(), room)) {
             return;
         }
-        for (int attempt = 0; attempt < tuning.tries(); attempt++) {
-            Vec3 way = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).normalize();
-            double far = tuning.minBlocks() + random.nextDouble() * (tuning.maxBlocks() - tuning.minBlocks());
-            BlockPos cell = BlockPos.containing(source.position().add(way.scale(far)));
-            Direction face = rockFace(level, cell, random);
-            if (face != null) {
-                place(level, source, cell, face);
-                return;
-            }
+        List<Rock> rocks = rocks(level, source);
+        if (!rocks.isEmpty()) {
+            Rock rock = rocks.get(random.nextInt(rocks.size()));
+            place(level, source, rock.cell(), rock.out());
         }
     }
 
     /**
-     * The way out of a rock face that bounds the water cell {@code cell}, one of them by chance, where a limpet could
-     * sit unseen till now; null for none.
+     * A face of rock that a limpet can sit on.
+     *
+     * @param cell the water cell it bounds
+     * @param out  the way out of the rock
      */
-    private static @Nullable Direction rockFace(ServerLevel level, BlockPos cell, RandomSource random) {
+    private record Rock(BlockPos cell, Direction out) {}
+
+    /**
+     * Every rock face from which a limpet can swim to {@code source}, near enough and not too near: the water is
+     * followed out from the hull, each cell of it once, so water behind a wall has none, and the cost is at most the
+     * ball of {@code maxBlocks}, paid only for a roll that comes up.
+     */
+    private static List<Rock> rocks(ServerLevel level, Entity source) {
+        LimpetTuning tuning = LimpetTuning.DEFAULT;
+        double most = tuning.maxBlocks() * tuning.maxBlocks();
+        double least = tuning.minBlocks() * tuning.minBlocks();
+        Vec3 from = source.position();
         LoadedBlocks blocks = new LoadedBlocks(level);
-        if (!level.isPositionEntityTicking(cell)
-                || !blocks.getBlockState(cell).getFluidState().is(FluidTags.WATER)
-                || !blocks.getBlockState(cell).getCollisionShape(blocks, cell).isEmpty()
-                || !level.getBiome(cell).is(WATERS)) {
-            return null;
-        }
-        for (Direction out : Direction.allShuffled(random)) {
-            BlockPos rock = cell.relative(out.getOpposite());
-            BlockState state = blocks.getBlockState(rock);
-            if (state.isFaceSturdy(blocks, rock, out)) {
-                return out;
+        Set<BlockPos> seen = new HashSet<>();
+        ArrayDeque<BlockPos> next = new ArrayDeque<>();
+        AABB beside = source.getBoundingBox().inflate(1);
+        for (BlockPos cell : BlockPos.betweenClosed(
+                BlockPos.containing(beside.getMinPosition()), BlockPos.containing(beside.getMaxPosition()))) {
+            if (open(blocks, cell) && seen.add(cell.immutable())) {
+                next.add(cell.immutable());
             }
         }
-        return null;
+        List<Rock> rocks = new ArrayList<>();
+        while (!next.isEmpty()) {
+            BlockPos cell = next.remove();
+            boolean sits = cell.distToCenterSqr(from) >= least
+                    && level.isPositionEntityTicking(cell)
+                    && level.getBiome(cell).is(WATERS);
+            for (Direction way : Direction.values()) {
+                BlockPos beyond = cell.relative(way);
+                if (seen.contains(beyond) || beyond.distToCenterSqr(from) > most) {
+                    continue;
+                }
+                if (open(blocks, beyond)) {
+                    seen.add(beyond);
+                    next.add(beyond);
+                } else if (sits && blocks.getBlockState(beyond).isFaceSturdy(blocks, beyond, way.getOpposite())) {
+                    rocks.add(new Rock(cell, way.getOpposite()));
+                }
+            }
+        }
+        return rocks;
+    }
+
+    /** Whether {@code cell} is water with nothing in the way. */
+    private static boolean open(LoadedBlocks blocks, BlockPos cell) {
+        BlockState state = blocks.getBlockState(cell);
+        return state.getFluidState().is(FluidTags.WATER)
+                && state.getCollisionShape(blocks, cell).isEmpty();
     }
 
     /** Puts one on the rock, stirring, and tells who drew it: they have the time it stirs and swims to answer. */

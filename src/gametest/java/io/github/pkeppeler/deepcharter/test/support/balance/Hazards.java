@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
@@ -9,12 +10,16 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodSteeringTuning;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 
 /**
@@ -37,6 +42,9 @@ final class Hazards {
     private double quenched;
     private double paused;
     private double harm;
+    /** Seconds the drill has worked. */
+    private double drilled;
+
     /** Blocks of spoil in the hopper's bay. */
     private double spoil;
 
@@ -101,6 +109,41 @@ final class Hazards {
         harm += times * points;
         hull.hit(times, points);
     }
+
+    /**
+     * Limpets that seal onto the hull on average (#921) while the drill works {@code seconds} more: none comes in the
+     * first of them. Each is shed at its knock, long before it cracks a seal, so it costs time and fuel ({@link
+     * #shedding}) and no hull.
+     */
+    double limpets(ZoneOre zone, double seconds) {
+        double warm = LimpetTuning.DEFAULT.warmTicks() / TICKS_PER_SECOND;
+        double before = Math.max(0, drilled - warm);
+        drilled += seconds;
+        return (Math.max(0, drilled - warm) - before) / 60 * zone.danger().limpetsPerMinute();
+    }
+
+    /**
+     * What it costs a pilot alone to be rid of one: seconds, and litres. A radiator lets them sprint the hull hot.
+     * Without one they leave the water, up half a zone to the last cave they came through, and come back.
+     *
+     * @param rows   rows of the zone
+     * @param mass   what the pod carries
+     */
+    Shedding shedding(double rows, double mass) {
+        PodStats stats = fit.stats();
+        double moving = stats.movingLitresPerSecond();
+        double idle = stats.idleLitresPerSecond();
+        int hot = PodLimpets.heatSeconds(pod);
+        if (hot > 0) {
+            return new Shedding(hot, hot * (moving * PodSteeringTuning.DEFAULT.sprintBurn() + idle));
+        }
+        double seconds = Dive.upSeconds(stats, rows / 2, mass)
+                + PodLimpetTuning.DEFAULT.drySeconds()
+                + Dive.downSeconds(rows / 2);
+        return new Shedding(seconds, seconds * (moving + idle));
+    }
+
+    record Shedding(double seconds, double litres) {}
 
     /** {@code part} of a row further down, {@code depth} metres under the surface. */
     void row(ZoneOre zone, int depth, double part) {

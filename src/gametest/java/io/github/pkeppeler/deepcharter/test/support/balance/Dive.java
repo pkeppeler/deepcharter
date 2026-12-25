@@ -46,6 +46,7 @@ import org.jspecify.annotations.Nullable;
  * @param spare     the share of the tank left on landing
  * @param cutShort  the chance that the pilot went home early for the hull's sake
  * @param wreck     the chance that it ended in a wreck
+ * @param limpets   limpets that seal onto the hull of a dive that nothing cuts short
  * @param harm      hull points that the rock takes on average from a dive that nothing cuts short
  */
 public record Dive(
@@ -61,6 +62,7 @@ public record Dive(
         double spare,
         double cutShort,
         double wreck,
+        double limpets,
         double harm) {
     private static final double TICKS_PER_SECOND = 20;
 
@@ -108,9 +110,11 @@ public record Dive(
         return 0;
     }
 
+    static final int FLOODED = 4;
+
     /** Layer 4, the Drowned Deep: its caverns are under water, which drags a pod's drive. */
     private static boolean flooded(int layer) {
-        return layer == 4;
+        return layer == FLOODED;
     }
 
     static double downSeconds(double rows) {
@@ -158,11 +162,14 @@ public record Dive(
         double drilling = stats.drillingLitresPerSecond() + stats.idleLitresPerSecond();
         double leastClimb = pilot.get(Assumption.LEAST_CLIMB) * EarlyRunModel.climbSpeed(stats, 0f);
         double waste = 1 - zone.chanceInRock();
+        double zoneRows = CampaignBands.layer(layer).height()
+                / (double) EarlyRunModel.zoneNames(layer).size();
         double oreInSlab = 1 - Math.pow(waste, chassis.slabCells());
         Hazards hazards = new Hazards(pilot, fit);
         double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft), (float) hazards.extraMass());
         double turnBack = pilot.get(Assumption.TURN_BACK);
         Sum sum = new Sum(prices, layer, zone.companyRock() ? pilot.get(Assumption.CHARGES) : 0);
+        double sealed = 0;
         double cutShort = 0;
         double wreck = 0;
         End end;
@@ -236,6 +243,13 @@ public record Dive(
             double pause = hazards.takePause();
             work += pause;
             litres += pause * stats.idleLitresPerSecond();
+            double limpets = hazards.limpets(zone, part * drill);
+            if (limpets > 0) {
+                sealed += limpets;
+                Hazards.Shedding each = hazards.shedding(zoneRows, mass + hazards.extraMass());
+                work += limpets * each.seconds();
+                litres += limpets * each.litres();
+            }
             HullChance.Leaving hurt = hazards.hull().turnBack(turnBack);
             double lost = hazards.hull().takeWrecked();
             if (hurt.share() + lost > 0) {
@@ -275,6 +289,7 @@ public record Dive(
                 1 - (litres + up * moving) / stats.tankLitres(),
                 cutShort,
                 wreck,
+                sealed,
                 hazards.harm());
     }
 

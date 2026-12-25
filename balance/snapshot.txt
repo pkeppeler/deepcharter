@@ -115,8 +115,8 @@ dive spore_fields: 3.9 minutes, 7 ores for $3,900, $590 spent, home on weight, 9
 dive quiet: 4.7 minutes, 7 ores for $7,600, $550 spent, home on weight, 69 in 100 cut short and 0.0 wrecked
 dive seep: 2.9 minutes, 10 ores for $13,000, $1,000 spent, home on weight, 90 in 100 cut short and 0.0 wrecked
 dive drowned_road: 2.8 minutes, 8 ores for $12,000, $1,000 spent, home on weight, 99 in 100 cut short and 0.0 wrecked
-dive black_water: 3.2 minutes, 8 ores for $13,000, $1,000 spent, home on weight, 97 in 100 cut short and 0.0 wrecked
-dive basin: 2.9 minutes, 5 ores for $19,000, $1,000 spent, home on weight, 99 in 100 cut short and 0.0 wrecked
+dive black_water: 3.3 minutes, 8 ores for $13,000, $1,000 spent, home on weight, 97 in 100 cut short and 0.0 wrecked
+dive basin: 3.0 minutes, 5 ores for $19,000, $1,000 spent, home on weight, 99 in 100 cut short and 0.0 wrecked
 upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 3, straight down 3
 upgrade cargo_bay 2: $1,550, solo 56 min (44 to 65), straight down 46, crew of 4 first 50, all 52, straight down 32
 upgrade cargo_bay 3: $3,100, solo 180 min (150 to 230), straight down 60, crew of 4 first 170, all 190, straight down 50
@@ -215,11 +215,11 @@ answer crew layer 4: the last of 4 is ready 15 min after the first
 answer payoff cargo_bay 1: in layer 1, haul +21%, reach 0%, survive -10%, in a crew of 4 +21% at most
 answer payoff cargo_bay 2: in layer 1, haul +14%, reach 0%, survive -27%, in a crew of 4 +14% at most
 answer payoff cargo_bay 3: in layer 3, haul +13%, reach 0%, survive -14%, in a crew of 4 +13% at most
-answer payoff cargo_bay 4: in layer 4, haul +9.1%, reach 0%, survive -15%, in a crew of 4 +9.1% at most
+answer payoff cargo_bay 4: in layer 4, haul +8.9%, reach 0%, survive -15%, in a crew of 4 +8.8% at most
 answer payoff drill 1: in layer 1, haul +9.8%, reach 0%, survive -4.3%, in a crew of 4 +9.8% at most
 answer payoff drill 2: in layer 2, haul +11%, reach 0%, survive -2.8%, in a crew of 4 +6.0% at most
 answer payoff drill 3: in layer 2, haul +6.1%, reach 0%, survive 0%, in a crew of 4 +3.8% at most
-answer payoff drill 4: in layer 4, haul +6.1%, reach 0%, survive 0%, in a crew of 4 +6.1% at most
+answer payoff drill 4: in layer 4, haul +6.7%, reach 0%, survive 0%, in a crew of 4 +6.7% at most
 answer payoff fuel_tank 1: in layer 1, haul +16%, reach +30%, survive -20%, in a crew of 4 +30% at most
 answer payoff fuel_tank 2: in layer 1, haul +1.0%, reach +31%, survive -0.2%, in a crew of 4 +31% at most
 answer payoff fuel_tank 3: in layer 3, haul -0.8%, reach +47%, survive +0.1%, in a crew of 4 +47% at most
@@ -235,7 +235,7 @@ answer payoff engine 4: in layer 3, haul +14%, reach 0%, survive 0%, in a crew o
 answer payoff radiator 1: in layer 2, haul +4.3%, reach 0%, survive +17%, in a crew of 4 +17% at most
 answer payoff radiator 2: in layer 2, haul +7.9%, reach 0%, survive +26%, in a crew of 4 +26% at most
 answer payoff radiator 3: in layer 3, haul +3.0%, reach 0%, survive +25%, in a crew of 4 +25% at most
-answer payoff radiator 4: in layer 4, haul +3.1%, reach 0%, survive +54%, in a crew of 4 +54% at most
+answer payoff radiator 4: in layer 4, haul +3.3%, reach 0%, survive +54%, in a crew of 4 +54% at most
 answer payoff liner 1: in layer 1, haul -5.7%, reach 0%, survive +158%, in a crew of 4 +74% at most
 answer payoff liner 2: in layer 2, haul +1.8%, reach 0%, survive +32%, in a crew of 4 +32% at most
 answer payoff sounder 1: in layer 2, haul +15%, reach 0%, survive +76%, in a crew of 4 +76% at most
@@ -291,8 +291,8 @@ answer stakes layer 2, one player: minutes of digging for a wreck towed home 1.4
 answer stakes layer 2, a crew of 4: minutes of digging for a wreck towed home 0.3, a wreck given up 3.4, its main parts bought again 6.9, a dry tank 0.1, a lost hold 0.8, a gas pocket 0.1, lava 0.0
 answer stakes layer 3, one player: minutes of digging for a wreck towed home 1.2, a wreck given up 12.1, its main parts bought again 26.9, a dry tank 0.1, a lost hold 4.4, a gas pocket 0.1, lava 0.0
 answer stakes layer 3, a crew of 4: minutes of digging for a wreck towed home 0.3, a wreck given up 3.0, its main parts bought again 6.7, a dry tank 0.0, a lost hold 1.1, a gas pocket 0.0, lava 0.0
-answer stakes layer 4, one player: minutes of digging for a wreck towed home 1.2, a wreck given up 11.8, its main parts bought again 21.5, a dry tank 0.0, a lost hold 3.0, a gas pocket 0.0, lava 0.0
-answer stakes layer 4, a crew of 4: minutes of digging for a wreck towed home 0.3, a wreck given up 3.0, its main parts bought again 5.4, a dry tank 0.0, a lost hold 0.7, a gas pocket 0.0, lava 0.0
+answer stakes layer 4, one player: minutes of digging for a wreck towed home 1.2, a wreck given up 12.1, its main parts bought again 21.9, a dry tank 0.0, a lost hold 3.0, a gas pocket 0.0, lava 0.0
+answer stakes layer 4, a crew of 4: minutes of digging for a wreck towed home 0.3, a wreck given up 3.0, its main parts bought again 5.5, a dry tank 0.0, a lost hold 0.8, a gas pocket 0.0, lava 0.0
 answer choice layer 2, one player: ready after haul first 44, reach first 48, survive first 145 min, WARNING: over 1.5 times as long
 answer choice layer 3, one player: ready after haul first 100, reach first 105, survive first 175 min, WARNING: over 1.5 times as long
 answer choice layer 4, one player: ready after haul first 180, reach first 190, survive first 250 min

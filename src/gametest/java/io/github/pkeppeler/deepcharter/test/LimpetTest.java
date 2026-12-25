@@ -406,6 +406,35 @@ public class LimpetTest {
         server.getGameRules().set(GameRules.SPAWN_MOBS, on, server);
     }
 
+    /**
+     * None starts from rock with no way through the water to the drill: a pod walled in draws none from the water
+     * behind the wall, and one through a gap in it.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void noneComesFromWaterThatDoesNotReachThePod(GameTestHelper helper) {
+        Dive[] into = {null};
+        dive(helper, 15, PodRegistry.POD, Map.of(), 1, into).thenExecute(() -> {
+            Dive dive = into[0];
+            for (BlockPos cell : BlockPos.betweenClosed(dive.x - 5, FLOOR, Z - 5, dive.x + 5, FLOOR + 5, Z + 5)) {
+                if (Math.abs(cell.getX() - dive.x) == 5 || Math.abs(cell.getZ() - Z) == 5 || cell.getY() == FLOOR + 5) {
+                    dive.level.setBlock(cell, LayerBlocks.SILTSTONE.defaultBlockState(), STILL);
+                }
+            }
+            for (int n = 0; n < 5; n++) {
+                expect(helper, !dive.sends(dive.pod), "it can swim to no pod behind a wall");
+            }
+            for (BlockPos cell : BlockPos.betweenClosed(dive.x + 5, FLOOR + 1, Z - 1, dive.x + 5, FLOOR + 3, Z + 1)) {
+                dive.level.setBlock(cell, Blocks.WATER.defaultBlockState(), STILL);
+            }
+            boolean came = false;
+            for (int n = 0; n < 5 && !came; n++) {
+                came = dive.sends(dive.pod);
+            }
+            expect(helper, came, "one should come through the gap");
+            end(into).run();
+        });
+    }
+
     /** One on its way stops where it is when the drill does, and after a while of quiet gives up. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aPodThatStopsDrillingIsLeftAlone(GameTestHelper helper) {

@@ -4195,7 +4195,7 @@ The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger
 
 | When | What happens | What they see and hear |
 |---|---|---|
-| After 20 s of drilling under water in layer 4 | A drill draws one: 0.5 a minute of drilling in the Seep, 0.6 in the Drowned Road, 0.8 in Black Water, 1.0 in the Basin | nothing yet |
+| After 8 s of drilling under water in layer 4 | A drill draws one: 1.2 a minute of drilling in the Seep, 1.5 in the Drowned Road, 1.8 in Black Water, 2.2 in the Basin | nothing yet |
 | It stirs, 3 s | A lump of the rock 8 to 20 blocks off lifts and shows a pale rim | stone grinding, and "Stone stirs toward the drill's heat. Stop drilling: it gives up." |
 | It swims, 3 blocks a second | Its foot comes first. If the drill is quiet for a second it hangs where it is, and after 10 s it gives up | the lit rim in the dark; the navigator's ping reads it as something that moved |
 | It seals on, on the back or a side | No cost | three knocks through the hull for everyone aboard, a line, the readout "LIMPETS 1: SEAL CRACKS IN 30 S" with the way off under it; the first time, all of it in chat |

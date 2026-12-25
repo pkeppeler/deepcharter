@@ -16,7 +16,6 @@ import java.util.List;
  * @param areaBlocks      the reach of {@code areaCap}
  * @param minBlocks       how near the drill, at least, one appears on the rock
  * @param maxBlocks       how far off, at most
- * @param tries           places looked at for one
  * @param stirTicks       ticks it stirs on the rock, open and lit, before it lets go of it
  * @param speed           blocks a tick it swims
  * @param quietTicks      ticks without drilling after which one on its way stops where it is, listening
@@ -36,7 +35,6 @@ public record LimpetTuning(
         double areaBlocks,
         double minBlocks,
         double maxBlocks,
-        int tries,
         int stirTicks,
         double speed,
         int quietTicks,
@@ -46,12 +44,13 @@ public record LimpetTuning(
         double personBlocks,
         int shutTicks) {
     /**
-     * (A) 20 s of drilling under water before the first, so a pod that has just come down is left alone. Then about one
-     * every two minutes of drilling in the Seep and one a minute in the Basin; a dive there drills for about one. It
-     * swims 3 blocks a second: a pod's cruise in water is 2.4, its sprint 4.8 and its climb 6.4, so leaving outruns it.
+     * (A) 8 s of drilling under water before the first, so a pod that has just come down is left alone. A good pod's
+     * dive there drills for about half a minute, by the balance model: at these rates it meets about one limpet in two
+     * dives in the Seep and one a dive in the Basin. It swims 3 blocks a second: a pod's cruise in water is 2.4, its
+     * sprint 4.8 and its climb 6.4, so leaving outruns it.
      */
     public static final LimpetTuning DEFAULT = new LimpetTuning(
-            400, 100, List.of(0.5, 0.6, 0.8, 1.0), 40, 1, 6, 48, 8, 20, 48, 60, 0.15, 20, 200, 600, 0.7, 5, 100);
+            160, 100, List.of(1.2, 1.5, 1.8, 2.2), 40, 1, 6, 48, 8, 16, 60, 0.15, 20, 200, 600, 0.7, 5, 100);
 
     private static final double TICKS_PER_MINUTE = 1200;
 
@@ -67,7 +66,6 @@ public record LimpetTuning(
                 || areaBlocks < maxBlocks
                 || minBlocks <= 0
                 || maxBlocks < minBlocks
-                || tries < 1
                 || stirTicks < 1
                 || speed <= 0
                 || quietTicks < 1

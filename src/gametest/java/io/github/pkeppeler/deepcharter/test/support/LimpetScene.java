@@ -63,6 +63,11 @@ public final class LimpetScene {
         }
     }
 
+    /** Takes the water out of the cavern but for {@code rows} on its floor. */
+    public static void drain(ServerLevel level, int rows) {
+        RoomCarver.carve(level, X - HALF, X + HALF, FLOOR_Y + rows, FLOOR_Y + HEIGHT, Z - BACK, Z + AHEAD, Blocks.AIR);
+    }
+
     /** A pod of {@code type} at rest in the middle, with {@code parts} on it, {@code riders} aboard in that order. */
     // seats-pod: adds the pod and seats its riders
     public static PodEntity pod(
