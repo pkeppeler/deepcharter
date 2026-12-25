@@ -52,12 +52,13 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static final int CUBE_FACE = 1;
     /** The sides of a column; two of them lie along an axis and four are slanted. */
     private static final int SIX_SIDES = 6;
+    /** The least red of a pixel that counts as the lit backdrop's. */
+    private static final int LIT = 30;
     /**
-     * Pixels of the backdrop the core's still may show and the lining's not. A clean pair shows none, but the core
-     * holds back light the lining lets through, so a dim pixel at an edge may count as the backdrop's colour in one of
-     * them alone. A face left open shows hundreds.
+     * The same in the lining's still, which the core's is held against: lower, since a torch's light flickers by a step
+     * from one still to the next and would tip a pixel at the limit over it in one of them alone.
      */
-    private static final int EDGE_PIXELS = 5;
+    private static final int LIT_IN_REFERENCE = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -105,7 +106,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         for (int view = 0; view < VIEWS; view++) {
             stand(context, server, corner, view);
             String name = "columnar-" + wall.name().toLowerCase(Locale.ROOT) + how + "-" + view;
-            int seen = magenta(context.takeScreenshot(name)).cardinality();
+            int seen = magenta(context.takeScreenshot(name), LIT).cardinality();
             LOGGER.info("[columnar] {}: {} pixels of the backdrop", name, seen);
             if (seen > 0) {
                 faults.add(name + " shows " + seen + " pixels of what is behind the wall");
@@ -248,8 +249,9 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     /** Beside slabs, stairs and other partial blocks a core shows no more of the backdrop than the lining does. */
     private static void nothingShowsThroughPartialBlocks(
             ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
-        List<BitSet> lined = partialsWall(context, server, corner, LayerBlocks.COLUMNAR_BASALT, "lining");
-        List<BitSet> core = partialsWall(context, server, corner, LayerBlocks.BASALT_CORE, "core");
+        List<BitSet> lined =
+                partialsWall(context, server, corner, LayerBlocks.COLUMNAR_BASALT, "lining", LIT_IN_REFERENCE);
+        List<BitSet> core = partialsWall(context, server, corner, LayerBlocks.BASALT_CORE, "core", LIT);
         for (int view = 0; view < VIEWS; view++) {
             BitSet through = (BitSet) core.get(view).clone();
             through.andNot(lined.get(view));
@@ -258,7 +260,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                     view,
                     lined.get(view).cardinality(),
                     through.cardinality());
-            if (through.cardinality() > EDGE_PIXELS) {
+            if (!through.isEmpty()) {
                 faults.add("partial blocks beside the core show " + through.cardinality()
                         + " pixels of the backdrop in view " + view + " that they do not beside the lining");
             }
@@ -266,13 +268,18 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     }
 
     private static List<BitSet> partialsWall(
-            ClientGameTestContext context, TestServerContext server, BlockPos corner, Block rock, String name) {
+            ClientGameTestContext context,
+            TestServerContext server,
+            BlockPos corner,
+            Block rock,
+            String name,
+            int least) {
         server.runOnServer(minecraftServer ->
                 ColumnarScene.partialsWall(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, rock));
         List<BitSet> seen = new ArrayList<>();
         for (int view = 0; view < VIEWS; view++) {
             stand(context, server, corner, view);
-            seen.add(magenta(context.takeScreenshot("columnar-partials-" + name + "-" + view)));
+            seen.add(magenta(context.takeScreenshot("columnar-partials-" + name + "-" + view), least));
         }
         return seen;
     }
@@ -304,12 +311,12 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
             ColumnarScene.fill(level, corner.offset(4, 3, 7), corner.offset(4, 3, 7), Blocks.AIR);
         });
         ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
-        int seen = magenta(context.takeScreenshot("columnar-control")).cardinality();
+        int seen = magenta(context.takeScreenshot("columnar-control"), LIT).cardinality();
         ClientChecks.require(seen > 200, "a wall with a hole in it shows only " + seen + " pixels of the backdrop");
     }
 
     /** The pixels of the backdrop's colour: red and blue well over green, which no rock of the layer is. */
-    private static BitSet magenta(Path screenshot) {
+    private static BitSet magenta(Path screenshot, int least) {
         try (InputStream in = Files.newInputStream(screenshot);
                 NativeImage image = NativeImage.read(in)) {
             BitSet seen = new BitSet();
@@ -319,7 +326,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                     int red = (argb >> 16) & 0xFF;
                     int green = (argb >> 8) & 0xFF;
                     int blue = argb & 0xFF;
-                    if (red > 30 && red > green * 1.7 && blue > green * 1.7) {
+                    if (red > least && red > green * 1.7 && blue > green * 1.7) {
                         seen.set(y * image.getWidth() + x);
                     }
                 }
