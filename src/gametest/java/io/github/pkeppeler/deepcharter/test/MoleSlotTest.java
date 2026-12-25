@@ -423,6 +423,23 @@ public class MoleSlotTest {
                             .findFirst()
                             .orElseThrow(() -> failure(helper, "the fitted drill dropped as an item"))
                             .copy();
+                    // #2482: one drop for each fitted track, none for a stock part, and none of them despawns.
+                    expect(
+                            helper,
+                            drops.stream()
+                                            .filter(drop -> ComponentItems.trackOf(drop.getItem())
+                                                    .isPresent())
+                                            .count()
+                                    == 1,
+                            "a Mole with only a drill should drop one part, got %s",
+                            drops);
+                    expect(
+                            helper,
+                            drops.stream()
+                                    .filter(drop -> ComponentItems.trackOf(drop.getItem())
+                                            .isPresent())
+                                    .allMatch(drop -> drop.getAge() < 0),
+                            "a scrapped part does not despawn");
                     drops.forEach(ItemEntity::discard);
                     long funds = balance(helper, owner);
                     int carried = biofuel(owner);

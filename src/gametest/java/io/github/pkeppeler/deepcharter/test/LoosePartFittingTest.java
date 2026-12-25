@@ -269,8 +269,50 @@ public class LoosePartFittingTest {
             InteractionResult result = UseEntity.on(second.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
             expect(helper, result == InteractionResult.FAIL, "the second click is refused, got %s", result);
             expect(helper, second.player().getMainHandItem().getCount() == 1, "the second part is kept");
+            // Any member of the charter the pod is registered to fits it, whoever's pod it is, as with a unit.
+            second.player()
+                    .setItemInHand(InteractionHand.MAIN_HAND, scene.part(ComponentTrack.DRILL, 1, scene.charter()));
+            UseEntity.on(second.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+            expect(
+                    helper,
+                    PodComponents.partOf(pod, ComponentTrack.DRILL).isPresent(),
+                    "a crewmate should fit the pod");
         } finally {
             second.leave();
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A tank part fills the pod it goes on. It cannot go back and forth to fill two pods: once fitted it comes off only
+     * under a better part, and then it is worse than what that pod holds.
+     */
+    @GameTest
+    public void aPartCannotGoBackAndForthToFillTwoPods(GameTestHelper helper) {
+        Scene scene = Scene.of(helper);
+        try {
+            PodEntity first = scene.mole();
+            PodEntity second = scene.mole();
+            ItemStack tank = scene.part(ComponentTrack.FUEL_TANK, 1, scene.charter());
+            PartLabel label = ComponentItems.labelOf(tank).orElseThrow();
+            first.setFuel(10f);
+            scene.use(first, tank);
+            expect(helper, first.fuel() > 10f, "fitting a tank fills it, as a unit does");
+            scene.use(first, scene.part(ComponentTrack.FUEL_TANK, 2, scene.charter()));
+            second.setFuel(10f);
+            scene.use(second, ComponentItems.stackOf(ComponentTrack.FUEL_TANK, label));
+            expect(helper, second.fuel() > 10f, "the dropped tank fills the second pod once");
+            first.setFuel(10f);
+            refused(
+                    helper,
+                    scene,
+                    first,
+                    ComponentItems.stackOf(ComponentTrack.FUEL_TANK, label),
+                    "the old tank back on the first pod",
+                    PartFitting.Refusal.ALREADY_FITTED);
+            expect(helper, first.fuel() == 10f, "a refused part fills nothing, fuel %s", first.fuel());
+        } finally {
             scene.clean();
         }
         helper.succeed();

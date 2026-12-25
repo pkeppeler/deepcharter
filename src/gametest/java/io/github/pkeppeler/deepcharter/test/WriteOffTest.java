@@ -52,6 +52,7 @@ import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -1080,6 +1081,37 @@ public class WriteOffTest {
                             && scene.view(scene.director()).lastMole() == 0,
                     "it costs what the restore would, once: owed %s",
                     scene.debt());
+        });
+    }
+
+    /**
+     * #2482: the price of the next Mole goes with the player who lost it, so one who scraps, leaves the charter its
+     * parts and founds another still pays it, and the parts stay the old charter's.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void leavingTheCharterAfterAScrapDoesNotLeaveTheNextMolesPriceBehind(GameTestHelper helper) {
+        scene(helper, "Scrap Stayers", scene -> {
+            MockPlayer leaver = scene.crew("Scrap Leaver");
+            stand(helper, leaver, hangarAnchor(helper));
+            expect(helper, MoleIssue.issue(server(helper), leaver.player()), "the member's Mole should be issued");
+            stand(helper, leaver, scene.console());
+            PodEntity mole = scene.podOf(
+                    data(helper).slotOf(leaver.player().getUUID()).orElseThrow().pod());
+            scene.lose(mole, 500);
+            mole.setPos(scene.home());
+            expectDone(
+                    helper, act(leaver.player(), scene.console(), HangarTerminal.SCRAP_WRECK), "scrapping the wreck");
+            expect(
+                    helper,
+                    Charters.leave(server(helper), leaver.player().getUUID()).isEmpty(),
+                    "the member leaves");
+            TestCharters.found(helper, server(helper), leaver.player());
+            expectDone(helper, act(leaver.player(), scene.console(), HangarTerminal.TAKE_MOLE), "buying the next");
+            expect(
+                    helper,
+                    charterOf(helper, leaver).debt() == LossTuning.DEFAULT.restoredAt(500),
+                    "the new charter owes what the restore would have cost, owes %s",
+                    charterOf(helper, leaver).debt());
         });
     }
 
