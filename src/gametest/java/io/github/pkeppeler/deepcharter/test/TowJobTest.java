@@ -1204,6 +1204,19 @@ public class TowJobTest {
                                     helper, HoldLoads.add(wreck, OreRegistry.stack(OreType.IRONIUM)), "a stowed stack"),
                             false,
                             "something stowed in it");
+                    release(
+                            helper,
+                            presser,
+                            console,
+                            gone,
+                            wreck -> {
+                                // #2482: a member fitted a part to her where she lies and left.
+                                PodComponents.register(wreck, gone);
+                                PodComponents.install(
+                                        wreck, ComponentItems.mint(server(helper), ComponentTrack.DRILL, 1, gone));
+                            },
+                            false,
+                            "a part fitted to it");
                     MockPlayer near = member(helper, "JobNear");
                     near.teleportTo(site.level(), site.wreckPos().add(2, 0, 0), 0, 0);
                     release(helper, presser, console, gone, wreck -> {}, false, "a player near");

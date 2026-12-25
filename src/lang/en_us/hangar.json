@@ -72,7 +72,7 @@
   "deepcharter.hangar.restored": "Wreck restored for $%s",
   "deepcharter.hangar.towed_home": "Your pod %s was towed to the HANGAR.",
   "deepcharter.hangar.restored_with": "Wreck restored for $%s and %s %s",
-  "deepcharter.hangar.scrapped": "Scrapped: parts lie at the wreck to refit. Hold in your pack",
+  "deepcharter.hangar.scrapped": "Scrapped: parts lie at the wreck to refit, hold in your pack",
   "deepcharter.hangar.scrapped_bare": "Wreck scrapped: its hold is in your pack",
   "deepcharter.hangar.tug_bought": "Tug %s in the bay, $%s: a tow cable is in its hold",
   "screen.deepcharter.hangar.mole.dry": "YOUR MOLE IS DRY. A $%s TUG TOWS IT HOME, ON DEBT IF SHORT.",
