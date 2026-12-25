@@ -4,7 +4,6 @@ import json
 import math
 import sys
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -60,11 +59,7 @@ class CommittedFiles(unittest.TestCase):
                 self.assertFalse(pngio.stale(path, data), f"{path} is stale: run tools/py tools/drifter.py")
 
     def test_the_script_writes_them_on_a_platform_that_rounds_libm_the_other_way(self):
-        directions = {"up": 1, "down": -1}
-        with ThreadPoolExecutor() as pool:
-            for way, stale in zip(directions, pool.map(lambda direction: libm_nudge.stale("drifter", direction), directions.values())):
-                with self.subTest(nudged=way):
-                    self.assertEqual([], stale)
+        self.assertEqual([], libm_nudge.failed_checks("drifter.py"))
 
     def test_every_form_has_its_four_files(self):
         written = {path.name for path in drifter.build()}

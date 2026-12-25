@@ -3,6 +3,7 @@
 Standard library only. Colours are (r, g, b, a) tuples of 0 to 255; `rgb("#rrggbb")` makes one. Nothing here is random except through a
 `random.Random` the caller seeds, so a sprite is the same bytes on every run (the generator's `--check` depends on it).
 """
+import math
 import sys
 from pathlib import Path
 
@@ -134,7 +135,7 @@ class Img:
         """Darkens (a positive alpha, 0 to 255) or lightens (a negative one) the `depth` pixels along each edge of a rectangle, strongest at the edge: a soft
         shadow or light that a hard bevel line cannot give. Each side has its own strength, so the light can come from the top left."""
         for i in range(depth):
-            fall = (1 - i / depth) ** 1.5
+            fall = math.pow(1 - i / depth, 1.5)
             for side, a in (("t", top), ("l", left), ("b", bottom), ("r", right)):
                 if not a:
                     continue
@@ -151,7 +152,7 @@ class Img:
     def drip(self, x, y, length, c, rng):
         """A thin run of grime or rust that tapers as it falls from (x, y): its alpha halves along `length`."""
         for k in range(length):
-            self.tint(x, y + k, 1, 1, (c[0], c[1], c[2], round(c[3] * (1 - k / length) ** 1.2)))
+            self.tint(x, y + k, 1, 1, (c[0], c[1], c[2], round(c[3] * math.pow(1 - k / length, 1.2))))
             if k < length // 3 and rng.random() < 0.4:
                 self.tint(x + rng.choice((-1, 1)), y + k, 1, 1, (c[0], c[1], c[2], c[3] // 3))
 

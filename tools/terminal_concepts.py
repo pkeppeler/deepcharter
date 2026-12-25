@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pngio  # noqa: E402
+from stable_floats import stable  # noqa: E402
 from terminal_art import Img, mix, nine_slice, rgb, shade  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,6 +64,12 @@ class Option:
 # Shared pieces
 
 
+def pixel(at: float) -> int:
+    """The pixel a point out of sin and cos falls on, with the last digit libm rounds gone before a point half way between two is
+    decided (to the even one)."""
+    return round(stable(at))
+
+
 def ramp(stops, t):
     """A colour along a list of colours, t from 0 (the first) to 1 (the last)."""
     t = min(1.0, max(0.0, t)) * (len(stops) - 1)
@@ -76,7 +83,7 @@ def smudge(img, cx, cy, r, alpha):
         for xx in range(int(cx - r), int(cx + r) + 1):
             d = math.hypot(xx - cx, yy - cy) / r
             if d < 1 and img.get(xx, yy)[3] == 255:
-                img.over(xx, yy, (6, 5, 4, round(alpha * (1 - d) ** 1.5)))
+                img.over(xx, yy, (6, 5, 4, round(alpha * math.pow(1 - d, 1.5))))
 
 
 def rivet(img, cx, cy, body, high, low):
@@ -181,13 +188,13 @@ def glass_sprite(radius, vignette, shadow=(0, 0), depth=(0, 0)):
             if signed >= 0:
                 continue
             t = -signed - 0.5  # 0 on the outermost row of pixels, along a straight edge as along an arc
-            alpha = max(1.0, vignette * math.exp(-t / VIGNETTE_DECAY)) if t < VIGNETTE_REACH else 0
+            alpha = max(1.0, vignette * stable(math.exp(-t / VIGNETTE_DECAY))) if t < VIGNETTE_REACH else 0
             if depth[0] and t < depth[0]:
-                alpha += shadow[0] * max(0.0, -ny) * math.exp(-t / SHADOW_DECAY)
+                alpha += shadow[0] * max(0.0, -ny) * stable(math.exp(-t / SHADOW_DECAY))
             if depth[1] and t < depth[1]:
-                alpha += shadow[1] * max(0.0, -nx) * math.exp(-t / SHADOW_DECAY)
+                alpha += shadow[1] * max(0.0, -nx) * stable(math.exp(-t / SHADOW_DECAY))
             if alpha:
-                img.set(x, y, (4, 8, 6, min(235, round(alpha))))
+                img.set(x, y, (4, 8, 6, min(235, round(stable(alpha)))))
             if 0.5 <= t < 1.5:  # the glass's own edge, catching light along the bottom and the right
                 light = 34 * max(0.0, ny) + 26 * max(0.0, nx)
                 if light >= 1:
@@ -216,7 +223,7 @@ def hole_distance(x, y, hx0, hy0, hx1, hy1, radius):
     cx = min(max(px, hx0 + radius), hx1 - radius)
     cy = min(max(py, hy0 + radius), hy1 - radius)
     dx, dy = px - cx, py - cy
-    dist = math.hypot(dx, dy)
+    dist = stable(math.hypot(dx, dy))
     return dist - radius, ((dx / dist, dy / dist) if dist else (0.0, 0.0))
 
 
@@ -355,7 +362,7 @@ def hatch_gauge():
         ang = math.radians(210 - k * 30)
         red = k >= 7
         for r in (6.2, 7.0):
-            img.set(round(11 + r * math.cos(ang)), round(11 - r * math.sin(ang)), rgb("#b8321c") if red else H[1])
+            img.set(pixel(11 + r * math.cos(ang)), pixel(11 - r * math.sin(ang)), rgb("#b8321c") if red else H[1])
     for k in range(6):  # the needle and its shadow
         img.set(round(11 + k * 0.85), round(11 - k * 0.5) + 1, rgb("#6b665a"))
         img.set(round(11 + k * 0.85), round(11 - k * 0.5), rgb("#1a1c1e"))
@@ -414,6 +421,11 @@ def hatch_warning():
     return img
 
 
+# Where the knurls of a pip fall, every twelfth of a turn at radius 4.5. Written out because several lie half way between two
+# pixels, where sin and cos decide the side and no one rounding rule gives the drawn ring.
+KNURLS = ((10, 6), (9, 8), (8, 9), (6, 10), (3, 9), (2, 8), (1, 6), (2, 3), (3, 2), (5, 1), (8, 2), (9, 3))
+
+
 def hatch_pip(angle, rim, dot):
     """A selector knob seen from the front, 12 x 12: a shadowed base, a knurled skirt that is lit at the top left, a domed cap and a pointer at `angle`."""
     img = Img(12, 12)
@@ -425,16 +437,15 @@ def hatch_pip(angle, rim, dot):
             if dist <= 4.8:
                 img.set(x, y, ramp([H[6], H[4], H[2], H[1]], (x + y - 2) / 18))
     img.ring(5.5, 5.5, 4.9, 4.2, rim)
-    for k in range(12):  # knurling on the skirt
-        ang = k * math.pi / 6
-        img.set(round(5.5 + 4.5 * math.cos(ang)), round(5.5 + 4.5 * math.sin(ang)), shade(H[1], 0.1))
+    for x, y in KNURLS:  # knurling on the skirt
+        img.set(x, y, shade(H[1], 0.1))
     img.disc(5.5, 5.5, 2.6, H[1])
     for y in range(12):
         for x in range(12):
             if math.hypot(x - 5.5, y - 5.5) <= 2.4:
                 img.set(x, y, ramp([H[6], H[4], H[2]], (x + y - 7) / 8))
     for t in range(1, 5):
-        img.set(round(5.5 + t * math.sin(angle) * 0.95), round(5.5 - t * math.cos(angle) * 0.95), dot)
+        img.set(pixel(5.5 + t * math.sin(angle) * 0.95), pixel(5.5 - t * math.cos(angle) * 0.95), dot)
     img.set(4, 4, H[7])
     return img
 
