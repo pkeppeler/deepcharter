@@ -122,6 +122,7 @@ message.deepcharter.tether.unclipped.unhooked
 # Consumables, charges, bolts, the flue
 message.deepcharter.repair.bolt_already
 message.deepcharter.repair.bolt_forbidden
+message.deepcharter.repair.bolt_growth
 message.deepcharter.repair.bolt_no_room
 message.deepcharter.repair.bolt_none
 message.deepcharter.repair.bolt_not_rock
