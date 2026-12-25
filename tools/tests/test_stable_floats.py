@@ -17,13 +17,23 @@ sys.path.insert(0, str(TOOLS))
 import stable_floats  # noqa: E402
 
 # The sources of the generators that write floats that come out of libm.
-# Of the sounds, only the recipes: the others cut and treat recordings that are not in the repository.
+# The sources of the generators that write floats that come out of libm, and of every other script that takes --check.
 SOURCES = (
-    "colony/*.py", "drifter.py", "drifter_forms/*.py", "fungus/*.py", "sounds/dsp.py", "sounds/recipes.py", "sounds/soundgen.py",
-    "terminal_art.py", "terminal_concepts.py", "textures/*.py",
+    "cockpit_ribbon.py", "colony/*.py", "drifter.py", "drifter_forms/*.py", "find_set_models.py", "fungus/*.py",
+    "lampless_figure.py", "layer_concepts/*.py", "pod_concepts.py", "sounds/dsp.py", "sounds/recipes.py", "sounds/soundgen.py",
+    "tally.py", "terminal_art.py", "terminal_concepts.py", "textures/*.py",
 )
+_RECORDINGS = "cuts and treats recordings that are not in the repository, so no test can run it under the nudge"
+# Scripts that take --check and are not in SOURCES, each with why.
+NOT_IN_SOURCES = {
+    "feature_map.py": "its outputs are never committed (ADR 0054): --check validates the map",
+    "sounds/ambience.py": _RECORDINGS,
+    "sounds/first_sounds.py": _RECORDINGS,
+    "sounds/lambert_clock.py": _RECORDINGS,
+    "sounds/okeh_laugh.py": _RECORDINGS,
+}
 # What IEEE 754 or the arithmetic fixes to the last digit, so the nudge leaves it.
-EXACT = ("ceil", "degrees", "floor", "inf", "isqrt", "pi", "radians", "sqrt")
+EXACT = ("ceil", "degrees", "floor", "inf", "isfinite", "isqrt", "pi", "radians", "sqrt")
 # Hand-kept files that hold such numbers: no generator writes them.
 HAND_KEPT = {
     "src/gametest/resources/data/deepcharter/worldgen/noise_settings/campaign_sample.json",
@@ -39,24 +49,43 @@ RAW_FLOAT = re.compile(r"\d\.\d{10}")
 
 
 def past_the_nudge(text: str) -> list[str]:
-    """The powers in the Python source `text` that call libm past the nudge: every `**`, `**=` and built-in `pow` but one whose
-    exponent is written as a whole number (`x ** 2`), which the arithmetic fixes for whole numbers and which was allowed for
-    floats before this read the syntax. `2 ** n` fails too: nothing says that `n` is a whole number and not below zero. `pow`
-    with a modulus is whole-number arithmetic. It does not see a float base raised to a large whole number, which libm may
-    also round either way."""
+    """What in the Python source `text` can call libm past the nudge: every `**` and `**=`, and the built-in `pow`, but one
+    whose exponent is written as a whole number (`x ** 2`), which the arithmetic fixes for whole numbers. `2 ** n` fails too:
+    nothing says that `n` is a whole number and not below zero. `pow` with a modulus is whole-number arithmetic. So is every
+    other way to a power (`pow` passed on or taken from another module, `__pow__`), and `math` under another name, whose
+    calls the other checks would not see. It does not see a float base raised to a large whole number, which libm may also
+    round either way."""
     found = []
+    ruled = set()
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             exponent = node.right
         elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Pow):
             exponent = node.value
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "pow" and len(node.args) != 3:
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "pow":
+            ruled.add(node.func)
+            if len(node.args) == 3:
+                continue
             exponent = node.args[1] if len(node.args) == 2 else None
         else:
+            # ast.walk visits a call before the name it calls, so `ruled` holds that name by now.
+            if (
+                (isinstance(node, ast.Name) and node.id in ("pow", "__pow__") and node not in ruled)
+                or (isinstance(node, ast.Attribute) and node.attr in ("__pow__", "__rpow__", "__ipow__"))
+                or (isinstance(node, ast.Attribute) and node.attr == "pow" and ast.unparse(node) != "math.pow")
+                or (isinstance(node, ast.Import) and any(a.name == "math" and a.asname for a in node.names))
+                or (isinstance(node, ast.ImportFrom) and any(a.name == "pow" for a in node.names))
+            ):
+                found.append(ast.unparse(node))
             continue
         if not (isinstance(exponent, ast.Constant) and type(exponent.value) is int):
             found.append(ast.unparse(node))
     return found
+
+
+def takes_check(text: str) -> bool:
+    """Whether the Python source `text` names the argument --check, which a docstring that mentions it does not."""
+    return any(isinstance(node, ast.Constant) and node.value == "--check" for node in ast.walk(ast.parse(text)))
 
 
 class Powers(unittest.TestCase):
@@ -67,6 +96,20 @@ class Powers(unittest.TestCase):
         for source in ("x ** (1 / 3)", "x **= 0.5", "pow(x, 0.5)", "x ** 2.0", "x ** (-1)", "2 ** n", "pow(*pair)"):
             with self.subTest(source=source):
                 self.assertEqual([source], past_the_nudge(source))
+
+    def test_a_way_round_to_a_power_fails(self):
+        for source, found in (
+            ("p = pow", "pow"),
+            ("operator.pow(x, y)", "operator.pow"),
+            ("builtins.pow(x, y)", "builtins.pow"),
+            ("map(pow, xs, ys)", "pow"),
+            ("x.__pow__(y)", "x.__pow__"),
+            ("float.__rpow__(x, y)", "float.__rpow__"),
+            ("import math as m", "import math as m"),
+            ("from operator import pow as power", "from operator import pow as power"),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual([found], past_the_nudge(source))
 
     def test_a_whole_number_written_as_the_exponent_passes(self):
         for source in ("x ** 2", "x **= 2", "pow(x, 2)", "pow(x, n, 7)", "math.pow(x, 0.5)"):
@@ -83,6 +126,23 @@ class Sources(unittest.TestCase):
                     self.assertNotIn("from math import", text, "call math.name, so the nudge reaches it")
                     self.assertFalse(set(re.findall(r"\bmath\.(\w+)", text)) - set(libm_nudge.NUDGED) - set(EXACT))
                     self.assertFalse(past_the_nudge(text), "use math.pow for any power but a whole number literal")
+
+
+    def test_every_script_that_takes_check_is_a_source_or_says_why_not(self):
+        covered = {path for pattern in SOURCES for path in TOOLS.glob(pattern)}
+        checking = {path for path in TOOLS.rglob("*.py") if TOOLS / "tests" not in path.parents and takes_check(path.read_text())}
+        listed = {TOOLS / name for name in NOT_IN_SOURCES}
+        self.assertEqual(
+            [], sorted(str(path.relative_to(TOOLS)) for path in checking - covered - listed),
+            "a script that takes --check writes files that have to be the same bytes everywhere: round them with "
+            "stable_floats, give its test libm_nudge.failed_checks and add it to SOURCES, or to NOT_IN_SOURCES with why",
+        )
+        self.assertEqual([], sorted(str(path.relative_to(TOOLS)) for path in listed - checking), "no script of that name takes --check")
+        self.assertEqual([], sorted(str(path.relative_to(TOOLS)) for path in listed & covered), "listed and covered")
+
+    def test_a_script_that_only_mentions_check_in_its_docstring_does_not_take_it(self):
+        self.assertFalse(takes_check('"""Its --check passes."""'))
+        self.assertTrue(takes_check('parser.add_argument("--check")'))
 
 
 class Committed(unittest.TestCase):
