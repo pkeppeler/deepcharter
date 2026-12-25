@@ -74,6 +74,7 @@ import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -670,6 +671,32 @@ public class WriteOffTest {
 
             PodEntity back = scene.back(pod.getUUID());
             expect(helper, back.isRemoved(), "one that a crash brings back after it was given up goes");
+
+            // A wreck that then left the world: its place goes off the map with it, so nothing waits for its chunk,
+            // and once it is given up no record of it stays.
+            PodEntity wreck = scene.pod(Chassis.BADGER, true);
+            scene.lose(wreck, LAYER_THREE);
+            UUID id = wreck.getUUID();
+            expect(helper, WreckSightings.find(server(helper), id).isPresent(), "a wreck is on the map");
+            wreck.discard();
+            expect(
+                    helper,
+                    WreckSightings.find(server(helper), id).isEmpty(),
+                    "a wreck that left the world is off the map");
+            scene.giveUp(scene.director(), id);
+            String records = LostPods.CODEC
+                    .encodeStart(
+                            NbtOps.INSTANCE, server(helper).getDataStorage().computeIfAbsent(LostPods.TYPE))
+                    .getOrThrow()
+                    .toString();
+            expect(
+                    helper,
+                    !records.contains(UUIDUtil.CODEC
+                            .encodeStart(NbtOps.INSTANCE, id)
+                            .getOrThrow()
+                            .toString()),
+                    "no lost pod and no wait for a chunk is left on record: %s",
+                    records);
         });
     }
 
