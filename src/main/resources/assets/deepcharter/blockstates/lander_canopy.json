@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "colour=orange,heap=true": {
+      "model": "deepcharter:block/colony/lander_canopy_orange"
+    },
+    "colour=orange,heap=false": {
+      "model": "deepcharter:block/colony/lander_canopy_orange_flat"
+    },
+    "colour=pale,heap=true": {
+      "model": "deepcharter:block/colony/lander_canopy_pale"
+    },
+    "colour=pale,heap=false": {
+      "model": "deepcharter:block/colony/lander_canopy_pale_flat"
+    }
+  }
+}

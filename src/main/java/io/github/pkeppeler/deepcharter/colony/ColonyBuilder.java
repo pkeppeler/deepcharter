@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.colony.mixin.TickClockAccessor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -61,7 +62,8 @@ import org.jspecify.annotations.Nullable;
  * the world spawn to the Continuity Office, facing its door, and the respawn radius to 0. Vanilla would still put a
  * player on the office roof: {@link ColonySpawns} puts them on its floor.
  *
- * <p>West of the pad it builds the Haul Road (#2200), where the layout has one.
+ * <p>West of the pad it builds the Haul Road (#2200), where the layout has one, and off to one side of it the crashed
+ * lander (#471).
  */
 public final class ColonyBuilder {
     /** A block set without neighbour updates. */
@@ -85,6 +87,8 @@ public final class ColonyBuilder {
     private long gradingNanos;
     /** How long the Haul Road took, for the log: it loads and generates its chunks. */
     private long haulRoadNanos;
+    /** How long the crash site took, for the log: it loads and generates its chunks. */
+    private long crashNanos;
 
     /**
      * The road columns the build gave a block, and those it left as they were (fluid, or ground not the surface's), for
@@ -136,12 +140,13 @@ public final class ColonyBuilder {
         // Players spawn within this many blocks of the world spawn: 0 keeps vanilla's own uses of it at the office.
         server.getGameRules().set(GameRules.RESPAWN_RADIUS, 0, server);
         DeepCharter.LOGGER.info(
-                "Built the colony at {} in {} ms, {} ms of it grading the land round the pad and {} ms the Haul Road; its roads laid {} blocks and"
+                "Built the colony at {} in {} ms, {} ms of it grading the land round the pad, {} ms the Haul Road and {} ms the crashed lander; its roads laid {} blocks and"
                         + " skipped {} columns of fluid or ground not the surface's; road cuts: {}",
                 placed.center().toShortString(),
                 (System.nanoTime() - began) / 1_000_000,
                 builder.gradingNanos / 1_000_000,
                 builder.haulRoadNanos / 1_000_000,
+                builder.crashNanos / 1_000_000,
                 builder.roadLaid,
                 builder.roadSkipped,
                 builder.roadCuts.isEmpty() ? "none" : builder.roadCuts);
@@ -290,6 +295,7 @@ public final class ColonyBuilder {
                                 roadCuts.add(road.out() + " " + cut.length() + " long, " + cut.depth() + " deep"));
             }
             gradingNanos = System.nanoTime() - began;
+            crashSitePlan(layout).ifPresent(plan -> chooseCrashSite(plan, margins));
             site.gradedEdge();
         }
         flatten(
@@ -309,6 +315,9 @@ public final class ColonyBuilder {
         long beganRoad = System.nanoTime();
         haul.ifPresent(this::haulRoad);
         haulRoadNanos = System.nanoTime() - beganRoad;
+        long beganCrash = System.nanoTime();
+        crashSitePlan(layout).ifPresent(this::buildCrashSite);
+        crashNanos = System.nanoTime() - beganCrash;
         // The pad's chunks are loaded already, so the Conduit's overworld part is set now and not when they load.
         forEachPadChunk(level, centre, chunk -> Conduit.place(level, chunk, started, LayerChain.SURFACE));
     }
@@ -317,6 +326,62 @@ public final class ColonyBuilder {
     // test-seam: test/mixin/ColonyRoadSkipMixin leaves it out of client GameTest worlds
     private static Optional<HaulRoadPlan> haulRoadPlan(ColonyLayout layout) {
         return layout.haulRoad();
+    }
+
+    /** The crash site this build makes, if any. */
+    // test-seam: test/mixin/ColonyRoadSkipMixin leaves it out of client GameTest worlds, as the Haul Road
+    private static Optional<CrashSitePlan> crashSitePlan(ColonyLayout layout) {
+        return layout.crashSite();
+    }
+
+    /**
+     * Chooses where the crashed lander and the mast lie (#471), clear of the land just graded round the pad, and saves
+     * it. A level with no yard (a superflat) has none.
+     */
+    private void chooseCrashSite(CrashSitePlan plan, ColonyEdge.Margins margins) {
+        if (!SalvageLots.hasYard(level)) {
+            return;
+        }
+        int half = ColonyTuning.DEFAULT.padSize() / 2;
+        int minX = centre.getX() - half - margins.west().width();
+        int minZ = centre.getZ() - half - margins.north().width();
+        BoundingBox graded = new BoundingBox(minX, 0, minZ, minX + margins.sizeX() - 1, 0, minZ + margins.sizeZ() - 1);
+        Optional<CrashSite> chosen = CrashSite.choose(plan, centre, graded, this::generatedGround);
+        if (chosen.isEmpty()) {
+            DeepCharter.LOGGER.error("No place in the salvage yard for the crashed lander: the pad is at {}", centre);
+        }
+        chosen.ifPresent(CrashSiteData.get(level.getServer())::choose);
+    }
+
+    /**
+     * Levels the crash site's ground, once, and sets its pieces down. Building it again, after a build that stopped half
+     * way, sets the same blocks.
+     */
+    private void buildCrashSite(CrashSitePlan plan) {
+        CrashSiteData data = CrashSiteData.get(level.getServer());
+        if (data.site().isEmpty()) {
+            return;
+        }
+        CrashSite site = data.site().orElseThrow();
+        if (!data.levelled()) {
+            levelAreas(site.areas(), site.foot().getY());
+            data.levelledLand();
+        }
+        plan.pieces().forEach(piece -> piece.place(level, site.foot(), site.mirror()));
+        DeepCharter.LOGGER.info("The crashed lander lies at {}", site.foot().toShortString());
+    }
+
+    /** The Y of the ground the generator makes at X and Z, read without generating the chunk. */
+    private int generatedGround(int x, int z) {
+        return level.getChunkSource()
+                        .getGenerator()
+                        .getBaseHeight(
+                                x,
+                                z,
+                                Heightmap.Types.WORLD_SURFACE_WG,
+                                level,
+                                level.getChunkSource().randomState())
+                - 1;
     }
 
     /**
@@ -329,7 +394,7 @@ public final class ColonyBuilder {
         HaulRoadData data = HaulRoadData.get(level.getServer());
         if (!data.graded()) {
             // Once, as the pad's edge: a second grade would read the first build's own blocks as ground.
-            levelAreas(plan.areas().stream().map(box -> box.at(centre)).toList());
+            levelAreas(plan.areas().stream().map(box -> box.at(centre)).toList(), centre.getY());
             data.gradedLand();
         }
         RoadLaid laid = layRoad(level, centre, plan.road());
@@ -352,14 +417,13 @@ public final class ColonyBuilder {
     }
 
     /**
-     * Levels every column of {@code areas} to the pad's ground and slopes the land round them to meet it, a block a
+     * Levels every column of {@code areas} to {@code y} and slopes the land round them to meet it, a block a
      * column at the steepest, as far as {@link ColonyTuning#haulRoadBank()} blocks out. The pad itself is left alone. A
      * column that holds fluid is left as it is. The height is absolute, so doing it again changes nothing.
      */
-    private void levelAreas(List<BoundingBox> areas) {
+    private void levelAreas(List<BoundingBox> areas, int y) {
         int bank = ColonyTuning.DEFAULT.haulRoadBank();
         BoundingBox all = BoundingBox.encapsulatingBoxes(areas).orElseThrow();
-        int y = centre.getY();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         // Every stretch of the road is asked for first, so the worker threads generate them side by side. Each is only
         // as wide as the areas it reaches: one width for the whole road would generate chunks that nothing changes.
@@ -378,16 +442,15 @@ public final class ColonyBuilder {
             loadChunks(level, box.minX() - 1, box.minZ() - 1, box.maxX() + 1, box.maxZ() + 1);
             for (int x = box.minX(); x <= box.maxX(); x++) {
                 for (int z = box.minZ(); z <= box.maxZ(); z++) {
-                    levelColumn(pos, areas, x, z);
+                    levelColumn(pos, areas, y, x, z);
                 }
             }
         }
     }
 
     /** One column of {@link #levelAreas}. */
-    private void levelColumn(BlockPos.MutableBlockPos pos, List<BoundingBox> areas, int x, int z) {
+    private void levelColumn(BlockPos.MutableBlockPos pos, List<BoundingBox> areas, int y, int x, int z) {
         int bank = ColonyTuning.DEFAULT.haulRoadBank();
-        int y = centre.getY();
         int apart = apart(areas, x, z);
         if (apart > bank || onPad(x, z)) {
             return;
@@ -433,7 +496,7 @@ public final class ColonyBuilder {
     /** Levels {@code areas} as the Haul Road's build does, round a pad centred at {@code centre}. */
     // test-seam: HaulRoadTest shapes a rise, a dip and a stalk first; the flat test world's road has none to level
     public static void level(ServerLevel level, BlockPos centre, List<BoundingBox> areas) {
-        new ColonyBuilder(level, centre).levelAreas(areas);
+        new ColonyBuilder(level, centre).levelAreas(areas, centre.getY());
     }
 
     /** The columns of a road {@link #layRoad} gave a block, and those it left as they were. */

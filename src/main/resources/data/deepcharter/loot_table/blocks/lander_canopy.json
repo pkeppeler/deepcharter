@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "deepcharter:blocks/lander_canopy",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:survives_explosion"
+          },
+          {
+            "type": "minecraft:random_chance",
+            "chance": 0.06
+          }
+        ]
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:salvage_cloth"
+        }
+      ]
+    }
+  ]
+}
