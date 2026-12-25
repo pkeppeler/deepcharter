@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene;
 import java.util.List;
@@ -81,8 +82,8 @@ public class SmallFixesScenario extends EvidenceScenario {
             TerminalView shop = new TerminalView(
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
-                    Optional.<TerminalFeature>of(new HangarView(
-                            HangarView.MoleState.WORKING, 0, HangarView.PaintOffer.FREE, HangarView.Job.NONE)),
+                    Optional.<TerminalFeature>of(HangarViews.of(
+                            HangarView.MoleState.WORKING, HangarView.PaintOffer.FREE, HangarView.Job.NONE)),
                     List.of(),
                     new PodChoice(List.of(pod), Optional.of(pod.id())));
             context.setScreen(() -> new HangarPaintScreen(shop));

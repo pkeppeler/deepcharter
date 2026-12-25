@@ -39,10 +39,10 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 **Problem.** Two playtest findings. A crew that lost its only Mole in layer 1 could not restore it, because the restore took a layer 2 ore (#1609; #1634 had already made the Mole restore money-only in code, this pins it with tests and text). The Prospector restore's Cicatrium read as impossible, the Company advance went unnoticed, and the user asked for an expensive restore that takes Einsteinium instead (#1679).
 
-**The prices (user decisions, 2026-11-27 and 2026-11-28).**
+**The prices (user decisions, 2026-11-27 and 2026-11-28).** Since #2419 they are for a wreck that a crew finds; one it had is [priced by depth](#what-losing-a-pod-costs-2419-user-decision).
 - A Mole wreck restores for $100 and no catalyst. SPEC section 4: every chassis after the Mole needs a rare material. A Mole restore never refuses for ore, and the refusal names a catalyst only for a chassis that has one.
-- A Prospector wreck restores for $2,500 and 1 Einsteinium, every time: no Company advance, no Cicatrium. Read as one Einsteinium a restore; a later chassis gets its own catalyst and price when it is built.
-- Against income (`EconomyAffordabilityTest`): a layer 2 run of a Mole with tier 2 parts nets about $452, so $2,500 is 5.5 runs, inside the 3 to 6 run band for the onboarding's last buy (it was 3.1 runs at $1,390). A write-off ($2,000) is no longer dearer than a Prospector restore; it is a Mole's way out, twenty Mole restores, so it still costs more than the tow it skips.
+- A Prospector wreck restores for $2,500 and 1 Einsteinium: no Company advance, no Cicatrium. Read as one Einsteinium a restore; a later chassis gets its own catalyst and price when it is built.
+- Against income (`EconomyAffordabilityTest`): a layer 2 run of a Mole with tier 2 parts nets about $452, so $2,500 is 5.5 runs, inside the 3 to 6 run band for the onboarding's last buy (it was 3.1 runs at $1,390).
 
 **Where the Einsteinium comes from (A).** Einsteinium is in Prospector's Run only (0.0082% per block), so a Mole run there finds about 0.011 of one: one in about 91 runs, more than ten times the money's wait. The user's amount is one, so the amount cannot close that gap, and a rate ten times higher makes Einsteinium ($2,000) the best sale in layer 2. So there are two sources:
 - **Free, once per wreck:** every wreck site's locker holds exactly one Einsteinium (`loot_table/chests/wreck_locker.json`), beside its Prospector. The crew that reaches a wreck has reached its catalyst, and the handbook's Recovering Company Property says to take it before towing. The objection that killed a world source for Cicatrium (one per world, so only the first charter gets it) does not apply: there is one Einsteinium per wreck, and a wreck is as scarce as its locker.
@@ -3985,19 +3985,36 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 **Open question.**
 - With an engine part the two marks keep their places (both scale with the power); a hull or landing part that raises the hard-landing speed moves the amber mark right, and past the bar's end (65 on a stock Mole) it is not drawn. No such part exists yet.
 
+## What losing a pod costs (#2419, user decision)
+
+**Problem.** Giving up cost $2,000 at any depth, so a mistake in layer 4 cost under a minute of digging. A Prospector or a Badger could not be given up, and one that could not be reached was gone for good.
+
+**The rule.** One baseline: giving a pod up costs $2,000 at the top of layer 1 and grows with the depth it was lost at, for every kind of pod. A tow and restore cost a tenth of it. Both go on debt, need no ore and end with a full pod of the same kind in the hangar. Which wreck is the crew's, and which depth counts: [ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md).
+
+| Lost at | Give up | Tug and restore |
+|---|---|---|
+| Middle of layer 1 | $2,600 | $260 |
+| Middle of layer 2 | $4,000 | $400 |
+| Middle of layer 3 | $11,900 | $1,190 |
+| Middle of layer 4 | $48,200 | $4,820 |
+
+**Trade-offs.** Giving up is 9 to 18 minutes of digging and all the parts, a tow half a minute to 3 and nothing lost. So a wreck is worth fetching at every depth, and one out of reach never ends a crew's game.
+
+**Knobs.** `LossTuning.givenUp` (dollars at some depths) and `towedShare`. `BalanceModelTest` holds the minutes.
+
 ## One Mole each, and the wreck keeps the place (#1595, user decision)
 
 **Problem.** A later charter bought a refurbished Mole at a growing fee, so a friend who joined late started a step behind. A free spare would have let a pilot stuck deep skip the rescue.
 
 **The rule.** The Company issues each player one Mole, free, in the hangar bay while they are on a charter and in town (#2196, [ADR 0202](../adr/0202-debt-is-the-charters-and-only-the-way-back-takes-it-on.md)). The first one issued in a world is the hangar's derelict. A wreck keeps its owner's place, and only the wreck's end frees it: restored or scrapped at the hangar, or written off. There is no remote scrapping.
 
-**The ladder.** By hand: tow the wreck home with a tow line or a crewmate (#425), then restore it (money, and catalysts above the Mole: a Mole restore is money only) or scrap it (free, parts and hold come back). A tool that automates it: the rescue tug (#1627, below), which comes with a cable aboard. Mastery: none, the rescue stays the player's job ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). A write-off gives a wreck up: two presses, no wait, $2,000 of debt, and the wreck, its parts, its cargo and the crew's stores are gone as a bare Mole arrives.
+**The ladder.** By hand: tow the wreck home with a tow line or a crewmate (#425), then restore it for money or scrap it (free, parts and hold come back). A tool that automates it: the rescue tug (#1627, below), which comes with a cable aboard. Mastery: none, the rescue stays the player's job ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). A write-off gives a wreck up: two presses, no wait, debt by depth, and the wreck, its parts, its cargo and the crew's stores are gone as a bare Mole arrives, in the bay or before its door.
 
-**Trade-offs.** A wreck's fitted upgrades, its ore and what the crew carried (moved into the wreck when the hull runs out, so nothing drops, and handed back to each pilot, or to the Mole's owner if they are away) wait for the owner, so a rescue is worth more than a replacement. A write-off is twenty Mole restores of debt and every part the wreck carries, so a wreck worth towing is towed. A pod that still works cannot be written off, so a stuck pilot cannot buy a spare to skip the climb.
+**Trade-offs.** A wreck's fitted upgrades, its ore and what the crew carried (moved into the wreck when the hull runs out, so nothing drops, and handed back to each pilot, or to the Mole's owner if they are away) wait for the owner, so a rescue is worth more than a replacement. A write-off is ten times the tow and restore, and every part the wreck carries, so a wreck worth towing is towed. A pod that still works cannot be written off, so a stuck pilot cannot buy a spare to skip the climb.
 
-**Debt (#2196).** The tug, a Mole restore and a replacement Mole take on debt for what the account cannot cover; half of every sale pays it. Numbers: tug $100, restore $100, replacement $100, write-off $2,000. The last member of a charter in debt cannot leave it, and a player's Mole goes with them to another charter.
+**Debt (#2196).** The tug, the restore of a pod the crew had and a replacement Mole take on debt for what the account cannot cover; half of every sale pays it. The tug is $100, the rest goes by [depth](#what-losing-a-pod-costs-2419-user-decision). The last member of a charter in debt cannot leave it, and a player's Mole goes with them to another charter.
 
-**Knobs.** `HangarTuning.writeOffCost` ($2,000), `deliveryRadius` (64 blocks: the whole town). `/deepcharter hangar release <player>` frees a place by hand. See [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md).
+**Knobs.** `LossTuning`, `HangarTuning.deliveryRadius` (64 blocks: the whole town). `/deepcharter hangar release <player>` frees a place by hand. See [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md).
 
 **Open questions.**
 - Should a wreck a charter-mate owns be scrappable by another member? Today the charter owns the wreck, so any member at the console can scrap it.

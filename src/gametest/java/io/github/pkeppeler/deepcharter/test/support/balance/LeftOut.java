@@ -34,6 +34,7 @@ public final class LeftOut {
                 case Cost.Charge charge -> happensOnce(charge.often());
                 case Gain.Ware ware -> false;
                 case Cost.Rate rate -> false;
+                case Cost.ByDepth loss -> false;
             };
             return of(entry.id().toString(), entry.dollars(), rule, once, entry instanceof Gain);
         }

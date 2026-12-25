@@ -13,10 +13,10 @@ import net.minecraft.resources.Identifier;
  * Tunables for the hangar feature, read as {@code HangarTuning.DEFAULT.thing()}. Money is in dollars, and every price is
  * invented; the SPEC (section 7) says only "a modest fee". Why each is what it is (EconomyAffordabilityTest has the income):
  * <ul>
- * <li>A player's first Mole is free, and each member has one place (ADR 0117, #2196). A replacement bought at the
- * console costs what a Mole restore does ({@link #newMolePrice}), so giving a wreck up never beats bringing it home.
- * <li>A Mole wreck's restore, $100 and no catalyst: the Mole is exempt from the catalyst rule (SPEC section 4, #1609),
- * so a crew that loses its Mole before layer 2 can always restore it.
+ * <li>A pod the crew had is priced by the depth it was lost at ({@link LossTuning}, ADR 0250). The restores here are
+ * of a wreck that a crew finds.
+ * <li>A player's first Mole is free, and each member has one place (ADR 0117, #2196).
+ * <li>A Mole wreck's restore, $100 and no catalyst: the Mole is exempt from the catalyst rule (SPEC section 4, #1609).
  * <li>The Prospector's restore, $2,500 and 1 Einsteinium (the user's price, #1679): about five and a half layer 2 runs
  * of a Mole with tier 2 parts, the onboarding's last and dearest buy. A Mole finds one Einsteinium in about 91 runs,
  * so each wreck bay's locker holds the one its Prospector needs ({@code loot_table/chests/wreck_locker.json}), and the
@@ -25,10 +25,7 @@ import net.minecraft.resources.Identifier;
  * tier 3 parts ($1,728 net each), as the Prospector's was five and a half of a Mole's. Fermium is layer 3's, found in
  * the Quiet where the wreck lies, and its shrine holds one block of it ({@code BadgerShrineFeature}); the repair
  * station sells more at $4,500, above its $3,200 sale value.
- * <li>A write-off, $2,000 of debt (#2196): with no catalyst and no wait, so a member who will not fetch a Mole's wreck
- * owes twenty Mole restores and loses its parts and cargo. That is what keeps towing it home the better way.
- * <li>A rescue tug, $100 (#1627): what a Mole restore costs, so a crew that can afford to restore its wreck can afford
- * to fetch it, and a solo recovery, tug and restore, is $200. The tug is used up when it docks.
+ * <li>A rescue tug, $100 (#1627): part of what bringing a wreck home costs in all. The tug is used up when it docks.
  * <li>A repaint, $25 (#1601): a pod's first coat is free, and changing it after costs a quarter of a Mole restore, a
  * small fee (the user's word) that a pilot pays from one layer 1 run without thinking twice, so paint stays a choice of
  * look and not of money.
@@ -41,7 +38,6 @@ import net.minecraft.resources.Identifier;
  *                         far from the anchor along each axis. Round a hatch they stand on a ring instead
  *                         ({@link Hangar#freeSlot}), whose corners are about 6.4 away
  * @param slotGap           the places of the bay are a pod's bore width plus this many blocks apart, so two parked pods of any chassis leave a block between them
- * @param writeOffCost     what writing a wreck off puts on the charter's debt, in dollars
  * @param tugPrice         what a rescue tug costs at the console, in dollars
  * @param molePlacesKeptFromTugs the Mole places of the bay that no rescue tug is ever stood in (#2271), so a due Mole
  *                               or a pod towed home always has room
@@ -78,7 +74,6 @@ public record HangarTuning(
         double wreckRadius,
         int bayRadius,
         int slotGap,
-        long writeOffCost,
         long tugPrice,
         int molePlacesKeptFromTugs,
         long repaintPrice,
@@ -111,7 +106,6 @@ public record HangarTuning(
             24,
             6,
             1,
-            2_000,
             100,
             4,
             25,
@@ -171,16 +165,10 @@ public record HangarTuning(
         }
     }
 
-    /** What a bare Mole bought at the console costs, in dollars: a Mole restore's price (#2196). */
-    public long newMolePrice() {
-        return restoreCost(Chassis.MOLE).money();
-    }
-
     /**
      * True for a pod that a charter with no money gets back at once when it is lost (#2267): given up for a bare one of
      * its kind, or towed home and restored, both on debt. The rescue tug is used up by its one job.
      */
-    // test-seam: the proposal of #2267; the hangar console still does it for a Mole only, until the user has agreed
     public static boolean comesBackOnDebt(Chassis chassis) {
         return !chassis.isTug();
     }
