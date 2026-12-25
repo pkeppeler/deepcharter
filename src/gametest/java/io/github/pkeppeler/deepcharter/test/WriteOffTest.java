@@ -179,11 +179,14 @@ public class WriteOffTest {
             pod.setPos(home.x, LayerTuning.DEFAULT.seaLevel() - depth, home.z);
         }
 
+        /** The first press for {@code pod}, then the wait before the second may come. */
+        void arm(MockPlayer presser, UUID pod) {
+            WriteOffTest.arm(helper, presser, console, pod);
+        }
+
         /** Both presses for {@code pod}. */
         void giveUp(MockPlayer presser, UUID pod) {
-            expectDone(helper, press(presser, console, HangarTerminal.WRITE_OFF, pod), "the first press");
-            WriteOff.ageArming(presser.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-            expectDone(helper, press(presser, console, HangarTerminal.CONFIRM_WRITE_OFF, pod), "the second press");
+            WriteOffTest.giveUp(helper, presser, console, pod);
         }
 
         /** The working pods of the charter that are not in {@code before}. */
@@ -209,6 +212,16 @@ public class WriteOffTest {
                 }
             }
         }
+    }
+
+    private static void arm(GameTestHelper helper, MockPlayer presser, BlockPos console, UUID pod) {
+        expectDone(helper, press(presser, console, HangarTerminal.WRITE_OFF, pod), "the first press");
+        WriteOff.ageArming(presser.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+    }
+
+    private static void giveUp(GameTestHelper helper, MockPlayer presser, BlockPos console, UUID pod) {
+        arm(helper, presser, console, pod);
+        expectDone(helper, press(presser, console, HangarTerminal.CONFIRM_WRITE_OFF, pod), "the second press");
     }
 
     private static void scene(GameTestHelper helper, String name, Consumer<Scene> body) {
@@ -299,11 +312,7 @@ public class WriteOffTest {
 
             PodEntity fallen = scene.pod(Chassis.PROSPECTOR, true);
             scene.lose(fallen, 400);
-            expectDone(
-                    helper,
-                    press(scene.director(), scene.console(), HangarTerminal.WRITE_OFF, fallen.getUUID()),
-                    "the first press");
-            WriteOff.ageArming(scene.director().player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+            scene.arm(scene.director(), fallen.getUUID());
             scene.sink(fallen, 600);
             ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(fallen, helper.getLevel());
             expectRefused(
@@ -418,8 +427,7 @@ public class WriteOffTest {
 
             Set<UUID> before = scene.held();
             for (MockPlayer presser : List.of(scene.director(), second)) {
-                expectDone(helper, press(presser, scene.console(), HangarTerminal.WRITE_OFF, id), "a first press");
-                WriteOff.ageArming(presser.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                scene.arm(presser, id);
             }
             expectDone(
                     helper,
@@ -603,11 +611,7 @@ public class WriteOffTest {
                 scene.lose(second, 300);
                 Set<UUID> now = scene.held();
                 UUID id = second.getUUID();
-                expectDone(
-                        helper,
-                        press(scene.director(), scene.console(), HangarTerminal.WRITE_OFF, id),
-                        "the first press");
-                WriteOff.ageArming(scene.director().player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                scene.arm(scene.director(), id);
                 expectRefused(
                         helper,
                         press(scene.director(), scene.console(), HangarTerminal.CONFIRM_WRITE_OFF, id),
@@ -826,17 +830,11 @@ public class WriteOffTest {
                 () -> {
                     MinecraftServer server = server(helper);
                     Set<UUID> before = new HashSet<>(data(helper).held(far.charter()));
-                    WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
-                        expectDone(
-                                helper,
-                                press(far.director, far.console, HangarTerminal.WRITE_OFF, far.id),
-                                "the first press");
-                        WriteOff.ageArming(far.director.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                        expectDone(
-                                helper,
-                                press(far.director, far.console, HangarTerminal.CONFIRM_WRITE_OFF, far.id),
-                                "the second press");
-                    });
+                    WorldData.with(
+                            server,
+                            TownPower.TYPE,
+                            TownPowers.on(),
+                            () -> giveUp(helper, far.director, far.console, far.id));
                     data(helper).held(far.charter()).stream()
                             .filter(id -> !before.contains(id))
                             .forEach(id -> Hangar.podOf(server, id).ifPresent(PodEntity::discard));

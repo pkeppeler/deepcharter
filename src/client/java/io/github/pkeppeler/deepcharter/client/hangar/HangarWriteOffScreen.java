@@ -237,7 +237,7 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         return contentTop(MARGIN) + font.lineHeight + 14 + TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
     }
 
-    static String kind(Chassis chassis) {
+    private static String kind(Chassis chassis) {
         return Component.translatable("deepcharter.chassis." + chassis.id())
                 .getString()
                 .toUpperCase(Locale.ROOT);

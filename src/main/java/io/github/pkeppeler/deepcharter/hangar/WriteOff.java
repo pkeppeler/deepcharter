@@ -447,23 +447,14 @@ public final class WriteOff {
             String bare,
             boolean inBay) {
         Charters.readableFind(server, id).ifPresent(charter -> {
-            Component line = inBay
-                    ? Component.translatable(
-                            "deepcharter.hangar.gave_up",
-                            player.getName(),
-                            given,
-                            depth,
-                            Money.format(price),
-                            Money.format(charter.debt()),
-                            bare)
-                    : Component.translatable(
-                            "deepcharter.hangar.gave_up_before_bay",
-                            player.getName(),
-                            given,
-                            depth,
-                            Money.format(price),
-                            Money.format(charter.debt()),
-                            bare);
+            Component line = Component.translatable(
+                    inBay ? "deepcharter.hangar.gave_up" : "deepcharter.hangar.gave_up_before_bay",
+                    player.getName(),
+                    given,
+                    depth,
+                    Money.format(price),
+                    Money.format(charter.debt()),
+                    bare);
             charter.roster().stream()
                     .map(server.getPlayerList()::getPlayer)
                     .filter(Objects::nonNull)
