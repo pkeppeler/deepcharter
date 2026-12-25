@@ -116,6 +116,7 @@ public class HangarClientTest implements FabricClientGameTest {
                             .isPresent());
             theWriteOffSaysItsTermsBeforeThePress(context);
             anAwaitedPressSaysHowLongItMayCome(context);
+            aPodLostAboveGroundIsSaidToBe(context);
             theRestoreNamesThePriceOfTheWreckBesideTheConsole(context);
             aRefusedPressIsReadOnTheScreen(context, singleplayer.getServer());
             context.setScreen(() -> null);
@@ -263,6 +264,33 @@ public class HangarClientTest implements FabricClientGameTest {
                     ClientChecks.require(said == asked, where + ": it says to confirm: " + said);
                 }
             }
+        }
+    }
+
+    /** A pod lost above ground is said to be that, and not lost 0 m down, whether its wreck is left or not. */
+    private static void aPodLostAboveGroundIsSaidToBe(ClientGameTestContext context) {
+        for (boolean gone : new boolean[] {false, true}) {
+            HangarView.Lost pod = new HangarView.Lost(
+                    UUID.randomUUID(),
+                    Chassis.PROSPECTOR,
+                    Optional.of("PROSPECTOR-0001"),
+                    0,
+                    false,
+                    gone,
+                    gone ? Optional.empty() : Optional.of(new HangarView.Lies(300, 300, 0, false)));
+            context.setScreen(() -> new HangarWriteOffScreen(view(HangarViews.losing(List.of(pod), Optional.empty()))));
+            HangarWriteOffScreen screen =
+                    context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
+            String terms = context.computeOnClient(client -> String.join(
+                    " ",
+                    DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList()));
+            ClientChecks.require(
+                    terms.contains("LOST ABOVE GROUND")
+                            && terms.contains("NO WRECK IS LEFT") == gone
+                            && !terms.contains("LOST 0 M")
+                            && !terms.contains("LAIN: 0 M")
+                            && !terms.contains("PART WAY"),
+                    "a pod lost above ground, gone " + gone + ", reads: " + terms);
         }
     }
 

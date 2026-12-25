@@ -183,13 +183,7 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
                 "screen.deepcharter.hangar.write_off.terms",
                 pod.serial().orElse(kind),
                 Money.format(HangarPrices.writeOff(pod.depth())))));
-        needed.addAll(wrap(Component.translatable(
-                pod.gone()
-                        ? "screen.deepcharter.hangar.write_off.gone"
-                        : isHome(pod) || pod.depth() == 0
-                                ? "screen.deepcharter.hangar.write_off.depth_home"
-                                : "screen.deepcharter.hangar.write_off.depth",
-                pod.depth())));
+        needed.addAll(wrap(Component.translatable(whereLost(pod), pod.depth())));
         Component bare = Component.translatable("screen.deepcharter.hangar.write_off.bare", kind);
         needed.addAll(wrap(
                 pod.gone()
@@ -213,6 +207,18 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
             }
         }
         return needed;
+    }
+
+    /** The line on where {@code pod} was lost, which prices it, and what is left of it. */
+    private static String whereLost(HangarView.Lost pod) {
+        String key = "screen.deepcharter.hangar.write_off.";
+        if (pod.depth() == 0) {
+            return key + (pod.gone() ? "gone_above_ground" : "above_ground");
+        }
+        if (pod.gone()) {
+            return key + "gone";
+        }
+        return key + (isHome(pod) ? "depth_home" : "depth");
     }
 
     /** Whether the wreck lies at the console, which restores it there. */
