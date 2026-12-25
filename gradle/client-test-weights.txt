@@ -32,7 +32,7 @@ ChatClearsPlateClientTest 33
 ClaimStrataScannerClientTest 30
 CockpitHudClientTest 63
 CockpitTitlesClientTest 23
-ColumnarSurfacesClientTest 85
+ColumnarSurfacesClientTest 63
 CompanyFurnaceChestClientTest 19
 ContinuityClientTest 25
 ContinuityPackClientTest 64
