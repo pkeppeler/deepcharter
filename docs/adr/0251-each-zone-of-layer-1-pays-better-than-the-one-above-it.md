@@ -4,7 +4,7 @@ status: accepted
 
 # Each zone of layer 1 pays better than the one above it
 
-Issue [#2418](https://github.com/pkeppeler/deepcharter/issues/2418). Builds on [ADR 0230](0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md).
+Issue [#2418](https://github.com/pkeppeler/deepcharter/issues/2418). Builds on [ADR 0230](0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md) and amends [ADR 0015](0015-zones-are-filled-block-by-block-from-the-originals-rows.md).
 
 ## Context
 

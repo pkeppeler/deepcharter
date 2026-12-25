@@ -108,6 +108,20 @@ public class OrePlacementTest {
      */
     private static final double[] CICATRIUM = {0, 0, 0, 0, 0.0002, 0.0006};
 
+    /** Layer 1's zones leave the original's rows for these ores, so that each pays better than the one above (ADR 0251). */
+    private static final List<Map<OreType, Double>> DEEPER_PAYS_BETTER = List.of(
+            Map.of(OreType.IRONIUM, 0.022, OreType.BRONZIUM, 0.025, OreType.SILVERIUM, 0.003, OreType.GOLDIUM, 0.00025),
+            Map.of(
+                    OreType.IRONIUM,
+                    0.0115,
+                    OreType.BRONZIUM,
+                    0.0185,
+                    OreType.SILVERIUM,
+                    0.0155,
+                    OreType.GOLDIUM,
+                    0.0023),
+            Map.of(OreType.IRONIUM, 0.006, OreType.BRONZIUM, 0.011, OreType.SILVERIUM, 0.03, OreType.GOLDIUM, 0.0031));
+
     private static final int SIDE = 6;
     private static final int FIRST_CHUNK = 400;
 
@@ -1204,7 +1218,8 @@ public class OrePlacementTest {
     }
 
     /**
-     * The original's chance for this ore on one tile, averaged over the zone's rows, given the tile is solid (REFERENCE.md
+     * What a zone's table gives this ore. But for {@link #DEEPER_PAYS_BETTER} it is the original's chance for this ore
+     * on one tile, averaged over the zone's rows, given the tile is solid (REFERENCE.md
      * section 4): 20% of tiles are ore, 80% of those of the base tier {@code 6 + random(row / 65 + 2)}, 16% one tier up and
      * 4% two up (a quarter of those become artifacts below row 80, which have no block here). Times {@link #SLAB_SCALE}.
      */
@@ -1212,6 +1227,12 @@ public class OrePlacementTest {
         OreType type = OreRegistry.typeOf(block).orElseThrow();
         if (type == OreType.CICATRIUM) {
             return CICATRIUM[zone];
+        }
+        if (zone < DEEPER_PAYS_BETTER.size()) {
+            Double chance = DEEPER_PAYS_BETTER.get(zone).get(type);
+            if (chance != null) {
+                return chance;
+            }
         }
         return ladderChance(LADDER.indexOf(type), zone);
     }
