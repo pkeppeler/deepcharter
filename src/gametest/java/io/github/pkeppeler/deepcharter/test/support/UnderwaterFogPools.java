@@ -45,8 +45,8 @@ public final class UnderwaterFogPools {
 
     private static final int CAVE_X = 13_000;
     private static final int Z = 12_000;
-    /** Above the surface's terrain, so the pool is open to the sky. */
-    private static final int SURFACE_Y = 150;
+    /** Three quarters up the surface band, above its terrain, so the pool is open to the sky. */
+    private static final int SURFACE_Y = CampaignBands.SURFACE.minY() + CampaignBands.SURFACE.height() * 3 / 4;
 
     /** Long enough that the far end is past the longest water fog, and inside {@link #RENDER_DISTANCE}. */
     private static final int LENGTH = 106;
