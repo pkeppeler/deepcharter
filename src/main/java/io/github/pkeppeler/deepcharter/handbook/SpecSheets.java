@@ -124,14 +124,19 @@ public final class SpecSheets {
 
     /**
      * The figure a track is rated for at {@code tier}: its first {@link UpgradeStat}, the one model of per-tier figures
-     * the upgrade terminal reads too, so the sheet and the terminal cannot disagree. The spoil hopper has no figure.
+     * the upgrade terminal reads too, so the sheet and the terminal cannot disagree, with the
+     * {@link UpgradeStat#extra} of a tier that has one. The spoil hopper has no figure.
      */
     private static Component tierFigure(ComponentTrack track, int tier) {
         String key = KEY + "value." + track.id();
         List<UpgradeStat> stats = UpgradeStat.of(track);
-        return stats.isEmpty()
-                ? Component.translatable(key)
-                : Component.translatable(key, stats.getFirst().figure(tier));
+        if (stats.isEmpty()) {
+            return Component.translatable(key);
+        }
+        String figure = stats.getFirst().figure(tier);
+        return UpgradeStat.extra(track, tier)
+                .map(extra -> Component.translatable(key + ".extra", figure, extra.figure(tier)))
+                .orElseGet(() -> Component.translatable(key, figure));
     }
 
     private static void consumable(Consumable consumable, List<SpecSheet.Rating> ratings) {

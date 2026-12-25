@@ -53,10 +53,12 @@ public class FindsTest {
 
     /**
      * What a find sells for, in dives of its layer, at least and at most (#1659). (A) Carried over from the bands in
-     * runs (ADR 0222).
+     * runs (ADR 0222). Layer 3's band is layer 2's (#2267): its dives pay more with the parts' new effects, and a
+     * fossil keeps its price, because a dearer one makes giving up a layer 3 wreck cost less than the 9 minutes of
+     * digging that balance/limits.txt asks for.
      */
     private static final Map<Integer, List<Double>> DIVE_SHARES =
-            Map.of(1, List.of(0.22, 0.35), 2, List.of(0.34, 0.53), 3, List.of(0.66, 1.04));
+            Map.of(1, List.of(0.22, 0.35), 2, List.of(0.34, 0.53), 3, List.of(0.34, 0.53));
 
     /**
      * The bore whose scanner reach should hold one find, as {@code OrePlacementTest} counts it: a stock Mole in layer

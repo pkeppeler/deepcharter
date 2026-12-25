@@ -38,7 +38,7 @@ import net.minecraft.world.level.block.Blocks;
  * half, its right half and the plate, eight times. Then the same at each scale in three more states (#1625): in warning
  * (low fuel, low hull and a third einsteinium past the lift, so the values read in the low colour), while the pod falls
  * past the SINK plate's mark with its sink in metres a second, and with the widest hull and tank a part reaches (a tier
- * 6 hull, 1800 HP, and a tier 6 tank, 65 L, forced on the pod: no shipped chassis works them yet), which fill their
+ * 6 hull, 3300 HP, and a tier 6 tank, 70 L, forced on the pod: no shipped chassis works them yet), which fill their
  * tabs. The falls come first, with the hull made whole before each, so the hard landings leave a pod.
  */
 public class CockpitTitlesScenario extends EvidenceScenario {
@@ -52,9 +52,9 @@ public class CockpitTitlesScenario extends EvidenceScenario {
     /** The sink the SINK still waits for, in metres a second: past the plate's mark and two digits. */
     private static final double SINK_SHOWN = 10;
     /** The widest hull and tank a part reaches: tier 6 of each (UpgradeTuning). */
-    private static final float WIDEST_HULL = 1800f;
+    private static final float WIDEST_HULL = 3300f;
 
-    private static final float WIDEST_TANK = 65f;
+    private static final float WIDEST_TANK = 70f;
     /** The pods whose stats are forced to the widest hull and tank, for the widest still. */
     private static final Set<UUID> WIDEST = ConcurrentHashMap.newKeySet();
 
