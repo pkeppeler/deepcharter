@@ -32,6 +32,7 @@ PRICED = {
 }
 
 # Figures that are no price of the game: node, figure, why. One that no longer matches a figure, or that is a price now, fails.
+# An UNBUILT one counts only while its node is planned or an idea: once it is built the game has a price, and the figure has to be it.
 UNBUILT = "planned: the game does not have it yet, so the snapshot has no price"
 NOT_PRICES = {
     ("emerald", "$20,000"): UNBUILT,
@@ -66,13 +67,15 @@ class Prices:
     def __init__(self, snapshot: str, share: float):
         self.lines: dict[str, list[str]] = {}
         self.tracks: dict[str, dict[int, int]] = {}
+        parts = set(re.findall(r"^part (\w+): ", snapshot, re.MULTILINE))
         for line in snapshot.splitlines():
             name, _, rest = line.partition(": ")
             kind = name.partition(" ")[0]
             if kind not in ("ore", "find", "price", "income", "upgrade"):
                 continue
             tier = TIER.fullmatch(name)
-            if tier:
+            # Only a part is traded in: a suit tier's line is its list price.
+            if tier and tier.group(1) in parts:
                 net = int(figures(rest)[0][1:].replace(",", ""))
                 tiers = self.tracks.setdefault(tier.group(1), {})
                 number = int(tier.group(2))
@@ -118,6 +121,11 @@ def problems(nodes: list[dict], prices: Prices, priced: dict[str, list[str]], no
     by_id = {node["id"]: node for node in nodes}
     found = []
     used_marks, used_lines = set(), set()
+    marks = {
+        (name, figure)
+        for (name, figure), why in not_prices.items()
+        if why != UNBUILT or by_id.get(name, {}).get("status") in ("planned", "idea")
+    }
     for node in nodes:
         name = node["id"]
         lines = [line for cover in node.get("covers", []) for line in prices.names(cover)] + priced.get(name, [])
@@ -134,8 +142,10 @@ def problems(nodes: list[dict], prices: Prices, priced: dict[str, list[str]], no
             tier = prices.tracks.get(track[0], {}).get(at) if track else None
             if tier is not None and figure == shown(tier):
                 at += 1
-            elif (name, figure) in not_prices:
+            elif (name, figure) in marks:
                 used_marks.add((name, figure))
+            elif track and figure in [shown(price) for number, price in prices.tracks.get(track[0], {}).items() if track[1] <= number < at]:
+                found.append(f"node {name} says {figure} twice: a track's node names the price of each tier once, in order")
             else:
                 known = [f"{line} {' or '.join(prices.lines.get(line, []))}" for line in dict.fromkeys(lines)]
                 if track:
@@ -149,7 +159,7 @@ def problems(nodes: list[dict], prices: Prices, priced: dict[str, list[str]], no
             elif (name, line) not in used_lines:
                 found.append(f"PRICED {name}: the node no longer names the price of '{line}'")
     for name, figure in not_prices.keys() - used_marks:
-        found.append(f"NOT_PRICES {name} {figure}: the node no longer says it, or it is a price of the node now")
+        found.append(f"NOT_PRICES {name} {figure}: the node no longer says it, it is a price of the node now, or the node is built")
     return found
 
 
@@ -165,6 +175,7 @@ class TheMap(unittest.TestCase):
 
 SAMPLE = """income outpost: pays 80% of the colony's price
 ore ironium: sells for $30, weighs 5
+part locator: 0, 1, 2 from stock to tier 2
 find fossils: sells for $2,300, weighs 25
 price repaint: $25
 price dynamite: $120
@@ -172,13 +183,18 @@ price fuse brickworks: $100
 price rescue tug: $100
 upgrade locator 1: $400, solo 65 min
 upgrade locator 2: $1,400, solo 105 min
+upgrade suit_heat 1: $450, solo 65 min
+upgrade suit_heat 2: $1,100, an extra
 upgrade badger restore: $8,000, solo 260 min
 """
 
 
 class TheCheck(unittest.TestCase):
-    def check(self, *nodes, snapshot=SAMPLE, priced=None, not_prices=None):
-        made = [{"id": i, "title": "", "summary": summary, **({"covers": covers} if covers else {})} for i, summary, covers in nodes]
+    def check(self, *nodes, snapshot=SAMPLE, priced=None, not_prices=None, status="built"):
+        made = [
+            {"id": i, "title": "", "summary": summary, "status": status, **({"covers": covers} if covers else {})}
+            for i, summary, covers in nodes
+        ]
         return problems(made, Prices(snapshot, 0.25), priced or {}, not_prices or {})
 
     LOCATOR = [("wreck-locator-t1", "$400.", ["track:locator"]), ("wreck-locator-t2", "Farther. $1,500.", None)]
@@ -233,6 +249,27 @@ class TheCheck(unittest.TestCase):
         self.assertIn("NOT_PRICES haul $1,100", self.check(("haul", "A dive brings $900.", None), not_prices=mark)[1])
         # Built since: the figure is a price now, so the mark goes.
         self.assertIn("NOT_PRICES tug $100", self.check(("tug", "$100", ["entity:rescue_tug"]), not_prices={("tug", "$100"): "planned"})[0])
+
+    def test_a_planned_things_mark_ends_when_it_is_built(self):
+        planned = ("ruby", "$32,000 an ore", ["item:ruby"])
+        mark = {("ruby", "$32,000"): UNBUILT}
+        self.assertEqual([], self.check(planned, not_prices=mark, status="planned"))
+        for status in ("in-progress", "built"):
+            with self.subTest(status):
+                found = self.check(planned, snapshot=SAMPLE + "ore ruby: sells for $30,000, weighs 5\n", not_prices=mark, status=status)
+                self.assertEqual("node ruby says $32,000: ore ruby $30,000", found[0])
+                self.assertIn("or the node is built", found[1])
+
+    def test_a_suit_tier_is_quoted_at_its_own_line_with_nothing_traded_in(self):
+        suit = {"suits": ["upgrade suit_heat 2"]}
+        self.assertEqual([], self.check(("suits", "Tier 2 is $1,100.", None), priced=suit))
+        self.assertEqual("node suits says $1,212: upgrade suit_heat 2 $1,100", self.check(("suits", "$1,212.", None), priced=suit)[0])
+
+    def test_a_tier_named_twice_says_so(self):
+        self.assertEqual(
+            ["node wreck-locator-t1 says $400 twice: a track's node names the price of each tier once, in order"],
+            self.check(("wreck-locator-t1", "$400 (yes, $400).", ["track:locator"])),
+        )
 
     def test_a_stale_line_of_priced_fails(self):
         self.assertIn("no longer names", self.check(("paint", "Free.", None), priced={"paint": ["price repaint"]})[0])
