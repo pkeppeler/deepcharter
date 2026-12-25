@@ -27,6 +27,7 @@ BELL, SKIRT, SHOULDER, CAP, TIP = -4.0, 0.5, 16.4, 21.4, 25.6
 BANDS = ((0.6, 2.0), (17.4, 18.8))  # painted red round the hull
 WINDOWS = (11.2, 13.7, 16.2)  # one straight line of round windows up each side
 HATCH = (7, 13)  # the rows of the hatch's sill and head
+TEAR = (4, 5, 6, 7, 8, 9, 10)  # the rows the skin is ripped open on, beside the hatch
 HATCH_HALF = 3  # its frame stands this far either side of the axis, one block thick
 FACE = 4  # the blocks south and north of the axis that the hull's sides are flat on
 
@@ -108,6 +109,18 @@ def _hatch(x: int, y: int, w: int) -> str:
     return "frame" if aside == HATCH_HALF or y in HATCH else "way"
 
 
+def _torn(x: int, y: int, w: int) -> bool:
+    """Whether the skin is ripped off a block, low on the side toward the road where it dug in: ragged, longest in its middle rows."""
+    aside = x - _round((y - FOOT) * SIN / COS)
+    return y in TEAR and w <= -1 and aside > HATCH_HALF + (y in (TEAR[0], TEAR[-1]))
+
+
+def _soot(rng: random.Random, u: float, v: float) -> str:
+    """How burnt a pale plate is: black at the skirt and up the underside, grey past that, and clean well short of the windows."""
+    burn = (6.5 - v) / 6 + 0.55 * max(0.0, u / RADIUS) * (1 - v / 10) + rng.uniform(-0.18, 0.18)
+    return "scorched" if burn > 0.72 else "sooty" if burn > 0.3 else "pale"
+
+
 def _hull(p: Piece, rng: random.Random) -> None:
     windows = {(*_lean(0, v), side * FACE) for v in WINDOWS for side in (-1, 1)}
     for x in range(-12, 26):
@@ -125,8 +138,13 @@ def _hull(p: Piece, rng: random.Random) -> None:
                 if v < SKIRT:
                     if skin:
                         p.set(x, y, w, hull("pale" if v < BELL + 1.1 else "scorched"))
+                elif skin and _torn(x, y, w):
+                    # What is left there is every other rib, set back where there is hull behind it.
+                    if d <= r - 0.7 and y % 2:
+                        p.set(x, y, w, hull("frame"))
                 elif skin and _hatch(x, y, w) != "way":
-                    p.set(x, y, w, hull("porthole" if (x, y, w) in windows else _look(x, y, w, v)))
+                    look = "porthole" if (x, y, w) in windows else _look(x, y, w, v)
+                    p.set(x, y, w, hull(_soot(rng, u, v) if look == "pale" else look))
                 elif v < SKIRT + 1.3 or y in HATCH or v > SHOULDER - 1.3:
                     p.set(x, y, w, hull("frame"))
                 elif HATCH[0] < y < HATCH[1]:
@@ -155,9 +173,12 @@ def _bay(p: Piece, rng: random.Random, at, u: float) -> None:
         p.set(*at, hull("frame"))
 
 
+SNAPPED = 5  # the row the broken strut ends on
+
+
 def _legs(p: Piece) -> None:
-    """Four legs, each an A of two struts on one foot. The west one hangs in the air where the lander tipped off it, the north and
-    south ones stand, and the east one has folded under it and sticks out of the dirt."""
+    """Four legs, each an A of two struts on one foot. The west one hangs in the air where the lander tipped off it, the south one
+    stands, the north one has lost the strut under the lean, and the east one has folded under and sticks out of the dirt."""
     # West: out from the stage's upper side, a knee, and its foot on edge.
     x, y = _lean(-5.2, 2.5)
     for z in (-2, 2):
@@ -172,11 +193,16 @@ def _legs(p: Piece) -> None:
             x, y = _lean(u, 2.5)
             z = 5 * side
             while y > 1:
-                if p.get(x, y, z) is None:
+                # The strut under the lean on the road's side has snapped: a stub at the hull, and the rest on the ground.
+                if p.get(x, y, z) is None and not ((side, u) == (-1, 2) and y < SNAPPED):
                     p.set(x, y, z, strut(run))
                 y, z = y - 1, z + side
         _foot(p, _lean(0, 2.5)[0], (_lean(0, 2.5)[1] + 4) * side)
-    # East: snapped, both ends showing.
+    x, y = _lean(2, 2.5)
+    p.set(x + 1, SNAPPED - 1, -5 - (y - SNAPPED) - 1, strut("up_west"))
+    for i in range(5):
+        p.set(x + 1 + i, 1, -12 + (i > 2), strut("x"))
+    # East: folded under, both ends showing.
     for z in (-2, 2):
         for i in range(3):
             p.set(10 + i, 1 + i, z, strut("up_east"))
@@ -230,7 +256,7 @@ def _spill(p: Piece, rng: random.Random) -> None:
     for x, z in ((8, -8), (9, -10), (7, -6), (11, -5)):
         if p.get(x, 1, z) is None and p.get(x, 0, z) is None:
             p.set(x, 1, z, crate(rng.choice(("north", "south", "east", "west"))))
-    for x, z, look in ((-4, -10, "pale"), (-3, -10, "pale"), (-4, -11, "pale"), (-3, -11, "hazard"), (11, -7, "red"), (12, -7, "red")):
+    for x, z, look in ((-4, -10, "pale"), (-3, -10, "pale"), (-4, -11, "pale"), (-3, -11, "hazard"), (10, -7, "pale"), (11, -7, "sooty"), (12, -9, "pale")):
         p.set(x, 1, z, hull(look))
 
 

@@ -6,6 +6,9 @@
     "look=red": {
       "model": "deepcharter:block/colony/lander_hull_red"
     },
+    "look=sooty": {
+      "model": "deepcharter:block/colony/lander_hull_sooty"
+    },
     "look=scorched": {
       "model": "deepcharter:block/colony/lander_hull_scorched"
     },

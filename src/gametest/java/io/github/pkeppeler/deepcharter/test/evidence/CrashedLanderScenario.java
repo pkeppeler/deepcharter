@@ -52,7 +52,7 @@ public class CrashedLanderScenario extends EvidenceScenario {
                 // The lander's own middle is east of its foot, the mast's far west of it.
                 views.shoot("lander-near", 5, 9, 0, -24, EYE);
                 views.shoot("lander-mid", 2, 8, 0, -32, 3);
-                views.shoot("lander-aerial", 0, 3, 0, -30, 20);
+                views.shoot("lander-aerial", 2, 8, 0, -38, 24);
                 views.shoot("lander-range", 2, 8, 0, -40, EYE);
                 views.shoot("lander-behind", 4, 8, 0, 24, EYE);
                 views.shoot("mast-near", -28, 4, -12, -13, EYE);

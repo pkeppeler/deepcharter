@@ -4,7 +4,7 @@ recipes in tools/textures/recipes/salvage.json. None has an item: a wreck breaks
 from models import Box, Model, cube_all
 
 TEX = "deepcharter:block/lander/"
-HULL_LOOKS = ("pale", "red", "scorched", "hazard", "frame", "porthole", "lamp")
+HULL_LOOKS = ("pale", "red", "sooty", "scorched", "hazard", "frame", "porthole", "lamp")
 GLOWING = ("porthole", "lamp")
 PAINTS = ("steel", "red", "pale")
 COLOURS = ("orange", "pale")

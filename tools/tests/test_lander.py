@@ -21,11 +21,13 @@ class LanderTest(unittest.TestCase):
     def setUp(self):
         self.pieces = [lander.lander(), lander.mast()]
 
-    def test_the_hull_has_no_hole_but_its_hatch(self):
-        """Air let in from outside, through faces only, does not reach the axis once the hatch is shut."""
+    def test_the_hull_has_no_hole_but_its_hatch_and_its_tear(self):
+        """Air let in from outside, through faces only, does not reach the axis once the hatch and the tear are shut."""
         blocks = lander.lander().blocks
         solid = {cell for cell, (name, _) in blocks.items() if name == OWN[0]}
         solid |= {(x, y, w) for x in range(-12, 26) for y in range(-6, 30) for w in (-3, -4) if lander._hatch(x, y, w) == "way"}
+        # The tear is shut too, right through: it is ripped open on purpose.
+        solid |= {(x, y, w) for x in range(-12, 26) for y in range(-6, 30) for w in range(-6, 0) if lander._torn(x, y, w)}
         axis = (*lander._lean(0, 7), 0)
         self.assertNotIn(axis, solid)
         seen, queue = {axis}, [axis]

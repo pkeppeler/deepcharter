@@ -30,6 +30,7 @@ public final class LanderBlocks {
     enum Look implements StringRepresentable {
         PALE,
         RED,
+        SOOTY,
         SCORCHED,
         HAZARD,
         FRAME,
@@ -45,7 +46,7 @@ public final class LanderBlocks {
             return switch (this) {
                 case PORTHOLE -> PORTHOLE_LIGHT;
                 case LAMP -> LAMP_LIGHT;
-                case PALE, RED, SCORCHED, HAZARD, FRAME -> 0;
+                case PALE, RED, SOOTY, SCORCHED, HAZARD, FRAME -> 0;
             };
         }
     }
