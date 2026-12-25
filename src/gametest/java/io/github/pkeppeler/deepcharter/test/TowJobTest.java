@@ -785,14 +785,8 @@ public class TowJobTest {
     }
 
     private static void dockThenDeliver(GameTestHelper helper, Steps steps, MockPlayer hauler, MockPlayer other) {
-        BlockPos anchor = hangarAnchor(helper);
-        PodEntity tug = spawn(
-                server(helper).overworld(),
-                PodRegistry.TUG,
-                Vec3.atBottomCenterOf(anchor).add(0, 6, 0));
-        expect(helper, other.player().startRiding(tug, true, false), "the other pilot boards the tug");
-        PodEvents.AFTER_TICK.invoker().afterTick(tug);
-        steps.when(helper, "the other charter's tug to dock", tug::isRemoved, () -> {
+        PodEntity tug = spawn(server(helper).overworld(), PodRegistry.TUG, Vec3.atBottomCenterOf(hangarAnchor(helper)));
+        dockEmpty(helper, steps, other, tug, () -> {
             long start = balance(helper, hauler);
             PodEntity home =
                     bringToTheBay(helper, wrecksOf(helper, idOf(helper, hauler)).getFirst());
