@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
@@ -14,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -22,6 +24,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
@@ -71,10 +74,9 @@ public class HushSeatScenario extends EvidenceScenario {
                 player.level().addFreshEntity(pod);
                 // SHORTCUT: the pod and its parts are set down, not bought.
                 PodComponents.register(pod, charter);
-                for (ComponentTrack track :
-                        new ComponentTrack[] {ComponentTrack.LISTENER, ComponentTrack.FOSSIL_SENSOR}) {
-                    PodComponents.install(pod, ComponentItems.mint(server, track, 1, charter));
-                }
+                ScannerPods.fit(server, player, pod, 3);
+                ScannerPods.fit(server, player, pod, ComponentTrack.LISTENER, 1);
+                PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.FOSSIL_SENSOR, 1, charter));
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the pilot should board");
                 }
@@ -94,10 +96,12 @@ public class HushSeatScenario extends EvidenceScenario {
                 client.gui.hud.getChat().clearMessages(false);
                 client.gui.toastManager().clear();
                 ObjectiveHud.toggle();
+                // The view the game gives every pilot as they board; the test client keeps its own until told.
+                client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             });
             context.waitTicks(80); // tick-wait: the line that says the objective is hidden fades
-            pitch(context, -25);
-            film(context, 20);
+            pitch(context, -18);
+            film(context, 40);
             screenshot(context, "hush-seat-1-under-the-skin");
             context.getInput().holdKey(options -> options.keyLeft);
             until(
@@ -105,7 +109,7 @@ public class HushSeatScenario extends EvidenceScenario {
                     game,
                     "it comes down on the pod",
                     wreck -> lobe(wreck).depth() > 14);
-            pitch(context, -50);
+            pitch(context, -30);
             film(context, 5);
             screenshot(context, "hush-seat-2-it-comes-down");
             until(
@@ -113,7 +117,7 @@ public class HushSeatScenario extends EvidenceScenario {
                     game,
                     "it holds the pod",
                     wreck -> wreck.level().players().stream().anyMatch(Hush::isHeld));
-            pitch(context, -10);
+            pitch(context, -28);
             film(context, 15);
             screenshot(context, "hush-seat-3-it-holds-the-pod");
             context.getInput().releaseKey(options -> options.keyLeft);
@@ -143,6 +147,8 @@ public class HushSeatScenario extends EvidenceScenario {
 
     private void film(ClientGameTestContext context, int ticks) {
         for (int tick = 0; tick < ticks; tick += TICKS_PER_FRAME) {
+            // The founding's transmissions would cover the view.
+            context.runOnClient(client -> TransmissionOverlay.reset());
             context.waitTicks(TICKS_PER_FRAME - 1); // tick-wait: the recording's pace
             frame(context);
         }

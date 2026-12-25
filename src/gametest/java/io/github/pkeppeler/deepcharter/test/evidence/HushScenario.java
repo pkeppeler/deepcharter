@@ -28,6 +28,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -239,6 +240,8 @@ public class HushScenario extends EvidenceScenario {
                 throw new AssertionError("the player should board the Prospector");
             }
         });
+        // The view the game gives every pilot as they board; the test client keeps its own until told.
+        context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
         hold(context, 20);
         context.getInput().holdKey(options -> options.keyJump);
         until(
