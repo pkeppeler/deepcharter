@@ -149,8 +149,8 @@ public class CostReachTest {
     }
 
     /**
-     * The biomes whose carvers cut the level: {@code NoiseBasedChunkGenerator.getBiomeGenerationSettingsForCarver} asks for
-     * the biome of quart y 0 (26.3), whatever rows the level has.
+     * The biomes whose carvers cut the level: {@code NoiseBasedChunkGenerator} asks for the biome of quart y 0 (26.3,
+     * its {@code getBiomeGenerationSettingsForCarver}), whatever rows the level has.
      */
     private static Set<Holder<Biome>> biomesCarvedFrom(ServerLevel level) {
         return biomesBetween(level, 0, 0);
