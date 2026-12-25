@@ -61,7 +61,7 @@ public final class ScannerViewScreen extends Screen {
 
     private double mapTop;
     /** The marks drawn in the last frame. */
-    private final List<ScanMarks.Drawn> drawnMarks = new ArrayList<>();
+    private final List<FlatScanMarks.Drawn> drawnMarks = new ArrayList<>();
     /** Whether the view has been placed once; a resize keeps its zoom. */
     private boolean placed;
 
@@ -182,7 +182,7 @@ public final class ScannerViewScreen extends Screen {
         ScanSlice scanned = ScannerHud.slice();
         Optional<int[]> cell = cellAt(x, y);
         if (scanned != null) {
-            Optional<ScanMarks.Drawn> mark = markAt(x, y);
+            Optional<FlatScanMarks.Drawn> mark = FlatScanMarks.at(drawnMarks, x, y);
             if (mark.isPresent()) {
                 return mark.map(found -> reads(scanned, found));
             }
@@ -307,8 +307,7 @@ public final class ScannerViewScreen extends Screen {
         drawnMarks.clear();
         ScanArea area = scanned.area();
         ScreenRectangle cells = new ScreenRectangle(left, top, area.columns() * zoom, area.rows() * zoom);
-        ScreenRectangle shown =
-                cells.intersection(new ScreenRectangle(viewLeft(), viewTop(), viewWidth(), viewHeight()));
+        ScreenRectangle shown = cells.intersection(mapArea());
         Optional<ScanMarks> current = ScanMarks.current();
         if (shown == null || current.isEmpty() || client.level == null) {
             return;
@@ -318,22 +317,34 @@ public final class ScannerViewScreen extends Screen {
         ScreenRectangle room = new ScreenRectangle(
                 shown.left() + ruler, shown.top(), Math.max(0, shown.width() - ruler), shown.height());
         Function<BlockPos, ScreenRectangle> cellOf = ScannerHud.cells(scanned, zoom, left, top);
-        marks.gaps().forEach(gap -> ScanMarks.draw(graphics, gap, cellOf));
+        marks.gaps().forEach(gap -> FlatScanMarks.draw(graphics, gap, cellOf));
         for (ScanMarks.Point point : marks.points()) {
-            ScanMarks.draw(graphics, point, cellOf.apply(point.pos()), cells, room, beside(scanned, point) != 0)
+            boolean hollow = ScannerHud.besideScan(scanned, point.pos()).isPresent();
+            FlatScanMarks.draw(graphics, point, cellOf.apply(point.pos()), cells, room, hollow)
                     .ifPresent(drawnMarks::add);
         }
         List<ScreenRectangle> taken = new ArrayList<>();
         taken.add(cellOf.apply(scanned.origin()));
         drawnMarks.forEach(mark -> taken.add(mark.box()));
-        for (ScanMarks.Drawn mark : drawnMarks) {
-            int off = beside(scanned, mark.point());
-            if (off == 0) {
+        sayBeside(graphics, client, scanned, room, taken);
+        writeLines(graphics, client, scanned, marks.lines(), shown, taken);
+    }
+
+    /** Writes how far off each mark beside the scan's plane is, by the mark, where {@code room} has a place. */
+    private void sayBeside(
+            GuiGraphicsExtractor graphics,
+            Minecraft client,
+            ScanSlice scanned,
+            ScreenRectangle room,
+            List<ScreenRectangle> taken) {
+        for (FlatScanMarks.Drawn mark : drawnMarks) {
+            Optional<Component> off =
+                    ScannerHud.besideScan(scanned, mark.point().pos());
+            if (off.isEmpty()) {
                 continue;
             }
-            ScanMarks.Line line = new ScanMarks.Line(
-                    MapPlane.along(scanned.facing()).offset(off),
-                    ScanMarks.colour(mark.point().kind()));
+            ScanMarks.Line line =
+                    new ScanMarks.Line(off.get(), ScanMarks.colour(mark.point().kind()));
             int width = font.width(line.text());
             int y = mark.box().top() - 2;
             int before = mark.box().left() - 2 - width;
@@ -349,9 +360,19 @@ public final class ScannerViewScreen extends Screen {
                     .findFirst()
                     .ifPresent(box -> write(graphics, client, line, box, taken));
         }
+    }
+
+    /** Writes {@code lines} at the bottom of {@code shown}, the first the bottom one. */
+    private void writeLines(
+            GuiGraphicsExtractor graphics,
+            Minecraft client,
+            ScanSlice scanned,
+            List<ScanMarks.Line> lines,
+            ScreenRectangle shown,
+            List<ScreenRectangle> taken) {
         // The bottom one first, so each takes a row over the one before it.
         int below = shown.bottom() + 1;
-        for (ScanMarks.Line line : marks.lines()) {
+        for (ScanMarks.Line line : lines) {
             int width = font.width(line.text());
             for (int y = below - font.lineHeight - 1; y >= shown.top() + 1; y -= font.lineHeight + 1) {
                 int row = y;
@@ -374,14 +395,7 @@ public final class ScannerViewScreen extends Screen {
             ScanMarks.Line line,
             ScreenRectangle box,
             List<ScreenRectangle> taken) {
-        // A bottom line ends a pixel over what it is given.
-        ScannerHud.bottomLine(
-                graphics,
-                client,
-                new ScreenRectangle(box.left(), box.top(), box.width(), font.lineHeight + 1),
-                box.left(),
-                0,
-                line);
+        ScannerHud.backedLine(graphics, client, box.left(), box.top(), line);
         taken.add(box);
     }
 
@@ -409,35 +423,16 @@ public final class ScannerViewScreen extends Screen {
         return true;
     }
 
-    /** How far a heard mark lies beside the scan's plane, past the cut's breadth; 0 for any other. */
-    private static int beside(ScanSlice scanned, ScanMarks.Point point) {
-        MapPlane own = MapPlane.along(scanned.facing());
-        return point.kind() == ScanMarks.Kind.HEARD && ScannerHud.isBeside(scanned, point.pos())
-                ? own.depth(point.pos()) - own.depth(scanned.origin())
-                : 0;
-    }
-
-    /** The mark drawn under the GUI point ({@code x}, {@code y}), the one on top first. */
-    private Optional<ScanMarks.Drawn> markAt(double x, double y) {
-        return drawnMarks.reversed().stream()
-                .filter(mark -> ExploredViewScreen.holds(mark.box(), x, y))
-                .findFirst();
-    }
-
-    /** What a mark reads as under the pointer. An arrow past the scan says no more than that. */
-    private Component reads(ScanSlice scanned, ScanMarks.Drawn mark) {
-        if (mark.pastScan()) {
-            return Component.translatable(
-                    "screen.deepcharter.scanner.mark_past", mark.point().name());
-        }
-        int off = beside(scanned, mark.point());
-        BlockPos from = mark.point().pos().subtract(scanned.origin());
-        int ahead = from.getX() * scanned.facing().getStepX()
-                + from.getZ() * scanned.facing().getStepZ();
-        return Component.translatable(
+    /** What a mark reads as under the pointer. */
+    private Component reads(ScanSlice scanned, FlatScanMarks.Drawn mark) {
+        BlockPos pos = mark.point().pos();
+        return mark.reads(() -> Component.translatable(
                 "screen.deepcharter.scanner_view.hover",
                 mark.point().name(),
-                off != 0 ? MapPlane.along(scanned.facing()).offset(off) : where(ahead, from.getY()));
+                ScannerHud.besideScan(scanned, pos)
+                        .orElseGet(() -> where(
+                                ScannerHud.ahead(scanned, pos),
+                                pos.getY() - scanned.origin().getY()))));
     }
 
     private void centred(GuiGraphicsExtractor graphics, Component line, int y, int colour) {
@@ -481,7 +476,9 @@ public final class ScannerViewScreen extends Screen {
     private Component footer(double mouseX, double mouseY) {
         ScanSlice scanned = ScannerHud.slice();
         Optional<int[]> cell = cellAt(mouseX, mouseY);
-        if (scanned == null || cell.isEmpty() || markAt(mouseX, mouseY).isPresent()) {
+        if (scanned == null
+                || cell.isEmpty()
+                || FlatScanMarks.at(drawnMarks, mouseX, mouseY).isPresent()) {
             return hint();
         }
         return worth(scanned.cell(cell.get()[0], cell.get()[1])).orElseGet(ScannerViewScreen::hint);

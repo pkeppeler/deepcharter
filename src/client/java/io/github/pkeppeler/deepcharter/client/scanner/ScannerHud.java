@@ -29,7 +29,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -361,20 +360,35 @@ public final class ScannerHud {
             ScreenRectangle shown) {
         ScanMarks marks = ScanMarks.of(client, scanned, gaps);
         Function<BlockPos, ScreenRectangle> cellOf = cells(scanned, cell, left, top);
-        marks.gaps().forEach(gap -> ScanMarks.draw(graphics, gap, cellOf));
+        marks.gaps().forEach(gap -> FlatScanMarks.draw(graphics, gap, cellOf));
         marks.points()
-                .forEach(point -> ScanMarks.draw(
-                        graphics, point, cellOf.apply(point.pos()), shown, shown, isBeside(scanned, point.pos())));
+                .forEach(point -> FlatScanMarks.draw(
+                        graphics,
+                        point,
+                        cellOf.apply(point.pos()),
+                        shown,
+                        shown,
+                        besideScan(scanned, point.pos()).isPresent()));
+        // The first line is the bottom one.
         for (int i = 0; i < marks.lines().size(); i++) {
-            bottomLine(
-                    graphics, client, shown, shown.left() + 2, i, marks.lines().get(i));
+            int y = shown.bottom() - (i + 1) * (client.font.lineHeight + 1);
+            backedLine(graphics, client, shown.left() + 2, y, marks.lines().get(i));
         }
     }
 
-    /** Whether {@code pos} lies beside the plane of {@code scanned}, farther than the map's cut holds. */
-    static boolean isBeside(ScanSlice scanned, BlockPos pos) {
+    /** How far {@code pos} lies beside the plane of {@code scanned}, as words; empty where the map's cut holds it. */
+    static Optional<Component> besideScan(ScanSlice scanned, BlockPos pos) {
         MapPlane own = MapPlane.along(scanned.facing());
-        return !ExploredPicture.inCut(own.depth(pos), own.depth(scanned.origin()));
+        int depth = own.depth(pos);
+        int cut = own.depth(scanned.origin());
+        return ExploredPicture.inCut(depth, cut) ? Optional.empty() : Optional.of(own.offset(depth - cut));
+    }
+
+    /** Blocks {@code pos} lies ahead of the pod of {@code scanned}, along its facing. */
+    static int ahead(ScanSlice scanned, BlockPos pos) {
+        BlockPos d = pos.subtract(scanned.origin());
+        return d.getX() * scanned.facing().getStepX()
+                + d.getZ() * scanned.facing().getStepZ();
     }
 
     /**
@@ -383,29 +397,18 @@ public final class ScannerHud {
      */
     static Function<BlockPos, ScreenRectangle> cells(ScanSlice scanned, int cell, int left, int top) {
         ScanArea area = scanned.area();
-        BlockPos origin = scanned.origin();
-        Direction facing = scanned.facing();
-        return pos -> {
-            BlockPos d = pos.subtract(origin);
-            int ahead = d.getX() * facing.getStepX() + d.getZ() * facing.getStepZ();
-            return new ScreenRectangle(
-                    left + (ahead + area.halfWidth()) * cell, top + (area.up() - d.getY()) * cell, cell, cell);
-        };
+        return pos -> new ScreenRectangle(
+                left + (ahead(scanned, pos) + area.halfWidth()) * cell,
+                top + (area.up() - (pos.getY() - scanned.origin().getY())) * cell,
+                cell,
+                cell);
     }
 
     /**
-     * A line of text at the bottom of {@code shown}, at {@code x}, {@code index} lines up from the bottom, on a backing
-     * of the frame's colour, so the map's cells behind it never blur it. The deepest rows of the map are the ones it
-     * covers, the farthest from the pod.
+     * A line of text at ({@code x}, {@code y}), on a backing of the frame's colour, so the map's cells behind it never
+     * blur it. At the bottom of the map the rows it covers are the deepest, the farthest from the pod.
      */
-    static void bottomLine(
-            GuiGraphicsExtractor graphics,
-            Minecraft client,
-            ScreenRectangle shown,
-            int x,
-            int index,
-            ScanMarks.Line line) {
-        int y = shown.bottom() - (index + 1) * (client.font.lineHeight + 1);
+    static void backedLine(GuiGraphicsExtractor graphics, Minecraft client, int x, int y, ScanMarks.Line line) {
         graphics.fill(
                 x - 1,
                 y - 1,
