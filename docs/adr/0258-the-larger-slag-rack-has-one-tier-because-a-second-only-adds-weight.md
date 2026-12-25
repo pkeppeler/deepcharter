@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# The larger slag rack has one tier, because a second only adds weight
+# The larger slag rack has one tier, because a second adds mostly weight
 
 Issue [#2311](https://github.com/pkeppeler/deepcharter/issues/2311), from the user's decision of 2026-11-28 on [#1649](https://github.com/pkeppeler/deepcharter/issues/1649) that an upgrade makes the rack larger. Judged by [ADR 0230](0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md).
 
@@ -17,14 +17,17 @@ A pod's rack holds 24 slag bricks, 0.2 mass each. A liner lays them against lava
 | Rack | Hull takes more harm, in layer 2 | With bricks alone, on a pod as heavy | Ready for layer 3 | Minutes in layer 2 |
 |---|---|---|---|---|
 | 24, every pod's | | | 145 min | 85 |
-| **48, over 24** | 16 to 27% | 10 to 23% | **150 min** | **90** |
-| 64, over 48 | 4 to 14% | 0 to 9% | 220 min | 165 |
-| 72, over 48 | 6 to 18% | 0 to 10% | 220 min | 165 |
-| 96, over 72 | 6 to 8% | 0 | not asked | |
+| **48, over 24** | 12 to 27% | 7 to 23% | **150 min** | **90** |
+| 64, over 48 | 3 to 14% | 0 to 10% | 170 min | 115 |
+| 72, over 48 | 4 to 18% | 0 to 11% | 170 min | 115 |
+| 96, over 72 | 4 to 8% | 0 to 1% | not asked | |
+
+The ranges are over the pods that burn brick there: a liner of either tier, a heat shield of either tier, and the best of both. They were measured again with the pilot of [#2488](https://github.com/pkeppeler/deepcharter/issues/2488), who buys what a short pod needs. With the pilot before, a second tier put layer 3 at 220 minutes.
 
 - **The hopper is the limit.** Its 64 spoil make 32 bricks a dive, so a rack cannot burn more than that dive after dive.
 - **The rest is weight.** A heavy pod turns home sooner and meets less harm a dive, which reads as safety and is none. `BalanceModelTest` holds the part to its 5% against a pod as heavy.
-- **A price does not mend a second tier.** Its $1,200 or so is about four minutes of layer 2's income. The delay is over an hour, and a full rack of 64 weighs 12.8.
+- **A second tier pays with one part only.** Its bricks add 7 to 11% beside a liner of tier 2, and about 1% at most beside any other part.
+- **It takes what is left of layer 2's time.** Layer 3 comes 20 minutes later and layer 2 takes 115 of the 120 minutes it may, which leaves the next part no room. A price does not mend that: its $1,200 or so is about four minutes of layer 2's income, and the rest is the weight. A full rack of 64 weighs 12.8.
 
 **Bricks over the rack's size stay in the pod,** by the cargo bay's rule (#2267): the rack shows them, gives them out and takes none until they fit. Only Move Parts leaves a pod with a smaller rack than before.
 
