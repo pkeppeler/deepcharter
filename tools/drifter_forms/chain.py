@@ -3,8 +3,12 @@ at the tail, about 3.5 blocks long in a loose S, with a toothed, eyeless maw at 
 
 Each link is a spindle of two boxes twisted on one another, an octagonal prism along the chain, between two thin
 ribbed rings, so that a string of them reads as a spine and not as blobs. A faint halo, small and steep, keeps a link
-a point of light at range without washing out the form. Every link is a bone of the one before, so the animation runs
-down the chain as a wave.
+a point of light at range without washing out the form.
+
+Every joint (`bulb_<i>`) is a bone of the one before, so a wave runs down the chain and no link can leave its filament.
+What is drawn at a joint hangs from it in bones of its own, the link (`link_<i>`), its halo and the filament to the next,
+so that a link swells or pops without the rest of the chain. No keyframe is written by hand for the shape at rest: the
+motion says which way each link runs on in the world, so another shape needs no new keys.
 """
 import math
 
@@ -26,6 +30,14 @@ COLD = (170, 220, 255)
 DARK = (14, 20, 30)
 FEELER_RUNS = (9.0, 8.5, 7.0)
 FEELER_WIDTHS = (1.4, 1.05, 0.8)
+# Drawn, the chain runs straight back and a little down from its head.
+TAUT = kit.unit((0.0, -0.3, 1.0))
+# How much wider and flatter than at rest a full swell curls the chain, so that it reaches no further for being larger;
+# and how large it makes the whole, and each link and each halo in it.
+CURL = 0.18
+GROWN = 1.12
+SWOLLEN = 1.23
+FLARED = 1.25
 FEELER_TURNS = ((0.85, 0.55, 0.15), (0.55, 0.3, -0.25), (-0.15, -0.8, -0.7))
 
 
@@ -111,9 +123,10 @@ def feeler_painter(k):
 
 
 def add_link(model, i):
-    name = f"bulb_{i}"
+    name = f"link_{i}"
     c, r, a = centre(i), radius(i), axis(i)
-    model.bone(name, f"bulb_{i - 1}" if i else "root", c)
+    model.bone(f"bulb_{i}", f"bulb_{i - 1}" if i else "root", c)
+    model.bone(name, f"bulb_{i}", c)
     run = length(i)
     for twist in (0.0, 45.0):
         model.add(
@@ -127,22 +140,24 @@ def add_link(model, i):
 
 
 def add_filament(model, i):
+    """From the end of link i to inside the next one, so near its middle that it stays inside however the link turns."""
     a, b = centre(i), centre(i + 1)
-    ra = kit.scale(axis(i), length(i) / 2 + 0.4)
-    rb = kit.scale(axis(i + 1), length(i + 1) / 2 + 0.4)
-    start, end = kit.add(a, ra), kit.sub(b, rb)
+    start = kit.add(a, kit.scale(axis(i), length(i) / 2 + 0.4))
+    end = kit.sub(b, kit.scale(axis(i + 1), 0.45 * radius(i + 1)))
     direction = kit.sub(end, start)
     run = kit.length(direction)
     mid = kit.scale(kit.add(start, end), 0.5)
-    model.add(f"bulb_{i}", Cube.strut(mid, run, 0.9, kit.aim(direction), paint_filament))
+    model.bone(f"string_{i}", f"bulb_{i}", a)
+    model.add(f"string_{i}", Cube.strut(mid, run, 0.9, kit.aim(direction), paint_filament))
 
 
 def add_halo(model, i):
     c, r = centre(i), radius(i)
     size = 4.0 * r
     strength = 130 - 10 * i / (BULBS - 1)
+    model.bone(f"halo_{i}", f"bulb_{i}", c)
     for turn in (0.0, 90.0):
-        model.add(f"bulb_{i}", Cube.plane(c, size, size, (0.0, turn, 0.0), halo_painter(strength), 3.0))
+        model.add(f"halo_{i}", Cube.plane(c, size, size, (0.0, turn, 0.0), halo_painter(strength), 3.0))
 
 
 def head_frame():
@@ -157,9 +172,9 @@ def add_head(model):
     forward, side, up = head_frame()
     head, r = centre(0), radius(0)
     mouth = kit.add(head, kit.scale(forward, length(0) / 2 + 0.7))
-    model.add("bulb_0", Cube.flat(mouth, r * 3.2, r * 3.2, kit.aim(forward), paint_maw, 4.0))
+    model.add("link_0", Cube.flat(mouth, r * 3.2, r * 3.2, kit.aim(forward), paint_maw, 4.0))
     # Two hooked jaws that close on the maw from either side, the veil of the old chain's name.
-    model.bone("veil", "bulb_0", mouth)
+    model.bone("veil", "link_0", mouth)
     for sign in (-1, 1):
         base = kit.add(mouth, kit.scale(side, sign * r * 1.05))
         tip_dir = kit.unit(kit.add(kit.scale(forward, 0.8), kit.scale(side, -sign * 0.45)))
@@ -167,7 +182,7 @@ def add_head(model):
         centre_ = kit.add(base, kit.scale(tip_dir, run / 2))
         model.add("veil", Cube.strut(centre_, run, 1.4, kit.aim(tip_dir), paint_jaw))
     for sign in (-1, 1):
-        parent, start = "bulb_0", kit.add(kit.add(head, kit.scale(forward, length(0) * 0.35)), kit.scale(side, sign * r * 1.1))
+        parent, start = "link_0", kit.add(kit.add(head, kit.scale(forward, length(0) * 0.35)), kit.scale(side, sign * r * 1.1))
         for k, (fwd, lat, dn) in enumerate(FEELER_TURNS):
             direction = kit.unit(kit.add(kit.add(kit.scale(forward, fwd), kit.scale(side, sign * lat)), kit.scale(up, dn)))
             run, width = FEELER_RUNS[k], FEELER_WIDTHS[k]
@@ -184,6 +199,7 @@ def build():
     # The root turns and grows about the middle of the string.
     model.bone("root", None, (0, 26.0, 0))
     model.bone(kit.GLOW, "root", (0, 0, 0))
+    model.bone(kit.LOOPS, "root", (0, 0, 0))
     for i in range(BULBS):
         add_link(model, i)
     for i in range(BULBS - 1):
@@ -195,32 +211,175 @@ def build():
     return model
 
 
-def animations(period, bob, sway, flap):
-    steps = 12
-    bones = {"root": {"position": kit.loop(period, lambda a: (0, bob * math.sin(a), 0), steps=steps)}}
+def run_on(i):
+    """The way the chain runs on from link i at rest, and how far it is to the next one; the last goes on as it came."""
+    a, b = (centre(i), centre(i + 1)) if i < BULBS - 1 else (centre(i - 1), centre(i))
+    step = kit.sub(b, a)
+    return kit.unit(step), kit.length(step)
+
+
+def carry(a, b):
+    """The least turn that carries the direction `a` onto `b`, as a matrix."""
+    v, c = kit.cross(a, b), sum(p * q for p, q in zip(a, b))
+    k = 1 / (1 + c)
+    x, y, z = v
+    return (
+        (c + k * x * x, k * x * y - z, k * x * z + y),
+        (k * x * y + z, c + k * y * y, k * y * z - x),
+        (k * x * z - y, k * y * z + x, c + k * z * z),
+    )
+
+
+def swung(way, aside, up):
+    """The direction `way` swung `aside` degrees round and `up` degrees up."""
+    x, y, z = way
+    flat, yaw = math.hypot(x, z), math.atan2(x, z) + math.radians(aside)
+    pitch = math.atan2(y, flat) + math.radians(up)
+    return (math.cos(pitch) * math.sin(yaw), math.sin(pitch), math.cos(pitch) * math.cos(yaw))
+
+
+def ways(pull=0.0, wave=None, curl=0.0):
+    """The way each link runs on: at rest, `pull` of the way to taut, or in an S that is `curl` wider and flatter. `wave`
+    is the moment of a turn, degrees aside and degrees up: it starts at the head, is one whole chain long and swings
+    wider towards the tail."""
+    held = []
     for i in range(BULBS):
-        # A wave runs from the head to the tail: each link is a step behind the one before and swings a little wider.
-        amount = sway * (0.55 + 0.2 * i)
-        bones[f"bulb_{i}"] = {
-            "rotation": kit.loop(
-                period, lambda a, m=amount: (m * math.sin(a), 0.4 * m * math.sin(a + 0.5), 1.2 * m * math.sin(a + 1.5)), -0.12 * i, steps=steps
-            )
-        }
-    bones["veil"] = {"rotation": kit.loop(period, lambda a: (flap * max(0.0, math.sin(a)), 0, 0), 0.2, steps=steps)}
-    for side in "lr":
+        way = kit.unit(tuple(kit.lerp(a, b, pull) for a, b in zip(run_on(i)[0], TAUT)))
+        way = kit.unit((way[0] * (1 + curl), way[1] * (1 - curl), way[2]))
+        if wave:
+            u, aside, up = wave
+            phase, wide = 2 * math.pi * (u - i / BULBS), 0.45 + 0.55 * i / (BULBS - 1)
+            way = swung(way, aside * wide * math.sin(phase), up * wide * math.cos(phase))
+        held.append(way)
+    return held
+
+
+def turned(i, held):
+    """The keyframe of joint i when the links run `held`: it turns with the joint before it, so only what it turns
+    further."""
+    mine = carry(run_on(i)[0], held[i])
+    if i:
+        before = tuple(zip(*carry(run_on(i - 1)[0], held[i - 1])))
+        mine = kit.matmul(before, mine)
+    return tuple(a * s for a, s in zip(kit.euler(mine), kit.TURN))
+
+
+def middle(held):
+    """The middle of the chain, from its head, when the links run `held`."""
+    at, total = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+    for i in range(BULBS - 1):
+        at = kit.add(at, kit.scale(held[i], run_on(i)[1]))
+        total = kit.add(total, at)
+    return kit.scale(total, 1 / BULBS)
+
+
+def centred(held):
+    """How far the root moves so that the middle of the chain stays where it is at rest, in its box."""
+    return kit.sub(middle(ways()), middle(held))
+
+
+def feelers():
+    for side, sign in (("l", 1), ("r", -1)):
         for k in range(3):
-            bones[f"feeler_{side}_{'abc'[k]}"] = {
-                "rotation": kit.loop(
-                    period,
-                    lambda a, k=k: (1.4 * flap * math.sin(a), 0, (1.6 if side == "l" else -1.6) * flap * math.sin(a + 0.8)),
-                    -0.1 * k - 0.1,
-                    steps=steps,
-                )
-            }
+            yield f"feeler_{side}_{'abc'[k]}", sign, k
+
+
+def animations(period, pull, aside, up, bob, flap):
+    """A wave that travels from the head to the tail while the middle of the chain stays where the box is."""
+
+    def over(values):
+        return kit.loop(period, lambda a: values(kit.turns(a)), steps=16)
+
+    def held(u):
+        return ways(pull, (u, aside, up))
+
+    bones = {"root": {"position": over(lambda u: kit.add(centred(held(u)), (0.0, bob * math.sin(2 * math.pi * u), 0.0)))}}
+    for i in range(BULBS):
+        bones[f"bulb_{i}"] = {"rotation": over(lambda u, i=i: turned(i, held(u)))}
+    bones["veil"] = {"rotation": over(lambda u: (flap * max(0.0, math.sin(2 * math.pi * (u - 0.2))), 0, 0))}
+    for name, sign, k in feelers():
+
+        def feel(u, k=k, sign=sign):
+            a = 2 * math.pi * (u + 0.1 + 0.1 * k)
+            return (1.4 * flap * math.sin(a), 0, 1.6 * sign * flap * math.sin(a + 0.8))
+
+        bones[name] = {"rotation": over(feel)}
     return kit.animation(period, bones)
 
 
+def lit(t, i):
+    """How far link i has lit up and swollen at t of the swell: one after another, from the head to the tail."""
+    # The head shows it from the first tick.
+    return kit.smooth((t - 0.085 * i) / 0.4) if i else min(1.0, t / 0.4)
+
+
+def swell():
+    """The wave stops and the chain recoils into a tighter curl; then link after link swells and its halo flares, from
+    the head down, while the whole of it grows a little."""
+    seconds = kit.SWELL_SECONDS
+
+    def held(t):
+        return ways(curl=CURL * (0.6 * kit.smooth(t / 0.15) + 0.4 * t))
+
+    bones = {
+        kit.LOOPS: {"scale": kit.keys(seconds, lambda t: (1 - kit.smooth(t / 0.1),) * 3)},
+        "root": {
+            "position": kit.keys(seconds, lambda t: centred(held(t))),
+            "scale": kit.keys(seconds, lambda t: (kit.lerp(1, GROWN, kit.swelling(t)),) * 3),
+        },
+        "veil": {"rotation": kit.keys(seconds, lambda t: (22 * lit(t, 0), 0, 0))},
+    }
+    for i in range(BULBS):
+        bones[f"bulb_{i}"] = {"rotation": kit.keys(seconds, lambda t, i=i: turned(i, held(t)))}
+        bones[f"link_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (kit.lerp(1, SWOLLEN, lit(t, i)),) * 3)}
+        bones[f"halo_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (kit.lerp(1, FLARED, lit(t, i)),) * 3)}
+    for name, sign, _ in feelers():
+        bones[name] = {"rotation": kit.keys(seconds, lambda t, s=sign: (-14 * lit(t, 0), 0, -14 * s * lit(t, 0)))}
+    return kit.swell(bones)
+
+
+def thrown(i, t):
+    """Where the burst has thrown link i at t of it, from where it hung: out from the middle of the chain and to one side
+    and the other, no two alike, fast at first, then it sinks."""
+    way = kit.unit(run_on(i)[0])
+    aside = kit.unit(kit.cross(way, (0.0, 1.0, 0.0)))
+    along = 2 * i / (BULBS - 1) - 1
+    lift = 0.9 * kit.noise(i * 2.3, 5, 0, SEED + 72)
+    out = kit.add(kit.scale(way, 0.8 * along), kit.scale(aside, 1.0 if i % 2 else -1.0))
+    far = 13 + 9 * kit.noise(i * 1.7, 3, 0, SEED + 71)
+    way = kit.unit(kit.add(out, (0.0, lift, 0.0)))
+    return kit.add(kit.scale(way, far * (1 - (1 - t) * (1 - t))), (0.0, -7 * t * t, 0.0))
+
+
+def popping(i):
+    """The part of the burst at which link i pops: the head a tick after the filaments snap, the next a tick later."""
+    return (i + 1) / kit.BURST_TICKS
+
+
+def burst():
+    """The filaments are gone in the first tick and the links fly apart. From the head down, a tick apart, each swells
+    once more and is gone, and lets out a puff where it was."""
+    seconds = kit.BURST_SECONDS
+
+    def left(t, i, puffed):
+        """The size of link i, which grows by `puffed` up to its pop and is gone a tick later."""
+        return kit.lerp(1, 1 + puffed, t / popping(i)) if t < popping(i) + 1e-6 else 0.0
+
+    bones = {}
+    for i in range(BULBS):
+        # A joint moves with the one before: only what it is thrown further.
+        bones[f"bulb_{i}"] = {
+            "position": kit.keys(seconds, lambda t, i=i: kit.sub(thrown(i, t), thrown(i - 1, t)) if i else thrown(0, t))
+        }
+        bones[f"link_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (left(t, i, 0.3),) * 3)}
+        bones[f"halo_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (left(t, i, 0.15),) * 3)}
+        if i < BULBS - 1:
+            bones[f"string_{i}"] = {"scale": kit.keys(seconds, lambda t: (1.0 if t == 0 else 0.0,) * 3)}
+    puffs = {seconds * popping(i): f"bulb_{i}" for i in range(BULBS)}
+    return kit.burst(bones, solid_until=0.9, light_until=0.8, puffs=puffs)
+
+
 def files():
-    return build(), kit.animations_json(
-        IDENT, animations(3.6, 0.9, 2.6, 6.0), animations(1.6, 1.6, 4.4, 12.0), kit.plain_swell("root"), kit.plain_burst("root")
-    )
+    idle = animations(3.6, 0.0, 24.0, 12.0, 0.9, 6.0)
+    drawn = animations(1.6, 0.85, 11.0, 6.0, 1.2, 12.0)
+    return build(), kit.animations_json(IDENT, idle, drawn, swell(), burst())

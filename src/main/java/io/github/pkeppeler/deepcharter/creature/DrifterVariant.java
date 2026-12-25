@@ -9,21 +9,28 @@ import net.minecraft.util.RandomSource;
  */
 public enum DrifterVariant {
     /** A translucent bell around a glowing core, with trailing tendrils. */
-    JELLYFISH("jellyfish"),
+    JELLYFISH("jellyfish", false),
     /** A veined puffball with gills underneath. */
-    SAC("sac"),
-    /** A string of small glowing bulbs. */
-    CHAIN("chain");
+    SAC("sac", false),
+    /** A string of small glowing bulbs, with a head that leads. */
+    CHAIN("chain", true);
 
     private final String id;
+    private final boolean turnsToNoise;
 
-    DrifterVariant(String id) {
+    DrifterVariant(String id, boolean turnsToNoise) {
         this.id = id;
+        this.turnsToNoise = turnsToNoise;
     }
 
     /** The name its files carry: {@code drifter_<id>}. */
     public String id() {
         return id;
+    }
+
+    /** Whether it has a front, which it turns to the noise it is drawn to (#1206); the others face one way for good. */
+    public boolean turnsToNoise() {
+        return turnsToNoise;
     }
 
     /** The variant with this {@link #ordinal()}; an id out of range (a newer server's) is a jellyfish. */

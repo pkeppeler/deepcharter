@@ -52,10 +52,14 @@ final class DrifterMotion {
         }
     }
 
+    /** A moment at which the client lets out a puff of spores, in seconds, and the bone it leaves by. */
+    record Puff(float time, String bone) {}
+
     private record Bone(Optional<Track> rotation, Optional<Track> position, Optional<Track> scale) {}
 
     private final float length;
     private final Map<String, Bone> bones = new LinkedHashMap<>();
+    private final List<Puff> puffs;
 
     /** Reads {@code animation}, one motion of a form's file. */
     DrifterMotion(JsonObject animation) {
@@ -64,6 +68,17 @@ final class DrifterMotion {
             JsonObject held = channels.getAsJsonObject();
             bones.put(name, new Bone(track(held, "rotation"), track(held, "position"), track(held, "scale")));
         });
+        JsonObject effects = animation.getAsJsonObject("particle_effects");
+        puffs = effects == null
+                ? List.of()
+                : effects.entrySet().stream()
+                        .map(moment -> new Puff(
+                                Float.parseFloat(moment.getKey()),
+                                moment.getValue()
+                                        .getAsJsonObject()
+                                        .get("locator")
+                                        .getAsString()))
+                        .toList();
     }
 
     private static Optional<Track> track(JsonObject channels, String name) {
@@ -88,6 +103,13 @@ final class DrifterMotion {
     /** Its length in seconds. */
     float length() {
         return length;
+    }
+
+    /** The puffs of the motion after {@code from} and up to {@code to}, in seconds. */
+    List<Puff> puffs(float from, float to) {
+        return puffs.stream()
+                .filter(puff -> puff.time > from && puff.time <= to)
+                .toList();
     }
 
     /** The form's light at {@code time} in seconds. */

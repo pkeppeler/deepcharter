@@ -464,6 +464,7 @@ def once(length, bones):
 # The swell lasts the three seconds the server counts (`DrifterTuning.armTicks`), the burst the ten ticks of the husk.
 SWELL_SECONDS = 3.0
 BURST_SECONDS = 0.5
+BURST_TICKS = 10
 # The bone with nothing to draw whose scale is the form's light: how strong the glowmask is, how strong the flare on top
 # of it, and how solid the skin.
 GLOW = "glow"
@@ -494,15 +495,19 @@ def fading(values, t):
     return values[-1][1]
 
 
-def burst(bones, solid_until=0.6):
-    """One flash at the pop, then the light goes out, and the skin from `solid_until` of the burst on."""
-    light = ((0, 1), (0.6, 1), (1, 0))
+def burst(bones, solid_until=0.6, light_until=0.6, puffs=None):
+    """One flash at the pop, then the light goes out from `light_until` of the burst on, and the skin from `solid_until`.
+    `puffs` names, for a moment in seconds, the bone the client lets a puff of spores out at (`DrifterPuffs`)."""
+    light = ((0, 1), (light_until, 1), (1, 0))
     flare = ((0, 0), (0.1, FLARE), (0.4, 0.6 * FLARE), (0.8, 0), (1, 0))
     skin = ((0, 1), (solid_until, 1), (1, 0))
-    return once(
+    held = once(
         BURST_SECONDS,
         {**bones, GLOW: {"scale": keys(BURST_SECONDS, lambda t: tuple(fading(line, t) for line in (light, flare, skin)))}},
     )
+    if puffs:
+        held["particle_effects"] = {f"{at:.2f}": {"effect": "puff", "locator": bone} for at, bone in puffs.items()}
+    return held
 
 
 def flicker():
@@ -510,16 +515,6 @@ def flicker():
     flashes in any one second."""
     beats = {"0.0": 0.55, "0.2": 1.0, "0.45": 0.5, "0.75": 0.95, "0.95": 0.45, "1.2": 0.85, "1.5": 0.55}
     return animation(1.5, {GLOW: {"scale": {time: [1.0, value, 1.0] for time, value in beats.items()}}})
-
-
-def plain_swell(bone):
-    """A stand-in until a form has its own (#1206): it grows and flares."""
-    return swell({bone: {"scale": keys(SWELL_SECONDS, lambda t: (1 + 0.32 * swelling(t),) * 3)}})
-
-
-def plain_burst(bone):
-    """A stand-in until a form has its own: it flies wide and fades."""
-    return burst({bone: {"scale": keys(BURST_SECONDS, lambda t: (1 + 0.4 * smooth(1.5 * t),) * 3)}})
 
 
 def animations_json(ident, idle, drawn, swell, burst):
