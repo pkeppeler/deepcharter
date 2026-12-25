@@ -18,6 +18,7 @@
     "TrackedEntityMixin",
     "RepairItemRecipeMixin",
     "AnvilMenuMixin",
+    "BiomeFreezeMixin",
     "ItemCombinerMenuAccess",
     "GrindstoneMenuMixin"
   ],

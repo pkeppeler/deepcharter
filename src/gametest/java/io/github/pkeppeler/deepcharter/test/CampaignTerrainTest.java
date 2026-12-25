@@ -49,6 +49,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * Server GameTests for the campaign world's terrain (#742, ADR 0059): the bands, the rock of each, the crust at the floor of each layer, and
@@ -65,6 +66,9 @@ public class CampaignTerrainTest {
     private static final int SAMPLE_CHUNKS = 2;
     /** Every column of the sample in a grid this many blocks apart. */
     private static final int SAMPLE_STEP = 3;
+
+    /** Far from the sample, so that the water placed there is in no other test's rock. */
+    private static final int WATER_CHUNK = 20;
 
     private static final String BREACH_CRUST = "deepcharter:breach_crust";
     /** A floor the seed draws grained holds this where it would hold the breach crust (#216, #1022). */
@@ -787,6 +791,29 @@ public class CampaignTerrainTest {
                 SAMPLE_CHUNK_Z,
                 SAMPLE_CHUNK_X + SAMPLE_CHUNKS - 1,
                 SAMPLE_CHUNK_Z + SAMPLE_CHUNKS - 1);
+    }
+
+    /** #2481: vanilla cools a biome by its height over sea level, which in the campaign is {@code min_y}, so open water froze. */
+    @GameTest(
+            environment = CampaignEnvironments.D,
+            dimension = FULL,
+            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + MAX_TICKS)
+    public void openWaterOnTheSurfaceDoesNotFreeze(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        FarChunks.whenBlocksLoaded(
+                helper, FarChunks.rect(level, WATER_CHUNK, WATER_CHUNK, WATER_CHUNK, WATER_CHUNK), () -> {
+                    int middle = (WATER_CHUNK << 4) + 8;
+                    BlockPos water =
+                            level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(middle, 0, middle));
+                    BlockState before = level.getBlockState(water);
+                    level.setBlock(water, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    // The way the server freezes water, on the block under the column's top.
+                    level.tickPrecipitation(water);
+                    BlockState after = level.getBlockState(water);
+                    level.setBlock(water, before, Block.UPDATE_CLIENTS);
+                    expect(helper, after.is(Blocks.WATER), "water in the open at %s became %s", water, after);
+                    helper.succeed();
+                });
     }
 
     /** Every column of the sample on a grid: ground level, from the chunks that {@link #sampleChunks} loads. */
