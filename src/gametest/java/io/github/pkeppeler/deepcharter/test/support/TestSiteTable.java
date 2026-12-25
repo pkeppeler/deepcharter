@@ -94,7 +94,7 @@ final class TestSiteTable {
         claim("BoltDriverTest", 1, 4509, 4530, 7396, 7404);
         claim("BoltDriverTest", 1, 3261, 3314, 7396, 7404);
         claim("BoltDriverTest", 1, 4605, 4632, 7396, 7404);
-        row("BoltDriverTest", 1, 4349, 4370, 32, 3, 7396, 7404);
+        row("BoltDriverTest", 1, 4349, 4370, 32, 4, 7396, 7404);
 
         claim("BreachCrossingTest", 1, 1199, 1201, 1199, 1201);
         claim("BreachCrossingTest", 1, 1399, 1401, 1399, 1401);
@@ -151,8 +151,9 @@ final class TestSiteTable {
         claim("DimensionCrossingTest", 0, 31998, 32002, 31998, 32002);
         claim("DimensionCrossingTest", 0, 32192, 32207, 32192, 32207);
 
-        // SettlingRooms slots 50 to 69 in layer 3: the four chunks of each zone, which it forces.
+        // SettlingRooms slots 50 to 69 and 76 in layer 3: the four chunks of each zone, which it forces.
         row("DrifterOutpostTest", 3, 12784, 12815, 64, 20, 9584, 9615);
+        claim("DrifterOutpostTest", 3, 14448, 14479, 9584, 9615);
 
         claim("DrifterSpawnTest", 1, 25007, 25057, 25008, 25024);
         claim("DrifterSpawnTest", 1, 25888, 25908, 25888, 25908);
@@ -160,6 +161,24 @@ final class TestSiteTable {
         claim("DrifterSpawnTest", 3, 25007, 25057, 25008, 25024);
         claim("DrifterSpawnTest", 2, 25488, 25503, 25488, 25503);
         claim("DrifterSpawnTest", 2, 25692, 25711, 25692, 25711);
+
+        // The Drifter arenas from slot 24 (DrifterArenas.slot).
+        claim("DrifterSwellTest", 0, 9216, 9232, 10752, 10768);
+        claim("DrifterSwellTest", 0, 9216, 9232, 10816, 10832);
+        claim("DrifterSwellTest", 0, 9216, 9232, 10880, 10896);
+        claim("DrifterSwellTest", 0, 9216, 9232, 10944, 10960);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11008, 11024);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11072, 11088);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11136, 11152);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11200, 11216);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11264, 11280);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11328, 11344);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11392, 11408);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11456, 11472);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11520, 11536);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11584, 11600);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11648, 11664);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11712, 11728);
 
         claim("DrifterTest", 0, 9216, 9232, 9216, 9232);
         claim("DrifterTest", 0, 9216, 9232, 9280, 9296);
@@ -208,7 +227,9 @@ final class TestSiteTable {
         claim("FungalHollowsTest", 3, 368, 543, 368, 543);
 
         row("GrainedCrustTest", 1, 4591, 4609, 40, 11, 6191, 6209);
-        row("GrainedCrustTest", 1, 5071, 5089, 40, 4, 6191, 6209);
+        row("GrainedCrustTest", 1, 5071, 5089, 40, 5, 6191, 6209);
+        // Not at 5280 or 5400: a test parks a player there, out of earshot.
+        claim("GrainedCrustTest", 1, 5331, 5349, 6191, 6209);
 
         // One strip per layer: its rooms stand 20 to 100 columns apart along z 7700.
         claim("HandBreakTest", 1, 7696, 10414, 7695, 7705);
@@ -765,6 +786,9 @@ final class TestSiteTable {
         claim("WreckLocatorTest", 1, -30000, -29985, -30000, -29985);
         claim("WreckLocatorTest", 1, -31200, -31185, -31200, -31185);
         claim("WreckLocatorTest", 1, -30400, -30385, -30400, -30385);
+        // The chunk asked about while it unloads, and the one at the edge of the loaded ground with its ticket.
+        claim("WreckLocatorTest", 1, -29600, -29585, -29600, -29585);
+        claim("WreckLocatorTest", 1, -29200, -29137, -29200, -29185);
         claim("TransmissionsTest", 1, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28576, 28639, 28576, 28639);

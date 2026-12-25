@@ -26,7 +26,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
    - The first restore of a wreck that a crew finds is not in the table: it is the price of the next chassis ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)).
 4. **Choice: are different builds about as quick?** A warning when one takes over 1.5 times as long. A pilot who guards the pod first is ready for layer 2 after about 135 minutes, because the parts that guard are priced for layer 2's income, where haul first and reach first take 48 and 50.
 5. **Crew: does the last player wait long?** A warning, on the same measure. In a crew of four the first pod is ready for layer 2 after about 46 minutes and the last after 70. That is luck as much as balance: layer 1's prices moved by a few percent put the last one anywhere from 56 to 86 minutes, for no more than who buys what on which landing.
-6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 320 minutes, the tools a pilot carries and the suit tiers that no built layer asks for about 20 more.
+6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 340 minutes; the tools a pilot carries and the suit tiers that no built layer asks for take up to 20 more.
 
 ## What the figures hang on
 
@@ -54,7 +54,7 @@ Each judgment is a line of `Assumption` with its reason, and the `assumption` li
 
 **Danger** is gas, lava and falls, counted on real terrain from 25 starts (`balance/cave-ore.txt`). What a hit takes is the game's own sum for that pod with its parts. A pilot turns back with 40% of the hull left, and a wreck is towed home and restored, in time and money.
 
-**The pilot** (A) buys the cheapest thing their pod can use, once what it needs is there (a spoil hopper comes with the first liner or shield), works a layer from the top down, and goes deeper once ready. Of two things at one price the next chassis comes before a part. They build the outposts on the floors of layers 1 and 3, find the Prospector and the Badger with their catalysts, and fly the tow job after their second dive. A crew flies a pod each and fits out one first.
+**The pilot** (A) buys the cheapest thing their pod can use, once what it needs is there (a spoil hopper comes with the first liner or shield), works a layer from the top down, and goes deeper once ready. Below layer 1, a pod that has the next layer's chassis but is short of haul, tank or safety there gets the cheapest part that mends it first, and the pilot saves for that. Of two things at one price the next chassis comes before a part. They build the outposts on the floors of layers 1 and 3, find the Prospector and the Badger with their catalysts, and fly the tow job after their second dive. A crew flies a pod each and fits out one first.
 
 **Luck** moves a charter by about one dive either way (`CaveOreSurveyTest` rolls 200 of them).
 

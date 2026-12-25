@@ -66,6 +66,7 @@ public final class Dives {
                 rows,
                 0,
                 null,
-                Prices.AS_THEY_ARE);
+                Prices.AS_THEY_ARE,
+                0);
     }
 }

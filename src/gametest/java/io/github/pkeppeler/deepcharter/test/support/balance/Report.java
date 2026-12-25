@@ -80,6 +80,15 @@ final class Report {
             lines.add("answer pace layer %d, with no suits bought: one player is ready after %s min"
                     .formatted(layer, minutes(noSuits.readyFor(layer, 0))));
         }
+        Climb knowing = questions.climbMendingFromLayerOne(1);
+        Climb knowingCrew = questions.climbMendingFromLayerOne(Snapshot.CREW);
+        lines.add(
+                "answer pace layer 2, if a pilot knew in layer 1 what layer 2 asks (no limit): one player is ready after %s min, a crew of %d after %s to %s"
+                        .formatted(
+                                minutes(knowing.readyFor(2, 0)),
+                                Snapshot.CREW,
+                                minutes(knowingCrew.readyFor(2, 0)),
+                                minutes(knowingCrew.readyFor(2, Snapshot.CREW - 1))));
         for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
             Optional<Double> first = crew.readyFor(layer, 0);
             Optional<Double> last = crew.readyFor(layer, Snapshot.CREW - 1);

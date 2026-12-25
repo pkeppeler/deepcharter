@@ -80,6 +80,11 @@ public final class Questions {
         return ProgressionModel.climb(crew, Pilot.TYPICAL, shopper, whatIf);
     }
 
+    /** The climb of pilots who know from the first dive what the next layer asks. */
+    Climb climbMendingFromLayerOne(int crew) {
+        return ProgressionModel.climb(crew, Pilot.TYPICAL.mendingFromLayerOne(), Shopper.EVERYTHING, whatIf);
+    }
+
     Climb climbWithout(ComponentTrack track) {
         return ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING, whatIf.without(track));
     }
@@ -139,7 +144,7 @@ public final class Questions {
     }
 
     /** The pod with what was bought on it; the hopper comes with a part that is of no use without. */
-    private static RealPods.Fit after(RealPods.Fit before, Buy buy) {
+    static RealPods.Fit after(RealPods.Fit before, Buy buy) {
         return switch (buy) {
             case Buy.Part part ->
                 (Buy.USE_BRICK.contains(part.track()) ? before.with(ComponentTrack.SPOIL_HOPPER, 1) : before)
@@ -183,6 +188,45 @@ public final class Questions {
             }
         });
         return regretted;
+    }
+
+    /**
+     * What the first pilot of {@code climb}, who lets nothing come before it, bought for a pod that was
+     * the next layer's chassis and short of something there, and that raised nothing it was short of. By the figures
+     * alone, and not by {@link Ready#mends}, which the pilot goes by.
+     *
+     * @param asked how many purchases were for such a pod
+     */
+    public record Beside(List<String> bought, int asked) {
+        /** Of {@code climb}, flown by {@code pilot} in the game as {@code whatIf} has it. */
+        public static Beside of(Climb climb, Pilot pilot, WhatIf whatIf) {
+            List<String> beside = new ArrayList<>();
+            int asked = 0;
+            for (ProgressionModel.Bought bought : climb.buys()) {
+                int next = bought.layer() + 1;
+                if (!pilot.mendsIn(bought.layer())
+                        || next > whatIf.layers()
+                        || !Ready.chassisFits(bought.before().chassis(), next)) {
+                    continue;
+                }
+                Digging.Ground ground = ProgressionModel.ground(pilot, next, whatIf);
+                Ready was = Ready.forLayer(bought.before(), ground);
+                if (was.is(pilot)) {
+                    continue;
+                }
+                asked++;
+                Ready is = Ready.forLayer(after(bought.before(), bought.buy()), ground);
+                boolean raised = (was.haul() < pilot.get(Assumption.READY_HAUL) && is.haul() > was.haul())
+                        || (was.spare() < pilot.get(Assumption.READY_TANK) && is.spare() > was.spare())
+                        || (was.wreck() > pilot.get(Assumption.READY_WRECK) && is.wreck() < was.wreck());
+                if (!raised) {
+                    beside.add(("%s in layer %d: from %s to %s (if no part mends that pod, the pilot rightly bought the"
+                                    + " cheapest: allow it here)")
+                            .formatted(bought.buy().id(), bought.layer(), was, is));
+                }
+            }
+            return new Beside(beside, asked);
+        }
     }
 
     /** Each hopper that a pilot of any build, alone or in a crew, bought with no liner and no shield on the pod. */

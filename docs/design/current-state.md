@@ -13,7 +13,7 @@ or `...-as-played` show what a player sees; the other layer stills use night vis
 ## How to read an entry
 
 - **Vanilla:** `yes` means Minecraft's own asset or behaviour, unchanged. `partly` means vanilla content used in a new way (a vanilla block as
-  a model, a vanilla sound as a placeholder). `no` means the mod made it.
+  a model, a vanilla particle in a hazard's cue). `no` means the mod made it.
 - **Swap** says how to replace the look, in three kinds:
   - **(a) Resource-pack file.** The asset path. Replace the file and the look changes, with no code change.
   - **(b) Data.** A JSON or datapack value (dimension type, biome colour, worldgen).
@@ -34,7 +34,7 @@ or `...-as-played` show what a player sees; the other layer stills use night vis
 | Structures | The colony's structure files (the square with the Host, the processor's pipe, the service apron, the streets, the Works, the headframe, the hoist house, the hangar, the Continuity Office, the chapel, the bunkhouse, the two offices, the Lamp and Pick, and the Host's hands) placed from one layout file, the road out of the west gate that the builder lays past the pad (#1908), the Conduit, and 7 layer structure kinds; the colony kit (`tools/colony/kit.py`) and 12 signs they are built from |
 | Screens | 9 shot (handbook, fuel pump, ore processor, upgrade, repair station, hangar console, contract, pod cargo, vanilla inventory), 1 not reachable (CRT demo) |
 | HUDs | 6 (pod status, scanner, altimeter, account, transmission overlay, breach fade) |
-| Particles | 1 (`deepcharter:dust_mote`; the tow line is a rendered chain since #508) |
+| Particles | 3 (`deepcharter:dust_mote`, `spore_gas` and its `spore_mote`; the tow line is a rendered chain since #508) |
 | Sound events | The drones, the Lamp Hymn and the pod, drill, terminal and UI sounds are ours (#249), so are most cues (#1700), the rest are vanilla placeholders; plus the music events |
 | Fonts | 1 (`deepcharter:terminal`, Unscii, for the terminal screens since #246; everything else is the vanilla font) |
 | Tour stills | 144 |
@@ -309,9 +309,21 @@ Swap: as the Mole.
 
 Built from the user's pick, C, the Reacher, of [figure-concepts.md](figure-concepts.md) (#250, [ADR 0044](../adr/0044-the-lampless-figure-is-a-geckolib-model-and-the-reacher.md)). The pictures above are the figure as built, from the design tour; the zombie it replaced is on the left of the before and after pictures in [PR #423](https://github.com/pkeppeler/deepcharter/pull/423).
 
+### Drifters (`deepcharter:drifter`)
+
+| | |
+|---|---|
+| Source | `main/creature/Drifter.java` (the draw, the swell, the burst), `client/creature/DrifterRenderer.java` and `DrifterMotion.java` |
+| Models | `assets/deepcharter/geckolib/models/creature/drifter_<form>.geo.json`, one each for the jellyfish (51 bones, 158 cubes), the sac (24, 256) and the chain (17, 64); written by `tools/drifter.py` |
+| Texture and light | `assets/deepcharter/textures/entity/drifter_<form>.png` and `_glowmask.png`, 512 x 512; a swelling form's glowmask is drawn again on top, up to 2.5 times over, as its flare |
+| Animations | `assets/deepcharter/geckolib/animations/creature/drifter_<form>.animation.json`: `idle` and `drawn` loop; `swell`, `burst` and `flicker` are read at the moment the drifter's own state says. The sac and the chain swell and burst with a plain stand-in until #1205 and #1206 |
+| Variants | 3 forms, each at rest, drawn, swollen and torn |
+| Vanilla | sounds: **yes**, the hiss and the burst |
+| Swap | **(a)** the texture, model and animation files, and the glowmask, each a pack file ([skins.md](skins.md)) |
+
 ### Other entities
 
-The mod registers exactly four entity types: `pod`, `prospector`, `lampless_figure`, `tally`. The Notes are blocks, not entities. The tow cable is drawn as a chain
+The mod's entity types are the ones that `PodRegistry`, `CreatureRegistry` and `RepairRegistry` register. The Notes are blocks, not entities. The tow cable is drawn as a chain
 of links ([Other](#7-other)).
 
 ---
@@ -584,7 +596,7 @@ There are no advancement or recipe toasts and no beginner tutorial hints (see Ad
 
 ### Particles
 
-The mod defines one particle type, `deepcharter:dust_mote`. The tow line is not a particle since #508: `client/pod/TowChainRenderer` draws links along a hanging curve (`TowChain`) from `textures/item/tow_chain.png` and `theme/tow.json`. Vanilla: **no**. Swap: **(a)** that texture, or **(b)** the `tow` theme area.
+The mod defines `deepcharter:dust_mote`, and for a Drifter's gas `spore_gas`, which draws nothing and strews `spore_mote`s to its edge. The tow line is not a particle since #508: `client/pod/TowChainRenderer` draws links along a hanging curve (`TowChain`) from `textures/item/tow_chain.png` and `theme/tow.json`. Vanilla: **no**. Swap: **(a)** that texture, or **(b)** the `tow` theme area.
 Not shot: it needs two pods and a tow cable in motion (the `m2-towing` scenario shows it).
 
 ### Lighting
@@ -604,7 +616,7 @@ Only names and uses are given here. No audio is copied, played into a recording,
 - The sound events are in `main/sound/DeepSound.java`, registered in `main/sound/SoundRegistry.java`. Each is mapped in `assets/deepcharter/sounds.json`. Since #249 the pod engines and rotor,
   the drill's dig and blocked, the terminal's power-on and online chord and the UI sounds point at OGGs of ours (`assets/deepcharter/sounds/`, each made by a recipe in `tools/sounds/`), and since #1700 so do
   an ore dropping into the hold, the overload's thud, the crash (lower and louder the harder the hit), refuelling, the nanobots, the sonar's ping, the terminals' confirm, the pad's ride, an incoming transmission, a roof bolt and the suit's warning. The layers' music
-  slots are silent. The events that still play a **vanilla Minecraft sound**, with pitch or volume tweaks, are the ones in `gradle/vanilla-sound-standins.txt`, a list that only shrinks (`tools/tests/test_vanilla_standins.py`). A private audio pack (built by `tools/build-audio-pack.sh` from files that stay out of the repo) replaces
+  slots are silent. No event plays a vanilla Minecraft sound since #2448 (`tools/tests/test_vanilla_standins.py` keeps it so). A private audio pack (built by `tools/build-audio-pack.sh` from files that stay out of the repo) replaces
   them at play time through `tools/audio-pack-map.txt`; the drone beds, the Lamp Hymn and the online chord have no original and are not in it. Vanilla: **partly**.
 - The surface wind (`ambient.surface_loop`) plays at about -37 LUFS with a gust range of 3 LU, under the pod, the terminals and speech: typing clicks peak over it, and the groan stands at most 6 LU over it (#2252, `SurfaceWindTest` in `tools/tests/test_soundgen.py`).
 - Each layer's drone plays at about -31 LUFS, its loudest 0.4 s at least 6 LU under the pod loops and over the surface wind; its creak and knock stand at most 6 LU over it. While Hal's radio, a transmission or a terminal's hum plays it ducks to at least 6 LU under them (#2304, `LayerDroneTest`, ADR 0109).
@@ -613,7 +625,7 @@ Only names and uses are given here. No audio is copied, played into a recording,
   notes (`hymn.chapter`, about four seconds) play to each online member when a handbook chapter's last directive is done (`handbook/HandbookEvents.CHAPTER_COMPLETED`, fired by
   `HandbookProgress.sweep`, never for progress already held on joining). The phrase is queued: it plays on the next tick at the earliest, not
   while a repaired machine's chord rings, and not at all if that player's hymn is still playing then (#1267).
-- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and heartbeat `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
+- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and the line running down `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
   plastic), cargo (collect, jettison, full), fuel (low, refuel), repair (nanobots), breach (rumble), the roof bolt, the crashed lander coming down (`lander.fall`, heard 64 blocks off, #471), scanner (ping), UI (typewriter, hover, select, confirm,
   purchase, sale, error, refused), terminal (power on, online chord, teleport; a repair that brings a terminal online plays the power-on and the chord in the world where the repairer stands, `main/sound/TerminalSounds.java`, #1267), transmission (incoming, menace), alarms (fuel critical, hull critical), the suit (warning).
 - Music: `deepcharter:music.layer_1` plays in layer 1 and `music.layer_2` in layer 2, each every 600 to 1800 ticks, set in the dimension types; the shipped sound is three seconds of
@@ -655,8 +667,8 @@ Already marked placeholder in code or issues:
 - ~~**Lampless figure (behaviour):** `main/creature/LamplessFigure.java:20` ("PLACEHOLDER until the creatures session (#13)"), `CreatureRegistry.java:19`; its look is built since #250; issue #83 "M2 (placeholder): the lampless figure"~~ Done in #449 for the Retained as a mob: [ADR 0046](../adr/0046-the-retained-are-a-monster-that-never-attacks-and-the-lamp-carrier-has-its-own-files.md); the other creatures, and the Chairman, are the creatures session (#13)
 - **Pod status HUD:** `client/pod/PodStatusHud.java:19`: "Plain text readout of the ridden pod; the real HUD design comes later"
 - **Transmission texts:** `src/lang/en_us/transmission.json:10-27`: every body of T01 to T18 starts "[PLACEHOLDER Txx: the lore session writes this text]"
-- **All sounds and music:** `main/sound/DeepSound.java:10`, `main/sound/SoundRegistry.java:10`, `assets/deepcharter/sounds.json`: vanilla sounds stand in until the private audio pack (issue #57)
-- **Text, sounds and models in general:** `docs/PLAYING.md:45`: "only the surface and layers 1 and 2 exist, with placeholder text, sounds and models. The lore and the creatures are unfinished."
+- ~~**All sounds and music**~~ Done in #249, #1700 and #2448: every sound event the mod plays is ours; blocks still make Minecraft's own sounds when they are broken, placed or walked on (their `SoundType`), doors, gates, buttons and plates when they move (`BlockSetType`, `WoodType`), and a piece of the crashed lander breaks with its block's own (`LanderFall`); the layers' music slots are silent, and a private audio pack (#57) may still replace what it maps
+- **Text, sounds and models in general:** `docs/PLAYING.md:45`: "only the surface and layers 1 and 2 exist, with placeholder text and models. The lore and the creatures are unfinished."
 - **Handbook chapter text test fixtures:** `src/gametest/.../evidence/HandbookScreenScenario.java` uses "PLACEHOLDER:" chapter titles; the shipped chapters do not
 
 ---
@@ -694,7 +706,7 @@ Every look that is fixed in Java and cannot be replaced by swapping a resource-p
 - **Unchanged:** the surface's sky, sun, moon, clouds, weather and night monsters (its terrain, biomes and blocks are ours since #240), the font, the hotbar and inventory screens, health and hunger bars,
   the crosshair, chat, the particle used for the tow cable, the light block, every block in the colony and the structures except the terminals, the Conduit and the Notes.
 - **Reused as the look of a mod thing:** Mole (raw copper block), Prospector (iron block), wrecks (coal block), the Gas Pocket's
-  texture (stone), every sound (vanilla sounds as placeholders), the layer rock (stone).
+  texture (stone), what a block sounds like when it is broken, placed, walked on, opened or pressed, the layer rock (stone).
 
 ---
 

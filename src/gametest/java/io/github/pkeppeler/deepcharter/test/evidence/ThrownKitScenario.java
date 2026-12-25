@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -43,8 +44,13 @@ public class ThrownKitScenario extends EvidenceScenario {
 
     private static final float RIGHT = 25f;
     private static final float AHEAD = 0f;
-    /** A hole of the blast's size: 3 x 3 columns, 2 rows. */
-    private static final int BLAST_CELLS = 18;
+    /** The hole a thrown charge clears under itself: its square of columns, its depth of rows. */
+    private static final int BLAST_CELLS = blastCells(ThrownKitTuning.DEFAULT.charge());
+
+    private static int blastCells(ThrownKitTuning.Charge charge) {
+        int width = 2 * charge.blastRadius() + 1;
+        return width * width * charge.depth();
+    }
 
     @Override
     protected String name() {

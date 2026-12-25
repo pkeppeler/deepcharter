@@ -57,6 +57,8 @@ CLEAN = {
     "a music disc is not music": files("    var s = SoundEvents.MUSIC_DISC_13;"),
     "a key that holds a vanilla word is not a sound": {"sounds.json": '{ "minecraft:audio/background_music": {} }\n', LIST: BANNED},
     "an allowed id with a reason": data("minecraft:music.game", f"{SOUNDS}  minecraft:music.game  {REASON}\n"),
+    "the import of SoundEvents is no sound": {
+        "Sounds.java": "import net.minecraft.sounds.SoundEvents;\nclass Sounds {}\n", LIST: f"SoundEvents.*  {REASON}\n"},
     "an empty list bans nothing": files("    var s = SoundEvents.GENERIC_EXPLODE;", banned="# nothing\n"),
 }
 # label: (files, line the gate reports, the token).
@@ -72,6 +74,10 @@ BAD = {
     "a marker with no reason": (files("    var s = SoundEvents.GENERIC_EXPLODE; // vanilla-ok:"), 2, "SoundEvents.GENERIC_EXPLODE"),
     "a marker two statements away": (files("    // vanilla-ok: for the first only\n    var a = 1;\n    var s = SoundEvents.GENERIC_EXPLODE;"), 4, "SoundEvents.GENERIC_EXPLODE"),
     "a note block": (files(PLAY % "SoundEvents.NOTE_BLOCK_PLING.value()"), 3, "SoundEvents.NOTE_BLOCK_*"),
+    "any constant under a bare wildcard": (
+        files(PLAY % "SoundEvents.STONE_BREAK", banned=f"SoundEvents.*  {REASON}\n"), 3, "SoundEvents.*"),
+    "a wildcard static import under a bare wildcard": (
+        {"Sounds.java": "import static net.minecraft.sounds.SoundEvents.*;\nclass Sounds {}\n", LIST: f"SoundEvents.*  {REASON}\n"}, 1, "SoundEvents.*"),
     "a later line": (files("    int x = 0;\n    var s = SoundEvents.MUSIC_GAME;"), 3, "SoundEvents.MUSIC_GAME"),
     "a static import": (
         {"Sounds.java": "import static net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE;\nclass Sounds {}\n", LIST: BANNED}, 1, "SoundEvents.GENERIC_EXPLODE"),

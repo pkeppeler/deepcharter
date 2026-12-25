@@ -3,6 +3,7 @@
   "package": "io.github.pkeppeler.deepcharter.client.ui.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "GuiGraphicsStateAccess",
     "OptionsSubScreenAccess",
     "AccessibilitySettingsMixin"
   ],
