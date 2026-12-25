@@ -36,7 +36,14 @@ public final class ClientWait {
     private ClientWait() {}
 
     /**
-     * Waits until {@code synced} holds on the client, for up to {@link FarChunks#WAIT_SECONDS}.
+     * How long a wait with no time of its own lasts: {@link FarChunks#WAIT_SECONDS}, or what the environment says. The
+     * weekly evidence run shortens it (tools/evidence_weekly.py), so a broken scenario names its error inside its job.
+     */
+    private static final int SECONDS = Integer.parseInt(
+            System.getenv().getOrDefault("DEEPCHARTER_CLIENT_WAIT_SECONDS", String.valueOf(FarChunks.WAIT_SECONDS)));
+
+    /**
+     * Waits until {@code synced} holds on the client, for up to {@link #SECONDS}.
      *
      * @param what names the awaited state in the failure message
      * @param actual describes what the client has, read on the client; it goes in the failure message
@@ -58,18 +65,20 @@ public final class ClientWait {
         until(context, what, synced, ClientWait::describe);
     }
 
-    /** Waits until the client shows a {@code screen}, for up to {@link FarChunks#WAIT_SECONDS}. The wall-clock {@code waitForScreen}. */
+    /**
+     * Waits until the client shows a {@code screen}, for up to {@link #SECONDS}. The wall-clock {@code waitForScreen}.
+     */
     public static void screen(ClientGameTestContext context, Class<? extends Screen> screen) {
         until(context, "the " + screen.getSimpleName() + " screen", client -> screen.isInstance(client.gui.screen()));
     }
 
     /**
-     * Waits until {@code condition} holds, for up to {@link FarChunks#WAIT_SECONDS}. The condition runs on the test thread, so it may
+     * Waits until {@code condition} holds, for up to {@link #SECONDS}. The condition runs on the test thread, so it may
      * read server state through {@code computeOnServer}, which a {@link Predicate} on the client thread may not.
      */
     public static void until(
             ClientGameTestContext context, String what, BooleanSupplier condition, Supplier<String> actual) {
-        until(context, what, FarChunks.WAIT_SECONDS, condition, actual);
+        until(context, what, SECONDS, condition, actual);
     }
 
     /**

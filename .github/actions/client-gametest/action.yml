@@ -37,6 +37,10 @@ inputs:
     description: "'true' to restore the Gradle cache without saving it (a shard: the compile job saves it, and a save costs seconds of the job's five minutes)."
     required: false
     default: "false"
+  weekly-run:
+    description: Which scenarios of the weekly evidence run to run, as arguments of `tools/evidence_weekly.py run` (`--shard 2/90` or `--alone <name>`), which takes over the run step. Empty runs the tests.
+    required: false
+    default: ""
   artifact-suffix:
     description: Appended to the screenshots artifact name, so parallel shards do not collide.
     required: false
@@ -188,10 +192,25 @@ runs:
       run: |
         mkdir -p build/run/clientGameTest
         printf 'version:4896\npreferredGraphicsBackend:"opengl"\n' > build/run/clientGameTest/options.txt
+    # The weekly run starts the client itself, once and again after each failure, against the same job deadline.
+    - name: Weekly evidence scenarios
+      if: inputs.weekly-run != ''
+      shell: bash
+      env:
+        SDL_VIDEO_DRIVER: offscreen
+        LIBGL_ALWAYS_SOFTWARE: "1"
+        ALSOFT_DRIVERS: "null"
+        JOB_START: ${{ inputs.job-start }}
+        WHICH: ${{ inputs.weekly-run }}
+        SKIP_COMPILE: ${{ inputs.skip-compile }}
+      # WHICH is word-split on purpose: the option and its value.
+      # shellcheck disable=SC2086
+      run: tools/py tools/evidence_weekly.py run $WHICH
     # Minecraft logs "Failed to create backend" and then hangs, so watch the log and
     # fail at once. The final assertion catches a Minecraft bump that resets options.txt.
     # -x deleteGameTestRunDir: Loom deletes the run dir first, which would delete options.txt.
     - name: Client GameTests
+      if: inputs.weekly-run == ''
       shell: bash
       env:
         # No X server: SDL3's offscreen driver gets its GL context from EGL; naming it beats a stray DISPLAY.
@@ -307,6 +326,7 @@ runs:
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
+        overwrite: true
         name: client-gc-log${{ inputs.artifact-suffix }}
         path: |
           build/client-gc.log
@@ -318,6 +338,7 @@ runs:
       if: failure()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
+        overwrite: true
         name: client-gametest-screenshots${{ inputs.artifact-suffix }}
         path: build/run/clientGameTest/screenshots
         if-no-files-found: ignore

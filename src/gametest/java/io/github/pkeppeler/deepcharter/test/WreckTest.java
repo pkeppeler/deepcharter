@@ -62,6 +62,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.MinecraftServer;
@@ -152,6 +153,11 @@ public class WreckTest {
             throw failure(helper, "the pod screen of a wreck should open");
         }
         return menu;
+    }
+
+    /** The line a shift-click says when a wreck's fuel slot passed its fuel by and the hold took it. */
+    private static Optional<Component> stowedAtAWreck() {
+        return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.wreck_stowed"));
     }
 
     private static int oreInInventory(MockPlayer mock) {
@@ -429,6 +435,10 @@ public class WreckTest {
             if (slot.getCount() != 2 || !stowed.is(Items.COAL) || stowed.getCount() != 3) {
                 throw failure(helper, "the slot holds %s, the hold %s, not 2 and 3 coal", slot, stowed);
             }
+            // #2412: the coal went to the hold, so the screen says why the fuel slot passed it by.
+            if (!menu.refusal().equals(stowedAtAWreck())) {
+                throw failure(helper, "the screen should say why the coal went to the hold, says %s", menu.refusal());
+            }
             player.closeContainer();
             helper.succeed();
         } finally {
@@ -467,7 +477,7 @@ public class WreckTest {
         }
     }
 
-    /** #2407: a started stack of coal in a full hold has room, so the click stows the coal and refuses nothing. */
+    /** #2407: a started stack of coal in a full hold has room, so the click stows the coal. */
     @GameTest
     public void aShiftClickAtAWreckTopsUpAStartedStackInAFullHold(GameTestHelper helper) {
         PodEntity pod = spawnOnFloor(helper);
@@ -482,10 +492,13 @@ public class WreckTest {
             menu.clicked(SlotClicks.inventorySlot(menu, Items.COAL).index, 0, ContainerInput.QUICK_MOVE, player);
             ItemStack slot = PodFuelSlot.container(pod).getItem(0);
             ItemStack stowed = menu.holdSlot(0).getItem();
-            if (slot.getCount() != 2 || stowed.getCount() != 4 || menu.refusal().isPresent()) {
+            // #2412: coal that lands in the hold says why the fuel slot passed it by.
+            if (slot.getCount() != 2
+                    || stowed.getCount() != 4
+                    || !menu.refusal().equals(stowedAtAWreck())) {
                 throw failure(
                         helper,
-                        "the slot holds %s, the hold %s, refusal %s, not 2, 4 and none",
+                        "the slot holds %s, the hold %s, refusal %s, not 2, 4 and the wreck line",
                         slot,
                         stowed,
                         menu.refusal());
