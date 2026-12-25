@@ -50,9 +50,8 @@ public class OrePlacementScenario extends EvidenceScenario {
                 player.addEffect(new MobEffectInstance(
                         MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false));
             });
-            // Heights in the layer: Deep Claim is the bottom third of layer 1 (3 to 63), Prospector's Run the bottom
-            // third
-            // of layer 2 (3 to 84).
+            // Heights in the layer. Deep Claim is the bottom third of layer 1 (3 to 63), and Prospector's Run is the
+            // bottom third of layer 2 (3 to 84).
             show(context, singleplayer, 1, 20, "layer-1-deep-claim", false);
             show(context, singleplayer, 2, 30, "layer-2-prospectors-run", true);
         }
