@@ -25,6 +25,7 @@ import first_sounds  # noqa: E402
 import libm_nudge  # noqa: E402
 import recipes  # noqa: E402
 import soundgen  # noqa: E402
+import vorbis_guard  # noqa: E402
 
 
 def run(*args):
@@ -99,7 +100,9 @@ class HymnLengthTest(unittest.TestCase):
         self.assertEqual(ticks_played("terminal/online"), tuning("terminalOnlineTicks"))
 
 
-class GateTest(unittest.TestCase):
+class BuildCase:
+    """For a TestCase that builds recipes into a folder and a manifest of its own."""
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
@@ -110,6 +113,8 @@ class GateTest(unittest.TestCase):
         code, _, err = run("--out", str(self.out), "--manifest", str(self.manifest), *names)
         self.assertEqual(0, code, err)
 
+
+class GateTest(BuildCase, unittest.TestCase):
     def test_building_one_name_keeps_the_other_manifest_entries(self):
         self.build("hymn/colony", "ui/hover")
         both = json.loads(self.manifest.read_text())
@@ -150,20 +155,6 @@ class GateTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("missing", err)
 
-    @unittest.skipUnless(first_sounds.has_libvorbis(), "only libvorbis writes mono Vorbis")
-    def test_a_world_sound_written_as_stereo_fails_the_check(self):
-        self.build("continuity/lamp_out")
-        ogg = self.out / "continuity" / "lamp_out.ogg"
-        self.assertEqual(1, first_sounds.ogg_channels(ogg))
-        soundgen._encode(recipes.render("continuity/lamp_out"), ogg, False)
-        manifest = json.loads(self.manifest.read_text())
-        manifest["continuity/lamp_out"]["ogg_sha256"] = soundgen._sha256(ogg)
-        self.manifest.write_text(json.dumps(manifest))
-        code, _, err = run("--check", "--out", str(self.out), "--manifest", str(self.manifest), "continuity/lamp_out")
-        self.assertEqual(1, code)
-        self.assertIn("not mono", err)
-
-
     def test_without_libvorbis_a_mono_recipe_is_refused_and_its_file_left_alone(self):
         # ffmpeg's native Vorbis encoder refuses mono and leaves an empty file where the shipped one was (#1355).
         target = self.out / "continuity" / "lamp_out.ogg"
@@ -180,9 +171,24 @@ class GateTest(unittest.TestCase):
         self.assertEqual(2, first_sounds.ogg_channels(self.out / "ui" / "hover.ogg"))
 
 
-def over_full_scale(folder):
-    """Each OGG under `folder` that decodes to a peak over full scale, with the peak: it clips when it is played as integers. The files are
-    read, not the recipes, because a mono file comes out 3 dB over its recipe and an encoder overshoots a little."""
+@vorbis_guard.needs_mono_vorbis
+class MonoGateTest(BuildCase, unittest.TestCase):
+    def test_a_world_sound_written_as_stereo_fails_the_check(self):
+        self.build("continuity/lamp_out")
+        ogg = self.out / "continuity" / "lamp_out.ogg"
+        self.assertEqual(1, first_sounds.ogg_channels(ogg))
+        soundgen._encode(recipes.render("continuity/lamp_out"), ogg, False)
+        manifest = json.loads(self.manifest.read_text())
+        manifest["continuity/lamp_out"]["ogg_sha256"] = soundgen._sha256(ogg)
+        self.manifest.write_text(json.dumps(manifest))
+        code, _, err = run("--check", "--out", str(self.out), "--manifest", str(self.manifest), "continuity/lamp_out")
+        self.assertEqual(1, code)
+        self.assertIn("not mono", err)
+
+
+def over_full_scale(folder, limit=1.0):
+    """Each OGG under `folder` that decodes to a peak over `limit` of full scale, with the peak: over 1 it clips when it is played as integers.
+    The files are read, not the recipes, because a mono file comes out 3 dB over its recipe and an encoder overshoots a little."""
 
     def peak(ogg):
         raw = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(ogg), "-f", "f32le", "-"], check=True, capture_output=True).stdout
@@ -194,17 +200,16 @@ def over_full_scale(folder):
     files = sorted(folder.rglob("*.ogg"))
     with ThreadPoolExecutor(max_workers=4) as pool:
         peaks = pool.map(peak, files)
-        return {ogg.relative_to(folder).with_suffix("").as_posix(): round(top, 3) for ogg, top in zip(files, peaks, strict=True) if top > 1.0}
+        return {ogg.relative_to(folder).with_suffix("").as_posix(): round(top, 3) for ogg, top in zip(files, peaks, strict=True) if top > limit}
 
 
-@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to decode the OGGs")
+@vorbis_guard.needs_mono_vorbis
 class PeakTest(unittest.TestCase):
     """#2444: no shipped sound clips, whichever tool made it."""
 
     def test_no_shipped_file_peaks_over_full_scale(self):
-        self.assertEqual({}, over_full_scale(soundgen.OUT), "lower the recipe's level: a mono file comes out 3 dB over it")
+        self.assertEqual({}, over_full_scale(soundgen.OUT), "lower the recipe's level (a mono file comes out 3 dB over it), or the recording's gain_db")
 
-    @unittest.skipUnless(first_sounds.has_libvorbis(), "only libvorbis writes mono Vorbis")
     def test_a_mono_file_whose_recipe_does_not_clip_is_caught(self):
         with tempfile.TemporaryDirectory() as tmp:
             for level in (0.65, 0.8):
@@ -444,12 +449,8 @@ class OwnCuesTest(unittest.TestCase):
 
     def test_no_file_reaches_full_scale(self):
         # Read from the OGG: a mono file comes out 3 dB over its recipe, so a recipe that does not clip can make a file that does.
-        for name in self.files():
-            raw = subprocess.run(
-                ["ffmpeg", "-v", "error", "-nostdin", "-i", str(soundgen.OUT / f"{name}.ogg"), "-f", "f32le", "-"], check=True, capture_output=True,
-            ).stdout
-            with self.subTest(name=name):
-                self.assertLess(max(abs(v) for v in struct.unpack(f"<{len(raw) // 4}f", raw)), 0.95)
+        close = over_full_scale(soundgen.OUT, 0.95)
+        self.assertEqual({}, {name: close[name] for name in self.files() if name in close})
 
     def test_each_is_heard_over_the_drone_and_stays_well_under_every_alarm(self):
         quietest_alarm = min(self.loudest(alarm) for alarm in self.ALARMS)
