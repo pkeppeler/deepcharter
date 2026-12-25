@@ -16,7 +16,6 @@ sys.path.insert(0, str(TOOLS))
 
 import stable_floats  # noqa: E402
 
-# The sources of the generators that write floats that come out of libm.
 # The sources of the generators that write floats that come out of libm, and of every other script that takes --check.
 SOURCES = (
     "cockpit_ribbon.py", "colony/*.py", "drifter.py", "drifter_forms/*.py", "find_set_models.py", "fungus/*.py",
@@ -49,12 +48,9 @@ RAW_FLOAT = re.compile(r"\d\.\d{10}")
 
 
 def past_the_nudge(text: str) -> list[str]:
-    """What in the Python source `text` can call libm past the nudge: every `**` and `**=`, and the built-in `pow`, but one
-    whose exponent is written as a whole number (`x ** 2`), which the arithmetic fixes for whole numbers. `2 ** n` fails too:
-    nothing says that `n` is a whole number and not below zero. `pow` with a modulus is whole-number arithmetic. So is every
-    other way to a power (`pow` passed on or taken from another module, `__pow__`), and `math` under another name, whose
-    calls the other checks would not see. It does not see a float base raised to a large whole number, which libm may also
-    round either way."""
+    """What in the Python source `text` can call libm past the nudge: a power, however it is reached, unless its exponent is
+    written as a whole number (`x ** 2`) or it has a modulus, and `math` under another name, which hides its calls from the
+    other checks. It does not see a float base raised to a large whole number, which libm may also round either way."""
     found = []
     ruled = set()
     for node in ast.walk(ast.parse(text)):
@@ -126,7 +122,6 @@ class Sources(unittest.TestCase):
                     self.assertNotIn("from math import", text, "call math.name, so the nudge reaches it")
                     self.assertFalse(set(re.findall(r"\bmath\.(\w+)", text)) - set(libm_nudge.NUDGED) - set(EXACT))
                     self.assertFalse(past_the_nudge(text), "use math.pow for any power but a whole number literal")
-
 
     def test_every_script_that_takes_check_is_a_source_or_says_why_not(self):
         covered = {path for pattern in SOURCES for path in TOOLS.glob(pattern)}
