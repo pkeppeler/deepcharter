@@ -14,6 +14,8 @@ import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.FindClearance;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.ZoneFillFeature;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.surface.SurfaceWrites;
@@ -213,8 +215,7 @@ public class ClaimFeaturesTest {
         ServerLevel level = helper.getLevel();
         CaveOreFeature seams = (CaveOreFeature) feature(level, "claim_cave_ores");
         String[] fills = {"fill_topsoil_claims", "fill_stone_benches", "fill_deep_claim"};
-        Block platinium =
-                BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("deepcharter", "platinium_ore"));
+        Block platinium = OreRegistry.block(OreType.PLATINIUM);
         for (int zone = 0; zone < Zones.count(1); zone++) {
             ZoneFillFeature fill = (ZoneFillFeature) feature(level, fills[zone]);
             // The fill's ores, not its finds (#1659): a find is one block the fill places, never part of a seam.

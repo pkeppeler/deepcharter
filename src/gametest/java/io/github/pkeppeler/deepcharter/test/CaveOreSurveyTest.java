@@ -41,18 +41,15 @@ public class CaveOreSurveyTest {
 
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void theOreAndTheDangerOfTheRockAreWhatTheCommittedSurveySays(GameTestHelper helper) {
-        // Only the writing run walks every ground. Any other walks the first and takes the rest from the file.
         boolean writing = BalanceFiles.writes(BalanceFiles.CAVE_ORE);
-        List<Walk> walks = new ArrayList<>();
-        List<FarChunks.At> all = new ArrayList<>();
-        for (int ground : writing ? CaveSurvey.GROUNDS : CaveSurvey.GROUNDS.subList(0, 1)) {
-            CaveSurvey survey = new CaveSurvey(helper.getLevel(), ground);
-            for (FarChunks.At chunk : survey.chunks()) {
-                all.add(chunk);
-                walks.add(new Walk(survey, chunk));
-            }
-        }
-        List<CaveSurvey> surveys = walks.stream().map(Walk::survey).distinct().toList();
+        List<CaveSurvey> surveys = CaveSurvey.GROUNDS.stream()
+                .limit(writing ? CaveSurvey.GROUNDS.size() : 1)
+                .map(ground -> new CaveSurvey(helper.getLevel(), ground))
+                .toList();
+        List<Walk> walks = surveys.stream()
+                .flatMap(survey -> survey.chunks().stream().map(chunk -> new Walk(survey, chunk)))
+                .toList();
+        List<FarChunks.At> all = walks.stream().map(Walk::chunk).toList();
         CaveSurvey again = surveys.getFirst();
         int[] next = {0};
         long started = System.nanoTime();

@@ -14,7 +14,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -246,33 +245,42 @@ public final class Questions {
     record Step(
             String from, String to, double minute, double before, double after, double bestBefore, double bestAfter) {}
 
+    /** A zone of a layer's ground, counted from the top. */
+    private record Place(Digging.Ground ground, int zone) {
+        String name() {
+            return ground.zones().get(zone).name();
+        }
+
+        double pays(RealPods.Fit pod) {
+            return Digging.wholeZone(pod, ground, zone).dollarsAMinute();
+        }
+    }
+
     /** The steps from layer 1's top to layer 2. (A) A pilot gives each zone an equal share of the time until ready. */
     List<Step> steps() {
         Digging.Ground first = ground(1);
-        List<Function<RealPods.Fit, Digging.Work>> digs = new ArrayList<>();
-        for (int zone = 0; zone < first.zones().size(); zone++) {
-            int index = zone;
-            digs.add(fit -> Digging.wholeZone(fit, first, index));
-        }
-        digs.add(fit -> Digging.wholeZone(fit, ground(2), 0));
-        List<String> names =
-                new ArrayList<>(first.zones().stream().map(ZoneOre::name).toList());
-        names.add(ground(2).zones().getFirst().name());
+        List<Place> places = new ArrayList<>(IntStream.range(0, first.zones().size())
+                .mapToObj(zone -> new Place(first, zone))
+                .toList());
+        places.add(new Place(ground(2), 0));
         double ready =
                 solo.readyFor(2, 0).orElseGet(() -> solo.dives().getLast().endSeconds() / 60);
         RealPods.Fit best = Dives.bestPod(1);
+        List<Double> bestPays = places.stream().map(place -> place.pays(best)).toList();
         List<Step> steps = new ArrayList<>();
-        for (int to = 1; to < digs.size(); to++) {
+        for (int to = 1; to < places.size(); to++) {
+            Place above = places.get(to - 1);
+            Place below = places.get(to);
             double minute = ready * to / first.zones().size();
             RealPods.Fit pod = podAt(minute);
             steps.add(new Step(
-                    names.get(to - 1),
-                    names.get(to),
+                    above.name(),
+                    below.name(),
                     minute,
-                    digs.get(to - 1).apply(pod).dollarsAMinute(),
-                    digs.get(to).apply(pod).dollarsAMinute(),
-                    digs.get(to - 1).apply(best).dollarsAMinute(),
-                    digs.get(to).apply(best).dollarsAMinute()));
+                    above.pays(pod),
+                    below.pays(pod),
+                    bestPays.get(to - 1),
+                    bestPays.get(to)));
         }
         return steps;
     }

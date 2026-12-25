@@ -30,9 +30,6 @@ The rock was equally rich in all three zones. The top won by its open caves: a p
 ## Consequences
 
 - It needs a new world. An old one keeps its ore in the chunks it has.
-- For a stock Mole the top zone still pays best.
-- With the best main parts a minute now pays $225, $245 and $255, then $434 in layer 2's first zone. For the pod after 40 minutes Stone Benches pays $194 and the Deep Claim $203.
-- **The order is the typical pilot's,** who takes one ore in two. For one who takes one in four the top still pays best: $239, $217, $228. The top was worth $292 to them before.
-- The check guards the average, not every place: a stretch with few caves pays less.
+- A stock Mole, and a pilot who takes one ore in four, still earn most at the top, though to that pilot it was worth $292 a minute before. The figures and the order's other limits are in [balance.md](../design/balance.md).
 - More first hauls hold no silver or gold: about 30 in 100, against 10 before.
 - Emptying a whole Deep Claim cave is worth more than before (about $24,200 on the first five starts, against $11,800), over a dozen dives or more.
