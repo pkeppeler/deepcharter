@@ -80,16 +80,14 @@ HEX_ROTATIONS = (0.0, 60.0, 120.0)
 def hex_boxes(y0: float, y1: float, shift: tuple[float, float], r: float, textures: dict) -> list[Box]:
     """A hexagonal prism of circumradius r between y0 and y1, the union of three rectangles,
     each r wide and r * sqrt(3) deep, turned 60 degrees apart (their corners are the hexagon's corners). The tops are a hair apart in
-    height so the overlapping caps do not fight. A rectangle draws its two short sides, which are two sides of the hexagon; its long ones lie
-    inside the other two rectangles, where nothing sees them."""
+    height so the overlapping caps do not fight."""
     depth = r * math.sqrt(3) / 2
     sx, sz = shift
     boxes = []
-    outside = textures | {"east": None, "west": None}
     for i, base in enumerate(HEX_ROTATIONS):
         lift = 0.0 if y1 < 16 else -0.015 * i
         sink = 0.0 if y0 > 0 else 0.015 * i
-        boxes.append(Box((8 - r / 2 + sx, y0 + sink, 8 - depth + sz), (8 + r / 2 + sx, y1 + lift, 8 + depth + sz), outside,
+        boxes.append(Box((8 - r / 2 + sx, y0 + sink, 8 - depth + sz), (8 + r / 2 + sx, y1 + lift, 8 + depth + sz), textures,
                          rotation=(0.0, base, 0.0), pivot=(8.0 + sx, 8.0, 8.0 + sz)))
     return boxes
 

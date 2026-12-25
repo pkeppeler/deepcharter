@@ -30,6 +30,7 @@ import argparse
 import json
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -268,8 +269,9 @@ def column_models() -> dict[str, dict]:
     out = {}
     for i in range(ROCK_VARIANTS[3]):
         m = shapes.prism(i)
-        # The body behind the columns (column_faces) stands in for the pack's core box.
-        m.boxes = m.boxes[1:]
+        # The body behind the columns (column_faces) stands in for the pack's core box, the first. Each other box is one of the three
+        # rectangles of a hexagon, whose east and west sides lie inside the other two, where nothing sees them.
+        m.boxes = [replace(box, textures=box.textures | {"east": None, "west": None}) for box in m.boxes[1:]]
         m.textures = {name: at for name, at in shapes.rock_textures(f"{COLUMNS}_{i}", f"{COLUMNS}_end_{i % END_VARIANTS}", COLUMN_CORE).items()
                       if name != "core"}
         out[f"{COLUMNS}_{i}"] = m.json(f"layer 3 {COLUMNS} {i}")
