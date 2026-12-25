@@ -151,7 +151,9 @@ has "and says so" "GitHub's API did not answer"
 # The workflow: one job picks the sha, and no job checks out the moving ref.
 workflow=$root/.github/workflows/record-evidence.yml
 check "no job checks out the merge ref by name" "$(grep -c 'ref:.*refs/pull' "$workflow" || true)" 0
+# shellcheck disable=SC2016 # the workflow expressions are matched as written
 check "compile checks out the picked sha" "$(grep -c 'ref: ${{ steps.merge.outputs.sha }}' "$workflow")" 1
+# shellcheck disable=SC2016
 check "capture and publish check out the same sha" "$(grep -c 'ref: ${{ needs.compile.outputs.sha }}' "$workflow")" 2
 
 [[ $failures -eq 0 ]] || { echo "$failures failure(s)"; exit 1; }
