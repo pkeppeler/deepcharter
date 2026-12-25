@@ -64,16 +64,25 @@ public record XrayCamera(Vec3 middle, float yaw, float pitch, float distance) {
 
     /** The two ends of what is seen of the line from {@code one} to {@code other}, as {@link #seen} has them. */
     public Optional<List<Vec2>> line(Vec3 one, Vec3 other, double height) {
+        return ahead(one, other).map(ends -> {
+            Sight sight = sight();
+            return List.of(sight.at(ends.getFirst(), height), sight.at(ends.getLast(), height));
+        });
+    }
+
+    /** The line from {@code one} to {@code other} without what of it lies behind the eye, or empty if all does. */
+    public Optional<List<Vec3>> ahead(Vec3 one, Vec3 other) {
         Sight sight = sight();
         double from = sight.away(one);
         double to = sight.away(other);
         if (Math.max(from, to) <= CLOSEST) {
             return Optional.empty();
         }
-        // What lies behind the eye is cut off.
-        Vec3 first = from >= CLOSEST ? one : one.lerp(other, (CLOSEST - from) / (to - from));
-        Vec3 last = to >= CLOSEST ? other : other.lerp(one, (CLOSEST - to) / (from - to));
-        return Optional.of(List.of(sight.at(first, height), sight.at(last, height)));
+        // A little before the cut, so that rounding leaves no end behind it.
+        double cut = CLOSEST + 1.0e-6;
+        return Optional.of(List.of(
+                from >= CLOSEST ? one : one.lerp(other, (cut - from) / (to - from)),
+                to >= CLOSEST ? other : other.lerp(one, (cut - to) / (from - to))));
     }
 
     /** The eye and the ways it looks by, for many places at once. */

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredXrayProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
@@ -14,10 +15,12 @@ import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.test.evidence.ScanMarksScenario;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
+import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
@@ -92,14 +95,16 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         at(context, map, look.finds().heardMarkColor(), ScanMarksScenario.BESIDE, "what is heard beside");
         String heard = XrayMapScene.hover(context, map, ScanMarksScenario.BESIDE);
         require(heard.startsWith("Heard: ") && heard.contains("19 M"), "what is heard beside reads as " + heard);
-        List<Integer> colours = context.computeOnClient(client -> DrawnText.frame(map, -1, -1).fills().stream()
-                .map(DrawnText.Fill::color)
-                .toList());
-        long edges = colours.stream()
-                .filter(colour -> colour == look.cavity().edgeColor())
-                .count();
-        require(edges >= 3, "a gap is two edges and its floor, and here " + edges + " fills");
-        require(colours.contains(XrayLook.current().scanColor()), "the scan's edge is not drawn with a mark on it");
+        ScreenRectangle beside = context.computeOnClient(client -> map.onScreen(ScanMarksScenario.BESIDE));
+        ClientCursor.moveTo(context, beside.left() + 0.5, beside.top() + 0.5);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+        BlockPos crosshair = context.computeOnClient(client -> map.crosshair());
+        require(crosshair.equals(ScanMarksScenario.BESIDE), "a click on what is heard put the cut at " + crosshair);
+        context.runOnClient(client -> map.moveTo(pod));
+        aGapIsTwoEdgesAndItsFloor(context, map, pod);
+        require(
+                !fills(context, map, XrayLook.current().scanColor()).isEmpty(),
+                "the scan's edge is not drawn with a mark on it");
         String text = XrayMapScene.text(context, map);
         require(text.contains("VOID " + ScanMarksScenario.FALL), "the fall is not named: " + text);
         noVault(context, map, "past the scan");
@@ -107,10 +112,29 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         ScanMarksScenario.moveVault(context, singleplayer, ScanMarksScenario.VAULT_INSIDE);
         noVault(context, map, "inside the scan");
         allLinesFitTheSmallestGui(context, map);
+        theLineOnTheVaultLeadsToIt(context, map);
 
         aFindPastTheScanIsAnArrow(context, singleplayer, map, pod);
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
+    }
+
+    /** At 320 wide there is one view: back from 3D it is the scan's own, wherever the crosshair was. */
+    private static void theLineOnTheVaultLeadsToIt(ClientGameTestContext context, ExploredViewScreen map) {
+        int[] window = context.computeOnClient(client ->
+                new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(5); // tick-wait: the window's new size reaches the screen
+        BlockPos away = context.computeOnClient(client -> map.crosshair().offset(30, -9, 0));
+        context.runOnClient(client -> map.moveTo(away));
+        RealInput.key(context, InputConstants.KEY_X, 0);
+        context.waitTicks(3);
+        context.takeScreenshot("xray-scan-marks-vault-found");
+        int vault = ScannerLook.current().finds().vaultMarkColor();
+        require(!marks(context, map, vault).isEmpty(), "X from the line on the vault shows no vault");
+        XrayMapScene.show(context, map);
+        context.getInput().resizeWindow(window[0], window[1]);
+        context.waitTicks(5); // tick-wait: as above
     }
 
     private static void allLinesFitTheSmallestGui(ClientGameTestContext context, ExploredViewScreen map) {
@@ -145,6 +169,15 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         ClientChecks.Box arrow = nearest(context, map, colour, edge);
         ScreenRectangle place = context.computeOnClient(client -> map.onScreen(edge));
         require(away(arrow, place) <= MARK, "no arrow at the scan's edge " + place + ", the nearest is " + arrow);
+        // A triangle comes to a point of one pixel; the mark of a find at its place has none.
+        require(
+                marks(context, map, colour).stream()
+                        .anyMatch(box -> box.width() == 1 && box.height() == 1 && away(box, place) <= MARK),
+                "the mark at the scan's edge is no arrow");
+        ScreenRectangle there = context.computeOnClient(client -> map.onScreen(far));
+        require(
+                away(nearest(context, map, colour, far), there) > 2,
+                "a find past the scan is marked at its place " + there + ", which the scan does not know");
         String read = context.computeOnClient(
                 client -> map.hover(arrow.x() + arrow.width() / 2.0, arrow.y() + arrow.height() / 2.0)
                         .map(Component::getString)
@@ -159,22 +192,74 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         require(away(mark, place) <= 2, what + " should be marked at " + place + ", and not at " + mark);
     }
 
+    /** An edge down each side of the pod's column and a bar between them at the floor, and no more. */
+    private static void aGapIsTwoEdgesAndItsFloor(ClientGameTestContext context, ExploredViewScreen map, BlockPos pod) {
+        int column =
+                context.computeOnClient(client -> map.onScreen(pod.below(4)).left());
+        List<ClientChecks.Box> drawn =
+                fills(context, map, ScannerLook.current().cavity().edgeColor());
+        List<ClientChecks.Box> tall =
+                drawn.stream().filter(box -> box.height() > 2 * box.width()).toList();
+        require(
+                tall.size() == 2
+                        && tall.stream().anyMatch(box -> box.right() <= column)
+                        && tall.stream().anyMatch(box -> box.x() > column),
+                "a gap has an edge on each side of " + column + ", and not " + drawn);
+        int foot = tall.getFirst().y() + tall.getFirst().height();
+        require(
+                drawn.stream()
+                        .anyMatch(box -> box.height() == 1
+                                && box.width() >= 7
+                                && box.x() <= column
+                                && box.right() > column
+                                && Math.abs(box.y() - foot) <= 2),
+                "a gap has a bar at its floor " + foot + ", and not " + drawn);
+        require(drawn.size() == 3, "a gap is three lines, and not " + drawn);
+        // From close over the pod the floor, and then the roof as well, lie behind the eye.
+        context.runOnClient(client -> {
+            for (int up = 0; up < 12; up++) {
+                map.look(pod.getX(), pod.getY() - 2 * up, pod.getZ());
+                for (ClientChecks.Box box :
+                        fillsNow(map, ScannerLook.current().cavity().edgeColor())) {
+                    int middle = map.onScreen(pod.below(1)).left();
+                    require(
+                            middle < 0
+                                    || Math.abs(box.x() + box.width() / 2 - middle)
+                                            <= map.mapArea().width() / 4,
+                            "looking at " + 2 * up + " under the pod a gap's line is far from its column: " + box);
+                }
+            }
+            map.moveTo(pod);
+        });
+    }
+
     private static void noVault(ClientGameTestContext context, ExploredViewScreen map, String where) {
-        int[] middle = context.computeOnClient(client -> map.middle());
-        int vault = ScannerLook.current().finds().vaultMarkColor();
-        // The small views at the right draw it: the large one ends as far right of its middle as it begins left.
-        List<ClientChecks.Box> drawn = marks(context, map, vault).stream()
-                .filter(box -> box.x() < 2 * middle[0])
-                .toList();
+        List<ClientChecks.Box> drawn =
+                marks(context, map, ScannerLook.current().finds().vaultMarkColor());
         require(drawn.isEmpty(), "a vault " + where + " has no place in 3D, and is drawn at " + drawn);
     }
 
-    private static List<ClientChecks.Box> marks(ClientGameTestContext context, ExploredViewScreen map, int colour) {
-        return context.computeOnClient(client -> DrawnText.frame(map, -1, -1).fills().stream()
+    /** The fills of {@code colour} in the large view. */
+    private static List<ClientChecks.Box> fills(ClientGameTestContext context, ExploredViewScreen map, int colour) {
+        return context.computeOnClient(client -> fillsNow(map, colour));
+    }
+
+    private static List<ClientChecks.Box> fillsNow(ExploredViewScreen map, int colour) {
+        ScreenRectangle large = map.mapArea();
+        return DrawnText.frame(map, -1, -1).fills().stream()
                 .filter(fill -> fill.color() == colour)
                 .map(DrawnText.Fill::box)
+                .filter(box -> box.x() >= large.left()
+                        && box.right() <= large.right()
+                        && box.y() >= large.top()
+                        && box.y() < large.bottom())
+                .toList();
+    }
+
+    private static List<ClientChecks.Box> marks(ClientGameTestContext context, ExploredViewScreen map, int colour) {
+        return fills(context, map, colour).stream()
                 .filter(box -> box.width() <= MARK && box.height() <= MARK)
-                .toList());
+                .toList();
     }
 
     private static ClientChecks.Box nearest(

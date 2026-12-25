@@ -22,7 +22,9 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayRegion.Layer;
 import io.github.pkeppeler.deepcharter.client.theme.XrayLook;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -89,17 +91,23 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
     private record Target(GpuTexture colour, GpuTextureView colourView, GpuTexture depth, GpuTextureView depthView) {
         static Target of(int width, int height) {
             GpuDevice device = RenderSystem.getDevice();
-            GpuTexture colour = device.createTexture(
-                    "deepcharter x-ray",
-                    GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST,
-                    GpuFormat.RGBA8_UNORM,
-                    width,
-                    height,
-                    1,
-                    1);
-            GpuTexture depth;
+            // What was made before one of them is refused, the last first.
+            Deque<Runnable> made = new ArrayDeque<>();
             try {
-                depth = device.createTexture(
+                GpuTexture colour = device.createTexture(
+                        "deepcharter x-ray",
+                        GpuTexture.USAGE_RENDER_ATTACHMENT
+                                | GpuTexture.USAGE_TEXTURE_BINDING
+                                | GpuTexture.USAGE_COPY_DST,
+                        GpuFormat.RGBA8_UNORM,
+                        width,
+                        height,
+                        1,
+                        1);
+                made.push(colour::close);
+                GpuTextureView colourView = device.createTextureView(colour);
+                made.push(colourView::close);
+                GpuTexture depth = device.createTexture(
                         "deepcharter x-ray depth",
                         GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_DST,
                         GpuFormat.D32_FLOAT,
@@ -107,11 +115,12 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
                         height,
                         1,
                         1);
+                made.push(depth::close);
+                return new Target(colour, colourView, depth, device.createTextureView(depth));
             } catch (RuntimeException e) {
-                colour.close();
+                made.forEach(Runnable::run);
                 throw e;
             }
-            return new Target(colour, device.createTextureView(colour), depth, device.createTextureView(depth));
         }
 
         void close() {
@@ -185,6 +194,7 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
         Target into = target;
         if (into == null || into.colour().getWidth(0) != width || into.colour().getHeight(0) != height) {
             if (into != null) {
+                target = null;
                 into.close();
             }
             into = Target.of(width, height);

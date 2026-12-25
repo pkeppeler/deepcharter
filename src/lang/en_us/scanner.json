@@ -84,6 +84,7 @@
   "screen.deepcharter.explored.point": "Point at a tunnel to mark",
   "screen.deepcharter.explored.hint.xray.1": "Drag pans · Scroll zooms · Right-drag turns · Right-click marks",
   "screen.deepcharter.explored.hint.xray.1.short": "Drag pans · Right-drag turns · Right-click marks",
+  "screen.deepcharter.explored.hint.xray.crew": "Orange: crew",
   "screen.deepcharter.explored.hint.xray.2": "Click, L, Up/Dn, PgUp/Dn: move cut · X, 1-3 flat · O ore · %2$s pod · %1$s closes",
   "screen.deepcharter.explored.hint.xray.2.short": "Click: move cut · X flat · O ore · %2$s pod · %1$s closes",
   "screen.deepcharter.explored.hint.with_xray.side.2": "Shift+scroll · X 3D · 1-3 views · %2$s pod · %1$s closes",

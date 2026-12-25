@@ -12,9 +12,13 @@ import io.github.pkeppeler.deepcharter.client.scanner.ExploredXrayProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayFaults;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayModel;
 import io.github.pkeppeler.deepcharter.client.theme.XrayLook;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
+import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
 import io.github.pkeppeler.deepcharter.test.support.XrayMapScene;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -37,8 +41,11 @@ public class XrayKeepsUpClientTest implements FabricClientGameTest {
         AtomicBoolean laterHandler = new AtomicBoolean();
         TestSingleplayerContext singleplayer = context.worldBuilder().create();
         try {
-            XrayMapScene scene = XrayMapScene.set(context, singleplayer);
-            XrayMapScene.fitXray(context, singleplayer);
+            XrayMapScene scene = XrayMapScene.set(context, singleplayer, false);
+            XrayMapScene.fitXray(context, singleplayer, false);
+            theCrewsGroundTakesTheCrewMap(context, scene);
+            WaypointScene.fit(singleplayer, ComponentTrack.MAP_CREW);
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true, true));
             ExploredViewScreen map =
                     XrayMapScene.openMap(context, scene.ground().below(20));
             XrayMapScene.show(context, map);
@@ -58,6 +65,17 @@ public class XrayKeepsUpClientTest implements FabricClientGameTest {
             }
         }
         require(laterHandler.get(), "a handler after the map's did not run");
+    }
+
+    private static void theCrewsGroundTakesTheCrewMap(ClientGameTestContext context, XrayMapScene scene) {
+        ExploredViewScreen map = XrayMapScene.openMap(context, scene.ground().below(20));
+        XrayMapScene.show(context, map);
+        require(hover(context, map, scene.own()).startsWith("Open"), "the player's own tunnel shows");
+        String crews = hover(context, map, scene.crews().west(8));
+        require(crews.equals("nothing"), "without the Crew map the mate's tunnel shows: " + crews);
+        String text = XrayMapScene.text(context, map);
+        require(!text.contains("Orange: crew"), "and the hints speak of a crew: " + text);
+        XrayMapScene.closeMap(context);
     }
 
     private static void whatIsDugAfterAnotherScreen(

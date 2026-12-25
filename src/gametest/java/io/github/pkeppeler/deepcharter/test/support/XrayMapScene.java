@@ -27,11 +27,11 @@ import net.minecraft.network.chat.Component;
  * @param crews the middle of the mate's, where the mate stands
  */
 public record XrayMapScene(BlockPos ground, BlockPos own, BlockPos crews, MockPlayer mate) {
-    private static final MapFeatures WITHOUT = new MapFeatures(true, true, true, true, false);
 
     /** Sets the scene but for the x-ray part. */
     // seats-pod: on the platform, with nothing carved before
-    public static XrayMapScene set(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    public static XrayMapScene set(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, boolean crewMap) {
         BlockPos ground = WreckMarkerScene.platform(context, singleplayer);
         WreckMarkerScene.seat(context, singleplayer);
         BlockPos own = ground.offset(-20, -20, 0);
@@ -39,8 +39,8 @@ public record XrayMapScene(BlockPos ground, BlockPos own, BlockPos crews, MockPl
         MockPlayer mate = CrewMapScene.mate(context, singleplayer, "Riggs", crews);
         CrewMapScene.dug(singleplayer, mate, List.<BlockPos[]>of(tunnel(crews)));
         dig(singleplayer, tunnel(own));
-        CrewMapScene.fit(singleplayer, true);
-        CrewMapScene.awaitFitted(context, WITHOUT);
+        CrewMapScene.fit(singleplayer, crewMap);
+        CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, crewMap, false));
         return new XrayMapScene(ground, own, crews, mate);
     }
 
@@ -60,9 +60,9 @@ public record XrayMapScene(BlockPos ground, BlockPos own, BlockPos crews, MockPl
                         WreckMarkerScene.player(server), BlockPos.betweenClosed(from, to), reading));
     }
 
-    public static void fitXray(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    public static void fitXray(ClientGameTestContext context, TestSingleplayerContext singleplayer, boolean crewMap) {
         WaypointScene.fit(singleplayer, ComponentTrack.MAP_XRAY);
-        CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true, true));
+        CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, crewMap, true));
     }
 
     /** Asks for 3D with its key, and waits until all of the mine is drawn. */

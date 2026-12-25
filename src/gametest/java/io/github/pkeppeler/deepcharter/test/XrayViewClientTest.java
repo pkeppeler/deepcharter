@@ -78,7 +78,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            XrayMapScene scene = XrayMapScene.set(context, singleplayer);
+            XrayMapScene scene = XrayMapScene.set(context, singleplayer, true);
             BlockPos ground = scene.ground();
             BlockPos own = scene.own();
             see(singleplayer, own.below(7).offset(-1, -1, -1), own.below(7).offset(1, 1, 1), ORE);
@@ -86,7 +86,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
             see(singleplayer, ground.offset(1600, -20, -300), ground.offset(1600, -20, -300), ROCK);
             see(singleplayer, ground.offset(-400, -20, 300), ground.offset(-400, -20, 300), ROCK);
             notWithoutThePart(context, ground);
-            XrayMapScene.fitXray(context, singleplayer);
+            XrayMapScene.fitXray(context, singleplayer, true);
 
             ExploredViewScreen map = openMap(context, ground.below(20));
             show(context, map);
@@ -129,6 +129,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
                 text.contains("3D") && text.contains("FACING NE · REMEMBERED") && text.contains("X FLAT"),
                 "the view says that it is 3D and which way it faces, got " + text);
         require(text.contains("Right-drag turns"), "the hints name the controls, got " + text);
+        require(text.contains("Orange: crew"), "the hints name the crew's colour, got " + text);
         require(text.contains("Scroll zooms") && text.contains("Right-click marks"), "and all of them, got " + text);
         Collection<String> labels = context.computeOnClient(client -> map.labels());
         require(labels.contains("N"), "north is marked, got " + labels);
