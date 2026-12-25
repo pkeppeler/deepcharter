@@ -145,10 +145,10 @@ public class PodBraceTest {
     @GameTest
     public void theBraceHasOneTier(GameTestHelper helper) {
         long price = UpgradeTuning.DEFAULT.price(ComponentTrack.BRACE, 1);
-        if (price != 200 || ComponentTrack.BRACE.maxTier() != 1) {
+        if (price != 400 || ComponentTrack.BRACE.maxTier() != 1) {
             throw failure(
                     helper,
-                    "the brace is one tier at $200; it is %s tiers at $%s",
+                    "the brace is one tier at $400; it is %s tiers at $%s",
                     ComponentTrack.BRACE.maxTier(),
                     price);
         }

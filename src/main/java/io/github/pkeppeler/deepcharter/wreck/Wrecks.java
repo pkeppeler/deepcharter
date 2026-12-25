@@ -63,6 +63,13 @@ public final class Wrecks {
                 .orElse(false);
     }
 
+    /** True when the pod's state can be read and says it is no wreck. Never throws. */
+    public static boolean isKnownToWork(PodEntity pod) {
+        return Versioned.readable(pod, WreckRegistry.STATE)
+                .filter(state -> !state.wrecked())
+                .isPresent();
+    }
+
     /**
      * Turns a wreck back into a working pod with {@code hull} points of hull, which must be above 0.
      *
@@ -153,12 +160,13 @@ public final class Wrecks {
     }
 
     /**
-     * True when the wreck holds a hold, hopper and rack, strongbox or pack of a version this build cannot read.
+     * True when the wreck has a state, hold, hopper and rack, strongbox or pack of a version this build cannot read.
      * Whatever ends a wreck with what it holds (a scrap, a write-off) waits, so another version's data is never
      * destroyed. Never throws.
      */
     public static boolean holdsUnreadable(PodEntity pod) {
-        return !pod.cargo().isReadable()
+        return Versioned.readable(pod, WreckRegistry.STATE).isEmpty()
+                || !pod.cargo().isReadable()
                 || PodLining.readable(pod).isEmpty()
                 || PodStrongbox.readable(pod).isEmpty()
                 || Versioned.readable(pod, WreckRegistry.PACK).isEmpty();

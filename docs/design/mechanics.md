@@ -4,6 +4,33 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 **"Runs" in this log.** Until #2294 prices were counted in "runs": a short bore worth $123 net in layer 1 and $452 in layer 2. A run was never a whole dive. In the model that holds the balance now ([balance.md](balance.md), [ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) a layer 1 run is about a quarter of a dive and a layer 2 run a little under half. The sections below keep the figures of their time, and the tests they name now count in dives or minutes.
 
+**Prices and part sizes in this log are of their time too.** [What upgrades do and cost](#what-upgrades-do-and-cost-2267) has the ones since #2267, and `balance/snapshot.txt` always has today's.
+
+## What upgrades do and cost (#2267)
+
+**Problem.** The balance model found four parts that did nothing and five too weak to feel. Weight was the cause: a stock engine cannot climb with more than about 10 light ores, so a 25-slot bay stayed over half empty, and each engine tier lifted only 7% more. The user agreed to the values below (2026-12-24), from a page of before and after.
+
+| Part | Tier 0 to 4 | Price, tier 1 to 4 |
+|---|---|---|
+| Cargo bay | 7, 10, 14, 20, 28 slots | $200, $1,600, $3,500, $12,000 |
+| Engine, lift against stock | 1, 1.3, 1.8, 2.4, 3.2 | $600, $1,400, $4,500, $15,000 |
+| Drill, speed against stock | 1, 1.4, 2, 2.65, 3.7 | $400, $1,300, $4,000, $13,000 |
+| Fuel tank | 10, 13, 17, 25, 36 L | $500, $1,100, $3,800, $12,000 |
+| Hull | 100, 180, 350, 750, 1,400 | $500, $1,000, $4,200, $14,000 |
+| Radiator | as before | $1,000, $2,500, $6,000, $24,000 |
+
+- **The bay and the engine take turns.** With the engine of its own tier a bay just fills in layers 1 and 2, so each one bought makes the other worth buying. A bay bought before its engine adds almost nothing.
+- **From tier 3 the bay's frame bears part of the ore's weight:** 15% at tier 3, 30% at tier 4. Deep ore weighs three to six times as much as Ironium, so no pod fills a big bay with it, and more slots alone gave nothing. Only what is in the hold counts, not packs, spoil or a towed pod.
+- **An engine's speed has a table of its own,** as before: 7% faster a tier. One table for both would drive a tier 4 pod three times as fast.
+- **The top heat shield soaks half of a gas blast** with the same bricks, since a tier 2 rack already outlasts the lava of a dive in layer 3.
+- **Drills 3 and 4 dig 6% faster** than before (user, 2026-12-24). The stock drill and tiers 1 and 2 are as they were.
+- **Finds follow the dives:** relics $800 and the first colony's payroll $3,400. Fossils stay at $2,300 (A), still two fifths of a dive: they are so common in layer 3's walls that a dearer one lifts the layer's whole income, and giving up a wreck there would get too cheap. The items a dive uses up follow too, held to a share of a dive by `EconomyAffordabilityTest`.
+- **A pod from before keeps all it has.** A hold with more in it than its bay now takes shows all of it, sells it and hands it out, and takes nothing, not even onto a stack, until it fits. The pod screen, the objective line, a line on boarding and one for each thing the drill loses say what the bay takes, what it holds and how many stacks have to go (`PodCargo.overLine`). Hull points and the fuel gauge stay as saved. No tank or hull got smaller (`PartRetuneTest`).
+
+**Trade-off.** Fuller pods stay down longer, so with only the main parts more deep dives turn back for the hull's sake. That is what radiators, sounders and shields are for, and `balance/snapshot.txt` shows it on each `dive` line.
+
+**Knobs.** `UpgradeTuning` (tiers, `engineSpeeds`, `oreWeightShares`), `PodHeatShieldTuning.Tier.gasShare`, `FindKind`, `FindSetTuning.vaultPayroll`.
+
 ## Cicatrium pacing (issue 209)
 
 **Superseded by [Restore costs](#restore-costs-1609-1679-user-decisions) (#1679).** The Prospector restore cost $1,390 and 3 Cicatrium. Cicatrium sits only in Shift Change (0.02% per block) and Prospector's Run (0.06%), so 3 took about 50 runs of the deepest zone, and the Company advanced each charter the first 3 against its contract: spent once per charter, never put in a pack, shown as one line under the console's restore prices. At the friends playtest the advance was missed and the crew read Cicatrium as an impossible prerequisite. #1679 took Cicatrium and the advance out of the restore. The rejected alternatives still hold for any later catalyst: a rate that pays out in a few runs makes the ore the best sale (3 in 4 runs needed 13 times the deepest zone's rate), and a cheaper restore makes the catalyst a trinket.
@@ -12,10 +39,10 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 **Problem.** Two playtest findings. A crew that lost its only Mole in layer 1 could not restore it, because the restore took a layer 2 ore (#1609; #1634 had already made the Mole restore money-only in code, this pins it with tests and text). The Prospector restore's Cicatrium read as impossible, the Company advance went unnoticed, and the user asked for an expensive restore that takes Einsteinium instead (#1679).
 
-**The prices (user decisions, 2026-11-27 and 2026-11-28).**
+**The prices (user decisions, 2026-11-27 and 2026-11-28).** Since #2419 they are for a wreck that a crew finds; one it had is [priced by depth](#what-losing-a-pod-costs-2419-user-decision).
 - A Mole wreck restores for $100 and no catalyst. SPEC section 4: every chassis after the Mole needs a rare material. A Mole restore never refuses for ore, and the refusal names a catalyst only for a chassis that has one.
-- A Prospector wreck restores for $2,500 and 1 Einsteinium, every time: no Company advance, no Cicatrium. Read as one Einsteinium a restore; a later chassis gets its own catalyst and price when it is built.
-- Against income (`EconomyAffordabilityTest`): a layer 2 run of a Mole with tier 2 parts nets about $452, so $2,500 is 5.5 runs, inside the 3 to 6 run band for the onboarding's last buy (it was 3.1 runs at $1,390). A write-off ($2,000) is no longer dearer than a Prospector restore; it is a Mole's way out, twenty Mole restores, so it still costs more than the tow it skips.
+- A Prospector wreck restores for $2,500 and 1 Einsteinium: no Company advance, no Cicatrium. Read as one Einsteinium a restore; a later chassis gets its own catalyst and price when it is built.
+- Against income (`EconomyAffordabilityTest`): a layer 2 run of a Mole with tier 2 parts nets about $452, so $2,500 is 5.5 runs, inside the 3 to 6 run band for the onboarding's last buy (it was 3.1 runs at $1,390).
 
 **Where the Einsteinium comes from (A).** Einsteinium is in Prospector's Run only (0.0082% per block), so a Mole run there finds about 0.011 of one: one in about 91 runs, more than ten times the money's wait. The user's amount is one, so the amount cannot close that gap, and a rate ten times higher makes Einsteinium ($2,000) the best sale in layer 2. So there are two sources:
 - **Free, once per wreck:** every wreck site's locker holds exactly one Einsteinium (`loot_table/chests/wreck_locker.json`), beside its Prospector. The crew that reaches a wreck has reached its catalyst, and the handbook's Recovering Company Property says to take it before towing. The objection that killed a world source for Cicatrium (one per world, so only the first charter gets it) does not apply: there is one Einsteinium per wreck, and a wreck is as scarce as its locker.
@@ -123,7 +150,7 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 | Layer | Kind | Finds | Colony price | Outpost price | Mass |
 |---|---|---|---|---|---|
 | 1 | Claim-era tools | Rig Tripod Legs, Rig Crank Wheel, Rig Drill Rod, Star Drill Bit, Claim Lantern, Claim Stake | $125 | $100 | 3 (Platinium's) |
-| 2 | First-colony relics | Headframe Leg, Headframe Brace, Winding Wheel, Cable Drum, Pit Bell, Colony Nameplate | $560 | $448 | 4 (Einsteinium's) |
+| 2 | First-colony relics | Headframe Leg, Headframe Brace, Winding Wheel, Cable Drum, Pit Bell, Colony Nameplate | $800 | $640 | 4 (Einsteinium's) |
 | 3 | Fossils | Fossil Skull, Neck, Ribcage, Forelimbs, Hind Limbs, Tail | $2,300 | $1,840 | 5 (Mendelevium's) |
 
 **A find is cargo with mass.** It sells at a terminal (the ore processor at the colony, or an outpost's sell terminal at the outpost's share, 80%) for about one run's net income at its layer, priced at the terminal where that layer's runs end (A, #1883 review): layer 1's runs start and sell at the colony, layer 2's and 3's at the outpost on the layer 1 floor. `FindsTest` holds each to a share of a dive now (0.22 to 0.35 of one in layer 1, 0.34 to 0.53 in layer 2, 0.66 to 1.04 in layer 3). That is the old band of 0.8 to 1.25 of the run that prices were set by: a stock Mole in layer 1 from the colony ($123 net; a find $125 there), a Mole with tier 2 parts in layer 2 from the outpost ($452; a relic $448 there), a Prospector with tier 3 parts in layer 3 from the outpost ($1,829; a fossil $1,840 there). The colony pays more, as it does for ore. A detour to one pays like an extra run. It weighs what its layer's dearest ore does, so it costs that much hold space and lift. The processor's SELL ALL POD CARGO and SELL ALL CARRIED CARGO sell finds with the ore, and say how many. Its price list shows ore only: a find's prices are on its tooltip and on the tier 3 scanner. WITHDRAW ORE moves ore only; a find stays in the hold until it is sold, or taken out on the pod screen. A Tally takes ore only, so it leaves finds alone, and a wreck's salvage hands a find over with the rest of the hold.
@@ -1045,7 +1072,7 @@ The no-brace columns were measured again on the merged code and give the sounder
 - **Reserve of 4**, so a patched pod crosses with a little hull and not with a fraction of a point.
 - **The warning is for every pod and its colour is the hard landing's amber (`podHardLandingColor`).** No new theme key.
 - **One tier, $200, any chassis**, bought for the dive down.
-- **Placeholders.** The brace plays the Hull Nanobots sound (`repair.nanobots`) with each patch. Its item sprite is a recipe in `tools/textures/recipes/items.json`.
+- **Sound.** The brace plays the Hull Nanobots sound (`repair.nanobots`) with each patch. Its item sprite is a recipe in `tools/textures/recipes/items.json`.
 
 **Knobs.** `PodBraceTuning`: `hullPerOre` (12), `patchTicks` (20), `reserveHull` (4), `warnSlabs` (16), `restTicks` (20). `UpgradeTuning` price (200).
 
@@ -3570,7 +3597,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **Rest.** A powered pod seat or a habitable hall gives back 15 a second (full in 12 s). A pod with no power holds the reserve. Under water with reserve left the air holds at full; at zero vanilla drowning resumes.
 
-**Warnings and harm.** An amber line at 30 s left with a beep every 5 s, a red, blinking line at 10 s with a beep every second, "SUIT BREACHED" at zero. A breach hurts 2 hit points every 40 ticks, about 20 s from zero to death at full health, with a new damage type (`deepcharter:suit_exposure`, which armour does not cut and difficulty does not scale, so it runs on Peaceful too) where the depth still asks something. The first drain says once, for each player and across deaths, what is short: "SUIT RATING EXCEEDED: HEAT, PRESSURE", or "SUIT DRAINING AT THIS DEPTH" where no axis is short (a row that asks only flooding, while dry, costs the base alone). A respawn refills the suit.
+**Warnings and harm.** An amber line at 30 s left with a rasp every 5 s, a red, blinking line at 10 s with two louder rasps every second, "SUIT BREACHED" at zero with two long, low ones. A breach hurts 2 hit points every 40 ticks, about 20 s from zero to death at full health, with a new damage type (`deepcharter:suit_exposure`, which armour does not cut and difficulty does not scale, so it runs on Peaceful too) where the depth still asks something. The first drain says once, for each player and across deaths, what is short: "SUIT RATING EXCEEDED: HEAT, PRESSURE", or "SUIT DRAINING AT THIS DEPTH" where no axis is short (a row that asks only flooding, while dry, costs the base alone). A respawn refills the suit.
 
 **The gauge.** Top left, under the altimeter's row, where it is clear of vanilla's action bar, title, hotbar and potion effects on every GUI size: "SUIT 1:42" (the time left at the current rate), a segmented bar and the axes that drain it, in phosphor, then amber, then red and blinking. It is hidden where the suit is inert, while seated in a pod, for a creative player or a spectator, and in a sound hall once the suit is full, so a layer-1 hall shows nothing. A suit log this build cannot read shows "SUIT LOG UNREADABLE" in red, and the suit neither drains nor hurts.
 
@@ -3950,7 +3977,7 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 **What the pilot is told.** Option one of #1971: tell, do not cap or cushion. The danger stays real, a heavy pod that drops lands hard, but it is readable before the drop:
 - The LOAD gauge marks the brake limit with a line in the SINK readout's amber, beside the climb limit's red mark (about two segments apart on a stock Mole), so a pilot loading up sees the limit coming before they reach it. The bar's red already says OVERLOADED from 50; the amber mark is where it starts to cost a landing.
 - Past the brake limit the plate's OVERLOADED becomes OVERLOADED: FALLS LAND HARD for as long as it holds.
-- Once, a second after the load reaches it with a pilot aboard, the action bar says `Can't brake a fall: LOAD 83, brake limit 58. Lighten the pod`, with the overload chime at pitch 0.6 in the pilot's ears (a load cue, not the hull alarm: the hull is whole until the drop). The load is written as the gauge writes it (rounded) and the limit as the whole number under `brakeLimit - 0.5`; the plate and the line both warn when the first is over the second (`PodLoad.cannotBrake`). So the line never reads a load at or under its limit, and no load at or over the true limit goes unwarned; a load up to a unit short of it may be warned early. The second's wait keeps it from being lost under vanilla's dismount hint when the pilot boards a pod already past the limit. For 60 ticks after it, the time vanilla shows a line, the overload line does not repeat over it. A load that drops under the limit and comes back is told again.
+- Once, a second after the load reaches it with a pilot aboard, the action bar says `Can't brake a fall: LOAD 83, brake limit 58. Lighten the pod`, with the overload thud at pitch 0.6 in the pilot's ears (a load cue, not the hull alarm: the hull is whole until the drop). The load is written as the gauge writes it (rounded) and the limit as the whole number under `brakeLimit - 0.5`; the plate and the line both warn when the first is over the second (`PodLoad.cannotBrake`). So the line never reads a load at or under its limit, and no load at or over the true limit goes unwarned; a load up to a unit short of it may be warned early. The second's wait keeps it from being lost under vanilla's dismount hint when the pilot boards a pod already past the limit. For 60 ticks after it, the time vanilla shows a line, the overload line does not repeat over it. A load that drops under the limit and comes back is told again.
 - In the fall itself the SINK gauge (#1432) shows the sink passing the buffer, as for any fall.
 
 Capping the load the rotor accepts (option two) would turn a heavy haul into a refusal with no play in it, and a rotor that holds any load (option three) would make the climb limit the only cost of weight and empty the SINK gauge of meaning for a loaded pod. Neither fits "a death should feel earned".
@@ -3962,19 +3989,36 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 **Open question.**
 - With an engine part the two marks keep their places (both scale with the power); a hull or landing part that raises the hard-landing speed moves the amber mark right, and past the bar's end (65 on a stock Mole) it is not drawn. No such part exists yet.
 
+## What losing a pod costs (#2419, user decision)
+
+**Problem.** Giving up cost $2,000 at any depth, so a mistake in layer 4 cost under a minute of digging. A Prospector or a Badger could not be given up, and one that could not be reached was gone for good.
+
+**The rule.** One baseline: giving a pod up costs $2,000 at the top of layer 1 and grows with the depth it was lost at, for every kind of pod. A tow and restore cost a tenth of it. Both go on debt, need no ore and end with a full pod of the same kind in the hangar. Which wreck is the crew's, and which depth counts: [ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md).
+
+| Lost at | Give up | Tug and restore |
+|---|---|---|
+| Middle of layer 1 | $2,600 | $260 |
+| Middle of layer 2 | $4,000 | $400 |
+| Middle of layer 3 | $11,900 | $1,190 |
+| Middle of layer 4 | $48,200 | $4,820 |
+
+**Trade-offs.** Giving up is 9 to 18 minutes of digging and all the parts, a tow half a minute to 3 and nothing lost. So a wreck is worth fetching at every depth, and one out of reach never ends a crew's game.
+
+**Knobs.** `LossTuning.givenUp` (dollars at some depths) and `towedShare`. `BalanceModelTest` holds the minutes.
+
 ## One Mole each, and the wreck keeps the place (#1595, user decision)
 
 **Problem.** A later charter bought a refurbished Mole at a growing fee, so a friend who joined late started a step behind. A free spare would have let a pilot stuck deep skip the rescue.
 
 **The rule.** The Company issues each player one Mole, free, in the hangar bay while they are on a charter and in town (#2196, [ADR 0202](../adr/0202-debt-is-the-charters-and-only-the-way-back-takes-it-on.md)). The first one issued in a world is the hangar's derelict. A wreck keeps its owner's place, and only the wreck's end frees it: restored or scrapped at the hangar, or written off. There is no remote scrapping.
 
-**The ladder.** By hand: tow the wreck home with a tow line or a crewmate (#425), then restore it (money, and catalysts above the Mole: a Mole restore is money only) or scrap it (free, parts and hold come back). A tool that automates it: the rescue tug (#1627, below), which comes with a cable aboard. Mastery: none, the rescue stays the player's job ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). A write-off gives a wreck up: two presses, no wait, $2,000 of debt, and the wreck, its parts, its cargo and the crew's stores are gone as a bare Mole arrives.
+**The ladder.** By hand: tow the wreck home with a tow line or a crewmate (#425), then restore it for money or scrap it (free, parts and hold come back). A tool that automates it: the rescue tug (#1627, below), which comes with a cable aboard. Mastery: none, the rescue stays the player's job ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). A write-off gives a wreck up: two presses, no wait, debt by depth, and the wreck, its parts, its cargo and the crew's stores are gone as a bare Mole arrives, in the bay or before its door.
 
-**Trade-offs.** A wreck's fitted upgrades, its ore and what the crew carried (moved into the wreck when the hull runs out, so nothing drops, and handed back to each pilot, or to the Mole's owner if they are away) wait for the owner, so a rescue is worth more than a replacement. A write-off is twenty Mole restores of debt and every part the wreck carries, so a wreck worth towing is towed. A pod that still works cannot be written off, so a stuck pilot cannot buy a spare to skip the climb.
+**Trade-offs.** A wreck's fitted upgrades, its ore and what the crew carried (moved into the wreck when the hull runs out, so nothing drops, and handed back to each pilot, or to the Mole's owner if they are away) wait for the owner, so a rescue is worth more than a replacement. A write-off is ten times the tow and restore, and every part the wreck carries, so a wreck worth towing is towed. A pod that still works cannot be written off, so a stuck pilot cannot buy a spare to skip the climb.
 
-**Debt (#2196).** The tug, a Mole restore and a replacement Mole take on debt for what the account cannot cover; half of every sale pays it. Numbers: tug $100, restore $100, replacement $100, write-off $2,000. The last member of a charter in debt cannot leave it, and a player's Mole goes with them to another charter.
+**Debt (#2196).** The tug, the restore of a pod the crew had and a replacement Mole take on debt for what the account cannot cover; half of every sale pays it. The tug is $100, the rest goes by [depth](#what-losing-a-pod-costs-2419-user-decision). The last member of a charter in debt cannot leave it, and a player's Mole goes with them to another charter.
 
-**Knobs.** `HangarTuning.writeOffCost` ($2,000), `deliveryRadius` (64 blocks: the whole town). `/deepcharter hangar release <player>` frees a place by hand. See [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md).
+**Knobs.** `LossTuning`, `HangarTuning.deliveryRadius` (64 blocks: the whole town). `/deepcharter hangar release <player>` frees a place by hand. See [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md).
 
 **Open questions.**
 - Should a wreck a charter-mate owns be scrappable by another member? Today the charter owns the wreck, so any member at the console can scrap it.
@@ -4001,7 +4045,7 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 
 **The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows any pod a Mole can tow, wreck or working, at one fixed load whatever that pod holds (#2276), under the same rules on whose pod it is. A member may buy any number of tugs (#2271), but a tug never keeps a due Mole out: four Mole places are kept from sales, and a Mole with no place moves a parked tug off one or takes it back for its price. A working pod loaded past its own climb limit is refused, so a tug is no freight lift. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
 
-**Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $500), 15.4 (tier 3, $1,250, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank layer 3's (831 m, about 11.5 L).
+**Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $1,100), 17.5 (tier 3, $3,800, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank every built layer's (layer 3: 831 m, about 11.5 L). **A full fuel can does the same for $10:** 7 L and the can's 10 cover the round trip to every built layer's floor, and the can (8) with the tow (30) stays under the climb limit (50). So the console's write-off screen says to take one below layer 1, and the tow is the tenth it promises (`RescueTugTest`).
 
 **The way home (#2276, A).** A tug has the tier 2 return gauge built in: its FUEL gauge marks the climb to the pad plus the drive straight across to the hangar bay, chimes as the tank nears it, and the pilot is told once in words. In the playtest a tug dropped most of the shaft with a wreck in tow. A towing tug falls only when its rotor stops, which is a dry tank or a released key: the 30 load is under the climb limit (50) and the brake limit (59). A stock tank covers the trip when flown directly: 319 m down, 100 blocks across and back and the climb with the tow leave 2.4 of 7 L (`TugTripTest`), so the tank and thrust are unchanged.
 

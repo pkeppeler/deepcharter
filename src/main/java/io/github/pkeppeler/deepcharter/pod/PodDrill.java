@@ -326,7 +326,17 @@ public final class PodDrill {
                 } else {
                     OreRegistry.typeOf(state.getBlock()).ifPresent(ore -> {
                         if (pod.cargo().isReadable()) {
-                            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
+                            if (pod.cargoUsed() >= stats.cargoSlots()) {
+                                PodCues.oreLost(pod);
+                            }
+                            ItemStack mined = OreRegistry.stack(ore);
+                            pod.cargo().tryAdd(pod, HoldReason.MINED, mined);
+                            // A full hold shows on the gauge; one over its bay's size needs more than a slot freed.
+                            if (pod.cargo().isOver(pod)
+                                    && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+                                // action-bar: deepcharter.ore.lost_hold_over
+                                pilot.sendOverlayMessage(lostOver(pod, mined));
+                            }
                         } else {
                             pod.cargo().logDiscardedOre(pod);
                         }
@@ -339,7 +349,10 @@ public final class PodDrill {
                             if (!pod.cargo().tryAddFind(pod, HoldReason.MINED, find)
                                     && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
                                 pilot.sendOverlayMessage(
-                                        Component.translatable("deepcharter.find.lost_hold_full", find.getHoverName()));
+                                        pod.cargo().isOver(pod)
+                                                ? lostOver(pod, find)
+                                                : Component.translatable(
+                                                        "deepcharter.find.lost_hold_full", find.getHoverName()));
                             }
                         } else {
                             pod.cargo().logDiscardedOre(pod);
@@ -389,7 +402,10 @@ public final class PodDrill {
                 kept |= lost.getCount() < drop.getCount();
                 if (!lost.isEmpty() && pilot != null) {
                     pilot.sendOverlayMessage(
-                            Component.translatable("deepcharter.ore.scrap_lost_hold_full", lost.getHoverName()));
+                            pod.cargo().isOver(pod)
+                                    ? lostOver(pod, lost)
+                                    : Component.translatable(
+                                            "deepcharter.ore.scrap_lost_hold_full", lost.getHoverName()));
                 }
             }
             if (kept
@@ -399,6 +415,18 @@ public final class PodDrill {
                 ReadMarks.mark(pilot, BuriedScrap.FIRST_DRILLED_MARK);
                 pilot.sendSystemMessage(Component.translatable("deepcharter.ore.first_buried_scrap"));
             }
+        }
+
+        /** What a hold over its bay's size lost, and how many stacks have to go before it takes more. */
+        private static Component lostOver(PodEntity pod, ItemStack lost) {
+            int occupied = pod.cargo().occupied();
+            int capacity = PodStats.of(pod).cargoSlots();
+            return Component.translatable(
+                    "deepcharter.ore.lost_hold_over",
+                    lost.getHoverName(),
+                    capacity,
+                    occupied,
+                    PodCargo.toGo(occupied, capacity));
         }
 
         private BlockState state(BlockPos pos) {

@@ -2,6 +2,7 @@
 # Tests the GIF_FRAMES and GIF_MAX_BYTES settings of tools/record-evidence.sh with a stub ffmpeg.
 # The script runs from a copy in a throwaway tree, with --no-run, so no game starts.
 # Usage: tools/tests/record-evidence.test.sh
+# repo-lint
 set -euo pipefail
 
 tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)

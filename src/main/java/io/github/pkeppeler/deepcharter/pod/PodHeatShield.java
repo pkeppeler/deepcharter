@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
@@ -12,7 +13,8 @@ import net.minecraft.sounds.SoundSource;
  * The heat shield (#482, #712), rung 3 of the lava ladder: while lava touches a shielded pod, each tick's lava damage is soaked by burning a slag brick,
  * {@link PodHeatShieldTuning.Tier#hullPerBrick} of hull at a time, in place of the hull. The bricks are the liner's, rack first, then the seated pilot's pack if
  * {@link PodLining#mayUseStores} allows; the top tier ({@link PodHeatShieldTuning.Tier#packFirst}) takes the pack first and leaves the rack for lining. The rack
- * burns for any pilot or none; only the pack is gated (decision A, #482). With no brick left the lava takes the hull at the full rate. It soaks lava only.
+ * burns for any pilot or none; only the pack is gated (decision A, #482). With no brick left the lava takes the hull
+ * at the full rate. It soaks lava, and from tier 3 a share of a gas blast too.
  */
 public final class PodHeatShield {
     /** Hull the brick now burning can still soak, for each shielded pod, server side. A pod with no entry is on a fresh brick. */
@@ -32,23 +34,32 @@ public final class PodHeatShield {
     /** The lava hull damage of one tick that gets past the shield, from the {@code damage} the lava deals. Burns the bricks that soak the rest. Server only. */
     public static float absorb(PodEntity pod, float damage) {
         int tier = tier(pod);
-        if (tier == 0) {
-            return damage;
-        }
-        PodHeatShieldTuning.Tier shield = PodHeatShieldTuning.DEFAULT.tier(tier);
-        float soak = SOAK.getOrDefault(pod, 0f);
-        while (soak < damage && burnBrick(pod, shield.packFirst())) {
-            soak += shield.hullPerBrick();
-        }
-        float absorbed = Math.min(soak, damage);
-        SOAK.put(pod, soak - absorbed);
-        return damage - absorbed;
+        return tier == 0 ? damage : soak(pod, PodHeatShieldTuning.DEFAULT.tier(tier), damage);
     }
 
-    /** Burns one brick and says so; false when there is none to burn. The pack is tried first when {@code packFirst}, else last. */
-    private static boolean burnBrick(PodEntity pod, boolean packFirst) {
-        boolean burned = packFirst ? burnFromPack(pod) || burnFromRack(pod) : burnFromRack(pod) || burnFromPack(pod);
+    /**
+     * The hull that a gas blast costs past the shield, which soaks a share of it from tier 3. A wreck's shield soaks
+     * none, as with lava. Server only.
+     */
+    public static float absorbGas(PodEntity pod, float blast) {
+        int tier = tier(pod);
+        if (tier == 0 || Wrecks.isWreck(pod)) {
+            return blast;
+        }
+        PodHeatShieldTuning.Tier shield = PodHeatShieldTuning.DEFAULT.tier(tier);
+        float soaked = blast * shield.gasShare();
+        return soaked == 0f ? blast : blast - soaked + soak(pod, shield, soaked);
+    }
+
+    private static float soak(PodEntity pod, PodHeatShieldTuning.Tier shield, float damage) {
+        float soak = SOAK.getOrDefault(pod, 0f);
+        boolean burned = false;
+        while (soak < damage && burnBrick(pod, shield.packFirst())) {
+            soak += shield.hullPerBrick();
+            burned = true;
+        }
         if (burned) {
+            // Once, however many bricks: a gas blast burns several in one tick.
             pod.level()
                     .playSound(
                             null,
@@ -58,7 +69,14 @@ public final class PodHeatShield {
                             DeepSound.POD_GLAZE_BURN.event(),
                             SoundSource.NEUTRAL);
         }
-        return burned;
+        float absorbed = Math.min(soak, damage);
+        SOAK.put(pod, soak - absorbed);
+        return damage - absorbed;
+    }
+
+    /** Burns one brick; false when there is none to burn. The pack is tried first when {@code packFirst}, else last. */
+    private static boolean burnBrick(PodEntity pod, boolean packFirst) {
+        return packFirst ? burnFromPack(pod) || burnFromRack(pod) : burnFromRack(pod) || burnFromPack(pod);
     }
 
     private static boolean burnFromRack(PodEntity pod) {

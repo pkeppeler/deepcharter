@@ -14,6 +14,8 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -187,6 +189,9 @@ public final class PodCargo {
         requireOwnServerPod(pod);
         requireReadable(pod);
         ItemStack left = scrap.copy();
+        if (isOver(pod)) {
+            return left;
+        }
         for (ItemStack stack : slots) {
             if (left.isEmpty()) {
                 break;
@@ -354,6 +359,34 @@ public final class PodCargo {
         return slots.size();
     }
 
+    /**
+     * Whether {@code occupied} stacks are more than a bay of {@code capacity} slots takes: the bay is a smaller one
+     * than before, or its tier got smaller (#2267). Such a hold keeps all it has and takes nothing, not even onto a
+     * stack, until it fits. Each way into a hold that can grow a stack asks this; the others need a free slot.
+     */
+    public static boolean isOver(int occupied, int capacity) {
+        return occupied > capacity;
+    }
+
+    /** Whether this hold of {@code pod} is over its bay's size ({@link #isOver(int, int)}). */
+    public boolean isOver(PodEntity pod) {
+        return isOver(occupied(), PodStats.of(pod).cargoSlots());
+    }
+
+    /** How many stacks have to go from a hold over its bay's size before one more fits. */
+    public static int toGo(int occupied, int capacity) {
+        return occupied - capacity + 1;
+    }
+
+    /**
+     * What a hold over its bay's size says in place of "full" ({@link #isOver(int, int)}): what the bay takes, what it
+     * holds and how many stacks have to go, since freeing one slot would not help.
+     */
+    public static Component overLine(int occupied, int capacity) {
+        return Component.translatable(
+                "deepcharter.pod.screen.refusal.hold_over", capacity, occupied, toGo(occupied, capacity));
+    }
+
     /** How many slots hold something. */
     public int occupied() {
         return (int) held().count();
@@ -504,7 +537,19 @@ public final class PodCargo {
             }
         }
         pod.setCargoUsed(used);
-        pod.setCargoMass(mass);
+        pod.setCargoMass(mass * oreWeightShare(pod));
+    }
+
+    /** Server only: the pod's bay is another one now, which may bear another share of what is in it. */
+    void weighAgain(PodEntity pod) {
+        if (unreadable == null) {
+            sync(pod);
+        }
+    }
+
+    /** The share of the hold's weight that is on the pod's rotor: its cargo bay's frame bears the rest. */
+    public static float oreWeightShare(PodEntity pod) {
+        return UpgradeTuning.DEFAULT.oreWeightShare(PodComponents.effectiveTier(pod, ComponentTrack.CARGO_BAY));
     }
 
     private void requireReadable(PodEntity pod) {
@@ -615,6 +660,13 @@ public final class PodCargo {
     }
 
     public static void init() {
+        PodEvents.BOARDED.register((pod, player) -> {
+            if (pod.cargo().isReadable() && pod.cargo().isOver(pod)) {
+                // action-bar: deepcharter.pod.screen.refusal.hold_over
+                player.sendOverlayMessage(
+                        overLine(pod.cargo().occupied(), PodStats.of(pod).cargoSlots()));
+            }
+        });
         FeatureCommands.register(
                 "pod",
                 root -> root.then(Commands.literal("dump")

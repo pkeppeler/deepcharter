@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
@@ -32,6 +33,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -810,6 +812,81 @@ public class PodDrillTest {
         });
     }
 
+    /**
+     * #2267: a hold from before the bays shrank loses all that is drilled, ore too, and says what the bay takes, what
+     * it holds and how many stacks have to go: freeing one slot, as a full hold's line says, would not help.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aHoldOverItsBaysSizeSaysWhatWasLostAndHowMuchHasToGo(GameTestHelper helper) {
+        int x = 4472;
+        int floor = FLOOR;
+        ServerLevel level = TestLayers.level(helper, 1);
+        room(level, x, floor, 4);
+        // Two ores in the slab: both are lost, and the thud is heard once.
+        for (int dx = -1; dx <= 0; dx++) {
+            level.setBlock(
+                    new BlockPos(x + dx, floor - 1, Z),
+                    OreRegistry.block(OreType.IRONIUM).defaultBlockState(),
+                    3);
+        }
+        int over = 8;
+        Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-over-full", SPRINT, pod -> {
+            // Weightless gear, so the pod still drills.
+            for (int slot = 0; slot < PodStats.of(pod).cargoSlots() + over; slot++) {
+                pod.cargo().setAt(pod, HoldReason.BY_HAND, slot, new ItemStack(Items.TORCH));
+            }
+        });
+        long[] boredAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent()) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            int slots = PodStats.of(pod).cargoSlots();
+            if (boredAt[0] < 0) {
+                if (count(level, x - 1, x, floor - 1, floor - 1, Z - 1, Z, Blocks.AIR) != 4) {
+                    return;
+                }
+                boredAt[0] = helper.getTick();
+                rig.pilot.releaseInput();
+                if (pod.cargo().occupied() != slots + over) {
+                    throw failure(
+                            helper, "the hold took ore: %s stacks", pod.cargo().occupied());
+                }
+            }
+            boolean told = rig.pilot.actionBarMessages().stream()
+                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                            && contents.getKey().equals("deepcharter.ore.lost_hold_over")
+                            && List.of(contents.getArgs())
+                                    .subList(1, 4)
+                                    .equals(List.of(slots, slots + over, over + 1)));
+            if (!told) {
+                if (helper.getTick() - boredAt[0] < TOLD_TICKS) {
+                    return;
+                }
+                throw failure(helper, "the pilot was not told why: %s", rig.pilot.actionBarMessages());
+            }
+            if (helper.getTick() - boredAt[0] < SOUND_READ_TICKS) {
+                return;
+            }
+            long thuds = heard(rig.pilot, pod, DeepSound.CARGO_FULL);
+            if (thuds != 1) {
+                throw failure(helper, "two lost ores should thud once, not %s times", thuds);
+            }
+            pod.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Ticks for a mock to read the sounds of the tick a slab gave way on (it reads a tick behind). */
+    private static final int SOUND_READ_TICKS = 2;
+
+    private static long heard(MockPlayer pilot, PodEntity pod, DeepSound sound) {
+        return pilot.soundsHeardFrom(pod).stream()
+                .filter(sound.event().location()::equals)
+                .count();
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void oreGoesToCargoAndStoneIsDestroyed(GameTestHelper helper) {
         int x = 3384;
@@ -823,6 +900,7 @@ public class PodDrillTest {
         level.setBlock(
                 new BlockPos(x, floor - 1, Z), OreBlocks.of(OreType.EINSTEINIUM).defaultBlockState(), 3);
         Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-ore", SPRINT);
+        int[] bored = {0};
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent()) {
                 return;
@@ -843,19 +921,35 @@ public class PodDrillTest {
             if (pod.cargoUsed() != 2) {
                 throw failure(helper, "the synced cargo count is %d, expected 2", pod.cargoUsed());
             }
+            if (bored[0]++ < SOUND_READ_TICKS) {
+                return;
+            }
+            expect(
+                    helper,
+                    heard(rig.pilot, pod, DeepSound.CARGO_COLLECT) == 1,
+                    "a slab with two ores should drop into the bin once, the pilot heard %s",
+                    rig.pilot.soundsHeardFrom(pod));
             pod.discard();
             helper.succeed();
         });
     }
 
+    /**
+     * A full bay loses ore and the drill goes on. The first ore lost is heard (#1700), the next is not, and once there
+     * was room again the first one lost after it is.
+     */
     @GameTest(maxTicks = MAX_TICKS)
-    public void aFullBayLosesTheOreAndDrillingGoesOn(GameTestHelper helper) {
+    public void aFullBayLosesTheOreAndSaysSoOnceUntilThereWasRoom(GameTestHelper helper) {
         int x = 3448;
         int floor = FLOOR;
         ServerLevel level = TestLayers.level(helper, 1);
         room(level, x, floor, 4);
-        level.setBlock(
-                new BlockPos(x, floor - 1, Z), OreBlocks.of(OreType.EINSTEINIUM).defaultBlockState(), 3);
+        for (int depth = 1; depth <= 3; depth++) {
+            level.setBlock(
+                    new BlockPos(x, floor - depth, Z),
+                    OreBlocks.of(OreType.EINSTEINIUM).defaultBlockState(),
+                    3);
+        }
         int slots = PodTuning.DEFAULT.cargo().slots();
         Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-full", SPRINT, pod -> {
             for (int i = 0; i < slots; i++) {
@@ -864,33 +958,80 @@ public class PodDrillTest {
                 }
             }
         });
+        int[] step = {0};
+        long[] since = {0};
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent()) {
                 return;
             }
             PodEntity pod = rig.pod.get();
-            if (count(level, x - 1, x, floor - 1, floor - 1, Z - 1, Z, Blocks.AIR) != 4) {
-                return;
+            boolean waited = helper.getTick() - since[0] >= SOUND_READ_TICKS;
+            switch (step[0]) {
+                case 0 -> {
+                    if (count(level, x - 1, x, floor - 2, floor - 1, Z - 1, Z, Blocks.AIR) != 8) {
+                        return;
+                    }
+                    rig.pilot.releaseInput();
+                    List<Item> kept = pod.cargo().entries().stream()
+                            .map(entry -> entry.stack().getItem())
+                            .toList();
+                    if (pod.cargoUsed() != slots
+                            || kept.size() != slots
+                            || kept.contains(OreRegistry.item(OreType.EINSTEINIUM))) {
+                        throw failure(
+                                helper,
+                                "a full bay must keep its %d Bronzium and lose the Einsteinium, it holds %s",
+                                slots,
+                                kept);
+                    }
+                }
+                case 1 -> {
+                    if (!waited) {
+                        return;
+                    }
+                    expectFullHeard(helper, rig, pod, 1, "two ores lost to a full bay");
+                    pod.cargo().take(pod, HoldReason.DUMPED, OreType.BRONZIUM, 1);
+                }
+                case 2 -> {
+                    if (!waited) {
+                        return;
+                    }
+                    if (!HoldLoads.add(pod, OreRegistry.stack(OreType.BRONZIUM))) {
+                        throw failure(helper, "could not fill the bay again");
+                    }
+                    rig.pilot.setInput(SPRINT);
+                }
+                case 3 -> {
+                    if (count(level, x - 1, x, floor - 3, floor - 3, Z - 1, Z, Blocks.AIR) != 4) {
+                        return;
+                    }
+                    rig.pilot.releaseInput();
+                }
+                default -> {
+                    if (!waited) {
+                        return;
+                    }
+                    expectFullHeard(helper, rig, pod, 2, "a third lost after there was room");
+                    pod.discard();
+                    helper.succeed();
+                }
             }
-            rig.pilot.releaseInput();
-            List<Item> kept = pod.cargo().entries().stream()
-                    .map(entry -> entry.stack().getItem())
-                    .toList();
-            if (pod.cargoUsed() != slots
-                    || kept.size() != slots
-                    || kept.contains(OreRegistry.item(OreType.EINSTEINIUM))) {
-                throw failure(
-                        helper,
-                        "a full bay must keep its %d Bronzium and lose the Einsteinium, it holds %s",
-                        slots,
-                        kept);
-            }
-            pod.discard();
-            helper.succeed();
+            step[0]++;
+            since[0] = helper.getTick();
         });
     }
 
-    /** The hitbox straddles three columns but the bore is two wide: a pod held up by the third column alone must still get on with it. */
+    private static void expectFullHeard(GameTestHelper helper, Rig rig, PodEntity pod, int times, String when) {
+        expect(
+                helper,
+                heard(rig.pilot, pod, DeepSound.CARGO_FULL) == times
+                        && heard(rig.pilot, pod, DeepSound.CARGO_COLLECT) == 0,
+                "%s: the pilot should hear the full hold %s times and no ore drop, and heard %s",
+                when,
+                times,
+                rig.pilot.soundsHeardFrom(pod));
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodOnALedgeInTheThirdColumnCentresAndDrillsDown(GameTestHelper helper) {
         int x = 3640;

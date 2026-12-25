@@ -16,10 +16,10 @@ public record FindSetTuning(
         int momentTicks, int perkRangeFactor, int vaultMinDistance, int vaultMaxDistance, long vaultPayroll) {
     /**
      * (A) The moment lasts 4 s. The perk doubles the reach, as the issue asks. The vault lies 96 to 192 blocks across
-     * from the colony, a sideways bore of a few minutes in layer 2, and pays $2,250: five layer 2 runs of a Mole with
-     * tier 2 parts from the outpost (FindSetsTest holds it to EarlyRunModel).
+     * from the colony, a sideways bore of a few minutes in layer 2, and pays $3,400: about two layer 2 dives, which
+     * FindSetsTest holds it to.
      */
-    public static final FindSetTuning DEFAULT = new FindSetTuning(80, 2, 96, 192, 2250L);
+    public static final FindSetTuning DEFAULT = new FindSetTuning(80, 2, 96, 192, 3400L);
 
     public FindSetTuning {
         if (momentTicks < 1 || perkRangeFactor < 1) {

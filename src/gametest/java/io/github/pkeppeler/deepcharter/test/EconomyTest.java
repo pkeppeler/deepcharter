@@ -48,7 +48,7 @@ import net.minecraft.server.MinecraftServer;
 
 /** Money moves only at the price of a registered entry (#2315, ADR 0229), and every entry is there from the start. */
 public class EconomyTest {
-    private static final Set<String> REGISTERS = Set.of("payout", "ware", "charge", "rate");
+    private static final Set<String> REGISTERS = Set.of("payout", "ware", "charge", "rate", "byDepth");
 
     /**
      * A bare number in a money verb does not compile, because no public way in takes one: not the verbs, not what makes
@@ -63,7 +63,8 @@ public class EconomyTest {
                 Gain.Payout.class,
                 Gain.Ware.class,
                 Cost.Charge.class,
-                Cost.Rate.class)) {
+                Cost.Rate.class,
+                Cost.ByDepth.class)) {
             for (Constructor<?> constructor : made.getDeclaredConstructors()) {
                 expect(helper, closed(constructor.getModifiers()), "%s is open to every package", constructor);
             }
@@ -310,6 +311,7 @@ public class EconomyTest {
                     Price price = switch (cost) {
                         case Cost.Charge charge -> charge.price();
                         case Cost.Rate rate -> rate.price(1);
+                        case Cost.ByDepth loss -> loss.price(0);
                     };
                     TestMoney.deposit(server, charter, entry.dollars());
                     heard.next(helper, "a deposit");
@@ -349,7 +351,8 @@ public class EconomyTest {
                     owed,
                     change);
         }
-        for (Class<?> entry : List.of(Gain.Payout.class, Gain.Ware.class, Cost.Charge.class, Cost.Rate.class)) {
+        for (Class<?> entry :
+                List.of(Gain.Payout.class, Gain.Ware.class, Cost.Charge.class, Cost.Rate.class, Cost.ByDepth.class)) {
             for (Method method : entry.getDeclaredMethods()) {
                 expect(
                         helper,

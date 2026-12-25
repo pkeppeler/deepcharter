@@ -13,10 +13,14 @@ public record PodHeatShieldTuning(List<Tier> tiers) {
      * What one tier of the shield does.
      *
      * @param hullPerBrick lava hull one slag brick absorbs before it is spent, above 0 (after the radiator has cut the lava's rate)
+     * @param gasShare     share of a gas blast that the shield soaks with its bricks, 0 for none (#2267)
      * @param packFirst    true when the brick comes from the seated pilot's pack before the rack, so the rack stays for lining
      */
-    public record Tier(float hullPerBrick, boolean packFirst) {
+    public record Tier(float hullPerBrick, boolean packFirst, float gasShare) {
         public Tier {
+            if (!(gasShare >= 0f && gasShare <= 1f)) {
+                throw new IllegalArgumentException("a shield soaks a share of a blast, 0 to 1, got " + gasShare);
+            }
             if (!(hullPerBrick > 0f)) {
                 throw new IllegalArgumentException("a brick absorbs hull above 0, got " + hullPerBrick);
             }
@@ -26,9 +30,10 @@ public record PodHeatShieldTuning(List<Tier> tiers) {
     /**
      * (A) Tier 1 soaks 4 hull a brick: a second of lava is 10 hull, so a brick buys 0.4 s and a full rack of 24 doubles a stock Mole's 10 s in lava. Tier 2, the
      * best a Mole takes, soaks 6 (a rack buys 14 s). Tier 3, a Prospector's, soaks 8 (a rack buys 19 s) and burns the pilot's pack before the rack, so the rack stays for lining.
+     * A tier 2 rack outlasts the lava of any dive in layer 3, so tier 3 also takes half of a gas blast (#2267).
      */
-    public static final PodHeatShieldTuning DEFAULT =
-            new PodHeatShieldTuning(List.of(new Tier(4f, false), new Tier(6f, false), new Tier(8f, true)));
+    public static final PodHeatShieldTuning DEFAULT = new PodHeatShieldTuning(
+            List.of(new Tier(4f, false, 0f), new Tier(6f, false, 0f), new Tier(8f, true, 0.5f)));
 
     public PodHeatShieldTuning {
         tiers = List.copyOf(tiers);

@@ -5,25 +5,36 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCues;
+import io.github.pkeppeler.deepcharter.pod.PodCuesTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -34,6 +45,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -198,6 +210,12 @@ public class PodHazardCuesTest {
                     if (messages(gas.passenger(), GAS_KEY) != 1) {
                         throw failure(helper, "a passenger in the hit hull should be told too");
                     }
+                    List<MockPlayer.EntitySound> heard = gas.pilot().entitySoundsFrom(gas.pod());
+                    expect(
+                            helper,
+                            heard.stream().allMatch(sound -> sound.volume() == 1f && sound.pitch() == 1f),
+                            "a gas blast sounds the same whatever it took, the pilot heard %s",
+                            heard);
                 },
                 5);
     }
@@ -216,6 +234,108 @@ public class PodHazardCuesTest {
                             || !String.valueOf(lost).equals(String.valueOf(contents.getArgs()[0]))) {
                         throw failure(helper, "the cue should carry the %s hull lost, it is %s", lost, said);
                     }
+                },
+                5);
+    }
+
+    /** Bricks in the rack of a shielded pod: more than a blast burns. */
+    private static final int BRICKS = 40;
+
+    private static void fitShield(Gas gas, ComponentTrack... others) {
+        MinecraftServer server = gas.level().getServer();
+        CharterId charter = CharterId.random();
+        PodComponents.register(gas.pod(), charter);
+        PodComponents.install(gas.pod(), ComponentItems.mint(server, ComponentTrack.HEAT_SHIELD, 3, charter));
+        for (ComponentTrack other : others) {
+            PodComponents.install(gas.pod(), ComponentItems.mint(server, other, 2, charter));
+        }
+        PodLining.modify(gas.pod(), state -> LiningStocks.state(0, BRICKS, 0, false, false));
+    }
+
+    /** The bricks sound at the pod's place, not from the pod. */
+    private static long bricksHeard(MockPlayer pilot) {
+        return pilot.soundsInTheWorld().stream()
+                .filter(id("pod.glaze_burn")::equals)
+                .count();
+    }
+
+    private static float blastAt(Gas gas) {
+        return GasHazard.damage(Depth.of(gas.level(), gas.pocket().getY()), PodComponents.radiatorRatio(gas.pod()));
+    }
+
+    /** The hull that was lost is {@code due}, and the shield burned the bricks for as much again, with one sound. */
+    private static void expectHalfSoaked(GameTestHelper helper, Gas gas, float due) {
+        float lost = gas.startHull() - gas.pod().hull();
+        expect(
+                helper,
+                Math.abs(lost - due) < 0.01f,
+                "the blast should cost %s hull past the shield, not %s",
+                due,
+                lost);
+        int burned = BRICKS - PodLining.of(gas.pod()).bricks();
+        int needed = (int) Math.ceil(due / PodHeatShieldTuning.DEFAULT.tier(3).hullPerBrick());
+        expect(helper, needed > 1, "the blast should burn more than one brick, to show that it sounds once");
+        expect(helper, burned == needed, "the shield should burn %s bricks, not %s", needed, burned);
+        long heard = bricksHeard(gas.pilot());
+        expect(helper, heard == 1, "one blast should sound the burning bricks once, not %s times", heard);
+    }
+
+    /** #2267: a vented pocket reaches the tier 3 heat shield, which soaks half of it. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aTierThreeHeatShieldSoaksHalfOfAVentedBlast(GameTestHelper helper) {
+        gasSite(
+                helper,
+                192,
+                gas -> {
+                    fitShield(gas);
+                    GasHazard.vent(gas.level(), gas.pocket());
+                },
+                gas -> expectHalfSoaked(helper, gas, blastAt(gas) / 2),
+                5);
+    }
+
+    /** #2267: the sounder of the pod that drilled the pocket bleeds it first, and the shield halves what is left. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aDrilledPocketIsBledBeforeTheShieldHalvesIt(GameTestHelper helper) {
+        gasSite(
+                helper,
+                240,
+                gas -> {
+                    fitShield(gas, ComponentTrack.SOUNDER);
+                    GasHazard.vent(gas.level(), gas.pocket(), gas.pod(), 1f);
+                },
+                gas -> {
+                    float blast = blastAt(gas);
+                    float due = PodSounder.drilledBlast(gas.pod(), blast) / 2;
+                    float halvedFirst = PodSounder.drilledBlast(gas.pod(), blast / 2);
+                    expect(
+                            helper,
+                            Math.abs(due - halvedFirst) > 0.5f,
+                            "the order should show: %s bled first, %s halved first",
+                            due,
+                            halvedFirst);
+                    expectHalfSoaked(helper, gas, due);
+                },
+                5);
+    }
+
+    /** #2267: a wreck's heat shield is dead, as in lava: a blast burns none of its bricks and sounds none. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aBlastBurnsNoBrickOfAWreck(GameTestHelper helper) {
+        gasSite(
+                helper,
+                288,
+                gas -> {
+                    fitShield(gas);
+                    gas.pod().damageHull(gas.pod().maxHull());
+                    expect(helper, Wrecks.isWreck(gas.pod()), "a pod with no hull left should be a wreck");
+                    GasHazard.vent(gas.level(), gas.pocket());
+                },
+                gas -> {
+                    int bricks = PodLining.of(gas.pod()).bricks();
+                    expect(helper, bricks == BRICKS, "the wreck should keep its %s bricks, it has %s", BRICKS, bricks);
+                    long heard = bricksHeard(gas.pilot());
+                    expect(helper, heard == 0, "a wreck's bricks sounded %s times", heard);
                 },
                 5);
     }
@@ -454,6 +574,97 @@ public class PodHazardCuesTest {
         });
     }
 
+    /** #1700: a hold's worth of ore, forty slabs a gap apart, is forty drops, and hardly two sound alike. */
+    @GameTest(maxTicks = 300)
+    public void fortyOresDropFortyTimesAndHardlyTwoAlike(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, 0);
+        int gap = PodCuesTuning.DEFAULT.oreGapTicks();
+        for (int i = 0; i < 40; i++) {
+            helper.runAfterDelay(
+                    10 + (long) i * gap, () -> PodEvents.ORE_KEPT.invoker().onOreKept(rig.pod));
+        }
+        helper.runAfterDelay(15 + 40L * gap, () -> {
+            try {
+                List<Float> pitches = drops(rig);
+                expect(
+                        helper,
+                        pitches.size() == 40
+                                && Set.copyOf(pitches).size() >= 38
+                                && pitches.stream().allMatch(pitch -> pitch > 0.9f && pitch < 1.1f),
+                        "forty ores should drop forty times, at pitches of their own near 1, the pilot heard %s",
+                        pitches);
+                helper.succeed();
+            } finally {
+                rig.finish();
+            }
+        });
+    }
+
+    /** #1700: a drill that bores a slab every tick drops an ore once a gap, not once a tick. */
+    @GameTest(maxTicks = 60)
+    public void oresKeptFasterThanTheGapDropOnceAGap(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, 0);
+        int gap = PodCuesTuning.DEFAULT.oreGapTicks();
+        for (int i = 0; i < 2 * gap; i++) {
+            helper.runAfterDelay(10 + i, () -> PodEvents.ORE_KEPT.invoker().onOreKept(rig.pod));
+        }
+        helper.runAfterDelay(15 + 2L * gap, () -> {
+            try {
+                expect(
+                        helper,
+                        gap >= 4 && drops(rig).size() == 2,
+                        "ore kept every tick for two gaps of %s ticks should drop twice, the pilot heard %s",
+                        gap,
+                        drops(rig));
+                helper.succeed();
+            } finally {
+                rig.finish();
+            }
+        });
+    }
+
+    /** The pitches of the ore drops {@code rig}'s pilot heard, in order. */
+    private static List<Float> drops(Rig rig) {
+        return rig.pilot.entitySoundsFrom(rig.pod).stream()
+                .filter(sound -> sound.id().equals(id("cargo.collect")))
+                .map(MockPlayer.EntitySound::pitch)
+                .toList();
+    }
+
+    /** #1700: the crash tells the size of the hit: a harder one is louder and lower. */
+    @GameTest(maxTicks = 40)
+    public void aHarderCrashSoundsLouderAndLower(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, 0);
+        helper.runAfterDelay(10, () -> {
+            for (float share : new float[] {0.05f, 0.5f}) {
+                PodCues.hurtHull(
+                        rig.pod,
+                        HullCause.HARD_LANDING,
+                        share * rig.pod.maxHull(),
+                        shown -> Component.translatable(LANDING_KEY, shown),
+                        PodCues.HitSound.CRASH,
+                        ParticleTypes.POOF,
+                        1);
+            }
+            helper.runAfterDelay(5, () -> {
+                try {
+                    List<MockPlayer.EntitySound> heard = rig.pilot.entitySoundsFrom(rig.pod);
+                    expect(
+                            helper,
+                            heard.size() == 2
+                                    && heard.get(0).volume() < heard.get(1).volume()
+                                    && heard.get(0).pitch() > heard.get(1).pitch(),
+                            "a scrape, then a hit of half the hull, should sound quieter and higher, then louder"
+                                    + " and lower, the pilot heard %s",
+                            heard);
+                    helper.succeed();
+                } finally {
+                    rig.finish();
+                }
+            });
+        });
+    }
+
     @GameTest(maxTicks = 40)
     public void aHitUnderHalfAPointCostsHullAndSaysNothing(GameTestHelper helper) {
         Rig rig = Rig.build(helper, 0);
@@ -465,7 +676,7 @@ public class PodHazardCuesTest {
                         HullCause.GAS_BLAST,
                         0.3f,
                         shown -> Component.translatable(GAS_KEY, shown),
-                        DeepSound.POD_EXPLOSION,
+                        PodCues.HitSound.BLAST,
                         ParticleTypes.SNEEZE,
                         1);
                 if (Math.abs(before - rig.pod.hull() - 0.3f) > 1e-4f) {

@@ -21,6 +21,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFr
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.data;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.fileWriteOff;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.joinCharter;
+import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.press;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
@@ -33,10 +34,12 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
+import io.github.pkeppeler.deepcharter.hangar.WriteOff;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -58,6 +61,7 @@ import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.PlayLogRecords;
@@ -235,7 +239,7 @@ public class MoleDebtTest {
                             act(pilot.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring a wreck that is not home");
                     long tugPrice = HangarTuning.DEFAULT.tugPrice();
-                    long restore = HangarTuning.DEFAULT.newMolePrice();
+                    long restore = HangarPrices.newMole(0);
 
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "a tug with $0");
                     PodEntity tug = madeSince(helper, before).stream()
@@ -335,7 +339,7 @@ public class MoleDebtTest {
                             helper,
                             !Wrecks.isWreck(next)
                                     && next.fuel() == PodTuning.DEFAULT.shell().fullFuel()
-                                    && debt(helper, pilot) == HangarTuning.DEFAULT.writeOffCost(),
+                                    && debt(helper, pilot) == HangarPrices.writeOff(0),
                             "a working, fuelled Mole for $2,000 of debt: %s",
                             charterOf(helper, pilot));
                     expect(helper, !MoleIssue.issue(server(helper), pilot.player()), "and there is only one");
@@ -344,9 +348,9 @@ public class MoleDebtTest {
                     expect(
                             helper,
                             losses.stream()
-                                    .anyMatch(loss -> loss.getStringOr("outcome", "")
-                                                    .equals("given_up")
-                                            && loss.getLongOr("cost", 0) == HangarTuning.DEFAULT.writeOffCost()),
+                                    .anyMatch(loss ->
+                                            loss.getStringOr("outcome", "").equals("given_up")
+                                                    && loss.getLongOr("cost", 0) == HangarPrices.writeOff(0)),
                             "the play log should hold the write-off, got %s",
                             losses);
                     clearFloor(helper);
@@ -384,16 +388,18 @@ public class MoleDebtTest {
                     BlockPos console = console(helper, pilot);
                     mole.damageHull(mole.maxHull());
 
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    expectDone(helper, press(helper, pilot, console, HangarTerminal.WRITE_OFF), "arming");
                     expectDone(
-                            helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "the second click");
+                            helper,
+                            press(helper, pilot, console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            "the second click");
                     expect(
                             helper,
                             !mole.isRemoved() && debt(helper, pilot) == 0,
                             "a double click writes nothing off and owes nothing");
 
-                    HangarTerminal.ageArming(pilot.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "confirming");
+                    WriteOff.ageArming(pilot.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                    expectDone(helper, press(helper, pilot, console, HangarTerminal.CONFIRM_WRITE_OFF), "confirming");
                     expect(helper, mole.isRemoved(), "a press after the delay writes it off");
                     clearFloor(helper);
                     helper.runAfterDelay(3, () -> {
@@ -425,10 +431,10 @@ public class MoleDebtTest {
                     BlockPos console = console(helper, pilot);
                     mole.damageHull(mole.maxHull());
 
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    expectDone(helper, press(helper, pilot, console, HangarTerminal.WRITE_OFF), "arming");
                     // Past the delay and inside the server's window.
-                    HangarTerminal.ageArming(pilot.player().getUUID(), HangarView.ARM_WINDOW_TICKS - 1);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "a plain press");
+                    WriteOff.ageArming(pilot.player().getUUID(), HangarView.ARM_WINDOW_TICKS - 1);
+                    expectDone(helper, press(helper, pilot, console, HangarTerminal.WRITE_OFF), "a plain press");
                     HangarView view = HangarTerminal.view(
                             server(helper),
                             pilot.player(),
@@ -439,7 +445,7 @@ public class MoleDebtTest {
                             helper,
                             !mole.isRemoved()
                                     && debt(helper, pilot) == 0
-                                    && view.armedTicksLeft() == HangarView.ARM_WINDOW_TICKS,
+                                    && HangarViews.ticksLeft(view) == HangarView.ARM_WINDOW_TICKS,
                             "a plain press arms anew: %s",
                             view);
                     clearFloor(helper);
@@ -671,19 +677,19 @@ public class MoleDebtTest {
                     // A wreck goes along too, and the console of the new charter takes it.
                     mole.damageHull(mole.maxHull());
                     BlockPos console = console(helper, pilot);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    expectDone(helper, press(helper, pilot, console, HangarTerminal.WRITE_OFF), "arming");
                     expect(helper, Charters.leave(server, id).isEmpty(), "leaving a third time");
                     expect(helper, Charters.found(server, id, "Third Time").isEmpty(), "founding a third");
                     HangarView view = HangarTerminal.view(
                             server, pilot.player(), Charters.readableCharterOf(server, id), console);
                     expect(
                             helper,
-                            view.mole() == HangarView.MoleState.WRECKED && view.armedTicksLeft() == 0,
+                            view.mole() == HangarView.MoleState.WRECKED && HangarViews.ticksLeft(view) == 0,
                             "the wreck is theirs on the new charter, and the old terms are disarmed: %s",
                             view);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming anew");
-                    HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "writing off");
+                    expectDone(helper, press(helper, pilot, console, HangarTerminal.WRITE_OFF), "arming anew");
+                    WriteOff.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
+                    expectDone(helper, press(helper, pilot, console, HangarTerminal.CONFIRM_WRITE_OFF), "writing off");
                     expect(helper, mole.isRemoved(), "the wreck that moved is written off");
                     clearFloor(helper);
                     helper.succeed();
@@ -748,13 +754,13 @@ public class MoleDebtTest {
                 }));
     }
 
+    /** The bare Mole for one given up is there at once, whatever the bay holds: never owed for later. */
     @GameTest(maxTicks = MAX_TICKS)
-    public void aReplacementTheBayCouldNotTakeArrivesOnceThereIsRoom(GameTestHelper helper) {
+    public void aFullBayPutsTheBareMoleBeforeTheDoorAtOnce(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
                     foundTheHangar(helper);
-                    MinecraftServer server = server(helper);
                     MockPlayer pilot = member(helper, "Full Bay");
                     UUID id = pilot.player().getUUID();
                     PodEntity mole = issue(helper, before, pilot);
@@ -763,14 +769,20 @@ public class MoleDebtTest {
                     mole.damageHull(mole.maxHull());
                     fillTheBay(helper);
                     fileWriteOff(helper, pilot, console);
+                    PodEntity bare = data(helper)
+                            .slotOf(id)
+                            .flatMap(slot -> Hangar.podOf(server(helper), slot.pod()))
+                            .orElseThrow(() -> new AssertionError("no bare Mole holds the place"));
                     expect(
                             helper,
-                            data(helper).slotOf(id).isEmpty() && data(helper).isDue(id),
-                            "with no place in the bay, the Mole is due");
-                    expect(helper, !MoleIssue.issue(server, pilot.player()), "the bay is still full");
-
+                            bare != mole
+                                    && !data(helper).isDue(id)
+                                    && !Hangar.inBay(server(helper), bare)
+                                    && bare.getX() > hangarAnchor(helper).getX(),
+                            "it stands before the door of the full bay: %s",
+                            bare);
+                    bare.discard();
                     madeSince(helper, before).forEach(PodEntity::discard);
-                    issue(helper, before, pilot);
                     clearFloor(helper);
                     helper.succeed();
                 }));
@@ -972,31 +984,6 @@ public class MoleDebtTest {
             filler.setPos(slot.get());
             overworld.addFreshEntity(filler);
         }
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
-    public void onlyAMoleRestoreGoesOnDebt(GameTestHelper helper) {
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    foundTheHangar(helper);
-                    MockPlayer pilot = member(helper, "Broke Prospector");
-                    BlockPos console = console(helper, pilot);
-                    PodEntity wreck = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(5.5, 2, 5.5));
-                    PodComponents.register(wreck, charterOf(helper, pilot).id());
-                    wreck.damageHull(wreck.maxHull());
-                    give(pilot.player(), OreRegistry.item(OreType.EINSTEINIUM), 1);
-
-                    expectRefused(
-                            helper,
-                            act(pilot.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "a Prospector restore with $0");
-
-                    expect(helper, debt(helper, pilot) == 0 && Wrecks.isWreck(wreck), "nothing was lent");
-                    wreck.discard();
-                    clearFloor(helper);
-                    helper.succeed();
-                }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)

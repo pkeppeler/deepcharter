@@ -72,7 +72,7 @@ public final class MockPlayer {
     private final List<ItemStack> slotUpdates = new ArrayList<>();
     private final List<PlacedSound> soundsAtPlaces = new ArrayList<>();
     private final List<Identifier> soundsStopped = new ArrayList<>();
-    private final Map<Integer, List<Identifier>> soundsByEntity = new HashMap<>();
+    private final Map<Integer, List<EntitySound>> soundsByEntity = new HashMap<>();
     private final List<Long> soundTicks = new ArrayList<>();
     private final List<Identifier> soundsInTheWorld = new ArrayList<>();
     private final List<CustomPacketPayload> payloads = new ArrayList<>();
@@ -156,6 +156,14 @@ public final class MockPlayer {
 
     /** As {@link #soundsHeard}, only sounds played at {@code source}, so nearby tests do not hear each other. */
     public List<Identifier> soundsHeardFrom(Entity source) {
+        return entitySoundsFrom(source).stream().map(EntitySound::id).toList();
+    }
+
+    /** A sound the server played at an entity, as loud and as high as it was sent. */
+    public record EntitySound(Identifier id, float volume, float pitch) {}
+
+    /** As {@link #soundsHeardFrom}, with the volume and pitch of each. */
+    public List<EntitySound> entitySoundsFrom(Entity source) {
         return List.copyOf(soundsByEntity.getOrDefault(source.getId(), List.of()));
     }
 
@@ -481,7 +489,8 @@ public final class MockPlayer {
                     sounds.add(packet.getSound().value().location());
                     soundsByEntity
                             .computeIfAbsent(packet.getId(), id -> new ArrayList<>())
-                            .add(packet.getSound().value().location());
+                            .add(new EntitySound(
+                                    packet.getSound().value().location(), packet.getVolume(), packet.getPitch()));
                     soundTicks.add(player.level().getGameTime());
                 }
                 if (outbound instanceof ClientboundSoundPacket packet) {
