@@ -51,6 +51,7 @@
 	"breach.rumble": { "sounds": [{ "name": "deepcharter:breach/rumble", "volume": 0.7 }], "subtitle": "subtitles.deepcharter.breach.rumble" },
 
 	"cave_in.collapse": { "sounds": [{ "name": "deepcharter:layer/cave_in", "volume": 0.9 }], "subtitle": "subtitles.deepcharter.cave_in.collapse" },
+	"lander.fall": { "sounds": [{ "name": "deepcharter:surface/lander_fall" }], "subtitle": "subtitles.deepcharter.lander.fall" },
 	"cave_in.bolt": { "sounds": [{ "name": "deepcharter:layer/roof_bolt" }], "subtitle": "subtitles.deepcharter.cave_in.bolt" },
 
 	"scanner.ping": { "sounds": [{ "name": "deepcharter:scanner/ping" }], "subtitle": "subtitles.deepcharter.scanner.ping" },

@@ -609,6 +609,41 @@ def cave_in():
     return dsp.normalize(_same(pressed), 0.66)
 
 
+def lander_fall():
+    """The crashed lander coming down (#471): a second of steel giving way, faster and faster, then the hull's one heavy landing, its
+    plates ringing over each other, and a few late ones settling. Big and dull, with no blast in it."""
+    rng = random.Random(4711)
+    lands = 1.0  # the last rows go about then (surface/LanderFall)
+    mix = [0.0] * dsp.seconds(3.0)
+    # The hull groans as it tips, climbing until it lands.
+    count = dsp.seconds(lands + 0.15)
+    saw = [(p / dsp.TAU) % 1.0 * 2 - 1 for p in dsp.phase_of(dsp.ramp(count, 52, 96))]
+    load = [min(1.0, math.pow(i / dsp.seconds(lands), 1.2)) * min(1.0, (count - i) / dsp.seconds(0.15)) for i in range(count)]
+    _put(mix, 0.0, dsp.times(dsp.filt(saw, "bp", dsp.ramp(count, 180, 420), 3.0), load), 1.4)
+
+    def plate(at, freq, tau, gain):
+        """One plate struck: partials that no bell has, over a knock."""
+        length = dsp.seconds(6 * tau)
+        ring = _brass(length, freq, ((1.0, 1.0, tau), (1.59, 0.7, tau * 0.7), (2.83, 0.45, tau * 0.45), (4.17, 0.2, tau * 0.25)))
+        _put(mix, at, dsp.times(ring, _soft(length, 0.003)), gain)
+        _put(mix, at, _hit(dsp.filt(dsp.noise(rng, dsp.seconds(0.12)), "lp", 900, 0.7), 0.02, 0.002), 1.5 * gain)
+
+    at = 0.05
+    while at < lands:
+        plate(at, rng.uniform(190, 520), rng.uniform(0.03, 0.07), 0.12 + 0.2 * at)
+        at += rng.uniform(0.06, 0.16) * (1.3 - at)
+    _put(mix, lands, _sub(dsp.seconds(1.6), 74, 30, 0.4, 0.008), 1.3)
+    _put(mix, lands, _hit(dsp.filt(dsp.noise(rng, dsp.seconds(0.8)), "lp", 240, 0.7), 0.16, 0.006), 4.5)
+    for late, freq, tau, gain in ((0.0, 96, 0.4, 0.55), (0.02, 143, 0.3, 0.45), (0.05, 231, 0.2, 0.35)):
+        plate(lands + late, freq, tau, gain)
+    for _ in range(16):
+        after = 1.5 * math.pow(rng.random(), 1.7)
+        plate(lands + 0.08 + after, rng.uniform(170, 620), rng.uniform(0.03, 0.09), 0.26 * (1 - after / 1.7))
+    _stones(rng, mix, [lands + 0.05 + 1.3 * math.pow(rng.random(), 1.5) for _ in range(60)], (250, 1300), 0.025, lambda t: 0.22 * (1 - (t - lands) / 1.6))
+    plain = dsp.fade(dsp.reverb(dsp.filt(mix, "lp", 3000, 0.7), 0.7, 0.18), 0.0, 0.7)
+    return dsp.normalize(Clip(plain, list(plain)), 0.67)
+
+
 def needle():
     """The gramophone needle jumping back a groove (#1337): a short bright scrape and a thump, each pass of the skip."""
     rng = random.Random(1337)
@@ -1218,6 +1253,7 @@ RECIPES = {
     "ui/refused": ui_refused,
     "breach/rumble": breach_rumble,
     "layer/cave_in": cave_in,
+    "surface/lander_fall": lander_fall,
     "alarm/fuel_low": fuel_low,
     "alarm/fuel_critical": fuel_critical,
     "alarm/return_chime": return_chime,
@@ -1260,6 +1296,7 @@ MONO = frozenset(
         "pod/coolant_quench",
         "pod/launcher_fire",
         "layer/cave_in",
+        "surface/lander_fall",
         "creature/tally_take",
         "creature/tally_click_1",
         "creature/tally_click_2",

@@ -16,6 +16,10 @@ The water coming into a pod's cab (`pod/cab_leak`) and the three taps as its air
 
 The operator's charge launcher firing (`pod/launcher_fire`) is original too, made the same way by its recipe there.
 
+## The crashed lander coming down
+
+The crash of the lander in the salvage yard (`surface/lander_fall`) is original: synthesized by its recipe in [tools/sounds/recipes.py](tools/sounds/recipes.py), with no sample or recording as input, and listed by hash in [tools/sounds/manifest.json](tools/sounds/manifest.json).
+
 ## The pod's, the colony's and the suit's cues
 
 The ore dropping into the hold (`cargo/collect_1` to `cargo/collect_4`), the strained load (`cargo/full`), the fuel going in (`fuel/refuel`), the nanobots (`repair/nanobots`), the crash (`pod/crash`), the sonar's ping (`scanner/ping`), the terminals' confirm (`ui/confirm`), the pad's ride (`terminal/pad_ride`), the incoming transmission (`transmission/incoming`), the roof bolt (`layer/roof_bolt`) and the suit's warnings (`suit/warning`, `suit/critical`) are original: synthesized by their recipes in [tools/sounds/recipes.py](tools/sounds/recipes.py), with no sample or recording as input, and listed by hash in [tools/sounds/manifest.json](tools/sounds/manifest.json).
