@@ -45,7 +45,7 @@
   "screen.deepcharter.pod.swapped": "%s fitted: tier %s. Tier %s used up",
   "screen.deepcharter.pod.swapped_void": "%s fitted. The void part dropped",
   "screen.deepcharter.pod.replaces": "Fits for good; the tier %s part is used up",
-  "screen.deepcharter.pod.replaces_dropped": "Fits for good; the old part goes to your pack",
+  "screen.deepcharter.pod.replaces_dropped": "Fits for good; you get the old part back",
   "screen.deepcharter.pod.replaces_void": "Replaces a void part, which drops at the pod",
   "screen.deepcharter.pod.to_hopper": "Stowed in the hopper",
   "screen.deepcharter.pod.strongbox": "Strongbox: no Tally reaches it; weighs as cargo; goes home if the pod wrecks",
