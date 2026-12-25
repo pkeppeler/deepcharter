@@ -27,6 +27,20 @@ record Ready(double haul, double spare, double wreck) {
                 && wreck <= pilot.get(Assumption.READY_WRECK);
     }
 
+    /** (A) The least step that a pilot saves for, as a share of what the layer asks: the user's least for a payoff. */
+    private static final double WORTHWHILE = 0.05;
+
+    /** True when a figure that {@code was} short is enough now, or a worthwhile step closer. */
+    boolean mends(Ready was, Pilot pilot) {
+        return mends(was.haul, haul, pilot.get(Assumption.READY_HAUL))
+                || mends(was.spare, spare, pilot.get(Assumption.READY_TANK))
+                || mends(-was.wreck, -wreck, -pilot.get(Assumption.READY_WRECK));
+    }
+
+    private static boolean mends(double was, double is, double asked) {
+        return was < asked && (is >= asked || is - was >= WORTHWHILE * Math.abs(asked));
+    }
+
     /** A layer asks for its own chassis, whatever parts are on a smaller one. */
     static boolean chassisFits(Chassis chassis, int layer) {
         return layer <= CampaignBands.lastLayer()

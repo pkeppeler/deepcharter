@@ -14,6 +14,8 @@ import java.util.Map;
  * {@link CaveWalk#CAVE_PLACES}, {@link CaveWalk#ENOUGH};
  * <li>which parts they want and when: {@link Buy#PART_FROM_LAYER}, {@link Buy#FIRST} (also {@link Buy#CORE}) and each
  * {@link Buy#fromLayer}, and that the next chassis comes before a part of the same price ({@link ProgressionModel});
+ * <li>how far a part has to mend what the pod is short of before they save for it ({@link Ready}), and that they do so
+ * only below layer 1 ({@link ProgressionModel});
  * <li>which chassis works which layer: {@link CaveSurvey#podOf};
  * <li>how they weigh ores against each other: {@link Luck#LOOK}.
  * </ul>
