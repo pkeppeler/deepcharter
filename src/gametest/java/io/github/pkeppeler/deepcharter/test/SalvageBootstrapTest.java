@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.outpost.BurstBreaks;
 import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -14,7 +15,6 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,6 +33,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -42,6 +43,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -466,11 +468,10 @@ public class SalvageBootstrapTest {
         bag.craft(helper, "sticks", 1, 2, timber, timber);
         bag.craft(helper, "a crafting table", 2, 2, timber, timber, timber, timber);
         bag.craft(helper, "a chest", 3, 3, timber, timber, timber, timber, Items.AIR, timber, timber, timber, timber);
-        CraftingInput row = CraftingInput.of(3, 1, Collections.nCopies(3, new ItemStack(timber)));
-        ServerLevel level = helper.getLevel();
-        level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, row, level).ifPresent(recipe -> {
-            throw helper.assertionException("three salvage timber in a row made %s", recipe.id());
-        });
+        // Vanilla's slab, stairs, door and fence shapes, none of which takes any planks.
+        for (String rows : List.of("###", "#  /## /###", "##/##/##", "#|#/#|#")) {
+            expectNoRecipe(helper, rows, timber);
+        }
         helper.succeed();
     }
 
@@ -480,6 +481,25 @@ public class SalvageBootstrapTest {
      * with the game's real recipes: planks, sticks, a crafting table, the stone tools, a furnace, charcoal, a torch and
      * a lantern. Nothing in the bag comes from a vanilla tree or ore. No handbook step asks for any of it since #2218.
      */
+    /** Fails if the grid {@code rows} draws ('#' the plank, '|' a stick, ' ' empty; rows split by '/') makes anything. */
+    private static void expectNoRecipe(GameTestHelper helper, String rows, Item plank) {
+        String[] lines = rows.split("/");
+        List<ItemStack> grid = new ArrayList<>();
+        for (String line : lines) {
+            for (char cell : line.toCharArray()) {
+                grid.add(
+                        cell == '#'
+                                ? new ItemStack(plank)
+                                : cell == '|' ? new ItemStack(Items.STICK) : ItemStack.EMPTY);
+            }
+        }
+        ServerLevel level = helper.getLevel();
+        CraftingInput input = CraftingInput.of(lines[0].length(), lines.length, grid);
+        level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level).ifPresent(recipe -> {
+            throw helper.assertionException("salvage timber as %s made %s", rows, recipe.id());
+        });
+    }
+
     @GameTest(maxTicks = 200)
     public void aNewPlayerMakesToolsAndLightFromSalvageAndStalksAlone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -611,6 +631,12 @@ public class SalvageBootstrapTest {
         for (String path : List.of("scrap_iron", "scrap_copper", "salvage_cloth")) {
             if (!BuiltInRegistries.ITEM.containsKey(Identifier.fromNamespaceAndPath("deepcharter", path))) {
                 throw helper.assertionException("deepcharter:%s should be an item", path);
+            }
+        }
+        BlockState timber = block("salvage_timber").defaultBlockState();
+        for (TagKey<Block> tag : List.of(BlockTags.MINEABLE_WITH_AXE, BurstBreaks.EATS)) {
+            if (!timber.is(tag)) {
+                throw helper.assertionException("deepcharter:salvage_timber should be in %s", tag.location());
             }
         }
         var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);

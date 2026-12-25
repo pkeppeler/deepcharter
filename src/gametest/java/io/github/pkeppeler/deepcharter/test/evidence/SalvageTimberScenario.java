@@ -1,9 +1,13 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.List;
@@ -25,10 +29,11 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "salvage-timber" (#472): the planks a salvage crate drops, as a 4 x 4 wall between a piece of the
- * town's own building kit, a crate and vanilla oak, in the lit town at night and underground by a lamp; then its icon
- * beside the crate's other drops, with stalk planks and oak planks to tell it apart from. The underground light is the
- * level 12 lamp the texture scenarios use. The three looks the pick was made from are on #472's PR.
+ * Evidence scenario "salvage-timber" (#472): the planks a salvage crate drops, as a 4 x 4 wall between a crate, stalk
+ * planks and vanilla oak beside a piece of the town's own building kit, in the lit town at night and underground by a
+ * lamp; then its icon beside the crate item and the crate's other drops, with stalk planks and oak planks to tell it
+ * apart from, and its spec sheet. The underground light is the level 12 lamp the texture scenarios use. The three looks
+ * the pick was made from are on #472's PR.
  */
 public class SalvageTimberScenario extends EvidenceScenario {
     /** East and south of the colony's centre: where the walls stand, on the pad. */
@@ -39,7 +44,7 @@ public class SalvageTimberScenario extends EvidenceScenario {
     /** The room cleared round a scene, so that nothing of the town or the rock stands in front of the camera. */
     private static final int CLEAR_WEST = 3;
 
-    private static final int CLEAR_EAST = 22;
+    private static final int CLEAR_EAST = 21;
     private static final int CLEAR_NORTH = 1;
     private static final int CLEAR_SOUTH = 13;
     private static final int CLEAR_HEIGHT = 6;
@@ -85,10 +90,11 @@ public class SalvageTimberScenario extends EvidenceScenario {
             clear(level, origin);
             kitWall(level, origin);
             crates(level, origin.east(5));
-            wall(level, origin.east(7), kit("salvage_timber"));
-            wall(level, origin.east(12), Blocks.OAK_PLANKS);
+            wall(level, origin.east(7), kit("stalk_planks"));
+            wall(level, origin.east(12), kit("salvage_timber"));
+            wall(level, origin.east(17), Blocks.OAK_PLANKS);
         });
-        shoot(world, place, layer, origin, 8, 8.5);
+        shoot(world, place, layer, origin, 10.5, 10.5);
     }
 
     /** Looks north at the point {@code east} blocks along the row, from {@code distance} blocks south of it. */
@@ -104,10 +110,12 @@ public class SalvageTimberScenario extends EvidenceScenario {
             ServerPlayer player = player(server.getPlayerList().getPlayers());
             player.setGameMode(GameType.SURVIVAL);
             player.getInventory().clearContent();
-            // Top to bottom: the hotbar holds oak, the two rows above it salvage timber and stalk planks.
+            // The first row drawn shows salvage timber with the crate and its drops, the one under it stalk planks,
+            // and the hotbar, at the bottom, oak planks.
             List<Item> planks = List.of(item("deepcharter:salvage_timber"), item("deepcharter:stalk_planks"));
             int[] firstSlot = {18, 27};
             List<String> drops = List.of(
+                    "deepcharter:salvage_crate",
                     "minecraft:stick",
                     "deepcharter:salvage_cloth",
                     "deepcharter:scrap_iron",
@@ -126,6 +134,17 @@ public class SalvageTimberScenario extends EvidenceScenario {
         context.runOnClient(client -> client.gui.setScreen(new InventoryScreen(Objects.requireNonNull(client.player))));
         context.waitTicks(SETTLE_TICKS); // tick-wait: the screen is drawn
         screenshot(context, "icons");
+        ClientWait.screen(context, InventoryScreen.class);
+        InventoryScreen inventory =
+                context.computeOnClient(client -> (InventoryScreen) Objects.requireNonNull(client.gui.screen()));
+        CatalogueScene.hover(
+                context,
+                CatalogueScene.slotCell(
+                        context, inventory, slot -> slot.getItem().is(item("deepcharter:salvage_timber"))));
+        context.getInput().pressKey(CatalogueKeys.SPEC_SHEET);
+        ClientWait.screen(context, SpecSheetScreen.class);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the sheet is drawn
+        screenshot(context, "spec-sheet");
         context.runOnClient(client -> client.gui.setScreen(null));
     }
 

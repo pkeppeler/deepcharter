@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.KnownRecipe;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.MaterialsTree;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.MaterialsTree.Material;
@@ -367,8 +368,14 @@ public class MaterialsTreeTest {
                 Items.SPRUCE_PLANKS,
                 8,
                 5);
+        // Oak is first in the cell and a layer 1 item, spruce next and the town's: the surface plank of our own wins.
         expectMaterials(
-                helper, MaterialsTree.of(chest, known(chest), stock()), "none held: the first", Items.OAK_PLANKS, 8, 0);
+                helper,
+                MaterialsTree.of(chest, known(chest), stock()),
+                "none held: the shallowest, our own first",
+                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "stalk_planks")),
+                8,
+                0);
         // None held, and only spruce has a known recipe: spruce, which can be broken down.
         KnownRecipe sprucePlanks = recipe(helper, Items.SPRUCE_PLANKS, 4, LOG);
         expectMaterials(

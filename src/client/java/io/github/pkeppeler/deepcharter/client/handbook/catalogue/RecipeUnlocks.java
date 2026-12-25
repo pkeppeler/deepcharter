@@ -1,11 +1,13 @@
 package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -95,12 +97,22 @@ public final class RecipeUnlocks {
 
     /**
      * The choices of a tag cell the catalogue lists and cycles (#2261): the ones that are not
-     * {@link ObtainableItems#CATALOGUE_UNNAMED}, or all of them when the cell takes nothing else.
+     * {@link ObtainableItems#CATALOGUE_UNNAMED}, or all of them when the cell takes nothing else. The shallowest come
+     * first, and at one depth the mod's own before vanilla's, so the plank asked for is one the yard gives, not the
+     * tag's first (#472).
      */
     static List<ItemStack> nearest(List<ItemStack> choices) {
         List<ItemStack> near =
                 choices.stream().filter(stack -> !unnamed(stack.getItem())).toList();
-        return near.isEmpty() ? choices : near;
+        return (near.isEmpty() ? choices : near)
+                .stream()
+                        .sorted(Comparator.<ItemStack>comparingInt(ObtainableItems::catalogueDepth)
+                                .thenComparing(stack -> !isOurs(stack)))
+                        .toList();
+    }
+
+    private static boolean isOurs(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(DeepCharter.MOD_ID);
     }
 
     /** Whether {@code item} is {@link ObtainableItems#CATALOGUE_UNNAMED}. */

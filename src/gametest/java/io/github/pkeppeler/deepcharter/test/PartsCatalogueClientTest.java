@@ -205,6 +205,13 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         require(
                 !planks.contains(Items.JUNGLE_PLANKS) && !planks.contains(Items.PALE_OAK_PLANKS),
                 "any planks lists no wood the world lacks, got " + planks);
+        // A player looks for wood by "planks", whatever a board of ours is called (#472).
+        List<Item> unfound = planks.stream()
+                .filter(item ->
+                        BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(DeepCharter.MOD_ID))
+                .filter(item -> !CatalogueSearch.matches("planks", item))
+                .toList();
+        require(unfound.isEmpty(), "planks of ours that a search for planks misses: " + unfound);
         List<Item> listed = PartsCatalogue.of(List.of(chest), context).items();
         require(
                 !listed.contains(Items.JUNGLE_PLANKS) && listed.contains(Items.OAK_PLANKS),
