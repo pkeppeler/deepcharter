@@ -179,7 +179,8 @@ public final class UpgradeTerminal {
                     MAP_MEMORY,
                     MAP_ABOVE,
                     MAP_OUTLINES,
-                    MAP_CREW -> {}
+                    MAP_CREW,
+                    MAP_XRAY -> {}
         }
     }
 

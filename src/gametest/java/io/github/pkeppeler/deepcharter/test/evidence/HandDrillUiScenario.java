@@ -24,13 +24,16 @@ import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -56,10 +59,8 @@ public class HandDrillUiScenario extends EvidenceScenario {
     private static final int CATALOGUE_NARROWEST = 425;
     /** More rows than the SUPPLIES tab holds: scrolling to it stops at the list's end. */
     private static final int MAX_ROWS = 60;
-    /** Chapter 7, Staying Safe on the Claim; its fourth text page tells of hard rock. */
-    private static final int CHAPTER = 7;
-
-    private static final int PAGE = 4;
+    /** The chapter whose text tells of hard rock and names the drills: Staying Safe. */
+    private static final String CHAPTER = "staying_safe";
 
     @Override
     protected String name() {
@@ -171,21 +172,25 @@ public class HandDrillUiScenario extends EvidenceScenario {
                     .forEach(chapter -> shipped.put(chapter.key().identifier(), chapter.value()));
             return shipped;
         });
-        // Every chapter done, so chapter 7's pages are all in the book.
+        // Every step done, and every other thing that binds a text page, so all the pages are in the book.
         Set<Identifier> done = new HashSet<>();
-        chapters.values().forEach(chapter -> chapter.directives().forEach(entry -> done.add(entry.id())));
+        chapters.values().forEach(chapter -> {
+            chapter.directives().forEach(entry -> done.add(entry.id()));
+            done.addAll(chapter.pages());
+        });
         List<HandbookPage> pages = HandbookPages.of(chapters, done);
-        int index = -1;
-        for (int i = 0; i < pages.size(); i++) {
-            if (pages.get(i) instanceof HandbookPage.ChapterText text
-                    && text.number() == CHAPTER
-                    && text.part() == PAGE) {
-                index = i;
-            }
-        }
-        if (index < 0) {
-            throw new AssertionError("no page " + PAGE + " of chapter " + CHAPTER + "'s text");
-        }
+        String drill = new ItemStack(RepairRegistry.item(Consumable.HAND_DRILL))
+                .getHoverName()
+                .getString()
+                .toLowerCase(Locale.ROOT);
+        int index = context.computeOnClient(client -> IntStream.range(0, pages.size())
+                .filter(i -> pages.get(i) instanceof HandbookPage.ChapterText text
+                        && text.id().getPath().equals(CHAPTER)
+                        && I18n.get(HandbookScreen.textKey(text.id(), text.part()))
+                                .toLowerCase(Locale.ROOT)
+                                .contains(drill))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no text page of " + CHAPTER + " names the " + drill)));
         context.setScreen(() -> new HandbookScreen(pages, id -> true, id -> {}, List.of()));
         ClientWait.screen(context, HandbookScreen.class);
         context.waitTicks(2);

@@ -41,6 +41,7 @@ part map_memory: 0, 1 from stock to tier 1
 part map_above: 0, 1 from stock to tier 1
 part map_outlines: 0, 1 from stock to tier 1
 part map_crew: 0, 1 from stock to tier 1
+part map_xray: 0, 1 from stock to tier 1
 rock topsoil_claims: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.07%
 rock stone_benches: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.036%
 rock deep_claim: ironium 1.9667%, bronzium 2.36%, silverium 0.5583%, goldium 0.1117%, platinium 0.0033%, claim_tools 0.039%
@@ -184,6 +185,7 @@ upgrade map_memory 1: $250, solo 6 min (5 to 7), crew of 4 first 6, all 6
 upgrade map_above 1: $750, solo 70 min (52 to 80), crew of 4 first 60, all 70
 upgrade map_outlines 1: $1,000, solo 85 min (65 to 105), crew of 4 first 80, all 90
 upgrade map_crew 1: $2,500, solo 155 min (130 to 210), crew of 4 first 145, all 165
+upgrade map_xray 1: $50,000, solo 330 min (280 to 390), crew of 4 first 320, all 330
 upgrade suit_heat 1: $450, solo 65 min (48 to 75), crew of 4 first 56, all 58
 upgrade suit_heat 2: $1,100, an extra, bought once nothing else is left
 upgrade suit_heat 3: $2,500, an extra, bought once nothing else is left
@@ -269,6 +271,7 @@ answer payoff map_memory 1: sight, stated and not measured
 answer payoff map_above 1: sight, stated and not measured
 answer payoff map_outlines 1: sight, stated and not measured
 answer payoff map_crew 1: sight, stated and not measured
+answer payoff map_xray 1: sight, stated and not measured
 answer payoff suit_heat 1: time on foot, stated and not measured
 answer payoff suit_heat 2: time on foot, stated and not measured
 answer payoff suit_heat 3: time on foot, stated and not measured
@@ -316,8 +319,8 @@ answer choice coolant 2: WARNING: sounder 1 costs no more, does no less of anyth
 answer extras core for layer 2, one player: drill, hull, engine, fuel_tank, cargo_bay; every other track is an extra
 answer extras core for layer 3, one player: drill, engine, fuel_tank, cargo_bay, sounder; every other track is an extra
 answer extras core for layer 4, one player: drill, engine, fuel_tank, cargo_bay; every other track is an extra
-answer extras upgrades: 310 min for one player, 310 for a crew of 4
-answer extras everything, the tools too: 330 min for one player, 330 for a crew of 4
+answer extras upgrades: 330 min for one player, 330 for a crew of 4
+answer extras everything, the tools too: 350 min for one player, 350 for a crew of 4
 assumption aim_seconds: 8, worth measuring
 assumption seen_per_taken: 2, worth measuring
 assumption bore_yield: 0.7
