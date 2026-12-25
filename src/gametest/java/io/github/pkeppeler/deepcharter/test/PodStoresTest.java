@@ -272,6 +272,26 @@ public class PodStoresTest {
         helper.succeed();
     }
 
+    /** #2311: a shift-click at a rack over its size puts all of it in the hold, and says how many have to go. */
+    @GameTest
+    public void aShiftClickAtARackOverItsSizeSaysHowManyHaveToGo(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        int held = PodLining.rackSize(1);
+        PodLining.modify(scene.pod(), state -> state.racking(held));
+        scene.player().getInventory().add(new ItemStack(SlagBrick.item(), 10));
+        PodMenu menu = open(helper, scene.player(), scene.pod());
+        shiftFromPack(menu, scene.player(), SlagBrick.item());
+        expect(
+                helper,
+                PodLining.of(scene.pod()).bricks() == held
+                        && inHold(scene.pod(), SlagBrick.item()) == 10
+                        && menu.refusal().equals(Optional.of(PodLining.rackOverLine(held, RACK_LIMIT))),
+                "10 brick go to the hold and the screen says how many have to go: %s there, %s",
+                inHold(scene.pod(), SlagBrick.item()),
+                menu.refusal());
+        helper.succeed();
+    }
+
     /** #2311: what ends a pod hands on every brick, those over the rack's size too. */
     @GameTest
     public void aPodThatIsTakenApartHandsOnTheBricksOverItsRacksSize(GameTestHelper helper) {

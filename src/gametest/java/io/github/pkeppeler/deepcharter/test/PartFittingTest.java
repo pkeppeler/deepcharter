@@ -572,6 +572,21 @@ public class PartFittingTest {
                         "an iron ingot fits nothing, hand holds %s",
                         scene.player().getMainHandItem());
             }
+            // A part that a scrapped wreck drops, of any track (#2311): it stays in the hand and goes on no pod.
+            for (ComponentTrack track : ComponentTrack.values()) {
+                ItemStack part =
+                        ComponentItems.mint(helper.getLevel().getServer(), track, 1, charterOf(helper, scene.player()));
+                scene.player().setItemInHand(InteractionHand.MAIN_HAND, part.copy());
+                UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+                if (!ItemStack.matches(scene.player().getMainHandItem(), part)
+                        || PodComponents.partOf(pod, track).isPresent()) {
+                    throw failure(
+                            helper,
+                            "a loose %s part fits nothing, hand holds %s",
+                            track,
+                            scene.player().getMainHandItem());
+                }
+            }
             useUnit(scene, pod, ComponentTrack.CARGO_BAY);
             for (ComponentTrack track : ComponentTrack.values()) {
                 if (track != ComponentTrack.CARGO_BAY

@@ -285,7 +285,8 @@ public final class OreProcessor {
             Optional<PodLining.State> state = PodLining.readable(pod);
             if (state.isPresent()) {
                 racked += state.get().bricks();
-                rackSize += PodLining.rackSize(pod);
+                // What it holds full: a rack over its size has no room, and takes none from the rack beside it.
+                rackSize += Math.max(PodLining.rackSize(pod), state.get().bricks());
             }
         }
         return new ProcessorView.Bricks(racked, rackSize, player.getInventory().countItem(SlagBrick.item()));

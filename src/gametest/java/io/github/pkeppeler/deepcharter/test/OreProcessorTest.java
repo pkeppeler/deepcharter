@@ -904,6 +904,34 @@ public class OreProcessorTest {
         helper.succeed();
     }
 
+    /** #2311: 48 bricks in a stock rack beside an empty larger one: the row shows room for the 48 that still fit. */
+    @GameTest
+    public void aRackOverItsSizeTakesNoRoomFromTheOneBesideIt(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withProcessorOnline(server, () -> {
+            MockPlayer mock = player(helper, "Room beside", true);
+            ServerPlayer player = mock.player();
+            BlockPos processor = processorFor(helper, mock);
+            PodEntity larger = podAt(helper, beside(processor, 4));
+            PodEntity over = podAt(helper, beside(processor, -4));
+            try {
+                ScannerPods.fit(server, player, larger, ComponentTrack.BRICK_RACK, 1);
+                withSpoil(over, 0, 48);
+                ProcessorView.Bricks shown = OreProcessor.view(
+                                server, player, Charters.readableCharterOf(server, player.getUUID()), processor)
+                        .bricks()
+                        .orElseThrow();
+                if (!shown.equals(new ProcessorView.Bricks(48, 96, 0))) {
+                    throw failure(helper, "48 of 96 leaves the larger rack's room of 48, the screen shows %s", shown);
+                }
+            } finally {
+                larger.discard();
+                over.discard();
+            }
+        });
+        helper.succeed();
+    }
+
     /** Fuses all of a pod's spoil and expects the rack and the pack to hold the given bricks and no spoil to remain. */
     private static void expectFuse(
             GameTestHelper helper,
@@ -950,8 +978,8 @@ public class OreProcessorTest {
                                 processor)
                         .bricks()
                         .orElseThrow();
-                ProcessorView.Bricks expected =
-                        new ProcessorView.Bricks(expectedRack, PodLining.rackSize(tier), expectedCarried);
+                ProcessorView.Bricks expected = new ProcessorView.Bricks(
+                        expectedRack, Math.max(PodLining.rackSize(tier), expectedRack), expectedCarried);
                 if (!shown.equals(expected)) {
                     throw failure(
                             helper, "%s: the screen should show %s after the fuse, shows %s", what, expected, shown);

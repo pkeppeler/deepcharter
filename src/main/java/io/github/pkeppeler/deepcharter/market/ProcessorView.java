@@ -48,7 +48,8 @@ public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Br
      * The slag brick the parked pods whose lining can be read hold in their racks, and the brick in the pack.
      *
      * @param racked   the bricks in their racks
-     * @param rackSize what their racks hold when full; 0 when no such pod is parked
+     * @param rackSize what their racks hold when full, so the room left is this less {@code racked}: a rack that holds
+     *                 more than its size counts as full; 0 when no such pod is parked
      * @param carried  the slag brick in the player's pack
      */
     public record Bricks(int racked, int rackSize, int carried) {

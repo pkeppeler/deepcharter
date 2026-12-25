@@ -421,6 +421,11 @@ public final class PodMenu extends SlottedMenu {
         return pod.map(PodLining::rackSize).orElseGet(() -> PodLining.rackSize(0));
     }
 
+    /** Whether the rack holds more than it takes ({@link PodLining#isRackOver}). */
+    public boolean rackOver() {
+        return PodLining.isRackOver(bricks(), rackSize());
+    }
+
     private static int count(Container container) {
         int count = 0;
         for (int i = 0; i < container.getContainerSize(); i++) {
@@ -686,7 +691,7 @@ public final class PodMenu extends SlottedMenu {
             return store;
         }
         int limit = rackSize();
-        if (PodLining.isRackOver(bricks(), limit)) {
+        if (rackOver()) {
             return Optional.of(PodLining.rackOverLine(bricks(), limit));
         }
         return full(rack, index, stack, limit)
@@ -991,7 +996,12 @@ public final class PodMenu extends SlottedMenu {
                 && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()) {
             tell(player, Component.translatable("deepcharter.pod.screen.refusal.overflow"));
         } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= rackSize()) {
-            tell(player, Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
+            // Over its size it took none and one brick out would not help, so it says how many have to go.
+            tell(
+                    player,
+                    rackOver()
+                            ? PodLining.rackOverLine(bricks(), rackSize())
+                            : Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
         }
     }
 
