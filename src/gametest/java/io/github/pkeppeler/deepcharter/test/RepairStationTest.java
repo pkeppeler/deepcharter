@@ -320,8 +320,7 @@ public class RepairStationTest {
             if (EngineSoot.soot(pod) != 0f) {
                 throw helper.assertionException("a service should clear the soot, got %s L", EngineSoot.soot(pod));
             }
-            // A mock reads what it was sent on its own tick, a tick or two later; the sound is the soot's, not a
-            // repair's.
+            // A mock reads what it was sent on its own tick, a tick or two later.
             helper.runAfterDelay(3, () -> {
                 List<String> heard = station.pilot().soundsHeardAtPlaces().stream()
                         .filter(sound -> sound.at().closerThan(at, 2))
