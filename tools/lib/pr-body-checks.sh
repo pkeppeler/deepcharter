@@ -14,6 +14,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/gh-rest.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/gate-paths.sh"
 # shellcheck source=cost-paths.sh
 source "$(dirname "${BASH_SOURCE[0]}")/cost-paths.sh"
+# shellcheck source=cost-reach.sh
+source "$(dirname "${BASH_SOURCE[0]}")/cost-reach.sh"
 
 pr_field() { pr_get "$pr" "$1"; }
 
@@ -222,7 +224,7 @@ cost_pr_untouched() {
 # A PR that changes worldgen (tools/cost-paths.txt says which paths) must carry the paired cost gate's verdict (ADR 0124): a
 # body line `Cost pair (<sha>): every band within, N pairs against <base sha>` as tools/cost-pair.sh prints it, or, for a
 # cost the PR means to add, `Cost pair (<sha>): over, accepted: <why>` with a reason of three words or more for the reviewer
-# to judge. <sha> is the head the gate measured; it must be an ancestor of (or be) the current head, and no worldgen path
+# to judge; either names the bands judged, which must hold every band the change reaches (cost_line_covers). <sha> is the head the gate measured; it must be an ancestor of (or be) the current head, and no worldgen path
 # may change between the two. A worldgen change that is only comments counts as none, both for the PR as a whole, which
 # then owes no line, and after the measured sha (cost_code_untouched). The line is a prompt to measure, not proof the run
 # happened. A PR numbered below COST_PAIR_FIRST_PR was open before the rule and is exempt. Needs $pr_files, $pr, $sha and
@@ -242,12 +244,12 @@ check_cost_pair() {
   measured=$(sed -nE 's/^Cost pair \(([0-9a-f]{7,40})\): .*/\1/p' <<<"$line")
   verdict=${line#*): }
   verdict=${verdict%%[[:space:].]}
-  if [[ ! $verdict =~ ^every\ band\ within,\ [0-9]+\ pairs\ against\ [0-9a-f]{7,40}$ ]] \
-    && ! { [[ $verdict =~ ^over,\ accepted:\ ([^\<].*)$ ]] && [[ $(wc -w <<<"${BASH_REMATCH[1]}") -ge 3 ]]; }; then
+  if [[ ! $verdict =~ ^every\ band\ within,\ [0-9]+\ pairs\ against\ [0-9a-f]{7,40}(,\ judged(\ [a-z0-9_]+)+)?$ ]] \
+    && ! { [[ $verdict =~ ^over,(\ judged(\ [a-z0-9_]+)+,)?\ accepted:\ ([^\<].*)$ ]] && [[ $(wc -w <<<"${BASH_REMATCH[3]}") -ge 3 ]]; }; then
     measured=
   fi
   [[ -n $measured ]] \
-    || refuse "changes worldgen (${cost_files[0]}) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints (a change that is only comments needs none, but this one is not proved so: $cost_doubt)"
+    || refuse "changes worldgen (${cost_files[0]}) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>, judged <band> ...' or 'Cost pair (<sha>): over, judged <band> ..., accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints (a change that is only comments needs none, but this one is not proved so: $cost_doubt)"
   # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
   answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files // [] | length), (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
   status=$(head -1 <<<"$answer")
@@ -255,6 +257,8 @@ check_cost_pair() {
     || refuse "has a 'Cost pair ($measured)' line, but that sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/cost-pair.sh again and update the line"
   [[ $status == identical || $status == ahead ]] \
     || refuse "has a 'Cost pair ($measured)' line for a commit that is not an ancestor of the head $sha (compare: $status): run tools/cost-pair.sh again at the head and update the line"
+  cost_line_covers "$verdict" "$measured" \
+    || refuse "has a 'Cost pair ($measured)' line that does not cover what the change reaches: $cost_doubt"
   # GitHub's compare lists at most 300 files, so a full list may hide a worldgen change.
   [[ $(sed -n 2p <<<"$answer") -lt 300 ]] \
     || refuse "has a 'Cost pair ($measured)' line, but there are too many files since it to verify: run tools/cost-pair.sh again at the head and update the line"

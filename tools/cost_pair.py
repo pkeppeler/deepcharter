@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The paired campaign cost gate (ADR 0124, amending ADR 0086): each band of a branch against the same band of a base.
 
-Usage: tools/py tools/cost_pair.py <base-pool> <branch-pool>
+Usage: tools/py tools/cost_pair.py <base-pool> <branch-pool> [<reach>]
 
 Each pool is a CampaignCostTest pool file (DEEPCHARTER_CAMPAIGN_COST_POOL): one reading a line, tab-separated run, tree,
 columns, world, height and CPU ms per column. tools/cost-pair.sh fills the two in one session on one machine, the
@@ -20,6 +20,14 @@ A band is over when either holds:
 A band only the branch has is new and has no base to pair with: it is held to ADR 0086's BAR on the same lower bound
 instead of the ceiling. The branch pool needs the reference worlds; the reference's pooled ratio is printed as well.
 
+<reach> is what tools/cost_reach.py printed for the two trees. Only the bands it calls reached are judged (#2451): the
+others print as `not reached` with why, and with their pairs' mean when the pools hold them. A reached band the pools do
+not hold is not judged, whatever the others read. Without <reach> every band is judged.
+
+Each band prints the scatter of its pairs (the sd of the log ratios) and its standard error (sd / sqrt(pairs)). When
+LIMIT lies within one standard error of the mean, the line says so and how many pairs, at this scatter, would put it
+outside. That is advice: the verdict is the rule above either way.
+
 Exit status: 0 when every band is within, 1 when one is over, 2 when the pools cannot be judged (too few or an odd
 number of pairs, pools that do not pair, a band the branch lost, no reference). Every band's line prints first.
 """
@@ -34,6 +42,8 @@ from pathlib import Path
 LIMIT = 1.05
 # The pairs the gate needs before it judges. Detection odds and the false-fail rate for this count: ADR 0124.
 PAIRS = 10
+# Past this many pairs the judge names no number that would settle a band: nobody runs them.
+SETTLE_MOST = 200
 # ADR 0086's bar on the reference ratio, which only a new band is still held to.
 BAR = 1.15
 # The absolute ceiling on a band's ratio to the reference: about 15% over the dearest unratcheted band on main (layer
@@ -159,12 +169,54 @@ def reference_ratio(pool, band):
     return pool.pooled_marginal(band) / pool.pooled_marginal(REFERENCE)
 
 
-def judge(base, branch, limit=LIMIT):
+def pair_logs(base, branch, band):
+    """The log of each pair's ratio."""
+    return [math.log(branch.marginal(b, band) / base.marginal(a, band)) for a, b in zip(base.runs, branch.runs)]
+
+
+def closeness(logs, limit):
+    """What to say of a mean whose standard error reaches the limit; empty when it does not."""
+    distance = abs(statistics.fmean(logs) - math.log(limit))
+    sd = statistics.stdev(logs)
+    if distance > sd / math.sqrt(len(logs)):
+        return ""
+    # The fewest pairs, an even number, whose standard error is under the distance.
+    needed = 2 * (math.floor((sd / distance) ** 2 / 2) + 1) if distance else math.inf
+    settle = f"about {needed} pairs would settle it" if needed <= SETTLE_MOST else f"over {SETTLE_MOST} pairs to settle it"
+    return f"; {limit:.2f}x is within one standard error of the mean, {settle} at this scatter"
+
+
+def read_reach(path):
+    """tools/cost_reach.py's lines: each band to (reached, why)."""
+    reach = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        fields = line.split("\t", 2)
+        if len(fields) != 3 or fields[1] not in ("reached", "not reached"):
+            raise Unjudged(f"{path}: '{line}' is not a band, 'reached' or 'not reached', and why, tab-separated")
+        reach[fields[0]] = fields[1] == "reached", fields[2]
+    if not any(reached for reached, _ in reach.values()):
+        raise Unjudged(f"{path} calls no band reached, so there is nothing to judge")
+    return reach
+
+
+def judge(base, branch, limit=LIMIT, reach=None):
     """One line per band and whether any is over; raises Unjudged when the pools cannot be judged."""
     check_pairs(base, branch)
     lines = []
     over = False
-    for band in branch.bands():
+    if reach is None:
+        reach = {band: (True, "") for band in branch.bands()}
+    unmeasured = sorted(band for band, (reached, _) in reach.items() if reached and band not in branch.bands())
+    if unmeasured:
+        raise Unjudged(f"the change reaches {', '.join(unmeasured)}, which the pools do not hold: measure it")
+    for band in sorted({*reach, *branch.bands()}):
+        reached, why = reach.get(band, (True, "the reach does not name it"))
+        if not reached:
+            read = ""
+            if band in branch.bands() and band in base.bands():
+                read = f" (read {math.exp(statistics.fmean(pair_logs(base, branch, band))):.3f}x, not judged)"
+            lines.append(f"{band}: not reached: {why}{read}")
+            continue
         per_run = [branch.marginal(run, band) / branch.marginal(run, REFERENCE) for run in branch.runs]
         bound = lower_bound(per_run)
         tracked = f"{REFERENCE} ratio {reference_ratio(branch, band):.3f}x pooled, at least {bound:.3f}x"
@@ -174,34 +226,35 @@ def judge(base, branch, limit=LIMIT):
             lines.append(f"{band}: new band, {tracked} of {BAR:.2f}x ({'over' if band_over else 'within'})")
             continue
         ceiling = CEILINGS.get(band, CEILING)
-        ratios = [branch.marginal(b, band) / base.marginal(a, band) for a, b in zip(base.runs, branch.runs)]
-        logs = [math.log(r) for r in ratios]
+        logs = pair_logs(base, branch, band)
+        ratios = [math.exp(log) for log in logs]
         geo = math.exp(statistics.fmean(logs))
         band_over = geo > limit or bound > ceiling
         over |= band_over
         lines.append(
             f"{band}: {geo:.3f}x the base per filled row (geometric mean of {len(ratios)} pairs, of {limit:.2f}x;"
-            f" pairs {' '.join(f'{r:.3f}' for r in ratios)}; sd of log {statistics.stdev(logs):.3f};"
+            f" pairs {' '.join(f'{r:.3f}' for r in ratios)}; sd of log {statistics.stdev(logs):.3f},"
+            f" standard error {statistics.stdev(logs) / math.sqrt(len(logs)):.3f}{closeness(logs, limit)};"
             f" pooled {branch.pooled_marginal(band):.4f} over {base.pooled_marginal(band):.4f} ms per column per row);"
             f" {tracked} of the {ceiling:.3f}x ceiling ({'over' if band_over else 'within'})")
     return lines, over
 
 
 def main(argv):
-    if len(argv) != 3:
-        print("usage: tools/py tools/cost_pair.py <base-pool> <branch-pool>", file=sys.stderr)
+    if len(argv) not in (3, 4):
+        print("usage: tools/py tools/cost_pair.py <base-pool> <branch-pool> [<reach>]", file=sys.stderr)
         return 2
     try:
         base = Pool("base", parse(argv[1]))
         branch = Pool("branch", parse(argv[2]))
-        lines, over = judge(base, branch)
+        lines, over = judge(base, branch, reach=read_reach(argv[3]) if len(argv) == 4 else None)
     except (Unjudged, OSError, ValueError) as e:
         print(f"[cost-pair] not judged: {e}")
         return 2
     print(f"[cost-pair] base {base.tree}, branch {branch.tree}, {len(base.runs)} pairs; each band at most {LIMIT:.2f}x")
     for line in lines:
         print(f"[cost-pair] {line}")
-    print(f"[cost-pair] judged: {'over' if over else 'every band within'}")
+    print(f"[cost-pair] judged: {'over' if over else 'every band judged is within'}")
     return 1 if over else 0
 
 
