@@ -380,8 +380,7 @@ public final class ColonyBuilder {
     }
 
     /** Levels the ground of {@code site} and sets the wreck down there, for a pad centred at {@code centre}. */
-    // test-seam: CrashedLanderTest builds one in the sample world; the flat test world has no yard, so its colony has
-    // none
+    // test-seam: CrashedLanderTest builds one in the sample world; the flat test world has no yard for one
     public static void crash(ServerLevel level, BlockPos centre, CrashSitePlan plan, CrashSite site) {
         ColonyBuilder builder = new ColonyBuilder(level, centre);
         builder.levelAreas(site.areas(), site.foot().getY());

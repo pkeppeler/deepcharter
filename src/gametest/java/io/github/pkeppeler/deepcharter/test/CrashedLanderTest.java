@@ -121,8 +121,6 @@ public class CrashedLanderTest {
         return LanderBlocks.is(state) || state.is(SurfaceBlocks.SALVAGE_CRATE);
     }
 
-    // ------------------------------------------------------------------------------------------------ where it stands
-
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE)
     public void everySeedHasAPlaceInTheYardClearOfTheRoadThePadAndTheTown(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -238,8 +236,6 @@ public class CrashedLanderTest {
         return generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random) - 1;
     }
 
-    // ------------------------------------------------------------------------------------------------ what it gives
-
     @GameTest
     public void aWholeWreckGivesMoreThanAPatchOfCratesAndLessThanALotAndOnlySalvage(GameTestHelper helper) {
         CrashSitePlan plan = plan(helper);
@@ -284,9 +280,6 @@ public class CrashedLanderTest {
     private static String id(ItemStack stack) {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
-
-    // ------------------------------------------------------------------------------------------------ how it comes
-    // apart
 
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void southOfTheRoadItStandsWholeAndNothingIsLeftHangingWhenItsFootingGoes(GameTestHelper helper) {
