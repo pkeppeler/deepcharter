@@ -39,10 +39,10 @@ public record PodCuesTuning(
      * new sound. (A) The no-brake line waits 20 ticks, a second: long enough to land after the dismount hint, short
      * enough to come before a pilot can reach a drop. (A) It holds the bar 60 ticks, the time vanilla shows a line,
      * and its thud is the overload's at 0.6, so it reads as a load cue rather than the hull alarm. (A) A crash is at
-     * its heaviest from 40 percent of the hull, so three of them wreck the pod; a scrape plays at 0.65 and a
-     * tone and a bit up, about 5 LU under it. (A) An ore's drop falls within 0.08, over a semitone either way: enough
-     * that a run does not tick like a clock, little enough that it stays the same bin. (A) Its drops are 5 ticks apart or more, four a second: the best
-     * drill bores soft rock faster, and would rattle.
+     * its heaviest from 40 percent of the hull, so three of them wreck the pod; a scrape plays at 0.65 and a tone and
+     * a bit up, about 5 LU under it. (A) An ore's drop falls within 0.08, over a semitone either way: enough that a
+     * run does not tick like a clock, little enough that it stays the same bin. (A) Its drops are 5 ticks apart or
+     * more, four a second: the best drill bores soft rock faster, and would rattle.
      */
     public static final PodCuesTuning DEFAULT =
             new PodCuesTuning(40, 0.7f, 20, 60, 0.6f, 0.4f, 0.65f, 1.15f, 0.75f, 0.08f, 5);
