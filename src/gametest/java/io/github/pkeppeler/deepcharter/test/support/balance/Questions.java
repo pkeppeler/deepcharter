@@ -73,6 +73,11 @@ public final class Questions {
         return ProgressionModel.climb(crew, Pilot.TYPICAL, shopper, whatIf);
     }
 
+    /** The climb of pilots who know from the first dive what the next layer asks. */
+    Climb climbMendingFromLayerOne(int crew) {
+        return ProgressionModel.climb(crew, Pilot.TYPICAL.mendingFromLayerOne(), Shopper.EVERYTHING, whatIf);
+    }
+
     Climb climbWithout(ComponentTrack track) {
         return ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING, whatIf.without(track));
     }
@@ -179,7 +184,7 @@ public final class Questions {
     }
 
     /**
-     * What the first pilot of {@code climb}, who lets nothing come before it, bought below layer 1 for a pod that was
+     * What the first pilot of {@code climb}, who lets nothing come before it, bought for a pod that was
      * the next layer's chassis and short of something there, and that raised nothing it was short of. By the figures
      * alone, and not by {@link Ready#mends}, which the pilot goes by.
      *
@@ -192,7 +197,7 @@ public final class Questions {
             int asked = 0;
             for (ProgressionModel.Bought bought : climb.buys()) {
                 int next = bought.layer() + 1;
-                if (bought.layer() == 1
+                if (!pilot.mendsIn(bought.layer())
                         || next > whatIf.layers()
                         || !Ready.chassisFits(bought.before().chassis(), next)) {
                     continue;

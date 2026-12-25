@@ -209,6 +209,7 @@ answer pace layer 4: one player is ready after 260 min, 115 since they began on 
 answer pace layer 2, with no suits bought: one player is ready after 56 min
 answer pace layer 3, with no suits bought: one player is ready after 135 min
 answer pace layer 4, with no suits bought: one player is ready after 240 min
+answer pace layer 2, if a pilot knew in layer 1 what layer 2 asks (no limit): one player is ready after 54 min, a crew of 4 after 42 to 70
 answer crew layer 2: the last of 4 is ready 3 min after the first
 answer crew layer 3: the last of 4 is ready 16 min after the first
 answer crew layer 4: the last of 4 is ready 15 min after the first
@@ -335,3 +336,4 @@ assumption charges: 1
 assumption ready_haul: 0.5, worth measuring
 assumption ready_tank: 0.3
 assumption ready_wreck: 0.05
+assumption mends_from_layer: 2

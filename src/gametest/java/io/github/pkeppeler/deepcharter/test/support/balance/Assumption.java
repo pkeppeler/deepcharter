@@ -14,8 +14,7 @@ import java.util.Map;
  * {@link CaveWalk#CAVE_PLACES}, {@link CaveWalk#ENOUGH};
  * <li>which parts they want and when: {@link Buy#PART_FROM_LAYER}, {@link Buy#FIRST} (also {@link Buy#CORE}) and each
  * {@link Buy#fromLayer}, and that the next chassis comes before a part of the same price ({@link ProgressionModel});
- * <li>how far a part has to mend what the pod is short of before they save for it ({@link Ready}), and that they do so
- * only below layer 1 ({@link ProgressionModel});
+ * <li>how far a part has to mend what the pod is short of before they save for it ({@link Ready});
  * <li>which chassis works which layer: {@link CaveSurvey#podOf};
  * <li>how they weigh ores against each other: {@link Luck#LOOK}.
  * </ul>
@@ -66,7 +65,12 @@ public enum Assumption {
     /** Over {@link #SPARE_TANK}, so that a wrong turn does not strand a pilot who is new to the layer. */
     READY_TANK(0.3, "share of the tank that a pod ready for a layer lands with"),
     /** One dive in twenty: about once in the time a layer takes. */
-    READY_WRECK(0.05, "chance of a wreck on a dive that a pod ready for the layer may run");
+    READY_WRECK(0.05, "chance of a wreck on a dive that a pod ready for the layer may run"),
+    /**
+     * In layer 1 a pilot has seen no layer below it, so they cannot know which figure their pod is short of, and buy
+     * what is cheap. The report says what the other pilot, who knows it from the first dive, would give.
+     */
+    MENDS_FROM_LAYER(2, "first layer in which a pilot buys what their pod is short of for the next one");
 
     private final double value;
     private final String meaning;
@@ -105,6 +109,16 @@ public enum Assumption {
             changed.putAll(values);
             changed.put(assumption, assumption.value * factor);
             return new Pilot(changed);
+        }
+
+        /** This pilot, who knows from the first dive what the next layer asks. */
+        public Pilot mendingFromLayerOne() {
+            return with(MENDS_FROM_LAYER, 1 / MENDS_FROM_LAYER.value);
+        }
+
+        /** True when they know in {@code layer} what the next one asks of a pod. */
+        boolean mendsIn(int layer) {
+            return layer >= Math.round(get(MENDS_FROM_LAYER));
         }
 
         double get(Assumption assumption) {

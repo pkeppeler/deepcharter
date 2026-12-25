@@ -437,6 +437,13 @@ public class BalanceModelTest {
             Climb climb =
                     ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING, WhatIf.AS_IT_IS.withBallast(mass));
             double ready = climb.readyFor(3, 0).orElseThrow();
+            Questions.Beside beside = Questions.Beside.of(climb, Pilot.TYPICAL, WhatIf.AS_IT_IS.withBallast(mass));
+            expect(
+                    helper,
+                    beside.bought().isEmpty(),
+                    "with %s more on every pod, part of its time went on what mends nothing: %s",
+                    mass,
+                    beside.bought());
             LOGGER.info("[balance] {} more on every pod: ready for layer 3 at {} min", mass, ready);
             expect(
                     helper,

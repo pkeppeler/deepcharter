@@ -26,8 +26,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A charter's whole climb, dive by dive, from its first dive into layer 1 to the last thing that is worth money to a
  * built chassis (#2294, ADR 0222). Each pilot flies {@link Dive} after dive, sells to one account, and at each stop
- * buys the cheapest lasting thing their pod does not have yet, or below layer 1 the cheapest that mends what the pod is
- * short of for the next layer (#2488). The clock starts as the first pod reaches layer 1.
+ * buys the cheapest lasting thing their pod does not have yet, or the cheapest that mends what the pod is short of for
+ * the next layer, once they can know it (#2488). The clock starts as the first pod reaches layer 1.
  *
  * <p>A pilot works a layer's zones from the top down and starts a new shaft at its floor. They go a layer deeper once
  * their pod is {@link Ready} for it and is the chassis the layer is built for, or once nothing is left to buy that
@@ -578,12 +578,12 @@ public final class ProgressionModel {
 
     /**
      * What of {@code wanted} brings the pod a worthwhile step closer to {@link Ready} for the next layer. Empty when
-     * the pod is ready, when no part does, and while the pod is not the next layer's chassis. (A) Empty in layer 1 too:
-     * the pilot has seen no layer below it yet, and buys what is cheap.
+     * the pod is ready, when no part does, while the pod is not the next layer's chassis, and in a layer where the pilot
+     * cannot know yet ({@link Assumption#MENDS_FROM_LAYER}).
      */
     private List<Buy> mending(Pod pod, List<Buy> wanted) {
         int next = pod.layer() + 1;
-        if (pod.layer() == 1 || next > whatIf.layers() || !Ready.chassisFits(pod.chassis, next)) {
+        if (!pilot.mendsIn(pod.layer()) || next > whatIf.layers() || !Ready.chassisFits(pod.chassis, next)) {
             return List.of();
         }
         // A liner or a shield was bought and is of no use yet.
