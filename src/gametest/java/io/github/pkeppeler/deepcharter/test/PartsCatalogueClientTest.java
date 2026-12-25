@@ -178,8 +178,8 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A tag ingredient lists only the items the campaign world yields (#1263, ADR 0093): "any planks" shows oak, which
-     * salvage crates drop, and not jungle or pale oak, which the world has none of. Resolved with the world's tags, as
+     * A tag ingredient lists only the items the campaign world yields (#1263, ADR 0093): "any planks" shows salvage
+     * timber, which salvage crates drop, and oak, and not jungle or pale oak, which the world has none of. Resolved with the world's tags, as
      * the real catalogue is.
      */
     private static void aTagIngredientListsOnlyObtainableItems(Minecraft client) {
@@ -197,7 +197,11 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 RecipeBookCategories.CRAFTING_MISC,
                 Optional.empty());
         Set<Item> planks = KnownRecipe.of(chest, context).ingredientItems();
-        require(planks.contains(Items.OAK_PLANKS), "any planks lists oak planks, got " + planks);
+        Item timber =
+                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "salvage_timber"));
+        require(
+                planks.contains(timber) && planks.contains(Items.OAK_PLANKS),
+                "any planks lists salvage timber and oak planks, got " + planks);
         require(
                 !planks.contains(Items.JUNGLE_PLANKS) && !planks.contains(Items.PALE_OAK_PLANKS),
                 "any planks lists no wood the world lacks, got " + planks);
