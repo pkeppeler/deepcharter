@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -79,8 +80,17 @@ final class ClientExplored {
     /** For each view, the cubes behind each 16 by 16 piece of it ({@link ChunkPos#pack}), as their depths in 16s. */
     private static final Map<MapPlane, Long2ObjectOpenHashMap<IntArrayList>> PIECES = new EnumMap<>(MapPlane.class);
 
-    /** The pictures on screen, which are told what arrives. */
-    private static final Set<ExploredPicture> SHOWN = new HashSet<>();
+    /** The views on screen, which are told what arrives. */
+    private static final Set<Watcher> SHOWN = new HashSet<>();
+
+    /** A view of the map. */
+    interface Watcher {
+        /** The cube at {@code corner} has arrived or changed. */
+        void arrived(BlockPos corner);
+
+        /** The map is another one now: another level's, or with the crew's ground or without. */
+        void forget();
+    }
 
     private static @Nullable ResourceKey<Level> level;
 
@@ -112,13 +122,13 @@ final class ClientExplored {
         });
     }
 
-    /** Tells {@code picture} what arrives from now on. */
-    static void watch(ExploredPicture picture) {
-        SHOWN.add(picture);
+    /** Tells {@code view} what arrives from now on. */
+    static void watch(Watcher view) {
+        SHOWN.add(view);
     }
 
-    static void unwatch(ExploredPicture picture) {
-        SHOWN.remove(picture);
+    static void unwatch(Watcher view) {
+        SHOWN.remove(view);
     }
 
     /** Forgets the map when it is of another level than {@code now}, which the server sends whole. */
@@ -138,7 +148,7 @@ final class ClientExplored {
         PIECES.values().forEach(Long2ObjectOpenHashMap::clear);
         filled = false;
         crewFilled = false;
-        SHOWN.forEach(ExploredPicture::forget);
+        SHOWN.forEach(Watcher::forget);
     }
 
     static void receive(ExploredCubesPayload payload) {
@@ -171,7 +181,7 @@ final class ClientExplored {
         if (crewShown != show) {
             crewShown = show;
             OPEN.clear();
-            SHOWN.forEach(ExploredPicture::forget);
+            SHOWN.forEach(Watcher::forget);
         }
     }
 
@@ -195,7 +205,7 @@ final class ClientExplored {
         CREW_CUBES.clear();
         all = null;
         OPEN.clear();
-        SHOWN.forEach(ExploredPicture::forget);
+        SHOWN.forEach(Watcher::forget);
     }
 
     /** Forgets the crew's cubes {@code gone}, which nobody of the crew knows any more or the player knows as well. */
@@ -282,7 +292,7 @@ final class ClientExplored {
     private static void changed(long section) {
         OPEN.remove(section);
         BlockPos corner = SectionPos.of(section).origin();
-        SHOWN.forEach(picture -> picture.arrived(corner));
+        SHOWN.forEach(view -> view.arrived(corner));
     }
 
     /**
@@ -297,13 +307,57 @@ final class ClientExplored {
             return cells.or(() -> crew);
         }
         short[] over = cells.get();
-        short[] under = crew.get();
+        lay(over, crew.get(), READINGS);
+        return cells;
+    }
+
+    /** Lays the crew's cells {@code under} the player's own {@code over}. */
+    private static void lay(short[] over, short[] under, List<Optional<Reading>> readings) {
         for (int i = 0; i < over.length; i++) {
-            if (under[i] != 0 && (over[i] == 0 || reading(under[i]).addsTo(reading(over[i])))) {
+            if (under[i] != 0
+                    && (over[i] == 0
+                            || readings.get(under[i])
+                                    .orElseThrow()
+                                    .addsTo(readings.get(over[i]).orElseThrow()))) {
                 over[i] = under[i];
             }
         }
-        return cells;
+    }
+
+    /** The cubes that anything drawn is known of. */
+    static LongOpenHashSet sections() {
+        LongOpenHashSet sections = new LongOpenHashSet(CUBES.keySet());
+        if (crewShown) {
+            sections.addAll(CREW_CUBES.keySet());
+        }
+        return sections;
+    }
+
+    /**
+     * How to get the cells of the cube {@code section} as they are drawn, on any thread, or empty when none of it is
+     * known. {@code readings} is what {@link #readingsNow} answered, no earlier than the cube came.
+     */
+    static Optional<Supplier<short[]>> cellsLater(long section, List<Optional<Reading>> readings) {
+        byte[] mine = CUBES.get(section);
+        byte[] crews = crewShown ? CREW_CUBES.get(section) : null;
+        if (mine == null || crews == null) {
+            return Optional.ofNullable(mine == null ? crews : mine).map(only -> () -> ExploredSection.unpack(only));
+        }
+        return Optional.of(() -> {
+            short[] cells = ExploredSection.unpack(mine);
+            lay(cells, ExploredSection.unpack(crews), readings);
+            return cells;
+        });
+    }
+
+    /** How many numbers readings have, the 0 of the unknown among them: it grows and is cut only by a disconnect. */
+    static int numbers() {
+        return READINGS.size();
+    }
+
+    /** Every reading by its number, as of now: another thread may read it. */
+    static List<Optional<Reading>> readingsNow() {
+        return List.copyOf(READINGS);
     }
 
     private static void open(long section, short[] cells) {
@@ -342,9 +396,14 @@ final class ClientExplored {
         return drawn().cubes();
     }
 
+    /** The box round all that is drawn, or empty while there is nothing. */
+    static Optional<BoundingBox> reach() {
+        return drawn().reach();
+    }
+
     /** The lowest row of the lowest cube that anything is known of. */
     static int lowest() {
-        return drawn().reach().map(BoundingBox::minY).orElse(Integer.MAX_VALUE);
+        return reach().map(BoundingBox::minY).orElse(Integer.MAX_VALUE);
     }
 
     static int highestSpace() {

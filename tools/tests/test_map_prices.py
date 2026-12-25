@@ -41,7 +41,6 @@ NOT_PRICES = {
     ("dubnium", "$80,000"): UNBUILT,
     ("seaborgium", "$125,000"): UNBUILT,
     ("amazonite", "$250,000"): UNBUILT,
-    ("map-x-ray", "$50,000"): UNBUILT,
 }
 
 FIGURE = re.compile(r"\$\s?\d[\d,.]*\w*")
