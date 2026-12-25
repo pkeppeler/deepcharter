@@ -372,6 +372,16 @@ final class ScannerMap {
         return flatColour(look, ore);
     }
 
+    /** The flat mark of a cell that is neither rock nor space, for a view that shows no textures (#2292). */
+    static int markColour(ScannerLook look, Cell cell) {
+        return switch (cell) {
+            case Cell.Ore ore -> oreMark(look, ore);
+            case Cell.Find find -> findMark(look, find);
+            case Cell.Air _, Cell.Rock _, Cell.Lava _, Cell.LavaNear _, Cell.Gas _, Cell.FindGlint _ ->
+                flatColour(look, cell);
+        };
+    }
+
     /** Opaque ARGB for a cell with no usable sprite; ore gets its own colour per ore, falling back to a generic one. */
     private static int flatColour(ScannerLook look, Cell cell) {
         return switch (cell) {

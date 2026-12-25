@@ -91,7 +91,7 @@ public class CrewMapScenario extends EvidenceScenario {
                 Waypoints.handle(mate.player(), new Share(1, true));
             });
             CrewMapScene.fit(singleplayer, false);
-            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, false));
+            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, false, false));
             WaypointScene.give(
                     context,
                     singleplayer,

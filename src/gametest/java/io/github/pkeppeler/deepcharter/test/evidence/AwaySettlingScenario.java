@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Ledger;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Pending;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Report;
 import io.github.pkeppeler.deepcharter.outpost.SettlingTuning;
+import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -126,9 +127,15 @@ public class AwaySettlingScenario extends EvidenceScenario {
             screenshot(context, "away-1b-the-barrel-of-coal");
             context.setScreen(() -> null);
 
-            // The lamps go out.
+            // The lamps go out, and the pod's shaft is left open above the hall's hatch. A shaft this tall counts as
+            // outside, so creatures reach what the hall holds (ADR 0135).
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
+                RoomCarver.carve(
+                        one,
+                        scene.floor().above(2),
+                        scene.floor().above(ShellTuning.DEFAULT.openSpan() + 8),
+                        Blocks.AIR.defaultBlockState());
                 for (BlockPos lamp : LAMPS) {
                     RoomCarver.carve(
                             one,
