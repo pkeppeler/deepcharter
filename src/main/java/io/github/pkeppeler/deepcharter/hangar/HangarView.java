@@ -141,10 +141,8 @@ public record HangarView(
 
     /** What a pick at the paint shop would do to the served pod, so the screen shows a price only where one applies. */
     public enum PaintOffer {
-        /** No pod the player may use is parked at the console. */
+        /** No pod of the charter is parked at the console. */
         NO_POD,
-        /** The pod has no registration: it wears no paint. */
-        UNREGISTERED,
         /** The pod is a wreck: restore it first. */
         WRECK,
         /** The pod's coat is from another version of the mod. */
