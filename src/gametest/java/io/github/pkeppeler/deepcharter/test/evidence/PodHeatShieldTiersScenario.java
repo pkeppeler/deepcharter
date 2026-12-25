@@ -81,7 +81,7 @@ public class PodHeatShieldTiersScenario extends EvidenceScenario {
             context.clickScreenButton("HEAT SHIELD  T1");
             hold(context);
             screenshot(context, "heat-shield-prices");
-            context.clickScreenButton("BUY TIER 2  $2,625  TRADES IN T1 (-$375)");
+            context.clickScreenButton("BUY TIER 2  $2,625  T1 -$375");
             ClientWait.until(
                     context,
                     "the heat shield tier 2 installed",

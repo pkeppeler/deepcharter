@@ -107,7 +107,7 @@ public class RepairStationTest {
             Map.entry(Consumable.PLASTIC_EXPLOSIVES, 400L),
             Map.entry(Consumable.BLASTING_CHARGE, 60L),
             Map.entry(Consumable.SHAPED_CHARGE, 175L),
-            Map.entry(Consumable.QUANTUM_TELEPORTER, 1_100L),
+            Map.entry(Consumable.QUANTUM_TELEPORTER, 1_125L),
             Map.entry(Consumable.MATTER_TRANSMITTER, 2_600L),
             Map.entry(Consumable.THROWN_FLARE, 12L),
             Map.entry(Consumable.THROWN_DECOY, 25L),
