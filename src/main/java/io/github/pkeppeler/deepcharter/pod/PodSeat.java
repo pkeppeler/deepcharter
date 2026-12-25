@@ -36,8 +36,8 @@ public enum PodSeat {
     }
 
     /**
-     * True when {@code rider} minds the pod ({@link PodSeats#onWatch}): the pilot, or an operator alone aboard. They see
-     * the pod's hull, fuel, cargo and depth and hear its alarms.
+     * True when {@code rider} minds the pod ({@link PodSeats#onWatch}): the pilot, or an operator alone aboard. They
+     * see the pod's hull, fuel, cargo and depth and hear its alarms.
      */
     public static boolean showsPodStatus(PodEntity pod, Entity rider) {
         return find(pod, rider)

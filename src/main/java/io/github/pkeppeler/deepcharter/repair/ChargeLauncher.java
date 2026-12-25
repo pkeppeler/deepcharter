@@ -174,7 +174,9 @@ public final class ChargeLauncher {
                 margin);
     }
 
-    /** How near a flight passes something and strikes it, {@code tick} ticks out ({@code ProjectileUtil.computeMargin}). */
+    /**
+     * How near a flight passes something and strikes it, {@code tick} ticks out ({@code ProjectileUtil.computeMargin}).
+     */
     private static float margin(int tick) {
         return Math.clamp((tick - 2) / MARGIN_TICKS, 0f, STRIKE_MARGIN);
     }

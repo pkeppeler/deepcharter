@@ -111,7 +111,9 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
 
     /** The pod whose operator fired it (#923), or null for one thrown, dropped or set by hand. */
     private @Nullable PodEntity launcher;
-    /** The creature a fired charge has struck, or null: it is then spent, even when it lands on nothing it can clear. */
+    /**
+     * The creature a fired charge has struck, or null: it is then spent, even when it lands on nothing it can clear.
+     */
     private @Nullable Component struck;
 
     public ThrownKitEntity(EntityType<? extends ThrownKitEntity> type, Level level) {

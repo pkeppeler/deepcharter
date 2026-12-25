@@ -107,7 +107,10 @@ public final class OperatorHud {
             return aim.flatMap(ChargeLauncher.Aim::refusal).isPresent();
         }
 
-        /** The panel's three lines: what is loaded, whether it fires and why not, and what to do; empty ones draw nothing. */
+        /**
+         * The panel's three lines: what is loaded, whether it fires and why not, and what to do; empty ones draw
+         * nothing.
+         */
         List<Component> lines(PodEntity pod, LocalPlayer player) {
             if (thrown) {
                 return List.of(line("thrown"), line("thrown_takes"), line("thrown_takes_too"));

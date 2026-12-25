@@ -64,8 +64,8 @@ public final class LauncherScene {
     }
 
     /**
-     * Brings the hall's roof down to {@code rows} over the floor, or with 0 makes the hall a bore of a Badger's own size,
-     * 4 wide and 3 tall, from the pod on.
+     * Brings the hall's roof down to {@code rows} over the floor, or with 0 makes the hall a bore of a Badger's own
+     * size, 4 wide and 3 tall, from the pod on.
      */
     public static void lowerRoof(ServerLevel level, int rows) {
         boolean bore = rows == 0;

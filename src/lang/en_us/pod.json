@@ -1,8 +1,8 @@
 {
   "deepcharter.pod.seat.theirs": "%s has the controls now",
   "deepcharter.pod.seat.yours": "You have the controls: you fly the pod now",
-  "hud.deepcharter.operator.thrown_takes_too": "plastic and seated charges",
-  "hud.deepcharter.operator.thrown_takes": "The launcher takes dynamite,",
+  "hud.deepcharter.operator.thrown_takes_too": "blasting or shaped",
+  "hud.deepcharter.operator.thrown_takes": "Load dynamite, plastic,",
   "hud.deepcharter.operator.thrown": "THROWN BY HAND ONLY",
   "hud.deepcharter.operator.in_the_way_fix": "Aim past them",
   "hud.deepcharter.operator.in_the_way": "SOMEONE IS IN THE WAY",

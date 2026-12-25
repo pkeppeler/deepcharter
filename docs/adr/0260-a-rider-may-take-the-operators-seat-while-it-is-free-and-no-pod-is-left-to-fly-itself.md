@@ -14,7 +14,9 @@ The operator's seat was the third aboard's, so its launcher needed three players
 
 - **The operator's seat can be chosen.** The pod screen has a button for it. The rider who takes it holds that seat; everyone else holds the pilot's and the navigator's in their order. So two players are a pilot and an operator, and who boards a pod whose only rider is at the launcher pilots it.
 - **Coming back takes nobody's seat.** A rider who leaves the launcher goes last in the order: the controls if nobody holds them, otherwise the navigator's seat.
-- **No pod is left to fly itself.** A pilot leaves the controls only while the pod is at rest, with a crewmate aboard too, who may not be looking. A lone operator whose pod loses its floor is back at the controls on that tick, and is told.
+- **No pod is left to fly itself.** A pilot may leave the controls in flight only when another player aboard takes them; alone, only while the pod is at rest. A lone operator whose pod loses its floor is back at the controls on that tick, and is told.
+- **Whoever becomes the pilot by someone else's move is told,** with a sound, and so is the operator.
+- **A lone operator minds the pod.** `PodSeats.onWatch` is the pilot, or with nobody at the controls the operator alone aboard. The gauges, the alarms and the lines about the hull go to them.
 - **The server holds it in the seat assignment** (`PodSeats`), which clients already read. It is not saved: a loaded pod seats its riders in boarding order, and a lone rider is its pilot.
 - **`PodEntity` changes in three places,** which the M2 rules otherwise freeze: `getControllingPassenger` asks for the pilot's seat and not the first passenger, a rider is placed by seat, and a rider's own use click passes through the pod to the item in hand. With a seat free it was taken as boarding again, so a lone pilot of a Prospector or a Badger could use no item from the seat. Nothing else in the entity knows of it.
 
@@ -26,5 +28,4 @@ The operator's seat was the third aboard's, so its launcher needed three players
 
 ## Consequences
 
-- A lone operator sees no gauges and hears no alarms: they are the pilot's.
-- Code that means "a person is aboard" asks for the first passenger, and code that means "someone flies it" asks for the controlling one. After this they differ.
+- Code that means "a person is aboard" asks for the first passenger, and code that means "someone flies it" asks for the controlling one, and code that tells someone about the pod asks `onWatch`. After this they differ.

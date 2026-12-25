@@ -4154,18 +4154,22 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 |---|---|---|
 | TOO CLOSE TO THE POD | the blast would reach the pod | aim farther off |
 | WON'T STICK TO A ROOF | it would hit the underside of a block | a wall or a floor |
-| NOTHING IN RANGE | nothing to stick to within 48 blocks | nearer rock |
+| NOTHING WITHIN 48 M | nothing to stick to within the launcher's reach | nearer rock |
+| SOMEONE IS IN THE WAY | a crewmate, an animal or another pod is in the line of fire, and would turn the charge back | past them |
+| THROWN BY HAND ONLY | a flare, a decoy or a thrown charge is in hand | dynamite, plastic, a blasting or a shaped charge |
 | NO DENSESTONE THERE | a blasting or shaped charge at plain rock | dynamite |
 | NO ROCK TO CLEAR | dynamite or plastic where no natural rock lies | natural rock only |
 | LAVA BEHIND IT | a shaped charge whose run ends on lava | a blasting charge |
 
-**It sees over the pod and holds still.** In the chase view the operator's camera stands over the pod where there is room, so the pod is not in front of the target; in a bore there is no room, and the view is the chase view every seat has. The operator's view does not turn with the pod or settle behind it, as every other seat's does, and a shot does not carry the pod's speed. So a mark held while the pilot drives is where the charge lands.
+**It sees past the pod and holds still.** In the chase view the operator's camera stands over the pod, so the pod is not in front of the target. Where there is no room over it, under a low roof or in a bore, the camera goes to the launcher's sight, just past the hull along the view ([ADR 0169](../adr/0169-a-chase-view-with-no-room-behind-the-rider-goes-to-its-eyes-through-one-mixin.md)). The operator's view does not turn with the pod or settle behind it, as every other seat's does, and a shot does not carry the pod's speed. So a mark held while the pilot drives is where the charge lands.
 
-**Near is the pilot's, far is the operator's.** A charge that would reach its own pod is refused, so the launcher does not replace the charge set under the pod. A pod that moves into the blast after the shot is told to get clear, and is hit as by any other charge.
+**Near is the pilot's, far is the operator's.** A charge that would reach its own pod is refused, so the launcher does not replace the charge set under the pod. A pod that moves into the blast after the shot is hit as by any other charge: its operator is told to get clear as the charge lands, and its pilot is warned for as long as the pod is in reach.
 
-**Against creatures (A).** A fired charge that strikes a creature takes 6 health from it: it pops a drifter (4) and ends a Retained (12) in two. It is then spent even where it finds nothing to clear, or a blasting charge over plain rock would be a round that costs nothing. And every charge's blast, however it was set, now harms the creatures in its reach by the rule a hull has, 8 at the blast and less with distance. [Drifters](#drifters-and-the-alarm-973-a) had promised that since #973 and it was not so. The Retained do not feel a blast, by their own rule. A drifter popped raises the alarm, as any kill does.
+**Against creatures (A).** A fired charge that strikes a creature takes 6 health from it: it pops a drifter (4) and ends a Retained (12) in two. It is then spent even where it finds nothing to clear, and the bar says what it hit and what stopped it, or a blasting charge over plain rock would be a round that costs nothing. And every charge's blast, at rest under a pod, dropped, set by hand, thrown or fired, now harms the creatures in its reach by the rule a hull has, 8 at the blast and less with distance. [Drifters](#drifters-and-the-alarm-973-a) had promised that since #973 and it was not so. The Retained do not feel a blast, by their own rule. A drifter popped raises the alarm, as any kill does.
 
-**Alone, or two.** A lone pilot lands, takes the seat from the pod's screen, fires and takes the controls back. Two players are a pilot and an operator.
+**Alone, or two.** A lone pilot lands, takes the seat from the pod's screen, fires and takes the controls back. Alone at the launcher they keep the pod's gauges and alarms. Two players are a pilot and an operator, and they can change over in flight.
+
+**Heard and seen from the seat.** A charge's blast carries 64 blocks, past the launcher's reach, and is no louder beside it than before.
 
 **What it costs, and why it is no cheap drill.** A shot costs what the same charge costs dropped, and clears the same cells:
 

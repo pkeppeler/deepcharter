@@ -186,8 +186,8 @@ public final class PodSeats {
 
     /**
      * The player who minds the pod: its pilot, or, with nobody at the controls, the operator alone aboard. The gauges,
-     * the alarms and every line about the hull are theirs, so a lone operator is not blind to their own pod (#923). Null
-     * with neither; on a client, null too for a pilot it has not loaded.
+     * the alarms and every line about the hull are theirs, so a lone operator is not blind to their own pod (#923).
+     * Null with neither; on a client, null too for a pilot it has not loaded.
      */
     public static @Nullable Player onWatch(PodEntity pod) {
         Entity pilot = atTheControls(pod);
