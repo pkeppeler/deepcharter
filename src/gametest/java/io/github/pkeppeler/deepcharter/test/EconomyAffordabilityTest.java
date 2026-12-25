@@ -72,8 +72,10 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.QUANTUM_TELEPORTER, new Target(true, 0.64, 0.85)),
             Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.106, 0.42)),
             Map.entry(Consumable.BLASTING_CHARGE, new Target(false, 0.07, 0.28)),
-            // A layer 2 and 3 tool (#526), so it is held to layer 2.
-            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.1, 0.42)),
+            // A layer 2 and 3 tool (#526), so it is held to layer 2. (A) A dive there earns 1% more over 25 starts than
+            // over
+            // five (#2418), and the price cannot follow: it stays under three blasting charges.
+            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.099, 0.42)),
             Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.106, 0.42)),
             // The stronger nanobots (#1671): MK 2 for the hulls of layers 2 and 3; MK 3 for the big hulls
             // of the Prospector era.
