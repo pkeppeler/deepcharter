@@ -92,7 +92,7 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 mouth.subtract(aside.scale(0.8)));
     }
 
-    /** A slab and a stair, each with dug rock at its side, in a dark room. */
+    /** A slab and a stair, each with dug rock at its side, in the test's room: its lit backdrop shows any gap. */
     private void partialBlocks(ClientGameTestContext context, TestServerContext server, BlockPos corner) {
         BlockPos rock = corner.offset(4, 1, 5);
         server.runOnServer(minecraftServer -> {

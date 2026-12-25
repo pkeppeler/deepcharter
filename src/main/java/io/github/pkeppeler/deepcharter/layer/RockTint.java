@@ -165,6 +165,9 @@ public final class RockTint {
                             new Contact(Style.INTERBEDDED, 24, 0),
                             new Contact(Style.SHORT_GRADIENT, 16, 0))));
 
+    /** {@link #columnCast} by row of layer 3: a section's mesh asks for it once an open block. */
+    private static final int[] COLUMN_CASTS = columnCasts();
+
     private RockTint() {}
 
     /** The colour of {@code rock} where no depth tells: its own, and {@link #NEUTRAL} for a rock that is not tinted. */
@@ -194,21 +197,29 @@ public final class RockTint {
 
     /**
      * The colour that turns layer 3's columns, drawn in the Garden's basalt, into that of the zone at height {@code y}:
-     * the core's tint there over its home tint, with the brightest channel left whole. The lining a cavern has and the
-     * columns a shaft shows take the same one, so the two read as one rock (#2485).
+     * the core's tint there over its home tint, with the brightest channel left whole; {@link #NEUTRAL} out of the
+     * layer's rows. The lining a cavern has and the columns a shaft shows take the same one, so the two read as one
+     * rock (#2485).
      */
     public static int columnCast(int y) {
-        int zone = of(LayerBlocks.BASALT_CORE.defaultBlockState(), y);
+        int row = y - CampaignBands.LAYER_3.minY();
+        return row >= 0 && row < COLUMN_CASTS.length ? COLUMN_CASTS[row] : NEUTRAL;
+    }
+
+    private static int[] columnCasts() {
+        int[] casts = new int[CampaignBands.LAYER_3.height()];
         int home = home(LayerBlocks.BASALT_CORE);
-        float most = 0f;
-        for (int shift = 16; shift >= 0; shift -= 8) {
-            most = Math.max(most, ratio(zone, home, shift));
+        for (int row = 0; row < casts.length; row++) {
+            int zone = of(LayerBlocks.BASALT_CORE.defaultBlockState(), CampaignBands.LAYER_3.minY() + row);
+            float most = 0f;
+            for (int shift = 16; shift >= 0; shift -= 8) {
+                most = Math.max(most, ratio(zone, home, shift));
+            }
+            for (int shift = 16; shift >= 0; shift -= 8) {
+                casts[row] |= Math.round(ratio(zone, home, shift) / most * 0xFF) << shift;
+            }
         }
-        int cast = 0;
-        for (int shift = 16; shift >= 0; shift -= 8) {
-            cast |= Math.round(ratio(zone, home, shift) / most * 0xFF) << shift;
-        }
-        return cast;
+        return casts;
     }
 
     private static float ratio(int zone, int home, int shift) {

@@ -22,7 +22,8 @@ The four slanted sides of a column also came out near black, a limit round 2 of 
 - **One vertical column of blocks has one look**, picked by x and z alone, so a column runs on from block to block. Picked per block, as the lining was before, a wall seen from above read as loose shards. The price is that a column repeats its texture and its joint every block.
 - **A side against lava is one whole face of the body.** A lava source hides the rock it lies against but for a slit over it, and flowing lava at half height leaves about half of that dark face in sight. Lava is up to 6% of the layer's rock, buried: columns there would draw about ten faces where nobody can look.
 - **A column's face takes the light of the open cell it looks into**, with no ambient occlusion.
-- **A shaft keeps its zone's colour.** The core's columns are multiplied by its zone's tint over its home tint (`RockTint`), so a shaft in the Spore Fields or the Quiet has the cast its cubes had. The lining is untinted, as before.
+- **The rock takes its zone's colour, dug or lined** ([#2485](https://github.com/pkeppeler/deepcharter/issues/2485), amended 2026-12-25). The columns are multiplied by the core's tint at their height over its home tint (`RockTint.columnCast`), the core's and the lining's alike, so a shaft in the Spore Fields or the Quiet has the cast its cubes had and the cavern beside it has the same. The Garden's cast is white: nothing changes there. The scanner reads the same function, so its lined cells take the cast too.
+- **The core draws the face its neighbour leaves out** ([#2494](https://github.com/pkeppeler/deepcharter/issues/2494), amended 2026-12-25). For culling the core is a full cube, so a slab, a stair or any other block that leaves part of its cell open drops the face it has against the core, and down the groove one looked into it. The model emits that very face, from the neighbour's own model, wherever the game's own rule (`Block.shouldRenderFace`) left it out. Lava is no such block and keeps its rule.
 - **The core is columned in layer 3's rows only** (`CampaignBands.LAYER_3`), as `RockTint` colours a rock by its rows.
 - **The lining stays one block deep.** The body hides whatever is behind it, so a deeper lining would look the same and only change what a digger picks up.
 
@@ -31,6 +32,9 @@ The four slanted sides of a column also came out near black, a limit round 2 of 
 - **Turning the core beside a dug block into `columnar_basalt` on the server.** It would change what a player digs up and sells. The lining does not hide light, so it would also change the light, and let lava behind a shaft's wall shine through. It writes blocks round every block the drill takes, and a shaft dug before the change would stay plain.
 - **A second lining block deep in worldgen.** It moves the see-through limit from two blocks to four and changes the drops, the light and the cost of the band.
 - **A bigger core box in the block model.** A fixed model cannot be flush with rock and set back from air, so either the slots stay or the box shows in front of the columns.
+
+- **A neutral lining, with dug rock following it** (#2485). Dug and lined rock match as well, but then a shaft in the Quiet looks like one in the Garden and the Spore Fields lose the green they have had since #1551. Ore in the wall would still take its host's zone tint, so its blocks would stand out.
+- **A body flush with a partial neighbour's side, as beside lava** (#2494). It closes the gap too, but a slab would take the columns off the whole side, the open half included.
 
 ## What it draws
 
@@ -47,6 +51,8 @@ Faces within 24 blocks of the camera in the `columnar-surfaces` scenario, after 
 | Seam to layer 4 | 117,741 | 68,443 |
 
 The fall comes from the caverns' lining, which drew every side of every column. Core gets dearer: a block in a shaft's flat wall draws 4 to 9 faces, by its look and turn, where its cube drew 1.
+
+The amendments of 2026-12-25 draw no more in generated ground: the `columnar-zones` views have the same faces before and after. A block that leaves a face out against the core adds that face.
 
 ## Consequences
 
