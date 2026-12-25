@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -158,7 +159,7 @@ public class PodCoatTest {
                             Unpooled.wrappedBuffer(Arrays.copyOf(optionBytes, optionBytes.length - 1), badPaint)));
         }
         HangarView repaint =
-                new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.REPAINT, HangarView.Job.NONE);
+                HangarViews.of(HangarView.MoleState.NONE, HangarView.PaintOffer.REPAINT, HangarView.Job.NONE);
         ByteBuf view = Unpooled.buffer();
         HangarView.STREAM_CODEC.encode(view, repaint);
         expect(

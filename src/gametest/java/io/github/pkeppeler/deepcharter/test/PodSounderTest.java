@@ -792,10 +792,10 @@ public class PodSounderTest {
     public void theTiersHaveTheirPrices(GameTestHelper helper) {
         long one = UpgradeTuning.DEFAULT.price(ComponentTrack.SOUNDER, 1);
         long two = UpgradeTuning.DEFAULT.price(ComponentTrack.SOUNDER, 2);
-        if (one != 400 || two != 1000 || ComponentTrack.SOUNDER.maxTier() != 2) {
+        if (one != 800 || two != 2000 || ComponentTrack.SOUNDER.maxTier() != 2) {
             throw failure(
                     helper,
-                    "the sounder's tier 1 costs $400 and its tier 2 costs $1,000 over 2 tiers, it costs $%s and $%s over %s",
+                    "the sounder's tier 1 costs $800 and its tier 2 costs $2,000 over 2 tiers, it costs $%s and $%s over %s",
                     one,
                     two,
                     ComponentTrack.SOUNDER.maxTier());

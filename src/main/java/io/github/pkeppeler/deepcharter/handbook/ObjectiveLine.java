@@ -245,7 +245,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                             .isPresent(),
                             line("low_fuel", bound("key.jump")));
                 case DRIVING_HOLD_FULL ->
-                    when(state, below() && driven.filter(Facts::holdFull).isPresent(), line("hold_full"));
+                    driven.filter(pod -> below() && holdFull(pod))
+                            .flatMap(pod -> verdict(state, Optional.of(holdFullLine(pod))));
                 case TUG_TO_MOLE ->
                     tugFreeToFetch(driven) && slot.isPresent() && (moleBelow() || !moleHere())
                             ? verdict(state, Optional.of(toTheMole()))
@@ -533,6 +534,15 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private static boolean holdFull(PodEntity pod) {
             int slots = PodStats.of(pod).cargoSlots();
             return slots > 0 && pod.cargoUsed() >= slots;
+        }
+
+        /** A full hold's line; one over its bay's size (#2267) says how many stacks to sell before it takes more. */
+        private static ObjectiveLine holdFullLine(PodEntity pod) {
+            int slots = PodStats.of(pod).cargoSlots();
+            int used = pod.cargoUsed();
+            return PodCargo.isOver(used, slots)
+                    ? plain(key("hold_over", slots, used, PodCargo.toGo(used, slots)))
+                    : plain(key("hold_full"));
         }
 
         /**

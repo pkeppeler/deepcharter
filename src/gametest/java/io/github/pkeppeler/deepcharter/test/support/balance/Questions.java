@@ -280,15 +280,16 @@ public final class Questions {
             }
             double least = Limits.value(loss.range() + "_least");
             double most = Limits.value(loss.range() + "_most");
-            boolean low = loss.minutes() < least;
-            if (low || loss.minutes() > most) {
+            boolean low = loss.least() < least;
+            double figure = low ? loss.least() : loss.most();
+            if (low || figure > most) {
                 misses.put(
                         "stakes layer %d, %s, %s".formatted(layer, loss.what(), low ? "too cheap" : "too dear"),
                         new Miss(
-                                loss.minutes(),
+                                figure,
                                 low,
                                 "%s costs %.1f minutes of digging in layer %d, and it should cost %s to %s."
-                                                .formatted(loss.what(), loss.minutes(), layer, least, most)
+                                                .formatted(loss.what(), figure, layer, least, most)
                                         + ADD_NOTHING));
             }
         }

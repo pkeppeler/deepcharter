@@ -114,14 +114,14 @@ public class PodFuelTripTest {
     }
 
     /**
-     * (#1596) The same litres last 70% of the time in every activity, and the tank ladder is flatter: 10, 13, 17, 22,
-     * 30, 45 and 65 L, so tier 2 no longer makes fuel a non-issue.
+     * (#1596) The same litres last 70% of the time in every activity, and the tank ladder is flatter: 10, 13, 17, 25,
+     * 36, 50 and 70 L, so tier 2 no longer makes fuel a non-issue.
      */
     @GameTest
     public void theSameLitresLastSeventyPercentAsLongAndTheTankLadderIsFlatter(GameTestHelper helper) {
         PodStats stock = PodStats.base();
         expectTankLitres(helper, stock.tankLitres(), 10f);
-        float[] tanks = {10f, 13f, 17f, 22f, 30f, 45f, 65f};
+        float[] tanks = {10f, 13f, 17f, 25f, 36f, 50f, 70f};
         for (int tier = 0; tier < tanks.length; tier++) {
             PodStats stats = EarlyRunModel.mole(0, tier, 0);
             expectTankLitres(helper, stats.tankLitres(), tanks[tier]);

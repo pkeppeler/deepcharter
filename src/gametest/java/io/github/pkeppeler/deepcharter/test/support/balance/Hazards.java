@@ -130,7 +130,18 @@ final class Hazards {
 
     private void gas(double pockets, int depth, float share, boolean heard) {
         double met = PodSounder.tier(pod) > 0 && heard ? pockets * (1 - pilot.get(Assumption.GAS_HEARD)) : pockets;
-        hit(met, gasHit(fit, depth, share));
+        double blast = gasHit(fit, depth, share);
+        int shield = PodHeatShield.tier(pod);
+        double soaks = shield == 0
+                ? 0
+                : met * blast * PodHeatShieldTuning.DEFAULT.tier(shield).gasShare();
+        if (soaks > 0) {
+            float hullPerBrick = PodHeatShieldTuning.DEFAULT.tier(shield).hullPerBrick();
+            double soaked = Math.min(soaks, bricks * hullPerBrick);
+            bricks -= soaked / hullPerBrick;
+            blast -= soaked / met;
+        }
+        hit(met, blast);
         paused += met * PodSounder.bleedPauseTicks(pod) / TICKS_PER_SECOND;
     }
 

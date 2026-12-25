@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntToLongFunction;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -43,6 +44,11 @@ public final class Economy {
     /** A thing sold by the unit, for {@code dollars} each. */
     public static Cost.Rate rate(String id, Cost.Kind kind, long dollars) {
         return add(new Cost.Rate(id(id), kind, dollars), CALLER.getCallerClass());
+    }
+
+    /** What a loss costs, {@code at} the depth it happened, in metres. */
+    public static Cost.ByDepth byDepth(String id, IntToLongFunction at) {
+        return add(new Cost.ByDepth(id(id), at), CALLER.getCallerClass());
     }
 
     /** Loads classes that register entries, so that every price is known before the registry closes. */
