@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -28,7 +29,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.AABB;
 
 /**
  * Which parked pod a pod terminal serves a player (#1657): the fuel pump fills it, the repair station mends and fits
@@ -76,14 +76,15 @@ public final class PodPick {
     /** Each player's active pod, by player UUID. Server thread only. */
     private static final Map<UUID, UUID> ACTIVE = new HashMap<>();
 
-    /** Where a parked pod must stand for a terminal of a type to serve it: with its position in one of these. */
-    @FunctionalInterface
-    public interface Reach {
-        List<AABB> areas(ServerLevel level, BlockPos terminal);
-    }
+    /**
+     * A terminal type that serves other pods than those parked round it: of those {@code standing} finds for it, and
+     * never one that does not pass {@code only}.
+     */
+    private record Bay(
+            BiFunction<ServerLevel, BlockPos, List<PodEntity>> standing,
+            BiPredicate<PodEntity, Optional<Charter>> only) {}
 
-    private static final Map<Identifier, Reach> REACHES = new HashMap<>();
-    private static final Map<Identifier, BiPredicate<PodEntity, Optional<Charter>>> ONLY = new HashMap<>();
+    private static final Map<Identifier, Bay> BAYS = new HashMap<>();
     private static final Set<Identifier> TYPES = new HashSet<>();
     private static final Map<Identifier, BiPredicate<PodEntity, Optional<Charter>>> WORKS_ON = new HashMap<>();
 
@@ -113,13 +114,14 @@ public final class PodPick {
     }
 
     /**
-     * As {@link #register(TerminalType)}, for a terminal that serves the pods in {@code reach} and never serves
-     * or offers one that does not pass {@code only}.
+     * As {@link #register(TerminalType)}, for a terminal that serves the pods {@code standing} finds, in place of
+     * those round it, and never serves or offers one that does not pass {@code only}.
      */
-    public static void registerWithReach(
-            TerminalType type, Reach reach, BiPredicate<PodEntity, Optional<Charter>> only) {
-        REACHES.put(type.id(), reach);
-        ONLY.put(type.id(), only);
+    public static void registerWithBay(
+            TerminalType type,
+            BiFunction<ServerLevel, BlockPos, List<PodEntity>> standing,
+            BiPredicate<PodEntity, Optional<Charter>> only) {
+        BAYS.put(type.id(), new Bay(standing, only));
         register(type);
     }
 
@@ -154,42 +156,40 @@ public final class PodPick {
                 pick(player, parked, pods).map(Entity::getUUID));
     }
 
-    /** The pods parked at the terminal at {@code pos}, where its type reaches, that {@code charter} may use. */
+    /** The pods parked for the terminal at {@code pos} that {@code charter} may use. */
     private static List<PodEntity> parked(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
-        Reach reach = player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
-                ? REACHES.get(terminal.type().id())
-                : null;
-        return reach == null
-                ? Terminals.parkedPods(player.level(), pos, charter)
-                : Terminals.parkedPods(player.level(), pos, charter, reach.areas(player.level(), pos));
+        return forType(BAYS, player, pos)
+                .map(bay -> Terminals.parkedAmong(bay.standing().apply(player.level(), pos), pos, charter))
+                .orElseGet(() -> Terminals.parkedPods(player.level(), pos, charter));
     }
 
     /** The pods of {@code parked} the terminal at {@code pos} may serve at all. */
     private static List<PodEntity> allowed(
             ServerPlayer player, BlockPos pos, List<PodEntity> parked, Optional<Charter> charter) {
-        BiPredicate<PodEntity, Optional<Charter>> only =
-                player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
-                        ? ONLY.get(terminal.type().id())
-                        : null;
-        return only == null
-                ? parked
-                : parked.stream().filter(pod -> only.test(pod, charter)).toList();
+        return forType(BAYS, player, pos)
+                .map(bay -> parked.stream()
+                        .filter(pod -> bay.only().test(pod, charter))
+                        .toList())
+                .orElse(parked);
     }
 
     /** The pods of {@code parked} the terminal at {@code pos} can work on, or all of them when it can on none. */
     private static List<PodEntity> offered(
             ServerPlayer player, BlockPos pos, List<PodEntity> parked, Optional<Charter> charter) {
-        BiPredicate<PodEntity, Optional<Charter>> worksOn =
-                player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
-                        ? WORKS_ON.get(terminal.type().id())
-                        : null;
         List<PodEntity> allowed = allowed(player, pos, parked, charter);
-        if (worksOn == null) {
-            return allowed;
-        }
-        List<PodEntity> fit =
-                allowed.stream().filter(pod -> worksOn.test(pod, charter)).toList();
-        return fit.isEmpty() ? allowed : fit;
+        return forType(WORKS_ON, player, pos)
+                .map(worksOn -> allowed.stream()
+                        .filter(pod -> worksOn.test(pod, charter))
+                        .toList())
+                .filter(fit -> !fit.isEmpty())
+                .orElse(allowed);
+    }
+
+    /** What {@code byType} holds for the type of the terminal at {@code pos}. */
+    private static <T> Optional<T> forType(Map<Identifier, T> byType, ServerPlayer player, BlockPos pos) {
+        return player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
+                ? Optional.ofNullable(byType.get(terminal.type().id()))
+                : Optional.empty();
     }
 
     /** The pod of {@code pods} to serve {@code player}. Drops their active pod once it is not {@code parked}. */

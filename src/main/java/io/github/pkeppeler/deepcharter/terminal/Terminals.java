@@ -189,9 +189,11 @@ public final class Terminals {
      */
     public static boolean isParkedAt(PodEntity pod, BlockPos pos) {
         double radius = TerminalTuning.DEFAULT.parkedRadius();
-        return !pod.flying()
-                && !pod.drilling()
-                && pod.position().distanceToSqr(Vec3.atCenterOf(pos)) <= radius * radius;
+        return isStill(pod) && pod.position().distanceToSqr(Vec3.atCenterOf(pos)) <= radius * radius;
+    }
+
+    private static boolean isStill(PodEntity pod) {
+        return !pod.flying() && !pod.drilling();
     }
 
     /**
@@ -221,23 +223,12 @@ public final class Terminals {
     }
 
     /**
-     * As {@link #parkedPods(ServerLevel, BlockPos, Optional)}, for a terminal that serves the pods standing in {@code
-     * areas} in place of those round it.
+     * As {@link #parkedPods(ServerLevel, BlockPos, Optional)}, of the pods in {@code standing} in place of those round
+     * the terminal.
      */
-    static List<PodEntity> parkedPods(ServerLevel level, BlockPos pos, Optional<Charter> charter, List<AABB> areas) {
-        AABB round = areas.stream().reduce(AABB::minmax).orElseThrow();
-        // entity-query: the hangar's areas, within 24 blocks of a console the player stands within reach of, so the
-        // chunks are entity-ticking
+    static List<PodEntity> parkedAmong(List<PodEntity> standing, BlockPos pos, Optional<Charter> charter) {
         return usable(
-                nearestFirst(
-                        pos,
-                        level.getEntitiesOfClass(
-                                PodEntity.class,
-                                round,
-                                pod -> !pod.flying()
-                                        && !pod.drilling()
-                                        && areas.stream().anyMatch(area -> area.contains(pod.position())))),
-                charter);
+                nearestFirst(pos, standing.stream().filter(Terminals::isStill).toList()), charter);
     }
 
     /** The pods of {@code parked} that {@code charter} may use, its own first. */

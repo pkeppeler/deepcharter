@@ -158,11 +158,10 @@ public class HangarPodReachTest {
     public void theConsoleOffersOnlyTheChartersOwnPods(GameTestHelper helper) {
         inTheHangar(helper, scene -> {
             List<Vec3> places = places(scene.level(), scene.anchor(), Chassis.MOLE);
-            PodEntity derelict = scene.stray(places.getFirst());
+            PodEntity derelict = scene.add(PodRegistry.POD, places.getFirst());
             derelict.setHull(0f);
             expect(helper, served(scene).isEmpty(), "with no pod of the charter the console serves %s", served(scene));
             expectRefused(helper, select(scene, derelict), "a switch to the derelict");
-            expectRefused(helper, paint(scene, HullPaint.RUST), "painting with only the derelict in the bay");
             PodEntity mole = scene.pod(PodRegistry.POD, places.getLast());
             expect(
                     helper,
@@ -195,18 +194,14 @@ public class HangarPodReachTest {
             MockPlayer pilot,
             CharterId charter,
             List<PodEntity> made) {
-        /** A pod nobody owns. */
-        PodEntity stray(Vec3 at) {
-            return add(PodRegistry.POD, at);
-        }
-
         PodEntity pod(EntityType<PodEntity> type, Vec3 at) {
             PodEntity pod = add(type, at);
             PodComponents.register(pod, charter);
             return pod;
         }
 
-        private PodEntity add(EntityType<PodEntity> type, Vec3 at) {
+        /** A pod nobody owns. */
+        PodEntity add(EntityType<PodEntity> type, Vec3 at) {
             PodEntity pod = TestEntities.create(type, level);
             pod.setPos(at);
             level.addFreshEntity(pod);

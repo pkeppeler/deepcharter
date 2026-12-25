@@ -112,7 +112,7 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
         TerminalActions.register(TYPE, TowJob.TAKE_JOB, TowJob::take);
-        PodPick.registerWithReach(TYPE, Hangar::podAreas, HangarTerminal::isCharters);
+        PodPick.registerWithBay(TYPE, Hangar::podsAtBay, HangarTerminal::isCharters);
         TerminalWares.register(TYPE, TAKE_MOLE, ware(TAKE_MOLE), "screen.deepcharter.hangar.about.take_mole");
         TerminalWares.register(
                 TYPE, RESTORE_WRECK, ware(RESTORE_WRECK), "screen.deepcharter.hangar.about.restore_wreck");
@@ -527,29 +527,19 @@ public final class HangarTerminal {
 
     /**
      * Moves the charter's parts to its bigger pod (#1681, SPEC section 7: parts move over when you change chassis).
-     * Exactly two of the charter's working pods must stand in reach of the console ({@link Hangar#podAreas}), with
-     * nobody aboard, on chassis of different caps: the parts go from the smaller to the bigger. The player names no
-     * pod, so the client sends nothing the server must trust. Each track's better part ends on the bigger pod and the
-     * one it displaces goes back to the smaller ({@link PodComponents#moveBetterParts}): nothing drops and nothing
+     * Exactly two of the charter's working pods must stand at the bay or before its door ({@link Hangar#podsAtBay}),
+     * with nobody aboard, on chassis of different caps: the parts go from the smaller to the bigger. The player names
+     * no pod, so the client sends nothing the server must trust. Each track's better part ends on the bigger pod and
+     * the one it displaces goes back to the smaller ({@link PodComponents#moveBetterParts}): nothing drops and nothing
      * costs money.
      */
     private static Optional<Component> moveParts(TerminalAction.Context context) {
         Charter charter = context.charter()
                 .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
-        List<AABB> areas = Hangar.podAreas(context.player().level(), context.pos());
-        // entity-query: the hangar's areas lie within 24 blocks of the console the player stands within reach of,
-        // inside the entity-ticking distance that EntityQueryAuditTest measures; a miss refuses before anything moves
-        List<PodEntity> owned = context
-                .player()
-                .level()
-                .getEntitiesOfClass(
-                        PodEntity.class, areas.stream().reduce(AABB::minmax).orElseThrow())
-                .stream()
+        List<PodEntity> owned = Hangar.podsAtBay(context.player().level(), context.pos()).stream()
                 // A pod whose components cannot be read shows no registration, so it never counts. A tug takes
                 // a tank only and is used up at the dock, so it is no pod to move parts to or from.
-                .filter(pod -> !pod.chassis().isTug()
-                        && areas.stream().anyMatch(area -> area.contains(pod.position()))
-                        && isCharters(pod, context.charter()))
+                .filter(pod -> !pod.chassis().isTug() && isOwn(pod, charter))
                 .toList();
         List<PodEntity> parked = owned.stream()
                 .filter(pod -> !Wrecks.isWreck(pod) && !pod.isVehicle())

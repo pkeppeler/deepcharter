@@ -40,7 +40,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Evidence scenario "hangar-own-bay" for #2439. A Mole stands on a place of the bay more than 8 blocks from the
@@ -62,23 +61,21 @@ public class HangarOwnBayScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
             paint(context, singleplayer);
-            writeOff(context, "above-ground-away", new HangarView.Lies(300, 300, 0, false), 0, List.of());
+            writeOff(context, "above-ground-away", new HangarView.Lies(300, 300, 0, false), List.of());
             // Layer 1's floor is where layer 2 starts.
             int shallow = context.computeOnClient(
                     client -> LayerChain.topDepth(Objects.requireNonNull(client.level), 2) - 40);
-            writeOff(context, "in-layer-1", new HangarView.Lies(300, 300, shallow, false), shallow, List.of());
+            writeOff(context, "in-layer-1", new HangarView.Lies(300, 300, shallow, false), List.of());
             writeOff(
                     context,
                     "deep-long-answer",
                     new HangarView.Lies(-1234, -1234, HangarViews.DEEP, false),
-                    HangarViews.DEEP,
                     List.of(Component.translatable(
                             "screen.deepcharter.hangar.write_off.done_before_bay",
                             "PROSPECTOR-0009",
                             "PROSPECTOR-0010")));
             context.setScreen(() -> new SpecSheetScreen(ComponentItems.item(ComponentTrack.CARGO_BAY)));
             stills(context, "cargo-bay-sheet", SpecSheetScreen.class);
-            context.setScreen(() -> null);
         }
     }
 
@@ -118,48 +115,42 @@ public class HangarOwnBayScenario extends EvidenceScenario {
                 context,
                 "the Mole in the client's world",
                 client -> client.level != null && client.level.getEntity(mole) != null);
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
-        ClientWait.screen(context, HangarScreen.class);
-        typeOut(context);
+        openConsole(context, console);
         stills(context, "console-mole-in-the-bay", HangarScreen.class);
-        // Back at the default window: the small layout was the last still's.
-        context.setScreen(() -> null);
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
-        ClientWait.screen(context, HangarScreen.class);
-        typeOut(context);
+        openConsole(context, console);
         context.clickScreenButton("PAINT POD");
         ClientWait.screen(context, HangarPaintScreen.class);
         stills(context, "paint-mole-in-the-bay", HangarPaintScreen.class);
-        context.setScreen(() -> null);
     }
 
-    private void writeOff(
-            ClientGameTestContext context,
-            String still,
-            HangarView.@Nullable Lies lies,
-            int depth,
-            List<Component> answer) {
+    private void openConsole(ClientGameTestContext context, BlockPos console) {
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+        ClientWait.screen(context, HangarScreen.class);
+        typeOut(context);
+    }
+
+    private void writeOff(ClientGameTestContext context, String still, HangarView.Lies lies, List<Component> answer) {
         HangarView.Lost mole = new HangarView.Lost(
                 UUID.randomUUID(),
                 Chassis.MOLE,
                 Optional.of("MOLE-0002"),
-                depth,
+                lies.depth(),
                 true,
                 false,
-                Optional.ofNullable(lies));
+                Optional.of(lies));
         HangarView losses = HangarViews.losing(List.of(mole), Optional.empty());
         HangarView shown = answer.isEmpty() ? losses : HangarViews.asked(losses, mole, HangarView.ARM_WINDOW_TICKS);
         context.setScreen(() -> new HangarWriteOffScreen(new TerminalView(
                 BlockPos.ZERO, HangarTerminal.TYPE.id(), Optional.<TerminalFeature>of(shown), answer, PodChoice.NONE)));
         stills(context, "write-off-" + still, HangarWriteOffScreen.class);
-        context.setScreen(() -> null);
     }
 
-    /** The open screen at the default window, then laid out at 320 by 240 in its corner. */
+    /** The open screen at the default window, then laid out at 320 by 240 in its corner; closes it. */
     private void stills(ClientGameTestContext context, String name, Class<? extends Screen> type) {
         still(context, name);
         Screen screen = context.computeOnClient(client -> ClientSession.screen(client, type));
         context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
         still(context, name + "-320");
+        context.setScreen(() -> null);
     }
 }

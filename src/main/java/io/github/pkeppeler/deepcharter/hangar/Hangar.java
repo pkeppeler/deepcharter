@@ -702,13 +702,13 @@ public final class Hangar {
     }
 
     /**
-     * Where a pod may stand and be the console's at {@code console}, to paint, to offer on its pod switch and to move
-     * parts to or from (#2439): a flat box over the places of the bay and one over those before its door, each as high
+     * The pods that are the console's at {@code console}, to paint, to offer on its pod switch and to move parts to or
+     * from (#2439): those in a flat box over the places of the bay or one over those before its door, each as high
      * above and below the floor as {@link #inBay} allows. The boxes hold the middle of the bay, which is no place.
      */
-    static List<AABB> podAreas(ServerLevel level, BlockPos console) {
+    static List<PodEntity> podsAtBay(ServerLevel level, BlockPos console) {
         BlockPos anchor = console.subtract(CONSOLE_OFFSET);
-        return Stream.of(anchor, anchor.offset(BEFORE_BAY, 0, 0))
+        List<AABB> areas = Stream.of(anchor, anchor.offset(BEFORE_BAY, 0, 0))
                 .map(middle -> {
                     AABB held = Chassis.drawn().stream()
                             .flatMap(chassis ->
@@ -724,6 +724,12 @@ public final class Hangar {
                             held.maxZ);
                 })
                 .toList();
+        // entity-query: the areas lie within 24 blocks of the console the player stands within reach of, inside the
+        // entity-ticking distance that EntityQueryAuditTest measures; a miss refuses before anything is spent or moved
+        return level.getEntitiesOfClass(
+                PodEntity.class,
+                areas.stream().reduce(AABB::minmax).orElseThrow(),
+                pod -> areas.stream().anyMatch(area -> area.contains(pod.position())));
     }
 
     /**
