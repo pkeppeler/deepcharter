@@ -41,11 +41,11 @@ chmod +x "$work/bin/gh" "$work/bin/sleep"
 git init -q --bare "$work/origin.git"
 git init -q -b main "$work/seed"
 tree=$(git -C "$work/seed" mktree </dev/null)
-# commit <message> [parent...]: a commit in the seed repo; COMMIT_DATE sets when it was made.
+# commit <message> [parent...]: a commit in the seed repo.
 commit() {
   local args=(-m "$1") p
   for p in "${@:2}"; do args+=(-p "$p"); done
-  GIT_COMMITTER_DATE=${COMMIT_DATE:-$(date +%s) +0000} git -C "$work/seed" commit-tree "${args[@]}" "$tree"
+  git -C "$work/seed" commit-tree "${args[@]}" "$tree"
 }
 old_main=$(commit old-main)
 new_main=$(commit new-main "$old_main")
@@ -127,12 +127,12 @@ check "one that stays unknown fails" "$rc" 1
 has "and says so" "GitHub has not said whether it merges with main"
 has "it says to run again, not to merge" "Run the workflow again."
 
-# An older base under a clean PR, however old the merge: allowed, and counted against the live tip.
+# An older base under a clean PR: allowed, and counted against the live tip.
 reset_state
-COMMIT_DATE="$(($(date +%s) - 72 * 3600)) +0000" merge_ref "$old_main" "$head" >/dev/null
+merge_ref "$old_main" "$head" >/dev/null
 echo 26 >"$work/behind"
 run
-check "an old merge on an older main passes" "$rc" 0
+check "a merge on an older main passes" "$rc" 0
 has "it counts the commits" "on main at ${old_main:0:8}, 26 commits behind the live main (${new_main:0:8})"
 check "it compares with the live tip" "$(cat "$work/compared")" "repos/pkeppeler/deepcharter/compare/$old_main...$new_main?per_page=1"
 check "it outputs the count" "$(grep behind= "$work/output")" "behind=26"

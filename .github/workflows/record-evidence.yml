@@ -50,8 +50,9 @@ jobs:
       base: ${{ steps.merge.outputs.base }}
       behind: ${{ steps.merge.outputs.behind }}
     steps:
-      # The workflow's own commit, not the merge ref: while a PR conflicts with main the ref is an old version (#2490), which
-      # may predate the script that says so.
+      # The workflow's own commit, which on the `record` label is the PR's merge commit and on a dispatch is the branch
+      # dispatched on. Not the merge ref: while a PR conflicts with main that is an old version (#2490), which may predate
+      # the script that says so.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

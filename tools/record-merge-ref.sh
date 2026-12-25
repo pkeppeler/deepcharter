@@ -41,7 +41,7 @@ check() {
   fi
   late="GitHub has not said whether it merges with ${base_ref}"
   [[ $mergeable == true ]] || return 1
-  late="it has no merge ref"
+  late="its merge ref could not be fetched"
   git fetch -q --no-tags --depth 1 origin "refs/pull/${pr}/merge" || return 1
   sha=$(git rev-parse FETCH_HEAD)
   commit=$(git cat-file commit "$sha")
