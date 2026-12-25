@@ -1,13 +1,11 @@
 package io.github.pkeppeler.deepcharter.test;
 
-import java.util.Map;
-import java.util.UUID;
-import org.jspecify.annotations.Nullable;
-import io.github.pkeppeler.deepcharter.economy.TestMoney;
-import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
@@ -17,25 +15,43 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
+import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
+import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HangarViews;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Client GameTest for #222, #1595, #1681, #1627, #1944 and #2196: the hangar console shows the price of every action,
@@ -85,8 +101,7 @@ public class HangarClientTest implements FabricClientGameTest {
             askingKeepsTheKeysOnWriteOff(context);
             // A charter in debt, so that the account and the debt take their lines.
             singleplayer.getServer().runOnServer(server -> {
-                UUID player =
-                        server.getPlayerList().getPlayers().getFirst().getUUID();
+                UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
                 Charters.found(server, player, "Deep Debtors");
                 TestMoney.borrow(
                         server,
@@ -101,6 +116,7 @@ public class HangarClientTest implements FabricClientGameTest {
                             .isPresent());
             theWriteOffSaysItsTermsBeforeThePress(context);
             theRestoreNamesThePriceOfTheWreckBesideTheConsole(context);
+            aRefusedPressIsReadOnTheScreen(context, singleplayer.getServer());
             context.setScreen(() -> null);
         }
     }
@@ -139,7 +155,8 @@ public class HangarClientTest implements FabricClientGameTest {
      * the longest line the console can answer with, and turning to the next pod shows that one's (#2419).
      */
     private static void theWriteOffSaysItsTermsBeforeThePress(ClientGameTestContext context) {
-        HangarView.Lost mole = lost(Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, 1_100, false));
+        HangarView.Lost mole =
+                lost(Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, 1_100, false));
         HangarView.Lost badger = lost(Chassis.BADGER, "BADGER-0001", false, true, null);
         HangarView.Lost prospector =
                 lost(Chassis.PROSPECTOR, "PROSPECTOR-0001", false, false, new HangarView.Lies(10, 10, 0, true));
@@ -147,6 +164,7 @@ public class HangarClientTest implements FabricClientGameTest {
         String writeOff = "$" + Money.format(HangarPrices.writeOff(HangarViews.DEEP));
         String restore = "$" + Money.format(HangarPrices.restoringOwn(HangarViews.DEEP));
         String deepest = "DEEPEST IT HAS LAIN: " + HangarViews.DEEP + " M";
+        String tow = "$" + Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(HangarViews.DEEP));
         Map<HangarView.Lost, List<String>> says = Map.of(
                 mole,
                 List.of(
@@ -157,8 +175,7 @@ public class HangarClientTest implements FabricClientGameTest {
                         "PARTS, HOLD, ROCK, BRICK",
                         "COAL",
                         "A BARE MOLE",
-                        "$" + Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(HangarViews.DEEP)),
-                        "X -1234, Z -1234, 1100 M DOWN"),
+                        tow),
                 badger,
                 List.of("BADGER-0001", "2 OF 3", writeOff, "THE ONLY WAY BACK", "A BARE BADGER"),
                 prospector,
@@ -182,7 +199,13 @@ public class HangarClientTest implements FabricClientGameTest {
                 context.runOnClient(client -> screen.resize(size[0], size[1]));
                 for (HangarView.Lost pod : List.of(mole, badger, prospector, mole)) {
                     List<String> parts = new ArrayList<>(says.get(pod));
-                    parts.add("$" + Money.format(DEBT));
+                    // With an answer of the console over them, these give way on the smallest GUI.
+                    if (answer.isEmpty()) {
+                        parts.add("DEBT $" + Money.format(DEBT));
+                        if (pod == mole) {
+                            parts.add("X -1234, Z -1234, 1100 M DOWN");
+                        }
+                    }
                     answer.forEach(line -> parts.add(line.getString().substring(0, 20)));
                     ClientChecks.requireNone(
                             "the write-off of " + pod.serial().orElseThrow() + " at " + size[0] + " by " + size[1]
@@ -232,6 +255,92 @@ public class HangarClientTest implements FabricClientGameTest {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * The console's own answers, sent by the server to the open screen: no room for the bare pod, and a pod that came
+     * back while the screen was open. The list is the server's again after each (#2419).
+     */
+    private static void aRefusedPressIsReadOnTheScreen(ClientGameTestContext context, TestServerContext server) {
+        BlockPos console = server.computeOnServer(world -> {
+            TownPowers.switchOn(world);
+            BlockPos at =
+                    HangarConsole.find(world).orElseThrow(() -> new AssertionError("the colony has no hangar console"));
+            ServerPlayer player = world.getPlayerList().getPlayers().getFirst();
+            player.setPermanentlyInvulnerable(true);
+            Vec3 before = Vec3.atBottomCenterOf(at.west(2));
+            player.teleportTo(world.overworld(), before.x, before.y, before.z, Set.of(), 0f, 0f, true);
+            return at;
+        });
+        ClientWait.arrived(context, server);
+        UUID lost = server.computeOnServer(world -> {
+            PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, world.overworld());
+            // On the street before the bay's door, clear of its places.
+            pod.setPos(Vec3.atBottomCenterOf(console.east(20)));
+            PodComponents.register(
+                    pod,
+                    Charters.charterOfOrThrow(
+                                    world,
+                                    world.getPlayerList()
+                                            .getPlayers()
+                                            .getFirst()
+                                            .getUUID())
+                            .orElseThrow()
+                            .id());
+            world.overworld().addFreshEntity(pod);
+            pod.damageHull(pod.maxHull());
+            HangarPods.fill(world, false);
+            HangarPods.fill(world, true);
+            return pod.getUUID();
+        });
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+        ClientWait.screen(context, HangarScreen.class);
+        HangarScreen hangar = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+        press(context, hangar, "WRITE OFF: $");
+        ClientWait.screen(context, HangarWriteOffScreen.class);
+        HangarWriteOffScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
+        press(context, screen, "WRITE OFF: $");
+        press(context, screen, "CONFIRM: $");
+        awaitSaid(context, screen, "No room in or before the bay");
+        ClientChecks.require(
+                context.computeOnClient(client -> button(screen, "CONFIRM: $").isPresent()),
+                "the pod is still there to give up after the refusal");
+        server.runOnServer(world -> {
+            PodEntity pod = Hangar.podOf(world, lost).orElseThrow();
+            Wrecks.restore(pod, pod.maxHull());
+        });
+        press(context, screen, "CONFIRM: $");
+        awaitSaid(context, screen, "written off or brought home already");
+        awaitSaid(context, screen, "NO WRECK OF YOURS");
+    }
+
+    private static Optional<Button> button(Screen screen, String label) {
+        return ClientChecks.buttons(screen).stream()
+                .filter(button ->
+                        button.active && button.getMessage().getString().startsWith(label))
+                .findFirst();
+    }
+
+    private static void press(ClientGameTestContext context, Screen screen, String label) {
+        ClientWait.until(
+                context, "the button " + label, client -> button(screen, label).isPresent());
+        String whole = context.computeOnClient(
+                client -> button(screen, label).orElseThrow().getMessage().getString());
+        context.clickScreenButton(whole);
+    }
+
+    private static void awaitSaid(ClientGameTestContext context, HangarWriteOffScreen screen, String line) {
+        ClientWait.until(
+                context,
+                "the screen to say '" + line + "'",
+                client -> said(screen).contains(line),
+                client -> said(screen));
+    }
+
+    private static String said(HangarWriteOffScreen screen) {
+        return String.join(
+                " ", DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList());
     }
 
     /** The price on the console's Restore is the one of the wreck beside it: the crew's own by its depth. */

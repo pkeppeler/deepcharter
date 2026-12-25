@@ -5,8 +5,6 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
-import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
@@ -22,10 +20,10 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
+import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,8 +47,6 @@ public class WriteOffScenario extends EvidenceScenario {
     private static final int ISSUE_TICKS = 400;
     private static final int SMALL_WIDTH = 320;
     private static final int SMALL_HEIGHT = 240;
-    /** Blocks east of the bay's middle where a pod stands that the bay has no room for: the game's own number. */
-    private static final int BEFORE_BAY = 13;
 
     private static final double OFF_SCREEN = -10_000;
 
@@ -129,8 +125,8 @@ public class WriteOffScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 PodEntity mole = Hangar.moleOf(server, player(server).getUUID()).orElseThrow();
                 mole.damageHull(mole.maxHull());
-                fill(server, 0);
-                fill(server, BEFORE_BAY);
+                HangarPods.fill(server, false);
+                parked = HangarPods.fill(server, true);
             });
             clear(context);
             HangarScreen hangar = open(context, console);
@@ -187,23 +183,8 @@ public class WriteOffScenario extends EvidenceScenario {
         }
     }
 
-    /** What stands in the full bay and before it, in the order it was put there. */
-    private final List<PodEntity> parked = new ArrayList<>();
-
-    /** Parks a pod of nobody's on every free place of the bay, or of the ground {@code east} of it. */
-    private void fill(MinecraftServer server, int east) {
-        ServerLevel level = server.overworld();
-        BlockPos middle =
-                Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow().east(east);
-        for (Optional<Vec3> free = Hangar.freeSlot(level, middle, Chassis.PROSPECTOR);
-                free.isPresent();
-                free = Hangar.freeSlot(level, middle, Chassis.PROSPECTOR)) {
-            PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, level);
-            pod.setPos(free.get());
-            level.addFreshEntity(pod);
-            parked.add(pod);
-        }
-    }
+    /** What stands before the full bay, in the order it was put there. */
+    private List<PodEntity> parked = List.of();
 
     private static PodEntity lose(MinecraftServer server, ServerLevel level, Chassis chassis, Vec3 at) {
         PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), level);

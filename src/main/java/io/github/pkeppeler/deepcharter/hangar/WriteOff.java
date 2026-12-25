@@ -259,7 +259,7 @@ public final class WriteOff {
                 .orElseGet(() -> lastDepth(server, pod.getUUID()));
     }
 
-    /** Where the wreck {@code pod} lies, for the player at the console at {@code console}; empty when that is unknown. */
+    /** Where the wreck {@code pod} lies, as seen from the console at {@code console}; empty when that is unknown. */
     static Optional<HangarView.Lies> lies(MinecraftServer server, UUID pod, BlockPos console) {
         return Hangar.wreckPosition(server, pod).flatMap(at -> {
             ServerLevel level = server.getLevel(at.dimension());

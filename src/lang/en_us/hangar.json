@@ -143,6 +143,7 @@
   "screen.deepcharter.hangar.write_off.none": "NO WRECK OF YOURS OR THE CREW'S TO WRITE OFF. A MEMBER'S MOLE IS THEIRS TO WRITE OFF.",
   "screen.deepcharter.hangar.write_off.done_before_bay": "%s IS WRITTEN OFF. THE BAY IS FULL, SO %s STANDS BEFORE ITS DOOR, WITH A FULL TANK.",
   "screen.deepcharter.hangar.write_off.done": "%s IS WRITTEN OFF. %s STANDS IN THE HANGAR, WITH A FULL TANK.",
+  "screen.deepcharter.hangar.write_off.account": "ACCOUNT $%s. DEBT $%s.",
   "screen.deepcharter.hangar.write_off.count": "%s OF %s",
   "screen.deepcharter.hangar.write_off.home": "IT IS HOME: RESTORING IT HERE COSTS $%s INSTEAD.",
   "screen.deepcharter.hangar.write_off.lies": "IT LIES AT X %s, Z %s, %s M DOWN.",

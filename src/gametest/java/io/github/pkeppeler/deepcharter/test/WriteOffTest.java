@@ -48,6 +48,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -98,8 +99,6 @@ import net.minecraft.world.phys.Vec3;
 public class WriteOffTest {
     private static final long DEEPEST_DEBT = 1_000_000_000L;
     private static final int LAYER_THREE = 700;
-    /** Blocks east of the bay's middle where a pod stands that the bay has no room for: the game's own number. */
-    private static final int BEFORE_BAY = 13;
     /** Ticks for a chat line to reach a mock client. */
     private static final int TELL_TICKS = 20;
 
@@ -580,7 +579,7 @@ public class WriteOffTest {
             BlockPos bay = hangarAnchor(helper);
             List<PodEntity> parked = new ArrayList<>();
             try {
-                fill(helper, bay, parked);
+                parked.addAll(HangarPods.fill(server(helper), false));
                 PodEntity first = scene.pod(Chassis.PROSPECTOR, true);
                 scene.lose(first, 300);
                 Set<UUID> before = scene.held();
@@ -598,7 +597,7 @@ public class WriteOffTest {
                         bare,
                         scene.debt());
 
-                fill(helper, bay.east(BEFORE_BAY), parked);
+                parked.addAll(HangarPods.fill(server(helper), true));
                 PodEntity second = scene.pod(Chassis.PROSPECTOR, true);
                 scene.lose(second, 300);
                 Set<UUID> now = scene.held();
@@ -631,19 +630,6 @@ public class WriteOffTest {
                 parked.forEach(PodEntity::discard);
             }
         });
-    }
-
-    /** Parks a Prospector of nobody's on every free place round {@code middle}. */
-    private static void fill(GameTestHelper helper, BlockPos middle, List<PodEntity> parked) {
-        ServerLevel level = server(helper).overworld();
-        for (Optional<Vec3> free = Hangar.freeSlot(level, middle, Chassis.PROSPECTOR);
-                free.isPresent();
-                free = Hangar.freeSlot(level, middle, Chassis.PROSPECTOR)) {
-            PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, level, EntitySpawnReason.TRIGGERED);
-            pod.setPos(free.get());
-            level.addFreshEntity(pod);
-            parked.add(pod);
-        }
     }
 
     /** A pod that the void or a command took leaves no wreck, and is still given up for one of its kind. */
@@ -726,7 +712,7 @@ public class WriteOffTest {
 
             List<PodEntity> parked = new ArrayList<>();
             try {
-                fill(helper, bay, parked);
+                parked.addAll(HangarPods.fill(server(helper), false));
                 PodEntity last = parked.removeLast();
                 last.discard();
                 PodEntity tug = TestEntities.create(PodRegistry.TUG, level, EntitySpawnReason.TRIGGERED);

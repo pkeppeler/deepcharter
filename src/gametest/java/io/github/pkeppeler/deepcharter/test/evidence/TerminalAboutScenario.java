@@ -32,9 +32,9 @@ import net.minecraft.core.BlockPos;
 
 /**
  * Evidence scenario "terminal-about" for #1645 and #1681: the repair station, the Company Store, the fuel pump and the
- * hangar console each say what a row does while the player browses it, before buying. A row at a time is focused (the keyboard's way
- * to the same tip the pointer opens), and the tip under the row shows its line. Stills of each screen with a line
- * showing.
+ * hangar console each say what a row does while the player browses it, before buying. A row at a time is focused (the
+ * keyboard's way to the same tip the pointer opens), and the tip under the row shows its line. Stills of each screen
+ * with a line showing.
  */
 public class TerminalAboutScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;

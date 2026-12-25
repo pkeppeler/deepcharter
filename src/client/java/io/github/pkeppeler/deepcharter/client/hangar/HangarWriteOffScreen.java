@@ -1,6 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.hangar;
 
-import io.github.pkeppeler.deepcharter.client.charter.AccountText;
+import io.github.pkeppeler.deepcharter.charter.CharterView;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
@@ -56,6 +56,9 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     private long askedUntilMillis;
 
     private boolean confirmLocked;
+    /** The account the terms show: a sale by the crew changes it while the screen is open. */
+    private Optional<CharterView> shownCharter = Optional.empty();
+
     private @Nullable CrtButton writeOffButton;
     private @Nullable CrtButton before;
     private @Nullable CrtButton after;
@@ -110,6 +113,7 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     protected void layout() {
         int left = contentLeft(MARGIN);
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
+        shownCharter = ClientCharter.view();
         writeOffButton = null;
         before = null;
         after = null;
@@ -123,12 +127,13 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
                 button -> minecraft.gui.setScreen(new HangarScreen(view))));
         List<HangarView.Lost> lost = hangar().lost();
         if (lost.isEmpty()) {
-            lines = wrap(Component.translatable("screen.deepcharter.hangar.write_off.none"));
+            lines = new ArrayList<>(wrap(Component.translatable("screen.deepcharter.hangar.write_off.none")));
+            lines.addAll(account());
             return;
         }
         int at = index(lost);
         HangarView.Lost pod = lost.get(at);
-        lines = terms(pod);
+        lines = terms(pod, closeY - GAP);
         int x = left + BACK_WIDTH + GAP;
         if (lost.size() > 1) {
             before = addRenderableWidget(turn(x, closeY, "<", lost.get(Math.floorMod(at - 1, lost.size()))));
@@ -163,37 +168,73 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         });
     }
 
-    /** What giving {@code pod} up costs, why, what goes with it, and what the tow costs instead. */
-    private List<String> terms(HangarView.Lost pod) {
+    /**
+     * What giving {@code pod} up costs, why, what goes with it, what the tow costs instead, and the account. All of it
+     * fits the smallest GUI; when an answer of the console takes its room there, what a player needs least for the
+     * press gives way: the account, then where the wreck lies, then the tow.
+     */
+    private List<String> terms(HangarView.Lost pod, int bottom) {
         String kind = kind(pod.chassis());
-        List<String> terms = new ArrayList<>(wrap(Component.translatable(
+        List<String> needed = new ArrayList<>(wrap(Component.translatable(
                 "screen.deepcharter.hangar.write_off.terms",
                 pod.serial().orElse(kind),
                 Money.format(HangarPrices.writeOff(pod.depth())))));
+        needed.addAll(wrap(Component.translatable(
+                pod.gone() ? "screen.deepcharter.hangar.write_off.gone" : "screen.deepcharter.hangar.write_off.depth",
+                pod.depth())));
         Component bare = Component.translatable("screen.deepcharter.hangar.write_off.bare", kind);
-        if (pod.gone()) {
-            terms.addAll(wrap(Component.translatable("screen.deepcharter.hangar.write_off.gone", pod.depth())));
-            terms.addAll(wrap(bare));
-            return terms;
-        }
-        terms.addAll(wrap(Component.translatable("screen.deepcharter.hangar.write_off.depth", pod.depth())));
-        terms.addAll(wrap(Component.translatable("screen.deepcharter.hangar.write_off.lost")
-                .append(" ")
-                .append(bare)));
-        if (pod.lies().filter(HangarView.Lies::home).isPresent()) {
-            terms.addAll(wrap(Component.translatable(
-                    "screen.deepcharter.hangar.write_off.home", Money.format(HangarPrices.restoringOwn(pod.depth())))));
-            return terms;
-        }
-        MutableComponent tow = Component.translatable(
-                "screen.deepcharter.hangar.write_off.tow",
-                Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(pod.depth())));
-        pod.lies()
-                .ifPresent(at -> tow.append(" ")
+        needed.addAll(wrap(
+                pod.gone()
+                        ? bare
+                        : Component.translatable("screen.deepcharter.hangar.write_off.lost")
+                                .append(" ")
+                                .append(bare)));
+        List<String> tow = pod.gone() ? List.of() : wrap(tow(pod));
+        List<String> place = pod.lies()
+                .filter(at -> !at.home())
+                .map(at -> wrap(tow(pod).append(" ")
                         .append(Component.translatable(
-                                "screen.deepcharter.hangar.write_off.lies", at.x(), at.z(), at.depth())));
-        terms.addAll(wrap(tow));
-        return terms;
+                                "screen.deepcharter.hangar.write_off.lies", at.x(), at.z(), at.depth()))))
+                .orElse(tow);
+        int room = (bottom - top()) / lineHeight();
+        for (List<List<String>> all :
+                List.of(List.of(needed, place, account()), List.of(needed, place), List.of(needed, tow))) {
+            List<String> lines = all.stream().flatMap(List::stream).toList();
+            if (lines.size() <= room) {
+                return lines;
+            }
+        }
+        return needed;
+    }
+
+    /** What the tow costs instead, or at the console the restore alone. */
+    private static MutableComponent tow(HangarView.Lost pod) {
+        return pod.lies().filter(HangarView.Lies::home).isPresent()
+                ? Component.translatable(
+                        "screen.deepcharter.hangar.write_off.home",
+                        Money.format(HangarPrices.restoringOwn(pod.depth())))
+                : Component.translatable(
+                        "screen.deepcharter.hangar.write_off.tow",
+                        Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(pod.depth())));
+    }
+
+    /** The account and the debt; none without a charter. */
+    private List<String> account() {
+        return shownCharter
+                .map(charter -> wrap(Component.translatable(
+                        "screen.deepcharter.hangar.write_off.account",
+                        Money.format(charter.balance()),
+                        Money.format(charter.debt()))))
+                .orElse(List.of());
+    }
+
+    private int lineHeight() {
+        return font.lineHeight + CrtTuning.current().lineSpacing();
+    }
+
+    /** Where the terms start: under the header and the console's answer. */
+    private int top() {
+        return contentTop(MARGIN) + font.lineHeight + 14 + TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
     }
 
     static String kind(Chassis chassis) {
@@ -247,7 +288,7 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        if (confirmLocked && !locked()) {
+        if ((confirmLocked && !locked()) || !shownCharter.equals(ClientCharter.view())) {
             rebuildWidgets();
         }
         if (askedUntilMillis != 0 && askedUntilMillis <= System.currentTimeMillis()) {
@@ -271,23 +312,11 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
                 contentTop(MARGIN),
                 tuning.phosphorColor());
         TerminalNoticeLine.draw(graphics, font, view, left, contentTop(MARGIN), contentWidth(MARGIN));
-        int y = contentTop(MARGIN) + font.lineHeight + 14 + TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
-        int lineHeight = font.lineHeight + tuning.lineSpacing();
+        int y = top();
         for (String line : lines) {
             CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
-            y += lineHeight;
+            y += lineHeight();
         }
-        y += GAP;
-        String account = ClientCharter.view()
-                .map(charter -> Component.translatable(
-                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
-                        .getString())
-                .orElse("");
-        CrtDraw.glowText(graphics, font, account, left, y, tuning.phosphorColor());
-        int debtY = y + lineHeight;
-        AccountText.debtLine()
-                .ifPresent(debt ->
-                        CrtDraw.glowText(graphics, font, debt.getString(), left, debtY, tuning.phosphorColor()));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 }
