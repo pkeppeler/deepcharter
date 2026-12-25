@@ -288,7 +288,7 @@ public class DrifterOutpostTest {
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
     public void aBurstBreaksAsFarAsTheGasOfItsForm(GameTestHelper helper) {
-        Room room = SettlingRooms.stageSealed(helper, 70, SettlingRooms.nobody(), 3);
+        Room room = SettlingRooms.stageSealed(helper, 76, SettlingRooms.nobody(), 3);
         ServerLevel level = room.level();
         Vec3 centre = Vec3.atCenterOf(room.floor().offset(-2, 2, 0));
         BlockPos plank = room.floor().offset(3, 1, 0);
