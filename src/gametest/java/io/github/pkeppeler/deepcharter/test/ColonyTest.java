@@ -1053,8 +1053,7 @@ public class ColonyTest {
                             }
                             expectOneLander(helper, level, plan, site);
 
-                            // Across the road from where the first build chose, so only the saved place can put it
-                            // there.
+                            // Across the road from where the first build chose: only the saved place can put it there.
                             BlockPos centre = colony.center();
                             CrashSite across = CrashSite.at(
                                     plan,

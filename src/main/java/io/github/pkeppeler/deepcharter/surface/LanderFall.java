@@ -75,8 +75,7 @@ final class LanderFall {
 
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(LanderFall::settle);
-        // A break can land between the last tick and the stop. What it lets go of is scheduled, and saved with the
-        // world.
+        // A break can land between the last tick and the stop. What it lets go is scheduled, and saved.
         ServerLifecycleEvents.SERVER_STOPPING.register(LanderFall::settle);
     }
 
