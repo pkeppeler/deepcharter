@@ -31,6 +31,9 @@ public final class ReturnChime {
     /** Client ticks of each half of a flash: lit, then unlit. */
     private static final int FLASH_HALF_TICKS = 5;
 
+    /** Over the engine's loops and under every alarm: it informs, and the tank still holds the way home. */
+    private static final float VOLUME = 0.5f;
+
     /** Client ticks since the chime last sounded, or past {@link #FLASH_TICKS} when it has not lately. */
     private static int sinceChime = FLASH_TICKS;
 
@@ -78,7 +81,7 @@ public final class ReturnChime {
                     "Return chime: the tank at {}% nears the mark at {}%",
                     String.format(Locale.ROOT, "%.1f", pod.fuel()),
                     String.format(Locale.ROOT, "%.1f", mark.get().percent()));
-            client.getSoundManager().play(SimpleSoundInstance.forUI(DeepSound.FUEL_RETURN_CHIME.event(), 1.0f));
+            client.getSoundManager().play(SimpleSoundInstance.forUI(DeepSound.FUEL_RETURN_CHIME.event(), 1.0f, VOLUME));
         } else if (!armed && ReturnGauge.rearms(pod.fuel(), mark.get())) {
             armed = true;
         }

@@ -92,7 +92,7 @@ final class TestSiteTable {
         claim("BoltDriverTest", 1, 4509, 4530, 7396, 7404);
         claim("BoltDriverTest", 1, 3261, 3314, 7396, 7404);
         claim("BoltDriverTest", 1, 4605, 4632, 7396, 7404);
-        row("BoltDriverTest", 1, 4349, 4370, 32, 3, 7396, 7404);
+        row("BoltDriverTest", 1, 4349, 4370, 32, 4, 7396, 7404);
 
         claim("BreachCrossingTest", 1, 1199, 1201, 1199, 1201);
         claim("BreachCrossingTest", 1, 1399, 1401, 1399, 1401);
@@ -222,7 +222,9 @@ final class TestSiteTable {
         claim("FungalHollowsTest", 3, 368, 543, 368, 543);
 
         row("GrainedCrustTest", 1, 4591, 4609, 40, 11, 6191, 6209);
-        row("GrainedCrustTest", 1, 5071, 5089, 40, 4, 6191, 6209);
+        row("GrainedCrustTest", 1, 5071, 5089, 40, 5, 6191, 6209);
+        // Not at 5280 or 5400: a test parks a player there, out of earshot.
+        claim("GrainedCrustTest", 1, 5331, 5349, 6191, 6209);
 
         // One strip per layer: its rooms stand 20 to 100 columns apart along z 7700.
         claim("HandBreakTest", 1, 7696, 10414, 7695, 7705);
@@ -779,6 +781,9 @@ final class TestSiteTable {
         claim("WreckLocatorTest", 1, -30000, -29985, -30000, -29985);
         claim("WreckLocatorTest", 1, -31200, -31185, -31200, -31185);
         claim("WreckLocatorTest", 1, -30400, -30385, -30400, -30385);
+        // The chunk asked about while it unloads, and the one at the edge of the loaded ground with its ticket.
+        claim("WreckLocatorTest", 1, -29600, -29585, -29600, -29585);
+        claim("WreckLocatorTest", 1, -29200, -29137, -29200, -29185);
         claim("TransmissionsTest", 1, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28576, 28639, 28576, 28639);

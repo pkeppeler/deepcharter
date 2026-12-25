@@ -13,11 +13,13 @@
 #   output-dir  default <repo>/private/audio. Must be inside the repo and git-ignored.
 # Env:   AUDIO_SRC  folder of original sounds (default <repo>/original_flash_game/extracted/sounds)
 #        AUDIO_MAP  id-to-file map (default tools/audio-pack-map.txt)
+#        AUDIO_SOUNDS  the mod's sounds.json, one event a line, whose captions the pack keeps (default the shipped one)
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 src=${AUDIO_SRC:-$root/original_flash_game/extracted/sounds}
 map=${AUDIO_MAP:-$root/tools/audio-pack-map.txt}
+mod_sounds=${AUDIO_SOUNDS:-$root/src/main/resources/assets/deepcharter/sounds.json}
 namespace=deepcharter
 # Resource pack major version of the pinned Minecraft (26.3 version.json: resource_major 97).
 pack_format=97
@@ -70,6 +72,10 @@ for tool in ffmpeg zip; do
 done
 if [[ ! -f $map ]]; then
   echo "error: map $map not found" >&2
+  exit 1
+fi
+if [[ ! -f $mod_sounds ]]; then
+  echo "error: the mod's sounds.json $mod_sounds not found" >&2
   exit 1
 fi
 if [[ ! -d $src ]]; then
@@ -149,7 +155,9 @@ mkdir -p "$sounds_dir"
       ffmpeg -v error -nostdin -y -i "$src/$name" -vn -map_metadata -1 "${codec_args[@]}" "$sounds_dir/${base}_$n.ogg" >&2
       refs+="${refs:+, }\"$namespace:${base}_$n\""
     done
-    printf '%s  "%s": { "replace": true, "sounds": [%s] }' "$sep" "$id" "$refs"
+    # An entry that replaces the mod's takes its caption from the pack, so the pack has to repeat it (#2448).
+    caption=$(sed -nE "s/^[[:space:]]*\"${id//./\\.}\": .*\"subtitle\": \"([^\"]+)\".*/\1/p" "$mod_sounds")
+    printf '%s  "%s": { "replace": true, "sounds": [%s]%s }' "$sep" "$id" "$refs" "${caption:+, \"subtitle\": \"$caption\"}"
     sep=$',\n'
   done
   printf '\n}\n'

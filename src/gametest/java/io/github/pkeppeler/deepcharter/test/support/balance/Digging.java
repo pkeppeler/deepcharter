@@ -58,7 +58,8 @@ final class Digging {
                 zoneRows - rowsInZone,
                 walls,
                 luck,
-                ground.prices());
+                ground.prices(),
+                ground.ballast());
         rowsInZone += dive.rows();
         walls = dive.wallsLeft();
         if (rowsInZone >= zoneRows && walls < 1) {
@@ -91,11 +92,16 @@ final class Digging {
         }
     }
 
-    /** A layer as one kind of pilot finds it: what a pod's {@link Work} there depends on. */
-    record Ground(Pilot pilot, int layer, List<ZoneOre> zones, Prices prices) {
+    /**
+     * A layer as one kind of pilot finds it: what a pod's {@link Work} there depends on.
+     *
+     * @param ballast what every pod weighs more than it does, 0 but where a test asks what weight costs
+     */
+    record Ground(Pilot pilot, int layer, List<ZoneOre> zones, Prices prices, double ballast) {
+        /** With nothing to hurt a pod, and no ballast: what a pod is measured against. */
         Ground withoutDanger() {
             return new Ground(
-                    pilot, layer, zones.stream().map(ZoneOre::withoutDanger).toList(), prices);
+                    pilot, layer, zones.stream().map(ZoneOre::withoutDanger).toList(), prices, 0);
         }
     }
 
