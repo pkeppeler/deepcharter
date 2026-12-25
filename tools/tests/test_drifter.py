@@ -324,6 +324,33 @@ class EngineUv(unittest.TestCase):
                 self.assertEqual(want, cube.face_point(face, 0.25, 0.25))
 
 
+def engine_corners(written, drop):
+    """The corners of a cube of the model file where the game puts them, as this generator's own space has them:
+    GeckoLib 5.5.7's `GeometryCube.bake` mirrors x and turns the cube about its pivot by the file's (-x, -y, z)."""
+    turn = written.get("rotation", (0, 0, 0))
+    matrix = kit.rotation_matrix(-turn[0], -turn[1], turn[2])
+    px, py, pz = written.get("pivot", (0, 0, 0))
+    for corner in range(8):
+        x, y, z = (written["origin"][i] + (corner >> (2 - i) & 1) * written["size"][i] for i in range(3))
+        x, y, z = kit.add((-px, py, pz), kit.apply(matrix, (px - x, y - py, z - pz)))
+        yield -x, y + drop, z
+
+
+class EngineShape(unittest.TestCase):
+    def test_every_cube_stands_where_the_generator_means_it(self):
+        for ident in FORMS:
+            with self.subTest(form=ident):
+                model = form(ident)[0]
+                written = {bone["name"]: bone.get("cubes", []) for bone in model.geo()["minecraft:geometry"][0]["bones"]}
+                worst = max(
+                    math.dist(meant, drawn)
+                    for name, bone in model.bones.items()
+                    for cube, held in zip(bone["cubes"], written[name], strict=True)
+                    for meant, drawn in zip(corners(cube), engine_corners(held, model.drop))
+                )
+                self.assertLess(worst, 0.01, "pixels between the shape built here and the one in the game")
+
+
 class Files(unittest.TestCase):
     def test_every_face_has_a_rectangle_inside_the_texture_and_no_two_overlap(self):
         for ident in FORMS:

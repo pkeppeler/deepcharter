@@ -4,7 +4,7 @@ noise, and the animation keyframes.
 
 Model space is Bedrock's: pixels, y up, 16 pixels to a block, the floor at y 0. A cube turns about its pivot, first
 about x, then y, then z (the matrix is Rz * Ry * Rx). The angles here are the maths of a right-handed frame with y
-up; `EMIT` maps them to the signs the model file wants. A flat plane is a cube with no thickness on one axis: a
+up; `TURN` maps them to the signs the files want. A flat plane is a cube with no thickness on one axis: a
 membrane, drawn from both sides, whose texture's alpha cuts its outline.
 
 A skin texel above the shader's alpha cut (about 25 of 255) writes depth, and the glow layer is tested against that
@@ -18,10 +18,8 @@ from dataclasses import dataclass, field
 import pngio
 from stable_floats import dumps, stable
 
-# The signs between this file's rotations and the numbers in the model file.
-EMIT = (-1, 1, 1)
-# The same for a bone's keyframes, seen in the engine (#1212): it mirrors the model's x, so it takes the file's x turn
-# negated and its z turn as this file's, negated.
+# The signs between this file's rotations and the numbers in the files, for a cube and for a bone's keyframes alike:
+# GeckoLib mirrors the model's x and turns by the file's (-x, -y, z) (`GeometryCube.bake`, `BoneSnapshot`).
 TURN = (-1, 1, -1)
 FACES = ("north", "south", "east", "west", "up", "down")
 PAD = 1
@@ -307,7 +305,7 @@ class Cube:
         body = {"origin": lowered(self.origin, drop), "size": list(self.size)}
         if self.rotation != (0.0, 0.0, 0.0):
             body["pivot"] = lowered(self.pivot, drop)
-            body["rotation"] = [round(self.rotation[i] * EMIT[i], 3) for i in range(3)]
+            body["rotation"] = [round(self.rotation[i] * TURN[i], 3) for i in range(3)]
         body["uv"] = {
             face: {"uv": [self.uv[face][0], self.uv[face][1]], "uv_size": [self.uv[face][2], self.uv[face][3]]}
             for face in self.faces
