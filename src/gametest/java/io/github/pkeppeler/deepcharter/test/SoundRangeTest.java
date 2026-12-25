@@ -124,6 +124,9 @@ public class SoundRangeTest {
 
         LOUDER.put(DeepSound.CREATURE_DRIFTER_HISS, 1.6f); // Drifter.HISS_VOLUME_DRAWN
         LOUDER.put(DeepSound.CREATURE_DRIFTER_BURST, 1.5f); // Drifter's burst
+        LOUDER.put(DeepSound.CREATURE_HUSH_RIPPLE, 3f); // HushSync.OVERHEAD: the skin hangs 30 blocks up
+        LOUDER.put(DeepSound.CREATURE_HUSH_LOWER, 3f); // HushSync.OVERHEAD
+        LOUDER.put(DeepSound.CREATURE_HUSH_RECOIL, 3f); // HushSync.OVERHEAD
         LOUDER.put(DeepSound.SCANNER_PING, 2f); // PodSonar.PING_VOLUME: a sonar carries
         LOUDER.put(DeepSound.LANDER_FALL, 4f); // LanderFall.CRASH_VOLUME: hundreds of plates land, heard over the yard
         LOUDER.put(DeepSound.FIND_SET_COMPLETE, 2f); // FindSets: the pit bell of a whole set rings across the colony

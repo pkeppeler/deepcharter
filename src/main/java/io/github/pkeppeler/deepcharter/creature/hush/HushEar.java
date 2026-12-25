@@ -2,10 +2,13 @@ package io.github.pkeppeler.deepcharter.creature.hush;
 
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -43,6 +46,9 @@ final class HushEar {
     /** The looks between two ripples of a noise that goes on. */
     private static final long RIPPLE_LOOKS = 4;
 
+    /** The looks between two beats of the skin that are heard. */
+    private static final long BEAT_LOOKS = 12;
+
     private static final Map<ResourceKey<Level>, List<Noise>> LIVE = new HashMap<>();
     private static final Map<ResourceKey<Level>, List<Echo>> ECHOES = new HashMap<>();
     private static final Map<UUID, Step> STEPS = new HashMap<>();
@@ -58,7 +64,7 @@ final class HushEar {
         ServerTickEvents.END_LEVEL_TICK.register(HushEar::tick);
     }
 
-    /** What sounds in {@code level} now, blasts and cuts still echoing among them. Decoys are not: {@link DrawSources}. */
+    /** What sounds in {@code level} now, echoes among them. Decoys are not: {@link DrawSources}. */
     static List<Noise> heard(ServerLevel level) {
         List<Noise> all = new ArrayList<>(LIVE.getOrDefault(level.dimension(), List.of()));
         ECHOES.getOrDefault(level.dimension(), List.of()).forEach(echo -> all.add(echo.noise()));
@@ -71,6 +77,20 @@ final class HushEar {
         ECHOES.computeIfAbsent(level.dimension(), key -> new ArrayList<>())
                 .add(new Echo(noise, level.getGameTime() + ticks));
         HushSync.ripple(level, noise);
+        beat(level, noise);
+    }
+
+    /** The skin over {@code noise} beats once: the louder the noise, the lower. */
+    private static void beat(ServerLevel level, Noise noise) {
+        LayerChain.layerAt(level, (int) Math.floor(noise.pos().y)).ifPresent(band -> {
+            double y = HushShape.restHeight(band) + HushShape.sag(noise.pos().x, noise.pos().z);
+            float pitch = (float) (1.35
+                    - 0.5
+                            * Math.min(
+                                    1, noise.loud() / HushTuning.DEFAULT.noise().decoy()));
+            Vec3 at = new Vec3(noise.pos().x, y, noise.pos().z);
+            HushSync.sound(level, DeepSound.CREATURE_HUSH_RIPPLE, at, HushSync.OVERHEAD, pitch);
+        });
     }
 
     private static void tick(ServerLevel level) {
@@ -106,6 +126,10 @@ final class HushEar {
         if (now % (RIPPLE_LOOKS * HushTuning.DEFAULT.lookTicks()) == 0
                 && !level.players().isEmpty()) {
             noises.forEach(noise -> HushSync.ripple(level, noise));
+            // One beat for the loudest, and not at every ripple: a tell, not a drum.
+            if (now % (BEAT_LOOKS * HushTuning.DEFAULT.lookTicks()) == 0) {
+                noises.stream().max(Comparator.comparingDouble(Noise::loud)).ifPresent(noise -> beat(level, noise));
+            }
             for (Vec3 decoy : DrawSources.sounding(level)) {
                 if (HushShape.inQuiet(level, (int) Math.floor(decoy.y))) {
                     HushSync.ripple(
@@ -115,7 +139,7 @@ final class HushEar {
         }
     }
 
-    /** A pod is as loud as what its pilot does with it: the keys are what counts, so a held pod that strains is heard. */
+    /** A pod is as loud as what its pilot does with it: the keys count, so a held pod that strains is heard. */
     private static @Nullable Noise ofPod(PodEntity pod, ServerPlayer rider) {
         if (pod.getControllingPassenger() != rider || Wrecks.isWreck(pod)) {
             return null;

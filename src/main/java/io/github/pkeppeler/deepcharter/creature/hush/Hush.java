@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -160,7 +161,9 @@ public final class Hush {
         PodGrowth.set(badger, after);
         HushEar.echo(level, HushEar.top(badger), HushTuning.DEFAULT.noise().cut(), tuning.cutTicks() * 2);
         int standing = tuning.standing(after.cutsLeft());
-        if (standing < tuning.standing(before.cutsLeft())) {
+        boolean parts = standing < tuning.standing(before.cutsLeft());
+        HushSync.sound(level, DeepSound.CREATURE_HUSH_STRAND, HushEar.top(badger), parts ? 1 : 0.4f, parts ? 1 : 1.7f);
+        if (parts) {
             person.sendOverlayMessage(
                     standing > 0
                             ? Component.translatable("creature.deepcharter.hush_strand", standing)

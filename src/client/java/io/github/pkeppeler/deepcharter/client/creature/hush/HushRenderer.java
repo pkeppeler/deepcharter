@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.theme.HushLook;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -42,10 +43,15 @@ public final class HushRenderer {
     // test-seam: the concept stills of #920 pick one of three looks; the fight's state replaces it once one is chosen
     public static int look;
 
-    // test-seam: the concept stills of #920 show a ripple (x, z, radius) before the server sends any
-    public static double[] ripple = {0, 0, -1};
-    // test-seam: the concept stills of #920 show the skin lowered before the server lowers it
-    public static HushShape.Lobe lobe = HushShape.Lobe.NONE;
+    /** Blocks a ripple's crest runs across the skin each tick. */
+    private static final double RIPPLE_SPEED = 1.0;
+    /** Blocks either side of a crest past which it is too faint to work out. */
+    private static final double CREST = 7;
+
+    /** What the veins of a lowered lobe gain for each block it is down, and at most: it burns as it comes. */
+    private static final double GLOW_PER_BLOCK = 0.03;
+
+    private static final double LOWERED_GLOW = 0.55;
 
     private static final String[] LOOKS = {"caul", "shroud", "drum"};
 
@@ -59,6 +65,7 @@ public final class HushRenderer {
     public static void init() {
         Arrays.fill(SAG_KEY, Long.MIN_VALUE);
         LevelRenderEvents.COLLECT_SUBMITS.register(HushRenderer::submit);
+        ClientHush.init();
     }
 
     private static Identifier texture(String suffix) {
@@ -77,6 +84,9 @@ public final class HushRenderer {
         }
         Optional<LayerChain.Band> band = LayerChain.layerAt(level, Mth.floor(camera.y));
         double rest = HushShape.restHeight(band.orElseThrow());
+        float partial = context.levelState().worldPartialTicks;
+        List<HushShape.Lobe> lobes = ClientHush.lobes(partial);
+        List<ClientHush.Ripple> ripples = ClientHush.ripples();
         int cx = (int) Math.round(camera.x / STEP);
         int cz = (int) Math.round(camera.z / STEP);
         for (int i = 0; i < SIDE; i++) {
@@ -85,17 +95,14 @@ public final class HushRenderer {
                 int gz = cz + j - REACH;
                 double x = gx * STEP;
                 double z = gz * STEP;
-                double y = rest + sag(gx, gz) - HushShape.drawnDown(lobe, x, z);
-                double r = ripple[2];
-                double lit = 0;
-                if (r >= 0) {
-                    double d = Math.hypot(x - ripple[0], z - ripple[1]);
-                    double ring = Math.exp(-(d - r) * (d - r) / 5.0) + 0.5 * Math.exp(-(d - r + 5) * (d - r + 5) / 4.0);
-                    lit = ring * Math.max(0, 1 - r / 40);
-                    y -= 0.9 * lit;
+                double down = 0;
+                for (HushShape.Lobe lobe : lobes) {
+                    down = Math.max(down, HushShape.drawnDown(lobe, x, z));
                 }
-                Y[i * SIDE + j] = (float) (y - camera.y);
-                GLOW[i * SIDE + j] = (float) lit;
+                double lit = Math.min(LOWERED_GLOW, down * GLOW_PER_BLOCK);
+                double wave = wave(ripples, x, z, partial);
+                Y[i * SIDE + j] = (float) (rest + sag(gx, gz) - down - 0.9 * wave - camera.y);
+                GLOW[i * SIDE + j] = (float) (lit + wave);
             }
         }
         Sheet skin = new Sheet(level, camera, cx, cz, false);
@@ -104,6 +111,23 @@ public final class HushRenderer {
         RenderType glowType = RenderTypes.entityTranslucentEmissive(texture("_glowmask"));
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(), skinType, skin);
         context.submitNodeCollector().order(1).submitCustomGeometry(context.poseStack(), glowType, veins);
+        HushTendons.submit(context, level, camera, rest, partial, skinType);
+    }
+
+    /** How high the crests of {@code ripples} stand at (x, z), and how brightly: 0 where none passes. */
+    private static double wave(List<ClientHush.Ripple> ripples, double x, double z, float partial) {
+        double wave = 0;
+        for (ClientHush.Ripple ripple : ripples) {
+            double age = ripple.age + partial;
+            double off = Math.hypot(x - ripple.x, z - ripple.z) - age * RIPPLE_SPEED;
+            if (Math.abs(off) < CREST) {
+                double fade = Math.max(0, 1 - age / ClientHush.RIPPLE_TICKS);
+                wave += ripple.strength
+                        * fade
+                        * (Math.exp(-off * off / 5) + 0.5 * Math.exp(-(off + 5) * (off + 5) / 4));
+            }
+        }
+        return Math.min(1.2, wave);
     }
 
     private static double sag(int gx, int gz) {

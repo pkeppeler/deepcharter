@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -262,6 +263,7 @@ final class HushFight {
                 still.put(body.getUUID(), after);
                 if (before == null) {
                     tell(body, pod ? "hush_holds_pod" : "hush_holds");
+                    HushSync.sound(level, DeepSound.CREATURE_HUSH_HOLD, body.position(), 1, 1);
                 }
                 crush(level, body, after.ticks());
             } else if (depth > 1
@@ -271,6 +273,7 @@ final class HushFight {
                     && now - warned.getOrDefault(player.getUUID(), now - WARN_AGAIN_TICKS) >= WARN_AGAIN_TICKS) {
                 warned.put(player.getUUID(), now);
                 tell(body, "hush_over_you");
+                HushSync.sound(level, DeepSound.CREATURE_HUSH_LOWER, new Vec3(x, tip, z), HushSync.OVERHEAD, 1);
             }
         }
         held = still;
@@ -335,6 +338,12 @@ final class HushFight {
         }
         wanted = null;
         held = new HashMap<>();
+        HushSync.sound(
+                level,
+                DeepSound.CREATURE_HUSH_RECOIL,
+                new Vec3(x, rest - depth, z),
+                HushSync.OVERHEAD,
+                driven ? 1 : 1.4f);
         Component line = driven
                 ? Component.translatable("creature.deepcharter.hush_recoils", tuning.recoilTicks() / TICKS_PER_SECOND)
                 : Component.translatable("creature.deepcharter.hush_flinches", Mth.ceil(nerve));

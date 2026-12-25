@@ -53,7 +53,7 @@ public final class HushData extends SavedData {
         return data.state.isReadable() ? Optional.of(data) : Optional.empty();
     }
 
-    /** Whether {@code charter} is done with the Hush. A record that cannot be read says no: it wakes, and can be beaten. */
+    /** Whether {@code charter} is done with the Hush. One that cannot be read says no: it wakes, and can be beaten. */
     public static boolean hasBeaten(MinecraftServer server, CharterId charter) {
         return readable(server)
                 .map(data -> data.state.orThrow().contains(charter))

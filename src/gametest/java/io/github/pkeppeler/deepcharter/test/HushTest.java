@@ -268,7 +268,7 @@ public class HushTest {
                 });
     }
 
-    /** The growth holds the wreck against a tow; blows cut it, the first wakes the Hush, and the last frees the wreck. */
+    /** The growth holds the wreck against a tow; blows cut it, the first wakes the Hush, the last frees it. */
     @GameTest(maxTicks = MAX_TICKS)
     public void theGrowthIsCutByHandAndTheFirstCutWakesIt(GameTestHelper helper) {
         MockPlayer[] cutter = {null};
@@ -309,7 +309,7 @@ public class HushTest {
                 });
     }
 
-    /** The Badger out of the Quiet ends it, for good: the charter there has beaten it, and it wakes for them no more. */
+    /** The Badger out of the Quiet ends it, for good: the charter there has beaten it, and it never wakes for them. */
     @GameTest(maxTicks = MAX_TICKS)
     public void theBadgerOutOfTheQuietEndsItOnceForTheCharter(GameTestHelper helper) {
         MockPlayer[] person = {null};
