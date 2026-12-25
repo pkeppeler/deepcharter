@@ -32,7 +32,8 @@ import java_scan  # noqa: E402
 REPO = Path(__file__).resolve().parents[2]
 PLACE_CALL = re.compile(
     r"\b(playSound|playSeededSound|playLocalSound|playPlayerSound|makeSound|SpacedSounds\.play|setReturnValue"
-    r"|new\s+(?:SimpleSoundInstance|EntityBoundSoundInstance|ClientboundSoundPacket|ClientboundSoundEntityPacket|SoundType))\s*\("
+    r"|SimpleSoundInstance\.for(?!UI\b)\w+"
+    r"|new\s+(?:\w*SoundInstance|ClientboundSoundPacket|ClientboundSoundEntityPacket|SoundType))\s*\("
 )
 METHOD_REFERENCE = re.compile(r"::\s*(playSound|playSeededSound|playLocalSound|playPlayerSound|makeSound)\b")
 MARKER = re.compile(r"//\s*(sound-events|sound-at-ears|sound-vanilla):[ \t]*(.*)")
@@ -102,6 +103,7 @@ class Scan:
         self.problems, self.used_markers, self.followed = [], set(), set()
 
     def run(self):
+        ours = self.our_instance_classes()
         for source in self.sources:
             for match in METHOD_REFERENCE.finditer(source.code):
                 self.fail(source, match.start(), f"a method reference to {match[1]} hides what it plays: call it directly")
@@ -114,16 +116,25 @@ class Scan:
                     body = source.code[method.body : method.end - 1]
                     for value in re.finditer(r"\breturn\s+([^;]+);", body):
                         self.judge(source, method.name, method.body + value.start(), method.body + value.end(), value[1])
-            self.instance_classes(source)
+            self.instance_classes(source, ours)
         for source in self.sources:
             for number, line in enumerate(source.text.split("\n")):
                 if MARKER.search(line) and (source.name, number) not in self.used_markers:
                     self.problems.append(f"{source.name}:{number + 1}: a stale sound marker: no unreadable call at a place is here")
         return self.problems
 
-    def instance_classes(self, source):
-        for match in re.finditer(r"\bclass (\w+) extends \w*SoundInstance\b", source.code):
-            if "@Mixin" in source.code:
+    def our_instance_classes(self):
+        """Our sound instance classes and, transitively, their subclasses."""
+        found, more = set(), r"\w*SoundInstance"
+        while more:
+            new = {m for s in self.sources if "@Mixin" not in s.code for m in re.findall(rf"\bclass (\w+) extends (?:{more})\b", s.code)}
+            more = "|".join(sorted(new - found))
+            found |= new
+        return found
+
+    def instance_classes(self, source, ours):
+        for match in re.finditer(r"\bclass (\w+)\b", source.code):
+            if match[1] not in ours:
                 continue
             constructors = [m for m in source.methods if m.name == match[1] and not m.returns]
             for constructor in constructors:
@@ -153,8 +164,8 @@ class Scan:
     def judge(self, source, name, position, end, expression):
         found = self.resolve(source, source.method_at(position), position, expression)
         marker = source.marker(position, end)
-        # A marker stands for what cannot be read here: an unreadable event, or a parameter the author answers for at this call.
-        if found is None or (isinstance(found, Helper) and marker):
+        # A marker stands for what cannot be read here. Only "at the ears" also answers for a helper's callers, which are else read.
+        if found is None or (isinstance(found, Helper) and marker and marker[1] == "sound-at-ears"):
             if marker is None:
                 self.fail(source, position, f"{name} plays `{expression}`, which this cannot read, at a place. Say what it can play in a"
                           " `// sound-events:`, `// sound-vanilla:` or `// sound-at-ears:` line above it (see tools/tests/test_stereo_places.py).")
@@ -185,14 +196,22 @@ class Scan:
             return
         self.followed.add((source.name, method.name, index))
         private, static = "private" in method.modifiers, "static" in method.modifiers
+        # The names it can be called through: the file's class, and a nested class that holds it.
+        holders = [m[1] for m in re.finditer(r"\b(?:class|record|enum|interface) (\w+)[^;{]*\{", source.code)
+                   if m.end() <= method.start < java_scan.balanced(source.code, m.end() - 1)]
+        owner = "|".join({source.cls, *holders[-1:]})
         calls = []
         for other in self.sources:
             if other is source:
-                pattern = rf"(?:(?<![\w.])|\b(?:this|{source.cls})\.){method.name}\s*\("
+                pattern = rf"(?:(?<![\w.:])|\b(?:this|{owner})\.){method.name}\s*\("
+                reference = rf"\b(?:this|{owner})::{method.name}\b"
             elif not private:
-                pattern = rf"\b{source.cls}\.{method.name}\s*\("
+                pattern = rf"\b(?:{owner})\.{method.name}\s*\("
+                reference = rf"\b(?:{owner})::{method.name}\b"
             else:
                 continue
+            for match in re.finditer(reference, other.code):
+                self.fail(other, match.start(), f"a method reference to {method.name} hides what it plays: call it directly")
             declared = {m.start for m in other.methods}
             calls += [(other, c) for c in re.finditer(pattern, other.code) if c.start() not in declared]
         if not calls or not (private or static or method.name == source.cls):
@@ -210,6 +229,8 @@ class Scan:
         if wrapped := re.fullmatch(r"(?:BuiltInRegistries\.SOUND_EVENT\.)?wrapAsHolder\((.*)\)", expression, re.S):
             expression = wrapped[1].strip()
         expression = re.sub(r"\.event\(\)$", "", expression)
+        if expression.startswith("(") and java_scan.balanced(expression, 0) == len(expression):
+            return self.resolve(source, method, position, expression[1:-1])
         if constant := re.fullmatch(r"DeepSound\.([A-Z_\d]+)", expression):
             return {constant[1]}
         if branches := re.fullmatch(r"[^?]+\?([^?:]+):([^?:]+)", expression, re.S):
@@ -226,16 +247,21 @@ class Scan:
                 return set().union(*items) if all(isinstance(i, set) for i in items) else None
             assigned = re.findall(rf"(?<![\w.]){expression}\s*=(?!=)\s*([^;]+);", body)
             if assigned:
-                return self.resolve(source, method, position, assigned[0]) if len(assigned) == 1 else None
+                # Only a local declared with its one value can be read: a parameter or a field may hold another.
+                declared = re.search(rf"(?!else\b)\b[\w.]+(?:<[^;=()]*>)?\s+{expression}\s*=(?!=)", body)
+                if len(assigned) > 1 or not declared or expression in method.params:
+                    return None
+                return self.resolve(source, method, position, assigned[0])
             if expression in method.params:
                 return Helper(method, method.params.index(expression))
         if call := re.fullmatch(r"(\w+)\([\w., ]*\)", expression):
+            ways = []
             for other in source.methods:
                 if other.name == call[1] and other.returns in ("DeepSound", "SoundEvent"):
                     inside = source.code[other.body : other.end - 1]
                     values = re.findall(r"(?:->|\breturn\b|\byield\b)\s*([^;{}]+);", inside)
-                    ways = [self.resolve(source, other, other.end - 1, v) for v in values]
-                    return set().union(*ways) if ways and all(isinstance(w, set) for w in ways) else None
+                    ways += [self.resolve(source, other, other.end - 1, v) for v in values] or [None]
+            return set().union(*ways) if ways and all(isinstance(w, set) for w in ways) else None
         return None
 
     def fail(self, source, position, message):
@@ -335,8 +361,44 @@ class ScanTest(unittest.TestCase):
         body = "    void f() {\n        // sound-events: SOFT\n        playSound(DeepSound.SOFT.event());\n    }"
         self.assertIn("stale", self.finds(body))
 
+    def test_a_value_that_may_be_another_is_not_read(self):
+        for body in (
+            "    void f(DeepSound s) {\n        if (a) {\n            s = DeepSound.SOFT;\n        }\n        playSound(s.event());\n    }",
+            "    void f() {\n        held = DeepSound.SOFT;\n        playSound(held.event());\n    }",
+        ):
+            self.assertIn("cannot read", self.finds(body), body)
+
+    def test_the_harder_forms_are_read(self):
+        for body in (
+            "    void f(boolean a) {\n        playSound((a ? DeepSound.SOFT : DeepSound.LOUD).event());\n    }",
+            "    void f() {\n        play(SimpleSoundInstance.forRecord(DeepSound.LOUD.event(), at));\n    }",
+            "    void f() {\n        play(new AbstractSoundInstance(DeepSound.LOUD.event(), source, random) {});\n    }",
+            "    void f() {\n        playSound(pick(1).event());\n    }\n    private DeepSound pick() {\n        return DeepSound.SOFT;\n    }\n"
+            "    private DeepSound pick(int i) {\n        return DeepSound.LOUD;\n    }",
+            "    static class Sfx {\n        static void f(DeepSound s) {\n            playSound(s.event());\n        }\n    }\n"
+            "    void g() {\n        Sfx.f(DeepSound.LOUD);\n    }",
+        ):
+            self.assertIn("LOUD", self.finds(body), body)
+        subclass = (
+            f"    static class Base extends AbstractSoundInstance {{\n        Base() {{\n            {AT_EARS_ALWAYS}\n        }}\n    }}\n"
+            "    static class Sub extends Base {\n        Sub() {\n            super(DeepSound.LOUD.event());\n        }\n    }"
+        )
+        self.assertIn("LOUD", self.finds(subclass))
+
+    def test_a_helpers_callers_are_read_whatever_events_its_marker_names(self):
+        body = (
+            "    private void f(DeepSound s) {\n        // sound-events: SOFT\n        playSound(s.event());\n    }\n"
+            "    void g() {\n        f(DeepSound.LOUD);\n    }"
+        )
+        self.assertTrue(any("LOUD" in problem for problem in self.scan(body)))
+
     def test_a_method_reference_is_refused(self):
         self.assertIn("method reference", self.finds("    void f() {\n        sounds.forEach(level::playSound);\n    }"))
+        helper = (
+            "    private void f(DeepSound s) {\n        playSound(s.event());\n    }\n"
+            "    void g() {\n        f(DeepSound.SOFT);\n        sounds.forEach(this::f);\n    }"
+        )
+        self.assertIn("method reference", self.finds(helper))
 
 
 if __name__ == "__main__":

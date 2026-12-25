@@ -140,7 +140,10 @@ def _check_unnamed(source, method, arguments, text):
     if source.name in ("SpacedSounds.java", "SoundPackets.java"):
         return  # Their callers are read.
     at = next((i for i, argument in enumerate(arguments) if re.fullmatch(r"SoundSource\.\w+|source|\w*[sS]oundSource\(\)", argument)), None)
-    if method == "playSound" and at is not None and len(arguments) > at + 1:
+    if method == "playSound" and at is None and len(arguments) <= 3:
+        volumes = _values(arguments[1], text) if len(arguments) > 1 else {1.0}
+        assert volumes and max(volumes) <= 1, f"{source.name}: name the DeepSound of a call at volume {arguments[1]}, so the range test sees it"
+    elif method == "playSound" and at is not None and len(arguments) > at + 1:
         volumes = _values(arguments[at + 1], text)
         assert volumes and max(volumes) <= 1, f"{source.name}: name the DeepSound of a call at volume {arguments[at + 1]}, so the range test sees it"
     elif method == "SpacedSounds.play":
@@ -165,7 +168,8 @@ def server_calls():
             event = events[arguments[at].split(".")[1]]
             # playSound(..., event, source, volume, pitch); SoundPackets.playTo(player, sound, source, pitch); SpacedSounds.play(..., sound, volume,
             # pitch, gap), or (..., sound, source) at an entity, which plays at 1 and 1.
-            tail = arguments[at + 2 :]
+            entity = call[1] == "playSound" and len(arguments) <= at + 3 and at == 0  # Entity.playSound(event, volume, pitch): no source
+            tail = arguments[at + 1 if entity else at + 2 :]
             spaced = arguments[at + 1 : at + 3] if len(arguments) - at == 4 else ["1", "1"]
             volume, pitch = {"playSound": tail or ["1", "1"], "playTo": ["1", *(tail or ["1"])], "SpacedSounds.play": spaced}[call[1]]
             volumes = _values(volume, text)

@@ -63,9 +63,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -509,39 +511,56 @@ public class PadTest {
         }
     }
 
-    /** #2512: the count beeps from the pad in its own voice, one even beat a second, and the last one higher. */
+    /**
+     * #2512: the count beeps from the pad in its own voice, one even beat a second, and the last one higher. The count
+     * ticks on its own here, past the swapped data, so the beats' spacing is the game's.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void theCountBeepsAtThePadWithAHigherLastBeat(GameTestHelper helper) {
         Stage stage = stage(helper, 14200);
         Vec3 plate = onPlate(stage);
-        whenReadyThen(
+        List<Integer> heardOn = new ArrayList<>();
+        Supplier<List<MockPlayer.PlacedSound>> beeps = () -> stage.mock().soundsHeardAtPlaces().stream()
+                .filter(sound -> sound.id().equals(DeepSound.PAD_COUNT.event().location())
+                        && sound.at().closerThan(plate, 2))
+                .toList();
+        inHall(
                 helper,
                 stage,
                 () -> {
                     setPlate(helper, stage);
-                    PodEntity pod = seat(helper, stage, stage.level(), plate);
+                    seat(helper, stage, stage.level(), plate);
                     Optional<Component> said = home(stage);
                     if (said.isPresent()) {
                         throw failure(helper, "the trip home should go, it said %s", key(said));
                     }
-                    // Up to the third beat, then called off: an arrival would stand a pod on the apron the tests share.
-                    for (int tick = 0; tick <= PadTuning.DEFAULT.countTicks() * 2 / 3; tick++) {
-                        PadCountdown.step(stage.server(), stage.player().getUUID());
-                    }
-                    pod.damageHull(1f);
-                    PadCountdown.step(stage.server(), stage.player().getUUID());
-                    pod.discard();
                 },
                 () -> {
-                    List<Float> pitches = stage.mock().soundsHeardAtPlaces().stream()
-                            .filter(sound -> sound.id()
-                                            .equals(DeepSound.PAD_COUNT.event().location())
-                                    && sound.at().closerThan(plate, 2))
-                            .map(MockPlayer.PlacedSound::pitch)
-                            .toList();
-                    if (!pitches.equals(List.of(1f, 1f, 1.4f))) {
-                        throw failure(helper, "the count should beep twice and then higher, its pitches: %s", pitches);
+                    // Past the third beat and short of the count's end.
+                    int last = PadTuning.DEFAULT.countTicks() - 10;
+                    for (int delay = 1; delay < last; delay++) {
+                        int tick = delay;
+                        helper.runAfterDelay(delay, () -> {
+                            while (heardOn.size() < beeps.get().size()) {
+                                heardOn.add(tick);
+                            }
+                        });
                     }
+                    helper.runAfterDelay(last, () -> {
+                        List<Float> pitches = beeps.get().stream()
+                                .map(MockPlayer.PlacedSound::pitch)
+                                .toList();
+                        if (!pitches.equals(List.of(1f, 1f, 1.4f))) {
+                            throw failure(helper, "the count should beep twice and then higher: %s", pitches);
+                        }
+                        if (heardOn.get(1) - heardOn.get(0) != 20 || heardOn.get(2) - heardOn.get(1) != 20) {
+                            throw failure(helper, "the beats should be a second apart, heard on ticks %s", heardOn);
+                        }
+                        // Calls the count off: an arrival would stand a pod on the apron the tests share.
+                        Objects.requireNonNull(stage.player().getVehicle(), "the pilot is seated")
+                                .discard();
+                        helper.succeed();
+                    });
                 });
     }
 
