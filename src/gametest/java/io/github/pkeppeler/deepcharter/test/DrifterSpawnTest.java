@@ -237,6 +237,13 @@ public class DrifterSpawnTest {
                 placed(helper, level, topSource, 1, made);
                 placed(helper, level, topSource, 1, made);
                 refused(helper, level, topSource, 1, "a third for one source under the alarm");
+                // One that has burst is not in the count while its body still tears (#1212).
+                for (Drifter drifter : List.copyOf(made)) {
+                    drifter.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
+                    expect(helper, !drifter.isRemoved(), "the husk of a drifter is gone at once");
+                }
+                placed(helper, level, topSource, 1, made);
+                placed(helper, level, topSource, 1, made);
                 made.forEach(Drifter::discard);
                 made.clear();
                 // The bottom zone holds four.
@@ -322,7 +329,7 @@ public class DrifterSpawnTest {
                 helper,
                 drifter.hurtServer(level, level.damageSources().playerAttack(striker.player()), TUNING.maxHealth()),
                 "a blow did not hurt the drifter");
-        expect(helper, drifter.isRemoved(), "a drifter killed by a blow is still there");
+        expect(helper, drifter.hasBurst(), "a drifter killed by a blow did not burst");
     }
 
     /** A drifter that bursts on a pod drilling beside it was not killed: no alarm rings. */
@@ -340,7 +347,7 @@ public class DrifterSpawnTest {
                 return;
             }
             expect(helper, !DrifterAlarm.isRinging(level, bottom), "the alarm rang for a burst nobody struck");
-            if (drifter[0].isRemoved()) {
+            if (drifter[0].hasBurst()) {
                 expect(
                         helper,
                         made[0].pod().hull() < made[0].pod().maxHull(),

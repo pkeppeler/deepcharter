@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.SporeClouds;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Terrain;
@@ -55,9 +54,8 @@ public final class BurstBreaks {
         // One who leaves and comes back is told afresh, and the map holds only the players online.
         ServerPlayConnectionEvents.DISCONNECT.register(
                 (handler, _) -> TOLD.remove(handler.getPlayer().getUUID()));
-        SporeClouds.RELEASED.register((level, centre) -> {
-            if (!apply(level, centre, DrifterTuning.DEFAULT.cloud().radius(), ShellTuning.DEFAULT.burstBreaks())
-                    .isEmpty()) {
+        SporeClouds.RELEASED.register((level, centre, radius) -> {
+            if (!apply(level, centre, radius, ShellTuning.DEFAULT.burstBreaks()).isEmpty()) {
                 tell(level, centre);
             }
         });

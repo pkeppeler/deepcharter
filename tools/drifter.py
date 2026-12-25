@@ -21,11 +21,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pngio  # noqa: E402
-from drifter_forms import chain, jellyfish, sac  # noqa: E402
+from drifter_forms import chain, jellyfish, kit, sac  # noqa: E402
 from stable_floats import dumps  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/deepcharter"
+MOTE = ASSETS / "textures/particle/spore_mote.png"
+# How far each texel of it goes from the bruise to the full colour of gas, in tenths.
+SPORES = ("........", "...1....", "..142...", "...3..1.", ".1...143", "142...2.", ".1..1...", "........")
+BRUISE = (0x5C, 0x3A, 0x5E)
+# The colour of gas on the scanner and the sonar (theme/scanner.json, gasColor).
+GAS = (0xE0, 0x40, 0xE0)
 FORMS = {"jellyfish": jellyfish, "sac": sac, "chain": chain}
 
 
@@ -46,6 +52,17 @@ def form(ident):
     return model, skin, glow, animation
 
 
+def mote():
+    """The sprite of a mote at the edge of a burst drifter's gas: a few spores that cling together, in the scanner's gas
+    violet gone grey, as a bruise."""
+    canvas = kit.Canvas(len(SPORES))
+    for y, row in enumerate(SPORES):
+        for x, shade in enumerate(row):
+            if shade != ".":
+                canvas.set(x, y, (*kit.mix(BRUISE, GAS, int(shade) / 10), 160 + 20 * int(shade)))
+    return canvas.png()
+
+
 def build():
     files = {}
     for ident in FORMS:
@@ -55,6 +72,7 @@ def build():
         files[where["animation"]] = animation.encode()
         files[where["texture"]] = skin.png()
         files[where["glowmask"]] = glow.png()
+    files[MOTE] = mote()
     return files
 
 
