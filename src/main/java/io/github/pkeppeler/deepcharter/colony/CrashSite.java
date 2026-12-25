@@ -96,9 +96,9 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
     /**
      * The place for {@code plan} by the pad centred at {@code centre}: the whole of it in the yard's ring, west of the
      * town, past the pad's graded margin, and no nearer the road's line than the pad's own half width, so it never
-     * stands between a walker on the road and the town. Of all such places, the one on the
-     * flattest ground, in sight of the most of the road by it, and the nearest to it: a trade of the three. Empty when
-     * there is none, which a pad far from the world's origin, where the ring is, can bring about.
+     * stands between a walker on the road and the town. Of all such places it takes a trade of the flattest ground, the
+     * most of the road that has it in sight, and the nearest to the road. Empty when there is none, which a pad far
+     * from the world's origin, where the ring is, can bring about.
      *
      * @param graded the pad and the land graded round it
      * @param road   the Z of the road's middle
@@ -194,7 +194,6 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
             double x = foot.getX() + point[0];
             double z = foot.getZ() + point[1];
             double fromOrigin = Math.hypot(x, z);
-
             if (fromOrigin < yard.yardInner()
                     || fromOrigin >= yard.yardOuter()
                     || Math.abs(z - centre.getZ()) <= half
