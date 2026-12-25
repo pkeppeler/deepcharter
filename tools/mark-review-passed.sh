@@ -47,6 +47,7 @@ remote_sha=${remote_line%%[[:space:]]*}
 [[ $remote_sha == "$sha" ]] \
   || { echo "REFUSED: PR #$pr has head $sha on GitHub but origin/$branch is at $remote_sha (wait and retry)" >&2; exit 1; }
 
+shallow_cost_note >&2
 check_pr_body_and_labels
 
 if [[ $carry -eq 1 ]]; then

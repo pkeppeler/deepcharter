@@ -2,7 +2,7 @@
 # Usage: tools/merge-batch.sh <pr-number> <pr-number>...
 #        tools/merge-batch.sh --solo <reason> <pr-number>
 #
-# Review-passed PRs merge in batches of about 3 to 5: one batch runs the full suites once for all of them (#1723). A batch of
+# Review-passed PRs merge in batches of at most 5: one batch runs the full suites once for all of them (#1723). A batch of
 # one needs --solo with the reason it cannot wait (P0 or P0.5, it unblocks other work, or nothing else passes within about
 # 30 minutes); without it a single PR is refused with exit 2.
 # Merges review-passed PRs (one or more: a single PR is a batch of one, #1567) with one CI run, as one squashed commit
@@ -46,7 +46,7 @@ for arg in "$@"; do
   [[ $arg =~ ^[0-9]+$ ]] || { echo "$usage (got '$arg')" >&2; exit 2; }
 done
 if [[ $# -eq 1 && -z $solo ]]; then
-  echo "merge-batch: one PR is a batch of one, and every batch runs the full suites. Hold review-passed PRs and merge 3 to 5 together;" >&2
+  echo "merge-batch: one PR is a batch of one, and every batch runs the full suites. Hold review-passed PRs and merge them together, at most 5;" >&2
   echo "merge-batch: merge one alone only if it is P0 or P0.5, unblocks other work, or nothing else passes within about 30 minutes:" >&2
   echo "$usage" >&2
   exit 2

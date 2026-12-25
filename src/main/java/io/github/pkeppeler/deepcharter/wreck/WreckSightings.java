@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
@@ -28,6 +29,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
@@ -44,7 +46,9 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * unchanged; it is then neither read nor changed, and callbacks never throw ({@link #readable}).
  */
 public final class WreckSightings extends SavedData {
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
+    /** The version before a wreck's hold was noted (#2420): none is known until it is seen again. */
+    private static final int HOLDLESS_VERSION = 3;
     /** The version before a wreck was told from the pod's next one (#2289): each has its pod's id for its own. */
     private static final int HIDDEN_VERSION = 2;
     /** The version before an owner could hide a wreck's marker (#2262): every wreck in it is shown. */
@@ -63,6 +67,9 @@ public final class WreckSightings extends SavedData {
      * @param hidden whether the owner of its marker has hidden it, for as long as it stays this wreck
      * @param wreck tells this wreck from another of the same pod: new each time a pod with no sighting is noted, and
      *     a restore forgets the sighting
+     * @param hold what was in it when it was last seen
+     * @param chassis the id of the chassis it is on, if it has been seen since that was noted
+     * @param unclaimable whether its saved parts cannot be read, so whose it is is unknown and it is not anyone's
      */
     public record Sighting(
             UUID pod,
@@ -71,7 +78,10 @@ public final class WreckSightings extends SavedData {
             Optional<CharterId> owner,
             boolean lore,
             boolean hidden,
-            UUID wreck) {
+            UUID wreck,
+            WreckHold hold,
+            Optional<String> chassis,
+            boolean unclaimable) {
         private static final Codec<Sighting> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.CODEC.fieldOf("pod").forGetter(Sighting::pod),
                         Level.RESOURCE_KEY_CODEC.fieldOf("level").forGetter(Sighting::level),
@@ -79,11 +89,16 @@ public final class WreckSightings extends SavedData {
                         CharterId.CODEC.optionalFieldOf("owner").forGetter(Sighting::owner),
                         Codec.BOOL.fieldOf("lore").forGetter(Sighting::lore),
                         Codec.BOOL.optionalFieldOf("hidden", false).forGetter(Sighting::hidden),
-                        UUIDUtil.CODEC.optionalFieldOf("wreck").forGetter(seen -> Optional.of(seen.wreck())))
+                        UUIDUtil.CODEC.optionalFieldOf("wreck").forGetter(seen -> Optional.of(seen.wreck())),
+                        WreckHold.CODEC
+                                .optionalFieldOf("hold", WreckHold.UNKNOWN)
+                                .forGetter(Sighting::hold),
+                        Codec.STRING.optionalFieldOf("chassis").forGetter(Sighting::chassis),
+                        Codec.BOOL.optionalFieldOf("unclaimable", false).forGetter(Sighting::unclaimable))
                 .apply(
                         instance,
-                        (pod, level, pos, owner, lore, hidden, wreck) ->
-                                new Sighting(pod, level, pos, owner, lore, hidden, wreck.orElse(pod))));
+                        (pod, level, pos, owner, lore, hidden, wreck, hold, chassis, unclaimable) -> new Sighting(
+                                pod, level, pos, owner, lore, hidden, wreck.orElse(pod), hold, chassis, unclaimable)));
 
         static Sighting of(PodEntity pod, ServerLevel level, boolean hidden, UUID wreck) {
             return new Sighting(
@@ -93,15 +108,23 @@ public final class WreckSightings extends SavedData {
                     PodComponents.registration(pod).map(PodComponents.Registration::owner),
                     PodComponents.isFamousProspector(pod),
                     hidden,
-                    wreck);
+                    wreck,
+                    WreckHold.of(pod),
+                    Optional.of(pod.chassis().id()),
+                    unclaimable(pod));
+        }
+
+        /** Whether the saved parts of {@code pod} cannot be read. */
+        static boolean unclaimable(PodEntity pod) {
+            return Versioned.readable(pod, PodComponents.STATE).isEmpty();
         }
 
         private Sighting ownedBy(CharterId charter) {
-            return new Sighting(pod, level, pos, Optional.of(charter), lore, hidden, wreck);
+            return new Sighting(pod, level, pos, Optional.of(charter), lore, hidden, wreck, hold, chassis, unclaimable);
         }
 
         private Sighting withHiddenToggled() {
-            return new Sighting(pod, level, pos, owner, lore, !hidden, wreck);
+            return new Sighting(pod, level, pos, owner, lore, !hidden, wreck, hold, chassis, unclaimable);
         }
     }
 
@@ -111,8 +134,10 @@ public final class WreckSightings extends SavedData {
                 .apply(instance, Body::new));
     }
 
-    private static final Codec<Versioned<Body>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, Body.CODEC, Map.of(FIRST_VERSION, Body.CODEC, HIDDEN_VERSION, Body.CODEC));
+    private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(
+            VERSION,
+            Body.CODEC,
+            Map.of(FIRST_VERSION, Body.CODEC, HIDDEN_VERSION, Body.CODEC, HOLDLESS_VERSION, Body.CODEC));
     public static final Codec<WreckSightings> CODEC =
             VERSIONED_CODEC.xmap(WreckSightings::new, WreckSightings::versioned);
     // Datafixer type: as for CharterData (ADR 0007), vanilla's fixers find nothing of theirs in a file that carries our
@@ -178,6 +203,8 @@ public final class WreckSightings extends SavedData {
             }
         });
         ServerEntityEvents.ENTITY_UNLOAD.register(WreckSightings::onUnload);
+        // A wreck towed or salvaged while loaded, and still loaded at the stop, has had no unload to note it.
+        ServerLifecycleEvents.SERVER_STOPPING.register(WreckSightings::noteLoaded);
     }
 
     private static void onUnload(Entity entity, ServerLevel level) {
@@ -207,6 +234,16 @@ public final class WreckSightings extends SavedData {
                 data.setDirty();
             }
         });
+    }
+
+    /** Notes every loaded wreck as it is now. Never throws. Server thread. */
+    // test-seam: the server tests stop nothing, so they call what the stop does
+    public static void noteLoaded(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            // entity-query: one that is not loaded was noted when it unloaded
+            level.getEntities(EntityTypeTest.forClass(PodEntity.class), Wrecks::isWreck)
+                    .forEach(pod -> note(level, pod));
+        }
     }
 
     /** Takes the wreck {@code pod}, loaded or not, off the map. Never throws. Server thread. */
