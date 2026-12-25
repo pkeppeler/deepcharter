@@ -250,10 +250,10 @@ public class SoundEventsTest {
      * grip. So are a light going out and a fuse fizzling (#1937), {@code light.*}: the original has no flare,
      * no lamp that burns down and no fuse. Nor has it a fuse tin that turns up in the dig (#2193, {@code fuse.*}).
      * So is Hal keying his radio (#2203), {@code radio.*}: nobody talks to the pod in the original. So is the suit's
-     * warning (#1700), {@code suit.*}: nobody leaves the pod in it. So are
-     * soot scraped out ({@code repair.scrape}) and the wreck locator's find ({@code scanner.locator}): it has neither. So are the grained crust's
-     * sounds (#2448, {@code grain.*}, {@code drill.skate}): it has no such rock. Nor has it a tool in the hand
-     * ({@code tool.*}) or a stalk to fell ({@code stalk.*}).
+     * warning (#1700), {@code suit.*}: nobody leaves the pod in it. So are soot scraped out ({@code repair.scrape})
+     * and the wreck locator's find ({@code scanner.locator}): it has neither. So are the grained crust's sounds
+     * (#2448, {@code grain.*}, {@code drill.skate}): it has no such rock. Nor has it a tool in the hand ({@code
+     * tool.*}) or a stalk to fell ({@code stalk.*}).
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
