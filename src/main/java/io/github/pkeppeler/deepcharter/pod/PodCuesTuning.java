@@ -41,7 +41,8 @@ public record PodCuesTuning(
      * tone and a bit up, about 5 LU under it. (A) An ore's drop falls within 0.08, over a semitone either way: enough
      * that a run does not tick like a clock, little enough that it stays the same bin.
      */
-    public static final PodCuesTuning DEFAULT = new PodCuesTuning(40, 0.7f, 20, 60, 0.6f, 0.4f, 0.65f, 1.15f, 0.75f, 0.08f);
+    public static final PodCuesTuning DEFAULT =
+            new PodCuesTuning(40, 0.7f, 20, 60, 0.6f, 0.4f, 0.65f, 1.15f, 0.75f, 0.08f);
 
     public PodCuesTuning {
         if (overloadRepeatTicks <= 0) {
