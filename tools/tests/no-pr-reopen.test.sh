@@ -6,8 +6,10 @@
 # Scans every text file under tools/ (shell and Python), .githooks/ and .claude/hooks/; backslash-continued lines
 # are joined first, comment lines are skipped, and tools/tests/fixtures is recorded data. A hit is a line that has
 # PATCH, a `pulls/` or `issues/` path and `state` together. Line-based, errs toward over-flagging.
-# One exemption: in tools/merge-batch.sh only, a line that sets `state=closed` (never `state=open`) and ends with
-# `# close-ok: <reason>`, because that tool closes a superseded batch PR and each original PR it merged.
+# Two exemptions, each a line that only closes and ends with `# close-ok: <reason>`: in tools/merge-batch.sh, `state=closed`,
+# because that tool closes a superseded batch PR and each original PR it merged; in tools/evidence_weekly.py, an `issues/` path
+# with `"state": "closed"`, because a clean weekly run closes the report issue the workflow opened (#2394).
+# repo-lint
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"
@@ -23,7 +25,9 @@ scan() {
       { line = $0; start = NR
         while (line ~ /\\$/ && (getline nxt) > 0) { sub(/\\$/, "", line); line = line nxt }
         if (line ~ /^[[:space:]]*#/) next
-        if (f ~ /(^|\/)tools\/merge-batch\.sh$/ && line ~ /state=closed/ && line !~ /state=open/ && line ~ /# close-ok: [^[:space:]][^#]*$/) next
+        marked = line ~ /# close-ok: [^[:space:]][^#]*$/
+        if (marked && f ~ /(^|\/)tools\/merge-batch\.sh$/ && line ~ /state=closed/ && line !~ /state=open/) next
+        if (marked && f ~ /(^|\/)tools\/evidence_weekly\.py$/ && line ~ /issues\// && line !~ /pulls\// && line ~ /"state": "closed"/ && line !~ /"open"/) next
         if (line ~ /PATCH/ && line ~ /(pulls|issues)\// && line ~ /state/) print f ":" start }
     ' "$f"
   done
@@ -60,6 +64,13 @@ check "marker: state=open with the marker is still caught" "$tmp/o/tools/merge-b
 mkdir -p "$tmp/n/tools"
 echo "gh api -X $P repos/o/r/pulls/7 -f $S=closed # close-ok:" >"$tmp/n/tools/merge-batch.sh"
 check "marker: no reason is caught" "$tmp/n/tools/merge-batch.sh:1" "$(scan "$tmp/n/tools/merge-batch.sh")"
+report="api([\"-X\", \"$P\", f\"repos/{r}/issues/{n}\"], {\"$S\": \"closed\"}) # close-ok: a reason"
+echo "$report" >"$tmp/tools/evidence_weekly.py"
+echo "$report" >"$tmp/tools/other.py"
+check "marker: the report tool closing its issue is skipped" "" "$(scan "$tmp/tools/evidence_weekly.py")"
+check "marker: another Python file is still caught" "$tmp/tools/other.py:1" "$(scan "$tmp/tools/other.py")"
+echo "${report/closed/open}" >"$tmp/tools/evidence_weekly.py"
+check "marker: the report tool reopening is still caught" "$tmp/tools/evidence_weekly.py:1" "$(scan "$tmp/tools/evidence_weekly.py")"
 check "positive: every form is caught" "$(printf '%s\n' "$tmp/positive.sh:"{1,2,3,4,6})" "$(scan "$tmp/positive.sh")"
 
 {

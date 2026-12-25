@@ -473,6 +473,9 @@ public class ObjectiveLineTest {
             scene.mole().setFuel(PodTuning.DEFAULT.shell().fullFuel());
             scene.mole().setCargoUsed(PodStats.of(scene.mole()).cargoSlots());
             scene.expect(ObjectiveState.DRIVING_HOLD_FULL, "hold_full", "below, a full hold");
+            int slots = PodStats.of(scene.mole()).cargoSlots();
+            scene.mole().setCargoUsed(slots + 8);
+            scene.expect(ObjectiveState.DRIVING_HOLD_FULL, "hold_over", "below, a hold over its bay's size");
             scene.mole().setCargoUsed(0);
         });
     }

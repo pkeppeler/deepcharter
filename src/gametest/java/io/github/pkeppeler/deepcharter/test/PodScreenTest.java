@@ -8,14 +8,17 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.menu.MenuRefusalPayload;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
+import io.github.pkeppeler.deepcharter.menu.SlottedMenu.RuleSlot;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
+import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
@@ -34,10 +37,12 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -281,7 +286,7 @@ public class PodScreenTest {
     @GameTest
     public void aWrongUnitIsRefusedWithAReasonAndKept(GameTestHelper helper) {
         Scene scene = scene(helper);
-        Component already = PartFitting.Refusal.ALREADY_FITTED.message(ComponentTrack.HULL);
+        Component already = PartFitting.Refusal.ALREADY_FITTED.message(ComponentTrack.HULL, 1);
         scene.mock().announceChannel(MenuRefusalPayload.TYPE);
         Item drill = PartUnits.unit(ComponentTrack.DRILL);
         Item hull = PartUnits.unit(ComponentTrack.HULL);
@@ -750,6 +755,355 @@ public class PodScreenTest {
             helper.succeed();
         } finally {
             loaded.discard();
+        }
+    }
+
+    // ---- a better unit on a fitted slot, and a shift-click that says why (#2412) ----
+
+    /**
+     * Shift-clicks {@code item} from the pack as the client predicts it and then as the server makes it, and fails when
+     * a slot or the pack differs between them.
+     */
+    private static void predictedShiftClick(GameTestHelper helper, PodMenu menu, Scene scene, Item item) {
+        ServerPlayer player = scene.player();
+        List<ItemStack> pack = copies(player.getInventory());
+        PodMenu predicting = new PodMenu(
+                7, player.getInventory(), new PodMenu.Opening(scene.pod().getId(), false));
+        predicting.setData(PodMenu.CAPACITY, menu.capacity());
+        for (int i = 0; i < menu.ruleSlots().size(); i++) {
+            predicting.ruleSlots().get(i).set(menu.ruleSlots().get(i).getItem().copy());
+        }
+        predicting.clicked(SlotClicks.inventorySlot(predicting, item).index, 0, ContainerInput.QUICK_MOVE, player);
+        List<ItemStack> predictedPack = copies(player.getInventory());
+        List<ItemStack> predicted = predicting.ruleSlots().stream()
+                .map(slot -> slot.getItem().copy())
+                .toList();
+        for (int i = 0; i < pack.size(); i++) {
+            player.getInventory().setItem(i, pack.get(i));
+        }
+        shiftClickFromInventory(menu, player, item);
+        menu.broadcastChanges();
+        expect(
+                helper,
+                same(predictedPack, copies(player.getInventory())),
+                "the client predicts the pack %s, the server has %s",
+                predictedPack,
+                copies(player.getInventory()));
+        for (int i = 0; i < predicted.size(); i++) {
+            RuleSlot slot = menu.ruleSlots().get(i);
+            // A fitted part is minted on the server: the client cannot know its stamp.
+            expect(
+                    helper,
+                    // The part slots are first in the menu.
+                    i < ComponentTrack.values().length || ItemStack.matches(predicted.get(i), slot.getItem()),
+                    "the client predicts %s in slot %s, the server has %s",
+                    predicted.get(i),
+                    slot.getContainerSlot(),
+                    slot.getItem());
+        }
+    }
+
+    private static boolean same(List<ItemStack> first, List<ItemStack> second) {
+        return first.size() == second.size()
+                && IntStream.range(0, first.size()).allMatch(i -> ItemStack.matches(first.get(i), second.get(i)));
+    }
+
+    private static List<ItemStack> copies(Inventory inventory) {
+        List<ItemStack> copies = new ArrayList<>();
+        for (ItemStack stack : inventory) {
+            copies.add(stack.copy());
+        }
+        return copies;
+    }
+
+    @GameTest
+    public void aShiftClickIntoAFullHoldSaysSo(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        try {
+            PodEntity pod = scene.pod();
+            int size = PodStats.of(pod).cargoSlots();
+            for (int i = 0; i < size; i++) {
+                pod.cargo().setAt(pod, HoldReason.BY_HAND, i, new ItemStack(Items.STICK, 64));
+            }
+            scene.player().getInventory().add(new ItemStack(Items.TORCH, 5));
+            PodMenu menu = open(helper, scene.player(), pod);
+            predictedShiftClick(helper, menu, scene, Items.TORCH);
+            expect(
+                    helper,
+                    held(scene.player(), Items.TORCH) == 5
+                            && inHold(pod, Items.TORCH) == 0
+                            && menu.refusal()
+                                    .equals(Optional.of(
+                                            Component.translatable("deepcharter.pod.screen.refusal.hold_full", size))),
+                    "a full hold takes nothing and says it is full: %s in the pack, refusal %s",
+                    held(scene.player(), Items.TORCH),
+                    menu.refusal());
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    private static ItemStack drillUnit(int tier) {
+        ItemStack unit = new ItemStack(PartUnits.unit(ComponentTrack.DRILL));
+        if (tier > 1) {
+            unit.set(PartUnits.UNIT_TIER, new UnitTier(tier));
+        }
+        return unit;
+    }
+
+    /** The pod's charter's player with a tier 1 drill fitted on the pod. */
+    private static Scene drilled(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        PodComponents.installAndDropReplaced(
+                scene.pod(),
+                ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.DRILL, 1, scene.charter()));
+        return scene;
+    }
+
+    private static int drillTier(Scene scene) {
+        return PodComponents.partOf(scene.pod(), ComponentTrack.DRILL, scene.charter())
+                .map(PartLabel::tier)
+                .orElse(0);
+    }
+
+    /** As in a use on the pod, a player in creative keeps the unit. */
+    @GameTest
+    public void aPlayerInCreativeKeepsTheUnitThatFits(GameTestHelper helper) {
+        for (boolean fitted : new boolean[] {false, true}) {
+            Scene scene = fitted ? drilled(helper) : scene(helper);
+            try {
+                ServerPlayer player = scene.player();
+                player.setGameMode(GameType.CREATIVE);
+                player.getInventory().clearContent();
+                player.getInventory().setItem(0, drillUnit(fitted ? 2 : 1));
+                PodMenu menu = open(helper, player, scene.pod());
+                shiftClickFromInventory(menu, player, PartUnits.unit(ComponentTrack.DRILL));
+                expect(
+                        helper,
+                        drillTier(scene) == (fitted ? 2 : 1) && held(player, PartUnits.unit(ComponentTrack.DRILL)) == 1,
+                        "creative fits tier %s and keeps the unit, %s held",
+                        drillTier(scene),
+                        held(player, PartUnits.unit(ComponentTrack.DRILL)));
+            } finally {
+                scene.clean();
+            }
+        }
+        helper.succeed();
+    }
+
+    /** The off-hand key and a right click put one unit on the slot as the other gestures do. */
+    @GameTest
+    public void theOffHandKeyAndARightClickUseExactlyOneUnit(GameTestHelper helper) {
+        Item unit = PartUnits.unit(ComponentTrack.DRILL);
+        for (boolean offHand : new boolean[] {true, false}) {
+            Scene scene = drilled(helper);
+            try {
+                ServerPlayer player = scene.player();
+                player.getInventory().clearContent();
+                ItemStack two = drillUnit(2);
+                two.setCount(2);
+                player.getInventory().setItem(offHand ? Inventory.SLOT_OFFHAND : 0, two);
+                PodMenu menu = open(helper, player, scene.pod());
+                int part = menu.partSlot(ComponentTrack.DRILL).index;
+                if (offHand) {
+                    menu.clicked(part, Inventory.SLOT_OFFHAND, ContainerInput.SWAP, player);
+                } else {
+                    click(menu, player, SlotClicks.inventorySlot(menu, unit).index, ContainerInput.PICKUP);
+                    menu.clicked(part, 1, ContainerInput.PICKUP, player);
+                }
+                int left = held(player, unit)
+                        + (menu.getCarried().is(unit) ? menu.getCarried().getCount() : 0);
+                expect(
+                        helper,
+                        drillTier(scene) == 2 && left == 1,
+                        "%s fits tier %s and leaves %s of two units",
+                        offHand ? "the off-hand key" : "a right click",
+                        drillTier(scene),
+                        left);
+            } finally {
+                scene.clean();
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Another charter's part is void on this pod: a unit swaps it out, and it drops at the pod for its owners. */
+    @GameTest
+    public void aUnitOverAVoidPartDropsItAtThePodAndSaysSo(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        MockPlayer stranger = join(helper);
+        MinecraftServer server = helper.getLevel().getServer();
+        CharterId other = TestCharters.found(helper, server, stranger.player());
+        PodEntity pod = scene.pod();
+        PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.DRILL, 1, other));
+        ServerPlayer player = scene.player();
+        player.getInventory().setItem(0, drillUnit(1));
+        scene.mock().announceChannel(PodMovedPayload.TYPE);
+        PodMenu menu = open(helper, player, pod);
+        shiftClickFromInventory(menu, player, PartUnits.unit(ComponentTrack.DRILL));
+        menu.broadcastChanges();
+        long dropped = helper
+                .getLevel()
+                .getEntitiesOfClass(ItemEntity.class, pod.getBoundingBox().inflate(4))
+                .stream()
+                .map(ItemEntity::getItem)
+                .filter(stack -> ComponentItems.trackOf(stack).equals(Optional.of(ComponentTrack.DRILL)))
+                .count();
+        expect(
+                helper,
+                dropped == 1 && drillTier(scene) == 1 && held(player, PartUnits.unit(ComponentTrack.DRILL)) == 0,
+                "the void part should drop and the unit be used: %s dropped, tier %s",
+                dropped,
+                drillTier(scene));
+        Component line = Component.translatable(
+                "screen.deepcharter.pod.swapped_void", Component.translatable("item.deepcharter.part_drill"));
+        helper.succeedWhen(() -> {
+            List<Component> said = scene.mock().payloadsOf(PodMovedPayload.class).stream()
+                    .map(PodMovedPayload::line)
+                    .toList();
+            expect(helper, said.contains(line), "the screen should be told '%s', was told %s", line, said);
+        });
+    }
+
+    @GameTest
+    public void aBetterUnitSwapsInByClickShiftClickAndNumberKey(GameTestHelper helper) {
+        for (ContainerInput input : List.of(ContainerInput.PICKUP, ContainerInput.QUICK_MOVE, ContainerInput.SWAP)) {
+            Scene scene = drilled(helper);
+            try {
+                ServerPlayer player = scene.player();
+                player.getInventory().setItem(0, drillUnit(2));
+                PodMenu menu = open(helper, player, scene.pod());
+                int part = menu.partSlot(ComponentTrack.DRILL).index;
+                int pack = SlotClicks.inventorySlot(menu, PartUnits.unit(ComponentTrack.DRILL)).index;
+                if (input == ContainerInput.PICKUP) {
+                    click(menu, player, pack, ContainerInput.PICKUP);
+                }
+                if (input == ContainerInput.QUICK_MOVE) {
+                    predictedShiftClick(helper, menu, scene, PartUnits.unit(ComponentTrack.DRILL));
+                } else {
+                    menu.clicked(part, 0, input, player);
+                }
+                expect(
+                        helper,
+                        drillTier(scene) == 2
+                                && held(player, PartUnits.unit(ComponentTrack.DRILL)) == 0
+                                && menu.getCarried().isEmpty()
+                                && menu.refusal().isEmpty(),
+                        "a tier 2 unit should fit over tier 1 by %s: tier %s, cursor %s, refusal %s",
+                        input,
+                        drillTier(scene),
+                        menu.getCarried(),
+                        menu.refusal());
+            } finally {
+                scene.clean();
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aUnitThatWouldNotFitOverThePartSaysWhyAndIsKept(GameTestHelper helper) {
+        Scene scene = drilled(helper);
+        try {
+            ServerPlayer player = scene.player();
+            player.getInventory().setItem(0, drillUnit(3));
+            PodMenu menu = open(helper, player, scene.pod());
+            Optional<Component> why = PartFitting.check(player, scene.pod(), ComponentTrack.DRILL, 3)
+                    .map(refusal -> refusal.message(ComponentTrack.DRILL, 3));
+            predictedShiftClick(helper, menu, scene, PartUnits.unit(ComponentTrack.DRILL));
+            expect(
+                    helper,
+                    why.isPresent() && menu.refusal().equals(why) && drillTier(scene) == 1,
+                    "a tier 3 unit on a tier 1 drill says %s, said %s",
+                    why,
+                    menu.refusal());
+            int pack = SlotClicks.inventorySlot(menu, PartUnits.unit(ComponentTrack.DRILL)).index;
+            click(menu, player, pack, ContainerInput.PICKUP);
+            click(menu, player, menu.partSlot(ComponentTrack.DRILL).index, ContainerInput.PICKUP);
+            expect(
+                    helper,
+                    menu.refusal().equals(why) && !menu.getCarried().isEmpty() && drillTier(scene) == 1,
+                    "a click says the same and keeps the unit on the cursor, says %s",
+                    menu.refusal());
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /**
+     * A hold over its bay's size (#2267) with units on the pod screen: a better part of any track still swaps in, a
+     * bigger bay too, a worse bay is refused with its reason and kept, and no stack of the hold is lost by any of it.
+     */
+    @GameTest
+    public void unitsSwapOverAHoldPastItsSizeAndNoneOfItIsLost(GameTestHelper helper) {
+        Scene scene = drilled(helper);
+        try {
+            ServerPlayer player = scene.player();
+            PodEntity pod = scene.pod();
+            Item bay = PartUnits.unit(ComponentTrack.CARGO_BAY);
+            PodComponents.installAndDropReplaced(
+                    pod,
+                    ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.CARGO_BAY, 1, scene.charter()));
+            int held = PodStats.of(pod).cargoSlots() + 8;
+            for (int slot = 0; slot < held; slot++) {
+                pod.cargo().setAt(pod, HoldReason.BY_HAND, slot, new ItemStack(Items.STICK));
+            }
+            player.getInventory().setItem(0, drillUnit(2));
+            PodMenu menu = open(helper, player, pod);
+            menu.broadcastChanges();
+            predictedShiftClick(helper, menu, scene, PartUnits.unit(ComponentTrack.DRILL));
+            expect(
+                    helper,
+                    drillTier(scene) == 2
+                            && inHold(pod, Items.STICK) == held
+                            && menu.refusal().isEmpty(),
+                    "a better drill fits: tier %s, %s of %s stacks, refusal %s",
+                    drillTier(scene),
+                    inHold(pod, Items.STICK),
+                    held,
+                    menu.refusal());
+
+            ItemStack better = new ItemStack(bay);
+            better.set(PartUnits.UNIT_TIER, new UnitTier(2));
+            player.getInventory().setItem(0, better);
+            shiftClickFromInventory(menu, player, bay);
+            menu.broadcastChanges();
+            int size = PodStats.of(pod).cargoSlots();
+            expect(
+                    helper,
+                    held(player, bay) == 0 && size < held && inHold(pod, Items.STICK) == held,
+                    "a tier 2 bay of %s fits over tier 1 and the %s stacks stay: %s",
+                    size,
+                    held,
+                    inHold(pod, Items.STICK));
+
+            player.getInventory().setItem(0, new ItemStack(bay));
+            predictedShiftClick(helper, menu, scene, bay);
+            expect(
+                    helper,
+                    menu.refusal()
+                                    .equals(Optional.of(
+                                            PartFitting.Refusal.ALREADY_FITTED.message(ComponentTrack.CARGO_BAY, 1)))
+                            && held(player, bay) == 1
+                            && PodStats.of(pod).cargoSlots() == size
+                            && inHold(pod, Items.STICK) == held,
+                    "a worse bay is refused with its reason and kept, and %s stacks stay: refusal %s, %s stacks",
+                    held,
+                    menu.refusal(),
+                    inHold(pod, Items.STICK));
+
+            player.getInventory().setItem(0, new ItemStack(Items.TORCH, 5));
+            predictedShiftClick(helper, menu, scene, Items.TORCH);
+            expect(
+                    helper,
+                    held(player, Items.TORCH) == 5 && menu.refusal().equals(Optional.of(PodCargo.overLine(held, size))),
+                    "the hold takes nothing else and says why: %s",
+                    menu.refusal());
+            helper.succeed();
+        } finally {
+            scene.clean();
         }
     }
 

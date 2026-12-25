@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools/colony"))
 
+import libm_nudge  # noqa: E402
 import nbt  # noqa: E402
 import wrecks  # noqa: E402
 
@@ -42,6 +43,9 @@ class WreckFilesTest(unittest.TestCase):
             made.write_bytes(b"")
             files[made] = b""
             self.assertEqual(wrecks.strays(files, directory), [stray])
+
+    def test_a_platform_that_rounds_the_last_digit_either_way_makes_the_committed_files(self):
+        self.assertEqual([], libm_nudge.failed_checks("colony/wrecks.py"))
 
 
 class WreckPieceTest(unittest.TestCase):

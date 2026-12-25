@@ -198,14 +198,24 @@ public enum UpgradeStat {
                 .toList();
     }
 
+    /** Whether only some tiers of the figure's track change it: the others leave it as it is without their part. */
+    private boolean someTiersOnly() {
+        return this == ORE_WEIGHT || this == GAS_SOAKED;
+    }
+
     /** False for a figure that only some tiers of its track change, between two that do not: a gain leaves it out. */
     private boolean moves(int from, int to) {
-        return switch (this) {
-            case ORE_WEIGHT, GAS_SOAKED ->
-                !value(to).orElseThrow().equals(value(from).orElse(0f));
-            // enum-default: every other figure is one that each tier of its track changes, or the one it is rated by
-            default -> true;
-        };
+        return !someTiersOnly() || !value(to).orElseThrow().equals(value(from).orElse(0f));
+    }
+
+    /**
+     * The figure that {@code tier} of {@code track} has besides its first and tier 1 does not (#2267), for the spec
+     * sheet's row of that tier: the ore weight that a big bay leaves, the gas that the top heat shield soaks.
+     */
+    public static Optional<UpgradeStat> extra(ComponentTrack track, int tier) {
+        return of(track).stream()
+                .filter(stat -> stat.someTiersOnly() && stat.moves(1, tier))
+                .findFirst();
     }
 
     /** The lang key of the figure's phrase, such as "LIFT". */

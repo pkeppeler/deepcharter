@@ -148,11 +148,12 @@ public final class Snapshot {
         lines.add("price coolant canister: " + price(Entries.of("fuel/coolant_canister")));
         lines.add("price hull repair: %s a point".formatted(price(Entries.of("repair/hull_point"))));
         lines.add("price soot service: %s a litre".formatted(price(Entries.of("fuel/soot_litre"))));
-        lines.add("price new mole: " + price(Entries.of("hangar/new_mole")));
+        lines.add("price new mole: from " + price(Entries.of("hangar/new_mole")));
         lines.add("price mole restore: " + price(Entries.of("restore/mole")));
+        lines.add("price own pod restore: from " + price(Entries.of("hangar/restore")));
         lines.add("price rescue tug: " + price(Entries.of("hangar/tug")));
         lines.add("price repaint: " + price(Entries.of("hangar/repaint")));
-        lines.add("price write-off: %s of debt".formatted(price(Entries.of("hangar/write_off"))));
+        lines.add("price write-off: from %s of debt".formatted(price(Entries.of("hangar/write_off"))));
         for (OreType ore : OreType.values()) {
             HangarTuning.DEFAULT.catalysts().stream()
                     .filter(catalyst -> catalyst.ore() == ore)

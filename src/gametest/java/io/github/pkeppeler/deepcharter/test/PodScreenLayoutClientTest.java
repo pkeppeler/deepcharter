@@ -78,8 +78,12 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
 
     private static final String REFUSALS = "deepcharter.pod.screen.refusal.";
     /** The refusals that name a number; any other argument is a part or its unit. */
-    private static final Set<String> NUMBERED =
-            Set.of(REFUSALS + "hold_full", REFUSALS + "hopper_full", REFUSALS + "rack_full", REFUSALS + "past_the_bay");
+    private static final Set<String> NUMBERED = Set.of(
+            REFUSALS + "hold_over",
+            REFUSALS + "hold_full",
+            REFUSALS + "hopper_full",
+            REFUSALS + "rack_full",
+            REFUSALS + "past_the_bay");
 
     /** Something the screen draws, and where. */
     private record Drawn(String what, Box box) {}
@@ -309,6 +313,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             List<Component> lines = new ArrayList<>(refusals(client));
             lines.add(Component.translatable("screen.deepcharter.pod.intro"));
             lines.add(looseLine());
+            lines.addAll(messageLines(client));
             List<String> found = new ArrayList<>();
             for (Component line : lines) {
                 screen.getMenu().refusedByServer(line);
@@ -330,6 +335,20 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         });
     }
 
+    /** What the message line says of a swapped part, at its widest. */
+    private static List<Component> messageLines(Minecraft client) {
+        Component part = widest(
+                client,
+                Arrays.stream(ComponentTrack.values())
+                        .filter(ComponentTrack::hasUnit)
+                        .map(track -> "item.deepcharter.part_" + track.id())
+                        .toList());
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("screen.deepcharter.pod.swapped", part, 5, 4));
+        lines.add(Component.translatable("screen.deepcharter.pod.swapped_void", part));
+        return lines;
+    }
+
     private static Component looseLine() {
         return Component.translatable(
                 "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor()));
@@ -340,8 +359,10 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         List<Component> lines = new ArrayList<>();
         for (String key : langKeys(client)) {
             if (key.startsWith(REFUSALS)) {
-                lines.add(Component.translatable(
-                        key, NUMBERED.contains(key) ? WIDEST_NUMBER : widest(client, nameKeys(key))));
+                lines.add(
+                        NUMBERED.contains(key)
+                                ? Component.translatable(key, WIDEST_NUMBER, WIDEST_NUMBER, WIDEST_NUMBER)
+                                : Component.translatable(key, widest(client, nameKeys(key))));
             }
         }
         require(!lines.isEmpty(), "the lang file has no line under " + REFUSALS);

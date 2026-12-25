@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
@@ -29,6 +30,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.Set;
 import java.util.UUID;
@@ -159,6 +161,8 @@ public class BadgerChassisScenario extends EvidenceScenario {
                                 .orElseThrow()
                                 .id(),
                         PRICE);
+                // SHORTCUT: the console is dead until the gate fuse is in.
+                TownPowers.switchOn(server);
                 return HangarConsole.find(server).orElseThrow(() -> new AssertionError("no hangar"));
             });
             Vec3 wreckAt = Vec3.atLowerCornerOf(console.west(7));
@@ -182,7 +186,12 @@ public class BadgerChassisScenario extends EvidenceScenario {
             frame(context);
 
             openConsole(context, console);
-            hover(context, "RESTORE: $");
+            hover(
+                    context,
+                    "RESTORE: $"
+                            + Money.format(HangarTuning.DEFAULT
+                                    .restoreCost(Chassis.BADGER)
+                                    .money()));
             context.waitTicks(SETTLE_TICKS); // tick-wait: the tooltip shows after the cursor rests
             screenshot(context, "badger-restore-tooltip");
             frame(context);
@@ -230,6 +239,18 @@ public class BadgerChassisScenario extends EvidenceScenario {
             screenshot(context, "badger-restored-badger-0001");
             frame(context);
 
+            // SHORTCUT: the Mole is moved from its place of the bay, 10 blocks off, to where the pod switch reaches it.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> Hangar.moleOf(
+                                    server,
+                                    server.getPlayerList()
+                                            .getPlayers()
+                                            .getFirst()
+                                            .getUUID())
+                            .orElseThrow(() -> new AssertionError("no Mole in the hangar"))
+                            .setPos(Vec3.atBottomCenterOf(console.offset(-2, 0, 5))));
+            context.waitTicks(10); // tick-wait: the move reaches the client
             // The console's pod switch steps to the restored pod: BADGER-0001, in the charter's paint.
             openConsole(context, console);
             String mole = context.computeOnClient(

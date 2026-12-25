@@ -34,6 +34,7 @@ import net.minecraft.world.phys.AABB;
  * The cave-in (#987, ADR 0081): the roof of natural rock over a person on foot comes down {@link CaveInTuning#warnTicks()} after a creak,
  * except where a roof bolt ({@link RoofBoltBlock}) holds it. Only natural rock ({@link HazardBlocks#NATURAL_ROCK}) falls, as rock that lies
  * where it lands, so a cave-in blocks a stretch of tunnel and does not erase it.
+ * Overgrowth against a ceiling holds it until the growth is cut (#1117).
  *
  * <p>A blast ({@link #blasted}) starts one over each person it may shake; {@link #shake} is the call an earthquake or a creature would
  * make. A cave-in that has creaked and not fallen is held in memory, not saved, and forgotten when the server stops.
@@ -325,9 +326,13 @@ public final class CaveIns {
     /**
      * Why a roof bolt cannot hang under {@code roof}, as a lang key suffix under {@code message.deepcharter.repair.}: the roof must be bare
      * natural rock with an empty cell under it and no other bolt within {@code spacing}. Empty when it can.
+     * A clicked growth block has its own reason: growth hides the rock, so a player's click lands on the growth.
      */
     public static Optional<String> boltRefusal(ServerLevel level, BlockPos roof, double spacing) {
         BlockPos cell = roof.below();
+        if (level.getBlockState(roof).is(LayerBlocks.OVERGROWTH)) {
+            return Optional.of("bolt_growth");
+        }
         if (!level.getBlockState(roof).is(HazardBlocks.NATURAL_ROCK)) {
             return Optional.of("bolt_not_rock");
         }
@@ -344,7 +349,6 @@ public final class CaveIns {
     public static void hangBolt(ServerLevel level, BlockPos roof) {
         BlockPos cell = roof.below();
         level.setBlock(cell, LayerBlocks.ROOF_BOLT.defaultBlockState(), Block.UPDATE_ALL);
-        // PLACEHOLDER sound until the sound pass.
-        level.playSound(null, cell, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1.0F, 0.8F);
+        level.playSound(null, cell, DeepSound.CAVE_IN_BOLT.event(), SoundSource.BLOCKS);
     }
 }

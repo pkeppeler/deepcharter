@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.locale.Language;
@@ -167,8 +168,10 @@ public class UpgradeOfferTest {
             boolean stock = UpgradeTuning.DEFAULT.hasStock(track);
             for (int tier = stock ? 0 : 1; tier <= track.maxTier(); tier++) {
                 List<String> sheet = argsOf(rows.get(stock ? tier : tier - 1).value());
-                List<String> terminal =
-                        stats.isEmpty() ? List.of() : List.of(stats.getFirst().figure(tier));
+                int at = tier;
+                List<String> terminal = Stream.concat(stats.stream().limit(1), UpgradeStat.extra(track, tier).stream())
+                        .map(stat -> stat.figure(at))
+                        .toList();
                 if (!sheet.equals(terminal)) {
                     throw failure(
                             helper,

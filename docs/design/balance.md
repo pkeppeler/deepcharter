@@ -2,25 +2,31 @@
 
 What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) says of the game's own values.
 
-**Today's figures are in [`balance/snapshot.txt`](../../balance/snapshot.txt),** which CI holds to the game: prices, dives, when each thing is bought, and an `answer` line for each question. The figures here are of 2026-12-24. All minutes are play after the first pod reaches layer 1.
+**Today's figures are in [`balance/snapshot.txt`](../../balance/snapshot.txt),** which CI holds to the game: prices, dives, when each thing is bought, and an `answer` line for each question. `tools/balance.sh` writes it anew; `grep '^answer pace' balance/snapshot.txt` reads how long each layer takes. The figures here are of 2026-12-24. All minutes are play after the first pod reaches layer 1.
 
 ## The six questions
 
-[ADR 0230](../adr/0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md) has the reasons. Pace, payoff and stakes are hard: a build fails outside their range in [`balance/limits.txt`](../../balance/limits.txt). #2267 mended every miss the game had, so the file lists none. The ranges are the user's ([#2316](https://github.com/pkeppeler/deepcharter/issues/2316)), for one steady player: every upgrade adds at least 5%, giving up a wreck costs 9 to 18 minutes of digging at every depth, as a debt and never a wait, and the tow and restore bill is 0.5 to 3 minutes. Pace has none below layer 2 yet. **(A)** marks what the session chose and the user did not.
+[ADR 0230](../adr/0230-the-balance-is-judged-by-six-questions-and-three-of-them-can-fail-a-build.md) has the reasons. Pace, payoff and stakes are hard: a build fails outside their range in [`balance/limits.txt`](../../balance/limits.txt). #2267 mended every miss the game had, so the file lists none. The ranges are the user's ([#2316](https://github.com/pkeppeler/deepcharter/issues/2316)), for one steady player: every upgrade adds at least 5%, giving up a wreck costs 9 to 18 minutes of digging, as a debt and never a wait, and the tow and restore bill is 0.5 to 3 minutes. Pace has none below layer 2 yet. **(A)** marks what the session chose and the user did not.
 
 1. **Pace: when is a player ready for the next layer?** (A) Ready means that an average dive over the whole layer brings home half of what the layer's best pod would with nothing to hurt it, lands with 30% of the tank and wrecks at most one time in twenty.
    - **So ready means earning, not safe.** The wreck test never decides it today, and the average hides the worst zones: in Shift Change and Prospectors Run over 9 dives in 10 turn back early, even with the best main parts.
-   - One player is ready for layer 2 after about 60 minutes and 16 dives; the range is 45 to 75. Layer 3 comes after about 150 and layer 4 after about 250: 90 minutes in layer 2 and 115 in layer 3, where the user wants 60 to 120. The model repeats to about a dive, but the play it assumes is a guess: read a pace as give or take a quarter.
+   - One player is ready for layer 2 after about 56 minutes and 15 dives; the range is 45 to 75. Layer 3 comes after about 145 and layer 4 after about 260: 85 minutes in layer 2 and 115 in layer 3, where the user wants 60 to 120. The model repeats to about a dive, but the play it assumes is a guess: read a pace as give or take a quarter.
    - (A) Suits are in that, each tier on the way to the first layer whose ratings ask for it: heat 1, pressure 1 and 2 and air 1 before layer 3, pressure 3 and air 2 before layer 4. The snapshot has the pace without suits beside it.
 2. **Payoff: does each upgrade do something a player notices?** At least 5% more haul (dollars a minute), reach (how deep the pod gets and comes back on its tank) or survival (how many dives' harm the hull takes), at its best in any layer where a build buys it, or alone on that layer's own pod. The range is one player's; the snapshot gives a crew's figure beside it. **None misses.** The weakest are drills 3 and 4, with 6% more haul each.
    - Haul is exact to about one point: a judgment a third off moves it by as much. So 4% and 5% read alike, and nobody should tune to a tenth.
-3. **Stakes: what does a mistake cost?** Minutes of digging for one player to earn it back, in the layer's own pod. A crew of four needs a quarter of them. **Right in layer 1, wrong below it:**
-   - Giving up a Mole (9 to 18) costs 11.5 minutes in layer 1 and 8.4 in layer 2, too cheap: the user wants it to rise with the depth of the wreck. With its main parts bought again it is 30 and 22, which is only reported.
-   - Towing a wreck home (0.5 to 3), the tow and restore bill without the time it takes, costs 10.2 minutes in layer 3 and 5.4 in layer 4, too dear.
-   - A Prospector or a Badger does not come back on debt, so a crew with no money has to earn the restore first.
-4. **Choice: are different builds about as quick?** A warning when one takes over 1.5 times as long. A pilot who guards the pod first is ready for layer 2 after about 135 minutes, because the parts that guard are priced for layer 2's income, where haul first and reach first take 48 and 50.
-5. **Crew: does the last player wait long?** A warning, on the same measure. In a crew of four the first pod is ready for layer 2 after about 46 minutes and the last after 70. That is luck as much as balance: a few prices moved by $100 put the last one anywhere from 52 to 111 minutes, for no more than who buys what on which landing.
-6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 320 minutes, the tools a pilot carries and the suit tiers that no built layer asks for about 20 more.
+3. **Stakes: what does a mistake cost?** Minutes of digging for one player to earn it back, in the layer's own pod. A crew of four needs a quarter of them. The price depends on the depth of the wreck alone, for every pod (`LossTuning`):
+
+   | In the middle of | Layer 1 | Layer 2 | Layer 3 | Layer 4 |
+   |---|---|---|---|---|
+   | Giving up a wreck (9 to 18) | 11.7 min | 13.8 | 12.1 | 11.8 |
+   | Towing one home and restoring it (0.5 to 3) | 1.2 | 1.4 | 1.2 | 1.2 |
+   | Its main parts bought again, reported only | 36 | 28 | 27 | 22 |
+
+   - The model asks it in the middle of each layer and of its top and bottom zones. Near a border below layer 1 the price of giving up leaves the range, because the price grows smoothly with depth and income jumps there.
+   - The first restore of a wreck that a crew finds is not in the table: it is the price of the next chassis ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)).
+4. **Choice: are different builds about as quick?** A warning when one takes over 1.5 times as long. A pilot who guards the pod first is ready for layer 2 after about 145 minutes, because the parts that guard are priced for layer 2's income, where haul first and reach first take 44 and 48.
+5. **Crew: does the last player wait long?** A warning, on the same measure. In a crew of four all pods are ready for layer 2 within a few minutes of each other. That is luck as much as balance: a few prices moved by $100 put the last one anywhere from 52 to 111 minutes, for no more than who buys what on which landing.
+6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 310 minutes, the tools a pilot carries and the suit tiers that no built layer asks for about 20 more.
 
 ## What the figures hang on
 

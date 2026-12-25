@@ -2,6 +2,7 @@
 # Tests tools/build-audio-pack.sh with synthetic tones made by ffmpeg, in a throwaway git repo,
 # so it never touches the original game files. Needs ffmpeg, ffprobe and git.
 # Usage: tools/tests/build-audio-pack.test.sh
+# repo-lint: needs ffmpeg ffprobe zip unzip
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"

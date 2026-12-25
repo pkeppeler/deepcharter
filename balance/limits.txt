@@ -20,7 +20,9 @@ ready_for_layer_2_least 45
 ready_for_layer_2_most 75
 # The share by which each upgrade changes haul, reach or survive, at least (the user's, 2026-12-24, #2316).
 payoff_least 0.05
-# Minutes of digging that giving up a wreck costs, at every depth, and the tow and restore bill of one brought home (the user's, 2026-12-24, #2316).
+# Minutes of digging that giving up a wreck costs, and the tow and restore bill of one brought home (the user's, 2026-12-24, #2316).
+# Asked in the middle of each layer and of its top and bottom zones. Near a border below layer 1 giving up leaves the range:
+# its price grows smoothly with depth, and what a minute earns jumps there.
 # Giving up is a debt and never a wait: the new pod comes at once.
 given_up_least 9
 given_up_most 18

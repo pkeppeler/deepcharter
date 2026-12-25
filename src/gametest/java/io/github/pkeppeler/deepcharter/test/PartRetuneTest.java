@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
@@ -21,20 +22,25 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for what #2267 changed about the parts: a pod saved while its parts had other sizes loses nothing, a
@@ -93,6 +99,15 @@ public class PartRetuneTest {
                     "the terminals see %s ore",
                     pod.cargo().entries().size());
             pilot.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
+            Component line = PodCargo.overLine(OLD_BAY, size);
+            expect(
+                    helper,
+                    line.getContents() instanceof TranslatableContents said
+                            && List.of(said.getArgs()).equals(List.of(size, OLD_BAY, OLD_BAY - size + 1)),
+                    "a hold of %s in a bay of %s says %s",
+                    OLD_BAY,
+                    size,
+                    line);
             PodMenu.open(pilot.player(), pod);
             expect(helper, pilot.player().containerMenu instanceof PodMenu, "the pod screen did not open");
             PodMenu menu = (PodMenu) pilot.player().containerMenu;
@@ -106,6 +121,10 @@ public class PartRetuneTest {
                     helper,
                     !menu.holdSlot(0).mayPlace(scrap),
                     "more scrap goes onto the stack of a hold that is over its size");
+            for (int slot : List.of(0, OLD_BAY + 1)) {
+                Component why = menu.holdSlot(slot).rule().refusal(scrap).orElseThrow();
+                expect(helper, why.equals(line), "hold slot %s refuses with %s, not %s", slot, why, line);
+            }
             pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
             expect(helper, pod.cargoUsed() == OLD_BAY, "the drill put ore in a hold over its size");
             ItemStack left = pod.cargo().tryAddScrap(pod, HoldReason.MINED, scrap.copy());
@@ -121,6 +140,47 @@ public class PartRetuneTest {
             pilot.leave();
             pod.discard();
         }
+    }
+
+    /** Boarding a pod whose hold is over its bay's size says so, and boarding one whose hold fits says nothing. */
+    @GameTest(maxTicks = 60)
+    public void boardingAPodWithAHoldOverItsSizeSaysSo(GameTestHelper helper) {
+        PodEntity pod = pod(helper, PodRegistry.POD, ComponentTrack.CARGO_BAY, 2);
+        int size = PodStats.of(pod).cargoSlots();
+        MockPlayer pilot = MockPlayers.join(helper, "retune-board");
+        pilot.teleportTo(helper.getLevel(), pod.position().add(2, 0, 0), 0f, 0f);
+        fill(pod, size);
+        pod.interact(pilot.player(), InteractionHand.MAIN_HAND, Vec3.ZERO);
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    expect(helper, pilot.player().getVehicle() == pod, "the pilot is not aboard");
+                    expect(helper, overLines(pilot) == 0, "a full hold that fits is said to be over its size");
+                    pilot.player().stopRiding();
+                    fill(pod, OLD_BAY);
+                    pod.interact(pilot.player(), InteractionHand.MAIN_HAND, Vec3.ZERO);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    long said = overLines(pilot);
+                    pilot.leave();
+                    pod.discard();
+                    expect(helper, said == 1, "boarding should say once that the hold is over its size, not %s", said);
+                })
+                .thenSucceed();
+    }
+
+    private static void fill(PodEntity pod, int stacks) {
+        for (int slot = 0; slot < stacks; slot++) {
+            pod.cargo().setAt(pod, HoldReason.MINED, slot, OreRegistry.stack(OreType.IRONIUM));
+        }
+    }
+
+    private static long overLines(MockPlayer pilot) {
+        return pilot.actionBarMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.pod.screen.refusal.hold_over"))
+                .count();
     }
 
     /** Hull points and fuel in a part whose size changed stay as they were saved. */

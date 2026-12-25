@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests tools/package-friends-build.sh with a fake mod jar, so it needs no Gradle and no network.
 # Usage: tools/tests/package-friends-build.test.sh
+# repo-lint
 set -euo pipefail
 
 tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
