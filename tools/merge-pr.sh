@@ -23,7 +23,8 @@
 # reads it, and stops before retargeting or merging. Exit 1 with the same "REFUSED:" line: the merge would refuse.
 # A draft and a missing `review-passed` label or comment are notes, not refusals, so a reviewer can run it earlier:
 # the last line is "GATE OK: ..." or "GATE OK except: draft, no review pass (...)", naming only what applies. It
-# runs `git fetch origin main` (the stale-base rule needs it), so it updates only the local origin/main ref.
+# runs `git fetch origin main` (the stale-base rule needs it), which updates the local origin/main ref. For a PR that lists
+# a worldgen path it also fetches the PR head's objects, and unshallows a shallow clone (cost_pr_untouched).
 #
 # Refuses (nonzero exit, one "REFUSED:" line) unless the PR is open, not a draft,
 # labelled `review-passed` with a `review-passed <head sha>` first-line comment from the trusted account for the

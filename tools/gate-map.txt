@@ -34,6 +34,7 @@ tools/tests/test_money_args.py  unittest
 tools/tests/test_translatable_args.py  unittest
 tools/tests/test_shown_prices.py  unittest
 tools/tests/java_scan.py  unittest tools/tests/test_shown_prices.py; unittest tools/tests/test_money_args.py; unittest tools/tests/test_translatable_args.py
+tools/tests/test_stable_floats.py  unittest
 tools/tests/no-*.test.sh  shell
 tools/tests/portable-shell.test.sh  shell
 tools/tests/ci-gradle-resolve-gate.test.sh  shell

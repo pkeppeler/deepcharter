@@ -85,6 +85,16 @@ public record Waypoint(int id, String name, WaypointMark mark, Spot spot, boolea
         return new Waypoint(id, newName, newMark, spot, shown);
     }
 
+    /** Whether this and {@code other} are the same mark under the same name at the same place. */
+    public boolean isLike(Waypoint other) {
+        return name.equals(other.name) && mark == other.mark && spot.equals(other.spot);
+    }
+
+    /** This with its number among a charter's in place of its id. */
+    Waypoint numbered(int number) {
+        return new Waypoint(number, name, mark, spot, shown);
+    }
+
     Waypoint shown(boolean show) {
         return new Waypoint(id, name, mark, spot, show);
     }

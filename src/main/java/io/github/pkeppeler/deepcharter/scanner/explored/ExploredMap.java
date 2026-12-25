@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
@@ -75,6 +76,9 @@ public final class ExploredMap {
      * on changing.
      */
     private int owed;
+
+    /** Who hears of each cube that changes or goes: the crew maps that show this one. */
+    private final Set<Consumer<At>> watchers = new HashSet<>();
 
     /** The cube last written, as a scan writes a run of blocks to each. */
     private @Nullable At lastAt;
@@ -214,13 +218,6 @@ public final class ExploredMap {
         return true;
     }
 
-    private void wrote(At at) {
-        changed.add(at);
-        if (at.level() == sending) {
-            unsent.add(at);
-        }
-    }
-
     /** Writes to the cube that {@link #section} answered last. */
     private void put(ExploredSection section, int index, Reading reading) {
         int number = table.number(reading);
@@ -228,6 +225,14 @@ public final class ExploredMap {
             section.set(index, number);
             wrote(Objects.requireNonNull(lastAt, "section() sets it"));
         }
+    }
+
+    private void wrote(At at) {
+        changed.add(at);
+        if (at.level() == sending) {
+            unsent.add(at);
+        }
+        watchers.forEach(watcher -> watcher.accept(at));
     }
 
     /**
@@ -345,7 +350,32 @@ public final class ExploredMap {
             packedBytes -= SECTION_OVERHEAD + old.section().packedSize();
             sectionsOf(old.at().level()).remove(old.at().section());
             changed.add(old.at());
+            watchers.forEach(watcher -> watcher.accept(old.at()));
         }
+    }
+
+    void watch(Consumer<At> watcher) {
+        watchers.add(watcher);
+    }
+
+    void unwatch(Consumer<At> watcher) {
+        watchers.remove(watcher);
+    }
+
+    /** The places of the cubes that the map holds of {@code level}. */
+    long[] cubes(ResourceKey<Level> level) {
+        return sectionsOf(level).keySet().toLongArray();
+    }
+
+    /** The cube {@code section} of {@code level} as it is now, for another thread, or empty when there is none. */
+    Optional<ExploredSection.Snapshot> snapshot(ResourceKey<Level> level, long section) {
+        return Optional.ofNullable(sectionsOf(level).get(section)).map(ExploredSection::snapshot);
+    }
+
+    /** Whether the cube is unpacked, so that its snapshot is a copy that is still to be packed. */
+    boolean isOpen(ResourceKey<Level> level, long section) {
+        ExploredSection held = sectionsOf(level).get(section);
+        return held != null && held.isOpen();
     }
 
     /**
@@ -353,8 +383,7 @@ public final class ExploredMap {
      * first. The client holds one level at a time, so this is called again when the player changes level.
      */
     void startSending(ResourceKey<Level> level, BlockPos from) {
-        long[] keys = sectionsOf(level).keySet().toLongArray();
-        nearestFirst(keys, from);
+        long[] keys = nearestFirst(cubes(level), from);
         unsent.clear();
         for (long key : keys) {
             unsent.add(new At(level, key));
@@ -363,8 +392,8 @@ public final class ExploredMap {
         owed = keys.length;
     }
 
-    /** Sorts the places of cubes by how far they lie from {@code from}. */
-    static void nearestFirst(long[] cubes, BlockPos from) {
+    /** {@code cubes} in the order of how near {@code from} they lie. */
+    static long[] nearestFirst(long[] cubes, BlockPos from) {
         // The distance in cubes over the place in the list, so one plain sort orders the places by distance.
         long[] order = new long[cubes.length];
         SectionPos middle = SectionPos.of(from);
@@ -374,11 +403,7 @@ public final class ExploredMap {
                     + Math.abs(SectionPos.z(cubes[i]) - middle.z());
             order[i] = distance << Integer.SIZE | i;
         }
-        Arrays.sort(order);
-        long[] before = cubes.clone();
-        for (int i = 0; i < cubes.length; i++) {
-            cubes[i] = before[(int) order[i]];
-        }
+        return Arrays.stream(order).sorted().map(next -> cubes[(int) next]).toArray();
     }
 
     /** What one payload carries, and whether the client still lacks some of what was there when it first asked. */

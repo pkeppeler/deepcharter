@@ -8,9 +8,12 @@ import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Add;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Change;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Follow;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Keep;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Remove;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Request;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Share;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Show;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.ShowCrews;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -92,12 +95,33 @@ public final class Waypoints {
                 String name = Waypoint.clean(asked.name());
                 if (!name.isEmpty()) {
                     change(player, now -> now.changed(asked.id(), waypoint -> waypoint.changedTo(name, asked.mark())));
+                    CrewWaypoints.follow(player, asked.id());
                 }
             }
-            case Remove remove -> change(player, now -> now.without(remove.id()));
+            case Remove remove -> {
+                change(player, now -> now.without(remove.id()));
+                CrewWaypoints.follow(player, remove.id());
+            }
             case Show show -> change(player, now -> now.showing(show.id(), show.shown()));
             case Follow follow ->
                 change(player, now -> follow.id().map(id -> now.following(id)).orElseGet(now::followingTheWreck));
+            case Share share -> CrewWaypoints.share(player, share.id(), share.shared());
+            case ShowCrews show -> CrewWaypoints.show(player, show.number(), show.shown());
+            case Keep keep -> keep(player, keep.number());
+        }
+    }
+
+    /** A copy of the crew's waypoint {@code number} becomes {@code player}'s own, in place of the crewmate's. */
+    private static void keep(ServerPlayer player, int number) {
+        WaypointState state = of(player);
+        if (state.unlocked() && !state.full()) {
+            // One copy: pressed twice, or again after the crewmate's was shown once more, it makes no second.
+            CrewWaypoints.find(player, number)
+                    .filter(crews -> state.waypoints().stream().noneMatch(crews::isLike))
+                    .ifPresent(crews -> {
+                        change(player, now -> now.with(crews.name(), crews.mark(), crews.spot()));
+                        CrewWaypoints.show(player, number, false);
+                    });
         }
     }
 
