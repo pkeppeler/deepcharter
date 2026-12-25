@@ -78,6 +78,9 @@ public class ScanMarksClientTest implements FabricClientGameTest {
         context.takeScreenshot("scan-marks-plain");
         String where = "the plain view";
         drawsAll(context, where, problems);
+        if (texts(context).stream().noneMatch("19 M EAST"::equals)) {
+            problems.add(where + " does not say '19 M EAST': " + texts(context));
+        }
         // The vault is past the cells: an arrow at their edge, which says no more than that.
         pastScan(context, where, problems);
         everyZoom(context, where, problems);

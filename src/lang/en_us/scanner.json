@@ -10,7 +10,7 @@
   "deepcharter.scanner.survey_slip.right": "%s M right",
   "deepcharter.scanner.survey_slip.unreadable": "Marks from another version. Slip kept: update to read it.",
   "deepcharter.scanner.title": "SCANNER MK %s",
-  "deepcharter.scanner.void": "VOID %s M",
+  "deepcharter.scanner.void": "VOID %sM",
   "deepcharter.scanner.mark.find": "Find",
   "deepcharter.scanner.mark.vault": "Vault",
   "deepcharter.scanner.mark.heard": "Heard: %s",

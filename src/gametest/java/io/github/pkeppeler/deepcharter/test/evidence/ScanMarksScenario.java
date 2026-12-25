@@ -33,6 +33,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -232,7 +233,10 @@ public class ScanMarksScenario extends EvidenceScenario {
                 throw new AssertionError("the player could not mount the pod");
             }
             // After the founding's own sync, which says no set is done.
-            ServerPlayNetworking.send(player, new FindSetsSyncPayload(Set.of(FindKind.CLAIM_TOOLS), Optional.empty()));
+            ServerPlayNetworking.send(
+                    player,
+                    new FindSetsSyncPayload(
+                            Set.of(FindKind.CLAIM_TOOLS), Optional.of(GlobalPos.of(one.dimension(), VAULT))));
         });
         ClientWait.until(
                 context,

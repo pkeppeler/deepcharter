@@ -816,14 +816,26 @@ public final class ExploredViewScreen extends Screen {
         return Optional.of(own.offset(own.depth(pos) - own.depth(slice.get().origin())));
     }
 
+    /**
+     * Writes how far off a mark lies beside it, else over or under it: past the crosshair's box, which a mark on the
+     * pod's own column lies in.
+     */
     private static void nameOff(MapLabels labels, ScanMarks.Drawn mark, Component off) {
         int width = labels.width(off);
+        int middle = mark.box().left() + mark.box().width() / 2;
         int row = mark.box().top() - 1;
+        int reach = ScannerLook.current().explored().crosshairBoxPixels() + 2 * CLEAR;
+        List<ScreenPosition> spots = new ArrayList<>();
+        for (int out : new int[] {reach, reach + LINE}) {
+            spots.add(new ScreenPosition(middle + out, row));
+            spots.add(new ScreenPosition(middle - out - width, row));
+            spots.add(new ScreenPosition(middle - width / 2, row - out));
+            spots.add(new ScreenPosition(middle - width / 2, row + out));
+            spots.add(new ScreenPosition(middle + out, row - LINE));
+            spots.add(new ScreenPosition(middle - out - width, row - LINE));
+        }
         int colour = ScanMarks.colour(mark.point().kind());
-        for (ScreenPosition spot : List.of(
-                new ScreenPosition(mark.box().right() + 2 * CLEAR, row),
-                new ScreenPosition(mark.box().left() - 2 * CLEAR - width, row),
-                new ScreenPosition(mark.box().left() - width / 2, mark.box().bottom() + 2 * CLEAR))) {
+        for (ScreenPosition spot : spots) {
             if (labels.placeMoving(off, spot.x(), spot.y(), colour)) {
                 return;
             }

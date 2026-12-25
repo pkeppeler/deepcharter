@@ -334,9 +334,17 @@ public final class ScannerViewScreen extends Screen {
             ScanMarks.Line line = new ScanMarks.Line(
                     MapPlane.along(scanned.facing()).offset(off),
                     ScanMarks.colour(mark.point().kind()));
+            int width = font.width(line.text());
             int y = mark.box().top() - 2;
-            Stream.of(mark.box().right() + 2, mark.box().left() - 2 - font.width(line.text()))
-                    .map(x -> new ScreenRectangle(x, y, font.width(line.text()), font.lineHeight))
+            int before = mark.box().left() - 2 - width;
+            int after = mark.box().right() + 2;
+            int middle = mark.box().left() + mark.box().width() / 2 - width / 2;
+            Stream.iterate(0, row -> row + 1)
+                    .limit(3)
+                    .flatMap(row -> Stream.of(-row, row))
+                    .map(row -> y + row * (font.lineHeight + 1))
+                    .flatMap(at -> Stream.of(after, before, middle)
+                            .map(x -> new ScreenRectangle(x, at, width, font.lineHeight)))
                     .filter(box -> isClear(scanned, box, room, taken))
                     .findFirst()
                     .ifPresent(box -> write(graphics, client, line, box, taken));
