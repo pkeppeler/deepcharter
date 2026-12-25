@@ -183,6 +183,85 @@ class MappingTest(unittest.TestCase):
         self.assertIn("FarTest <- Far <- Mid", lines)
 
 
+class SameNameTest(unittest.TestCase):
+    """A changed game class always runs the tests of its name (#2174): one may reach it only through an event."""
+
+    # The game calls Lamp.tick through what it registered: LampTest and LampClientTest name none of its members, LampTest only a link in
+    # Javadoc. SizeTest calls size(), so a change that touches it reaches a test and owes no fall-back to the package's tests.
+    LAMP = f"{MAIN}/Lamp.java"
+    LAMP_TEXT = (
+        "public class Lamp { static void init() { Events.TICK.register(Lamp::tick); } static void tick() { int lit = 1; } "
+        "public static int size() { return 3; } record Glow(int level) { } }\n"
+    )
+    FILES = {
+        LAMP: LAMP_TEXT,
+        f"{MAIN}/Events.java": "public class Events { public static Events TICK; public void register(Runnable r) { } public void fire() { } }\n",
+        f"{PKG}/SizeTest.java": f"public class SizeTest {{ {GAME_TEST} {{ Lamp.size(); }} }}\n",
+        f"{PKG}/LampTest.java": f"/** {{@link Lamp}} */\npublic class LampTest {{ {GAME_TEST} {{ Events.TICK.fire(); }} }}\n",
+        f"{PKG}/LampClientTest.java": "public class LampClientTest implements FabricClientGameTest { void runTest() { Events.TICK.fire(); } }\n",
+        # Light ones, so that a selection of them stays under half a suite.
+        "gradle/server-test-weights.txt": FILES["gradle/server-test-weights.txt"] + "LampTest 10\nSizeTest 10\n",
+        "gradle/client-test-weights.txt": FILES["gradle/client-test-weights.txt"] + "LampClientTest 10\n",
+    }
+
+    def test_a_test_that_reaches_its_class_only_through_a_listener_runs(self):
+        for old, new in (("lit = 1", "lit = 2"), ("int level", "long level")):
+            with self.subTest(new):
+                lines: list[str] = []
+                before = self.LAMP_TEXT.replace(new, old).replace("return 3", "return 4")
+                result = plan([self.LAMP], files=self.FILES, old={self.LAMP: before}, log=lines.append)
+                self.assertEqual("", result["why-full"], "no fall-back: the change reaches SizeTest")
+                self.assertIn("LampTest", names(result, "server"))
+                self.assertIn("LampClientTest", names(result, "client"))
+                self.assertIn("LampTest (same name as a changed class)", lines)
+                self.assertIn("LampClientTest (same name as a changed class)", lines)
+
+    def test_a_client_class_runs_the_server_and_the_client_test_of_its_name(self):
+        lamp = f"{CLIENT}/Lamp.java"
+        files = {**self.FILES, lamp: "public class Lamp { void draw() { } }\n"}
+        del files[self.LAMP]
+        result = plan([lamp], files=files)
+        self.assertIn("LampTest", names(result, "server"))
+        self.assertIn("LampClientTest", names(result, "client"))
+
+    def test_a_change_of_comments_alone_picks_nothing_by_name(self):
+        lines: list[str] = []
+        plan([self.LAMP], files=self.FILES, old={self.LAMP: "// was\n" + self.LAMP_TEXT}, log=lines.append)
+        self.assertEqual([], [line for line in lines if "same name" in line])
+
+    def test_a_deleted_class_and_test_code_pick_nothing_by_name(self):
+        files = {name: text for name, text in self.FILES.items() if name != self.LAMP}
+        lines: list[str] = []
+        result = plan([self.LAMP], files=files, log=lines.append)
+        self.assertNotIn("LampTest", names(result, "server"))
+        helper = f"{PKG}/support/Lamp.java"
+        plan([helper], files={**files, helper: "public class Lamp { }\n"}, log=lines.append)
+        self.assertEqual([], [line for line in lines if "same name" in line])
+
+    def test_the_output_and_the_log_do_not_depend_on_the_hash_seed(self):
+        # Several files between Core and the test: which one a chain names, and the seeds of a deleted file, come from sets.
+        users = [f"User{i}" for i in range(8)]
+        files = {f"{MAIN}/{u}.java": f"public class {u} {{ int u() {{ return Core.speed() + Gone.x(); }} }}\n" for u in users}
+        files[f"{PKG}/ManyTest.java"] = f"public class ManyTest {{ {GAME_TEST} {{ {' '.join(f'new {u}().u();' for u in users)} }} }}\n"
+        script = (
+            "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import ci_affected as a\n"
+            "for changed in (['{m}/Core.java'], ['{m}/Gone.java']):\n"
+            "    print(a.plan(changed, '1-x', set(), 16, 34, Path(sys.argv[2]), log=print))\n"
+        ).format(m=MAIN)
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in {**FILES, **files}.items():
+                (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / name).write_text(text)
+            outputs = {
+                subprocess.run(
+                    [sys.executable, "-c", script, str(REPO / "tools"), tmp],
+                    env={**os.environ, "PYTHONHASHSEED": str(seed)}, capture_output=True, text=True, check=True,
+                ).stdout
+                for seed in range(6)
+            }
+        self.assertEqual(1, len(outputs), "\n---\n".join(sorted(outputs)))
+
+
 class ClientCompileTest(unittest.TestCase):
     """client-compile (#1788, ADR 0128): a change to the Java any client shard compiles misses the build cache in every shard that compiles
     for itself, so those shards take the compile job's output instead; a change that leaves every source set cached does not wait for it."""
@@ -312,10 +391,10 @@ class SilentChangeTest(unittest.TestCase):
         files = self.files(41)
         for n, mentions in (("Aaa", 1), ("Bbb", 3), ("Ccc", 2)):
             files[f"{PKG}/{n}Test.java"] = f"public class {n}Test {{ {GAME_TEST} {{ {'Block.size(); ' * mentions}}} }}\n"
-        files["gradle/server-test-weights.txt"] = FILES["gradle/server-test-weights.txt"] + "AaaTest 50\nBbbTest 50\nCccTest 50\nBlockTest 50\n"
+        files["gradle/server-test-weights.txt"] = FILES["gradle/server-test-weights.txt"] + "AaaTest 50\nBbbTest 50\nCccTest 50\nBlockTest 50\nAlphaTest 500\n"
         result = plan([self.BLOCK], files=files, old={self.BLOCK: self.TEXT.replace("return 2", "return 3")})
-        self.assertEqual(["BbbTest", "CccTest"], names(result, "server"), "one shard of 100 s holds the two that name Block most")
-        self.assertEqual("1", result["server-count"])
+        self.assertEqual(["BbbTest", "BlockTest", "CccTest"], names(result, "server"), "one shard of 100 s holds the two that name Block most; BlockTest has its name")
+        self.assertEqual("2", result["server-count"])
 
     def test_every_silent_file_gets_a_test_however_full_the_fallback_is(self):
         files = self.files(41)
@@ -348,7 +427,7 @@ class SilentChangeTest(unittest.TestCase):
         result = plan(changed, files=files, old=old)
         self.assertEqual(["BbbTest", "BigTest", "BlockTest"], names(result, "server"), "BigTest fills a shard; the fall-back has its own")
         files["gradle/ci-budget.txt"] = FILES["gradle/ci-budget.txt"].replace("server-wave-shards 16", "server-wave-shards 1")
-        self.assertEqual(["BbbTest", "BigTest"], names(plan(changed, files=files, old=old), "server"), "no room in the wave: the best one only")
+        self.assertEqual(["BbbTest", "BigTest", "BlockTest"], names(plan(changed, files=files, old=old), "server"), "no room in the wave: the best one only, and BlockTest by its name")
 
     def test_the_log_names_the_tests_the_cap_left_out(self):
         files = self.files(41)
