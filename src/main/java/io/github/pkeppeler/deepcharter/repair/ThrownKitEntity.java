@@ -363,6 +363,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
 
     /** The pod that fired it, while it is still about in this level and in reach of a blast at {@code blastSite}. */
     private Optional<PodEntity> launcherInReach(ChargeSite blastSite) {
+        // entity-query: only to warn those aboard: a pod that is not loaded has nobody aboard, and the blast misses it
         return launcher != null
                         && level() instanceof ServerLevel server
                         && server.getEntity(launcher) instanceof PodEntity pod
