@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrifterFrames;
 import io.github.pkeppeler.deepcharter.test.support.DrifterNoise;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
+import io.github.pkeppeler.deepcharter.test.support.PuffProbe;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -53,7 +54,8 @@ import org.slf4j.LoggerFactory;
  * Client GameTest for #1204: every form of a Drifter is drawn by {@link DrifterRenderer} from the files of its own,
  * GeckoLib bakes every bone and every animation of each, each form is drawn with the translucent type and the glow
  * layer, and the form the server gives a drifter is the one its client copy draws, also when the server changes it. And
- * for #1212: the client shows the server's swell and burst, from the stage it comes into view at to the end.
+ * for #1212: the client shows the server's swell and burst, from the stage it comes into view at to the end. And for
+ * #1205: a spore sac breathes out spores at rest, and none once it swells.
  */
 public class DrifterClientTest implements FabricClientGameTest {
     private static final double SPREAD_BLOCKS = 4;
@@ -108,6 +110,7 @@ public class DrifterClientTest implements FabricClientGameTest {
                             drawnRight(client, drifter, variant).toString());
                 });
             }
+            ClientWait.until(context, "the breath of a spore sac at rest", client -> PuffProbe.specks() > 0);
             // The server changes a form: the client copy follows, and is drawn from the new form's files.
             server.runOnServer(minecraftServer -> TestEntities.require(
                             minecraftServer
@@ -218,7 +221,7 @@ public class DrifterClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A drifter that comes at the player swells on the client as on the server, a tick at a time and never back, is
+     * A spore sac that comes at the player swells on the client as on the server, a tick at a time and never back, is
      * drawn larger and brighter as it does, then plays its burst and is gone from the client too.
      */
     private static void swellsAndBurstsOnTheClient(ClientGameTestContext context, TestServerContext server) {
@@ -227,6 +230,7 @@ public class DrifterClientTest implements FabricClientGameTest {
             // The gas leaves a creative player alone, and the drifter does not.
             player.setGameMode(GameType.CREATIVE);
             Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, player.level());
+            drifter.setVariant(DrifterVariant.SAC);
             drifter.setPos(player.position().add(0, UP_BLOCKS, AHEAD_BLOCKS));
             player.level().addFreshEntity(drifter);
             DrifterNoise.make(player.level(), player.position());
@@ -236,6 +240,7 @@ public class DrifterClientTest implements FabricClientGameTest {
         Sent sent = halfSwollen(context, server, id);
         aHeldSwellGoesSteady(context, server, id);
         comesIntoViewAtItsStage(context, sent);
+        int breathed = context.computeOnClient(client -> PuffProbe.specks());
         AtomicInteger last = new AtomicInteger();
         AtomicInteger flares = new AtomicInteger();
         Set<Integer> burst = new TreeSet<>();
@@ -258,6 +263,8 @@ public class DrifterClientTest implements FabricClientGameTest {
         });
         int full = DrifterTuning.DEFAULT.armTicks();
         require(last.get() == full, "the client saw a swell of " + last.get() + ", not " + full);
+        int since = context.computeOnClient(client -> PuffProbe.specks()) - breathed;
+        require(since == 0, "a sac that holds its breath let out " + since + " specks");
         require(flares.get() > 0, "a swollen drifter was never drawn with its flare");
         require(
                 burst.size() >= DrifterTuning.DEFAULT.huskTicks() / 2,

@@ -22,9 +22,13 @@ import org.joml.Vector3fc;
  *
  * <p>The scale of the bone {@value #GLOW}, which has nothing to draw, is not a size but the form's light: x is the
  * strength of the glowmask, y how many times over it is drawn on top of itself, the flare, and z how solid the skin is.
+ *
+ * <p>The scale of the bone {@value #LOOPS}, which has nothing to draw either, is how much of the loops is left under
+ * the motion, for the bones it moves: none while the spore sac holds its breath (#1205).
  */
 final class DrifterMotion {
     private static final String GLOW = "glow";
+    private static final String LOOPS = "loops";
 
     /** What a channel is at a moment, in seconds. */
     private record Key(float time, Vector3fc value) {}
@@ -94,11 +98,33 @@ final class DrifterMotion {
 
     /** Lays the pose at {@code time} in seconds over what {@code snapshots} holds. */
     void lay(float time, BoneSnapshots snapshots) {
+        float left = loopsLeft(time);
         bones.forEach((name, bone) -> {
-            if (!name.equals(GLOW)) {
-                snapshots.ifPresent(name, snapshot -> lay(time, bone, snapshot));
+            if (!name.equals(GLOW) && !name.equals(LOOPS)) {
+                snapshots.ifPresent(name, snapshot -> {
+                    still(left, snapshot);
+                    lay(time, bone, snapshot);
+                });
             }
         });
+    }
+
+    /** How much of the loops is left under it at {@code time} in seconds, from 0 to 1. */
+    float loopsLeft(float time) {
+        Bone loops = bones.get(LOOPS);
+        return loops == null ? 1f : loops.scale().orElseThrow().at(time).x();
+    }
+
+    /** Takes {@code pose} back towards rest, to {@code left} of what it is. */
+    private static void still(float left, BoneSnapshot pose) {
+        if (left < 1f) {
+            pose.setRotation(pose.getRotX() * left, pose.getRotY() * left, pose.getRotZ() * left);
+            pose.setTranslation(pose.getTranslateX() * left, pose.getTranslateY() * left, pose.getTranslateZ() * left);
+            pose.setScale(
+                    Mth.lerp(left, 1f, pose.getScaleX()),
+                    Mth.lerp(left, 1f, pose.getScaleY()),
+                    Mth.lerp(left, 1f, pose.getScaleZ()));
+        }
     }
 
     private static void lay(float time, Bone bone, BoneSnapshot pose) {

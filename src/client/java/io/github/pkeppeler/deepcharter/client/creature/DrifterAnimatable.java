@@ -24,7 +24,8 @@ public final class DrifterAnimatable implements GeoReplacedEntity {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<DrifterAnimatable>(
-                "drifter", BLEND_TICKS, test -> test.setAndContinue(pose(test.renderState()))));
+                        "drifter", BLEND_TICKS, test -> test.setAndContinue(pose(test.renderState())))
+                .setParticleKeyframeHandler(moment -> DrifterPuffs.breatheOut(moment.renderState())));
     }
 
     private static RawAnimation[] poses(Function<DrifterVariant, String> animation) {

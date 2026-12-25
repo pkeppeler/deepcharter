@@ -435,8 +435,16 @@ def loop(period, values, phase=0.0, steps=8):
     return frames
 
 
-def animation(period, bones):
-    return {"loop": True, "animation_length": period, "bones": bones}
+def turns(a):
+    return a / (2 * math.pi)
+
+
+def animation(period, bones, puffs=()):
+    """A loop. At each moment of `puffs`, in seconds, the client lets a puff of spores out under it (`DrifterPuffs`)."""
+    held = {"loop": True, "animation_length": period, "bones": bones}
+    if puffs:
+        held["particle_effects"] = {f"{at:.2f}": {"effect": "puff"} for at in puffs}
+    return held
 
 
 def keys(length, values):
@@ -459,6 +467,9 @@ BURST_SECONDS = 0.5
 # The bone with nothing to draw whose scale is the form's light: how strong the glowmask is, how strong the flare on top
 # of it, and how solid the skin.
 GLOW = "glow"
+# Another, in a motion a form's state plays: its x scale is how much is left of the loop under it, for the bones that
+# the motion moves. A form that holds its breath leaves none. Without it the loop runs on under the motion.
+LOOPS = "loops"
 # How many times over the glowmask is drawn on top of itself at the height of the flare: the masks are faint, and the
 # Hollows' haze eats most of what is drawn once.
 FLARE = 2.5
@@ -481,11 +492,11 @@ def fading(values, t):
     return values[-1][1]
 
 
-def burst(bones):
-    """One flash at the pop, then the light goes out before the skin does."""
+def burst(bones, solid_until=0.6):
+    """One flash at the pop, then the light goes out, and the skin from `solid_until` of the burst on."""
     light = ((0, 1), (0.6, 1), (1, 0))
     flare = ((0, 0), (0.1, FLARE), (0.4, 0.6 * FLARE), (0.8, 0), (1, 0))
-    skin = ((0, 1), (0.6, 1), (1, 0))
+    skin = ((0, 1), (solid_until, 1), (1, 0))
     return once(
         BURST_SECONDS,
         {**bones, GLOW: {"scale": keys(BURST_SECONDS, lambda t: tuple(fading(line, t) for line in (light, flare, skin)))}},
@@ -500,7 +511,7 @@ def flicker():
 
 
 def plain_swell(bone):
-    """A stand-in until a form has its own (#1205, #1206): it grows and flares."""
+    """A stand-in until a form has its own (#1206): it grows and flares."""
     return swell({bone: {"scale": keys(SWELL_SECONDS, lambda t: (1 + 0.32 * swelling(t),) * 3)}})
 
 

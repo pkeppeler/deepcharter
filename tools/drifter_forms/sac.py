@@ -5,8 +5,12 @@ parts, and a long fringe of gills, ribbons and feeding threads hanging under it.
 The body is a stack of thin 16-sided slabs, each a little off the one below it, whose texture is shaded as the sag it
 stands for, so the steps do not show. The skin is mostly opaque bone-white with windows of thin translucent skin
 where the dark shapes lie; the veins, the gills, the seam's lips and the thread tips glow pale green-white.
+
+Slabs cannot tear. Inside the bag, out of sight, lies its skin: eight thin petals that stand on its floor and meet at its
+top. At the burst the bag goes and the petals take its place, at its size, and peel open from the top.
 """
 import math
+from dataclasses import replace
 
 from drifter_forms import kit
 from drifter_forms.kit import Cube
@@ -40,6 +44,19 @@ THREAD_LENGTHS = (34.0, 26.0, 40.0, 30.0, 24.0, 36.0)
 # flank. Each is (arc across the wall in pixels from the front, height, the hook's radius, its turn in degrees at its
 # start).
 HOOKS = ((-1.0, 24.5, 4.0, 25.0), (-14.5, 18.0, 2.6, 100.0), (13.0, 27.0, 2.9, 200.0))
+
+PETALS = 8
+# How small the skin lies inside the bag, which has to hide it.
+FURLED = 0.84
+# The heights its panels run between, from the floor of the bag to its top, and the joint a petal folds at.
+PETAL_HEIGHTS = (FLOOR, 12.4, 16.6, 21.0, 25.0, 28.6, 31.4, CENTRE + SHOULDER)
+JOINT = 21.0
+# How far over the top a petal's tip reaches, and how near the middle.
+TIP_RISE = 1.4
+TIP_RADIUS = 0.6
+# The skin is this thick, in pixels, with two faces of its own. The game draws the glow of a face only from its front,
+# and only where nothing lies nearer: of two faces in one plane, each would black out patches of the other.
+SKIN = 0.16
 
 
 def sag(y):
@@ -209,6 +226,87 @@ def paint_ribbon(t):
     return (*kit.mix((150, 188, 170), VEIN, 0.5 if edge else 0.15), 150), (*COLD, 150 if edge else 30)
 
 
+def heading_off(t, heading):
+    """How far round the bag a place on it is from a heading, in degrees, from -180 to 180."""
+    cx, cz = body_centre(t.y)
+    return (math.degrees(math.atan2(t.x - cx, t.z - cz)) - heading + 180) % 360 - 180
+
+
+def petal_painter(k):
+    """The bag's own skin as it is torn: petal k's side of it, narrowing to its tip, with ragged edges that glow."""
+
+    def paint(t):
+        t = replace(t, **dict(zip("xyz", unfurled((t.x, t.y, t.z)))))
+        torn = 0.3 * kit.noise(t.y * 0.55, k * 3.7, 0, SEED + 51) + 0.12 * kit.noise(t.y * 2.1, k * 1.9, 0, SEED + 52)
+        half = 180.0 / PETALS * (1.08 - torn - 0.45 * kit.smooth((t.y - JOINT) / 14.0))
+        off = abs(heading_off(t, 360.0 / PETALS * k))
+        if off > half:
+            return (0, 0, 0, 0), None
+        cx, cz = body_centre(t.y)
+        inside = (t.x - cx) * t.nx + (t.y - CENTRE) * t.ny + (t.z - cz) * t.nz < 0
+        colour, glow = paint_lining(t) if inside else paint_skin(t)
+        if off > half - 2.6:
+            return (*kit.mix(colour[:3], VEIN, 0.6), 255), (*COLD, 210)
+        return colour, glow
+
+    return paint
+
+
+def paint_lining(t):
+    """The inside of the skin: wet and dark between the roots of its veins, which are finer than outside."""
+    near, far = kit.cells(t.x * 0.16, t.y * 0.16, t.z * 0.16, SEED + 57)
+    root = 1.0 - kit.smooth((far - near) / 0.22)
+    wet = kit.fbm(t.x * 0.2, t.y * 0.2, t.z * 0.2, SEED + 58)
+    return (*kit.mix((74, 96, 90), VEIN, 0.8 * root), 255), (*COLD, 34 + 46 * wet + 130 * root)
+
+
+def paint_floor(t):
+    t = replace(t, **dict(zip("xyz", unfurled((t.x, t.y, t.z)))))
+    cx, cz = body_centre(FLOOR)
+    if math.hypot(t.x - cx, t.z - cz) > profile(FLOOR):
+        return (0, 0, 0, 0), None
+    return paint_lining(t) if t.ny > 0 else paint_skin(replace(t, y=FLOOR))
+
+
+def furled(point):
+    """Where a point of the bag's skin lies while the skin is furled inside it, and `unfurled` the other way."""
+    return (point[0] * FURLED, CENTRE + (point[1] - CENTRE) * FURLED, point[2] * FURLED)
+
+
+def unfurled(point):
+    return (point[0] / FURLED, CENTRE + (point[1] - CENTRE) / FURLED, point[2] / FURLED)
+
+
+def on_bag(heading, y, radius):
+    cx, cz = body_centre(min(y, CENTRE + SHOULDER))
+    return (cx + radius * math.sin(math.radians(heading)), y, cz + radius * math.cos(math.radians(heading)))
+
+
+def add_petals(model):
+    model.bone("petals", "body", (0, CENTRE, 0))
+    middle = furled((body_centre(FLOOR)[0], FLOOR, body_centre(FLOOR)[1]))
+    across = 2 * profile(FLOOR) * FURLED
+    corner = (middle[0] - across / 2, middle[1] - SKIN / 2, middle[2] - across / 2)
+    model.add("petals", Cube(corner, (across, SKIN, across), paint_floor, density=2.0, faces=("up", "down")))
+    rings = [(y, profile(y)) for y in PETAL_HEIGHTS] + [(CENTRE + SHOULDER + TIP_RISE, TIP_RADIUS)]
+    for k in range(PETALS):
+        heading = 360.0 / PETALS * k
+        out = (math.sin(math.radians(heading)), 0.0, math.cos(math.radians(heading)))
+        side = (out[2], 0.0, -out[0])
+        paint = petal_painter(k)
+        model.bone(f"petal_{k}", "petals", furled(on_bag(heading, FLOOR, profile(FLOOR))))
+        model.bone(f"petal_{k}_b", f"petal_{k}", furled(on_bag(heading, JOINT, profile(JOINT))))
+        for (y0, r0), (y1, r1) in zip(rings, rings[1:]):
+            low, high = furled(on_bag(heading, y0, r0)), furled(on_bag(heading, y1, r1))
+            up = kit.sub(high, low)
+            size = (2 * max(r0, r1) * FURLED * math.tan(math.pi / PETALS) * 1.08, kit.length(up) * 1.03, SKIN)
+            middle = kit.scale(kit.add(low, high), 0.5)
+            model.add(
+                f"petal_{k}_b" if y0 >= JOINT else f"petal_{k}",
+                Cube(kit.sub(middle, kit.scale(size, 0.5)), size, paint, kit.face_on(kit.cross(up, side)), middle, 2.0, faces=("north", "south")),
+            )
+
+
 def add_slabs(model):
     y = FLOOR
     top = CENTRE + SHOULDER
@@ -217,18 +315,18 @@ def add_slabs(model):
         height = min(SLAB if y < CENTRE + 4.0 else 0.9, top - y)
         mid = y + height / 2
         for cube in kit.disc(body_centre(mid), y, height, profile(mid), 8, paint_skin, 2.0, 1.0):
-            model.add("body", cube)
+            model.add("bag", cube)
         y += height
     ring = body_centre(top)
     for i in range(8):
         heading = 45.0 * i
         centre = (ring[0] + 4.1 * math.sin(math.radians(heading)), top + 0.9, ring[1] + 4.1 * math.cos(math.radians(heading)))
         model.add(
-            "body",
+            "bag",
             Cube((centre[0] - 2.0, centre[1] - 1.1, centre[2] - 1.1), (4.0, 2.2, 2.2), paint_skin, (0.0, heading, 0.0), centre, 2.0, 0.5),
         )
     for cube in kit.disc(ring, top - 0.5, 0.9, 3.9, 4, paint_dimple, 2.0, 2.0):
-        model.add("body", cube)
+        model.add("bag", cube)
 
 
 def add_veins(model):
@@ -250,7 +348,7 @@ def add_veins(model):
             axis = (c1[0] - c0[0] + math.sin(heading) * (r1 - r0), y1 - y0, c1[1] - c0[1] + math.cos(heading) * (r1 - r0))
             run = kit.length(axis)
             model.add(
-                "body",
+                "bag",
                 Cube((centre[0] - 0.5, centre[1] - run / 2, centre[2] - 0.4), (1.0, run, 0.8), paint_ridge, kit.aim(axis), centre, 2.0),
             )
 
@@ -275,7 +373,7 @@ def add_lips(model):
     for name, side in (("lip_l", -1), ("lip_r", 1)):
         x = seam_x(ym) + side * (seam_half(ym) + 1.0)
         reach = body_centre(ym)[1] - profile(ym) * 0.93
-        model.bone(name, "body", (x, ym, reach))
+        model.bone(name, "bag", (x, ym, reach))
         run = y1 - y0
         model.add(name, Cube((x - 0.7, ym - run / 2, reach - 1.5), (1.4, run, 2.4), paint_lip, (6.0, 0.0, -3.0 * side), (x, ym, reach), 3.0))
 
@@ -309,7 +407,10 @@ def build():
     model = kit.Model(IDENT, SIZE, (4, 4, 0.5), BOX.hang * 16)
     model.bone("root", None, (0, 0, 0))
     model.bone(kit.GLOW, "root", (0, 0, 0))
+    model.bone(kit.LOOPS, "root", (0, 0, 0))
     model.bone("body", "root", (0, CENTRE, 0))
+    model.bone("bag", "body", (0, CENTRE, 0))
+    add_petals(model)
     add_slabs(model)
     add_veins(model)
     add_lips(model)
@@ -319,42 +420,146 @@ def build():
     return model
 
 
-def pulse(a):
-    """One slow, uneven beat: a swell that comes fast and ebbs slowly, with a second smaller one behind it."""
-    return math.sin(a) + 0.5 * math.sin(2 * a + 1.2) + 0.2 * math.sin(3 * a)
+def breath(u):
+    """How full the bag is at u of a breath, from 0 to 1: it fills slowly, is held a moment, and empties in half the
+    time, past its rest."""
+    u %= 1.0
+    if u < 0.52:
+        return kit.smooth(u / 0.46)
+    return 1.0 - 1.12 * kit.smooth((u - 0.52) / 0.24) + 0.12 * kit.smooth((u - 0.8) / 0.2)
 
 
-def animations(period, swell, flutter, sway):
-    steps = 16
+def vent(u):
+    """How hard it breathes out through its gills at u of a breath."""
+    return math.sin(math.pi * kit.smooth((u % 1.0 - 0.52) / 0.32))
+
+
+# When in a breath its gills puff, from hard to spent.
+PUFFS = (0.58, 0.64, 0.71)
+
+
+def threads():
+    """The segments of the fringe: (bone, heading, how many joints down it is)."""
+    for i in range(THREADS):
+        for k in range(len(THREAD_RUNS)):
+            yield f"thread_{i}_{'abc'[k]}", 60.0 * i + 20, k
+
+
+def animations(period, depth, rise, blow, sway, steps, puffs):
+    """The breath: the bag fills by `depth`, wide before tall, and its lips part; then the gills flare, the breath
+    throws it up by `rise` pixels and blows the threads out by `blow` degrees, each joint later than the one above it,
+    over a slow sway of their own."""
+
+    def over(values, lag=0.0):
+        return kit.loop(period, lambda a: values(kit.turns(a) - lag), steps=steps)
+
     bones = {
         "body": {
-            "scale": kit.loop(
-                period,
-                lambda a: (1 + swell * pulse(a), 1 - 0.7 * swell * pulse(a + 0.5), 1 + 0.8 * swell * pulse(a + 1.3)),
-                steps=steps,
-            )
+            "scale": over(lambda u: (1 + depth * breath(u), 1 + 0.7 * depth * breath(u - 0.06), 1 + 0.9 * depth * breath(u - 0.03))),
+            "position": over(lambda u: (0, rise * (breath(u + 0.36) - 0.5), 0)),
         },
-        "gills": {"rotation": kit.loop(period, lambda a: (flutter * math.sin(2 * a), 0, flutter * math.sin(2 * a + 1.0)), 0.1, steps=steps)},
-        # The seam parts as the body swells and shuts as it ebbs.
-        "lip_l": {"position": kit.loop(period, lambda a: (-0.9 * max(0.0, pulse(a - 0.6)), 0, 0), steps=steps)},
-        "lip_r": {"position": kit.loop(period, lambda a: (0.9 * max(0.0, pulse(a - 0.6)), 0, 0), steps=steps)},
+        "gills": {
+            "scale": over(lambda u: (1 + 0.16 * vent(u), 1 + 0.45 * vent(u) - 0.25 * breath(u), 1 + 0.16 * vent(u))),
+            "rotation": over(lambda u: (0.4 * blow * math.sin(8 * math.pi * u) * vent(u), 0, 0.4 * blow * math.cos(8 * math.pi * u) * vent(u))),
+        },
+        "lip_l": {"position": over(lambda u: (-1.1 * breath(u), 0, 0))},
+        "lip_r": {"position": over(lambda u: (1.1 * breath(u), 0, 0))},
     }
-    for i in range(THREADS):
-        for k in range(3):
-            # Each segment trails the one above it, so the fringe drifts after the body.
-            bones[f"thread_{i}_{'abc'[k]}"] = {
-                "rotation": kit.loop(
-                    period,
-                    lambda a, k=k: (sway * (1 + k) * math.sin(a), 0, sway * (1 + k) * math.sin(a + 1.7) + 0.4 * sway * math.sin(2 * a)),
-                    i / THREADS - 0.1 * k - 0.1,
-                    steps=steps,
-                )
-            }
-    return kit.animation(period, bones)
+    for name, heading, k in threads():
+
+        def swing(u, heading=heading, k=k):
+            lean = kit.outward(heading, blow * (0.6 + 0.3 * k) * vent(u - 0.05 - 0.05 * k))
+            phase = 2 * math.pi * (u - 0.08 * k) + math.radians(heading)
+            wide = sway * (0.5 + 0.4 * k)
+            return (lean[0] + wide * math.sin(phase), lean[1], lean[2] + wide * math.sin(phase + 1.4))
+
+        bones[name] = {"rotation": over(swing)}
+    return kit.animation(period, bones, [period * at for at in puffs])
+
+
+def swell():
+    """It gulps, and holds its breath: no pant moves it any more. It grows, its gills shut tight, its threads are drawn in
+    and curl, and at the last its lips are strained apart."""
+    seconds = kit.SWELL_SECONDS
+
+    def grown(t):
+        return 0.12 * kit.smooth(t / 0.1) + 0.88 * kit.swelling(t)
+
+    def strain(t):
+        return kit.smooth((t - 0.55) / 0.45)
+
+    bones = {
+        kit.LOOPS: {"scale": kit.keys(seconds, lambda t: (1 - kit.smooth(t / 0.1),) * 3)},
+        "body": {"scale": kit.keys(seconds, lambda t: (1 + 0.42 * grown(t), 1 + 0.36 * grown(t), 1 + 0.42 * grown(t)))},
+        "gills": {"scale": kit.keys(seconds, lambda t: (1 - 0.12 * grown(t), 1 - 0.6 * grown(t), 1 - 0.12 * grown(t)))},
+        "lip_l": {"position": kit.keys(seconds, lambda t: (-1.8 * strain(t), 0, 0))},
+        "lip_r": {"position": kit.keys(seconds, lambda t: (1.8 * strain(t), 0, 0))},
+    }
+    for name, heading, k in threads():
+        # Out from the bag, then back in under it: a claw. It stays its own size, though it hangs from what grows.
+        held = {"rotation": kit.keys(seconds, lambda t, h=heading, s=(22, -20, -34)[k]: kit.outward(h, s * grown(t)))}
+        if k == 0:
+            held["scale"] = kit.keys(seconds, lambda t: (1 / (1 + 0.4 * grown(t)),) * 3)
+        bones[name] = held
+    return kit.swell(bones)
+
+
+def burst():
+    """The bag is gone in the flash and its skin stands in its place, torn from the top. The blast throws it up while the
+    petals peel open, no two alike; then they go limp and drape over what is left, and the whole of it drops to where the
+    bag hung and lies down flat. It falls no lower: a sac hangs just over the ground."""
+    seconds = kit.BURST_SECONDS
+
+    def fall(t):
+        return math.pow(max(0.0, t - 0.3) / 0.7, 1.6)
+
+    def thrown(t):
+        return 17 * math.sin(0.5 * math.pi * min(1.0, t / 0.35)) * (1 - fall(t))
+
+    def flat(t):
+        return kit.smooth((t - 0.6) / 0.4)
+
+    def spread(t):
+        # Out of the bag to its size in one tick, then it shrivels.
+        return kit.lerp(1, 1 / FURLED, min(1, 10 * t)) * (1 - 0.18 * fall(t))
+
+    bones = {
+        "body": {"position": kit.keys(seconds, lambda t: (0, thrown(t), 0))},
+        "bag": {"scale": kit.keys(seconds, lambda t: (1.0 if t == 0 else 0.0,) * 3)},
+        "petals": {
+            "scale": kit.keys(seconds, lambda t: (spread(t),) * 3),
+            # The floor of the skin stays on the gills as it shrivels.
+            "position": kit.keys(seconds, lambda t: (0, (CENTRE - FLOOR) * FURLED * (spread(t) - 1 / FURLED) * min(1, 10 * t), 0)),
+        },
+        "gills": {"scale": kit.keys(seconds, lambda t: (1 + 0.25 * t, 1 - 0.7 * t, 1 + 0.25 * t))},
+    }
+    for k in range(PETALS):
+        heading = 360.0 / PETALS * k
+        wide = 88 + 30 * (kit.noise(k * 1.7, 3, 0, SEED + 71) - 0.5)
+        curl = 50 + 50 * (kit.noise(k * 2.9, 5, 0, SEED + 72) - 0.5)
+        late = 0.14 * kit.noise(k * 4.3, 7, 0, SEED + 73)
+
+        def opened(t, late=late):
+            return kit.smooth((t - late) / 0.36)
+
+        def limp(t, late=late):
+            return kit.smooth((t - 0.3 - late) / 0.3) * (1 - flat(t))
+
+        bones[f"petal_{k}"] = {
+            "rotation": kit.keys(seconds, lambda t, h=heading, w=wide, o=opened, d=limp: kit.outward(h, -kit.lerp(w, 80, flat(t)) * o(t) - 34 * d(t)))
+        }
+        # The tips whip open late, then hang.
+        bones[f"petal_{k}_b"] = {
+            "rotation": kit.keys(seconds, lambda t, h=heading, c=curl, o=opened, d=limp: kit.outward(h, 22 * o(t + 0.18) * (1 - o(t)) - c * o(t - 0.1) * (1 - 0.8 * flat(t)) + 0.7 * c * d(t)))
+        }
+    for name, heading, k in threads():
+        bones[name] = {
+            "rotation": kit.keys(seconds, lambda t, h=heading, k=k: kit.outward(h, (26, 34, 30)[k] * kit.smooth(t / 0.3) - 34 * kit.smooth((t - 0.4) / 0.6)))
+        }
+    return kit.burst(bones, solid_until=0.75)
 
 
 def files():
-    model = build()
-    return model, kit.animations_json(
-        IDENT, animations(5.3, 0.03, 5.0, 3.0), animations(2.2, 0.06, 9.0, 5.0), kit.plain_swell("body"), kit.plain_burst("body")
-    )
+    idle = animations(4.0, 0.10, 2.4, 13.0, 2.6, 40, PUFFS)
+    drawn = animations(0.96, 0.075, 1.4, 7.0, 3.4, 16, PUFFS[:1])
+    return build(), kit.animations_json(IDENT, idle, drawn, swell(), burst())

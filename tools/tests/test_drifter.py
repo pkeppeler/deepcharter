@@ -13,6 +13,7 @@ import drifter  # noqa: E402
 import drifter_forms.kit as kit  # noqa: E402
 import libm_nudge  # noqa: E402
 import pngio  # noqa: E402
+from drifter_forms import sac  # noqa: E402
 
 BLOCK = 16
 FORMS = tuple(drifter.FORMS)
@@ -20,7 +21,7 @@ FORMS = tuple(drifter.FORMS)
 BRIGHT_SHARE = 0.12
 # The most bones and cubes a form may have, about a quarter over what each has: a form is a few hundred cubes, not a
 # few thousand, so that it stays cheap to draw.
-BUDGET = {"jellyfish": (52, 198), "sac": (29, 320), "chain": (20, 80)}
+BUDGET = {"jellyfish": (52, 198), "sac": (54, 400), "chain": (20, 80)}
 
 
 def bones(ident):
@@ -134,7 +135,7 @@ class Look(unittest.TestCase):
 
     def test_the_sac_is_what_the_brief_names(self):
         held = bones("sac")
-        slabs = held["body"]["cubes"][:112]
+        slabs = held["bag"]["cubes"][:112]
         self.assertAlmostEqual(1.8 * BLOCK, reach(slabs, 0), delta=0.35 * BLOCK, msg="about 1.8 blocks across")
         self.assertEqual(24, len(held["gills"]["cubes"]), "a ring of gills and a shorter ring inside it")
         self.assertEqual(18, sum(1 for name in held if name.startswith("thread_")), "six threads of three segments")
@@ -143,11 +144,11 @@ class Look(unittest.TestCase):
 
     def test_the_sac_sags_to_one_side_and_the_fringe_hangs_low(self):
         held = bones("sac")
-        slabs = [cube for cube in held["body"]["cubes"][:200] if cube.size[1] <= 1.6]
+        slabs = [cube for cube in held["bag"]["cubes"] if cube.size[1] <= 1.6]
         low, high = min(slabs, key=lambda c: c.pivot[1]), max(slabs, key=lambda c: c.pivot[1])
         shift = abs(low.pivot[0] - high.pivot[0])
         self.assertGreater(shift, 4.0, "the bottom of the bag hangs off the line of its top")
-        floor = min(c.origin[1] for c in held["body"]["cubes"])
+        floor = min(c.origin[1] for c in held["bag"]["cubes"])
         hang = max(floor - min(c.origin[1] for name, b in held.items() if name.startswith("thread_") for c in b["cubes"]), 0)
         self.assertGreater(hang, 1.4 * BLOCK, "the threads hang well below the body")
 
@@ -227,7 +228,7 @@ class Body(unittest.TestCase):
     def test_the_box_stands_round_the_drawn_body(self):
         bodies = {
             "jellyfish": bell_cubes,
-            "sac": lambda held: held["body"]["cubes"] + held["gills"]["cubes"],
+            "sac": lambda held: held["bag"]["cubes"] + held["gills"]["cubes"],
         }
         for ident, cubes in bodies.items():
             with self.subTest(form=ident):
@@ -288,6 +289,53 @@ class Motion(unittest.TestCase):
         burst = animation("jellyfish", "burst")["bones"]
         ends = {tuple(burst[f"petal_{i}"]["position"]["0.500"]) for i in range(8)}
         self.assertEqual(8, len(ends), "no two the same way")
+
+    def test_the_sac_breathes_slowly_and_pants_when_drawn(self):
+        idle, drawn = animation("sac", "idle"), animation("sac", "drawn")
+        self.assertEqual(4.0, idle["animation_length"], "a breath takes four seconds")
+        self.assertLess(drawn["animation_length"], 1.2, "and about one when it pants")
+        wide = {float(t): v[0] for t, v in idle["bones"]["body"]["scale"].items()}
+        fullest = max(wide, key=wide.get)
+        self.assertGreater(wide[fullest], 1.08, "it is seen to fill")
+        emptied = min((t for t in wide if t > fullest), key=wide.get)
+        self.assertGreater(fullest, emptied - fullest, "it fills slower than it empties")
+        for name, loop in (("idle", idle), ("drawn", drawn)):
+            wide = {float(t): v[0] for t, v in loop["bones"]["body"]["scale"].items()}
+            puffs = [float(t) for t in loop["particle_effects"]]
+            self.assertTrue(puffs, name)
+            for at in puffs:
+                before, after = max(t for t in wide if t <= at), min(t for t in wide if t > at)
+                self.assertGreater(wide[before], wide[after], f"{name}: the puff at {at} leaves on the out-breath")
+
+    def test_the_sac_holds_its_breath_as_it_swells(self):
+        left = [v[0] for _, v in sorted(animation("sac", "swell")["bones"]["loops"]["scale"].items())]
+        self.assertEqual([1.0, 0.0], [left[0], left[-1]])
+        self.assertEqual(0.0, left[1], "within a third of a second")
+        moved = set(animation("sac", "swell")["bones"])
+        for name in ("idle", "drawn"):
+            self.assertLessEqual(set(animation("sac", name)["bones"]), moved, f"what {name} moves is stilled")
+
+    def test_the_sacs_skin_lies_out_of_sight_until_it_tears(self):
+        held = bones("sac")
+        # The floor of the skin is a disc cut from its plane: only the corners of that, which are clear, reach the wall.
+        petals = [cube for name, bone in held.items() if name.startswith("petal_") for cube in bone["cubes"]]
+        for cube in petals:
+            for x, y, z in corners(cube):
+                # The slab at that height, or the nearest.
+                y = max(sac.FLOOR, min(sac.CENTRE + sac.SHOULDER, y))
+                cx, cz = sac.body_centre(y)
+                self.assertLess(math.hypot(x - cx, z - cz), sac.profile(y) * math.cos(math.pi / 16), "it pokes out of the bag")
+        burst = animation("sac", "burst")["bones"]
+        self.assertEqual([0.0] * 3, burst["bag"]["scale"]["0.050"], "the bag is gone in a tick")
+        self.assertAlmostEqual(1 / sac.FURLED, burst["petals"]["scale"]["0.050"][0], places=3, msg="and the skin stands at its size")
+
+    def test_the_sac_tears_into_petals_that_fall(self):
+        burst = animation("sac", "burst")["bones"]
+        turns = {tuple(burst[f"petal_{k}"]["rotation"]["0.500"]) for k in range(sac.PETALS)}
+        self.assertEqual(sac.PETALS, len(turns), "no two the same way")
+        heights = [v[1] for _, v in sorted(burst["body"]["position"].items())]
+        self.assertGreater(max(heights), 12, "the skin is thrown up")
+        self.assertAlmostEqual(0, heights[-1], places=2, msg="and drops to where the bag hung, not into the ground")
 
     def test_the_tendrils_trail_the_bell_joint_by_joint(self):
         for name in ("idle", "drawn"):
