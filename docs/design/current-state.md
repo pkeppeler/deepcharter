@@ -69,7 +69,7 @@ The stills show the surface blocks' placeholder textures from before #242, which
 | What | A cave world in stone, 192 blocks tall (y 0 to 191), under a stone ceiling. No sky. Three zones of equal height, top to bottom: **Topsoil Claims**, **Stone Benches**, **Deep Claim**. |
 | Vanilla | **partly.** The rock is the mod's own (`packed_shale` in layer 1, `green_shale` in layer 2, ADR 0051) and the cave shapes use vanilla noise (`cave_cheese`, `spaghetti_3d`). The ores, hazards and crust are the mod's. |
 | Dimension type | `data/deepcharter/dimension_type/layer_1.json`: `has_skylight: false`, `has_ceiling: true`, `has_fixed_time: true`, `skybox: none`, `ambient_light: 0.06`, ambient light colour `#1c1814`, sky light level 4, fog start 8 and end 64 blocks, `cardinal_light: nether`, `visual/sky_light_color #7a7aff` (never seen: there is no sky, `sky_light_factor 0`), `timelines #minecraft:in_nether` (vanilla's Nether timeline, as a placeholder), music `deepcharter:music.layer_1` every 600 to 1800 ticks. |
-| Fog colour per zone | Topsoil Claims `#2a2118`, Stone Benches `#241c14`, Deep Claim `#1e1610` (`data/deepcharter/worldgen/biome/*.json`). Every one of the six biomes, in both layers, also sets `water_color #3f76e4`, vanilla's default water blue. |
+| Fog colour per zone | Topsoil Claims `#2a2118`, Stone Benches `#241c14`, Deep Claim `#1e1610` (`data/deepcharter/worldgen/biome/*.json`). Each biome also tints its own water (the table under [Night vision, fog and water](mechanics.md#night-vision-fog-and-water-under-the-surface-1201-1213-a)). |
 | Terrain | `data/deepcharter/worldgen/noise_settings/layer_1.json` and `density_function/layer_tunnels.json`: one density function (a floor gradient, a ceiling gradient, cheese caves, spaghetti tunnels), no surface rules except 3 blocks of Breach Crust at the floor (`material_rule/layer.json`). |
 | Blocks | Stone, 3 layers of Breach Crust at the floor, the five ores Ironium to Platinium (Platinium only in Deep Claim; see [Custom blocks](#2-custom-blocks)), Densestone, lava, Gas Pocket (a stone-textured block). |
 | Light | Block light only. Ambient light is 0.06, so an unlit cave is nearly black. |
@@ -81,7 +81,8 @@ The stills show the surface blocks' placeholder textures from before #242, which
 ![layer-1-cave-down](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/layer-1-cave-down.png?raw=true)
 
 The cave is stone-grey with irregular walls. As played, with no light, the view is almost black with a short fog. The other stills use night vision, which lights the
-cave evenly with no shadows and also brightens the fog colour: the tan haze (layer 1) and the lavender haze (layer 2) in them is the fog colour as night vision shows it, not the fog a player sees.
+cave evenly with no shadows and, when these were taken, also brightened the fog colour: the tan haze (layer 1) and the lavender haze (layer 2) in them is the fog colour as night vision showed it, not the fog a player sees.
+These stills predate #1201: night vision no longer lifts any fog underground.
 
 The breach at the floor of layer 1 (the way down):
 

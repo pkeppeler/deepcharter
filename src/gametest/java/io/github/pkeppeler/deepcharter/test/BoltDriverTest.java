@@ -160,8 +160,9 @@ public class BoltDriverTest {
                     long shots = shooter.soundsHeardFrom(shooter.player()).stream()
                             .filter(DeepSound.TOOL_BOLT_SHOT.event().location()::equals)
                             .count();
-                    if (shots != 1) {
-                        throw failure(helper, "one shot should be heard once, it was heard %d times", shots);
+                    int spent = 3 - bolts(shooter.player());
+                    if (shots != spent) {
+                        throw failure(helper, "each of %d shots should be heard once, %d were heard", spent, shots);
                     }
                     helper.succeed();
                 }
