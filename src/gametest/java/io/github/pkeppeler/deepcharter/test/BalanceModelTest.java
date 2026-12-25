@@ -362,14 +362,22 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** Deeper pays better (#2418), broken on purpose: Silverium and Goldium are worth no more than Ironium. */
+    /**
+     * Deeper pays better (#2418), each step broken on purpose. With Silverium and Goldium worth no more than Ironium the
+     * lower zones of layer 1 lose what they have more of, and with Silverium at ten times its price the Deep Claim, which
+     * has the most, passes layer 2.
+     */
     @GameTest
     public void aZoneThatPaysLessThanTheOneAboveIsNamed(GameTestHelper helper) {
         expectNone(helper, WhatIf.AS_IT_IS, "deeper");
-        Prices plain = Prices.AS_THEY_ARE
+        WhatIf plain = WhatIf.AS_IT_IS.withPrices(Prices.AS_THEY_ARE
                 .with(OreType.SILVERIUM.sale(), OreType.IRONIUM.value())
-                .with(OreType.GOLDIUM.sale(), OreType.IRONIUM.value());
-        expectMiss(helper, WhatIf.AS_IT_IS.withPrices(plain), "deeper deep_claim", "going deeper has to pay better");
+                .with(OreType.GOLDIUM.sale(), OreType.IRONIUM.value()));
+        WhatIf dear = WhatIf.AS_IT_IS.withPrices(
+                Prices.AS_THEY_ARE.with(OreType.SILVERIUM.sale(), 10 * OreType.SILVERIUM.value()));
+        expectMiss(helper, plain, "deeper stone_benches", "going deeper has to pay better");
+        expectMiss(helper, plain, "deeper deep_claim", "going deeper has to pay better");
+        expectMiss(helper, dear, "deeper upper_levels", "going deeper has to pay better");
         helper.succeed();
     }
 

@@ -283,12 +283,12 @@ public final class Questions {
     }
 
     private static void deeper(Step step, Map<String, Miss> misses) {
-        double worst = Math.min(step.after() / step.before(), step.bestAfter() / step.bestBefore());
-        if (worst <= 1) {
+        double more = Math.min(step.after() - step.before(), step.bestAfter() - step.bestBefore());
+        if (more <= 0) {
             misses.put(
                     "deeper " + step.to(),
                     new Miss(
-                            worst,
+                            more,
                             true,
                             ("%s pays $%.0f a minute and %s above it $%.0f to the pod a pilot has after %.0f minutes, and"
                                                     + " $%.0f and $%.0f to a Mole with the best main parts: going deeper"

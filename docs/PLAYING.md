@@ -4,13 +4,12 @@ Deep Charter is a co-op Minecraft mod in the spirit of Motherload: drive a pod d
 
 You get two files from the host: `deepcharter-friends-{{VERSION}}.mrpack` (the client) and an address to join. The host also runs `deepcharter-server-{{VERSION}}.zip`.
 
-**Start a new world for this version.** The overworld is one tall campaign world: the surface and layers 1 to 4 are bands of one dimension, and a breach is a dig with no teleport. A world made by an earlier version is not opened: see [Old worlds](#old-worlds). Layer 1's gold and silver now lie deeper: a campaign world you already play still opens, but only ground nobody has been near gets the new ore, so start a new world for it.
+**Start a new world for this version.** The overworld is one tall campaign world: the surface and layers 1 to 4 are bands of one dimension, and a breach is a dig with no teleport. Layer 1's gold and silver now lie deeper, and only a new world has them there everywhere: see [Old worlds](#old-worlds).
 
 ## Old worlds
 
-This version does not open a world made by the version before it. Chunks saved in an old world would have air under them, and players and pods left in the old layer dimensions would be lost. So a world made before it is not migrated.
-
-It refuses the old world, and changes nothing in it. Singleplayer shows "This world cannot be opened", and a dedicated server logs the reason and stops. The older Deep Charter that made the world can still open it. A version that changes the world format again needs a new world in the same way.
+- **A world made before layer 4 was built is not opened.** Its chunks would have air where the new layer belongs. The game changes nothing in it: singleplayer shows "This world cannot be opened", and a dedicated server logs the reason and stops. The older Deep Charter that made the world can still open it.
+- **A world that already has layer 4 opens, and you keep all you have in it.** Ground somebody has been near keeps its old ore. Only ground nobody has visited gets the new ore, so start a new world to have it everywhere.
 
 To start a new world: in singleplayer, **Create New World**. On a server, delete or move the `world` folder, then start it again.
 

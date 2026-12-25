@@ -110,7 +110,7 @@ Darker and with a shorter fog than layer 1. Fog colours are blue-grey rather tha
 ### Ore and hazard placement
 
 Each zone has a `zone_fill` feature (`data/deepcharter/worldgen/feature/fill_<zone>.json`, class `main/ore/ZoneFillFeature.java`) with a chance per block
-for each ore and hazard. Chances differ by zone (for example Ironium 0.0200 in Topsoil Claims and Stone Benches, 0.0126 in Prospector's Run;
+for each ore and hazard. Chances differ by zone (for example Ironium 0.022 in Topsoil Claims and 0.0115 in Stone Benches, 0.0126 in Prospector's Run;
 Platinium 0.000033 in Deep Claim, 0.000908 in Prospector's Run). Hazards (Densestone, lava, Gas Pocket) appear from Stone Benches (Densestone
 only) down. **Swap: (b)** the feature JSON.
 

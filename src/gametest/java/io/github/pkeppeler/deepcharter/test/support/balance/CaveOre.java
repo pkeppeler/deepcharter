@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -66,14 +67,33 @@ public record CaveOre(long rows, long bored, long caves, long flown, Danger dang
         return lines;
     }
 
-    /** The survey of {@code zone} from the committed file's lines. */
+    /** Starts a line of the ground that every run walks again. */
+    public static final String AGAIN = "again ";
+    /** Starts a line that sums the other grounds, walked only when the file is written. */
+    public static final String ONCE = "once ";
+
+    /** {@code surveys}, one a ground, added up line by line in the order of the first that has each. */
+    public static List<String> sum(List<List<String>> surveys) {
+        Map<String, Long> numbers = new LinkedHashMap<>();
+        surveys.forEach(lines -> lines.forEach(line -> add(numbers, line)));
+        return numbers.entrySet().stream()
+                .map(entry -> entry.getKey() + " " + entry.getValue())
+                .toList();
+    }
+
+    private static void add(Map<String, Long> numbers, String line) {
+        int last = line.lastIndexOf(' ');
+        numbers.merge(line.substring(0, last), Long.parseLong(line.substring(last + 1)), Long::sum);
+    }
+
+    /** The survey of {@code zone} over every ground, from the committed file's lines. */
     static CaveOre parse(String zone, List<String> lines) {
         Map<String, Long> numbers = new HashMap<>();
-        for (String line : lines) {
-            if (line.startsWith(zone + " ")) {
-                int last = line.lastIndexOf(' ');
-                numbers.put(line.substring(zone.length() + 1, last), Long.parseLong(line.substring(last + 1)));
-            }
+        for (String ground : List.of(AGAIN, ONCE)) {
+            String start = ground + zone + " ";
+            lines.stream()
+                    .filter(line -> line.startsWith(start))
+                    .forEach(line -> add(numbers, line.substring(start.length())));
         }
         Map<OreType, Long> ores = new EnumMap<>(OreType.class);
         for (OreType type : OreType.values()) {

@@ -93,7 +93,12 @@ public class TheClaimTest {
      * Topsoil Claims): about half of what each keeps, measured at #1453.
      */
     private static final Map<String, Integer> MIN_KEPT = new TreeMap<>(
-            Map.of("claim_shafts", 4, "claim_cave_ores", 200, "claim_salvage_caches", 8, "fungal_stalks_cave", 40));
+            Map.of(
+                    "claim_shafts", 4,
+                    "claim_cave_ores", 200,
+                    "deep_claim_cave_ores", 200,
+                    "claim_salvage_caches", 8,
+                    "fungal_stalks_cave", 40));
 
     /**
      * Caves open up with depth. The share of open blocks under each column's rock top grows from the surface band's

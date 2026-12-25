@@ -30,10 +30,14 @@ import net.minecraft.world.level.material.FluidState;
  * machines write the same lines.
  */
 public final class CaveSurvey {
-    /** Places far apart, each the start of a world of its own as far as a cave can tell. */
+    /** Places of one ground, far apart, each the start of a world of its own as far as a cave can tell. */
     public static final int PATCHES = 5;
-    /** The first patch's first chunk on both axes, and the chunks from one patch to the next along x. */
-    public static final int FIRST_CHUNK = 2800;
+    /**
+     * The grounds: the first chunk of each on both axes. Every run walks the first again. The others are walked only
+     * when {@code tools/balance.sh --survey} writes the file (#2418): five starts alone hang on cave luck.
+     */
+    public static final List<Integer> GROUNDS = List.of(2800, 3400, 4000, 4600, 5200);
+    /** The chunks from one patch of a ground to the next along x. */
 
     public static final int PATCH_STEP = 40;
     /** Chunks along a side of a patch. */
@@ -46,31 +50,34 @@ public final class CaveSurvey {
     private static final int COLUMN_MARGIN = 16;
 
     private final ServerLevel level;
+    private final int firstChunk;
     private final int minY = CampaignBands.layer(CampaignBands.lastLayer()).minY();
     private final int height = CampaignBands.layer(1).topExclusive() - minY;
     private final byte[][] patches = new byte[PATCHES][SIDE * SIDE * height];
     private final IdentityHashMap<BlockState, Byte> kinds = new IdentityHashMap<>();
     private final Map<String, CaveWalk.Tally> tallies = new LinkedHashMap<>();
 
-    public CaveSurvey(ServerLevel level) {
+    /** @param firstChunk one of {@link #GROUNDS} */
+    public CaveSurvey(ServerLevel level, int firstChunk) {
         this.level = level;
+        this.firstChunk = firstChunk;
     }
 
     public List<FarChunks.At> chunks() {
         List<FarChunks.At> chunks = new ArrayList<>();
         for (int patch = 0; patch < PATCHES; patch++) {
-            int first = FIRST_CHUNK + patch * PATCH_STEP;
+            int first = firstChunk + patch * PATCH_STEP;
             chunks.addAll(FarChunks.rect(
-                    level, first, FIRST_CHUNK, first + PATCH_CHUNKS - 1, FIRST_CHUNK + PATCH_CHUNKS - 1));
+                    level, first, firstChunk, first + PATCH_CHUNKS - 1, firstChunk + PATCH_CHUNKS - 1));
         }
         return chunks;
     }
 
     /** Copies one loaded chunk into its patch. */
     public void read(FarChunks.At at) {
-        int patch = (at.chunkX() - FIRST_CHUNK) / PATCH_STEP;
-        int x0 = (at.chunkX() - FIRST_CHUNK - patch * PATCH_STEP) * 16;
-        int z0 = (at.chunkZ() - FIRST_CHUNK) * 16;
+        int patch = (at.chunkX() - firstChunk) / PATCH_STEP;
+        int x0 = (at.chunkX() - firstChunk - patch * PATCH_STEP) * 16;
+        int z0 = (at.chunkZ() - firstChunk) * 16;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int y = 0; y < height; y++) {
             for (int z = 0; z < 16; z++) {
@@ -222,29 +229,6 @@ public final class CaveSurvey {
 
     private static <T> T at(List<T> sorted, int percent) {
         return sorted.get((sorted.size() - 1) * percent / 100);
-    }
-
-    /**
-     * The most that one Mole with the best main parts brings out of one cave of layer 1: its hold full of the dearest
-     * ores there, however far apart.
-     */
-    public long richestHold() {
-        return EarlyRunModel.zoneNames(1).stream()
-                .flatMap(zone -> cavesOf(zone).stream())
-                .mapToLong(cave -> cave.ores.stream()
-                        .mapToLong(ore -> OreType.values()[ore].value())
-                        .boxed()
-                        .sorted(Collections.reverseOrder())
-                        .limit(Dives.bestPod(1).stats().cargoSlots())
-                        .mapToLong(Long::longValue)
-                        .sum())
-                .max()
-                .orElseThrow();
-    }
-
-    /** What a Mole's main parts cost, bought one after another to the best it takes. */
-    public static double mainPartsOfAMole() {
-        return Stakes.mainParts(Dives.bestPod(1), Prices.AS_THEY_ARE);
     }
 
     /** The share of the top zone's caves that show Silverium or better among the first {@code ores} on their walls. */

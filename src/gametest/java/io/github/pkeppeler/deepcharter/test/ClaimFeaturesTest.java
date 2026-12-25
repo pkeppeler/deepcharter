@@ -242,7 +242,7 @@ public class ClaimFeaturesTest {
                 expect(
                         helper,
                         weights.getOrDefault(ore, 0) / (double) weights.getOrDefault(iron, 1)
-                                > chances.getOrDefault(ore, 0.0) / chances.getOrDefault(iron, 1.0) * 1.25,
+                                >= chances.getOrDefault(ore, 0.0) / chances.getOrDefault(iron, 1.0) * 1.5 - 1e-6,
                         "zone %s: %s is not weighted up in the seams against Ironium",
                         zone,
                         rich);
