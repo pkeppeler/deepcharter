@@ -1,13 +1,11 @@
 package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -107,12 +105,8 @@ public final class RecipeUnlocks {
         return (near.isEmpty() ? choices : near)
                 .stream()
                         .sorted(Comparator.<ItemStack>comparingInt(ObtainableItems::catalogueDepth)
-                                .thenComparing(stack -> !isOurs(stack)))
+                                .thenComparing(stack -> !PartsCatalogue.isOurs(stack.getItem())))
                         .toList();
-    }
-
-    private static boolean isOurs(ItemStack stack) {
-        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(DeepCharter.MOD_ID);
     }
 
     /** Whether {@code item} is {@link ObtainableItems#CATALOGUE_UNNAMED}. */

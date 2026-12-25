@@ -32,8 +32,7 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "salvage-timber" (#472): the planks a salvage crate drops, as a 4 x 4 wall between a crate, stalk
  * planks and vanilla oak beside a piece of the town's own building kit, in the lit town at night and underground by a
  * lamp; then its icon beside the crate item and the crate's other drops, with stalk planks and oak planks to tell it
- * apart from, and its spec sheet. The underground light is the level 12 lamp the texture scenarios use. The three looks
- * the pick was made from are on #472's PR.
+ * apart from, and its spec sheet. The underground light is the level 12 lamp the texture scenarios use.
  */
 public class SalvageTimberScenario extends EvidenceScenario {
     /** East and south of the colony's centre: where the walls stand, on the pad. */
