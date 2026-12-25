@@ -305,8 +305,7 @@ def biome_change(path, base, branch):
     `features`, or why it is more than its own band's."""
     if path not in base.entries or path not in branch.entries:
         return "a biome added or dropped"
-    old, new = (cost_inert.read_part(path, tree.read(path)) for tree in (base, branch))
-    differ = {key for key in old.keys() | new.keys() if old.get(key) != new.get(key)}
+    differ = cost_inert.differing_keys(path, base.read(path), branch.read(path))
     if not differ or differ == {"features"}:
         return "features" if differ else None
     if "carvers" in differ:
