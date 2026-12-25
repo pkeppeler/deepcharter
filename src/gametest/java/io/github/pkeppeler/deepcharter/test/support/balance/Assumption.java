@@ -14,7 +14,6 @@ import java.util.Map;
  * {@link CaveWalk#CAVE_PLACES}, {@link CaveWalk#ENOUGH};
  * <li>which parts they want and when: {@link Buy#PART_FROM_LAYER}, {@link Buy#FIRST} (also {@link Buy#CORE}) and each
  * {@link Buy#fromLayer}, and that the next chassis comes before a part of the same price ({@link ProgressionModel});
- * <li>how far a part has to mend what the pod is short of before they save for it ({@link Ready});
  * <li>which chassis works which layer: {@link CaveSurvey#podOf};
  * <li>how they weigh ores against each other: {@link Luck#LOOK}.
  * </ul>
@@ -67,10 +66,12 @@ public enum Assumption {
     /** One dive in twenty: about once in the time a layer takes. */
     READY_WRECK(0.05, "chance of a wreck on a dive that a pod ready for the layer may run"),
     /**
-     * In layer 1 a pilot has seen no layer below it, so they cannot know which figure their pod is short of, and buy
-     * what is cheap. The report says what the other pilot, who knows it from the first dive, would give.
+     * From layer 2 on a pilot has been through a breach and knows what a deeper layer asks of a pod. In layer 1 they
+     * have not, and buy what is cheap. The report says what one who knows it from the first dive would give.
      */
-    MENDS_FROM_LAYER(2, "first layer in which a pilot buys what their pod is short of for the next one");
+    MENDS_FROM_LAYER(2, "first layer in which a pilot buys what their pod is short of for the next one"),
+    /** A figure that takes two parts to mend: a first step of this size is worth saving for, and a smaller is not. */
+    MENDS_BY(0.05, "least step towards what a layer asks that a pilot saves for, as a share of what it asks");
 
     private final double value;
     private final String meaning;

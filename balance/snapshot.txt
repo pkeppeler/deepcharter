@@ -337,3 +337,4 @@ assumption ready_haul: 0.5, worth measuring
 assumption ready_tank: 0.3
 assumption ready_wreck: 0.05
 assumption mends_from_layer: 2
+assumption mends_by: 0.05

@@ -567,31 +567,39 @@ public final class ProgressionModel {
                 .toList();
         List<Buy> first = wanted.stream().filter(shopper::leads).toList();
         if (first.isEmpty()) {
-            first = mending(pod, wanted);
+            Optional<Buy> mends =
+                    mending(pod, wanted).stream().min(cheapest(buy -> whatIf.price(buy) + hopperFor(pod, buy)));
+            if (mends.isPresent()) {
+                return mends;
+            }
         }
-        return (first.isEmpty() ? wanted : first)
-                .stream()
-                        .min(Comparator.comparingDouble(whatIf::price)
-                                // (A) Of two at one price the next chassis, which takes them deeper, before any part.
-                                .thenComparing(buy -> !(buy instanceof Buy.Restore)));
+        return (first.isEmpty() ? wanted : first).stream().min(cheapest(whatIf::price));
+    }
+
+    /** (A) Of two at one price the next chassis, which takes them deeper, before any part. */
+    private static Comparator<Buy> cheapest(ToDoubleFunction<Buy> price) {
+        return Comparator.comparingDouble(price).thenComparing(buy -> !(buy instanceof Buy.Restore));
     }
 
     /**
-     * What of {@code wanted} brings the pod a worthwhile step closer to {@link Ready} for the next layer. Empty when
-     * the pod is ready, when no part does, while the pod is not the next layer's chassis, and in a layer where the
-     * pilot cannot know yet ({@link Assumption#MENDS_FROM_LAYER}).
+     * What of {@code wanted} brings a figure that is short for the next layer to what is asked, or a good step closer
+     * ({@link Ready#mends}). Empty when the pod is ready, when no part does, while the pod is not the next layer's
+     * chassis, and in a layer where the pilot cannot know yet ({@link Assumption#MENDS_FROM_LAYER}).
      */
     private List<Buy> mending(Pod pod, List<Buy> wanted) {
         int next = pod.layer() + 1;
         if (!pilot.mendsIn(pod.layer()) || next > whatIf.layers() || !Ready.chassisFits(pod.chassis, next)) {
             return List.of();
         }
+        Digging.Ground ground = layers.get(next - 1);
+        Ready now = Ready.forLayer(pod.fit(), ground);
+        if (now.is(pilot)) {
+            return List.of();
+        }
         // A liner or a shield was bought and is of no use yet.
         if (wanted.contains(HOPPER)) {
             return List.of(HOPPER);
         }
-        Digging.Ground ground = layers.get(next - 1);
-        Ready now = Ready.forLayer(pod.fit(), ground);
         return wanted.stream()
                 .filter(buy ->
                         Ready.forLayer(Questions.after(pod.fit(), buy), ground).mends(now, pilot))

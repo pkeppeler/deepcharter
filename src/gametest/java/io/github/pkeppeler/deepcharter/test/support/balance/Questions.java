@@ -213,11 +213,33 @@ public final class Questions {
                         || (was.spare() < pilot.get(Assumption.READY_TANK) && is.spare() > was.spare())
                         || (was.wreck() > pilot.get(Assumption.READY_WRECK) && is.wreck() < was.wreck());
                 if (!raised) {
-                    beside.add("%s in layer %d: from %s to %s"
-                            .formatted(bought.buy().id(), bought.layer(), was, is));
+                    boolean fellBack = Buy.all().stream()
+                            .filter(buy -> fitsNext(buy, bought))
+                            .noneMatch(buy -> Ready.forLayer(after(bought.before(), buy), ground)
+                                    .mends(was, pilot));
+                    beside.add("%s in layer %d: from %s to %s%s"
+                            .formatted(
+                                    bought.buy().id(),
+                                    bought.layer(),
+                                    was,
+                                    is,
+                                    fellBack
+                                            ? " (no part mends that pod, so the pilot rightly bought the cheapest:"
+                                                    + " allow it here)"
+                                            : ""));
                 }
             }
             return new Beside(beside, asked);
+        }
+
+        /** True for a part that the pod {@code bought} was made for could have had in its place. */
+        private static boolean fitsNext(Buy buy, ProgressionModel.Bought bought) {
+            RealPods.Fit pod = bought.before();
+            return buy instanceof Buy.Part part
+                    && part.fromLayer() <= bought.layer()
+                    && part.tier() == pod.tiers().getOrDefault(part.track(), 0) + 1
+                    && part.tier() <= pod.chassis().tierCap()
+                    && pod.chassis().takes(part.track());
         }
     }
 
