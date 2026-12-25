@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -109,8 +110,11 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
      */
     private Optional<CharterId> blaster = Optional.empty();
 
-    /** The pod whose operator fired it (#923), or null for one thrown, dropped or set by hand. */
-    private @Nullable PodEntity launcher;
+    /**
+     * The pod whose operator fired it (#923), or null for one thrown, dropped or set by hand. Its UUID, not the entity:
+     * a pod that is unloaded and comes back is a new one.
+     */
+    private @Nullable UUID launcher;
     /**
      * The creature a fired charge has struck, or null: it is then spent, even when it lands on nothing it can clear.
      */
@@ -142,7 +146,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
             ServerLevel level, PodEntity pod, ServerPlayer operator, Consumable kind, Vec3 from, Vec3 speed) {
         ThrownKitEntity charge = loose(level, operator, kind, RepairTuning.DEFAULT.dropFuseTicks());
         charge.blaster = PodCharge.blasterOf(pod);
-        charge.launcher = pod;
+        charge.launcher = pod.getUUID();
         charge.setPos(from);
         charge.setDeltaMovement(speed);
         return charge;
@@ -359,8 +363,12 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
 
     /** The pod that fired it, while it is still about in this level and in reach of a blast at {@code blastSite}. */
     private Optional<PodEntity> launcherInReach(ChargeSite blastSite) {
-        return Optional.ofNullable(launcher)
-                .filter(pod -> !pod.isRemoved() && pod.level() == level() && ChargeLauncher.reaches(blastSite, pod));
+        return launcher != null
+                        && level() instanceof ServerLevel server
+                        && server.getEntity(launcher) instanceof PodEntity pod
+                        && ChargeLauncher.reaches(blastSite, pod)
+                ? Optional.of(pod)
+                : Optional.empty();
     }
 
     /**
@@ -372,7 +380,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         if (!PodComponents.mayAccess(pod, charter)) {
             return 0;
         }
-        return pod == launcher ? Math.min(damage, Math.max(0, pod.hull() - HULL_LEFT)) : damage;
+        return pod.getUUID().equals(launcher) ? Math.min(damage, Math.max(0, pod.hull() - HULL_LEFT)) : damage;
     }
 
     /**

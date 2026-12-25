@@ -483,17 +483,26 @@ public class ChargeLauncherTest {
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodThatMovesIntoTheBlastAfterTheShotIsHit(GameTestHelper helper) {
-        movesIntoTheBlast(helper, 10, 0);
+        movesIntoTheBlast(helper, 10, 0, false);
     }
 
     /** With hardly any hull left, such a pod keeps the last of it: a crew is not wrecked by its own shot. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aCrewIsNeverWreckedByItsOwnShot(GameTestHelper helper) {
-        movesIntoTheBlast(helper, 14, 3);
+        movesIntoTheBlast(helper, 14, 3, false);
     }
 
-    /** The pod moves beside the landing place, on {@code hull} points or, with 0, its whole hull. */
-    private static void movesIntoTheBlast(GameTestHelper helper, int index, float hull) {
+    /** Nor when its pod was unloaded and came back while the charge flew: the same pod, but a new entity. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodThatWasReloadedIsStillTheOneThatFired(GameTestHelper helper) {
+        movesIntoTheBlast(helper, 20, 3, true);
+    }
+
+    /**
+     * The pod moves beside the landing place, on {@code hull} points or, with 0, its whole hull; {@code reloaded}, it
+     * is there as a new entity with its old UUID.
+     */
+    private static void movesIntoTheBlast(GameTestHelper helper, int index, float hull, boolean reloaded) {
         PodEntity[] pod = {null};
         ThrowRoom.start(helper, room(index), room -> pod[0] = operate(helper, room), room -> {
             ServerPlayer operator = room.thrower().player();
@@ -501,6 +510,16 @@ public class ChargeLauncherTest {
                 lookAt(operator, Vec3.atBottomCenterOf(room.cell(0, 2, 4)));
                 ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.DYNAMITE);
                 expect(helper, ChargeUse.use(operator, Consumable.DYNAMITE).consumesAction(), "the shot is allowed");
+                if (reloaded) {
+                    PodEntity old = pod[0];
+                    operator.stopRiding();
+                    old.discard();
+                    pod[0] = TestEntities.create(PodRegistry.BADGER, room.level());
+                    pod[0].setUUID(old.getUUID());
+                    pod[0].setPos(old.position());
+                    room.level().addFreshEntity(pod[0]);
+                    expect(helper, operator.startRiding(pod[0]), "could not board the pod that came back");
+                }
                 // Beside the landing place, within the blast's reach and out of the charge's way.
                 pod[0].setPos(aim.at().add(4, 0, 0));
                 if (hull > 0) {

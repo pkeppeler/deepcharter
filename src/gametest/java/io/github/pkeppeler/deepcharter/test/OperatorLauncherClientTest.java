@@ -36,7 +36,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 
@@ -81,6 +83,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
             awaitSeat(context, PodSeat.OPERATOR);
             require(says(context, "NO CHARGE LOADED"), "the panel says nothing is loaded: " + panel(context));
             aloneTheyHaveTheGaugesClearOfThePanel(context);
+            theOffHandFiresNothingPastAFullMainHand(context, singleplayer);
             hold(context, singleplayer, Consumable.THROWN_CHARGE);
             require(says(context, "THROWN BY HAND ONLY"), "the panel says why not: " + panel(context));
 
@@ -117,6 +120,32 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
             pressSeatButton(context, "TAKE CONTROLS");
             awaitSeat(context, PodSeat.PILOT);
         }
+    }
+
+    /** With a stick in the main hand the panel says nothing is loaded, and the off hand's dynamite is not fired. */
+    private static void theOffHandFiresNothingPastAFullMainHand(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+            player.setItemInHand(
+                    InteractionHand.OFF_HAND, new ItemStack(RepairRegistry.item(Consumable.DYNAMITE), CHARGES));
+        });
+        ClientWait.until(
+                context,
+                "a stick and the off hand's dynamite on the client",
+                client -> ClientSession.player(client).getMainHandItem().is(Items.STICK)
+                        && ClientSession.player(client).getOffhandItem().getCount() == CHARGES);
+        aimAt(context, LauncherScene.floor(3, 16));
+        require(says(context, "NO CHARGE LOADED"), "the stick is no charge: " + panel(context));
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: a press that fires nothing changes nothing to wait on
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            int left = player.getOffhandItem().getCount();
+            require(left == CHARGES, "nothing loaded, nothing fired: " + left + " of " + CHARGES + " are left");
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        });
     }
 
     /** With the pod held off the ground, the button is grey and its tooltip tells the lone pilot to land first. */

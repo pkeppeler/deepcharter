@@ -35,6 +35,13 @@ public final class ConsumableItem extends Item {
         if (!(player instanceof ServerPlayer server)) {
             return InteractionResult.PASS;
         }
+        if (hand == InteractionHand.OFF_HAND
+                && !server.getMainHandItem().isEmpty()
+                && ChargeLauncher.fires(server, consumable)) {
+            // The launcher is loaded from the main hand, and from the off hand only while that is empty: the panel's
+            // rule, so nothing it does not show is fired.
+            return InteractionResult.PASS;
+        }
         ItemStack stack = server.getItemInHand(hand);
         InteractionResult result = settle(server, stack, Consumables.use(server, consumable));
         if (result.consumesAction() && ChargeLauncher.fires(server, consumable)) {
