@@ -51,7 +51,7 @@ final class LanderFall {
     /** A part of at least this many blocks comes down with a crash; a rail or a plate only breaks. */
     private static final int CRASH_BLOCKS = 60;
 
-    /** One in this many of the blocks that come down throws debris, and one in {@link #HEARD_EVERY} sounds its break. */
+    /** One in this many blocks that come down throws debris, and one in {@link #HEARD_EVERY} sounds its break. */
     private static final int SHOWN_EVERY = 3;
 
     private static final int HEARD_EVERY = 48;

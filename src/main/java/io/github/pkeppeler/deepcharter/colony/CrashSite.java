@@ -97,11 +97,12 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
     }
 
     /**
-     * The place for {@code plan} by the pad centred at {@code centre}: the whole of it in the yard's ring, west of the
-     * town, on ground whose levelling changes no column of the pad's graded margin, and more than half the pad's width
-     * from the pad's middle row, so it never stands between a walker on the road and the town. Of all such places it takes a trade of the flattest ground, the
-     * most of the road that has it in sight, and the nearest to the road. Empty when there is none, which a pad far
-     * from the world's origin, where the ring is, can bring about.
+     * The place for {@code plan} by the pad centred at {@code centre}: the whole of it in the yard's ring, west of
+     * the town, on ground whose levelling changes no column of the pad's graded margin, and more than half the pad's
+     * width from the pad's middle row, so it never stands between a walker on the road and the town. Of all such
+     * places it takes a trade of the flattest ground, the most of the road that has it in sight, and the nearest to
+     * the road. Empty when there is none, which a pad far from the world's origin, where the ring is, can bring
+     * about.
      *
      * @param graded the pad and the land graded round it
      * @param road   the Z of the road's middle
