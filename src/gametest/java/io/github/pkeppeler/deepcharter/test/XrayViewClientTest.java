@@ -43,7 +43,10 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -80,12 +83,20 @@ public class XrayViewClientTest implements FabricClientGameTest {
     /** GUI pixels between two depths on the post, at the least, and the longest step in blocks. */
     private static final int DEPTHS_APART = 24;
 
-    private static final int LONGEST_STEP = 500;
+    private static final int LONGEST_STEP = 1000;
 
     /** More steps of the wheel, and more degrees, than there are from one end to the other. */
     private static final int WHOLE_WAY = 40;
 
+    /** From the farthest to the nearest, and the steps of the wheel between two of them. */
+    private static final int DISTANCES = 10;
+
+    private static final int STEPS_NEARER = 3;
+
     private static final int ALL_DEGREES = 180;
+
+    /** Degrees from a level view to one in which even the longest step has too little room from the farthest. */
+    private static final int STEEP = 60;
 
     /** GUI pixels from a name to the middle of the crewmate under it, and how far from the pod one is looked for. */
     private static final int MATE_UNDER = 8;
@@ -435,7 +446,6 @@ public class XrayViewClientTest implements FabricClientGameTest {
     /** At every tilt and distance (#2507), and with the longest step where even that has too little room. */
     private static void theDepthsOnThePostStandApart(ClientGameTestContext context, BlockPos ground) {
         ExploredViewScreen map = current(context);
-        ClientWait.until(context, "the deep rock", client -> depths(map).size() > 1);
         context.runOnClient(client -> {
             map.moveTo(ground);
             int[] middle = map.middle();
@@ -444,23 +454,51 @@ public class XrayViewClientTest implements FabricClientGameTest {
             }
             ExploredXrayProbe.tilt(map, -ALL_DEGREES);
             ExploredXrayProbe.tilt(map, ALL_DEGREES / 2);
+        });
+        ClientWait.until(
+                context,
+                "the deep rock",
+                client -> depths(map).values().stream().anyMatch(depth -> metres(depth) >= LONGEST_STEP));
+        context.runOnClient(client -> {
+            int[] middle = map.middle();
+            ExploredXrayProbe.tilt(map, STEEP);
             int step = Math.abs(map.onScreen(ground.below(LONGEST_STEP)).top()
                     - map.onScreen(ground).top());
             require(step < DEPTHS_APART, "from the farthest the longest step should be too short, not " + step);
             Collection<String> far = depths(map).values();
-            require(far.size() > 1, "from the farthest the post has only " + far);
+            require(!far.isEmpty(), "from the farthest the post has no depth");
             for (String depth : far) {
-                int metres = Integer.parseInt(depth.replaceAll("[^0-9]", ""));
-                require(metres % LONGEST_STEP == 0, "from the farthest the post counts by the longest step: " + far);
+                require(
+                        metres(depth) % LONGEST_STEP == 0,
+                        "from the farthest the post counts by the longest step: " + far);
             }
-            for (int zoom = 0; zoom < WHOLE_WAY; zoom += 2) {
+            for (int zoom = 0; zoom < DISTANCES; zoom++) {
                 ExploredXrayProbe.tilt(map, -ALL_DEGREES);
-                for (int tilt = 0; tilt < ALL_DEGREES; tilt += 4) {
-                    apart(depths(map), "at " + Arrays.toString(ExploredXrayProbe.look(map)));
-                    ExploredXrayProbe.tilt(map, 4);
+                Set<Integer> last = Set.of();
+                for (int tilt = 0; tilt < ALL_DEGREES; tilt++) {
+                    Map<ScreenRectangle, String> depths = depths(map);
+                    String when = "at " + Arrays.toString(ExploredXrayProbe.look(map));
+                    apart(depths, when);
+                    Set<Integer> now = depths.values().stream()
+                            .map(XrayViewClientTest::metres)
+                            .collect(Collectors.toCollection(TreeSet::new));
+                    ScreenRectangle foot = map.onScreen(ground.atY(DEEP));
+                    boolean whole = map.mapArea().containsPoint(foot.left(), foot.bottom() + DEPTHS_APART);
+                    // By one degree some may come or go, and none gives way to another. A lone one may, and all do
+                    // where the step changes or the view ends before the post.
+                    require(
+                            !whole
+                                    || step(now) == 0
+                                    || step(now) != step(last)
+                                    || now.containsAll(last)
+                                    || last.containsAll(now),
+                            when + " the depths went from " + last + " to " + now);
+                    last = now;
+                    ExploredXrayProbe.tilt(map, 1);
                 }
-                map.mouseScrolled(middle[0], middle[1], 0, 2);
-                map.mouseScrolled(middle[0], middle[1], 0, 2);
+                for (int i = 0; i < STEPS_NEARER; i++) {
+                    map.mouseScrolled(middle[0], middle[1], 0, 1);
+                }
             }
         });
     }
@@ -472,6 +510,19 @@ public class XrayViewClientTest implements FabricClientGameTest {
                 .filter(label -> label.getValue().text().matches("-?[0-9,]+ M"))
                 .collect(Collectors.toMap(
                         Map.Entry::getKey, label -> label.getValue().text()));
+    }
+
+    private static int metres(String depth) {
+        return Integer.parseInt(depth.replaceAll("[^0-9]", ""));
+    }
+
+    /** The least metres between two of {@code depths}, 0 for fewer than two. */
+    private static int step(Set<Integer> depths) {
+        List<Integer> sorted = depths.stream().sorted().toList();
+        return IntStream.range(1, sorted.size())
+                .map(i -> sorted.get(i) - sorted.get(i - 1))
+                .min()
+                .orElse(0);
     }
 
     private static void apart(Map<ScreenRectangle, String> depths, String when) {

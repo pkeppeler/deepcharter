@@ -155,12 +155,16 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         });
         XrayMapScene.show(context, map);
         xKeepsTheCut(context, map, away, "on the flat map");
+        theMouseSetsTheCutToo(context, map);
 
         XrayMapScene.show(context, map);
         RealInput.key(context, InputConstants.KEY_C, 0);
         xShowsTheVault(context, map, "after C in 3D");
 
-        context.runOnClient(client -> map.enlarge(1));
+        context.runOnClient(client -> {
+            map.enlarge(1);
+            map.moveTo(away);
+        });
         RealInput.key(context, InputConstants.KEY_C, 0);
         XrayMapScene.show(context, map);
         xShowsTheVault(context, map, "after C on the flat map");
@@ -175,6 +179,27 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         XrayMapScene.show(context, map);
         context.getInput().resizeWindow(window[0], window[1]);
         context.waitTicks(5); // tick-wait: as above
+    }
+
+    /** A cut set on the flat map by a click, and by Shift and the wheel, each after C has let go of the last. */
+    private static void theMouseSetsTheCutToo(ClientGameTestContext context, ExploredViewScreen map) {
+        int[] middle = context.computeOnClient(client -> map.middle());
+        ClientCursor.moveTo(context, middle[0] + 40, middle[1] + 20);
+        for (String how : List.of("by a click", "by Shift and the wheel")) {
+            RealInput.key(context, InputConstants.KEY_C, 0);
+            BlockPos pod = context.computeOnClient(client -> map.crosshair());
+            if (how.equals("by a click")) {
+                RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+            } else {
+                context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+                RealInput.scroll(context, 1);
+                context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
+            }
+            BlockPos cut = context.computeOnClient(client -> map.crosshair());
+            require(!cut.equals(pod), "the cut should be set " + how);
+            XrayMapScene.show(context, map);
+            xKeepsTheCut(context, map, cut, how);
+        }
     }
 
     /** Presses X in 3D with the cut at {@code cut}, which the player set {@code where}. */

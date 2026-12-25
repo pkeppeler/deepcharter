@@ -123,6 +123,9 @@ public final class ExploredViewScreen extends Screen {
 
     private static final int[] RULER_STEPS = {5, 10, 20, 50, 100, 200, 500};
 
+    /** The steps of the post's depths in 3D. */
+    private static final int[] POST_STEPS = {5, 10, 20, 50, 100, 200, 500, 1000};
+
     /** The room the ruler takes at the left of a side view. */
     private static final int RULER_WIDTH = 42;
 
@@ -1193,44 +1196,82 @@ public final class ExploredViewScreen extends Screen {
                 .line(near, near.add(0, 1, 0), pane.height())
                 .map(ends -> Math.hypot(ends.getLast().x - ends.getFirst().x, ends.getLast().y - ends.getFirst().y))
                 .orElse(0.0);
-        int step = Arrays.stream(RULER_STEPS)
+        int step = Arrays.stream(POST_STEPS)
                 .filter(blocks -> blocks * perBlock >= RULER_GAP)
                 .findFirst()
-                .orElse(RULER_STEPS[RULER_STEPS.length - 1]);
-        List<Integer> rows = new ArrayList<>();
+                .orElse(POST_STEPS[POST_STEPS.length - 1]);
+        Map<Integer, ScreenPosition> seen = new TreeMap<>();
         // From the first whole step at or under the top, which is over sea level where the pod is.
         for (int depth = -Math.floorDiv(post.top() - surface, step) * step;
                 surface - depth >= post.bottom();
                 depth += step) {
-            rows.add(surface - depth);
+            int at = depth;
+            seenAt(pane, post.at(surface - depth + 0.5)).ifPresent(on -> seen.put(at, on));
         }
-        // The post's far end has less room than where it was measured, and next to none seen from above or below. Those
-        // nearest the pod stay, in an order that no turn of the view changes.
-        rows.sort(Comparator.comparingInt(row -> Math.abs(row - post.pod().getY())));
-        List<ScreenPosition> marked = new ArrayList<>();
-        for (int row : rows) {
-            seenAt(pane, post.at(row + 0.5)).filter(on -> isApart(on, marked)).ifPresent(on -> {
-                Component label = depth(row);
-                int beside = 3 * CLEAR;
-                int top = on.y() - LETTERS / 2;
-                // One with no place for its label takes no room from the next.
-                if (labels.place(label, on.x() + beside, top)
-                        || labels.place(label, on.x() - beside - labels.width(label), top)) {
-                    marked.add(on);
-                    graphics.fill(
-                            on.x() - 2,
-                            on.y(),
-                            on.x() + 3,
-                            on.y() + 1,
-                            XrayLook.current().postColor());
-                }
-            });
+        boolean any = false;
+        for (Map.Entry<Integer, ScreenPosition> mark : seen.entrySet()) {
+            if (hasRoom(seen, mark.getKey(), mark.getValue(), step)) {
+                any |= mark(graphics, labels, surface - mark.getKey(), mark.getValue());
+            }
+        }
+        if (any) {
+            return;
+        }
+        // Seen along its length the post has room for one, which is by the pod.
+        int pod = surface - post.pod().getY();
+        List<Map.Entry<Integer, ScreenPosition>> nearest = seen.entrySet().stream()
+                .sorted(Comparator.comparingInt(mark -> Math.abs(mark.getKey() - pod)))
+                .toList();
+        for (Map.Entry<Integer, ScreenPosition> mark : nearest) {
+            if (mark(graphics, labels, surface - mark.getKey(), mark.getValue())) {
+                return;
+            }
         }
     }
 
-    /** Whether {@code at} is as far from all of {@code others} as two depths have to be. */
-    private static boolean isApart(ScreenPosition at, List<ScreenPosition> others) {
-        return others.stream().allMatch(other -> Math.hypot(at.x() - other.x(), at.y() - other.y()) >= RULER_GAP);
+    /**
+     * Whether {@code depth}, seen at {@code on}, is written on the post. The post gets crowded towards its far end, and
+     * there only the depths of a coarser step are, as on a ruler. Each step taken is a multiple of the one before, so
+     * that all of them stay apart.
+     */
+    private static boolean hasRoom(Map<Integer, ScreenPosition> seen, int depth, ScreenPosition on, int finest) {
+        int last = finest;
+        for (int step : POST_STEPS) {
+            if (step % last != 0) {
+                continue;
+            }
+            last = step;
+            if (depth % step != 0) {
+                continue;
+            }
+            List<ScreenPosition> next = Stream.of(seen.get(depth - step), seen.get(depth + step))
+                    .filter(Objects::nonNull)
+                    .toList();
+            boolean apart = !next.isEmpty()
+                    && next.stream().allMatch(other -> Math.hypot(on.x() - other.x(), on.y() - other.y()) >= RULER_GAP);
+            if (apart) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Marks {@code row} on the post, and answers whether its depth had a place. */
+    private static boolean mark(GuiGraphicsExtractor graphics, MapLabels labels, int row, ScreenPosition on) {
+        Component label = depth(row);
+        int beside = 3 * CLEAR;
+        int top = on.y() - LETTERS / 2;
+        boolean placed = labels.place(label, on.x() + beside, top)
+                || labels.place(label, on.x() - beside - labels.width(label), top);
+        if (placed) {
+            graphics.fill(
+                    on.x() - 2,
+                    on.y(),
+                    on.x() + 3,
+                    on.y() + 1,
+                    XrayLook.current().postColor());
+        }
+        return placed;
     }
 
     /** A line between two places of the mine, over all that is drawn of it. */
