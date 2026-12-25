@@ -14,12 +14,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
  * The three questions of #2316 that can fail a build: pace, payoff and stakes, each held to its range in {@code
- * balance/limits.txt}. {@link Report} has all six answers.
+ * balance/limits.txt}. {@link Report} has all six answers. A fourth thing fails one too: a step down from the top of
+ * layer 1 to layer 2 that pays less (#2418).
  */
 public final class Questions {
     /** Under this an upgrade does nothing at all; from here to its line it works and is too weak to feel. */
@@ -216,10 +218,91 @@ public final class Questions {
         Map<String, Miss> misses = new LinkedHashMap<>();
         pace(misses);
         payoff(misses);
+        steps().forEach(step -> deeper(step, misses));
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             stakes(layer, misses);
         }
         return misses;
+    }
+
+    /**
+     * One step down (#2418): from a zone of layer 1 to the zone below it, layer 2's first zone last. All pays are
+     * dollars a minute over a whole zone, after what its dangers cost.
+     *
+     * @param from   the zone above
+     * @param to     the zone below
+     * @param minute when the pilot takes the step
+     * @param before what {@code from} pays the pod they have by then
+     * @param after  what {@code to} pays it
+     * @param bestBefore what {@code from} pays a Mole with the best main parts
+     * @param bestAfter  what {@code to} pays that Mole
+     */
+    record Step(
+            String from, String to, double minute, double before, double after, double bestBefore, double bestAfter) {}
+
+    /** The steps from the top of layer 1 to layer 2. (A) A pilot gives each zone an equal share of the time until ready. */
+    List<Step> steps() {
+        Digging.Ground first = ground(1);
+        List<Function<RealPods.Fit, Digging.Work>> digs = new ArrayList<>();
+        for (int zone = 0; zone < first.zones().size(); zone++) {
+            int index = zone;
+            digs.add(fit -> Digging.wholeZone(fit, first, index));
+        }
+        digs.add(fit -> Digging.wholeZone(fit, ground(2), 0));
+        List<String> names =
+                new ArrayList<>(first.zones().stream().map(ZoneOre::name).toList());
+        names.add(ground(2).zones().getFirst().name());
+        double ready =
+                solo.readyFor(2, 0).orElseGet(() -> solo.dives().getLast().endSeconds() / 60);
+        RealPods.Fit best = Dives.bestPod(1);
+        List<Step> steps = new ArrayList<>();
+        for (int to = 1; to < digs.size(); to++) {
+            double minute = ready * to / first.zones().size();
+            RealPods.Fit pod = podAt(minute);
+            steps.add(new Step(
+                    names.get(to - 1),
+                    names.get(to),
+                    minute,
+                    digs.get(to - 1).apply(pod).dollarsAMinute(),
+                    digs.get(to).apply(pod).dollarsAMinute(),
+                    digs.get(to - 1).apply(best).dollarsAMinute(),
+                    digs.get(to).apply(best).dollarsAMinute()));
+        }
+        return steps;
+    }
+
+    /** The one player's pod on their first dive that starts {@code minute} minutes in or later. */
+    private RealPods.Fit podAt(double minute) {
+        ProgressionModel.Rig rig = solo.before().stream()
+                .filter(crew -> crew.seconds() >= minute * 60)
+                .findFirst()
+                .orElseGet(() -> solo.before().getLast())
+                .pods()
+                .getFirst();
+        return RealPods.fit(rig.chassis(), rig.tiers());
+    }
+
+    private static void deeper(Step step, Map<String, Miss> misses) {
+        double worst = Math.min(step.after() / step.before(), step.bestAfter() / step.bestBefore());
+        if (worst <= 1) {
+            misses.put(
+                    "deeper " + step.to(),
+                    new Miss(
+                            worst,
+                            true,
+                            ("%s pays $%.0f a minute and %s above it $%.0f to the pod a pilot has after %.0f minutes, and"
+                                                    + " $%.0f and $%.0f to a Mole with the best main parts: going deeper"
+                                                    + " has to pay better.")
+                                            .formatted(
+                                                    step.to(),
+                                                    step.after(),
+                                                    step.from(),
+                                                    step.before(),
+                                                    step.minute(),
+                                                    step.bestAfter(),
+                                                    step.bestBefore())
+                                    + ADD_NOTHING));
+        }
     }
 
     private void pace(Map<String, Miss> misses) {

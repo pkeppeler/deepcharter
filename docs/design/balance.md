@@ -10,7 +10,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
 
 1. **Pace: when is a player ready for the next layer?** (A) Ready means that an average dive over the whole layer brings home half of what the layer's best pod would with nothing to hurt it, lands with 30% of the tank and wrecks at most one time in twenty.
    - **So ready means earning, not safe.** The wreck test never decides it today, and the average hides the worst zones: in Shift Change and Prospectors Run over 9 dives in 10 turn back early, even with the best main parts.
-   - One player is ready for layer 2 after about 56 minutes and 15 dives; the range is 45 to 75. Layer 3 comes after about 150 and layer 4 after about 250: 90 minutes in layer 2 and 105 in layer 3, where the user wants 60 to 120. The model repeats to about a dive, but the play it assumes is a guess: read a pace as give or take a quarter.
+   - One player is ready for layer 2 after about 60 minutes and 16 dives; the range is 45 to 75. Layer 3 comes after about 150 and layer 4 after about 250: 90 minutes in layer 2 and 110 in layer 3, where the user wants 60 to 120. The model repeats to about a dive, but the play it assumes is a guess: read a pace as give or take a quarter.
    - (A) Suits are in that, each tier on the way to the first layer whose ratings ask for it: heat 1, pressure 1 and 2 and air 1 before layer 3, pressure 3 and air 2 before layer 4. The snapshot has the pace without suits beside it.
 2. **Payoff: does each upgrade do something a player notices?** At least 5% more haul (dollars a minute), reach (how deep the pod gets and comes back on its tank) or survival (how many dives' harm the hull takes), at its best in any layer where a build buys it, or alone on that layer's own pod. The range is one player's; the snapshot gives a crew's figure beside it. **None misses.** The weakest are drills 3 and 4, with 6% more haul each.
    - Haul is exact to about one point: a judgment a third off moves it by as much. So 4% and 5% read alike, and nobody should tune to a tenth.
@@ -18,15 +18,18 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
    - Giving up a Mole (9 to 18) costs 11.5 minutes in layer 1 and 8.4 in layer 2, too cheap: the user wants it to rise with the depth of the wreck. With its main parts bought again it is 30 and 22, which is only reported.
    - Towing a wreck home (0.5 to 3), the tow and restore bill without the time it takes, costs 10.2 minutes in layer 3 and 5.4 in layer 4, too dear.
    - A Prospector or a Badger does not come back on debt, so a crew with no money has to earn the restore first.
-4. **Choice: are different builds about as quick?** A warning when one takes over 1.5 times as long. A pilot who guards the pod first is ready for layer 2 after about 145 minutes, because the parts that guard are priced for layer 2's income, where haul first and reach first take 44 and 48.
-5. **Crew: does the last player wait long?** A warning, on the same measure. In a crew of four all pods are ready for layer 2 within a few minutes of each other. That is luck as much as balance: a few prices moved by $100 put the last one anywhere from 52 to 111 minutes, for no more than who buys what on which landing.
+4. **Choice: are different builds about as quick?** A warning when one takes over 1.5 times as long. A pilot who guards the pod first is ready for layer 2 after about 135 minutes, because the parts that guard are priced for layer 2's income, where haul first and reach first take 48 and 54.
+5. **Crew: does the last player wait long?** A warning, on the same measure. In a crew of four the first pod is ready for layer 2 after about 50 minutes and the last after 80. That is luck as much as balance: a few prices moved by $100 put the last one anywhere from 52 to 111 minutes, for no more than who buys what on which landing.
 6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 310 minutes, the tools a pilot carries and the suit tiers that no built layer asks for about 20 more.
 
 ## What the figures hang on
 
 - **Weight and space take turns.** A pod's thrust falls with its load, so with half its engine's power in cargo it does not climb. A bay fills in layers 1 and 2 with the engine of its own tier; below that the ore is so heavy that the pod always leaves on weight, and a bay helps by the share it bears ([mechanics.md](mechanics.md#what-upgrades-do-and-cost-2267)).
 - **A fuller pod stays down longer and is hurt more,** so in layers 3 and 4 most dives with only the main parts turn back for the hull. Radiators, sounders and shields then earn money too.
-- **Going down inside layer 1 pays less, not more:** a minute earns about $260 in the top zone, $210 in the middle and $160 in Deep Claim, where gas and lava start. #2418 is to turn that round.
+- **Each step down from the top of layer 1 pays better,** into layer 2's first zone too ([ADR 0251](../adr/0251-each-zone-of-layer-1-pays-better-than-the-one-above-it.md)): a minute earns about $223, $239, $262 and then $430 with the best main parts, after what the dangers cost. The build fails when a step turns round (the `answer deeper` lines).
+  - For a stock Mole the top zone still pays best. Parts are what open the way down.
+  - Cave luck moves a lower zone a lot. With 6 caves in five starts Stone Benches paid $101, with 24 it paid $239. The check guards the average, not every place.
+  - Layer 2 below its first zone pays less than the Deep Claim, because most dives there turn back hurt.
 - **Prices move the pace almost in proportion.** `BalanceModelTest` logs what dearer layer 1 parts would do.
 
 ## How close it is to real play

@@ -362,6 +362,17 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /** Deeper pays better (#2418), broken on purpose: with Silverium and Goldium worth no more than Ironium, it does not. */
+    @GameTest
+    public void aZoneThatPaysLessThanTheOneAboveIsNamed(GameTestHelper helper) {
+        expectNone(helper, WhatIf.AS_IT_IS, "deeper");
+        Prices plain = Prices.AS_THEY_ARE
+                .with(OreType.SILVERIUM.sale(), OreType.IRONIUM.value())
+                .with(OreType.GOLDIUM.sale(), OreType.IRONIUM.value());
+        expectMiss(helper, WhatIf.AS_IT_IS.withPrices(plain), "deeper deep_claim", "going deeper has to pay better");
+        helper.succeed();
+    }
+
     /** Payoff broken on purpose: with no danger, what only guards against it does nothing. */
     @GameTest
     public void anUpgradeThatDoesNothingIsNamed(GameTestHelper helper) {

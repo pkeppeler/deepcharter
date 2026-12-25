@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
@@ -16,13 +17,17 @@ import org.slf4j.LoggerFactory;
 /**
  * The ore a pilot passes on cave walls and the danger they meet, measured on real terrain (#2294, #2316): the inputs
  * of the progression model that no table holds. It sends pilots down {@link CaveSurvey#PATCHES} patches of the campaign
- * world and holds what they met to {@code balance/cave-ore.txt}, which the model reads.
+ * world and holds what they met to {@code balance/cave-ore.txt}, which the model reads. No cave of layer 1 may pay for a
+ * Mole's main parts in one hold, and the top zone's caves have to show something early (#2418).
  */
 public class CaveOreSurveyTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(CaveOreSurveyTest.class);
     private static final String CAMPAIGN = "deepcharter:campaign_sample";
     /** Seeded charters whose spread the test logs. */
     private static final int LUCKY_CHARTERS = 200;
+
+    /** (A) Ores a pilot passes in their first minute at a cave wall, taking every second one. */
+    private static final int FIRST_MINUTE = 12;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2000;
 
@@ -64,6 +69,28 @@ public class CaveOreSurveyTest {
                         BalanceFiles.check(BalanceFiles.CAVE_ORE, lines).ifPresent(problem -> {
                             throw failure(helper, "%s", problem);
                         });
+                        long hold = survey.richestHold();
+                        double parts = CaveSurvey.mainPartsOfAMole();
+                        double shine = survey.topCavesThatShine(FIRST_MINUTE);
+                        LOGGER.info(
+                                "[balance] the richest hold out of one cave of layer 1 is ${}, a Mole's main parts ${}; {} of"
+                                        + " the top zone's caves show Silverium or better in the first {} ores",
+                                hold,
+                                parts,
+                                shine,
+                                FIRST_MINUTE);
+                        expect(
+                                helper,
+                                hold < parts,
+                                "one cave of layer 1 fills a hold with $%s, and a Mole's main parts cost $%s",
+                                hold,
+                                parts);
+                        expect(
+                                helper,
+                                shine >= 0.5,
+                                "only %s of the top zone's caves show Silverium or better in the first %s ores",
+                                shine,
+                                FIRST_MINUTE);
                         survey.luck(LUCKY_CHARTERS).forEach(fact -> LOGGER.info("[balance] {}", fact));
                         helper.succeed();
                     });

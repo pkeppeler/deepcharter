@@ -213,6 +213,8 @@ public class ClaimFeaturesTest {
         ServerLevel level = helper.getLevel();
         CaveOreFeature seams = (CaveOreFeature) feature(level, "claim_cave_ores");
         String[] fills = {"fill_topsoil_claims", "fill_stone_benches", "fill_deep_claim"};
+        Block platinium =
+                BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("deepcharter", "platinium_ore"));
         for (int zone = 0; zone < Zones.count(1); zone++) {
             ZoneFillFeature fill = (ZoneFillFeature) feature(level, fills[zone]);
             // The fill's ores, not its finds (#1659): a find is one block the fill places, never part of a seam.
@@ -221,13 +223,15 @@ public class ClaimFeaturesTest {
             Map<Block, Double> chances = fill.ores().stream()
                     .filter(entry -> FindRegistry.kindOf(entry.block()).isEmpty())
                     .filter(entry -> entry.block() != BuriedScrap.BLOCK)
+                    // One seam of it would fill a hold with most of a Mole's main parts (ADR 0251).
+                    .filter(entry -> entry.block() != platinium)
                     .collect(Collectors.toMap(ZoneFillFeature.Entry::block, ZoneFillFeature.Entry::chance));
             Map<Block, Integer> weights = seams.zones().get(zone).stream()
                     .collect(Collectors.toMap(CaveOreFeature.Weighted::ore, CaveOreFeature.Weighted::weight));
             expect(
                     helper,
                     weights.keySet().equals(chances.keySet()),
-                    "zone %s's seams use %s, its fill %s",
+                    "zone %s's seams use %s, its fill but for Platinium %s",
                     zone,
                     weights.keySet(),
                     chances.keySet());

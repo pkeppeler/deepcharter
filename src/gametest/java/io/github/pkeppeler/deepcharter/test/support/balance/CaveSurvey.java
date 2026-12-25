@@ -150,7 +150,7 @@ public final class CaveSurvey {
     public List<String> luck(int charters) {
         Map<String, List<CaveWalk.Cave>> caves = new HashMap<>();
         for (String zone : EarlyRunModel.zoneNames(1)) {
-            caves.put(zone, Objects.requireNonNull(tallies.get(zone), () -> "no pilot walked " + zone).caves);
+            caves.put(zone, cavesOf(zone));
         }
         String top = EarlyRunModel.zoneNames(1).getFirst();
         List<CaveWalk.Cave> first = Objects.requireNonNull(caves.get(top));
@@ -222,6 +222,44 @@ public final class CaveSurvey {
 
     private static <T> T at(List<T> sorted, int percent) {
         return sorted.get((sorted.size() - 1) * percent / 100);
+    }
+
+    /**
+     * The most that one Mole with the best main parts brings out of one cave of layer 1: its hold full of the dearest
+     * ores there, however far apart.
+     */
+    public long richestHold() {
+        return EarlyRunModel.zoneNames(1).stream()
+                .flatMap(zone -> cavesOf(zone).stream())
+                .mapToLong(cave -> cave.ores.stream()
+                        .mapToLong(ore -> OreType.values()[ore].value())
+                        .boxed()
+                        .sorted(Collections.reverseOrder())
+                        .limit(Dives.bestPod(1).stats().cargoSlots())
+                        .mapToLong(Long::longValue)
+                        .sum())
+                .max()
+                .orElseThrow();
+    }
+
+    /** What a Mole's main parts cost, bought one after another to the best it takes. */
+    public static double mainPartsOfAMole() {
+        return Stakes.mainParts(Dives.bestPod(1), Prices.AS_THEY_ARE);
+    }
+
+    /** The share of the top zone's caves that show Silverium or better among the first {@code ores} on their walls. */
+    public double topCavesThatShine(int ores) {
+        List<CaveWalk.Cave> top = cavesOf(EarlyRunModel.zoneNames(1).getFirst());
+        return top.stream()
+                        .filter(cave -> cave.ores.stream()
+                                .limit(ores)
+                                .anyMatch(ore -> OreType.values()[ore].value() >= OreType.SILVERIUM.value()))
+                        .count()
+                / (double) top.size();
+    }
+
+    private List<CaveWalk.Cave> cavesOf(String zone) {
+        return Objects.requireNonNull(tallies.get(zone), () -> "no pilot walked " + zone).caves;
     }
 
     /** What the pilots met, zone by zone from the top. Call once every walk is done. */

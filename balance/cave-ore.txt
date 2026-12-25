@@ -5,57 +5,56 @@
 # lava blocks: the lava in those slabs and round them. slabs taking: slabs drilled for the ore on walls.
 # falls: drops from a bore into a cave that hurt with no rotor on, and fallen: their blocks.
 topsoil_claims rows 5120
-topsoil_claims bored 2130
+topsoil_claims bored 2180
 topsoil_claims caves 86
-topsoil_claims flown 54073
+topsoil_claims flown 53437
 topsoil_claims gas bored 0
 topsoil_claims gas taking 0
 topsoil_claims lava bored 0
 topsoil_claims lava taking 0
 topsoil_claims lava blocks bored 0
 topsoil_claims lava blocks taking 0
-topsoil_claims slabs taking 33115
+topsoil_claims slabs taking 32942
 topsoil_claims falls 86
-topsoil_claims fallen 2483
-topsoil_claims ore ironium 11111
-topsoil_claims ore bronzium 13413
-topsoil_claims ore silverium 2604
-topsoil_claims ore goldium 506
+topsoil_claims fallen 2419
+topsoil_claims ore ironium 11904
+topsoil_claims ore bronzium 13752
+topsoil_claims ore silverium 1660
+topsoil_claims ore goldium 155
 stone_benches rows 5120
-stone_benches bored 4688
+stone_benches bored 4536
 stone_benches caves 24
-stone_benches flown 4649
+stone_benches flown 5263
 stone_benches gas bored 0
 stone_benches gas taking 0
 stone_benches lava bored 0
 stone_benches lava taking 0
 stone_benches lava blocks bored 0
 stone_benches lava blocks taking 0
-stone_benches slabs taking 3495
+stone_benches slabs taking 3561
 stone_benches falls 20
 stone_benches fallen 358
-stone_benches ore ironium 1198
-stone_benches ore bronzium 1456
-stone_benches ore silverium 273
-stone_benches ore goldium 46
+stone_benches ore ironium 643
+stone_benches ore bronzium 1248
+stone_benches ore silverium 1005
+stone_benches ore goldium 122
 deep_claim rows 4880
-deep_claim bored 4720
+deep_claim bored 4947
 deep_claim caves 13
-deep_claim flown 3202
-deep_claim gas bored 173
-deep_claim gas taking 56
-deep_claim lava bored 620
-deep_claim lava taking 204
-deep_claim lava blocks bored 889
-deep_claim lava blocks taking 206
-deep_claim slabs taking 3050
+deep_claim flown 3683
+deep_claim gas bored 193
+deep_claim gas taking 88
+deep_claim lava bored 646
+deep_claim lava taking 209
+deep_claim lava blocks bored 907
+deep_claim lava blocks taking 230
+deep_claim slabs taking 3823
 deep_claim falls 9
 deep_claim fallen 114
-deep_claim ore ironium 904
-deep_claim ore bronzium 1253
-deep_claim ore silverium 231
-deep_claim ore goldium 87
-deep_claim ore platinium 8
+deep_claim ore ironium 231
+deep_claim ore bronzium 591
+deep_claim ore silverium 1761
+deep_claim ore goldium 606
 upper_levels rows 6800
 upper_levels bored 4354
 upper_levels caves 100

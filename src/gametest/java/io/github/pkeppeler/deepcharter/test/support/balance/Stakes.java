@@ -71,7 +71,7 @@ public final class Stakes {
         return losses;
     }
 
-    private static double mainParts(RealPods.Fit pod, Prices prices) {
+    static double mainParts(RealPods.Fit pod, Prices prices) {
         double dollars = 0;
         for (ComponentTrack track : Buy.CORE) {
             for (int tier = 1; tier <= pod.tiers().getOrDefault(track, 0); tier++) {
