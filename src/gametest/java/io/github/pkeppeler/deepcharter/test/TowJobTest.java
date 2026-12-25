@@ -762,6 +762,49 @@ public class TowJobTest {
                 });
     }
 
+    // Another charter's tug docking is no reason to hold this charter's pay back (#2484).
+    @GameTest(environment = "deepcharter-test:tow_job_g", maxTicks = JOB_TICKS)
+    public void anotherChartersDockingTugDoesNotHoldBackTheJobsPay(GameTestHelper helper) {
+        inHangarAndYard(
+                helper,
+                (before, steps) -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer hauler = member(helper, "JobWaiting");
+                    MockPlayer other = member(helper, "JobDocking");
+                    BlockPos console = console(helper, hauler);
+                    FoundingMoleHangarTest.stand(helper, other, console);
+                    reachLayerOne(helper, hauler);
+                    expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
+                    whenLaid(helper, steps, () -> dockThenDeliver(helper, steps, hauler, other), hauler);
+                }));
+    }
+
+    private static void dockThenDeliver(GameTestHelper helper, Steps steps, MockPlayer hauler, MockPlayer other) {
+        BlockPos anchor = hangarAnchor(helper);
+        PodEntity tug = spawn(
+                server(helper).overworld(),
+                PodRegistry.TUG,
+                Vec3.atBottomCenterOf(anchor).add(0, 6, 0));
+        expect(helper, other.player().startRiding(tug, true, false), "the other pilot boards the tug");
+        PodEvents.AFTER_TICK.invoker().afterTick(tug);
+        steps.when(helper, "the other charter's tug to dock", tug::isRemoved, () -> {
+            long start = balance(helper, hauler);
+            PodEntity home =
+                    bringToTheBay(helper, wrecksOf(helper, idOf(helper, hauler)).getFirst());
+            look(home);
+            expect(
+                    helper,
+                    home.isRemoved() && balance(helper, hauler) - start == HangarTuning.DEFAULT.jobBounty(),
+                    "the wreck is paid for at once: removed %s, paid %s",
+                    home.isRemoved(),
+                    balance(helper, hauler) - start);
+            hauler.leave();
+            other.leave();
+            clearFloor(helper);
+            helper.succeed();
+        });
+    }
+
     // A tier 1 locator on the charter's own pod, up the shaft from the chamber, points down to the job's wreck.
     private static void expectLocated(GameTestHelper helper, MockPlayer member) {
         TowJobSite site = TowJobSite.all(server(helper)).stream()
