@@ -26,6 +26,8 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.start.StartData;
 import io.github.pkeppeler.deepcharter.start.TestLaterStart;
+import io.github.pkeppeler.deepcharter.test.mixin.ChunkHolderAccess;
+import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -47,8 +49,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -541,6 +545,89 @@ public class WreckLocatorTest {
             }
             if (!there.get() || absent.get()) {
                 throw failure(helper, "the saved chunk reads %s and the ungenerated one %s", there, absent);
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A chunk on its way out is not loaded, and not saved yet either: asked in between, it never reads as never
+     * generated.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aChunkAskedAboutWhileItUnloadsIsNeverReadAsNeverGenerated(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        ChunkPos chunk = new ChunkPos(-1850, -1850);
+        ChunkMapAccess map = (ChunkMapAccess) level.getChunkSource().chunkMap;
+        askWhileUnsaved(
+                helper, level, chunk, () -> map.deepcharter$pendingUnloads().containsKey(chunk.pack()), () -> {});
+    }
+
+    /** As the chunk that unloads: past the edge of what is loaded the chunk map keeps a finished chunk, unsaved. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aFinishedChunkAtTheEdgeOfTheLoadedGroundIsNeverReadAsNeverGenerated(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        ChunkPos chunk = new ChunkPos(-1825, -1825);
+        // A ticket three chunks off keeps the chunk in the map, one level past what is loaded.
+        FarChunks.force(helper, level, chunk.x() + 3, chunk.z());
+        askWhileUnsaved(
+                helper,
+                level,
+                chunk,
+                () -> level.getChunkSource().chunkMap.getUpdatingChunkIfPresent(chunk.pack()) != null,
+                () -> FarChunks.release(helper, level, chunk.x() + 3, chunk.z()));
+    }
+
+    /**
+     * Generates {@code chunk} and lets it go with its save held back, asks about it once it is not loaded and
+     * {@code held}, and again when a read started then has ended. Then the save is let through: the chunk must read as
+     * finished, and never as not.
+     */
+    private static void askWhileUnsaved(
+            GameTestHelper helper, ServerLevel level, ChunkPos chunk, BooleanSupplier held, Runnable letGo) {
+        // sync-load: the save has to be held back before any tick can save the chunk
+        level.getChunk(chunk.x(), chunk.z());
+        CompletableFuture<Void> save = new CompletableFuture<>();
+        ((ChunkHolderAccess)
+                        Objects.requireNonNull(level.getChunkSource().chunkMap.getUpdatingChunkIfPresent(chunk.pack())))
+                .deepcharter$addSaveDependency(save);
+        List<CompletableFuture<Optional<CompoundTag>>> onDisk = new ArrayList<>();
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        TestTicks.each(helper, () -> {
+            if (!save.isDone()) {
+                if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null || !held.getAsBoolean()) {
+                    deadline.await(helper, level, false, () -> "the chunk " + chunk + " was not let go");
+                    return;
+                }
+                Optional<Boolean> finished = TestSiteChunks.isFinished(level, chunk);
+                if (finished.isPresent()) {
+                    save.complete(null);
+                    throw failure(helper, "a finished chunk that is not saved yet reads %s", finished);
+                }
+                if (onDisk.isEmpty()) {
+                    // Reads are answered in order, so when this one has ended, one the question started has too.
+                    onDisk.add(level.getChunkSource().chunkMap.read(chunk));
+                    deadline.await(helper, level, false, () -> "the disk was not read for " + chunk);
+                    return;
+                }
+                if (!onDisk.getFirst().isDone()) {
+                    deadline.await(helper, level, false, () -> "the disk was not read for " + chunk);
+                    return;
+                }
+                save.complete(null);
+                if (onDisk.getFirst().join().isPresent()) {
+                    throw failure(helper, "the chunk %s was saved while its save was held back", chunk);
+                }
+                letGo.run();
+                return;
+            }
+            Optional<Boolean> finished = TestSiteChunks.isFinished(level, chunk);
+            if (finished.isEmpty()) {
+                deadline.await(helper, level, false, () -> "the chunk " + chunk + " was not read");
+                return;
+            }
+            if (!finished.get()) {
+                throw failure(helper, "a finished chunk that was let go reads as never generated");
             }
             helper.succeed();
         });
