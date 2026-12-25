@@ -47,6 +47,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.records.RecordsData;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
@@ -58,9 +59,11 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestClocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.WreckPack;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -84,6 +87,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -391,6 +395,20 @@ public class MoleSlotTest {
                     CharterId scrapper = charterOf(helper, owner).id();
                     int salvaged = records.tally(scrapper).salvaged();
                     expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping the wreck");
+                    // #2482: the console stays open over the action bar, so its page carries the line.
+                    expect(
+                            helper,
+                            TerminalNotices.collect(
+                                            helper.getLevel().getServer(),
+                                            owner.player(),
+                                            Charters.readableCharterOf(
+                                                    helper.getLevel().getServer(),
+                                                    owner.player().getUUID()),
+                                            console)
+                                    .stream()
+                                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                            && contents.getKey().equals("deepcharter.hangar.scrapped")),
+                            "the console's page should say what was scrapped");
                     expect(
                             helper,
                             records.tally(scrapper).salvaged() == salvaged + 1,
@@ -414,12 +432,19 @@ public class MoleSlotTest {
                     List<ItemEntity> drops = helper.getLevel()
                             .getEntitiesOfClass(
                                     ItemEntity.class, new AABB(console).inflate(HangarTuning.DEFAULT.wreckRadius()));
-                    expect(
-                            helper,
-                            drops.stream()
-                                    .anyMatch(drop -> ComponentItems.trackOf(drop.getItem())
-                                            .equals(Optional.of(ComponentTrack.DRILL))),
-                            "the fitted drill dropped as an item");
+                    ItemStack drill = drops.stream()
+                            .map(ItemEntity::getItem)
+                            .filter(stack -> ComponentItems.trackOf(stack).equals(Optional.of(ComponentTrack.DRILL)))
+                            .findFirst()
+                            .orElseThrow(() -> failure(helper, "the fitted drill dropped as an item"))
+                            .copy();
+                    // #2482: one drop for each fitted track, none for a stock part, and none of them despawns.
+                    List<ItemEntity> parts = drops.stream()
+                            .filter(drop ->
+                                    ComponentItems.trackOf(drop.getItem()).isPresent())
+                            .toList();
+                    expect(helper, parts.size() == 1, "a Mole with only a drill should drop one part, got %s", drops);
+                    expect(helper, parts.getFirst().getAge() < 0, "a scrapped part does not despawn");
                     drops.forEach(ItemEntity::discard);
                     long funds = balance(helper, owner);
                     int carried = biofuel(owner);
@@ -434,6 +459,16 @@ public class MoleSlotTest {
                             "a Mole after a scrap costs at least a restore, %s was taken",
                             funds - balance(helper, owner));
                     expectNoSpareFuel(helper, next, owner, carried, "a bought Mole");
+                    // #2482: what the scrap dropped goes on the next pod of the charter it is stamped for.
+                    PartLabel stamped = ComponentItems.labelOf(drill).orElseThrow();
+                    owner.player().setItemInHand(InteractionHand.MAIN_HAND, drill);
+                    UseEntity.on(owner.player(), next.level(), InteractionHand.MAIN_HAND, next);
+                    expect(
+                            helper,
+                            PodComponents.partOf(next, ComponentTrack.DRILL).equals(Optional.of(stamped))
+                                    && owner.player().getMainHandItem().isEmpty(),
+                            "the scrapped drill fits the next Mole, got %s",
+                            PodComponents.partOf(next, ComponentTrack.DRILL));
                     next.discard();
                     clearFloor(helper);
                     finish(helper, told);
