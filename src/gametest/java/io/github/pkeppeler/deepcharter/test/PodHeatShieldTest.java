@@ -455,7 +455,7 @@ public class PodHeatShieldTest {
     @GameTest
     public void aBrickMustAbsorbHull(GameTestHelper helper) {
         try {
-            new PodHeatShieldTuning.Tier(0f, false);
+            new PodHeatShieldTuning.Tier(0f, false, 0f);
         } catch (IllegalArgumentException expected) {
             helper.succeed();
             return;

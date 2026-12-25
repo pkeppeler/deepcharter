@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -152,23 +151,5 @@ final class Losses {
                 recovered(server, pod, PlayLogData.Outcome.GIVEN_UP, 0);
             }
         });
-    }
-
-    /** {@code player} wrote their Mole off: its wreck may not be loaded, so it is found by who held it. */
-    static void writtenOff(MinecraftServer server, UUID player) {
-        PlayLog.state(server).ifPresent(state -> {
-            for (PlayLogData.Loss loss : List.copyOf(state.losses.values())) {
-                if (unpaid(loss)
-                        && loss.owner().filter(player::equals).isPresent()
-                        && loss.chassis().equals(Chassis.MOLE.id())) {
-                    recovered(server, loss.pod(), PlayLogData.Outcome.GIVEN_UP, HangarPrices.writeOff());
-                }
-            }
-        });
-    }
-
-    /** Neither restored nor given up at a price: what a scrap or a write-off can still end. */
-    private static boolean unpaid(PlayLogData.Loss loss) {
-        return loss.outcome().filter(PlayLogData.Outcome.RESTORED::equals).isEmpty() && loss.cost() == 0;
     }
 }

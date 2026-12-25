@@ -92,15 +92,15 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             // chassis that takes it, and the tiers past it are no rows.
             List<String> hull = labels(context, screen);
             require(
-                    hull.contains("BUY TIER 1  $200")
-                            && hull.contains("TIER 2  $500  NEEDS TIER 1 FIRST")
-                            && hull.contains("TIER 3  $1,125  NEEDS A PROSPECTOR")
+                    hull.contains("BUY TIER 1  $500")
+                            && hull.contains("TIER 2  $1,000  NEEDS TIER 1 FIRST")
+                            && hull.contains("TIER 3  $3,950  NEEDS A PROSPECTOR")
                             && hull.stream().noneMatch(label -> label.startsWith("TIER 4")),
                     "a bare hull sells tier 1, shows tier 2 locked and tier 3 for a Prospector, got " + hull);
             require(
-                    button(context, screen, "BUY TIER 1  $200").active
-                            && !button(context, screen, "TIER 2  $500  NEEDS TIER 1 FIRST").active
-                            && !button(context, screen, "TIER 3  $1,125  NEEDS A PROSPECTOR").active,
+                    button(context, screen, "BUY TIER 1  $500").active
+                            && !button(context, screen, "TIER 2  $1,000  NEEDS TIER 1 FIRST").active
+                            && !button(context, screen, "TIER 3  $3,950  NEEDS A PROSPECTOR").active,
                     "tier 1 alone can be bought");
             requireDrawn(context, screen, "SURVIVES HARDER HITS AND LANDINGS", "FITTED  STOCK PART");
 
@@ -121,13 +121,13 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     client -> UpgradeShown.isChosen(withHull, ComponentTrack.HULL));
             List<String> fittedHull = labels(context, withHull);
             require(
-                    fittedHull.contains("BUY TIER 2  $450  TRADES IN T1 (-$50)")
-                            && fittedHull.contains("TIER 3  $1,125  NEEDS A PROSPECTOR"),
-                    "a fitted hull sells tier 2, trading tier 1 in for $50 off, got " + fittedHull);
+                    fittedHull.contains("BUY TIER 2  $875  T1 -$125")
+                            && fittedHull.contains("TIER 3  $3,950  NEEDS A PROSPECTOR"),
+                    "a fitted hull sells tier 2, trading tier 1 in for $125 off, got " + fittedHull);
             requireDrawn(context, withHull, "FITTED  TIER 1");
 
             // #1661: the tier 1 is traded in, used up: nothing drops.
-            context.clickScreenButton("BUY TIER 2  $450  TRADES IN T1 (-$50)");
+            context.clickScreenButton("BUY TIER 2  $875  T1 -$125");
             ClientWait.until(
                     context,
                     "the fitted tier 2 hull",
@@ -139,9 +139,9 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                 boolean dropped = !pod.level()
                         .getEntitiesOfClass(ItemEntity.class, new AABB(scene.terminal()).inflate(20))
                         .isEmpty();
-                return installed && !dropped && account(server2) == ACCOUNT - 450;
+                return installed && !dropped && account(server2) == ACCOUNT - 875;
             });
-            require(tradedIn, "the tier 2 hull is installed, the tier 1 traded in with nothing dropped, for $450");
+            require(tradedIn, "the tier 2 hull is installed, the tier 1 traded in with nothing dropped, for $875");
             requireDrawn(context, withHull, "TIER 2 IS THE BEST THIS CHASSIS WORKS");
             require(
                     labels(context, withHull).stream().noneMatch(label -> label.startsWith("BUY TIER")),
@@ -209,9 +209,9 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     client -> UpgradeShown.isChosen(fitted, ComponentTrack.HEAT_SHIELD));
             List<String> shield = labels(context, fitted);
             require(
-                    shield.contains("BUY TIER 1  $750")
-                            && shield.contains("TIER 2  $1,250  NEEDS TIER 1 FIRST")
-                            && shield.contains("TIER 3  $2,188  NEEDS A PROSPECTOR"),
+                    shield.contains("BUY TIER 1  $1,500")
+                            && shield.contains("TIER 2  $3,000  NEEDS TIER 1 FIRST")
+                            && shield.contains("TIER 3  $5,250  NEEDS A PROSPECTOR"),
                     "the heat shield sells tier 1, shows tier 2 locked and tier 3 for a Prospector, got " + shield);
             require(
                     context.computeOnClient(client -> DrawnText.of(fitted).stream()
@@ -239,7 +239,8 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     "the engine track selected",
                     client -> UpgradeShown.isChosen(broke, ComponentTrack.ENGINE));
             require(
-                    labels(context, broke).stream().anyMatch(label -> label.startsWith("T2  $450  SHORT $450  LIFTS ")),
+                    labels(context, broke).stream()
+                            .anyMatch(label -> label.startsWith("T2  $1,250  SHORT $1,250  LIFTS ")),
                     "a part the account cannot pay for says what it lacks, got " + labels(context, broke));
             CrtButton unaffordable = context.computeOnClient(client -> broke.children().stream()
                     .filter(CrtButton.class::isInstance)
@@ -247,7 +248,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     .filter(button -> button.getMessage()
                             .getString()
                             .replaceFirst("^> ", "")
-                            .startsWith("T2  $450  SHORT"))
+                            .startsWith("T2  $1,250  SHORT"))
                     .findFirst()
                     .orElseThrow());
             require(!unaffordable.active, "a part the account cannot pay for is dead");

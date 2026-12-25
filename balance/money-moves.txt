@@ -43,10 +43,10 @@ hangar.Hangar.takeBack: Charters.refund, Cost.Charge.refund of hangar.HangarPric
 hangar.HangarTerminal.buyOnDebt: Charters.spendOnDebt
 hangar.HangarTerminal.buyTug: Cost.Charge.price of hangar.HangarPrices.TUG
 hangar.HangarTerminal.paintPod: Charters.spend, Cost.Charge.price of hangar.HangarPrices.REPAINT
-hangar.HangarTerminal.restoreWreck: Charters.spend, Cost.Charge.price of hangar.HangarPrices.restore
-hangar.HangarTerminal.takeMole: Cost.Charge.price of hangar.HangarPrices.NEW_MOLE
-hangar.HangarTerminal.writeOff: Charters.borrow, Cost.Charge.price of hangar.HangarPrices.WRITE_OFF
+hangar.HangarTerminal.restoreWreck: Charters.spend, Cost.ByDepth.price, Cost.Charge.price of hangar.HangarPrices.RESTORE, hangar.HangarPrices.restore
+hangar.HangarTerminal.takeMole: Cost.ByDepth.price of hangar.HangarPrices.NEW_MOLE
 hangar.TowJob.deliver: Charters.sell, Gain.Payout.income of hangar.HangarPrices.TOW_JOB
+hangar.WriteOff.press: Charters.borrow, Cost.ByDepth.price of hangar.HangarPrices.WRITE_OFF
 market.OreProcessor.credit: Charters.sell, OreProcessor.Tally.income
 market.OreProcessor.sale: OutpostRates.sale of a cast to Gain.Ware, ore.FindKind.sale, ore.OreType.sale
 market.OreProcessor.tallyHolds: Income.sum, OreProcessor.sale x2

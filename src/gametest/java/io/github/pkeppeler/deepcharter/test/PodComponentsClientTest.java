@@ -34,9 +34,9 @@ import net.minecraft.server.level.ServerPlayer;
 public class PodComponentsClientTest implements FabricClientGameTest {
     private static final float HULL_NOW = 150f;
     /** A tier 2 hull: 30 points of the original's 10 for the stock one, scaled to the mod's 100. */
-    private static final int HULL_MAX = 300;
+    private static final int HULL_MAX = 350;
     /** A tier 1 bay. */
-    private static final int BAY_SLOTS = 15;
+    private static final int BAY_SLOTS = 10;
 
     private static final OreType[] LOAD = {
         OreType.IRONIUM,
@@ -109,8 +109,8 @@ public class PodComponentsClientTest implements FabricClientGameTest {
             List<Component> lines = context.computeOnClient(client ->
                     PodReadout.texts(client, TestEntities.vehicle(ClientSession.player(client), PodEntity.class)));
             require(
-                    lines.getFirst().getString().equals("Hull 150/300"),
-                    "The HUD should show the hull as 150/300, showed "
+                    lines.getFirst().getString().equals("Hull 150/350"),
+                    "The HUD should show the hull as 150/350, showed "
                             + lines.getFirst().getString());
             context.waitTicks(10);
             context.takeScreenshot("m2-pod-components-hud");

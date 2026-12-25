@@ -484,6 +484,7 @@ final class TestSiteTable {
         claim("PodDrillTest", 1, 4275, 4286, 2995, 3005);
         claim("PodDrillTest", 1, 4339, 4350, 2995, 3005);
         claim("PodDrillTest", 1, 4403, 4414, 2995, 3005);
+        claim("PodDrillTest", 1, 4467, 4478, 2995, 3005);
         claim("PodDrillTest", 2, 3509, 3515, 2997, 3003);
         claim("PodDrillTest", LAST, 3573, 3579, 2997, 3003);
         claim("PodDrillTest", LAST, 4213, 4219, 2997, 3003);
@@ -519,7 +520,7 @@ final class TestSiteTable {
         row("PodHardLandingTest", 1, 2498, 2502, 50, 5, 2398, 2402);
         row("PodHardLandingTest", 1, 2796, 2812, 50, 4, 2398, 2402);
 
-        row("PodHazardCuesTest", 1, 9793, 9807, 48, 4, 9793, 9807);
+        row("PodHazardCuesTest", 1, 9793, 9807, 48, 7, 9793, 9807);
 
         row("PodLavaWatchTest", 1, 6996, 7021, 64, 16, 5696, 5704);
 
@@ -799,6 +800,9 @@ final class TestSiteTable {
         exempt("TerminalFrameworkTest", pastStructure);
         exempt("UpgradeTerminalTest", pastStructure);
         exempt("FoundingMoleHangarTest", spawn);
+        exempt("WriteOffTest", spawn);
+        claim("WriteOffTest", 0, 171008, 171023, 171008, 171023);
+        claim("WriteOffTest", 0, 171328, 171343, 171008, 171023);
         exempt("GateBreakerTest", spawn);
         exempt("HangarHatchTest", spawn);
         claim("HangarHatchTest", 0, 170000, 170031, 170000, 170015);
