@@ -750,7 +750,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(context, two);
     }
 
-    /** The tooltips {@code screen} sets with the cursor on the start of the line it draws as {@code line}. Client thread. */
+    /** The tooltips {@code screen} sets with the cursor on the start of its line {@code line}. Client thread. */
     private static List<List<String>> tooltipsOverLine(ContractScreen screen, String line) {
         Box box = DrawnText.of(screen).stream()
                 .filter(drawn -> drawn.text().equals(line))
