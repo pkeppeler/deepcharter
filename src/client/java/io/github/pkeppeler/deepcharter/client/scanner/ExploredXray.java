@@ -184,11 +184,11 @@ final class ExploredXray implements ClientExplored.Watcher {
     void close() {
         if (model != null) {
             ClientExplored.unwatch(this);
+            if (stats.frames()[0] > 0) {
+                DeepCharter.LOGGER.info("{}; {}", stats.line(), model.work());
+            }
             model.close();
             model = null;
-            if (stats.frames()[0] > 0) {
-                DeepCharter.LOGGER.info("{}", stats.line());
-            }
         }
     }
 

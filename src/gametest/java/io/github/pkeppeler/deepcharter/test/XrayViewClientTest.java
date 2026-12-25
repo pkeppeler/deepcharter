@@ -45,8 +45,8 @@ public class XrayViewClientTest implements FabricClientGameTest {
     /** The narrowest that shows the small views too: a GUI of 427 x 240 at scale 2. */
     private static final int[] WITH_THREE_VIEWS = {854, 480};
 
-    /** A place whose numbers are long. */
-    private static final BlockPos FAR_OFF = new BlockPos(-29_000, -60, -29_000);
+    /** As far off along both axes as gives a place long numbers. */
+    private static final int FAR_OFF = -29_000;
 
     private static final int DRAG = 30;
 
@@ -231,7 +231,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
                 int now = view;
                 context.runOnClient(client -> {
                     map.enlarge(now);
-                    map.moveTo(FAR_OFF);
+                    map.moveTo(new BlockPos(FAR_OFF, map.crosshair().getY(), FAR_OFF));
                 });
                 fits(context, map, size[0] + " wide, flat view " + view);
             }

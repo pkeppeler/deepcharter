@@ -62,9 +62,8 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
     /** Light as strong as its alpha. */
     private static final BlendFunction FAINT_LIGHT = new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE);
 
-    // Not registered with the game, which would stop at start-up on a driver that refuses one: they are compiled when
-    // the
-    // view is first drawn, and one that fails refuses the view alone.
+    // Not registered with the game, which would stop at start-up on a driver that refuses one. They are compiled when
+    // the view is first drawn, and one that fails refuses the view alone.
     private static final RenderPipeline SOLID =
             shapes("xray_solid", "minecraft:core/position_color", ColorTargetState.DEFAULT, true);
     private static final RenderPipeline CAVES = shapes(

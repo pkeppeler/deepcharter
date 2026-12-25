@@ -42,6 +42,7 @@ public final class XrayStats {
         gpuNanos = nanos;
     }
 
+    // test-seam: the client tests hold the triangles and draw calls, as a cloud container's times say nothing
     public Load load() {
         return load;
     }
