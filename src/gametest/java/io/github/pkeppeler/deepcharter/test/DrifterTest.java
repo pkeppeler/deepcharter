@@ -161,7 +161,7 @@ public class DrifterTest {
                 }
             }
             for (Drifter drifter : drifters) {
-                if (!drifter.variant().turnsToNoise()) {
+                if (drifter.variant() != DrifterVariant.CHAIN) {
                     float faced = madeFacing.get(drifter.variant().ordinal());
                     expect(
                             helper,
