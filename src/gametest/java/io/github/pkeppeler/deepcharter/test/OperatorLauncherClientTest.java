@@ -29,7 +29,9 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -70,6 +72,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                             server.overworld(),
                             server.getPlayerList().getPlayers().getFirst()));
             awaitSeat(context, PodSeat.PILOT);
+            theButtonSaysWhyItIsGreyInFlight(context, singleplayer);
             pressSeatButton(context, "TAKE LAUNCHER");
             awaitSeat(context, PodSeat.OPERATOR);
             require(says(context, "NO CHARGE LOADED"), "the panel says nothing is loaded: " + panel(context));
@@ -103,6 +106,60 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
             pressSeatButton(context, "TAKE CONTROLS");
             awaitSeat(context, PodSeat.PILOT);
         }
+    }
+
+    /** With the pod held off the ground, the button is grey and its tooltip tells the lone pilot to land first. */
+    private static void theButtonSaysWhyItIsGreyInFlight(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        hold(singleplayer, 3);
+        ClientWait.until(
+                context,
+                "the pod off the ground on the client",
+                client -> atHeight(client, 3) && !podOf(client).onGround());
+        context.getInput().pressKey(options -> options.keyInventory);
+        ClientWait.screen(context, PodScreen.class);
+        Box box = context.computeOnClient(client -> {
+            var button = ClientChecks.button(ClientSession.screen(client, PodScreen.class), "TAKE LAUNCHER");
+            require(!button.active, "the seat button should be grey in flight");
+            return Box.of(button);
+        });
+        ClientCursor.moveTo(context, box.x() + box.width() / 2.0, box.y() + box.height() / 2.0);
+        String why = Component.translatable("deepcharter.pod.seat.not_at_rest").getString();
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the tooltip shows on the frames after the cursor rests
+        context.takeScreenshot("operator-seat-button-in-flight");
+        List<String> drawn = context.computeOnClient(
+                client -> DrawnText.atCursor(ClientSession.screen(client, PodScreen.class)).stream()
+                        .map(DrawnText.Drawn::text)
+                        .toList());
+        require(
+                String.join(" ", drawn).contains(why),
+                "the grey button's tooltip should say '" + why + "', the screen drew " + drawn);
+        context.getInput().pressKey(options -> options.keyInventory);
+        ClientWait.until(context, "the pod screen closed", client -> client.gui.screen() == null);
+        hold(singleplayer, 0);
+        ClientWait.until(
+                context,
+                "the pod at rest on the client",
+                client -> atHeight(client, 0) && podOf(client).onGround());
+    }
+
+    private static PodEntity podOf(Minecraft client) {
+        return TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+    }
+
+    /** Whether the client's pod has glided to {@code rows} over the floor, where the server put it. */
+    private static boolean atHeight(Minecraft client, int rows) {
+        return Math.abs(podOf(client).getY() - LauncherScene.FLOOR_Y - rows) < 0.1;
+    }
+
+    /** Holds the pod {@code rows} over the floor, or sets it down on it. */
+    private static void hold(TestSingleplayerContext singleplayer, int rows) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod =
+                    TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+            pod.setNoGravity(rows > 0);
+            pod.setPos(LauncherScene.floor(0, 0).add(0, rows, 0));
+        });
     }
 
     /** Fires at the floor down the hall with the use button, and gives where the mark stood. */

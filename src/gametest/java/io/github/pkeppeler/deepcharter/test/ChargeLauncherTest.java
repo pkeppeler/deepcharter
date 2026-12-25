@@ -452,6 +452,34 @@ public class ChargeLauncherTest {
                 });
     }
 
+    /**
+     * The aim keeps a shot off the pod as it stands. One that then moves to where the charge lies is told to get clear,
+     * and, staying, is hit as by any other charge: the shot does not come back.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodThatMovesIntoTheBlastAfterTheShotIsHit(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        float[] hull = {0};
+        ThrowRoom.start(helper, room(10), room -> pod[0] = operate(helper, room), room -> {
+            ServerPlayer operator = room.thrower().player();
+            if (room.ticks() == 5) {
+                hull[0] = pod[0].hull();
+                lookAt(operator, Vec3.atBottomCenterOf(room.cell(0, 2, 4)));
+                ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.DYNAMITE);
+                expect(helper, ChargeUse.use(operator, Consumable.DYNAMITE).consumesAction(), "the shot is allowed");
+                // Beside the landing place, within the blast's reach and out of the charge's way.
+                pod[0].setPos(aim.at().add(5, 0, 0));
+            } else if (room.ticks() == 5 + LAND_BUDGET_TICKS + TUNING.dropFuseTicks()) {
+                expect(helper, room.kits().isEmpty(), "the charge should have blown");
+                expect(helper, held(operator, Consumable.DYNAMITE) == 0, "the charge does not come back");
+                expect(helper, pod[0].hull() < hull[0], "the pod in the blast loses hull: %s", pod[0].hull());
+                expectLine(helper, room.thrower(), repairLine("thrown_charge_down", TUNING.dropFuseTicks() / 20));
+                pod[0].discard();
+                helper.succeed();
+            }
+        });
+    }
+
     private static Drifter drifter(ThrowRoom room, Vec3 at) {
         Drifter drifter = TestEntities.mob(CreatureRegistry.DRIFTER, room.level());
         drifter.setNoAi(true);

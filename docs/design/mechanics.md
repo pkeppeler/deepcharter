@@ -4137,7 +4137,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **It sees over the pod and holds still.** In the chase view the operator's camera stands over the pod where there is room, so the pod is not in front of the target; in a bore there is no room, and the view is the chase view every seat has. The operator's view does not turn with the pod or settle behind it, as every other seat's does, and a shot does not carry the pod's speed. So a mark held while the pilot drives is where the charge lands.
 
-**Near is the pilot's, far is the operator's.** A charge that would reach its own pod is refused, and one the pod drives into before it lands fizzles and comes back. So the launcher never costs its own hull, and it does not replace the charge set under the pod.
+**Near is the pilot's, far is the operator's.** A charge that would reach its own pod is refused, so the launcher does not replace the charge set under the pod. A pod that moves into the blast after the shot is told to get clear, and is hit as by any other charge.
 
 **Against creatures (A).** A fired charge that strikes a creature takes 6 health from it: it pops a drifter (4) and ends a Retained (12) in two. It is then spent even where it finds nothing to clear, or a blasting charge over plain rock would be a round that costs nothing. And every charge's blast, however it was set, now harms the creatures in its reach by the rule a hull has, 8 at the blast and less with distance. [Drifters](#drifters-and-the-alarm-973-a) had promised that since #973 and it was not so. The Retained do not feel a blast, by their own rule. A drifter popped raises the alarm, as any kill does.
 
@@ -4152,7 +4152,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 | Blasting charge | $60 | 16, only where Densestone lies among them | $3.75 |
 | Shaped charge | $175 | up to 48, Densestone only | $3.65 at best |
 
-The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger's slab of 16 blocks that takes as long as 30 s costs 2 litres, $2 at the pump and $4 at an outpost, 12 to 25 cents a block. The cheapest shot at plain rock is 30 times that, and the two cheaper ones work only on Densestone, which the drill refuses. (Worked out from `PodTuning.Fuel` and the prices, not measured.)Every blast destroys the ore in it, so a shot gathers nothing. What the launcher sells is reach.
+The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger's slab of 16 blocks that takes as long as 30 s costs 2 litres, $2 at the pump and $4 at an outpost, 12 to 25 cents a block. The cheapest shot at plain rock is 30 times that, and the two cheaper ones work only on Densestone, which the drill refuses. (Worked out from `PodTuning.Fuel` and the prices, not measured.)Every blast destroys the ore in it, so a shot gathers nothing: $0 of ore for a dollar of charge in every zone, where the balance model's dives bring home $0.60 (Prospector's Run) to $73 (the Topsoil Claims) for each dollar spent. What the launcher sells is reach.
 
 **Under water** a charge slows as a thrown thing does and carries about 9 blocks. The panel's sum counts the water.
 

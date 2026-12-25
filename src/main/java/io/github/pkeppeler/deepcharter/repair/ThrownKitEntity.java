@@ -297,10 +297,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     private void arm(ServerLevel level, BlockHitResult hit) {
         ChargeSite stuck = LooseCharges.siteFor(kind, hit.getBlockPos(), hit.getDirection(), tuning);
         PodCharge.Kind blast = LooseCharges.kindOf(kind);
-        // A fired charge was refused for this before the shot; the pod has moved under it since.
-        Optional<String> refused = launcher != null && !launcher.isRemoved() && ChargeLauncher.reaches(stuck, launcher)
-                ? Optional.of("charge_too_close")
-                : PodCharge.whyNot(level, blast, stuck);
+        Optional<String> refused = PodCharge.whyNot(level, blast, stuck);
         ServerPlayer dropper = getOwner() instanceof ServerPlayer player ? player : null;
         if (refused.isPresent()) {
             level.playSound(null, getX(), getY(), getZ(), DeepSound.LIGHT_FIZZLE.event(), SoundSource.BLOCKS, 0.4f, 1f);
@@ -311,7 +308,6 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                 // action-bar: message.deepcharter.repair.charge_no_rock_dropped
                 // action-bar: message.deepcharter.repair.charge_no_company_rock_dropped
                 // action-bar: message.deepcharter.repair.charge_opens_lava_dropped
-                // action-bar: message.deepcharter.repair.charge_too_close_dropped
                 // action-bar: message.deepcharter.repair.charge_spent
                 dropper.sendOverlayMessage(Component.translatable(
                         "message.deepcharter.repair." + (struck ? "charge_spent" : refused.get() + "_dropped")));
@@ -325,20 +321,34 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         }
         light(stuck);
         if (dropper != null) {
-            // A fired charge landed clear of its pod, or it would have fizzled: only a drop has a climb to count.
-            double left = launcher != null
-                    ? 0
-                    : LooseCharges.clearDistance(kind, RepairTuning.DEFAULT)
-                            - (dropper.getRootVehicle().getY() - hit.getLocation().y);
-            int seconds = PodCharge.seconds(fuseTicks);
-            dropper.sendOverlayMessage(
-                    left > 0
-                            ? Component.translatable(
-                                    "message.deepcharter.repair.charge_landed",
-                                    LooseCharges.blocks(Mth.ceil(left - CLEAR_SLACK)),
-                                    seconds)
-                            : Component.translatable("message.deepcharter.repair.charge_landed_clear", seconds));
+            tellLanded(dropper, stuck, hit.getLocation().y);
         }
+    }
+
+    /**
+     * Tells the setter of a dropped or fired charge that it is down: how far a dropper has still to climb, and an
+     * operator whose pod has moved into the blast since the shot to get clear, for it is hit as by any other charge.
+     */
+    private void tellLanded(ServerPlayer setter, ChargeSite stuck, double floor) {
+        int seconds = PodCharge.seconds(fuseTicks);
+        if (launcher != null) {
+            // action-bar: message.deepcharter.repair.thrown_charge_down message.deepcharter.repair.charge_landed_clear
+            setter.sendOverlayMessage(Component.translatable(
+                    ChargeLauncher.reaches(stuck, launcher)
+                            ? "message.deepcharter.repair.thrown_charge_down"
+                            : "message.deepcharter.repair.charge_landed_clear",
+                    seconds));
+            return;
+        }
+        double left = LooseCharges.clearDistance(kind, RepairTuning.DEFAULT)
+                - (setter.getRootVehicle().getY() - floor);
+        setter.sendOverlayMessage(
+                left > 0
+                        ? Component.translatable(
+                                "message.deepcharter.repair.charge_landed",
+                                LooseCharges.blocks(Mth.ceil(left - CLEAR_SLACK)),
+                                seconds)
+                        : Component.translatable("message.deepcharter.repair.charge_landed_clear", seconds));
     }
 
     /**

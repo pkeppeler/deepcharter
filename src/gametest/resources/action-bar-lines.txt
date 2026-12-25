@@ -164,7 +164,6 @@ message.deepcharter.repair.charge_set_hand_wall  6 blocks | 3
 message.deepcharter.repair.charge_set_sideways  3 | 3
 message.deepcharter.repair.hull_full
 message.deepcharter.repair.charge_spent
-message.deepcharter.repair.charge_too_close_dropped
 message.deepcharter.repair.launch_fired  2
 message.deepcharter.repair.launch_no_target
 message.deepcharter.repair.launch_roof

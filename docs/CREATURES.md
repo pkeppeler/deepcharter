@@ -391,9 +391,10 @@ A few in-game weeks away from a camp built of colony materials is a ruin. A clos
 - [#918](https://github.com/pkeppeler/deepcharter/issues/918) Drifters and the alarm
 - [#919](https://github.com/pkeppeler/deepcharter/issues/919) Overgrowth
 - [#920](https://github.com/pkeppeler/deepcharter/issues/920) The Hush
-- [#921](https://github.com/pkeppeler/deepcharter/issues/921) Limpets
+- [#921](https://github.com/pkeppeler/deepcharter/issues/921) Limpets, and the operator's manipulator arm
 - [#922](https://github.com/pkeppeler/deepcharter/issues/922) The Undertow
-- [#923](https://github.com/pkeppeler/deepcharter/issues/923) Operator combat kit
+- [#923](https://github.com/pkeppeler/deepcharter/issues/923) The operator's charge launcher
+- [#2469](https://github.com/pkeppeler/deepcharter/issues/2469) Flare and decoy rounds
 - [#924](https://github.com/pkeppeler/deepcharter/issues/924) Sonar signatures
 - [#925](https://github.com/pkeppeler/deepcharter/issues/925) On-foot combat kit
 - [#926](https://github.com/pkeppeler/deepcharter/issues/926) Creatures and placed blocks

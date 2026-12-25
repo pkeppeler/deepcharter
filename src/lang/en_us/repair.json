@@ -64,7 +64,6 @@
   "message.deepcharter.repair.no_room": "Your inventory is full",
   "message.deepcharter.repair.not_your_pod": "Not your charter's pod",
   "message.deepcharter.repair.charge_spent": "The charge hit it, then found nothing to clear: spent",
-  "message.deepcharter.repair.charge_too_close_dropped": "Your pod was in its blast: fizzled, back in your pack",
   "message.deepcharter.repair.launch_fired": "Charge away: it blasts %s s after it lands",
   "message.deepcharter.repair.launch_no_target": "Nothing in range there: aim at nearer rock",
   "message.deepcharter.repair.launch_roof": "No charge sticks to a roof: aim at a wall or a floor",
