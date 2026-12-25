@@ -37,9 +37,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The life of a drifter for the evidence scenarios of each form (#1212, #1205): a cavern cut in the Spore Fields of layer
- * 3, in the zone's own haze and dark, with a few glowcaps on the floor, and the views of a drifter in it. One frame a tick,
- * so 20 frames a second is real time; the log says at which frame each part ends. A scenario runs its parts through one.
+ * The life of a drifter for the evidence scenarios of each form (#1212, #1205): a cavern cut in the Spore Fields of
+ * layer 3, in the zone's own haze and dark, with a few glowcaps on the floor, and the views of a drifter in it. One
+ * frame a tick, so 20 frames a second is real time; the log says at which frame each part ends. A scenario runs its
+ * parts through one.
  */
 final class DrifterLife {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrifterLife.class);
