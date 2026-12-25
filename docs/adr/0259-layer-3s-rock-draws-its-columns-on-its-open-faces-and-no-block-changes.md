@@ -52,7 +52,7 @@ Faces within 24 blocks of the camera in the `columnar-surfaces` scenario, after 
 
 The fall comes from the caverns' lining, which drew every side of every column. Core gets dearer: a block in a shaft's flat wall draws 4 to 9 faces, by its look and turn, where its cube drew 1.
 
-The amendments of 2026-12-25 draw no more in generated ground: the `columnar-zones` views have the same faces before and after. A block that leaves a face out against the core adds that face.
+The amendments of 2026-12-25 leave every figure in the After column as it is. A block that leaves a face out against the core adds that face.
 
 ## Consequences
 

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.RockTint;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -23,10 +24,13 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -88,7 +92,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                 shaftShowsColumns(context, server, corner, faults);
                 floorsAndRoofsShowColumns(context, server, corner, faults);
                 rockHasItsZonesColour(context, server, corner, faults);
-                closesItsNeighbours(context, corner, faults);
+                closesItsNeighbours(context, corner.offset(4, 3, 3), faults);
                 ClientChecks.require(faults.isEmpty(), "layer 3's rock: " + String.join("; ", faults));
             });
         }
@@ -198,6 +202,14 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                 faults.add("in zone " + zone + " dug rock is tinted " + hex(dug) + " and the lining beside it "
                         + hex(lined));
             }
+            int bits = context.computeOnClient(client -> {
+                BlockState lining = LayerBlocks.COLUMNAR_BASALT.defaultBlockState();
+                BlockTintSource tint = client.getBlockColors().getTintSource(lining, 0);
+                return tint == null ? 0 : tint.colorInWorld(lining, ClientLight.clientLevel(client), core.east());
+            });
+            if (bits != ARGB.opaque(RockTint.columnCast(core.getY()))) {
+                faults.add("the bits that fly off zone " + zone + "'s lining are tinted " + Integer.toHexString(bits));
+            }
             for (int colour : dug) {
                 int red = (colour >> 16) & 0xFF;
                 int green = (colour >> 8) & 0xFF;
@@ -220,12 +232,13 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
 
     /**
      * A block that leaves part of its cell open leaves out the face it has against the core, a full cube to it, and the
-     * core closes it: at each side of the core, the same faces (#2494). The lining hides nothing, so its neighbour
+     * core closes it: at each side of the core, the same faces, in the neighbour's own tint and light (#2494). The lining hides nothing, so its neighbour
      * draws its own and the lining none.
      */
     private static void closesItsNeighbours(ClientGameTestContext context, BlockPos at, List<String> faults) {
         int leftOut = context.computeOnClient(client -> {
             int faces = 0;
+            int darkest = Integer.MAX_VALUE;
             for (BlockState beside : ColumnarScene.partials()) {
                 for (Direction side : Direction.values()) {
                     for (Block rock : List.of(LayerBlocks.BASALT_CORE, LayerBlocks.COLUMNAR_BASALT)) {
@@ -233,12 +246,16 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                         List<String> missing = pair.leftOut(client);
                         List<String> closed = pair.closed(client);
                         faces += missing.size();
+                        darkest = Math.min(darkest, LightCoordsUtil.block(pair.light(client)));
                         if (!missing.equals(closed)) {
-                            faults.add(rock + " with " + beside + " at its " + side + " closes " + closed.size()
-                                    + " faces of the " + missing.size() + " left out there");
+                            faults.add(rock + " with " + beside + " at its " + side + " draws " + closed
+                                    + " for the faces left out there, " + missing);
                         }
                     }
                 }
+            }
+            if (darkest == 0) {
+                faults.add("the cells round the core are dark, so its faces' light was not checked");
             }
             return faces;
         });

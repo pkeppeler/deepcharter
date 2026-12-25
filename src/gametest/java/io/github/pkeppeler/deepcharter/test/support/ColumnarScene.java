@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.client.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadView;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -26,12 +27,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -156,7 +160,7 @@ public final class ColumnarScene {
     /**
      * Blocks that leave part of their cell open and leave out the face they have against a full cube (#2494): slabs,
      * stairs each way up and round, a wall alone and joined, snow, trapdoors open against each side and shut,
-     * glass, and a floor torch.
+     * glass, a floor torch, and leaves, which have a tint.
      */
     public static List<BlockState> partials() {
         List<BlockState> partials = new ArrayList<>();
@@ -185,6 +189,8 @@ public final class ColumnarScene {
         partials.add(Blocks.IRON_TRAPDOOR.defaultBlockState());
         partials.add(Blocks.GLASS.defaultBlockState());
         partials.add(Blocks.TORCH.defaultBlockState());
+        // Persistent, or they would decay from the wall.
+        partials.add(Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true));
         return partials;
     }
 
@@ -464,23 +470,50 @@ public final class ColumnarScene {
             return at.relative(side);
         }
 
-        /** The faces the neighbour leaves out against the rock, each as its corners in the rock's cell. */
+        /**
+         * The faces the neighbour leaves out against the rock, each as its corners in the rock's cell and the colour
+         * the neighbour's own tint gives it.
+         */
         public List<String> leftOut(Minecraft client) {
             Direction towards = side.getOpposite();
             if (Block.shouldRenderFace(beside, rock, towards)) {
                 return List.of();
             }
+            BlockAndTintGetter view = new PairView(ClientLight.clientLevel(client), this);
             return found(quads(
                     client,
-                    new PairView(ClientLight.clientLevel(client), this),
+                    view,
                     besideAt(),
                     beside,
                     any -> false,
-                    quad -> quad.cullFace() == towards ? Optional.of(corners(quad, side)) : Optional.empty()));
+                    quad -> quad.cullFace() == towards
+                            ? Optional.of(corners(quad, side) + coloured(tinted(client, view, quad), -1))
+                            : Optional.empty()));
         }
 
-        /** The faces the rock draws on the plane between the two that look into its own cell, as {@link #leftOut}. */
+        private int tinted(Minecraft client, BlockAndTintGetter view, QuadView quad) {
+            BlockTintSource tint =
+                    quad.tintIndex() < 0 ? null : client.getBlockColors().getTintSource(beside, quad.tintIndex());
+            return tint == null
+                    ? quad.color(0)
+                    : ARGB.multiply(quad.color(0), ARGB.opaque(tint.colorInWorld(beside, view, besideAt())));
+        }
+
+        private static String coloured(int colour, int tintIndex) {
+            return " " + Integer.toHexString(colour) + " tint " + tintIndex;
+        }
+
+        /** The light in the neighbour's cell, which the faces the rock draws for it are seen in. */
+        public int light(Minecraft client) {
+            return LightCoordsUtil.getLightCoords(new PairView(ClientLight.clientLevel(client), this), besideAt());
+        }
+
+        /**
+         * The faces the rock draws on the plane between the two that look into its own cell, as {@link #leftOut}; one
+         * darker than the neighbour's cell says so.
+         */
         public List<String> closed(Minecraft client) {
+            int light = light(client);
             BlockAndTintGetter view = new PairView(ClientLight.clientLevel(client), this);
             return found(quads(
                     client,
@@ -488,7 +521,20 @@ public final class ColumnarScene {
                     at,
                     rock,
                     culled(view, at, rock),
-                    quad -> onPlane(quad) ? Optional.of(corners(quad, null)) : Optional.empty()));
+                    quad -> onPlane(quad)
+                            ? Optional.of(corners(quad, null)
+                                    + coloured(quad.color(0), quad.tintIndex())
+                                    + (isLit(quad, light) ? "" : " dark"))
+                            : Optional.empty()));
+        }
+
+        private static boolean isLit(QuadView quad, int light) {
+            for (int corner = 0; corner < 4; corner++) {
+                if (LightCoordsUtil.max(quad.lightmap(corner), light) != quad.lightmap(corner)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private boolean onPlane(QuadView quad) {

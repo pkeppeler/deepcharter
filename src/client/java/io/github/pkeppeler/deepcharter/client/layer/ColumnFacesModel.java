@@ -29,6 +29,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
@@ -149,7 +150,9 @@ final class ColumnFacesModel implements BlockStateModel {
                 lava |= bit(side);
             } else if (isOpen(beside, at)) {
                 open |= bit(side);
-                if (!beside.isAir() && !Block.shouldRenderFace(beside, state, side.getOpposite())) {
+                // Air, water and what a block entity draws have no model to take a face from.
+                if (beside.getRenderShape() == RenderShape.MODEL
+                        && !Block.shouldRenderFace(beside, state, side.getOpposite())) {
                     partial |= bit(side);
                 }
             }
