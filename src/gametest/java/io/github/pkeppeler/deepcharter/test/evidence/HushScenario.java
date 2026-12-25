@@ -150,7 +150,7 @@ public class HushScenario extends EvidenceScenario {
                     .setSelectedSlot(EMPTY_SLOT);
         });
         look(game, at(-5, 11), middle.add(1, 13, -2));
-        context.waitTicks(5); // tick-wait: the view is the one the still is meant to have
+        context.waitTicks(80); // tick-wait: the line that says the objective is hidden fades
     }
 
     private void rest(ClientGameTestContext context, TestSingleplayerContext game) {
@@ -199,12 +199,7 @@ public class HushScenario extends EvidenceScenario {
         look(game, at(0.5, 7), at(-20, 7).add(0, EYE, 0));
         toss(game, Consumable.THROWN_DECOY);
         look(game, at(2.5, 5), at(-12, 7).add(0, 9, 0));
-        until(
-                context,
-                game,
-                "it lies on the decoy",
-                (player, wreck) -> player.attack(wreck),
-                wreck -> Hush.lobe(wreck).orElse(HushShape.Lobe.NONE).depth() > 18);
+        until(context, game, "it lies on the decoy", (player, wreck) -> player.attack(wreck), this::isOnDecoy);
         screenshot(context, "hush-5-a-decoy-draws-it-off");
         breathe(game);
         until(
@@ -225,12 +220,7 @@ public class HushScenario extends EvidenceScenario {
         look(game, at(2.5, 5), at(-20, 7).add(0, EYE, 0));
         toss(game, Consumable.THROWN_DECOY);
         look(game, at(2.5, 5), at(-9, 7).add(0, 9, 0));
-        until(
-                context,
-                game,
-                "it is down again",
-                (player, wreck) -> {},
-                wreck -> Hush.lobe(wreck).orElse(HushShape.Lobe.NONE).depth() > 20);
+        until(context, game, "it is down again", (player, wreck) -> {}, this::isOnDecoy);
         hold(context, 40);
         look(game, at(2.5, 5), at(-20, 7).add(0, EYE, 0));
         toss(game, Consumable.THROWN_CHARGE);
@@ -258,6 +248,12 @@ public class HushScenario extends EvidenceScenario {
         screenshot(context, "hush-8-out-of-the-quiet");
         context.getInput().releaseKey(options -> options.keyJump);
         hold(context, 10);
+    }
+
+    /** Whether the skin is drawn down west of the wreck, where the decoys are thrown, and not over the player. */
+    private boolean isOnDecoy(PodEntity wreck) {
+        HushShape.Lobe lobe = Hush.lobe(wreck).orElse(HushShape.Lobe.NONE);
+        return lobe.x() < middle.x - 6 && lobe.depth() > 18;
     }
 
     /** SHORTCUT: the player opens an air canister, which the repair station sells, without holding one. */
