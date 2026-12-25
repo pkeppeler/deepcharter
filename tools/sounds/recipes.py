@@ -1161,6 +1161,11 @@ def suit_critical():
     return dsp.normalize(_same(out), 0.64)
 
 
+def _cue(out, tail, wet, level):
+    """A cue at a place: `_world`, with nothing under 30 Hz to push the speaker and a start from silence, so it neither thumps nor clicks."""
+    return _world(dsp.fade(dsp.filt(out, "hp", 30, 0.7), 0.001, 0.0), tail, wet, level)
+
+
 def cargo_jettison():
     """A stack or a hold let go (#2448): the bay's flap falls open on its stop, and the load tumbles out over the sill and lands loose."""
     rng = random.Random(2448)
@@ -1178,7 +1183,7 @@ def cargo_jettison():
             ring = dsp.seconds(0.15)
             _place(out, at, dsp.times(_brass(ring, rng.uniform(520, 700), STEEL_BIN), _soft(ring, 0.001)), 0.3 * level)
         at += 0.035 + 0.006 * n + 0.03 * rng.random()
-    return _world(dsp.fade(out, 0.002, 0.0), 0.25, 0.15, level=0.6)
+    return _cue(out, 0.25, 0.15, level=0.6)
 
 
 def _strain(seed, length, freqs, rates, crack_at):
@@ -1207,7 +1212,7 @@ def _strain(seed, length, freqs, rates, crack_at):
 def roof_creak():
     """The roof about to come down (#2448), three seconds before it does: a warning, so it is close, dry and climbing, and it cracks
     three times. The layer's own far creak (`layer_1_creak`) sags and rings in a room."""
-    return _world(dsp.shape(_strain(2449, 1.7, (230, 420), (26, 60), (0.55, 1.05, 1.4)), 2.0), 0.25, 0.12, level=0.62)
+    return _cue(dsp.shape(_strain(2449, 1.7, (230, 420), (26, 60), (0.55, 1.05, 1.4)), 2.0), 0.25, 0.12, level=0.62)
 
 
 def rock_shatter():
@@ -1219,7 +1224,7 @@ def rock_shatter():
     split = dsp.filt(dsp.noise(rng, count), "bp", 1100, 0.8)
     _place(out, 0.0, _hit(split, 0.03, 0.001), 1.2)
     _stones(rng, out, [0.03 + 0.5 * math.pow(rng.random(), 1.5) for _ in range(26)], (350, 1500), 0.014, lambda at: 0.6 * (1 - at / 0.7))
-    return _world(dsp.fade(out, 0.001, 0.0), 0.25, 0.15, level=0.6)
+    return _cue(out, 0.25, 0.15, level=0.6)
 
 
 def grain_tighten():
@@ -1228,7 +1233,7 @@ def grain_tighten():
     rng = random.Random(2451)
     out = _strain(2452, 0.42, (420, 700), (50, 120), (0.02, 0.13))
     _place(out, 0.0, _thump(rng, dsp.seconds(0.2), 170, 0.03), 0.5)
-    return _world(dsp.shape(out, 3.0), 0.12, 0.1, level=0.5)
+    return _cue(dsp.shape(out, 3.0), 0.12, 0.1, level=0.5)
 
 
 def grain_squeeze():
@@ -1238,7 +1243,7 @@ def grain_squeeze():
     _place(out, 0.0, _sub(dsp.seconds(0.7), 95, 48, 0.2, 0.03), 0.9)
     crunch = dsp.filt(dsp.noise(rng, dsp.seconds(0.3)), "lp", 700, 0.7)
     _place(out, 0.28, _hit(crunch, 0.06, 0.01), 1.6)
-    return _world(out, 0.25, 0.15, level=0.46)
+    return _cue(out, 0.25, 0.15, level=0.46)
 
 
 def grain_soak():
@@ -1250,14 +1255,14 @@ def grain_soak():
     _place(out, 0.0, dsp.times(draw, dsp.swell(count, 1.3)), 1.4)
     for at, freq in ((0.08, 420), (0.17, 330), (0.27, 250)):
         _place(out, at, _bubble(freq, 0.02, 0.7), 0.4)
-    return _world(out, 0.15, 0.12, level=0.4)
+    return _cue(out, 0.15, 0.12, level=0.4)
 
 
 def drill_skate():
     """The bit skating across the grain (#2448): steel chattering on something it cannot bite, twice a second. Dry and rough, a tooth
     skipping, with no squeal held long enough to be a tone."""
     rng = random.Random(2456)
-    out = [0.0] * dsp.seconds(0.42)
+    out = [0.0] * dsp.seconds(0.37)
     for n in range(9):
         at = 0.036 * n + 0.008 * rng.random()
         tooth = dsp.seconds(0.06)
@@ -1265,7 +1270,7 @@ def drill_skate():
         bit = _brass(tooth, rng.uniform(820, 980), ((1.0, 1.0, 0.012), (2.37, 0.7, 0.009), (4.1, 0.4, 0.005)))
         _place(out, at, dsp.times(bit, _soft(tooth, 0.001)), 0.6 * level)
         _place(out, at, _tick(rng, 0.04, 2300, 0.007), 0.8 * level)
-    return _world(out, 0.12, 0.1, level=0.55)
+    return _cue(out, 0.12, 0.1, level=0.55)
 
 
 def winch():
@@ -1279,7 +1284,7 @@ def winch():
     drum = dsp.seconds(0.26)
     grind = dsp.times(dsp.filt(dsp.noise(rng, drum), "bp", 520, 1.4), [0.5 + 0.5 * max(0.0, v) for v in dsp.sine(drum, 38)])
     _place(out, 0.07, dsp.times(grind, dsp.swell(drum, 0.8)), 0.7)
-    return _world(dsp.fade(out, 0.001, 0.0), 0.1, 0.12, level=0.6)
+    return _cue(out, 0.1, 0.12, level=0.6)
 
 
 def bolt_shot():
@@ -1292,7 +1297,7 @@ def bolt_shot():
     _place(out, 0.0, _hit(burst, 0.03, 0.001), 1.0)
     _place(out, 0.055, dsp.times(_brass(count, 610, ((1.0, 1.0, 0.025), (2.6, 0.5, 0.015))), _soft(count, 0.001)), 0.45)
     _place(out, 0.08, _hit(burst, 0.07, 0.01), 0.25)
-    return _world(out, 0.2, 0.15, level=0.62)
+    return _cue(out, 0.2, 0.15, level=0.62)
 
 
 def kit_throw():
@@ -1304,7 +1309,7 @@ def kit_throw():
     air = dsp.seconds(0.22)
     whirl = dsp.filt(dsp.noise(rng, air), "bp", dsp.ramp(air, 500, 1100), 2.0)
     _place(out, 0.05, dsp.times(whirl, dsp.swell(air, 1.6)), 1.0)
-    return _world(out, 0.1, 0.1, level=0.25)
+    return _cue(out, 0.1, 0.1, level=0.25)
 
 
 def flare_light():
@@ -1322,7 +1327,7 @@ def flare_light():
     _place(out, 0.21, dsp.fade(dsp.times(dsp.times(burn, spit), rise), 0.0, 0.45), 1.3)
     roar = dsp.filt(dsp.noise(rng, count), "lp", 260, 0.7)
     _place(out, 0.21, _hit(roar, 0.16, 0.02), 1.4)
-    return _world(out, 0.2, 0.12, level=0.36)
+    return _cue(out, 0.2, 0.12, level=0.36)
 
 
 def decoy_ring():
@@ -1335,7 +1340,7 @@ def decoy_ring():
     for n in range(5):
         _place(out, 0.075 * n, dsp.times(_brass(ring, 705, tin), _soft(ring, 0.001)), 0.8 - 0.06 * n)
         _place(out, 0.075 * n, _tick(rng, 0.03, 1700, 0.004), 0.6)
-    return _world(out, 0.2, 0.15, level=0.45)
+    return _cue(out, 0.2, 0.15, level=0.45)
 
 
 def stalk_cough():
@@ -1351,7 +1356,7 @@ def stalk_cough():
         slap = dsp.seconds(0.15)
         _place(out, at, _hit(dsp.filt(dsp.noise(rng, slap), "lp", 1100, 0.9), 0.025, 0.002), 1.3 * level)
         _place(out, at + 0.01, _bubble(rng.uniform(260, 420), 0.022, 1.5), 0.5 * level)
-    return _world(out, 0.3, 0.18, level=0.6)
+    return _cue(out, 0.3, 0.18, level=0.6)
 
 
 def hull_burning():
@@ -1368,7 +1373,7 @@ def hull_burning():
     for at in (0.02, 0.11, 0.24, 0.33, 0.47, 0.6):
         _place(out, at + 0.02 * rng.random(), _brass(dsp.seconds(0.06), rng.uniform(700, 1300), ((1.0, 1.0, 0.012), (2.7, 0.5, 0.007))), 0.5)
         _place(out, at + 0.03 * rng.random(), _bubble(rng.uniform(120, 240), 0.03, 1.5), 0.5)
-    return _world(dsp.shape(dsp.scale(out, 0.6), 2.0), 0.15, 0.1, level=0.52)
+    return _cue(dsp.shape(dsp.scale(out, 0.6), 2.0), 0.15, 0.1, level=0.52)
 
 
 def lining_place():
@@ -1381,7 +1386,7 @@ def lining_place():
     for at, level in ((0.12, 1.0), (0.23, 0.6)):
         _place(out, at, _thump(rng, dsp.seconds(0.15), 145, 0.03), 0.7 * level)
         _place(out, at, _stone(rng, 390, 0.018), 0.7 * level)
-    return _world(out, 0.15, 0.12, level=0.5)
+    return _cue(out, 0.15, 0.12, level=0.5)
 
 
 def glaze_burn():
@@ -1398,7 +1403,7 @@ def glaze_burn():
         _place(out, at, _tick(rng, 0.03, 2600, 0.004), level)
         at += 0.012 + 0.025 * rng.random()
     _place(out, 0.0, _stone(rng, 330, 0.02), 0.5)
-    return _world(out, 0.1, 0.1, level=0.5)
+    return _cue(out, 0.1, 0.1, level=0.5)
 
 
 def seep_hiss():
@@ -1410,7 +1415,7 @@ def seep_hiss():
     leak = dsp.plus(dsp.filt(noise, "bp", dsp.ramp(count, 1750, 1500), 9), dsp.scale(dsp.filt(noise, "bp", 2900, 5), 0.6))
     flutter = [0.8 + 0.2 * v for v in dsp.sine(count, 23)]
     puff = [min(1.0, i / dsp.seconds(0.03)) * math.exp(-i / RATE / 0.16) for i in range(count)]
-    return _world(dsp.times(dsp.times(leak, flutter), puff), 0.1, 0.08, level=0.6)
+    return _cue(dsp.times(dsp.times(leak, flutter), puff), 0.1, 0.08, level=0.6)
 
 
 def signal_crackle():
@@ -1449,7 +1454,7 @@ def lampless_hurt():
     _place(out, 0.0, _stone(rng, 215, 0.03), 0.8)
     breath = dsp.plus(dsp.filt(dsp.noise(rng, count), "bp", 480, 4), dsp.scale(dsp.filt(dsp.noise(rng, count), "bp", 1150, 5), 0.6))
     _place(out, 0.04, _hit(breath, 0.09, 0.02), 1.5)
-    return _world(out, 0.3, 0.2, level=0.6)
+    return _cue(out, 0.3, 0.2, level=0.6)
 
 
 def lampless_death():
@@ -1466,7 +1471,7 @@ def lampless_death():
     for _ in range(34):
         at = 0.7 + 1.1 * rng.random()
         _place(out, at, _tick(rng, 0.02, rng.uniform(1200, 2600), 0.003), 0.18 * (1 - (at - 0.7) / 1.3))
-    return _world(out, 0.6, 0.3, level=0.42)
+    return _cue(out, 0.6, 0.3, level=0.42)
 
 
 def alarm_drone():

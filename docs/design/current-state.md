@@ -654,7 +654,7 @@ Already marked placeholder in code or issues:
 - ~~**Lampless figure (behaviour):** `main/creature/LamplessFigure.java:20` ("PLACEHOLDER until the creatures session (#13)"), `CreatureRegistry.java:19`; its look is built since #250; issue #83 "M2 (placeholder): the lampless figure"~~ Done in #449 for the Retained as a mob: [ADR 0046](../adr/0046-the-retained-are-a-monster-that-never-attacks-and-the-lamp-carrier-has-its-own-files.md); the other creatures, and the Chairman, are the creatures session (#13)
 - **Pod status HUD:** `client/pod/PodStatusHud.java:19`: "Plain text readout of the ridden pod; the real HUD design comes later"
 - **Transmission texts:** `src/lang/en_us/transmission.json:10-27`: every body of T01 to T18 starts "[PLACEHOLDER Txx: the lore session writes this text]"
-- **All sounds and music:** `main/sound/DeepSound.java:10`, `main/sound/SoundRegistry.java:10`, `assets/deepcharter/sounds.json`: vanilla sounds stand in until the private audio pack (issue #57)
+- ~~**All sounds and music**~~ Done in #249, #1700 and #2448: every sound the mod plays is ours, but the drifter's hiss and burst (`gradle/vanilla-sound-standins.txt`), which wait for #1212; the layers' music slots are silent, and a private audio pack (#57) may still replace what it maps
 - **Text, sounds and models in general:** `docs/PLAYING.md:45`: "only the surface and layers 1 and 2 exist, with placeholder text, sounds and models. The lore and the creatures are unfinished."
 - **Handbook chapter text test fixtures:** `src/gametest/.../evidence/HandbookScreenScenario.java` uses "PLACEHOLDER:" chapter titles; the shipped chapters do not
 

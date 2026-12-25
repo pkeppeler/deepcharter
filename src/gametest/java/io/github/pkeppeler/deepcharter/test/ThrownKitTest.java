@@ -178,7 +178,15 @@ public class ThrownKitTest {
                             room.kits().size());
                 },
                 room -> {
-                    if (room.ticks() == 2) {
+                    // A mock reads what it was sent on its own tick, a tick or two later.
+                    if (room.ticks() == 4) {
+                        expect(
+                                helper,
+                                room.thrower()
+                                        .soundsInTheWorld()
+                                        .contains(DeepSound.TOOL_THROW.event().location()),
+                                "the throw should be heard, the thrower heard %s",
+                                room.thrower().soundsInTheWorld());
                         helper.succeed();
                     }
                 });

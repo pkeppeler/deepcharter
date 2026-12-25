@@ -295,6 +295,7 @@ public class RepairStationTest {
             GameTestHelper helper) {
         withStation(helper, station -> {
             PodEntity pod = station.pod();
+            Vec3 at = pod.position();
             expectRefused(helper, serviceEngine(station), "servicing a clean engine");
 
             EngineSoot.refuelled(pod, 12f, 1f, Identifier.withDefaultNamespace("charcoal"));
@@ -319,7 +320,19 @@ public class RepairStationTest {
             if (EngineSoot.soot(pod) != 0f) {
                 throw helper.assertionException("a service should clear the soot, got %s L", EngineSoot.soot(pod));
             }
-            helper.succeed();
+            // A mock reads what it was sent on its own tick, a tick or two later; the sound is the soot's, not a
+            // repair's.
+            helper.runAfterDelay(3, () -> {
+                List<String> heard = station.pilot().soundsHeardAtPlaces().stream()
+                        .filter(sound -> sound.at().closerThan(at, 2))
+                        .map(sound -> sound.id().getPath())
+                        .filter(path -> path.startsWith("repair."))
+                        .toList();
+                if (!heard.equals(List.of("repair.scrape"))) {
+                    throw helper.assertionException("the paid service should scrape once, the pilot heard %s", heard);
+                }
+                helper.succeed();
+            });
         });
     }
 

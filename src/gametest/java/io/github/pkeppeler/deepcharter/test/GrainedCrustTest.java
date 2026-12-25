@@ -649,6 +649,9 @@ public class GrainedCrustTest {
                 if (bystander.soundsHeard().contains(WARNING)) {
                     throw failure(helper, "a player who would not be squeezed was warned");
                 }
+                if (!heard.contains(DeepSound.GRAIN_SQUEEZE.event().location())) {
+                    throw failure(helper, "the pulse between two warnings should be heard, heard %s", heard);
+                }
                 helper.succeed();
             }
         });

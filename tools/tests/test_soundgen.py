@@ -363,6 +363,37 @@ class OwnCuesTest(unittest.TestCase):
         "cave_in.bolt": (1.0, 1.0),
         "suit.warning": (1.0, 1.2),
         "suit.critical": (1.0, 0.6),
+        "cargo.jettison": (1.0, 1.0),
+        "cave_in.creak": (1.0, 1.0),
+        "cave_in.shatter": (1.0, 1.0),
+        "grain.tighten": (1.0, 1.0),
+        "grain.squeeze": (1.0, 1.0),
+        "grain.soak": (1.0, 1.0),
+        "drill.skate": (1.0, 1.0),
+        "tool.winch": (1.0, 1.0),
+        "tool.bolt_shot": (1.0, 1.0),
+        "tool.throw": (1.0, 1.0),
+        "tool.decoy": (1.0, 1.0),
+        "light.flare": (1.0, 1.0),
+        "stalk.collapse": (1.0, 0.7),
+        "pod.hull_burning": (1.0, 1.0),
+        "pod.lining_place": (1.0, 1.0),
+        "pod.glaze_burn": (1.0, 1.0),
+        "pod.seep_hiss": (1.0, 1.0),
+        "pod.signal_crackle": (1.0, 1.1),
+        "pod.signal_lost": (1.0, 1.0),
+        "creature.hurt": (1.0, 1.0),
+        "creature.death": (1.0, 1.0),
+        "creature.alarm_drone": (1.0, 1.0),
+        "transmission.menace": (0.5, 1.0),
+    }
+    # What warns, and what only informs where it is heard (#2448).
+    WARNINGS = {
+        "cave_in.creak": ("cave_in.bolt", "tool.bolt_shot", "tool.winch", "light.flare"),
+        "grain.tighten": ("grain.squeeze", "drill.skate", "grain.soak"),
+        "pod.hull_burning": ("pod.glaze_burn", "pod.lining_place", "cargo.jettison"),
+        "pod.seep_hiss": ("cargo.collect", "cargo.full", "pod.lining_place", "scanner.ping"),
+        "creature.alarm_drone": ("creature.hurt", "creature.death", "pod.signal_crackle"),
     }
     DRILLS = ("pod.engine_drill_side", "pod.engine_drill_down")
     ALARMS = ("fuel.low", "alarm.fuel_critical", "alarm.hull_critical")
@@ -426,6 +457,26 @@ class OwnCuesTest(unittest.TestCase):
             with self.subTest(event=event):
                 self.assertGreater(self.as_called(event), self.loudest("ambient.layer_2_loop") + 2)
                 self.assertLess(self.as_called(event), quietest_alarm - 3)
+
+    def test_a_warning_stands_over_the_drill_and_over_what_only_informs_beside_it(self):
+        drill = max(self.loudest(loop) for loop in self.DRILLS)
+        for warning, others in self.WARNINGS.items():
+            with self.subTest(warning=warning):
+                self.assertGreater(self.as_called(warning), drill + 2)
+                for other in others:
+                    self.assertGreater(self.as_called(warning), self.as_called(other), other)
+
+    def test_a_sound_that_repeats_is_over_before_the_next(self):
+        # The winch and the skate every 10 ticks; the hull in lava every 15; the decoy every 20 (TetherTuning, GrainedCrust, LayerTuning, ThrownKitTuning).
+        for name, ticks in (("tool/winch", 10), ("drill/skate", 10), ("tool/decoy", 20)):
+            self.assertLessEqual(ticks_played(name), ticks, name)
+        # The burn runs on under the next one, so the hull never stops sounding in lava.
+        self.assertGreater(ticks_played("pod/hull_burning"), 15)
+
+    def test_the_gas_leak_and_the_burning_hull_are_no_one_hiss(self):
+        # The leak is thin and high; the burn has a boil under it.
+        self.assertLess(self.share(recipes.render("pod/seep_hiss").left, 20, 600), 0.02)
+        self.assertGreater(self.share(recipes.render("pod/hull_burning").left, 20, 600), 0.3)
 
     def test_the_suit_presses_harder_as_its_reserve_goes(self):
         # SuitTicker: one rasp at 30 s, two each second at 10 s, and two drawn out when it is spent. A life hangs on it, so it is heard over a drill.

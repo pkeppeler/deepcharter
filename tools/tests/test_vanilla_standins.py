@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LIST = ROOT / "gradle/vanilla-sound-standins.txt"
-SOUNDS = ROOT / "src/main/resources/assets/deepcharter/sounds.json"
+RESOURCES = ROOT / "src/main/resources"
 MIN_REASON_WORDS = 3
 # The (event, vanilla id) pairs still left. Take one out with its line. Never add or change one: make the sound.
 LEFT = frozenset(
@@ -45,6 +45,9 @@ def problems(sounds: dict, listing: str, left: frozenset) -> list[str]:
     for number, line in enumerate(listing.splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
+        if len(line.split()) < 2:
+            found.append(f"line {number}: '{line.strip()}' names no vanilla id: write the event, the id and the reason")
+            continue
         event, sound, *reason = line.split()
         listed.add((event, sound))
         if len(reason) < MIN_REASON_WORDS:
@@ -71,7 +74,11 @@ class VanillaStandinsTest(unittest.TestCase):
         return problems(sounds, listing, left)
 
     def test_the_shipped_sounds_match_the_list(self):
-        self.assertEqual([], problems(json.loads(SOUNDS.read_text()), LIST.read_text(), LEFT))
+        files = sorted(RESOURCES.rglob("sounds.json"))
+        self.assertIn(RESOURCES / "assets/deepcharter/sounds.json", files)
+        slots = [slot for path in files for slot in json.loads(path.read_text()).items()]
+        self.assertEqual(len(slots), len(dict(slots)), "two sounds.json files name one event")
+        self.assertEqual([], problems(dict(slots), LIST.read_text(), LEFT))
 
     def test_a_listed_stand_in_and_a_sound_of_ours_pass(self):
         sounds = {**self.SOUNDS, "pod.crash": {"sounds": [{"name": "deepcharter:pod/crash"}]}}
@@ -110,6 +117,9 @@ class VanillaStandinsTest(unittest.TestCase):
     def test_a_line_whose_event_has_its_own_sound_now_fails(self):
         [stale] = self.judge({"creature.hurt": {"sounds": [{"name": "deepcharter:creature/hurt"}]}}, self.LINE)
         self.assertIn("delete its line", stale)
+
+    def test_a_line_of_one_word_is_named(self):
+        self.assertIn("line 2: 'creature.hurt' names no vanilla id", self.judge(self.SOUNDS, self.LINE + "creature.hurt\n")[0])
 
     def test_a_line_with_no_reason_fails(self):
         [bare] = self.judge(self.SOUNDS, "creature.hurt  minecraft:block.stone.hit\n")

@@ -150,8 +150,21 @@ public class BoltDriverTest {
         Corridor corridor = corridor(helper, LENGTH, 0);
         MockPlayer shooter = walker(helper, corridor, "bolt-shooter", 1, EAST);
         arm(shooter.player(), 3);
+        long[] shotAt = {-1};
         TestTicks.each(helper, () -> {
             if (!corridor.ready().isPresent() || helper.getTick() < SPAWN_PROTECTION_TICKS) {
+                return;
+            }
+            if (shotAt[0] >= 0) {
+                if (helper.getTick() >= shotAt[0] + MESSAGE_TICKS) {
+                    long shots = shooter.soundsHeardFrom(shooter.player()).stream()
+                            .filter(DeepSound.TOOL_BOLT_SHOT.event().location()::equals)
+                            .count();
+                    if (shots != 1) {
+                        throw failure(helper, "one shot should be heard once, it was heard %d times", shots);
+                    }
+                    helper.succeed();
+                }
                 return;
             }
             LamplessFigure near = figure(corridor.level(), corridor.stand(11));
@@ -174,7 +187,7 @@ public class BoltDriverTest {
                 throw failure(helper, "a shot spends a bolt");
             }
             near.discard();
-            helper.succeed();
+            shotAt[0] = helper.getTick();
         });
     }
 
