@@ -36,7 +36,7 @@ ADR 0086 held each band's marginal CPU per filled row to 1.15x `tall_layer`'s, o
   | 8% | +5% | 74.0% | 32.1% | 73.5% | 98% |
 
   So the rule finds a dear band as often as 10 runs did, to within half a point, and pays the extra 70 minutes only near or over a ceiling.
-- **A new band** has no base to pair with. It is held to ADR 0086's 1.15x on the same lower bound, not the ceiling, and on the same full-list runs.
+- **A new band** has no base to pair with. It is held to ADR 0086's 1.15x, not the ceiling, on the same full-list runs and by the same rule: each of 3 at or under it, else the lower bound over 10.
 - **A disturbed pair is measured again.** When `cost-run.sh` marks either run of a pair LOADED (a foreign process over `DEEPCHARTER_COST_MAX_LOAD` cores), both runs' readings are cut from the pools and the pair runs again, up to twice more; a pair LOADED three times stops the session (exit 3). A base run whose own test fails but wrote its readings is kept: a base older than this ADR asserts its absolute bar once its pool is full. A branch run that fails stops the session.
 - **Only the bands a change can reach are measured and judged** ([#2451](https://github.com/pkeppeler/deepcharter/issues/2451)). Every band called "over" by chance is a false fail, and the pairs scatter about twice as much as when the 10 pairs and 1.05x were set: two PRs in two days were over in a band that their change could not touch. `tools/cost_reach.py` works the reach out from both commits' data files, from each window's world down.
   - Too narrow is the one dangerous mistake, so every doubt reaches every band; the tool's header has the rules. What narrows the reach is the band source: a window holds only its rows' biomes, and a chunk decorates with the features of the biomes in it alone. Carvers are the exception: vanilla carves every chunk of every world from the biome at y 0. The noise settings, with their density functions, noises and material rules, are one for the whole world, so they reach every band. A biome that differs only in keys no generating chunk reads (#2442, below) reaches nothing, so a colour beside another layer's ore leaves the reach at the ore's band.
@@ -136,6 +136,14 @@ Every band is within, on both rules: one passing gate. Layer 1 scattered almost 
 
 With the short list plain main is over its own ceiling. The paired rule is not touched by this: both trees of a pair start the same worlds, and the branch read 0.969x its base (standard error 0.016). It does measure the band where it costs about 45% more than in a full run, so a cost of a fixed size is a smaller share of it there.
 
-The same commit reads 1.540x with 4 worlds and 0.998x with 12, and nearly all of the gap is layer 1 itself.
+The same commit reads 1.540x with 4 worlds and 0.998x with 12, and nearly all of the gap is layer 1 itself. `tall_layer` beside few campaign worlds makes the band dear (two quiet runs of each list on main's generator, one container):
+
+| Worlds started | Layer 1, ms per column per row |
+|---|---|
+| Layer 1 alone | 0.086, 0.078 |
+| Layer 1 and `tall_layer` | 0.109, 0.101 |
+| All five bands, no `tall_layer` | 0.071, 0.069 |
+
+More warm-up would not help: beside `tall_layer`, layer 1 is cheapest in the first round and dearer after it. That the JVM compiles the shared generator code for the world that runs most of it is a guess; no profile was taken. [#2522](https://github.com/pkeppeler/deepcharter/issues/2522) weighs pairs without `tall_layer`.
 
 Analysis scripts and the pools are not committed: the pools are machine data, and the numbers above are what they gave.

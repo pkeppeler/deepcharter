@@ -283,7 +283,7 @@ class CostPairTest(unittest.TestCase):
             (full(1.2, 1.2, 1.2, columns=121), r"of \[121\] columns, the pairs' of \[289\]"),
             (full(1.2, 1.2, 1.2, heights=dict(HEIGHTS, campaign_layer_1=208)), "two heights"),
         ):
-            with self.subTest(why=why), self.assertRaisesRegex(c.Unjudged, why):
+            with self.subTest(why=why), self.assertRaisesRegex(c.Unjudged, f"{why}.*move <dir>/full.tsv away"):
                 judge(*short, SHORT, runs)
         # The pairs' own runs again are no new readings.
         every = pool("a", [bands(0.06)] * 10), pool("b", [bands(0.06)] * 10)
@@ -356,6 +356,10 @@ class CostPairTest(unittest.TestCase):
             self.assertIn("[cost-pair] not judged:", out)
             self.assertNotIn("within", out)
             self.assertEqual(run(a, absent, str(reach), full_a)[0], 2)
+            mixed = write("mixed", full(1.2, tree="a").readings + full(1.2, tree="b").readings)
+            status, out = run(a, a, str(reach), mixed)
+            self.assertEqual(status, 2)
+            self.assertRegex(out, "2 trees.*move <dir>/full.tsv away")
             self.assertEqual(run("--missing", a, a, str(reach), absent), (0, "3\n"))
             self.assertEqual(run("--missing", a, a, str(reach), full_a), (0, "0\n"))
             self.assertEqual(run("--missing", a, absent, str(reach), full_a)[0], 2)

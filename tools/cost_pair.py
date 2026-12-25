@@ -17,8 +17,9 @@ A band is over when either holds:
 - the geometric mean of its pairs' ratios is above LIMIT (the paired gate: no PR makes a band dearer than main);
 - the one-sided 90% lower bound of the branch runs' own ratios to the reference (tall_layer, over its floor) is above
   the band's ceiling, CEILINGS or else CEILING (a loose absolute bar, so that 1.05x a PR cannot creep up unseen).
-A band only the branch has is new and has no base to pair with: it is held to ADR 0086's BAR on the same lower bound
-instead of the ceiling. The branch pool needs the reference worlds; the reference's pooled ratio is printed as well.
+A band only the branch has is new and has no base to pair with: it is held to ADR 0086's BAR by the ceiling's
+own rule, below, instead of the ceiling. The branch pool needs the reference worlds; the reference's pooled ratio is
+printed as well.
 
 The ratio to the reference depends on which worlds a run started: with four worlds plain main reads 1.54x in layer 1,
 with every one about 0.97x (#2516, ADR 0124). The ceiling and BAR were set on runs of every world, so they are judged on
@@ -42,6 +43,7 @@ Exit status: 0 when every band is within, 1 when one is over, 2 when the pools c
 number of pairs, pools that do not pair, a band the branch lost, no reference, too few runs of every world). Every band's line prints first.
 """
 
+import contextlib
 import math
 import statistics
 import sys
@@ -178,6 +180,15 @@ def check_pairs(base, branch):
                            " over an even number")
 
 
+@contextlib.contextmanager
+def full_pool_refusals():
+    """Adds the way out to a refusal of the full pool."""
+    try:
+        yield
+    except Unjudged as e:
+        raise Unjudged(f"{e}; move <dir>/full.tsv away and resume, which takes the runs again") from None
+
+
 def every_world_pool(branch, full, reach):
     """The branch's runs that started every world, its pairs' and the full pool's, as one pool; None without any."""
     every = {w for band in (*reach, *branch.bands(), REFERENCE) for w in (band, band + FLOOR)}
@@ -248,7 +259,8 @@ def checked(base, branch, reach, full):
     unmeasured = sorted(band for band, (reached, _) in reach.items() if reached and band not in branch.bands())
     if unmeasured:
         raise Unjudged(f"the change reaches {', '.join(unmeasured)}, which the pools do not hold: measure it")
-    return every_world_pool(branch, full, reach)
+    with full_pool_refusals():
+        return every_world_pool(branch, full, reach)
 
 
 def reached_bands(branch, reach):
@@ -293,8 +305,8 @@ def judge(base, branch, reach, full, limit=LIMIT):
     if lacks:
         taken = len(every.runs) if every else 0
         raise Unjudged(f"the branch holds {taken} of the {taken + lacks} runs of every world that"
-                       f" the ceiling of {', '.join(bands)} is judged on: tools/cost-pair.sh --resume <its directory>"
-                       " takes the missing ones, without new pairs")
+                       f" the ceiling of {', '.join(bands)} is judged on: tools/cost-pair.sh --resume <dir> with the"
+                       " same --pairs, --rounds and --base takes the missing ones, without new pairs")
     lines = []
     over = False
     for band in sorted({*reach, *branch.bands()}):
@@ -341,7 +353,8 @@ def main(argv):
         base = Pool("base", parse(args[0]))
         branch = Pool("branch", parse(args[1]))
         reach = read_reach(args[2])
-        full = Pool("full-list", parse(args[3])) if Path(args[3]).exists() else None
+        with full_pool_refusals():
+            full = Pool("full-list", parse(args[3])) if Path(args[3]).exists() else None
         if counting:
             print(missing_runs(base, branch, reach, full))
             return 0
