@@ -199,7 +199,11 @@ public final class WreckLocator {
             // A wreck on this pod's own cable is the one it is bringing home, not one to find.
             boolean onOurCable =
                     PodTowing.towerId(wreck).filter(pod.getUUID()::equals).isPresent();
-            if (wreck != pod && !onOurCable && !PodComponents.isFamousProspector(wreck)) {
+            // One given up may lie there until its pilot is back for their pack, and is not there to find.
+            if (wreck != pod
+                    && !onOurCable
+                    && !PodComponents.isFamousProspector(wreck)
+                    && !PodEvents.WRITTEN_OFF.invoker().isWrittenOff(wreck)) {
                 Whose whose = whose(
                         server,
                         own,
