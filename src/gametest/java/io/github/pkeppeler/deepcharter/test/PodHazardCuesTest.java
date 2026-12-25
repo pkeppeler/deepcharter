@@ -8,12 +8,12 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.PodCues;
+import io.github.pkeppeler.deepcharter.pod.PodCuesTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -198,6 +199,12 @@ public class PodHazardCuesTest {
                     if (messages(gas.passenger(), GAS_KEY) != 1) {
                         throw failure(helper, "a passenger in the hit hull should be told too");
                     }
+                    List<MockPlayer.EntitySound> heard = gas.pilot().entitySoundsFrom(gas.pod());
+                    expect(
+                            helper,
+                            heard.stream().allMatch(sound -> sound.volume() == 1f && sound.pitch() == 1f),
+                            "a gas blast sounds the same whatever it took, the pilot heard %s",
+                            heard);
                 },
                 5);
     }
@@ -454,6 +461,97 @@ public class PodHazardCuesTest {
         });
     }
 
+    /** #1700: a hold's worth of ore, forty slabs a gap apart, is forty drops, and hardly two sound alike. */
+    @GameTest(maxTicks = 300)
+    public void fortyOresDropFortyTimesAndHardlyTwoAlike(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, 0);
+        int gap = PodCuesTuning.DEFAULT.oreGapTicks();
+        for (int i = 0; i < 40; i++) {
+            helper.runAfterDelay(
+                    10 + (long) i * gap, () -> PodEvents.ORE_KEPT.invoker().onOreKept(rig.pod));
+        }
+        helper.runAfterDelay(15 + 40L * gap, () -> {
+            try {
+                List<Float> pitches = drops(rig);
+                expect(
+                        helper,
+                        pitches.size() == 40
+                                && Set.copyOf(pitches).size() >= 38
+                                && pitches.stream().allMatch(pitch -> pitch > 0.9f && pitch < 1.1f),
+                        "forty ores should drop forty times, at pitches of their own near 1, the pilot heard %s",
+                        pitches);
+                helper.succeed();
+            } finally {
+                rig.finish();
+            }
+        });
+    }
+
+    /** #1700: a drill that bores a slab every tick drops an ore once a gap, not once a tick. */
+    @GameTest(maxTicks = 60)
+    public void oresKeptFasterThanTheGapDropOnceAGap(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, 0);
+        int gap = PodCuesTuning.DEFAULT.oreGapTicks();
+        for (int i = 0; i < 2 * gap; i++) {
+            helper.runAfterDelay(10 + i, () -> PodEvents.ORE_KEPT.invoker().onOreKept(rig.pod));
+        }
+        helper.runAfterDelay(15 + 2L * gap, () -> {
+            try {
+                expect(
+                        helper,
+                        gap >= 4 && drops(rig).size() == 2,
+                        "ore kept every tick for two gaps of %s ticks should drop twice, the pilot heard %s",
+                        gap,
+                        drops(rig));
+                helper.succeed();
+            } finally {
+                rig.finish();
+            }
+        });
+    }
+
+    /** The pitches of the ore drops {@code rig}'s pilot heard, in order. */
+    private static List<Float> drops(Rig rig) {
+        return rig.pilot.entitySoundsFrom(rig.pod).stream()
+                .filter(sound -> sound.id().equals(id("cargo.collect")))
+                .map(MockPlayer.EntitySound::pitch)
+                .toList();
+    }
+
+    /** #1700: the crash tells the size of the hit: a harder one is louder and lower. */
+    @GameTest(maxTicks = 40)
+    public void aHarderCrashSoundsLouderAndLower(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, 0);
+        helper.runAfterDelay(10, () -> {
+            for (float share : new float[] {0.05f, 0.5f}) {
+                PodCues.hurtHull(
+                        rig.pod,
+                        HullCause.HARD_LANDING,
+                        share * rig.pod.maxHull(),
+                        shown -> Component.translatable(LANDING_KEY, shown),
+                        PodCues.HitSound.CRASH,
+                        ParticleTypes.POOF,
+                        1);
+            }
+            helper.runAfterDelay(5, () -> {
+                try {
+                    List<MockPlayer.EntitySound> heard = rig.pilot.entitySoundsFrom(rig.pod);
+                    expect(
+                            helper,
+                            heard.size() == 2
+                                    && heard.get(0).volume() < heard.get(1).volume()
+                                    && heard.get(0).pitch() > heard.get(1).pitch(),
+                            "a scrape, then a hit of half the hull, should sound quieter and higher, then louder"
+                                    + " and lower, the pilot heard %s",
+                            heard);
+                    helper.succeed();
+                } finally {
+                    rig.finish();
+                }
+            });
+        });
+    }
+
     @GameTest(maxTicks = 40)
     public void aHitUnderHalfAPointCostsHullAndSaysNothing(GameTestHelper helper) {
         Rig rig = Rig.build(helper, 0);
@@ -465,7 +563,7 @@ public class PodHazardCuesTest {
                         HullCause.GAS_BLAST,
                         0.3f,
                         shown -> Component.translatable(GAS_KEY, shown),
-                        DeepSound.POD_EXPLOSION,
+                        PodCues.HitSound.BLAST,
                         ParticleTypes.SNEEZE,
                         1);
                 if (Math.abs(before - rig.pod.hull() - 0.3f) > 1e-4f) {

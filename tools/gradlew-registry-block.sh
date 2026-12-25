@@ -20,7 +20,8 @@ if ! grep -qF -- "$anchor" "$gradlew"; then
   exit 1
 fi
 
-block=$(cat <<'B'
+# Not $(cat <<'B'): bash 3.2 (macOS) cannot parse a case pattern inside $( ).
+IFS= read -r -d '' block <<'B' || true
 
 # Deep Charter (#1120): one daemon registry per checkout. Why, and what breaks it: tools/tests/gradle-worktree-isolation.test.sh
 case "${GRADLE_OPTS-}" in
@@ -29,7 +30,7 @@ case "${GRADLE_OPTS-}" in
      export GRADLE_OPTS ;;
 esac
 B
-)
+block=${block%$'\n'}
 tmp=$(mktemp "$gradlew.XXXXXX")
 ANCHOR=$anchor BLOCK=$block awk '{ print } !done && index($0, ENVIRON["ANCHOR"]) == 1 { print ENVIRON["BLOCK"]; done = 1 }' "$gradlew" >"$tmp"
 chmod --reference="$gradlew" "$tmp" 2>/dev/null || chmod 755 "$tmp"

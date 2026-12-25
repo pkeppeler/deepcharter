@@ -163,6 +163,8 @@ warn_gate() {
   fi
   while IFS= read -r line; do
     case $line in
+      # A check that passed for a reason worth saying, such as a biome change that owes no cost pair.
+      "NOTE: "*) say "${line#NOTE: }"; continue ;;
       "REFUSED: PR #$pr "*) say "WARNING: the merge will refuse: it ${line#"REFUSED: PR #$pr "}" ;;
       "UNCHECKED: "*) say "WARNING: could not check ${line#UNCHECKED: }" ;;
       *) continue ;;

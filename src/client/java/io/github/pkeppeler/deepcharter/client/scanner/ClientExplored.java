@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredGround.Column;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.explored.CrewCubesPayload;
@@ -23,7 +24,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -101,7 +101,7 @@ final class ClientExplored {
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(ExploredCubesPayload.TYPE, (payload, context) -> receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(CrewCubesPayload.TYPE, (payload, context) -> receive(payload));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientDisconnect.onLeave("explored map", () -> {
             READINGS.subList(1, READINGS.size()).clear();
             ORDERS.size(1);
             CREWS.clear();

@@ -22,6 +22,7 @@
     "MainShutdownHookMixin",
     "MinecraftServerAccess",
     "PlayerTicketGateMixin",
+    "PodSealsAccess",
     "ServerChunkCacheAccess",
     "ServerChunkCacheBlockingLoadMixin",
     "ServerGamePacketListenerAccess",
