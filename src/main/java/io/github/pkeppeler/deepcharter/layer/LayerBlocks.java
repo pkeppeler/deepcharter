@@ -163,8 +163,8 @@ public final class LayerBlocks {
     public static final Block SILTSTONE = registerBlock(id("siltstone"), LayerBlocks::rock);
     /**
      * The columnar basalt of layer 3 (#504): a hexagonal column that lines each face of the basalt open to the caverns
-     * ({@link io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature}). The column does not fill its cell, so it does not occlude: the
-     * dark core behind shows through its corners, and its flank faces take the light of their own cell.
+     * ({@link io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature}). It passes light, and the client
+     * draws it and the core as columns before a dark body (ADR 0259).
      */
     public static final Block COLUMNAR_BASALT = registerBlock(
             id("columnar_basalt"),
