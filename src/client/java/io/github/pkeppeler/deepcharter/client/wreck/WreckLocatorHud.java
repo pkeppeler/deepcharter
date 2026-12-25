@@ -24,8 +24,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -109,10 +109,9 @@ public final class WreckLocatorHud {
      * The lines under the dial: what is in the hold, for a locator that reads it. A name too long for {@code width}
      * wraps: a hold takes any item.
      */
-    private static List<Component> hold(Font font, WreckLocator.Reading reading, int width) {
+    private static List<FormattedCharSequence> hold(Font font, WreckLocator.Reading reading, int width) {
         return reading.hold().map(WreckLocatorHud::holdLines).orElse(List.of()).stream()
-                .flatMap(line -> font.getSplitter().splitLines(line, width, Style.EMPTY).stream())
-                .<Component>map(line -> Component.literal(line.getString()))
+                .flatMap(line -> font.split(line, width).stream())
                 .toList();
     }
 
@@ -181,8 +180,8 @@ public final class WreckLocatorHud {
             for (Component line : beside) {
                 content = Math.max(content, look.dialPixels() + look.gap() + font.width(line));
             }
-            List<Component> below = hold(font, reading, holdWidth(right));
-            for (Component line : below) {
+            List<FormattedCharSequence> below = hold(font, reading, holdWidth(right));
+            for (FormattedCharSequence line : below) {
                 content = Math.max(content, font.width(line));
             }
             height += 1 + bodyHeight(font, look, beside.size()) + below.size() * font.lineHeight;
@@ -238,7 +237,7 @@ public final class WreckLocatorHud {
             textTop += font.lineHeight;
         }
         textTop = bodyTop + bodyHeight + 1;
-        for (Component line : hold(font, reading, holdWidth(box.right()))) {
+        for (FormattedCharSequence line : hold(font, reading, holdWidth(box.right()))) {
             graphics.text(font, line, left, textTop, colour);
             textTop += font.lineHeight;
         }

@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestLevels;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
@@ -46,12 +47,9 @@ import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -448,7 +446,7 @@ public class WreckLocatorTest {
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS * 2 + 40)
     public void theBadgersShrineNobodyHasVisitedIsFoundAndForgottenOnceTheBadgerIsTowed(GameTestHelper helper) {
-        ServerLevel level = campaignFull(helper);
+        ServerLevel level = TestLevels.deepcharter(helper.getLevel().getServer(), "campaign_full");
         Zones.Span quiet = Zones.span(TestLayers.band(level, BadgerShrine.LAYER), BadgerShrine.ZONE);
         ChunkPos chunk = BadgerShrine.chunk(level.getSeed());
         BlockPos from = BadgerShrine.at(chunk, -100, quiet.low() + 20, 0);
@@ -769,7 +767,7 @@ public class WreckLocatorTest {
     /** PROSPECTOR-0002's site, never generated in {@code campaign_full}, is left to the Notes. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
     public void theStoryProspectorsUnvisitedSiteIsNotPlacedFromTheSeed(GameTestHelper helper) {
-        ServerLevel level = campaignFull(helper);
+        ServerLevel level = TestLevels.deepcharter(helper.getLevel().getServer(), "campaign_full");
         BlockPos famous = LayerStructures.prospector(level)
                 .orElseThrow(() -> failure(helper, "there is a PROSPECTOR-0002 site"))
                 .origin();
@@ -831,16 +829,5 @@ public class WreckLocatorTest {
             made.add(wreck(level, x, west, charterOf(helper, owner)));
             expectFound(helper, WreckLocator.locate(level, pod), west);
         });
-    }
-
-    private static ServerLevel campaignFull(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel()
-                .getServer()
-                .getLevel(ResourceKey.create(
-                        Registries.DIMENSION, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "campaign_full")));
-        if (level == null) {
-            throw failure(helper, "the test world has no campaign_full");
-        }
-        return level;
     }
 }

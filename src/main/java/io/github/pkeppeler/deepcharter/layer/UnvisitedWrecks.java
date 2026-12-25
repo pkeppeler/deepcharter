@@ -7,11 +7,9 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
@@ -37,19 +35,14 @@ public final class UnvisitedWrecks {
 
     private static final int FALLBACK_FLOOR = 6;
 
-    /** One server's shrine floors. A sample that ends after the server stopped writes into the old one. */
-    private static final class Floors {
-        final Map<ResourceKey<Level>, Integer> found = new HashMap<>();
-        final Set<ResourceKey<Level>> sampling = new HashSet<>();
-    }
-
-    private static Floors floors = new Floors();
+    /** One server's shrine floors, each pending until it is sampled. */
+    private static Map<ResourceKey<Level>, CompletableFuture<Optional<Integer>>> floors = new HashMap<>();
 
     private UnvisitedWrecks() {}
 
     static void init() {
         SiteChunks.init();
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> floors = new Floors());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> floors = new HashMap<>());
     }
 
     /** Where a wreck will lie, and on which chassis. */
@@ -115,26 +108,23 @@ public final class UnvisitedWrecks {
 
     /** The floor of {@code level}'s shrine, sampled once off the server thread; empty until it is. */
     private static Optional<Integer> shrineFloor(ServerLevel level, ChunkPos chunk, Band band) {
-        Floors now = floors;
-        ResourceKey<Level> dimension = level.dimension();
-        Integer known = now.found.get(dimension);
-        if (known == null && now.sampling.add(dimension)) {
+        CompletableFuture<Optional<Integer>> floor = floors.get(level.dimension());
+        if (floor == null) {
             ChunkGenerator generator = level.getChunkSource().getGenerator();
             RandomState random = level.getChunkSource().randomState();
             LevelHeightAccessor heights = LevelHeightAccessor.create(level.getMinY(), level.getHeight());
-            var _ = CompletableFuture.supplyAsync(
-                            () -> sampleFloor(generator, random, heights, chunk, band), Util.backgroundExecutor())
-                    .whenCompleteAsync(
-                            (floor, error) -> {
-                                if (error != null) {
-                                    DeepCharter.LOGGER.error("Could not sample the shrine's floor at {}", chunk, error);
-                                    return;
-                                }
-                                now.found.put(dimension, floor);
-                            },
-                            level.getServer());
+            floors.put(
+                    level.dimension(),
+                    CompletableFuture.supplyAsync(
+                                    () -> Optional.of(sampleFloor(generator, random, heights, chunk, band)),
+                                    Util.backgroundExecutor())
+                            .exceptionally(error -> {
+                                DeepCharter.LOGGER.error("Could not sample the shrine's floor at {}", chunk, error);
+                                return Optional.empty();
+                            }));
+            return Optional.empty();
         }
-        return Optional.ofNullable(known);
+        return floor.getNow(Optional.empty());
     }
 
     /**

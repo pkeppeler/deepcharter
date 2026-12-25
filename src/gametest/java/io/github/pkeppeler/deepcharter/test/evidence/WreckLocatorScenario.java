@@ -154,14 +154,11 @@ public class WreckLocatorScenario extends EvidenceScenario {
                     derelict.cargo().tryAdd(derelict, HoldReason.MINED, OreRegistry.stack(ore));
                 }
             });
-            ClientWait.until(
+            awaitReading(
                     context,
                     "tier 2 reading nobody's wreck and its hold",
-                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
-                            && WreckLocator.reading(pod)
-                                    .map(reading -> reading.whose() == WreckLocator.Whose.NOBODY
-                                            && reading.hold().isPresent())
-                                    .orElse(false));
+                    reading -> reading.whose() == WreckLocator.Whose.NOBODY
+                            && reading.hold().isPresent());
             settle(context);
             screenshot(context, "wreck-locator-unowned-hold");
 

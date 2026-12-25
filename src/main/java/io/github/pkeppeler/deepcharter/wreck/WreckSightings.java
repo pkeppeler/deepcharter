@@ -108,7 +108,12 @@ public final class WreckSightings extends SavedData {
                     wreck,
                     WreckHold.of(pod),
                     Optional.of(pod.chassis().id()),
-                    Versioned.readable(pod, PodComponents.STATE).isEmpty());
+                    unclaimable(pod));
+        }
+
+        /** Whether the saved parts of {@code pod} cannot be read. */
+        static boolean unclaimable(PodEntity pod) {
+            return Versioned.readable(pod, PodComponents.STATE).isEmpty();
         }
 
         private Sighting ownedBy(CharterId charter) {

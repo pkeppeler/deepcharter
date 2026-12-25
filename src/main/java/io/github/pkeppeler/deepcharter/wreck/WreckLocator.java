@@ -200,9 +200,11 @@ public final class WreckLocator {
             boolean onOurCable =
                     PodTowing.towerId(wreck).filter(pod.getUUID()::equals).isPresent();
             if (wreck != pod && !onOurCable && !PodComponents.isFamousProspector(wreck)) {
-                Whose whose = Versioned.readable(wreck, PodComponents.STATE).isEmpty()
-                        ? Whose.OTHER
-                        : whose(server, own, PodComponents.registration(wreck).map(PodComponents.Registration::owner));
+                Whose whose = whose(
+                        server,
+                        own,
+                        PodComponents.registration(wreck).map(PodComponents.Registration::owner),
+                        WreckSightings.Sighting.unclaimable(wreck));
                 nearest.consider(
                         wreck.blockPosition(),
                         whose,
@@ -215,7 +217,7 @@ public final class WreckLocator {
                 // entity-query: a loaded wreck is read live above, wherever it was towed since it was noted;
                 // for one not loaded, the note is the reading, so "not loaded" means just that here
                 if (level.getEntity(sighting.pod()) == null && !sighting.lore()) {
-                    Whose whose = sighting.unclaimable() ? Whose.OTHER : whose(server, own, sighting.owner());
+                    Whose whose = whose(server, own, sighting.owner(), sighting.unclaimable());
                     nearest.consider(sighting.pos(), whose, sighting.chassis(), sighting::hold);
                 }
             }
@@ -226,7 +228,12 @@ public final class WreckLocator {
         return nearest.reading();
     }
 
-    private static Whose whose(MinecraftServer server, Optional<CharterId> own, Optional<CharterId> owner) {
+    /** A wreck whose saved parts cannot be read is not anyone's to take, so it is {@link Whose#OTHER}. */
+    private static Whose whose(
+            MinecraftServer server, Optional<CharterId> own, Optional<CharterId> owner, boolean unclaimable) {
+        if (unclaimable) {
+            return Whose.OTHER;
+        }
         Optional<CharterId> live = owner.filter(id -> Charters.readableFind(server, id)
                 .filter(charter -> !charter.dormant())
                 .isPresent());
