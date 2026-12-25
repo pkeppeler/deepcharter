@@ -72,7 +72,8 @@ trap 'rm -rf "$media"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 git init -q --bare "$media"
-# The scopes go in git's own order, so a key set in both reads here as it does in the clone.
+# The clone's own scopes only: a token passed as GIT_CONFIG_* is inherited, and must not reach a file (#1283).
+# They go in git's own order, so a key set in both reads here as it does in the clone.
 scopes=(--local)
 [[ $(git config --bool extensions.worktreeConfig) != true ]] || scopes+=(--worktree)
 reach='^(credential|url|http)\.|^core\.sshcommand$|^remote\.'"$remote"'\.(url|pushurl|proxy|receivepack|uploadpack)$'

@@ -47,6 +47,15 @@ make_remote() { # fresh bare repo with main and an orphan pr-media holding 1/old
 tree() { "$real_git" -C "$bare" ls-tree -r pr-media | awk '{print $4 ":" $3}'; }
 blob_of() { echo "$1" | "$real_git" hash-object --stdin; }
 run() { (cd "$work/clone" && "$script" "$@") >"$work/out" 2>"$work/err"; }
+# run, with the packets to and from the remote written to $work/packets
+traced() { rm -f "$work/packets"; GIT_TRACE_PACKET=$work/packets run "$@"; }
+asked() { # asked <sha>...: 0 when the traced run asked the remote for any of these objects
+  local sha
+  for sha in "$@"; do
+    if grep -qF "want $sha" "$work/packets"; then return 0; fi
+  done
+  return 1
+}
 
 mkdir "$work/files"
 echo gif-one >"$work/files/a.gif"
@@ -355,17 +364,13 @@ state() {
   (cd "$work/clone/.git" && ls)
 }
 state_before=$(state)
-rm -f "$work/packets"
 # Folder 1 holds old.png and b.mp4: the new tree lists both, and neither may be fetched.
-(cd "$work/clone" && GIT_TRACE_PACKET=$work/packets "$script" 1 "$work/files/a.gif") >"$work/out" 2>"$work/err"
+traced 1 "$work/files/a.gif"
 check "a traced publish succeeds" $?
 check "the fetch asks for depth 1" "$(grep -q 'fetch> deepen 1$' "$work/packets"; echo $?)"
 check "the fetch asks for no blobs" "$(grep -q 'fetch> filter blob:none' "$work/packets"; echo $?)"
-wants=0
-for old in old mp4-one; do
-  if grep -qF "want $(blob_of "$old")" "$work/packets"; then wants=1; fi
-done
-check "no published file's blob is asked of the remote" "$wants"
+check "no published file's blob is asked of the remote" \
+  "$(if asked "$(blob_of old)" "$(blob_of mp4-one)"; then echo 1; else echo 0; fi)"
 check "the published commit's parent is the old tip" \
   "$(if [[ $("$real_git" -C "$bare" rev-parse pr-media^) == "$tip_before" ]]; then echo 0; else echo 1; fi)"
 check "the caller's config, refs, objects and git dir are untouched" "$(if [[ $(state) == "$state_before" ]]; then echo 0; else echo 1; fi)"
@@ -397,15 +402,10 @@ for i in 1 2 3; do seq "$i" 400 >"$work/files/r$i.png"; done
 run 7 "$work/files/r1.png" "$work/files/r2.png" "$work/files/r3.png"
 old_blobs=$("$real_git" -C "$bare" ls-tree -r pr-media 7 | awk '{ print $3 }')
 for i in 1 2 3; do echo changed >>"$work/files/r$i.png"; done
-rm -f "$work/packets"
-(cd "$work/clone" && GIT_TRACE_PACKET=$work/packets "$script" 7 "$work/files/r1.png" "$work/files/r2.png" "$work/files/r3.png") \
-  >"$work/out" 2>"$work/err"
+traced 7 "$work/files/r1.png" "$work/files/r2.png" "$work/files/r3.png"
 check "a traced publish that replaces files succeeds" $?
-wants=0
-for old in $old_blobs; do
-  if grep -qF "want $old" "$work/packets"; then wants=1; fi
-done
-check "no replaced file's blob is asked of the remote" "$wants"
+# shellcheck disable=SC2086 # one sha a word
+check "no replaced file's blob is asked of the remote" "$(if asked $old_blobs; then echo 1; else echo 0; fi)"
 
 # The publisher's global config changes neither the bytes published nor what is fetched.
 make_remote
@@ -413,14 +413,11 @@ make_remote
 printf '*.png filter=shout\n' >"$work/attributes"
 printf '[core]\n\tattributesFile = %s\n[filter "shout"]\n\tclean = tr a-z A-Z\n[remote "origin"]\n\ttagOpt = --tags\n' \
   "$work/attributes" >"$work/global"
-rm -f "$work/packets"
-(cd "$work/clone" && GIT_CONFIG_GLOBAL=$work/global GIT_TRACE_PACKET=$work/packets "$script" 7 "$work/files/s.png") \
-  >"$work/out" 2>"$work/err"
+GIT_CONFIG_GLOBAL=$work/global traced 7 "$work/files/s.png"
 check "publish under a global filter and tag option succeeds" $?
 check "the file is published byte for byte" \
   "$(if [[ $("$real_git" -C "$bare" rev-parse pr-media:7/s.png) == "$(blob_of shot-one)" ]]; then echo 0; else echo 1; fi)"
-check "no tag is fetched" \
-  "$(if grep -qF "want $("$real_git" -C "$bare" rev-parse heavy)" "$work/packets"; then echo 1; else echo 0; fi)"
+check "no tag is fetched" "$(if asked "$("$real_git" -C "$bare" rev-parse heavy)"; then echo 1; else echo 0; fi)"
 
 # A setting that reaches the remote from an included file, and one set for this worktree only.
 make_remote
@@ -449,6 +446,50 @@ chmod +x "$work/keepbin/git"
 (cd "$work/clone" && PATH="$work/keepbin:$PATH" "$script" 7 "$work/files/a.gif") >"$work/out" 2>"$work/err"
 check "a key with no value is carried as true" \
   "$(if [[ $("$real_git" config --file "$work/media.config" http.sslverify) == true ]]; then echo 0; else echo 1; fi)"
+
+# A token passed to git from outside the clone never reaches a file (#1283). The wrapper keeps every top-level file of the
+# temporary repository as it is at the push.
+make_remote
+marker=TOKENMARKER
+printf '[http "https://example.invalid/"]\n\textraheader = %s-global\n' "$marker" >"$work/global-token"
+mkdir -p "$work/filesbin" "$work/kept"
+cat >"$work/filesbin/git" <<STUB
+#!/usr/bin/env bash
+if [[ \$1 == push ]]; then
+  for f in "\$GIT_DIR"/*; do [[ ! -f \$f ]] || cp "\$f" "$work/kept/"; done
+fi
+exec "$real_git" "\$@"
+STUB
+chmod +x "$work/filesbin/git"
+(cd "$work/clone" && GIT_CONFIG_GLOBAL=$work/global-token GIT_CONFIG_COUNT=1 \
+  GIT_CONFIG_KEY_0=http.https://example.invalid/.extraheader GIT_CONFIG_VALUE_0="$marker-env" \
+  PATH="$work/filesbin:$PATH" "$script" 7 "$work/files/a.gif") >"$work/out" 2>"$work/err"
+check "publish with a token in the config succeeds" $?
+check "the temporary repository's files were seen" "$(if [[ -f $work/kept/config ]]; then echo 0; else echo 1; fi)"
+check "the token is in no file of the temporary repository, nor in the output" \
+  "$(if grep -rqF "$marker" "$work/kept" "$work/out" "$work/err"; then echo 1; else echo 0; fi)"
+
+# A tree that cannot be listed is not a folder that is not there.
+make_remote
+tip_before=$("$real_git" -C "$bare" rev-parse pr-media)
+mkdir -p "$work/blindbin"
+cat >"$work/blindbin/git" <<STUB
+#!/usr/bin/env bash
+if [[ \$1 == ls-tree && " \$* " == *" -- 1 "* ]]; then
+  echo "fatal: unable to read tree" >&2
+  exit 128
+fi
+exec "$real_git" "\$@"
+STUB
+chmod +x "$work/blindbin/git"
+if (cd "$work/clone" && PATH="$work/blindbin:$PATH" "$script" 1 "$work/files/a.gif") >"$work/out" 2>"$work/err"; then
+  check "an unreadable tree is refused" 1
+else
+  check "an unreadable tree is refused" 0
+fi
+check "git's own error is shown for it" "$(if grep -q 'unable to read tree' "$work/err"; then echo 0; else echo 1; fi)"
+check "an unreadable tree leaves pr-media alone" \
+  "$(if [[ $("$real_git" -C "$bare" rev-parse pr-media) == "$tip_before" ]]; then echo 0; else echo 1; fi)"
 
 # A remote that cannot be read is not a missing branch: git's own error reaches the publisher.
 make_remote
