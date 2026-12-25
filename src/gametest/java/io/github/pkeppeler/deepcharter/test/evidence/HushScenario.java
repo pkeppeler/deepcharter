@@ -217,7 +217,7 @@ public class HushScenario extends EvidenceScenario {
                 },
                 wreck -> !PodGrowth.holds(wreck));
         hold(context, 10);
-        screenshot(context, "hush-6-the-wreck-is-free");
+        screenshot(context, "hush-6-cut-free-in-its-grip");
     }
 
     private void chargeAndTow(ClientGameTestContext context, TestSingleplayerContext game) {

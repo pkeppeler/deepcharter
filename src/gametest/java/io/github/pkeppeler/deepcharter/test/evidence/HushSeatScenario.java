@@ -117,9 +117,10 @@ public class HushSeatScenario extends EvidenceScenario {
                     game,
                     "it holds the pod",
                     wreck -> wreck.level().players().stream().anyMatch(Hush::isHeld));
-            pitch(context, -28);
-            film(context, 15);
+            // At once: the pod turns on under the keys, and the view behind it with it, up against the wreck.
+            film(context, 5);
             screenshot(context, "hush-seat-3-it-holds-the-pod");
+            film(context, 15);
             context.getInput().releaseKey(options -> options.keyLeft);
             until(
                     context,
