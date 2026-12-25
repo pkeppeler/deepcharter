@@ -123,7 +123,11 @@ Every band is within, on both rules: one passing gate. Layer 1 scattered almost 
 | | 12 | #2418's branch, `d6099653e` | 0.0815 | 0.0844 | 0.965x | 0.953x |
 | Evening, 20 pairs | 4 | main `054b1a12f` | 0.1085 | 0.0703 | 1.543x | 1.524x |
 | | 4 | the branch, `9fcc1d45d` | 0.1052 | 0.0683 | 1.540x | 1.521x |
+| Night, 3 runs | 12 | the branch, `9fcc1d45d` | 0.0716 | 0.0717 | 0.998x | 0.956x |
+| Night, 1 run | 12 | main `054b1a12f` | 0.0630 | 0.0664 | 0.949x | |
 
-With the short list plain main is over its own ceiling. The paired rule is not touched by this: both trees of a pair start the same worlds, and the branch read 0.969x its base (standard error 0.016).
+With the short list plain main is over its own ceiling. The paired rule is not touched by this: both trees of a pair start the same worlds, and the branch read 0.969x its base (standard error 0.016). It does measure the band where it costs about 45% more than in a full run, so a cost of a fixed size is a smaller share of it there.
+
+The same commit reads 1.540x with 4 worlds and 0.998x with 12, and nearly all of the gap is layer 1 itself.
 
 Analysis scripts and the pools are not committed: the pools are machine data, and the numbers above are what they gave.
