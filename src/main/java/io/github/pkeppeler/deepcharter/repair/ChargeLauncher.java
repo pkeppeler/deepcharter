@@ -15,7 +15,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
@@ -152,7 +151,8 @@ public final class ChargeLauncher {
                 at,
                 end,
                 new AABB(at, end).inflate(1),
-                entity -> entity.canBeHitByProjectile() && entity.getRootVehicle() != pod && PodCharge.isCreature(entity),
+                entity ->
+                        entity.canBeHitByProjectile() && entity.getRootVehicle() != pod && PodCharge.isCreature(entity),
                 STRIKE_MARGIN);
     }
 
