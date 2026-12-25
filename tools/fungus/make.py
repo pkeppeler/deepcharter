@@ -25,6 +25,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+from stable_floats import stable  # noqa: E402
+
 ROOT = HERE.parent.parent
 ASSETS = ROOT / "src/main/resources/assets/deepcharter"
 MODELS = ASSETS / "models/block/giant"
@@ -92,7 +96,9 @@ def full_row(piece: str) -> bool:
 
 
 def r(value: float) -> float:
-    return round(value, 4)
+    # The last digit libm rounds goes first, so a value a hair below zero is not written -0.0 on one platform. An exact zero is
+    # the same everywhere and keeps its sign.
+    return round(value if value == 0 else stable(value), 4)
 
 
 def rod(x0: float, y0: float, x1: float, y1: float, w0: float, w1: float, texture: str, *, emission: int = 0,

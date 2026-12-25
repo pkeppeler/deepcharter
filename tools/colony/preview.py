@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
 import pngio  # noqa: E402
+from stable_floats import stable  # noqa: E402
 
 Vec = tuple[float, float, float]
 
@@ -302,7 +303,8 @@ def display_boxes(display: dict):
                     w = rotate(q, (x * scale[0], y * scale[1], z * scale[2]))
                     corners.append(tuple(display["at"][i] + move[i] + w[i] for i in range(3)))
         boxes.append(corners)
-    return COLOURS.get(name, (200, 0, 200)), boxes
+    # The horizon cuts blocks by these corners, so a last digit libm rounds would move a rectangle.
+    return COLOURS.get(name, (200, 0, 200)), stable(boxes)
 
 
 def concept_quads(pieces) -> list:

@@ -9,6 +9,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOLS))
+import libm_nudge  # noqa: E402
 import pngio  # noqa: E402
 # Loaded under its own name: tools/layer_concepts has a make.py too, and the test run shares one module table.
 _SPEC = importlib.util.spec_from_file_location("fungus_make", TOOLS / "fungus/make.py")
@@ -27,6 +28,9 @@ def mean_luma(texture: str) -> float:
 
 
 class FungusModelsTest(unittest.TestCase):
+    def test_a_platform_that_rounds_the_last_digit_either_way_makes_the_committed_files(self):
+        self.assertEqual([], libm_nudge.failed_checks("fungus/make.py"))
+
     @classmethod
     def setUpClass(cls):
         cls.files = make.outputs()

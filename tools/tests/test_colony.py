@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools/colony"))
 
 import build  # noqa: E402
+import libm_nudge  # noqa: E402
 import kit  # noqa: E402
 import nbt  # noqa: E402
 import preview  # noqa: E402
@@ -50,6 +51,9 @@ class GeneratedFilesTest(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = build.main(["--check"])
         self.assertEqual(code, 0, out.getvalue())
+
+    def test_a_platform_that_rounds_the_last_digit_either_way_makes_the_committed_files(self):
+        self.assertEqual([], libm_nudge.failed_checks("colony/build.py"))
 
     def structure(self) -> bytes:
         """The bytes the sources make for one of the structure files."""

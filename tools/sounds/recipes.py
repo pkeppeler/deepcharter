@@ -201,7 +201,7 @@ def _hymn(seed, play, notes=HYMN):
     """The motif (or the opening `notes` of it) played on one reed, then bent by how deep it is."""
     rng = random.Random(seed)
     sin = math.sin
-    harmonic_weights = [(h, h**1.1) for h in range(1, 9)]
+    harmonic_weights = [(h, math.pow(h, 1.1)) for h in range(1, 9)]
     beat = play["beat"]
     length = sum(beats for _, beats in notes) * beat + 0.5
     count = dsp.seconds(length)
@@ -211,7 +211,7 @@ def _hymn(seed, play, notes=HYMN):
     at = 0.0
     for step, beats in notes:
         cents = play["shift"] * 100 + rng.uniform(-1, 1) * play["drift"]
-        freq = A3 * 2 ** ((step * 100 + cents) / 1200)
+        freq = A3 * math.pow(2, (step * 100 + cents) / 1200)
         start = dsp.seconds(at)
         span = min(dsp.seconds(beats * beat + 0.35), count - start)
         phases = dsp.phase_of([freq * (1 + wobble[start + i]) for i in range(span)])
@@ -246,7 +246,7 @@ def hymn_chapter():
 
 def _harmonics(count, length, base, top, falloff):
     """A buzzy tone: the harmonics of `base` cycles, each quieter by 1 / h ** falloff."""
-    return dsp.plus(*[dsp.scale(cycles(count, length, base * h), 1 / h**falloff) for h in range(1, top + 1)])
+    return dsp.plus(*[dsp.scale(cycles(count, length, base * h), 1 / math.pow(h, falloff)) for h in range(1, top + 1)])
 
 
 def _pulsed(count, length, rate, depth):
@@ -307,7 +307,7 @@ def rotor():
 
     def voice(count, side):
         rng = random.Random(2508 + side)
-        blade = [v**2.5 for v in _pulsed(count, length, 11, 1.0)]
+        blade = [math.pow(v, 2.5) for v in _pulsed(count, length, 11, 1.0)]
         air = dsp.times(dsp.filt(dsp.noise(rng, count), "lp", 450, 0.7), blade)
         return dsp.plus(
             dsp.scale(air, 3.0),
@@ -533,7 +533,7 @@ def _stones(rng, out, times, band, tau, gain):
     """Stones at the given times (seconds), each at a pitch drawn between `band` Hz and a loudness drawn up to `gain(at)`."""
     low, high = band
     for at in times:
-        freq = low * (high / low) ** rng.random()
+        freq = low * math.pow(high / low, rng.random())
         _put(out, at, _stone(rng, freq, tau * (0.6 + 0.8 * rng.random())), gain(at) * (0.3 + 0.7 * rng.random()))
 
 
@@ -557,7 +557,7 @@ def breach_rumble():
     freqs = [f * (1 + 0.02 * w) for f, w in zip(dsp.ramp(strain_count, 44, 74), wobble)]
     saw = [(p / dsp.TAU) % 1.0 * 2 - 1 for p in dsp.phase_of(freqs)]
     groan = dsp.filt(saw, "bp", dsp.ramp(strain_count, 110, 320), 3.5)
-    load = [(i / held) ** 1.8 if i < held else max(0.0, 1 - (i - held) / dsp.seconds(0.15)) for i in range(strain_count)]
+    load = [math.pow(i / held, 1.8) if i < held else max(0.0, 1 - (i - held) / dsp.seconds(0.15)) for i in range(strain_count)]
     _put(mix, 0.0, dsp.times(groan, load), 2.2)
     _put(mix, 0.1, _creak(2521, 1.0, (260, 150), (30, 12), 10).left, 0.2)
     for at in (0.18, 0.34, 0.41, 0.62, 0.71, 0.83):
@@ -567,11 +567,11 @@ def breach_rumble():
     _put(mix, give, _sub(dsp.seconds(2.2), 62, 26, 0.45, 0.012), 1.0)
     thud = dsp.filt(dsp.noise(rng, dsp.seconds(0.9)), "lp", 120, 0.7)
     _put(mix, give, _hit(thud, 0.18, 0.006), 5.0)
-    _stones(rng, mix, [give + 0.03 + 0.5 * rng.random() ** 1.5 for _ in range(14)], (500, 1400), 0.012, lambda at: 0.28)
+    _stones(rng, mix, [give + 0.03 + 0.5 * math.pow(rng.random(), 1.5) for _ in range(14)], (500, 1400), 0.012, lambda at: 0.28)
     cave = dsp.seconds(3.4)
     dark = dsp.filt(dsp.noise(rng, cave), "lp", dsp.ramp(cave, 220, 70), 0.7)
     _put(mix, 1.15, _hit(dark, 1.3, 0.3), 4.0)
-    _stones(rng, mix, [1.5 + 2.9 * rng.random() ** 1.5 for _ in range(55)], (700, 2600), 0.02, lambda at: 0.14 * (1 - (at - 1.5) / 3.2))
+    _stones(rng, mix, [1.5 + 2.9 * math.pow(rng.random(), 1.5) for _ in range(55)], (700, 2600), 0.02, lambda at: 0.14 * (1 - (at - 1.5) / 3.2))
     for ratio, gain, tau in ((1.0, 1.0, 0.9), (2.76, 0.5, 0.5), (5.4, 0.3, 0.25)):
         ping = dsp.times(dsp.sine(dsp.seconds(1.8), 640 * ratio), dsp.decay(dsp.seconds(1.8), tau))
         _put(mix, 2.9, dsp.times(ping, _soft(len(ping), 0.002)), 0.06 * gain)
@@ -579,7 +579,7 @@ def breach_rumble():
     tone = dsp.plus(
         dsp.scale(dsp.sine(tone_count, 55.0), 0.5), dsp.scale(dsp.sine(tone_count, 58.3), 0.4), dsp.scale(dsp.sine(tone_count, 77.8), 0.3)
     )
-    rise = [math.sin(math.pi * (i / (tone_count - 1)) ** 0.6) ** 2 for i in range(tone_count)]
+    rise = [math.sin(math.pi * math.pow(i / (tone_count - 1), 0.6)) ** 2 for i in range(tone_count)]
     _put(mix, 1.5, dsp.times(tone, rise), 0.35)
     cavern = dsp.reverb(dsp.filt(mix, "lp", 3000, 0.7), 1.0, 0.4)
     return dsp.normalize(dsp.widen(dsp.fade(cavern, 0.0, 1.0), 19), 0.8)
@@ -599,7 +599,7 @@ def cave_in():
     count = dsp.seconds(2.2)
     rumble = dsp.filt(dsp.noise(rng, count), "lp", dsp.ramp(count, 260, 100), 0.7)
     _put(mix, 0.05, _hit(rumble, 0.8, 0.1), 3.0)
-    _stones(rng, mix, [0.04 + 1.9 * rng.random() ** 1.6 for _ in range(170)], (180, 1400), 0.03, lambda at: 0.4 * (1 - at / 2.2))
+    _stones(rng, mix, [0.04 + 1.9 * math.pow(rng.random(), 1.6) for _ in range(170)], (180, 1400), 0.03, lambda at: 0.4 * (1 - at / 2.2))
     _stones(rng, mix, [0.05 + 0.9 * rng.random() for _ in range(10)], (120, 400), 0.08, lambda at: 0.6)
     _stones(rng, mix, [1.3 + 1.2 * rng.random() for _ in range(40)], (600, 2400), 0.02, lambda at: 0.1 * (1 - (at - 1.3) / 1.3))
     room = dsp.reverb(dsp.filt(mix, "lp", 3500, 0.7), 1.0, 0.3)
@@ -840,7 +840,7 @@ def hull_critical():
     faster as the hull empties, every 12 ticks at the fastest, so the whole whoop is shorter than that.
     """
     count = dsp.seconds(0.3)
-    freqs = [1500.0 * (420.0 / 1500.0) ** (i / count) for i in range(count)]
+    freqs = [1500.0 * math.pow(420.0 / 1500.0, i / count) for i in range(count)]
     voices = []
     for ratio, level in ((1.0, 1.0), (0.5, 0.6)):
         phases = dsp.phase_of([f * ratio for f in freqs])

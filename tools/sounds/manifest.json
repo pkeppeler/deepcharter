@@ -37,7 +37,7 @@
   },
   "ambient/layer_2_loop": {
     "ogg_sha256": "4595d7d6eb74d2640000d0e765c2ee2d48ff89fe9771522ed89bd58e661b593c",
-    "pcm_sha256": "2247bdf5bf51564d3b97472adc8625bd937eeaf470ad7a2d2a34e26ea6189031"
+    "pcm_sha256": "20bf7951f891894d824befa438de584df0a7454084ae9d443ccce901b630f619"
   },
   "ambient/surface_groan": {
     "ogg_sha256": "458b376f16a80098252bb985c0a49ad5fa2d160e5b5ad7c9cde43806dceb7bb7",
@@ -45,7 +45,7 @@
   },
   "ambient/surface_loop": {
     "ogg_sha256": "388146619ab9abbf7328d980daa02903b19f47ab53ea0ed938275c6cf28fe544",
-    "pcm_sha256": "ca84e508e32eedfc7d52ddc28734bf041217dffa44129b262eec78552a88438e"
+    "pcm_sha256": "8e6d35094f48cdc3391f271616d38c1f570d4dc1db68478b4430eaaaae0227db"
   },
   "breach/rumble": {
     "ogg_sha256": "e198d16eab0784117f01dc48b32014b1c2bd1b4d727d1debc25de090eb861e9e",
@@ -201,7 +201,7 @@
   },
   "radio/hal": {
     "ogg_sha256": "37b1726ebf75dd4e662828b8671e8f9ebbdffeccd7c53e6abfd96e273e3e277d",
-    "pcm_sha256": "aa3e5a8bfc142c64f818c23654499a2b76ebd968693d726b5118c2d0acd99125"
+    "pcm_sha256": "24050eda14cd28c1fe5d9e2bdb59877223ccb047ada164296b766c5df50c00cf"
   },
   "repair/nanobots": {
     "ogg_sha256": "c7e9539d42d37b29c446bcb352011ffd35b03dbb5d8e9bca3b7b845201f31018",
@@ -221,7 +221,7 @@
   },
   "terminal/online": {
     "ogg_sha256": "5d46f439cb1c2a3d04f0384d752fca2fcb3eb3ff5135b1b3327faa8eed6c82cc",
-    "pcm_sha256": "f39d109774a2e84ea22a9b6cbcbb12225540d7e2f334742156b4a3b32ed2d523"
+    "pcm_sha256": "84812d06e1a7781a848f3e616efbb6eeccf85a17e3f303c303ba6d4cad5ab09f"
   },
   "terminal/pad_ride": {
     "ogg_sha256": "94c5f863113b9549eb514f7034b9f63507d23ba74c44c0e6372b09cad9b8dea9",
@@ -257,7 +257,7 @@
   },
   "ui/purchase": {
     "ogg_sha256": "3697d844902460dad791a8fbe3b2e86e7a3830fd27a19298ce4ae43b3a311131",
-    "pcm_sha256": "c9a443ee87eb579dc80bda4772eeb4c6146f0ae8d34615e796d71b990ed6c426"
+    "pcm_sha256": "9f08c67e70ca1285b06316bd94c6e9090fcd8dfe7853bd8c3ef853a5ffcec943"
   },
   "ui/refused": {
     "ogg_sha256": "960f7c5af713c1eddb593c73915c346c8873f04127c6b7f31d55e15480300b59",
