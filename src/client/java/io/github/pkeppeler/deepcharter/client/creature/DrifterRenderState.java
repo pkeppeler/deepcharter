@@ -13,7 +13,7 @@ public class DrifterRenderState extends EntityRenderState {
 
     /** How far it has swelled before its burst, from 0 to 1. */
     public float swell;
-    /** How steady the light of its swell is: 0 while it hears a noise and flickers, 1 once it is held. */
+    /** How steady the light of its swell is: 0 while it grows and flickers, 1 once it is held. */
     public float steady;
     /** Ticks since it burst; 0 for one that has not. */
     public float burst;

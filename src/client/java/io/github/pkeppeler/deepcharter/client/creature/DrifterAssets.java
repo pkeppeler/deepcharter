@@ -4,12 +4,14 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.util.EnumMap;
 import java.util.Map;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -19,6 +21,9 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * docs/design/skins.md}).
  */
 public final class DrifterAssets {
+    /** What the client strews at the edge of the gas. */
+    public static final SimpleParticleType GAS_EDGE = CreatureRegistry.SPORE_MOTE;
+
     private DrifterAssets() {}
 
     /** The id GeckoLib knows a form's model and animations by. */

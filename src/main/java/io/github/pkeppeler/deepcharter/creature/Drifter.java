@@ -65,8 +65,8 @@ public final class Drifter extends Mob {
     /** Ticks since it burst, from 1; 0 for one that has not. */
     private static final EntityDataAccessor<Integer> BURST =
             SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.INT);
-    /** Whether it hears a noise now: a swell that does not is held, and its light shows it. Synced. */
-    private static final EntityDataAccessor<Boolean> HEARS =
+    /** Whether a swell of it would grow: it hears a noise, and none goes back. Synced, for the light of a held one. */
+    private static final EntityDataAccessor<Boolean> LIVE =
             SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.BOOLEAN);
     /** How much of the gap between its drift and the one it wants it closes each tick: it eases into a turn, it does not snap. */
     private static final double EASE = 0.1;
@@ -86,7 +86,7 @@ public final class Drifter extends Mob {
     private static final float SWELL_PITCH = 0.7f;
 
     private static final float SWELL_PITCH_RISE = 0.7f;
-    /** The hiss of a swell that is held, now that it hears nothing: softer than any of its other ones. */
+    /** The hiss of a swell that is held or goes back: softer than any of its other ones. */
     private static final float HISS_VOLUME_HELD = 0.5f;
     /** How much of the way from flickering to steady, or back, the client's light goes in a tick. */
     private static final float STEADY_STEP = 0.2f;
@@ -146,7 +146,7 @@ public final class Drifter extends Mob {
         builder.define(VARIANT, DrifterVariant.JELLYFISH.ordinal());
         builder.define(SWELL, 0);
         builder.define(BURST, 0);
-        builder.define(HEARS, false);
+        builder.define(LIVE, false);
     }
 
     @Override
@@ -161,7 +161,7 @@ public final class Drifter extends Mob {
             // As it comes into view, half swollen or not, it is drawn at the stage it is at, with nothing to catch up.
             swellNow = swellBefore = swellTicks();
             burstNow = burstBefore = entityData.get(BURST);
-            steadyNow = steadyBefore = entityData.get(HEARS) ? 0f : 1f;
+            steadyNow = steadyBefore = entityData.get(LIVE) ? 0f : 1f;
         }
     }
 
@@ -207,7 +207,7 @@ public final class Drifter extends Mob {
         return Mth.lerp(partialTick, burstBefore, burstNow);
     }
 
-    /** How steady the light of its swell is, from 0 while it hears a noise to 1 once it is held. Client only. */
+    /** How steady the light of its swell is, from 0 while it grows to 1 once it is held. Client only. */
     public float steady(float partialTick) {
         return Mth.lerp(partialTick, steadyBefore, steadyNow);
     }
@@ -215,6 +215,11 @@ public final class Drifter extends Mob {
     /** Ticks it has swelled, of the {@link DrifterTuning#armTicks()} it takes; both sides. */
     public int swellTicks() {
         return entityData.get(SWELL);
+    }
+
+    /** Whether it has swelled and does not go on: it hears nothing, or its swell goes back whatever it hears. */
+    public boolean isHeld() {
+        return swellTicks() > 0 && !entityData.get(LIVE);
     }
 
     /** Whether it has burst, and only its torn body is left. */
@@ -230,7 +235,7 @@ public final class Drifter extends Mob {
             burstBefore = burstNow;
             burstNow = entityData.get(BURST);
             steadyBefore = steadyNow;
-            steadyNow = Mth.approach(steadyNow, entityData.get(HEARS) ? 0f : 1f, STEADY_STEP);
+            steadyNow = Mth.approach(steadyNow, entityData.get(LIVE) ? 0f : 1f, STEADY_STEP);
         }
         if (!hasBurst()) {
             super.tick();
@@ -268,9 +273,9 @@ public final class Drifter extends Mob {
         if (drawn != isDrawn()) {
             entityData.set(DRAWN, drawn);
         }
-        entityData.set(HEARS, heard.isPresent());
         steer(level, drawn, tuning);
         swell(level, heard, drawn, tuning);
+        entityData.set(LIVE, heard.isPresent() && !sinking);
         if (heard.isPresent() && swellTicks() >= tuning.armTicks() && setOff(level, heard.get(), tuning)) {
             pop(level, false);
             return;
@@ -415,7 +420,7 @@ public final class Drifter extends Mob {
         float pitch = 0.9f + random.nextFloat() * 0.2f;
         hissIn = tuning.hissTicks() / 2 + random.nextInt(tuning.hissTicks() / 2 + 1);
         if (swell > 0) {
-            boolean held = !entityData.get(HEARS);
+            boolean held = isHeld();
             volume = held ? HISS_VOLUME_HELD : HISS_VOLUME_DRAWN;
             pitch = held ? SWELL_PITCH : SWELL_PITCH + SWELL_PITCH_RISE * swell;
             hissIn = SWELL_HISS_TICKS;

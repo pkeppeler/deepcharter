@@ -37,7 +37,7 @@ final class SporeGasParticles {
                         (_, level, x, y, z, reach, _, _, _) -> new Edge(level, new Vec3(x, y, z), reach));
         ParticleProviderRegistry.getInstance()
                 .register(
-                        CreatureRegistry.SPORE_MOTE,
+                        DrifterAssets.GAS_EDGE,
                         sprites -> (_, level, x, y, z, dx, dy, dz, random) ->
                                 new Mote(level, new Vec3(x, y, z), new Vec3(dx, dy, dz), sprites.get(random)));
     }
@@ -59,7 +59,7 @@ final class SporeGasParticles {
                 Vec3 from = new Vec3(x, y, z).add(out.scale(START * reach));
                 if (level.getBlockState(BlockPos.containing(from)).isAir()) {
                     Vec3 drift = out.scale((1 - START) * reach / MOTE_TICKS);
-                    level.addParticle(CreatureRegistry.SPORE_MOTE, from.x, from.y, from.z, drift.x, drift.y, drift.z);
+                    level.addParticle(DrifterAssets.GAS_EDGE, from.x, from.y, from.z, drift.x, drift.y, drift.z);
                 }
             }
             if (++age >= lifetime) {
