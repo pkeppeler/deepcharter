@@ -73,6 +73,7 @@ import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -790,7 +791,19 @@ public class TowJobTest {
             long start = balance(helper, hauler);
             PodEntity home =
                     bringToTheBay(helper, wrecksOf(helper, idOf(helper, hauler)).getFirst());
+            // #2482: a part a member fitted to her on the way is theirs, and stays when she is taken.
+            CharterId charter = idOf(helper, hauler);
+            PodComponents.install(home, ComponentItems.mint(server(helper), ComponentTrack.DRILL, 1, charter));
+            PartLabel fitted = PodComponents.partOf(home, ComponentTrack.DRILL).orElseThrow();
             look(home);
+            List<ItemEntity> left = server(helper)
+                    .overworld()
+                    .getEntitiesOfClass(
+                            ItemEntity.class,
+                            new AABB(hangarAnchor(helper)).inflate(12),
+                            item -> ComponentItems.labelOf(item.getItem()).equals(Optional.of(fitted)));
+            expect(helper, left.size() == 1, "the part fitted to the job's wreck should be left, got %s", left);
+            left.forEach(Entity::discard);
             expect(
                     helper,
                     home.isRemoved() && balance(helper, hauler) - start == HangarTuning.DEFAULT.jobBounty(),

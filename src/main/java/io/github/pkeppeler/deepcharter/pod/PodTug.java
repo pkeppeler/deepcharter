@@ -79,9 +79,13 @@ public final class PodTug {
         if (!tug.chassis().isTug() || tug.level().isClientSide()) {
             throw new IllegalArgumentException("only a server's rescue tug retires: " + tug);
         }
+        // Two reasons can come in one tick, and its parts stay on it until the tick's end: they drop once.
+        if (retiring(tug)) {
+            return;
+        }
         spill(tug);
         PodTowing.releaseTowed(tug);
-        RETIRING.putIfAbsent(tug, why);
+        RETIRING.put(tug, why);
     }
 
     /** Whether the tug's tow cable is still in its hold: without it the tug is not paid back (#2271). */

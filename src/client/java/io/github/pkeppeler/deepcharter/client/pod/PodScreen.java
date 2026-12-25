@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.pod.mixin.SlotPositionAccess;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -12,6 +13,7 @@ import io.github.pkeppeler.deepcharter.ore.LooseOre;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -510,12 +512,17 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         ComponentTrack track = part.track();
         SlottedMenu.RuleSlot slot = menu.partSlot(track);
         // A pod with no papers takes no unit. Whose pod another is the client cannot tell, so the lines say no "your".
-        boolean registered = menu.pod().flatMap(PodComponents::registration).isPresent();
-        if (!registered || !slot.hasItem() || slot.rule().refusal(unit).isPresent()) {
+        Optional<PodEntity> pod = menu.pod();
+        Optional<CharterId> owner = pod.flatMap(PodComponents::registration).map(PodComponents.Registration::owner);
+        if (owner.isEmpty() || !slot.hasItem() || slot.rule().refusal(unit).isPresent()) {
             return Optional.empty();
         }
         if (part.label().isPresent()) {
-            return Optional.of(Component.translatable("screen.deepcharter.pod.replaces_dropped"));
+            // A void part of another charter drops at the pod: it is not handed to the player.
+            boolean own =
+                    PodComponents.partOf(pod.orElseThrow(), track, owner.get()).isPresent();
+            return Optional.of(Component.translatable(
+                    own ? "screen.deepcharter.pod.replaces_dropped" : "screen.deepcharter.pod.replaces_void"));
         }
         int tier = part.tier();
         // Only a void part of another charter is under a tier 1 unit that fits.

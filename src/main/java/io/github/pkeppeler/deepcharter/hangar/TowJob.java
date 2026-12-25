@@ -609,6 +609,7 @@ public final class TowJob {
         for (ItemStack stowed : PodStores.takeAll(wreck, HoldReason.TAKEN_BACK)) {
             wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
         }
+        PodComponents.dropParts(wreck);
         Pods.remove(wreck, PodReason.TAKEN_BACK);
         tellCharter(
                 server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty.dollars())));

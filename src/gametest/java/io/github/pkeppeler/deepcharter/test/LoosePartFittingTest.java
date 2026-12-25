@@ -348,6 +348,15 @@ public class LoosePartFittingTest {
         aTugLeaving(helper, tug -> PodTug.retire(tug, PodReason.LOST));
     }
 
+    /** Its hull can give out on the tick it docks: the second retirement drops nothing more. */
+    @GameTest
+    public void aTugRetiredTwiceInOneTickDropsItsTankOnce(GameTestHelper helper) {
+        aTugLeaving(helper, tug -> {
+            PodTug.retire(tug, PodReason.TAKEN_BACK);
+            PodTug.retire(tug, PodReason.LOST);
+        });
+    }
+
     private static void aTugLeaving(GameTestHelper helper, Consumer<PodEntity> leave) {
         Scene scene = Scene.of(helper);
         try {
