@@ -54,14 +54,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The cost pair measures only the bands a change can reach (#2451, ADR 0124), which {@code tools/cost_reach.py} works out from the data
- * files. Here the running game says what each window's world generates from, and every file of it must be in the tool's answer for that
- * band ({@value #TABLE}, which {@code test_cost_reach.py} holds equal to the tool): a reach that is too narrow fails.
+ * The cost pair measures only the bands a change can reach (#2451, ADR 0124), which {@code tools/cost_reach.py} works
+ * out from the data files. Here the running game says what each window's world generates from, and every file of it
+ * must be in the tool's answer for that band ({@value #TABLE}, which {@code test_cost_reach.py} holds equal to the
+ * tool): a reach that is too narrow fails.
  *
- * <p>The game's side shares nothing with the tool. The biomes are those the generator's own resolver gives in the window's rows. From
- * them, the noise settings and the structure sets, {@link Collector} walks the objects themselves, field by field, and takes down every
- * registry entry and tag it meets, whatever kind of field holds it. What Java looks up by name while it generates is in no object, and
- * is {@code test_cost_reach.py}'s to hold.
+ * <p>The game's side shares nothing with the tool. The biomes are those the generator's own resolver gives in the
+ * window's rows. From them, the noise settings and the structure sets, {@link Collector} walks the objects
+ * themselves, field by field, and takes down every registry entry and tag it meets, whatever kind of field holds it.
+ * What Java looks up by name while it generates is in no object, and is {@code test_cost_reach.py}'s to hold.
  */
 public class CostReachTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(CostReachTest.class);
@@ -190,8 +191,8 @@ public class CostReachTest {
     }
 
     /**
-     * The committed table: each file to the bands it reaches, split by spaces, {@value #EVERY}, or {@code unplaced} for one the tool
-     * finds in no window's world.
+     * The committed table: each file to the bands it reaches, split by spaces, {@value #EVERY}, or {@code unplaced}
+     * for one the tool finds in no window's world.
      */
     private static Map<String, String> table() throws IOException {
         Map<String, String> table = new TreeMap<>();
@@ -211,8 +212,8 @@ public class CostReachTest {
     /** Walks an object graph by its fields and takes down each registry entry and tag in it, by data folder. */
     private static final class Collector {
         /**
-         * Where the walk stops: a block, an item and the like is code; a codec, a registry and a level hold the whole game. The biome
-         * source names every band's biomes, and {@link #biomesIn} asks it instead.
+         * Where the walk stops: a block, an item and the like is code; a codec, a registry and a level hold the whole
+         * game. The biome source names every band's biomes, and {@link #biomesIn} asks it instead.
          */
         private static final List<Class<?>> ENDS = List.of(
                 Block.class,
@@ -265,10 +266,11 @@ public class CostReachTest {
                     set.forEach(this::add);
                 }
                 case Collection<?> collection -> collection.forEach(this::add);
-                case Map<?, ?> map -> map.forEach((key, value) -> {
-                    add(key);
-                    add(value);
-                });
+                case Map<?, ?> map ->
+                    map.forEach((key, value) -> {
+                        add(key);
+                        add(value);
+                    });
                 case Optional<?> optional -> optional.ifPresent(this::add);
                 default -> visitFields(object);
             }
@@ -295,7 +297,9 @@ public class CostReachTest {
                     || ENDS.stream().anyMatch(end -> end.isInstance(object))) {
                 return;
             }
-            for (Class<?> level = type; level != null && !level.getName().startsWith("java."); level = level.getSuperclass()) {
+            for (Class<?> level = type;
+                    level != null && !level.getName().startsWith("java.");
+                    level = level.getSuperclass()) {
                 for (Field field : level.getDeclaredFields()) {
                     // A feature keeps the tags its code reads in constants.
                     if (!field.getType().isPrimitive()
