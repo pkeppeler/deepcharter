@@ -933,17 +933,11 @@ public class UpgradeTerminalTest {
                         buy(scene, ComponentTrack.ENGINE, 2),
                         "tier 2 over a void tier 2");
                 expectEqual(helper, "nothing charged", 10_000, balance(helper, scene));
-                if (PartFitting.check(
-                                scene.player(),
-                                scene.pod(),
-                                new PartFitting.Fittable(ComponentTrack.ENGINE, 1, Optional.empty()))
-                        .isPresent()) {
+                PartFitting.Fittable unit = new PartFitting.Fittable(ComponentTrack.ENGINE, 1, Optional.empty());
+                if (PartFitting.check(scene.player(), scene.pod(), unit).isPresent()) {
                     throw failure(helper, "the unit should fit over the void part");
                 }
-                PartFitting.fit(
-                        scene.player(),
-                        scene.pod(),
-                        new PartFitting.Fittable(ComponentTrack.ENGINE, 1, Optional.empty()));
+                PartFitting.fit(scene.player(), scene.pod(), unit);
                 expectDone(helper, buy(scene, ComponentTrack.ENGINE, 2), "buying tier 2 over the fitted unit");
                 expectEqual(
                         helper,

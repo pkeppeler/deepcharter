@@ -4069,9 +4069,9 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 
 - **It may skip tiers.** The charter climbed the ladder when it bought the part, and the lower tiers were traded in (#1661). Asking for the tier below would leave every tier 2 part as dead as before. Move Parts skips tiers too.
 - **A loose part carries nothing in.** The pod keeps its litres, up to the new tank's size, and the damage it has taken, as with Move Parts. A part may have been on a pod before, so a fill would make fuel and repairs from nothing. A unit and a purchase still fill.
-- **The part it replaces drops.** A unit uses the old part up; a loose part is the charter's own property changing pods, as with Move Parts, so nothing vanishes. An equal or better part is refused.
+- **The part it replaces goes to the pilot's pack,** or to their feet when the pack is full. A unit uses the old part up; a loose part is the charter's own property changing pods, as with Move Parts, so nothing vanishes. An equal or better part is refused.
 
-A dropped part, from a scrap or a swap, does not despawn. Lava and the void still take it. A stock part is no item: a scrap drops one part at most for each track that had one fitted.
+A part that a scrap, a tug or a swap leaves on the ground does not despawn. Lava and the void still take it. A stock part is no item: a scrap drops one part at most for each track that had one fitted.
 
 **The economy.** Per wreck lost in the middle of layers 1 to 4 ([what losing a pod costs](#what-losing-a-pod-costs-2419-user-decision)):
 

@@ -466,31 +466,21 @@ public class PartFittingTest {
         try {
             CharterId charter = charterOf(helper, scene.player());
             PodEntity mole = pod(helper, scene, Optional.of(charter));
+            PartFitting.Fittable sensor = new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty());
             expect(
                     helper,
-                    PartFitting.check(
-                                    scene.player(),
-                                    mole,
-                                    new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty()))
+                    PartFitting.check(scene.player(), mole, sensor)
                             .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
                     "a sensor on a Mole is refused with %s",
-                    PartFitting.check(
-                            scene.player(),
-                            mole,
-                            new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty())));
+                    PartFitting.check(scene.player(), mole, sensor));
             // The listener, the other navigator's part, is refused for the same cause, and the line names it.
+            PartFitting.Fittable listener = new PartFitting.Fittable(ComponentTrack.LISTENER, 1, Optional.empty());
             expect(
                     helper,
-                    PartFitting.check(
-                                    scene.player(),
-                                    mole,
-                                    new PartFitting.Fittable(ComponentTrack.LISTENER, 1, Optional.empty()))
+                    PartFitting.check(scene.player(), mole, listener)
                             .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
                     "a listener on a Mole is refused with %s",
-                    PartFitting.check(
-                            scene.player(),
-                            mole,
-                            new PartFitting.Fittable(ComponentTrack.LISTENER, 1, Optional.empty())));
+                    PartFitting.check(scene.player(), mole, listener));
             Component line = PartFitting.Refusal.NO_NAVIGATOR_SEAT.message(ComponentTrack.LISTENER, 1);
             expect(
                     helper,
@@ -511,16 +501,9 @@ public class PartFittingTest {
             PodComponents.register(prospector, charter);
             expect(
                     helper,
-                    PartFitting.check(
-                                    scene.player(),
-                                    prospector,
-                                    new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty()))
-                            .isEmpty(),
+                    PartFitting.check(scene.player(), prospector, sensor).isEmpty(),
                     "a sensor on a Prospector is refused with %s",
-                    PartFitting.check(
-                            scene.player(),
-                            prospector,
-                            new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty())));
+                    PartFitting.check(scene.player(), prospector, sensor));
             helper.succeed();
         } finally {
             scene.clean();
