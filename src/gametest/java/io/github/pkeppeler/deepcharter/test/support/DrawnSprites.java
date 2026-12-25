@@ -10,10 +10,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The GUI sprites a screen or the HUD draws, in the order drawn, with the box each covers on the screen in GUI pixels,
@@ -69,6 +72,20 @@ public final class DrawnSprites {
         public void blitSprite(
                 RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height, int color) {
             drawn.add(new Drawn(sprite, new Box(x, y, width, height)));
+        }
+
+        /** A widget's tooltip, its lines as they wrap. */
+        @Override
+        public void setTooltipForNextFrame(
+                Font font,
+                List<FormattedCharSequence> lines,
+                Optional<TooltipComponent> extra,
+                ClientTooltipPositioner positioner,
+                int x,
+                int y,
+                boolean replaceExisting,
+                @Nullable Identifier style) {
+            tooltips.add(lines.stream().map(DrawnText::plain).toList());
         }
 
         @Override

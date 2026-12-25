@@ -532,12 +532,19 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         addRenderableWidget(button);
     }
 
+    /** The first {@code count} code points of {@code name}: a cut never halves an emoji (#2012). */
+    private static String head(String name, int count) {
+        return name.substring(0, name.offsetByCodePoints(0, count));
+    }
+
     /** {@code labelKey} with {@code name}, cut and ended in ".." when a button {@code width} wide cannot hold it. */
     private Component namedLabel(String labelKey, String name, int width) {
         String upper = name.toUpperCase(Locale.ROOT);
         Component label = Component.translatable(labelKey, upper);
-        for (int kept = upper.length() - 1; kept >= 0 && overButton(label, width) > 0; kept--) {
-            label = Component.translatable(labelKey, upper.substring(0, kept).stripTrailing() + CUT);
+        for (int kept = upper.codePointCount(0, upper.length()) - 1;
+                kept >= 0 && overButton(label, width) > 0;
+                kept--) {
+            label = Component.translatable(labelKey, head(upper, kept).stripTrailing() + CUT);
         }
         return label;
     }
@@ -802,11 +809,12 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         }
         Component result = full;
         if (CrtText.width(font, full.getString()) > contentWidth(MARGIN)) {
-            String cut = name;
-            while (!cut.isEmpty() && CrtText.width(font, line.apply(cut + "...").getString()) > contentWidth(MARGIN)) {
-                cut = cut.substring(0, cut.length() - 1);
+            int kept = name.codePointCount(0, name.length());
+            while (kept > 0
+                    && CrtText.width(font, line.apply(head(name, kept) + "...").getString()) > contentWidth(MARGIN)) {
+                kept--;
             }
-            result = line.apply(cut + "...");
+            result = line.apply(head(name, kept) + "...");
         }
         fitKey = key;
         fitValue = result;
@@ -834,7 +842,17 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                     graphics, typewriter, contentLeft(MARGIN), greetingY(typewriter.text()), contentWidth(MARGIN));
         }
         int textY = crewShown ? greetingY(typewriter.text()) : statusY();
-        CrtDraw.glowText(graphics, font, statusLine().getString(), contentLeft(MARGIN), textY, tuning.phosphorColor());
+        String status = statusLine().getString();
+        CrtDraw.glowText(graphics, font, status, contentLeft(MARGIN), textY, tuning.phosphorColor());
+        // A charter name the status line cuts reads whole on the line's tooltip.
+        boolean over = mouseX >= contentLeft(MARGIN)
+                && mouseX < contentLeft(MARGIN) + CrtText.width(font, status)
+                && mouseY >= textY
+                && mouseY < textY + font.lineHeight;
+        state.map(ContractState::charter)
+                .filter(name -> over && !name.isEmpty() && !status.contains(name))
+                .ifPresent(name -> graphics.setTooltipForNextFrame(
+                        font, List.of(Component.literal(name)), Optional.empty(), mouseX, mouseY));
         List<Component> details = state.map(this::details).orElse(List.of());
         for (int i = 0; i < details.size(); i++) {
             CrtDraw.glowText(

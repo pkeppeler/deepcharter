@@ -98,21 +98,32 @@ public final class IncidentReportScreen extends CrtScreen {
     }
 
     /**
-     * How this report fits: its title across the content, its last line above FILED, and FILED in its button. The
-     * screen must be the open one, so that it measures in the font and the frame it draws in.
+     * How the line of {@code key} fits the width it has: the title across the content and FILED in its button; a line
+     * of the body wraps. The screen must be the open one, so that it measures in the font and the frame it draws in.
      */
+    // test-seam: the lang-fit gate (#2167) measures the report's lines against the room the screen lays out
+    public TextFit widthFit(String key) {
+        String room = "a report " + contentWidth(MARGIN) + " px wide";
+        return switch (key) {
+            case "screen.deepcharter.incident_report.title" ->
+                new TextFit(
+                        CrtText.width(font, title.getString().toUpperCase(Locale.ROOT)) - contentWidth(MARGIN), room);
+            case "screen.deepcharter.incident_report.filed" ->
+                new TextFit(
+                        CrtText.width(font, Component.translatable(key).getString())
+                                - CrtButton.labelRoom(BUTTON_WIDTH),
+                        room);
+            default -> TextFit.NOT_DRAWN;
+        };
+    }
+
+    /** How far this report's text reaches past the top of FILED. */
     // test-seam: the lang-fit gate (#2167) measures the report at its longest against the room the screen lays out
-    public TextFit reportFit() {
+    public TextFit depthFit() {
         int lines = CrtText.wrap(font, body.text(), contentWidth(MARGIN)).size();
         int bottom = bodyTop() + lines * (font.lineHeight + CrtTuning.current().lineSpacing());
-        int heading = CrtText.width(font, title.getString().toUpperCase(Locale.ROOT)) - contentWidth(MARGIN);
-        int filed = CrtText.width(
-                        font,
-                        Component.translatable("screen.deepcharter.incident_report.filed")
-                                .getString())
-                - CrtButton.labelRoom(BUTTON_WIDTH);
         return new TextFit(
-                Math.max(bottom - filedTop(), Math.max(heading, filed)),
+                bottom - filedTop(),
                 "a report " + contentWidth(MARGIN) + " px wide whose text ends above FILED at y " + filedTop());
     }
 

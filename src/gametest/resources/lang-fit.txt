@@ -10,15 +10,20 @@
 #   (HandbookPageFlowClientTest);
 # - the chapter tabs: each carries its chapter's number;
 # - a terminal's risk lines (an outpost's notices): they wrap, and ScreenLayoutClientTest holds what they push down;
-# - the tooltips of the mod's buttons, the pod screen's slot tooltips and the HUD option's: they wrap.
+# - the tooltips of the mod's buttons, the pod screen's and the HUD option's: they wrap.
 #
-# One cut on purpose that is no lang line: the charter sidebar shows 14 characters of a charter's name, which keeps it
-# clear of the crosshair at 320 x 240 (CharterSidebar.NAME_CHARS). `/deepcharter charter list` shows the whole name.
+# Two cuts on purpose that are no lang line. The charter sidebar shows 14 characters of a charter's name, which keeps
+# it clear of the crosshair at 320 x 240 (CharterSidebar.NAME_CHARS), and the contract screen cuts a long name to its
+# button or status line. The whole name is on that button's or line's tooltip (ContractTerminalClientTest), and the
+# status line shows it to every member of the charter.
 #
 # <panel>  <glob> <glob> ...
 #   glob   a lang key; `*` is one dot-free segment of it, `**` any run of segments
 # truncate-ok <panel> <key or glob>  <reason>
 #   lines the panel cuts on purpose, with where the player reads them whole. A marker whose lines all fit fails as stale.
+# no-panel <screen class>  <reason>
+#   a screen with no panel: what keeps its text from being cut. "320 pass" is ScreenLayoutClientTest, which lays
+#   every screen it opens out again at 320 x 240 with the widest contents its fixture can give.
 
 contents_row    deepcharter.handbook.chapter.*.*.title
 note_row        deepcharter.handbook.note.*.title
@@ -80,3 +85,24 @@ tooltip         deepcharter.fuel.can.heavy deepcharter.upgrade.unit_tier.tooltip
 tooltip         item.deepcharter.*.tooltip.* item.deepcharter.part.* effect.deepcharter.overburdened.*
 tooltip         deepcharter.recording.* deepcharter.phonograph.label spec.deepcharter.*
 tooltip         deepcharter.handbook.quest.item_closed deepcharter.handbook.quest.item_closed.fix
+
+# The screens with no panel.
+no-panel CrtScreen              the base of the terminal screens, which draws no line of its own
+no-panel CrtMenuScreen          the base of the pod screen, whose lines wrap
+no-panel TerminalScreen         a greeting that wraps and an account line, held by the 320 pass
+no-panel OreProcessorScreen     its columns follow its contents: the 320 pass opens all four sheets at their widest
+no-panel RepairStationScreen    the 320 pass opens both tabs
+no-panel RecordsScreen          the 320 pass fills it with the longest names and figures
+no-panel TransmissionLogScreen  the 320 pass opens every transmission, whose text wraps
+no-panel PadScreen              the 320 pass fills it with the longest names and fares
+no-panel WaypointsScreen        the 320 pass lists the most there can be, and a name it cuts is the player's own
+no-panel WaypointScreen         the 320 pass opens it with the longest name
+no-panel ContinuityScreen       the 320 pass shows its largest numbers
+no-panel SpecSheetScreen        a sheet flows onto more pages, which SpecSheetClientTest walks at 320 x 240
+no-panel PodScreen              a slot grid whose tooltips wrap, held by the 320 pass
+no-panel RecipeConsoleScreen    its names are catalogue_name's, and the 320 pass opens it
+no-panel ScannerViewScreen      ScannerViewClientTest holds every line it writes at 320 x 240
+no-panel ExploredViewScreen     ExploredViewClientTest holds every line round its views at 320 x 240
+no-panel FuelPumpScreen         its panel comes with the second half of #2167
+no-panel HangarScreen           its panel comes with the second half of #2167
+no-panel HangarPaintScreen      its panel comes with the second half of #2167

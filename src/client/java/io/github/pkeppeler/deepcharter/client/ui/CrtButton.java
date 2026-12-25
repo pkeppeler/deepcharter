@@ -75,7 +75,9 @@ public final class CrtButton extends Button implements PanelButton {
     public static int labelRoom(int width) {
         if (PanelLook.drawn()) {
             PanelLook panel = PanelLook.current();
-            return width - panel.labelStart(0, 0, false) - PanelLook.LABEL_MARGIN;
+            // A centred label keeps the sprite's border clear on both sides.
+            int left = panel.buttonAlign() == 0 ? PanelLook.LABEL_MARGIN : panel.buttonPad();
+            return width - left - PanelLook.LABEL_MARGIN;
         }
         return width - 2;
     }

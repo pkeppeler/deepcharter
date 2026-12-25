@@ -226,6 +226,10 @@ public class LangFitClientTest implements FabricClientGameTest {
         List<Truncates> truncates = new ArrayList<>();
         for (String line : listLines()) {
             List<String> fields = FIELDS.splitToList(line);
+            // tools/tests/test_lang_fit.py holds the screens with no panel.
+            if (fields.getFirst().equals("no-panel")) {
+                continue;
+            }
             if (fields.getFirst().equals(TRUNCATE_OK)) {
                 if (fields.size() < 4) {
                     problems.add(LIST + ": `" + line + "` needs a panel, a key or glob and a reason");
@@ -314,6 +318,14 @@ public class LangFitClientTest implements FabricClientGameTest {
                 }
             }
         }
+        for (Room room : rooms) {
+            depths(room).forEach((what, fit) -> {
+                if (fit.over() > 0) {
+                    problems.add(what + " is " + fit.over() + " px too tall at "
+                            + room.size().name() + " (" + fit.room() + "): shorten one of its lines");
+                }
+            });
+        }
         client.gui.setScreen(null);
         for (Truncates truncate : truncates) {
             String line = TRUNCATE_OK + " " + truncate.panel() + " " + truncate.keys();
@@ -377,13 +389,33 @@ public class LangFitClientTest implements FabricClientGameTest {
         return room.handbook().noteRowFit(note, Component.translatable(key));
     }
 
-    /** The quest map of the chapter {@code key} is the title or the map note of. */
+    /** The words of the heading or the map note {@code key} is, on its chapter's map. */
     private static TextFit chapterMap(Room room, String key) {
         Integer number = room.chapterKeys().get(key);
         if (number == null) {
             throw new Unmeasurable("the title or map note of no shipped chapter");
         }
-        return room.handbook().chapterMapFit(number);
+        return room.handbook().chapterWordFit(number);
+    }
+
+    /**
+     * How deep the pages and reports whose height is theirs as a whole reach: a page too tall is one problem, not one a
+     * line.
+     */
+    private static Map<String, TextFit> depths(Room room) {
+        Map<String, TextFit> depths = new LinkedHashMap<>();
+        room.handbook()
+                .pageDepths(WIDEST_PLAYER, Component.literal(WIDEST_CHARTER))
+                .forEach((page, fit) -> depths.put("the handbook's " + page, fit));
+        for (int number = 1; number <= room.lastChapter(); number++) {
+            depths.put("the quest map of chapter " + number, room.handbook().chapterDepthFit(number));
+        }
+        for (String variant : REPORTS) {
+            depths.put(
+                    "the incident report, " + variant,
+                    incidentScreen(room, variant).depthFit());
+        }
+        return depths;
     }
 
     /**
@@ -402,12 +434,14 @@ public class LangFitClientTest implements FabricClientGameTest {
         return open(room, new ContractScreen(view)).lineFit(key, WIDEST_CHARTER, WIDEST_PLAYER);
     }
 
+    /** The reports that between them hold every line of the incident report, each at its longest. */
+    private static final List<String> REPORTS = List.of("broken", "fuel", "ore", "visits.one", "more.one", "none");
+
     /**
-     * The incident report at its longest that shows {@code key}: every cause, every line the report holds, of the
-     * longest item's name, and the heaps.
+     * The incident report that shows the line {@code name}: every cause, every line the report holds, of the longest
+     * item's name, and the heaps.
      */
-    private static TextFit incidentReport(Room room, String key) {
-        String name = key.substring("screen.deepcharter.incident_report.".length());
+    private static IncidentReportScreen incidentScreen(Room room, String name) {
         IncidentReportPayload.Kind kind = name.equals("fuel")
                 ? IncidentReportPayload.Kind.FUEL
                 : name.equals("ore") ? IncidentReportPayload.Kind.ORE : IncidentReportPayload.Kind.BROKEN;
@@ -434,7 +468,14 @@ public class LangFitClientTest implements FabricClientGameTest {
                 none ? 0 : name.equals("more.one") ? 1 : 99,
                 none ? 0 : 99,
                 List.of(VisitCause.values()));
-        return open(room, new IncidentReportScreen(report, null)).reportFit();
+        return open(room, new IncidentReportScreen(report, null));
+    }
+
+    /** The width of the report's title and of its button; the lines of its body wrap. */
+    private static TextFit incidentReport(Room room, String key) {
+        String name = key.substring("screen.deepcharter.incident_report.".length());
+        IncidentReportScreen screen = incidentScreen(room, REPORTS.contains(name) ? name : "broken");
+        return screen.widthFit(key);
     }
 
     /** The tooltip line {@code key} is, with the widest figures and names the game gives it. */

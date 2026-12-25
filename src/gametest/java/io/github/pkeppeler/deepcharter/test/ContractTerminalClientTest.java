@@ -21,11 +21,14 @@ import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContractShown;
+import io.github.pkeppeler.deepcharter.test.support.DrawnSprites;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -33,7 +36,9 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -740,6 +745,25 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(context, two);
     }
 
+    /**
+     * The tooltip the contract screen shows with the cursor on the button {@code at} finds, its wrapped lines joined.
+     * A widget's tooltip shows from the frame after the one the cursor came on, so the cursor rests there a tick.
+     */
+    private static String tooltipOf(ClientGameTestContext context, Function<ContractScreen, Button> at) {
+        int[] middle = context.computeOnClient(client -> {
+            Button button = at.apply(ClientSession.screen(client, ContractScreen.class));
+            return new int[] {button.getX() + button.getWidth() / 2, button.getY() + button.getHeight() / 2};
+        });
+        ClientCursor.moveTo(context, middle[0], middle[1]);
+        context.waitTick();
+        return context.computeOnClient(client ->
+                DrawnSprites.of(ClientSession.screen(client, ContractScreen.class), middle[0], middle[1])
+                        .tooltips()
+                        .stream()
+                        .map(lines -> String.join(" ", lines))
+                        .collect(Collectors.joining(" ")));
+    }
+
     /** #2213: two long charter names cut to the same label keep the keys on their own button through a rebuild. */
     private static void theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(
             ClientGameTestContext context, TwoPlayerServer two) {
@@ -763,6 +787,23 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             open.setFocused(alike.get(1));
             return alike.get(1).getY();
         });
+        int alikeCount = 2;
+        List<String> read = new ArrayList<>();
+        for (int i = 0; i < alikeCount; i++) {
+            int index = i;
+            read.add(tooltipOf(
+                    context, open -> ContractShown.buttonsStarting(open, start).get(index)));
+        }
+        require(
+                read.stream()
+                        .sorted()
+                        .toList()
+                        .equals(List.of("Consolidated Deep Holdings Works", "Consolidated Deep Holdings Yards")),
+                "each cut button's tooltip is its charter's whole name, they read " + read);
+        require(
+                tooltipOf(context, open -> ContractShown.button(open, "JOIN: WALK IN WORKS"))
+                        .isEmpty(),
+                "a button that shows its name whole has no tooltip");
         String later = "Yet Another Hold";
         two.server()
                 .runOnServer(server ->

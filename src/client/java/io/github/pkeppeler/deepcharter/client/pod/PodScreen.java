@@ -530,7 +530,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 && menu.getCarried().isEmpty()) {
             Component swap = minecraft.options.keySwapOffhand.getTranslatedKeyMessage();
             graphics.setTooltipForNextFrame(
-                    font, Component.translatable("screen.deepcharter.pod.offhand", swap), mouseX, mouseY);
+                    font,
+                    ghostTooltip(font, Component.translatable("screen.deepcharter.pod.offhand", swap)),
+                    mouseX,
+                    mouseY);
         }
         ItemStack carried = menu.getCarried();
         PartUnits.trackOf(carried)

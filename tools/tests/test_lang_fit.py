@@ -14,7 +14,14 @@ panel that draws it. This keeps that list honest, pure Python so the CI `tool-te
 - a `truncate-ok <panel> <key or glob>  <reason>` line names a key the panel draws, with a reason of three words or
   more that is not a stock phrase. The reason is not judged past that: read it.
 
+- every screen class under `src/client` has a panel drawn in its file, or a `no-panel <Class>  <reason>` line.
+
 A glob's `*` is one dot-free segment of a key, `**` any run of them, as the client test reads it.
+
+What stays unseen, because this reads source text and not the program: a key built from parts at run time (but
+HandbookScreen's `tr` takes a literal only), a key held by another file and passed in, a `Component.literal` of
+English words, a row a screen outside the lists here draws from a lang key it already measured elsewhere, and a
+tooltip line added by a file whose other lines are not tooltips and whose key has no tooltip-like name.
 """
 import json
 import re
@@ -55,7 +62,9 @@ DRAW_SITES = {
 }
 CONTRACT_SCREEN = CLIENT / "io/github/pkeppeler/deepcharter/client/charter/terminal/ContractScreen.java"
 # A file that puts a line in a tooltip the game does not wrap.
-TOOLTIP_SOURCE = re.compile(r"ItemTooltipCallback\.EVENT|TooltipProvider\b[^;(]*\{|setTooltipForNextFrame")
+TOOLTIP_SOURCE = re.compile(
+    r"ItemTooltipCallback\.EVENT|TooltipProvider\b[^;(]*\{|setTooltipForNextFrame|appendHoverText|\bItemLore\b"
+    r"|DataComponents\.LORE")
 # Each such file, and whether every lang key it names whole is a tooltip line (a file that says other things too is
 # covered by TOOLTIP_KEY alone). PodScreen's tooltips are wrapped by its ghostTooltip.
 TOOLTIP_FILES = {
@@ -64,6 +73,8 @@ TOOLTIP_FILES = {
     "HandBreakClient.java": False, "HandbookScreen.java": False, "CatalogueEffects.java": False,
     "EffectsInInventoryLoadMixin.java": False, "PodScreen.java": False, "Recording.java": False, "UnitTier.java": True,
     "PartLabel.java": True, "OreWeight.java": True, "CargoWeight.java": True,
+    # A charter's name the status line cuts, no lang line.
+    "ContractScreen.java": False,
 }
 # The files whose lines those callbacks add.
 TOOLTIP_BUILDERS = ("MassTooltip.java", "OrePriceTooltip.java", "LoadTooltip.java", "PartLift.java",
@@ -76,17 +87,23 @@ WRAPPED_TOOLTIP = re.compile(r"options\..+|deepcharter\.upgrade\.tip\..+|screen\
 JAVA = (Path("src/main/java"), CLIENT)
 TRANSLATABLE = re.compile(r'translatable\(\s*"([a-z0-9_.]*[a-z0-9_])"')
 # The lang keys a terminal screen names whole.
-SCREEN_KEY = re.compile(r'"((?:screen\.deepcharter|block\.deepcharter)\.[a-z0-9_.]*[a-z0-9_])"')
+SCREEN_KEY = re.compile(r'"((?:[a-z_]+\.)?deepcharter\.[a-z0-9_.]*[a-z0-9_])"')
+SCREEN_CLASS = re.compile(r"\bclass (\w+)(?:<[^{]*?>)?\s+extends \w*Screen\b")
+NO_PANEL = "no-panel"
 TRUNCATE_OK = "truncate-ok"
 PENCIL_PATHS = Path("src/main/java/io/github/pkeppeler/deepcharter/handbook/PencilPaths.java")
 PENCIL_PATH = re.compile(r'new PencilPath\(\s*"([a-z0-9_]+)",\s*(\d+)')
-# `tr("x")`, a page's `stamp("x")` and `I18n.get("deepcharter.handbook.x")` in HandbookScreen are the key
-# deepcharter.handbook.x.
-HANDBOOK_ROW = re.compile(r'(?:\btr\(|\.stamp\(|I18n\.get\(\s*"deepcharter\.handbook\.)\s*"?([a-z0-9_]+\.[a-z0-9_.]+)"')
-HANDBOOK_BUTTON = re.compile(r'"(deepcharter\.handbook\.(?:screen\.(?!title")[a-z0-9_.]+|notes\.back|pencil\.tab))"')
-# The `tr` keys of HandbookScreen that the front_matter panel does not draw, with what keeps each from being cut.
+# `tr("x")` in HandbookScreen is the key deepcharter.handbook.x, as is a key it names whole.
+HANDBOOK_ROW = re.compile(r'(?:\btr\(\s*|"deepcharter\.handbook\.)"?([a-z0-9_]+\.[a-z0-9_.]*[a-z0-9_])"')
+# A `tr(` whose argument is no literal, so this cannot tell what it draws; the method's own declaration aside.
+HIDDEN_TR = re.compile(r'\btr\((?!\s*")(?!String )')
+BUTTON_KEY = re.compile(r"screen\.(?!title$).+|notes\.back|pencil\.tab")
+# The handbook keys that neither front_matter nor book_button draws, as globs, with what keeps each from being cut.
 HANDBOOK_ELSEWHERE = {
+    "screen.title": "the screen's narrated title, never drawn",
     "chapter.label": "wraps in a heading the map or the sheets make room for",
+    "chapter.deepcharter.**": "a chapter's text, which runs on to more sheets",
+    "**.margin": "margin_note and chapter_map measure them",
     "controls.label": "wraps in a heading the sheets make room for",
     "contents.done": "the stamp contents_row leaves room for",
     "contents.new": "the stamp contents_row leaves room for",
@@ -171,11 +188,12 @@ def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
             item = f"item.deepcharter.{path.stem}"
             names.add(item if item in keys else f"block.deepcharter.{path.stem}")
         return names
-    if panel == "front_matter":
+    if panel in ("front_matter", "book_button"):
         rows = set(HANDBOOK_ROW.findall((root / HANDBOOK_SCREEN).read_text(encoding="utf-8")))
-        return {f"deepcharter.handbook.{row}" for row in rows - HANDBOOK_ELSEWHERE.keys()}
-    if panel == "book_button":
-        return set(HANDBOOK_BUTTON.findall((root / HANDBOOK_SCREEN).read_text(encoding="utf-8")))
+        elsewhere = [glob_pattern(glob) for glob in HANDBOOK_ELSEWHERE]
+        rows = {row for row in rows if not any(p.fullmatch(row) for p in elsewhere)}
+        buttons = panel == "book_button"
+        return {f"deepcharter.handbook.{row}" for row in rows if bool(BUTTON_KEY.fullmatch(row)) == buttons}
     if panel == "chapter_map":
         return chapter_keys(root, "title") | {stem + ".margin" for stem in chapter_ids(root) if stem + ".margin" in keys}
     if panel == "pencil_box":
@@ -198,19 +216,41 @@ def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
     return None
 
 
-def read_list(root: Path) -> tuple[dict[str, list[str]], list[tuple[str, str, str]]]:
-    """The families, panel to globs, and the truncate-ok lines as (panel, key, reason)."""
+def screen_problems(root: Path, families: dict[str, list[str]], unpanelled: dict[str, str]) -> list[str]:
+    """Each screen class has a panel drawn in its file or says why it has none."""
+    found: list[str] = []
+    drawn_in = {site for panel in families for site in sites(panel)}
+    screens = set()
+    for path in sorted((root / CLIENT).rglob("*.java")):
+        for name in SCREEN_CLASS.findall(path.read_text(encoding="utf-8")):
+            screens.add(name)
+            if path.name not in drawn_in and name not in unpanelled:
+                found.append(f"{path.relative_to(root)}: the screen {name} has no panel of {LIST}; give it one, or a"
+                             f" `{NO_PANEL} {name}  <why none of its text can be cut>` line")
+    for name, reason in unpanelled.items():
+        if name not in screens:
+            found.append(f"{LIST}: {NO_PANEL} {name} names no screen class; remove it")
+        if len(reason.split()) < 3 or reason.lower().rstrip(".") in STOCK_REASONS:
+            found.append(f"{LIST}: {NO_PANEL} {name}: say why none of its text can be cut, in three words or more")
+    return found
+
+
+def read_list(root: Path) -> tuple[dict[str, list[str]], list[tuple[str, str, str]], dict[str, str]]:
+    """The families, panel to globs, the truncate-ok lines as (panel, key, reason), and the no-panel screens."""
     families: dict[str, list[str]] = {}
     truncates = []
+    unpanelled: dict[str, str] = {}
     for line in (root / LIST).read_text(encoding="utf-8").splitlines():
         fields = line.split()
         if not fields or fields[0].startswith("#"):
             continue
-        if fields[0] == TRUNCATE_OK:
+        if fields[0] == NO_PANEL:
+            unpanelled[fields[1]] = " ".join(fields[2:])
+        elif fields[0] == TRUNCATE_OK:
             truncates.append((fields[1] if len(fields) > 1 else "", fields[2] if len(fields) > 2 else "", " ".join(fields[3:])))
         else:
             families.setdefault(fields[0], []).extend(fields[1:])
-    return families, truncates
+    return families, truncates, unpanelled
 
 
 def markers(root: Path) -> dict[str, list[str]]:
@@ -231,8 +271,14 @@ def sites(panel: str) -> tuple[str, ...]:
 
 def problems(root: Path) -> list[str]:
     keys = lang_keys(root)
-    families, truncates = read_list(root)
-    found: list[str] = []
+    families, truncates, unpanelled = read_list(root)
+    found: list[str] = screen_problems(root, families, unpanelled)
+    handbook = root / HANDBOOK_SCREEN
+    if handbook.exists():
+        text = handbook.read_text(encoding="utf-8")
+        for match in HIDDEN_TR.finditer(text):
+            number = text.count("\n", 0, match.start()) + 1
+            found.append(f"{HANDBOOK_SCREEN}:{number}: `tr` takes a literal, so that what it draws can be checked")
     for panel, globs in families.items():
         shown = drawn(root, panel, keys)
         if shown is None:
@@ -397,6 +443,20 @@ class FixtureTest(unittest.TestCase):
         self.assertIn(f"{LIST}: tooltip draws a.new.line, which none of its globs match; widen a glob or add one", found)
         self.assertIn(f"{CLIENT / 'Extra.java'}: puts a line in a tooltip; add it to TOOLTIP_FILES and, for a client"
                       " file, DRAW_SITES", found)
+
+    def test_a_hidden_tr_a_new_screen_and_a_stale_no_panel_line_fail(self):
+        self.handbook()
+        self.write(str(HANDBOOK_SCREEN), 'class HandbookScreen {\n'
+                   '    static Component tr(String key) { return null; }\n'
+                   '    void f() { tr(flag ? "a.b" : "c.d"); }\n'
+                   '    void g() { margin(graphics, "deepcharter.handbook.slip.margin"); }\n}\n')
+        self.write(str(CLIENT / "New.java"), "public final class NewScreen extends CrtScreen {\n}\n")
+        self.write(str(LIST), self.FAMILIES + "no-panel GoneScreen  it wraps every line\n")
+        self.assertEqual([
+            f"{CLIENT / 'New.java'}: the screen NewScreen has no panel of {LIST}; give it one, or a"
+            " `no-panel NewScreen  <why none of its text can be cut>` line",
+            f"{LIST}: no-panel GoneScreen names no screen class; remove it",
+            f"{HANDBOOK_SCREEN}:3: `tr` takes a literal, so that what it draws can be checked"], problems(self.root))
 
     def test_an_unknown_panel_fails(self):
         self.write(str(LIST), self.FAMILIES + "new_panel  item.deepcharter.*\n")

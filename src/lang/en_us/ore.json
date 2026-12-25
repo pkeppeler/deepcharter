@@ -34,7 +34,7 @@
   "deepcharter.ore.tooltip.heavy": "Heavy: a load of it slows you.",
   "deepcharter.ore.tooltip.mass": "Mass %s",
   "effect.deepcharter.overburdened": "Ore/Fuel",
-  "effect.deepcharter.overburdened.counts": "Ore, coal, charcoal, biofuel and fuel cans carried count",
+  "effect.deepcharter.overburdened.counts": "Ore, coal, charcoal, biofuel and fuel cans you carry count",
   "effect.deepcharter.overburdened.fix": "Stow it in your pod to walk freely",
   "effect.deepcharter.overburdened.grip": "A Retained's grip adds %s",
   "effect.deepcharter.overburdened.load": "Mass %1$s, walking %2$s%% slower",

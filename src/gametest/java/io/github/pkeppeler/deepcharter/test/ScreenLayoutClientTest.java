@@ -23,14 +23,17 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
+import io.github.pkeppeler.deepcharter.client.market.LinesButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
+import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtMenuScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
+import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
@@ -98,12 +101,14 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
@@ -177,6 +182,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
 
     private static final int HEIGHT = 240;
     private static final BlockPos POS = new BlockPos(0, 64, 0);
+    /** The processor's sheets the narrow pass has opened, by the key of the button that opens each. */
+    private static final Set<String> NARROW_SHEETS = new HashSet<>();
     /** A step that types out any intro in one go. */
     private static final double TYPING_SECONDS = 3600;
     /** The longest a charter or player name can be. */
@@ -338,9 +345,13 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     + ": " + cases.stream().map(Case::name).toList());
         }
         require(
+                NARROW_SHEETS.equals(
+                        Set.of("screen.deepcharter.processor.prices", "screen.deepcharter.processor.orders")),
+                "the narrow pass must open the processor's price sheet and order sheet, it opened " + NARROW_SHEETS);
+        require(
                 problems.isEmpty(),
-                problems.size() + " layout problem(s) at the default window, or of the pod switch at " + NARROW_WIDTH
-                        + ":\n" + String.join("\n", problems));
+                problems.size() + " layout problem(s) at the default window or at " + NARROW_WIDTH + ":\n"
+                        + String.join("\n", problems));
     }
 
     /** The gate must fail on a screen that overflows, or a green run says nothing. */
@@ -534,6 +545,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         problems.addAll(context.computeOnClient(client -> sizeProblem(screenCase.name(), screen)));
         problems.addAll(
                 context.computeOnClient(client -> problemsOf(screenCase.name(), screen, screenCase.scrollRegions())));
+        narrow(context, screenCase.name(), screen, screenCase.scrollRegions(), problems);
         System.out.println("[screen-layout] " + screenCase.name() + ": "
                 + screen.getClass().getSimpleName() + ", "
                 + context.computeOnClient(
@@ -542,7 +554,60 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             problems.addAll(variant.step().apply(context, screen));
             String name = screenCase.name() + " / " + variant.name();
             problems.addAll(context.computeOnClient(client -> problemsOf(name, screen, screenCase.scrollRegions())));
+            narrow(context, name, screen, screenCase.scrollRegions(), problems);
         }
+    }
+
+    /**
+     * The open {@code screen} laid out again at the narrowest GUI (#2167), with whatever its state holds, and on the
+     * ore processor the sheets that open from there; then back at the default window.
+     */
+    private static void narrow(
+            ClientGameTestContext context, String name, Screen screen, List<Box> scrollRegions, List<String> problems) {
+        String narrow = name + " at " + NARROW_WIDTH;
+        problems.addAll(context.computeOnClient(client -> {
+            screen.resize(NARROW_WIDTH, HEIGHT);
+            return problemsOf(narrow, screen, scrollRegions);
+        }));
+        if (screen instanceof OreProcessorScreen) {
+            narrowSheet(context, narrow, screen, "screen.deepcharter.processor.prices", problems);
+            narrowSheet(context, narrow, screen, "screen.deepcharter.processor.orders", problems);
+        }
+        context.runOnClient(client -> screen.resize(WIDTH, HEIGHT));
+    }
+
+    /** The processor's sheet behind the button {@code key} names, if the screen offers it, each of its pages. */
+    private static void narrowSheet(
+            ClientGameTestContext context, String name, Screen screen, String key, List<String> problems) {
+        String open =
+                context.computeOnClient(client -> Component.translatable(key).getString());
+        if (!context.computeOnClient(client -> offers(screen, open))) {
+            return;
+        }
+        context.clickScreenButton(open);
+        NARROW_SHEETS.add(key);
+        for (int page = 1; ; page++) {
+            String shown = name + " / " + open + " page " + page;
+            problems.addAll(context.computeOnClient(client -> problemsOf(shown, screen, List.of())));
+            if (!context.computeOnClient(client -> offers(screen, ">"))) {
+                break;
+            }
+            context.clickScreenButton(">");
+        }
+        // The page is the screen's own state: leave it on the first, where the case's own steps expect it.
+        while (context.computeOnClient(client -> offers(screen, "<"))) {
+            context.clickScreenButton("<");
+        }
+        context.clickScreenButton(context.computeOnClient(client ->
+                Component.translatable("screen.deepcharter.processor.back").getString()));
+    }
+
+    /** Whether {@code screen} shows a button labelled {@code label} that takes a press. */
+    private static boolean offers(Screen screen, String label) {
+        return ClientChecks.buttons(screen).stream()
+                .anyMatch(button -> button.visible
+                        && button.active
+                        && button.getMessage().getString().equals(label));
     }
 
     /**
@@ -609,6 +674,15 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             if (widget instanceof Button button) {
                 ClientChecks.labelClipped(button).ifPresent(problem -> problems.add(name + ": " + problem));
             }
+            // A two-line button's lines are what it draws, not its label.
+            if (widget instanceof LinesButton button) {
+                Font font = Minecraft.getInstance().font;
+                int room = CrtButton.labelRoom(button.getWidth());
+                button.lines().stream()
+                        .filter(line -> CrtText.width(font, line) > room)
+                        .forEach(line -> problems.add(name + ": the line '" + line + "' is "
+                                + (CrtText.width(font, line) - room) + " px wider than its button"));
+            }
         }
         List<AbstractWidget> interactive = ClientChecks.interactiveWidgets(screen);
         for (int i = 0; i < interactive.size(); i++) {
@@ -616,7 +690,11 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     .ifPresent(problem -> problems.add(name + ": " + problem));
         }
         finishTyping(screen);
+        List<Box> parked = parkedSlots(screen);
         for (Drawn drawn : DrawnText.of(screen)) {
+            if (parked.stream().anyMatch(slot -> overlaps(slot, drawn.box()))) {
+                continue;
+            }
             if (scrollRegions.stream().noneMatch(region -> contains(region, drawn.box()))) {
                 DrawnText.leavesScreen(screen, drawn).ifPresent(problem -> problems.add(name + ": " + problem));
             }
@@ -631,6 +709,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                             new Box(left, top, intField(container, "imageWidth"), intField(container, "imageHeight")))
                     .ifPresent(problem -> problems.add(name + ": " + problem));
             for (Slot slot : container.getMenu().slots) {
+                if (screen instanceof PodScreen pod && !pod.shows(slot)) {
+                    continue;
+                }
                 ClientChecks.boxLeavesScreen(screen, "slot " + slot.index, new Box(left + slot.x, top + slot.y, 16, 16))
                         .ifPresent(problem -> problems.add(name + ": " + problem));
             }
@@ -654,6 +735,29 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         } catch (ReflectiveOperationException e) {
             throw new LinkageError("CrtScreen has no field typewriters; the gate reads it by name", e);
         }
+    }
+
+    /**
+     * The slots of the pod screen's other view, which its narrow layout parks far off the screen: the only boxes the
+     * screen-edge rule passes over.
+     */
+    private static List<Box> parkedSlots(Screen screen) {
+        if (!(screen instanceof PodScreen pod)) {
+            return List.of();
+        }
+        int left = intField(pod, "leftPos");
+        int top = intField(pod, "topPos");
+        return pod.getMenu().slots.stream()
+                .filter(slot -> !pod.shows(slot))
+                .map(slot -> new Box(left + slot.x, top + slot.y, 16, 16))
+                .toList();
+    }
+
+    private static boolean overlaps(Box one, Box other) {
+        return other.x() < one.right()
+                && other.right() > one.x()
+                && other.y() < one.bottom()
+                && other.bottom() > one.y();
     }
 
     private static boolean contains(Box region, Box box) {
@@ -692,6 +796,11 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             } else if (type == TerminalTypes.UPGRADE_TERMINAL) {
                 variants = Stream.concat(upgradeTrackVariants(false).stream(), Stream.of(fuseVariant()))
                         .toList();
+            } else if (type == TerminalTypes.REPAIR_STATION) {
+                variants = List.of(new Variant("supplies", (context, screen) -> {
+                    context.clickScreenButton("SUPPLIES");
+                    return List.of();
+                }));
             } else if (type == TerminalTypes.ORE_PROCESSOR) {
                 // WITHDRAW ORE swaps the sheet for the list of ores, here all seven at the largest count.
                 variants = List.of(new Variant("withdraw list", (context, screen) -> {

@@ -63,7 +63,7 @@
   "screen.deepcharter.incident_report.dark": "The hall was dark.",
   "screen.deepcharter.incident_report.filed": "FILED",
   "screen.deepcharter.incident_report.fuel": "Taken from storage: %s x %s",
-  "screen.deepcharter.incident_report.heap": "Storage breached: %s salvage heap(s) hold it",
+  "screen.deepcharter.incident_report.heap": "Storage breached: contents in %s salvage heap(s)",
   "screen.deepcharter.incident_report.more": "and %s more kinds",
   "screen.deepcharter.incident_report.more.one": "and 1 more kind",
   "screen.deepcharter.incident_report.noise": "Machines heard: seal the shell or hang felt.",
