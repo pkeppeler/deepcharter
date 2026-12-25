@@ -61,10 +61,13 @@ final class DrifterLife {
     private static final int NEAR_TICKS = 150;
     /** How far before the seat a drifter hangs whose swell is held; the haze ends at 20. */
     private static final List<Double> HELD_BLOCKS = List.of(6.0, 12.0, 20.0);
-    /** Ticks it swells before the noise stops, and ticks shown after: the 40 it is held for, and it sinking back. */
+    /**
+     * Ticks it swells before the noise stops, and ticks shown after: the 40 it is held for, it sinking back, and a
+     * sac's next breath.
+     */
     private static final int SWELL_TICKS = 55;
 
-    private static final int HELD_TICKS = 90;
+    private static final int HELD_TICKS = 140;
 
     private final EvidenceScenario scenario;
     private final ClientGameTestContext context;

@@ -17,10 +17,10 @@ import net.minecraft.world.phys.Vec3;
  * and hangs. A sac that swells holds its breath, and lets none out.
  */
 public final class DrifterPuffs {
-    /** Specks in one puff at rest, and in one while it pants. */
+    /** Specks in one puff at rest, of the three to a breath, and in the one of a pant, which must be seen from afar. */
     private static final int SPECKS = 9;
 
-    private static final int SPECKS_PANTING = 5;
+    private static final int SPECKS_PANTING = 16;
     /** How wide the ring of gills is that they leave by, in blocks from its middle. */
     private static final double GILLS = 0.45;
     /** Blocks a tick they leave at, down and out, before the air slows them. */
