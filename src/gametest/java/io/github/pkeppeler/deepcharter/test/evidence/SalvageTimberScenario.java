@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -51,12 +52,13 @@ public class SalvageTimberScenario extends EvidenceScenario {
     private static final int CLEAR_SOUTH = 13;
     private static final int CLEAR_HEIGHT = 6;
     private static final int LAMP = 12;
-    /** Where each wall of the row starts, in blocks east of the row's west end: the kit, stalk, salvage and oak. */
+    /** Where each wall starts, in blocks east of the row's west end: kit, stalk, salvage and oak. */
     private static final int[] WALL_WEST = {0, 7, 12, 17};
     /** The least block light on the face of a wall in the lamp still: its lamp hangs four blocks of light away. */
     private static final int LIT = 7;
 
     private static final int SETTLE_TICKS = 40;
+    private static final int LIGHT_TICKS = 100;
 
     @Override
     protected String name() {
@@ -75,10 +77,12 @@ public class SalvageTimberScenario extends EvidenceScenario {
                     server -> Colony.placed(server).orElseThrow().center().offset(TOWN_OFFSET));
             world.serverDo(server -> TextureTestWorld.loadChunks(TestLayers.level(server, 1), CAVE, 2));
             buildRow(world, 0, town);
-            shoot(world, "town", 0, town);
+            view(world, 0, town);
+            world.still("town");
             buildRow(world, 1, CAVE);
+            view(world, 1, CAVE);
             hangLamps(context, world);
-            shoot(world, "lamp", 1, CAVE);
+            world.still("lamp");
             shootIcons(context, world);
             frame(context);
         });
@@ -104,10 +108,10 @@ public class SalvageTimberScenario extends EvidenceScenario {
                 level.setBlock(CAVE.offset(west + 1, 3, 3), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
             }
         });
-        ClientWait.until(
-                context,
-                "the lamps' light on every wall of the row",
-                client -> TestLayers.clientIsIn(client, 1) && lit(Objects.requireNonNull(client.level)));
+        context.waitTicks(LIGHT_TICKS); // tick-wait: the lamps' light reaches the client with the ticks
+        ClientChecks.require(
+                context.computeOnClient(client -> lit(Objects.requireNonNull(client.level))),
+                "the lamps' light is on every wall of the row");
     }
 
     private static boolean lit(ClientLevel level) {
@@ -115,11 +119,10 @@ public class SalvageTimberScenario extends EvidenceScenario {
                 .allMatch(west -> level.getBrightness(LightLayer.BLOCK, CAVE.offset(west + 1, 1, 1)) >= LIT);
     }
 
-    /** Looks north at the middle of the row from south of it, and shoots the still. */
-    private static void shoot(TextureTestWorld world, String still, int layer, BlockPos origin) {
+    /** Looks north at the middle of the row from south of it. */
+    private static void view(TextureTestWorld world, int layer, BlockPos origin) {
         Vec3 row = Vec3.atLowerCornerOf(origin).add(10.5, 0, 0.5);
         world.view(layer, row.add(0, 2.4, 10.5), row.add(0, 1.8, 0), SETTLE_TICKS);
-        world.still(still);
     }
 
     private void shootIcons(ClientGameTestContext context, TextureTestWorld world) {
