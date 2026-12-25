@@ -129,19 +129,36 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
     }
 
-    /** At 320 wide there is one view: back from 3D it is the scan's own, wherever the crosshair was. */
+    /**
+     * At 320 wide there is one view: back from 3D it is the scan's own, wherever the crosshair was before, but for a
+     * cut that the player has set in 3D, which stays.
+     */
     private static void theLineOnTheVaultLeadsToIt(ClientGameTestContext context, ExploredViewScreen map) {
         int[] window = context.computeOnClient(client ->
                 new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
         context.getInput().resizeWindow(640, 480);
         context.waitTicks(5); // tick-wait: the window's new size reaches the screen
-        BlockPos away = context.computeOnClient(client -> map.crosshair().offset(30, -9, 0));
-        context.runOnClient(client -> map.moveTo(away));
+        BlockPos pod = context.computeOnClient(client -> map.crosshair());
+        BlockPos away = pod.offset(30, -9, 0);
+        context.runOnClient(client -> {
+            map.show3d(false);
+            map.moveTo(away);
+        });
+        XrayMapScene.show(context, map);
         RealInput.key(context, InputConstants.KEY_X, 0);
         context.waitTicks(3);
-        context.takeScreenshot("xray-scan-marks-vault-found");
         int vault = ScannerLook.current().finds().vaultMarkColor();
         require(!marks(context, map, vault).isEmpty(), "X from the line on the vault shows no vault");
+
+        XrayMapScene.show(context, map);
+        context.runOnClient(client -> map.moveTo(away));
+        int large = context.computeOnClient(client -> map.large());
+        RealInput.key(context, InputConstants.KEY_X, 0);
+        context.waitTicks(3);
+        BlockPos cut = context.computeOnClient(client -> map.crosshair());
+        require(cut.equals(away), "the cut set in 3D at " + away + " went to " + cut + " with X");
+        require(context.computeOnClient(client -> map.large()) == large, "and the view with it");
+        context.runOnClient(client -> map.moveTo(pod));
         XrayMapScene.show(context, map);
         context.getInput().resizeWindow(window[0], window[1]);
         context.waitTicks(5); // tick-wait: as above

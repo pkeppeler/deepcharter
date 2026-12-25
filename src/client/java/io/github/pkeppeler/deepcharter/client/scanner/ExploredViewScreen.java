@@ -179,6 +179,9 @@ public final class ExploredViewScreen extends Screen {
     /** Whether the large view shows the mine in 3D. */
     private boolean in3d;
 
+    /** The crosshair as it was when the 3D view was shown. */
+    private BlockPos cutBefore3d;
+
     /** Whether the player asked for 3D where it cannot be drawn, until they do something else. */
     private boolean saysRefused;
 
@@ -258,6 +261,7 @@ public final class ExploredViewScreen extends Screen {
         ClientExplored.show(ridden.level().dimension());
         ClientExplored.showCrew(features.crew());
         this.crosshair = pod;
+        this.cutBefore3d = pod;
         this.in3d = leftIn3d && features.xray();
         this.large = features.fromAbove() ? MapPlane.WEST_EAST : MapPlane.along(ridden.getDirection());
         for (MapPlane plane : MapPlane.values()) {
@@ -338,10 +342,12 @@ public final class ExploredViewScreen extends Screen {
         switch (tool) {
             case VIEW -> {
                 if (in3d
+                        && crosshair.equals(cutBefore3d)
                         && ScanMarks.current()
                                 .filter(ExploredViewScreen::isVaultMarked)
                                 .isPresent()) {
                     // The 3D view has sent the player here for the vault: only the scan's own view, cut at it, has it.
+                    // A cut that they have set since is what they come for instead.
                     ScanSlice scanned = scan().orElseThrow();
                     large = MapPlane.along(scanned.facing());
                     moveTo(scanned.origin());
@@ -365,6 +371,7 @@ public final class ExploredViewScreen extends Screen {
         boolean can = features.xray() && !xray.isRefused();
         saysRefused = show && features.xray() && !can;
         if (show && can && !in3d) {
+            cutBefore3d = crosshair;
             Pane pane = panes().getFirst();
             xray.scaleTo(pane.height(), perBlock());
             xray.open(middle3d());
@@ -1173,17 +1180,14 @@ public final class ExploredViewScreen extends Screen {
                 .line(near, near.add(0, 1, 0), pane.height())
                 .map(ends -> Math.hypot(ends.getLast().x - ends.getFirst().x, ends.getLast().y - ends.getFirst().y))
                 .orElse(0.0);
-        Optional<Integer> step = Arrays.stream(RULER_STEPS)
-                .boxed()
+        int step = Arrays.stream(RULER_STEPS)
                 .filter(blocks -> blocks * perBlock >= RULER_GAP)
-                .findFirst();
-        if (step.isEmpty()) {
-            return;
-        }
+                .findFirst()
+                .orElse(RULER_STEPS[RULER_STEPS.length - 1]);
         // From the first whole step at or under the top, which is over sea level where the pod is.
-        for (int depth = -Math.floorDiv(post.top() - surface, step.get()) * step.get();
+        for (int depth = -Math.floorDiv(post.top() - surface, step) * step;
                 surface - depth >= post.bottom();
-                depth += step.get()) {
+                depth += step) {
             int row = surface - depth;
             seenAt(pane, post.at(row + 0.5)).ifPresent(on -> {
                 int px = on.x();

@@ -151,6 +151,9 @@ public class XrayViewClientTest implements FabricClientGameTest {
             ClientGameTestContext context, ExploredViewScreen map, BlockPos find) {
         int[] middle = context.computeOnClient(client -> map.middle());
         zoom(context, map, middle, -30);
+        // All the names crowd here, and the pod's has its place first.
+        Collection<String> labels = context.computeOnClient(client -> map.labels());
+        require(labels.stream().anyMatch(label -> label.matches("POD -?[0-9,]+ M")), "no pod's depth in " + labels);
         String name = Component.translatable(FindKind.COLONY_RELICS.nameKey()).getString();
         String far = hover(context, map, find);
         require(far.startsWith(name), "the find from " + look(context, map)[2] + " blocks off, got " + far);
