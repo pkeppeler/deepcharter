@@ -169,6 +169,11 @@ public class DrifterClientTest implements FabricClientGameTest {
      * Then it starts again, and so does the flicker.
      */
     private static void aHeldSwellGoesSteady(ClientGameTestContext context, TestServerContext server, UUID id) {
+        // The client may be some ticks behind: it has to flicker first, or the light it rests at passes for a held one.
+        ClientWait.until(context, "the flicker of a swell", client -> {
+            Drifter drifter = requireDrifter(client, id);
+            return drifter.swellTicks() >= HALF_SWOLLEN && drifter.steady(1f) == 0f;
+        });
         DrifterNoise.stop();
         ClientWait.until(
                 context, "a steady light", client -> requireDrifter(client, id).steady(1f) == 1f);

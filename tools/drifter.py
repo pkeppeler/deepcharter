@@ -21,11 +21,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pngio  # noqa: E402
-from drifter_forms import chain, jellyfish, sac  # noqa: E402
+from drifter_forms import chain, jellyfish, kit, sac  # noqa: E402
 from stable_floats import dumps  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/deepcharter"
+MOTE = ASSETS / "textures/particle/spore_mote.png"
+MOTE_SIZE = 8
+# The colour of gas on the scanner and the sonar (theme/scanner.json, gasColor).
+GAS = (0xE0, 0x40, 0xE0)
 FORMS = {"jellyfish": jellyfish, "sac": sac, "chain": chain}
 
 
@@ -46,6 +50,17 @@ def form(ident):
     return model, skin, glow, animation
 
 
+def mote():
+    """The sprite of a mote at the edge of a burst drifter's gas: a soft round fleck in the scanner's gas violet."""
+    canvas = kit.Canvas(MOTE_SIZE)
+    middle = (MOTE_SIZE - 1) / 2
+    for y in range(MOTE_SIZE):
+        for x in range(MOTE_SIZE):
+            near = max(0.0, 1 - ((x - middle) ** 2 + (y - middle) ** 2) / (MOTE_SIZE / 2) ** 2)
+            canvas.set(x, y, (*kit.mix(GAS, (255, 214, 255), near * near), 255 * near))
+    return canvas.png()
+
+
 def build():
     files = {}
     for ident in FORMS:
@@ -55,6 +70,7 @@ def build():
         files[where["animation"]] = animation.encode()
         files[where["texture"]] = skin.png()
         files[where["glowmask"]] = glow.png()
+    files[MOTE] = mote()
     return files
 
 

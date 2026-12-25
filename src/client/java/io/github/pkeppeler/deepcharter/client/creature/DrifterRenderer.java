@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
@@ -24,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnimatable, Drifter, DrifterRenderState> {
     /** Blocks the tendrils of a jellyfish hang below, and a chain trails, past the hitbox. */
     private static final double CULL_MARGIN_BLOCKS = 3.0;
+    /** What is left of the flare of a swell that is held: below the lowest of its flicker. */
+    private static final float HELD_LIGHT = 0.3f;
 
     private final Map<DrifterVariant, DrifterAssets.Motions> motions;
 
@@ -44,6 +47,7 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
         state.drawn = drifter.isDrawn();
         state.variant = drifter.variant();
         state.swell = drifter.swell(partialTick);
+        state.steady = drifter.steady(partialTick);
         state.burst = drifter.burstAge(partialTick);
         super.extractRenderState(drifter, state, partialTick);
         light(state);
@@ -51,7 +55,8 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
 
     /**
      * The light of this frame. The flare grows with the swell and flickers on the clock of the loops, so its beat never
-     * quickens with the swell or as that sinks back.
+     * quickens with the swell or as that sinks back. Once the drifter hears nothing it goes steady and softer, so that
+     * going quiet is seen to work before the swell sinks.
      */
     private void light(DrifterRenderState state) {
         DrifterAssets.Motions motion = motionsOf(state);
@@ -60,8 +65,8 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
                 % motion.flicker().length());
         float swell = state.swell * motion.swell().length();
         state.light = 1f;
-        state.flare =
-                motion.swell().light(swell).y() * motion.flicker().light(clock).y();
+        float beat = Mth.lerp(state.steady, motion.flicker().light(clock).y(), HELD_LIGHT);
+        state.flare = motion.swell().light(swell).y() * beat;
         state.solid = 1f;
         if (state.burst > 0f) {
             Vector3fc burst = motion.burst().light(state.burst / SharedConstants.TICKS_PER_SECOND);
