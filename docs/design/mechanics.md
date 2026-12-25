@@ -1981,7 +1981,7 @@ Since #2206 pressing crates and fusing spoil into brick are the Brickworks' serv
 | | Scrap iron | Scrap copper | Redstone | Planks | Cloth |
 |---|---|---|---|---|---|
 | A crate patch (8 crates) | 8 | 8 | 4 | 16 | 4 |
-| **The whole wreck** (8 of its blocks are crates) | 20 | 14 | 7 | 16 | 8 |
+| **The whole wreck** (8 of its blocks are crates) | 19 | 14 | 7 | 16 | 8 |
 | A player's lot (24 crates) | 24 | 24 | 12 | 48 | 12 |
 
 Nothing else: no money, fuel, fuse or pod part. Its crates are the yard's own, so they may hold a ration or, rarely, a wax cylinder.
