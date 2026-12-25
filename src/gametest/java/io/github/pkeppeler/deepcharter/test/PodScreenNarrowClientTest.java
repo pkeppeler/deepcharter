@@ -130,19 +130,20 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                             client -> screen.shows(screen.getMenu().holdSlot(0))),
                     "a resize should keep the view");
         }
-        // The slot it came from is past the bay's size, so the stack goes to the first page.
+        // The slot it came from is past the bay's size, so the stack goes to the first page. It goes to another place
+        // there, because two quick clicks on one slot are a double click.
         turnPage(context, singleplayer, screen, "<", 0);
         SlotClicks.click(
                 context,
                 screen,
-                context.computeOnClient(client -> screen.getMenu().holdSlot(2)));
+                context.computeOnClient(client -> screen.getMenu().holdSlot(3)));
         onServer(
                 context,
                 singleplayer,
                 "the torches in the hold",
                 player -> PodScreenLayoutClientTest.pod(player, id)
                         .cargo()
-                        .stackAt(2)
+                        .stackAt(3)
                         .is(Items.TORCH));
         // The ore back to the pack, from the hold's first slot, and in again.
         Slot first = context.computeOnClient(client -> screen.getMenu().holdSlot(0));
@@ -161,8 +162,8 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
             ServerPlayer player = player(server);
             PodEntity pod = PodScreenLayoutClientTest.pod(player, id);
             String found = "hold " + pod.cargo().occupied() + ", first "
-                    + pod.cargo().stackAt(0) + ", third "
-                    + pod.cargo().stackAt(2) + ", second page " + pod.cargo().stackAt(TORCH_SLOT) + " and "
+                    + pod.cargo().stackAt(0) + ", fourth "
+                    + pod.cargo().stackAt(3) + ", second page " + pod.cargo().stackAt(TORCH_SLOT) + " and "
                     + pod.cargo().stackAt(LAST_SLOT) + ", spoil "
                     + PodLining.readable(pod).orElseThrow().spoil() + ", pack torches "
                     + player.getInventory().countItem(Items.TORCH) + " stone "
