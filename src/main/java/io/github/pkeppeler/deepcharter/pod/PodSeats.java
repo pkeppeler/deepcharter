@@ -237,9 +237,9 @@ public final class PodSeats {
 
     /** Server only: moves {@code rider} as {@link #offer} says, and returns it: a refusal moves nobody. */
     public static Swap swap(PodEntity pod, ServerPlayer rider) {
-        Swap offer = offer(pod, rider);
-        // Unreadable (never on a server's own unsaved value): nothing is written over it.
-        if (!offer.moves() || Versioned.readable(pod, STATE).isEmpty()) {
+        // Unreadable (never on a server's own unsaved value): nothing is written over it, and nobody moves.
+        Swap offer = Versioned.readable(pod, STATE).isPresent() ? offer(pod, rider) : Swap.NONE;
+        if (!offer.moves()) {
             return offer;
         }
         // Last in the order: who comes back from the launcher takes no one's seat.
