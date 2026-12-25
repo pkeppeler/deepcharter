@@ -23,20 +23,20 @@ status: accepted
 
 ## The numbers
 
-Counts, on made-up mines (`XrayMine`, 26,400 to 74,800 blocks of travel at tier 3) with caves, veins and crewmates' shafts. All the ore is shown.
+Counts, on made-up mines (`XrayMine`, 26,400 to 74,800 blocks of travel at tier 3) with caves, veins, gas, finds and crewmates' shafts. All the ore is shown.
 
 | | 6 shafts | Usual campaign, 17 shafts | 3 shafts, one scanned all round |
 |---|---|---|---|
 | Cubes | 10,892 | 28,077 | 12,214 |
-| Triangles, whole mine in view | 325,614 | 927,658 | 390,958 |
-| Triangles, a few levels in view | 149,360 | 220,436 | 222,688 |
-| Triangles, close | 87,080 | 98,256 | 204,010 |
-| Draw calls | 10 | 30 | 20 |
-| Buffers on the graphics card | 34 MB | 101 MB | 67 MB |
-| Workers, the whole mine, all threads together | 2.8 s | 5.8 s | 2.4 s |
-| Render thread, the whole mine, in all | 102 ms | 164 ms | 86 ms |
+| Triangles, whole mine in view | 358,282 | 1,014,616 | 418,258 |
+| Triangles, a few levels in view | 157,926 | 232,770 | 229,076 |
+| Triangles, close | 91,884 | 103,722 | 208,034 |
+| Draw calls | 14 | 42 | 35 |
+| Buffers on the graphics card | 34 MB | 101 MB | 84 MB |
+| Workers, the whole mine, all threads together | 3.0 s | 6.4 s | 2.9 s |
+| Render thread, the whole mine, in all, with putting the cubes in order at the start | 151 ms | 268 ms | 96 ms |
 
-- A mine twice the usual campaign's size has about 1.8 million triangles in view when whole. That was worked out from the prototype's counts and not drawn.
+- A mine twice the usual campaign's size has about 2 million triangles in view when whole. That was worked out from the prototype's counts and not drawn.
 - **One changed cube:** at most 7 cubes worked out again, 3 to 5 ms on a worker, and at most 12 uploads, 1 MB. It does not grow with the mine (`XrayModelClientTest`).
 - **Not measured on a real machine.** A cloud container renders in software. The aim is 60 frames a second for a usual campaign and never under 30 for the largest. `tools/record-evidence.sh xray-prototype` logs a machine's own times; in the game the view shows them with F3 on, and logs them when it closes.
 - Not run yet: Vulkan, which takes another branch of `XrayDraws`, and Sodium. The view uses no chunk or world rendering.
