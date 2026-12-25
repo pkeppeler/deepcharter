@@ -29,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pngio  # noqa: E402
+from stable_floats import stable  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/deepcharter"
@@ -1984,8 +1985,10 @@ def wreck_glow(model, glow, kind):
 
 def number(value):
     value = float(value)
-    if value == int(value):
-        return str(int(value)) if value != 0 else "0"
+    # The test for a whole number is on the stable value: an angle from atan2 a last digit off 45 would be written 45.0, not 45.
+    near = stable(value)
+    if near == int(near):
+        return str(int(near)) if near != 0 else "0"
     return repr(round(value, 4))
 
 
