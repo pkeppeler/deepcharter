@@ -31,7 +31,9 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>a building's shutter rolling up, {@code town.shutter}: the file of {@code town.lamps}, with its own subtitle
  *       (#2205)
  *   <li>the cab starting to flood and its air running low, {@code pod.cab_leak} and {@code pod.air_low} (#2171)
- *   <li>the suit's warning as its reserve runs low, {@code suit.warning} (#1700)
+ *   <li>an engine's soot scraped out, {@code repair.scrape}: the file of {@code repair.nanobots}, and the wreck
+ *       locator's find, {@code scanner.locator}: the file of {@code scanner.ping}, each with its own subtitle (#1700)
+ *   <li>the suit's warning as its reserve runs low, {@code suit.*} (#1700)
  * </ul>
  */
 public enum DeepSound {
@@ -78,10 +80,12 @@ public enum DeepSound {
     FUEL_RETURN_CHIME("fuel.return_chime"),
     FUEL_REFUEL("fuel.refuel"),
     REPAIR_NANOBOTS("repair.nanobots"),
+    REPAIR_SCRAPE("repair.scrape"),
     BREACH_RUMBLE("breach.rumble"),
     CAVE_IN_COLLAPSE("cave_in.collapse"),
     CAVE_IN_BOLT("cave_in.bolt"),
     SCANNER_PING("scanner.ping"),
+    SCANNER_LOCATOR("scanner.locator"),
     UI_TYPEWRITER("ui.typewriter"),
     UI_HOVER("ui.hover"),
     UI_SELECT("ui.select"),
@@ -97,8 +101,9 @@ public enum DeepSound {
     TRANSMISSION_MENACE("transmission.menace"),
     ALARM_FUEL_CRITICAL("alarm.fuel_critical"),
     ALARM_HULL_CRITICAL("alarm.hull_critical"),
-    /** The suit's reserve running low, then out: played higher as it empties. */
     SUIT_WARNING("suit.warning"),
+    /** The suit's reserve nearly gone, once a second, and low when it is spent. */
+    SUIT_CRITICAL("suit.critical"),
     MUSIC_LAYER_1("music.layer_1"),
     MUSIC_LAYER_2("music.layer_2"),
     MUSIC_TERMINAL("music.terminal"),

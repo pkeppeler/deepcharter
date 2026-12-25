@@ -211,9 +211,13 @@
     "ogg_sha256": "7233ab6d6b0356c03130479d0e8996b7e0e477026d2341a48b98513bab9cfe1e",
     "pcm_sha256": "110a9421b22a58b7090ada8e40366c4d1982c196b3abff4045cc72a6bbeaefa6"
   },
+  "suit/critical": {
+    "ogg_sha256": "177f42f3d78ce35b2278df8af6d36182a8fc6efabf7cda76e392131d7ac14305",
+    "pcm_sha256": "535c3c8d64e6ff812b4a8e18011cfa60905de55d95b545384487a7ce87a6e5a9"
+  },
   "suit/warning": {
-    "ogg_sha256": "746e0a132e5f6700ac7c47b16ea39eceb67cf46f03db7fb10596e08bae57bb77",
-    "pcm_sha256": "dd68cc19771da8fc1cc336723fecde0761ee97d513c3e668f8530cccee47a0ca"
+    "ogg_sha256": "640ae2cc5a545dca5bde5eaed8c5702564bbc50b445e9b1acc41da68569115d0",
+    "pcm_sha256": "55cb18d44b3a5ca198e5d787c4a3f4520a59c320b618935ef20b12ae5eb1dd20"
   },
   "terminal/hum_loop": {
     "ogg_sha256": "d0f96a28d0b20ec393b378376a90eea81c0693f9b0d61f08562536095c29da2c",
@@ -244,8 +248,8 @@
     "pcm_sha256": "dc245f34835732f609ba5b273b8b6cc415580a918a51e9533b8dd1145dc31253"
   },
   "ui/confirm": {
-    "ogg_sha256": "f4d0ebd2d1d1757f4c9b7ccc5dc80835e1f24737b0384e5da7d6b7f5aee3c400",
-    "pcm_sha256": "1a253268f8c9f7b941e34b01f640729893b20dcf148d0eee04822fd21d3c3081"
+    "ogg_sha256": "c46db0bfacbfcad23c924d4c1f543bcd047e14423587f650eddb8db8690a929b",
+    "pcm_sha256": "cec276671ed024425ccccc35eb5c33397297bd1499ea93ebc38e74eb30289969"
   },
   "ui/error": {
     "ogg_sha256": "ada5085bbd02d1b673fbbe432645fc55b30d7dcce64391600ebaa80af1d39ec8",

@@ -100,6 +100,7 @@ public final class HardLanding {
                     shown -> Component.translatable(
                             "deepcharter.pod.hard_landing", shown, Component.keybind("key.jump")),
                     DeepSound.POD_CRASH,
+                    PodCues.HitSound.BY_SIZE,
                     ParticleTypes.POOF,
                     16);
             PodEvents.HARD_LANDED.invoker().onHardLanded(pod);

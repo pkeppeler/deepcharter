@@ -297,7 +297,7 @@ class OwnCuesTest(unittest.TestCase):
     in its file, sits at its neighbours' level, and is told apart from what it can play beside. Loudness is the loudest 0.4 s of one play, in
     LUFS, as played: the file, times its sounds.json volume, times the volume of the call."""
 
-    # Each event with the volume and pitch of its loudest call: PodSonar's 2 is clamped to 1, SuitTicker's red beep plays at 0.6 and 1.8.
+    # Each event with the volume and pitch of its loudest call: PodSonar's 2 is clamped to 1.
     CALLS = {
         "cargo.collect": (1.0, 1.0),
         "cargo.full": (1.0, 1.0),
@@ -309,7 +309,8 @@ class OwnCuesTest(unittest.TestCase):
         "terminal.teleport": (1.0, 1.0),
         "transmission.incoming": (0.5, 1.0),
         "cave_in.bolt": (1.0, 1.0),
-        "suit.warning": (0.6, 1.8),
+        "suit.warning": (1.0, 1.2),
+        "suit.critical": (1.0, 0.6),
     }
     DRILLS = ("pod.engine_drill_side", "pod.engine_drill_down")
     ALARMS = ("fuel.low", "alarm.fuel_critical", "alarm.hull_critical")
@@ -373,6 +374,13 @@ class OwnCuesTest(unittest.TestCase):
             with self.subTest(event=event):
                 self.assertGreater(self.as_called(event), self.loudest("ambient.layer_2_loop") + 2)
                 self.assertLess(self.as_called(event), quietest_alarm - 3)
+
+    def test_the_suit_presses_harder_as_its_reserve_goes(self):
+        # SuitTicker: one rasp at 30 s, two each second at 10 s, and two drawn out when it is spent. A life hangs on it, so it is heard over a drill.
+        low, critical, spent = self.as_called("suit.warning"), self.loudest("suit.critical", pitch=1.2), self.as_called("suit.critical")
+        self.assertGreater(low, max(self.loudest(drill) for drill in self.DRILLS) + 1)
+        self.assertGreater(critical, low + 2)
+        self.assertGreater(spent, critical)
 
     def test_a_transmission_comes_in_as_loud_as_hals_radio(self):
         self.assertAlmostEqual(self.loudest("radio.hal", 0.5), self.as_called("transmission.incoming"), delta=1.0)

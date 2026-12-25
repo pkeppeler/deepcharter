@@ -80,6 +80,7 @@ public final class GasHazard {
                         taken,
                         shown -> Component.translatable("deepcharter.ore.gas_blast", shown),
                         DeepSound.POD_EXPLOSION,
+                        PodCues.HitSound.FIXED,
                         ParticleTypes.SNEEZE,
                         24);
             }

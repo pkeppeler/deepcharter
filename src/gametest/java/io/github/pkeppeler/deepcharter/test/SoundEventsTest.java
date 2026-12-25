@@ -101,7 +101,10 @@ public class SoundEventsTest {
             "transmission.incoming",
             "pod.crash",
             "cave_in.bolt",
-            "suit.warning");
+            "suit.warning",
+            "suit.critical",
+            "repair.scrape",
+            "scanner.locator");
 
     @GameTest
     public void everyMappedIdIsRegistered(GameTestHelper helper) throws IOException {
@@ -223,7 +226,8 @@ public class SoundEventsTest {
      * grip. So are a light going out and a fuse fizzling (#1937), {@code light.*}: the original has no flare,
      * no lamp that burns down and no fuse. Nor has it a fuse tin that turns up in the dig (#2193, {@code fuse.*}).
      * So is Hal keying his radio (#2203), {@code radio.*}: nobody talks to the pod in the original. So is the suit's
-     * warning (#1700), {@code suit.*}: nobody leaves the pod in it.
+     * warning (#1700), {@code suit.*}: nobody leaves the pod in it. So are
+     * soot scraped out ({@code repair.scrape}) and the wreck locator's find ({@code scanner.locator}): it has neither.
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
@@ -245,7 +249,9 @@ public class SoundEventsTest {
                 || path.startsWith("light.")
                 || path.startsWith("fuse.")
                 || path.startsWith("radio.")
-                || path.startsWith("suit.");
+                || path.startsWith("suit.")
+                || path.equals("repair.scrape")
+                || path.equals("scanner.locator");
     }
 
     /**

@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 import net.minecraft.core.particles.ParticleOptions;
@@ -33,25 +35,58 @@ public final class PodCues {
      */
     private static final Map<PodEntity, Long> TOLD_NO_BRAKE = new WeakHashMap<>();
 
+    /** Tick each pod last dropped an ore in its bin. Ephemeral as {@link #LAST_CUE} is. Server thread only. */
+    private static final Map<PodEntity, Long> LAST_DROP = new WeakHashMap<>();
+    /** The pods whose full hold has said so, until there is room again. Ephemeral as well. Server thread only. */
+    private static final Set<PodEntity> TOLD_FULL = Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** How a hit sounds: always the same, or louder and lower the more of the hull it took (#1700). */
+    public enum HitSound {
+        FIXED,
+        BY_SIZE
+    }
+
     private PodCues() {}
 
     public static void init() {
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::overloaded);
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::noBrake);
+        PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::roomAgain);
         PodEvents.ORE_KEPT.register(PodCues::oreKept);
     }
 
-    /** One drop in the bin for each slab whose ore the hold kept (#1700); ore a full hold loses makes no sound. */
+    /**
+     * One drop in the bin for a slab whose ore the hold kept (#1700), and none so soon after the last that a fast drill
+     * would rattle.
+     */
     private static void oreKept(PodEntity pod) {
+        long now = pod.level().getGameTime();
+        Long last = LAST_DROP.get(pod);
+        if (last != null && now - last < PodCuesTuning.DEFAULT.oreGapTicks()) {
+            return;
+        }
+        LAST_DROP.put(pod, now);
         float spread = PodCuesTuning.DEFAULT.orePitchSpread();
         float pitch = 1f + spread * (2f * pod.getRandom().nextFloat() - 1f);
         pod.level().playSound(null, pod, DeepSound.CARGO_COLLECT.event(), SoundSource.NEUTRAL, 1f, pitch);
     }
 
+    /** The first ore {@code pod}'s full hold loses is heard (#1700), and no other until there was room again. */
+    static void oreLost(PodEntity pod) {
+        if (TOLD_FULL.add(pod)) {
+            pod.level().playSound(null, pod, DeepSound.CARGO_FULL.event(), SoundSource.NEUTRAL, 1f, 1f);
+        }
+    }
+
+    private static void roomAgain(PodEntity pod) {
+        if (TOLD_FULL.contains(pod) && pod.cargoUsed() < PodStats.of(pod).cargoSlots()) {
+            TOLD_FULL.remove(pod);
+        }
+    }
+
     /**
      * Damages the hull and, when the damage rounds to 1 or more, tells every seated player ({@code message} of the
-     * rounded damage) and sounds and shows it at the pod. Riders are read first: a lethal hit ejects them. The crash
-     * sound tells the size of the hit: lower and louder the more of the hull it took (#1700).
+     * rounded damage) and sounds and shows it at the pod. Riders are read first: a lethal hit ejects them.
      *
      * @param burst the particles at the pod's middle, with their count
      */
@@ -61,6 +96,7 @@ public final class PodCues {
             float damage,
             IntFunction<Component> message,
             DeepSound sound,
+            HitSound loudness,
             ParticleOptions burst,
             int burstCount) {
         if (!(pod.level() instanceof ServerLevel level)) {
@@ -79,10 +115,10 @@ public final class PodCues {
                 player.sendOverlayMessage(line);
             }
         }
-        boolean crash = sound == DeepSound.POD_CRASH;
+        boolean bySize = loudness == HitSound.BY_SIZE;
         float weight = PodCuesTuning.DEFAULT.crashWeight(damage / pod.maxHull());
-        float volume = crash ? Mth.lerp(weight, PodCuesTuning.DEFAULT.crashLightVolume(), 1f) : 1f;
-        float pitch = crash
+        float volume = bySize ? Mth.lerp(weight, PodCuesTuning.DEFAULT.crashLightVolume(), 1f) : 1f;
+        float pitch = bySize
                 ? Mth.lerp(weight, PodCuesTuning.DEFAULT.crashLightPitch(), PodCuesTuning.DEFAULT.crashHeavyPitch())
                 : 1f;
         level.playSound(null, pod, sound.event(), SoundSource.NEUTRAL, volume, pitch);

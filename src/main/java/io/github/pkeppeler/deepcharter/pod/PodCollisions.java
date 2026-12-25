@@ -230,6 +230,7 @@ public final class PodCollisions {
                     damage,
                     shown -> Component.translatable("deepcharter.pod.collision", metres, safe, shown),
                     DeepSound.POD_CRASH,
+                    PodCues.HitSound.BY_SIZE,
                     ParticleTypes.CRIT,
                     16);
         }

@@ -45,6 +45,7 @@
 	"fuel.return_chime": { "sounds": [{ "name": "deepcharter:alarm/return_chime" }] },
 	"fuel.refuel": { "sounds": [{ "name": "deepcharter:fuel/refuel" }], "subtitle": "subtitles.deepcharter.fuel.refuel" },
 	"repair.nanobots": { "sounds": [{ "name": "deepcharter:repair/nanobots" }], "subtitle": "subtitles.deepcharter.repair.nanobots" },
+	"repair.scrape": { "sounds": [{ "name": "deepcharter:repair/nanobots" }], "subtitle": "subtitles.deepcharter.repair.scrape" },
 
 	"breach.rumble": { "sounds": [{ "name": "deepcharter:breach/rumble", "volume": 0.7 }], "subtitle": "subtitles.deepcharter.breach.rumble" },
 
@@ -52,6 +53,7 @@
 	"cave_in.bolt": { "sounds": [{ "name": "deepcharter:layer/roof_bolt" }], "subtitle": "subtitles.deepcharter.cave_in.bolt" },
 
 	"scanner.ping": { "sounds": [{ "name": "deepcharter:scanner/ping" }], "subtitle": "subtitles.deepcharter.scanner.ping" },
+	"scanner.locator": { "sounds": [{ "name": "deepcharter:scanner/ping" }], "subtitle": "subtitles.deepcharter.scanner.locator" },
 
 	"ui.typewriter": { "sounds": [{ "name": "deepcharter:ui/typewriter_1", "volume": 0.6 }, { "name": "deepcharter:ui/typewriter_2", "volume": 0.6 }, { "name": "deepcharter:ui/typewriter_3", "volume": 0.6 }] },
 	"ui.hover": { "sounds": [{ "name": "deepcharter:ui/hover", "volume": 0.5 }] },
@@ -76,6 +78,7 @@
 	"alarm.fuel_critical": { "sounds": [{ "name": "deepcharter:alarm/fuel_critical" }], "subtitle": "subtitles.deepcharter.alarm.fuel_critical" },
 	"alarm.hull_critical": { "sounds": [{ "name": "deepcharter:alarm/hull_critical" }], "subtitle": "subtitles.deepcharter.alarm.hull_critical" },
 	"suit.warning": { "sounds": [{ "name": "deepcharter:suit/warning" }], "subtitle": "subtitles.deepcharter.suit.warning" },
+	"suit.critical": { "sounds": [{ "name": "deepcharter:suit/critical" }], "subtitle": "subtitles.deepcharter.suit.warning" },
 
 	"music.layer_1": { "sounds": [{ "name": "deepcharter:music/rest" }] },
 	"music.layer_2": { "sounds": [{ "name": "deepcharter:music/rest" }] },

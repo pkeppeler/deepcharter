@@ -1024,7 +1024,7 @@ def ui_confirm():
     count = dsp.seconds(0.2)
     tone = dsp.fade([math.tanh(2 * v) for v in dsp.sine(count, 523.25)], 0.008, 0.12)
     _place(out, 0.07, tone, 0.3)
-    return dsp.normalize(_same(dsp.fade(dsp.filt(out, "lp", 3500, 0.7), 0.002, 0.03)), 0.5)
+    return dsp.normalize(_same(dsp.fade(dsp.filt(out, "lp", 3500, 0.7), 0.002, 0.03)), 0.35)
 
 
 def transmission_incoming():
@@ -1135,15 +1135,28 @@ def hull_crash():
     return _world(dsp.shape(dsp.scale(out, 0.5), 2.5), 0.4, 0.2, level=0.64)
 
 
-def suit_warning():
-    """The suit's own warning (#1700): a reed in the helmet, thin and dry, one short rasp. `SuitTicker` plays it higher as the reserve
-    runs out and low when it is gone. Smaller than the cab's buzzers, and one reed where theirs are two that grate."""
+def _rasp():
+    """One rasp of the reed in the helmet, thin and dry (#1700). Smaller than the cab's buzzers, and one reed where theirs are two that
+    grate."""
     count = dsp.seconds(0.16)
     phases = dsp.phase_of([520.0] * count)
     reed = [math.tanh(4 * (math.sin(p) + 0.5 * math.sin(2 * p) + 0.4 * math.sin(3 * p))) for p in phases]
-    rasp = dsp.times(reed, [0.75 + 0.25 * v for v in dsp.sine(count, 62)])
-    thin = dsp.filt(dsp.filt(rasp, "hp", 420, 0.7), "lp", 3800, 0.7)
-    return dsp.normalize(_same(dsp.fade(thin, 0.004, 0.04)), 0.6)
+    chopped = dsp.times(reed, [0.75 + 0.25 * v for v in dsp.sine(count, 62)])
+    return dsp.fade(dsp.filt(dsp.filt(chopped, "hp", 420, 0.7), "lp", 3800, 0.7), 0.004, 0.04)
+
+
+def suit_warning():
+    """The suit's reserve runs low (#1700): one rasp."""
+    return dsp.normalize(_same(_rasp()), 0.62)
+
+
+def suit_critical():
+    """The suit's reserve is nearly gone (#1700): two rasps close together. `SuitTicker` plays it once a second, and drawn out and low when
+    the reserve is spent."""
+    out = [0.0] * dsp.seconds(0.37)
+    for at in (0.0, 0.2):
+        _place(out, at, _rasp(), 1.0)
+    return dsp.normalize(_same(out), 0.64)
 
 
 RECIPES = {
@@ -1218,6 +1231,7 @@ RECIPES = {
     "repair/nanobots": nanobots,
     "pod/crash": hull_crash,
     "suit/warning": suit_warning,
+    "suit/critical": suit_critical,
 }
 
 # Recipes the game plays at a place in the world: written as mono Vorbis, because Minecraft attenuates and pans mono sounds only. Their
@@ -1259,6 +1273,7 @@ MONO = frozenset(
         "repair/nanobots",
         "pod/crash",
         "suit/warning",
+        "suit/critical",
     }
 )
 
