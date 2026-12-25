@@ -3198,7 +3198,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 - **Poison does not kill.** Vanilla poison stops at half a heart. A drifter on foot cannot kill alone, only blind and wound; the suit timer and the Continuity Event rule of CREATURES.md section 4 make a drifter lethal on foot when they exist.
 - **A burst needs 3 s of noise heard, and bursts only while it hears one.** So a drifter that loses the noise bursts at nothing. A drifter placed beside a quiet pod is harmless (`aQuietWorldDrawsNothing`). It makes "stop drilling" the answer.
 - **A kill by anything that pops it raises the alarm**, the pilot's cutter does not apply (it is not on the hull). A blow, an arrow, a charge's blast and `/kill` all ring it.
-- **Sounds.** The drone (`creature.alarm_drone`) is ours since #2448; the hiss (`block.fire.extinguish`, pitch up) and the burst (`entity.puffer_fish.blow_out`, low) are vanilla until #1212 settles those moments. Each has a line in `tools/audio-pack-map.txt` pointing at an original's file.
+- **Sounds.** The drone (`creature.alarm_drone`), the hiss (`creature.drifter_hiss`, breath through a wet slit with the skin stretching under it) and the burst (`creature.drifter_burst`, a slack wet pop and the gas sighing out) are ours since #2448. Each has a line in `tools/audio-pack-map.txt` pointing at an original's file.
 - **The art is a translucent bladder in the deep's own cold light** (art-direction section 8): three boxes turned against each other, a bright core, veins and four tendrils, written by `tools/drifter.py`. The core and the veins are a glowmask drawn at full bright.
 - **Placed blocks (CREATURES.md section 9, ADR 0072) are not here.** A drifter breaks nothing; #926 owns it.
 

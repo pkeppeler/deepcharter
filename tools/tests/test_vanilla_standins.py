@@ -13,13 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 LIST = ROOT / "gradle/vanilla-sound-standins.txt"
 RESOURCES = ROOT / "src/main/resources"
 MIN_REASON_WORDS = 3
-# The (event, vanilla id) pairs still left. Take one out with its line. Never add or change one: make the sound.
-LEFT = frozenset(
-    {
-        ("creature.drifter_burst", "minecraft:entity.puffer_fish.blow_out"),
-        ("creature.drifter_hiss", "minecraft:block.fire.extinguish"),
-    }
-)
+# The (event, vanilla id) pairs still left: none since #2448. Never add one: make the sound.
+LEFT = frozenset()
 
 
 def played(sounds: dict) -> set[tuple[str, str]]:

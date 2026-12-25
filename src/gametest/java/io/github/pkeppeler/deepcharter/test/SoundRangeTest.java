@@ -149,6 +149,42 @@ public class SoundRangeTest {
         }
     }
 
+    /**
+     * The blocks over which the client fades each sound that took a vanilla one's place at a spot in the world (#1700,
+     * #2448), as wide as the vanilla sound's or wider: max(call volume x entry volume, 1) x attenuation distance.
+     */
+    private static final Map<DeepSound, Float> FADES = new EnumMap<>(DeepSound.class);
+
+    static {
+        for (DeepSound sound : List.of(
+                DeepSound.CARGO_JETTISON,
+                DeepSound.CAVE_IN_CREAK,
+                DeepSound.CAVE_IN_SHATTER,
+                DeepSound.GRAIN_TIGHTEN,
+                DeepSound.GRAIN_SQUEEZE,
+                DeepSound.GRAIN_CRUMBLE,
+                DeepSound.GRAIN_SOAK,
+                DeepSound.DRILL_SKATE,
+                DeepSound.TOOL_BOLT_SHOT,
+                DeepSound.TOOL_THROW,
+                DeepSound.LIGHT_FLARE,
+                DeepSound.POD_HULL_BURNING,
+                DeepSound.POD_LINING_PLACE,
+                DeepSound.POD_GLAZE_BURN,
+                DeepSound.POD_SEEP_HISS,
+                DeepSound.CREATURE_HURT,
+                DeepSound.CREATURE_DEATH,
+                DeepSound.CREATURE_DRIFTER_HISS)) {
+            FADES.put(sound, 16f);
+        }
+        FADES.put(DeepSound.CREATURE_DRIFTER_BURST, 16.8f);
+        FADES.put(DeepSound.TOOL_WINCH, 19.2f);
+        FADES.put(DeepSound.STALK_COLLAPSE, 19.2f);
+        // The bell it was fades over 576 blocks: a thrower 40 blocks off, as far as it draws a creature, hears it
+        // plainly.
+        FADES.put(DeepSound.TOOL_DECOY, 576f);
+    }
+
     /** The pod and colony sounds: each the server sends is played at a pod in the far-player test. */
     private static final Set<String> POD_AND_COLONY =
             Set.of("pod.", "drill.", "cargo.", "fuel.", "repair.", "scanner.", "terminal.", "find_set.", "fuse.");
@@ -204,6 +240,30 @@ public class SoundRangeTest {
             table.add(path + ": at a place, silent past " + Math.round(range) + " blocks");
         }
         LOGGER.info("SoundRangeTest: every sound and how far it is heard:\n  {}", String.join("\n  ", table));
+        if (!problems.isEmpty()) {
+            throw failure(helper, "%s", String.join("; ", problems));
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aSoundThatTookAVanillaOnesPlaceFadesOverItsListedBlocks(GameTestHelper helper) throws IOException {
+        JsonObject slots = soundsJson(helper);
+        List<String> problems = new ArrayList<>();
+        FADES.forEach((sound, blocks) -> {
+            String path = id(sound).getPath();
+            for (JsonElement entry : slots.getAsJsonObject(path).getAsJsonArray("sounds")) {
+                JsonObject object = entry.getAsJsonObject();
+                float volume = object.has("volume") ? object.get("volume").getAsFloat() : 1;
+                float attenuation = object.has("attenuation_distance")
+                        ? object.get("attenuation_distance").getAsFloat()
+                        : DEFAULT_RANGE;
+                float fade = Math.max(LOUDER.getOrDefault(sound, 1f) * volume, 1) * attenuation;
+                if (Math.abs(fade - blocks) > 0.01f) {
+                    problems.add(path + " fades over " + fade + " blocks, not " + blocks);
+                }
+            }
+        });
         if (!problems.isEmpty()) {
             throw failure(helper, "%s", String.join("; ", problems));
         }

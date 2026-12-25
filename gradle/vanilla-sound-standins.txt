@@ -1,5 +1,3 @@
 # The events of assets/deepcharter/sounds.json that still play a vanilla sound (#1700), one per line: `<event>  <id>  <why it may wait>`.
-# The list only shrinks. Give an event a sound of our own (a recipe in tools/sounds) and delete its line here; never add one.
+# Empty since #2448, and it only shrinks. Give an event a sound of our own (a recipe in tools/sounds) and delete its line here; never add one.
 # tools/tests/test_vanilla_standins.py checks it.
-creature.drifter_hiss  minecraft:block.fire.extinguish  waits for the creatures' voices, made together
-creature.drifter_burst  minecraft:entity.puffer_fish.blow_out  waits for the creatures' voices, made together

@@ -670,6 +670,11 @@ public class BoltDriverTest {
                         "the fall sounds as %s and not as an explosion, the person under it heard %s",
                         CAVE_IN_SOUND,
                         heard);
+                expect(
+                        helper,
+                        heard.contains(DeepSound.CAVE_IN_SHATTER.event().location()),
+                        "the rock that fell on the person shatters, they heard %s",
+                        heard);
                 helper.succeed();
             }
         });

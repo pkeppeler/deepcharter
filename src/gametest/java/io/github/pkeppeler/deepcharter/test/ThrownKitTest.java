@@ -248,7 +248,18 @@ public class ThrownKitTest {
                         room.level().getBlockState(flare.below()));
                 double range = flare.getZ() + 0.5 - room.throwingSpot().z;
                 expect(helper, range > 2 && range < 30, "the flare landed %.1f blocks away", range);
-                helper.succeed();
+                Vec3 lit = Vec3.atCenterOf(flare);
+                if (room.thrower().soundsHeardAtPlaces().stream()
+                        .anyMatch(sound ->
+                                sound.id().equals(DeepSound.LIGHT_FLARE.event().location())
+                                        && sound.at().distanceTo(lit) < 1)) {
+                    helper.succeed();
+                } else if (room.ticks() > LAND_BUDGET_TICKS + 4) {
+                    throw failure(
+                            helper,
+                            "the flare should be heard as it lights, the thrower heard %s",
+                            room.thrower().soundsHeardAtPlaces());
+                }
             } else if (room.ticks() > LAND_BUDGET_TICKS) {
                 throw failure(helper, "the flare had not landed %d ticks after the throw", room.ticks());
             }

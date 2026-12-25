@@ -42,7 +42,8 @@ Code lives under `io.github.pkeppeler.deepcharter`. Detail beyond this file:
 - A test that asserts something is not drawn over places it where the drawing would reach it without the guard.
 - A tool that deletes or writes from external data (an index, lock or log) resolves each path and checks it lies under its root before any unlink or write, and a test plants the escape in the stored copy, not only in the new input.
 - Loot tables: `tools/tests/test_loot_table_format.py` (run by unittest discover) fails on a pre-26.3 `conditions` or `functions` key in any `loot_table/**/*.json`, because 26.3 ignores them silently; write `condition` (one object with `type`) and `modifier`. `LootTableDropsTest` rolls every shipped table.
-- Vanilla stand-ins (#1700): delete an event of `sounds.json` that nothing plays. `tools/tests/test_vanilla_standins.py` gates the ones that still play a vanilla sound.
+- Replacing a vanilla sound (#2448): read its entries in vanilla's `sounds.json` for `volume` and `attenuation_distance`. The client fades it over max(call volume x entry volume, 1) x `attenuation_distance`, so ours needs the same, and a line in `SoundRangeTest.FADES`.
+- Vanilla stand-ins (#1700): delete an event of `sounds.json` that nothing plays. `tools/tests/test_vanilla_standins.py` fails one that plays a vanilla sound.
 - Sound credits (`CREDITS.md`, `tools/sounds/*.json`): a source's credit and manifest `license` state only what the file's tag or its page says; an unstated licence is `none stated`.
 - After `gradle wrapper` regenerates `gradlew` (a Renovate wrapper update too), run `tools/gradlew-registry-block.sh` to re-add its #1120 block (the per-checkout daemon registry); `tools/tests/gradle-worktree-isolation.test.sh` goes red without it.
 - Keep Error Prone's `--add-exports`/`--add-opens` flags in `org.gradle.jvmargs` (`gradle.properties`): they make javac run in the daemon instead of a forked worker per worktree (#632).

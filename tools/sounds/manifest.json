@@ -87,6 +87,14 @@
     "ogg_sha256": "4d5ad300855189fc3866d3db36d214add3e562b313fac23be4b26b820648b774",
     "pcm_sha256": "e28b7b7db7e8a464f496821c56b5f5862a5a98ee08f2a3ab47bea76ca82d7c4e"
   },
+  "creature/drifter_burst": {
+    "ogg_sha256": "c4a3def0b352c3df890b9a719abefb29ac51fdef4f0f8538f4c48218fe8b3f3f",
+    "pcm_sha256": "48b63911afe3d44148ca907622e6f5f90e77bb838a4cfb2a372e879243bce0f1"
+  },
+  "creature/drifter_hiss": {
+    "ogg_sha256": "7d1c071db1d595861fdad7a09a57a8a7577637d6d50e43369e78b9ca66c1ff66",
+    "pcm_sha256": "6e4af9872de6af0fdd72d41b4849514e27330671a7fdffac50e989f3c144c1d9"
+  },
   "creature/lampless_death": {
     "ogg_sha256": "792d50ab3c1380388832dd9cf88419b5f77d5979a5180770e782562382f3aa2c",
     "pcm_sha256": "90f986b3735978f0dcb72058e3b41ed01e9a31de093ce90b07c6008f2773f32b"

@@ -1480,6 +1480,39 @@ def signal_lost():
     return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 3000, 0.7), 0.002, 0.1), 5), 0.46)
 
 
+def drifter_hiss():
+    """A drifter's gas pressing at its skin (#2448): a breath through a wet slit, with the skin stretching under it. It plays once a second
+    while one swells, up to an octave higher as it fills (`Drifter`). Skin and
+    breath are in it both, where the leak under the drill (`seep_hiss`) is a thin whistle."""
+    rng = random.Random(1212)
+    count = dsp.seconds(0.8)
+    noise = dsp.noise(rng, count)
+    breath = dsp.plus(dsp.filt(noise, "bp", dsp.ramp(count, 850, 1250), 1.6), dsp.scale(dsp.filt(noise, "bp", 2300, 2.0), 0.3))
+    flutter = [0.75 + 0.25 * v for v in dsp.sine(count, 17)]
+    press = [min(1.0, i / dsp.seconds(0.06)) * (0.55 + 0.45 * i / count) for i in range(count)]
+    out = dsp.fade(dsp.times(dsp.times(breath, flutter), press), 0.0, 0.2)
+    skin = dsp.filt(_strain(1213, 0.7, (300, 470), (38, 75), ()), "lp", 900, 0.7)
+    _place(out, 0.04, skin, 0.5)
+    return _cue(dsp.shape(out, 1.5), 0.12, 0.1, level=0.43)
+
+
+def drifter_burst():
+    """A drifter letting go (#2448): the wet skin gives with a slack pop, the flaps of it slap, and the gas sighs out and sinks. Soft and
+    close, with no boom under it: what harms is the cloud it leaves, not a blast."""
+    rng = random.Random(1214)
+    out = [0.0] * dsp.seconds(1.35)
+    skin = dsp.seconds(0.2)
+    _place(out, 0.0, _hit(dsp.filt(dsp.noise(rng, skin), "bp", dsp.ramp(skin, 900, 320), 1.4), 0.035, 0.003), 1.6)
+    _place(out, 0.0, _sub(skin, 210, 120, 0.05, 0.004), 0.5)
+    for at, level in ((0.07, 0.8), (0.13, 0.5), (0.22, 0.3)):
+        _place(out, at, _hit(dsp.filt(dsp.noise(rng, skin), "lp", 1300, 0.9), 0.02, 0.002), level)
+        _place(out, at + 0.01, _bubble(rng.uniform(300, 520), 0.02, 1.6), 0.4 * level)
+    count = dsp.seconds(1.2)
+    gas = dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 1500, 480), 1.1)
+    _place(out, 0.03, dsp.fade(_hit(gas, 0.4, 0.05), 0.0, 0.3), 1.1)
+    return _cue(dsp.shape(out, 1.3), 0.3, 0.15, level=0.42)
+
+
 def lampless_hurt():
     """A Retained struck (#2448): a blow on something hollow and dry, and the breath knocked out of it with no voice in it."""
     rng = random.Random(2480)
@@ -1646,6 +1679,8 @@ RECIPES = {
     "pod/seep_hiss": seep_hiss,
     "pod/signal_crackle": signal_crackle,
     "pod/signal_lost": signal_lost,
+    "creature/drifter_hiss": drifter_hiss,
+    "creature/drifter_burst": drifter_burst,
     "creature/lampless_hurt": lampless_hurt,
     "creature/lampless_death": lampless_death,
     "creature/alarm_drone": alarm_drone,
@@ -1710,6 +1745,8 @@ MONO = frozenset(
         "pod/lining_place",
         "pod/glaze_burn",
         "pod/seep_hiss",
+        "creature/drifter_hiss",
+        "creature/drifter_burst",
         "creature/lampless_hurt",
         "creature/lampless_death",
     }
