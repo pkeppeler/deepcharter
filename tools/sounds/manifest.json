@@ -128,8 +128,8 @@
     "pcm_sha256": "6ccd8fde263a29278f56f1416a0ad17bad8354611ccd52510d0e2b000521c0bb"
   },
   "fuel/refuel": {
-    "ogg_sha256": "bdd8c33bc157536bfd0ad67451b93eebf2d378b942bdc1fcaa4f75f335cd6ba2",
-    "pcm_sha256": "3e68cfbeb3d8592aed3055d9e5292cf91d6fcc2640fa2a417cdc0d3eb86db857"
+    "ogg_sha256": "b207744fed0ad8ceae2133886771ada01ae7c004adccd1bada1a9b1a3d9c2aa9",
+    "pcm_sha256": "ed3ffe269bddfba9b51788458781748acfc4f19d3c6660dd54950f1d1604bfbb"
   },
   "hymn/chapter": {
     "ogg_sha256": "3c547d76919a1512c06bf0d1160bfcfb81c951bb78c462be05f221fde00d477f",
@@ -208,8 +208,8 @@
     "pcm_sha256": "25f1aad2a9579b3ec36f41fe483b84181a6aa965881e7f531122644fa2428975"
   },
   "scanner/ping": {
-    "ogg_sha256": "2a7d08fec004c21bfe45b5e84eb1fe85a6a07f52abfae9451d18f1419716fc35",
-    "pcm_sha256": "5e8632ed18eea9952aa23ebf220149d237ec5825a344dbd4a18a1a42cb2a0c9b"
+    "ogg_sha256": "7233ab6d6b0356c03130479d0e8996b7e0e477026d2341a48b98513bab9cfe1e",
+    "pcm_sha256": "110a9421b22a58b7090ada8e40366c4d1982c196b3abff4045cc72a6bbeaefa6"
   },
   "suit/warning": {
     "ogg_sha256": "746e0a132e5f6700ac7c47b16ea39eceb67cf46f03db7fb10596e08bae57bb77",
@@ -224,8 +224,8 @@
     "pcm_sha256": "f39d109774a2e84ea22a9b6cbcbb12225540d7e2f334742156b4a3b32ed2d523"
   },
   "terminal/pad_ride": {
-    "ogg_sha256": "6269a641a6121a9691f74adfd3f893607bce70f55e24c005c5ca63133f2024db",
-    "pcm_sha256": "b44a953812a4ceb7b14397f6243832a1d31232d023c868a61773798ded51a250"
+    "ogg_sha256": "94c5f863113b9549eb514f7034b9f63507d23ba74c44c0e6372b09cad9b8dea9",
+    "pcm_sha256": "809a5a55eb0bea9bab589dcafee003db9bcb40028d6ff90aa6506db66534083a"
   },
   "terminal/power_on": {
     "ogg_sha256": "ded827f8e1061ce8c8a207a7dec46749e8e3d1e5af7a711308be46c32e56ebe6",
@@ -240,12 +240,12 @@
     "pcm_sha256": "4881999524af93023b66cce0cc9b33a552ff3cf6749a16c4cd0255133af8f2c9"
   },
   "transmission/incoming": {
-    "ogg_sha256": "39f3370d246bca9aa03385b841c6d65b86284050828e146ba180cebf7ff0aea4",
-    "pcm_sha256": "0a32b14bbff04a7abfbf2d6b351ca5fe8830f3f82120ede0228b9cb68e92dd86"
+    "ogg_sha256": "8d007c903a604c94b3b1a1d2a379c04a2d7e8f215ffa88a119ac6bd5a4aa49bc",
+    "pcm_sha256": "dc245f34835732f609ba5b273b8b6cc415580a918a51e9533b8dd1145dc31253"
   },
   "ui/confirm": {
-    "ogg_sha256": "7721654d85d7dd2ce2266ac2622588ebfe1675c6b7d625cf4c0fee6211da26d7",
-    "pcm_sha256": "f9cb7225d198a5ab8dc67c06b8f6667e09c1ca464012e592be5ace9853540a87"
+    "ogg_sha256": "f4d0ebd2d1d1757f4c9b7ccc5dc80835e1f24737b0384e5da7d6b7f5aee3c400",
+    "pcm_sha256": "1a253268f8c9f7b941e34b01f640729893b20dcf148d0eee04822fd21d3c3081"
   },
   "ui/error": {
     "ogg_sha256": "ada5085bbd02d1b673fbbe432645fc55b30d7dcce64391600ebaa80af1d39ec8",

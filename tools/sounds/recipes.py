@@ -1044,7 +1044,7 @@ def transmission_incoming():
     keyed = dsp.fade([math.tanh(1.5 * math.sin(p)) for p in dsp.phase_of(freqs)], 0.015, 0.05)
     _place(out, 0.16, keyed, 0.3)
     _place(out, 0.88, _tick(rng, 0.04, 1500, 0.005), 0.5)
-    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 3000, 0.7), 0.002, 0.02), 5), 0.3)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 3000, 0.7), 0.002, 0.02), 5), 0.25)
 
 
 def pad_ride():
