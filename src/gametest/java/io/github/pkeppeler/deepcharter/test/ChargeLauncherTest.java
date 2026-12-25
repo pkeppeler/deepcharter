@@ -214,10 +214,11 @@ public class ChargeLauncherTest {
                 helper,
                 0,
                 room -> {
-                    // One row of ore, which a blast destroys as it does today, and one of what it must spare.
+                    // Down one side, ore, which a blast destroys as it does today, and brick by turns. Down the other
+                    // the grained crust, clear of the brick: it crumbles what is built against it.
                     for (int dz = -8; dz <= 20; dz++) {
-                        set(room, -1, -1, dz, ore);
-                        set(room, 1, -1, dz, dz % 2 == 0 ? LayerBlocks.GRAINED_CRUST : Blocks.BRICKS);
+                        set(room, -1, -1, dz, dz % 2 == 0 ? ore : Blocks.BRICKS);
+                        set(room, 1, -1, dz, LayerBlocks.GRAINED_CRUST);
                     }
                 },
                 Consumable.DYNAMITE,
@@ -231,17 +232,14 @@ public class ChargeLauncherTest {
                                 room.level().getBlockState(room.cell(0, -1, z)).isAir(),
                                 "the floor's stone at %d is cleared",
                                 z);
-                        expect(
-                                helper,
-                                room.level().getBlockState(room.cell(-1, -1, z)).isAir(),
-                                "the ore at %d is blown away",
-                                z);
                         ChargeUse.expectBlock(
                                 helper,
                                 room.level(),
-                                room.cell(1, -1, z),
-                                z % 2 == 0 ? LayerBlocks.GRAINED_CRUST : Blocks.BRICKS,
-                                "crust and brick");
+                                room.cell(-1, -1, z),
+                                z % 2 == 0 ? Blocks.AIR : Blocks.BRICKS,
+                                "ore is blown away and brick is not");
+                        ChargeUse.expectBlock(
+                                helper, room.level(), room.cell(1, -1, z), LayerBlocks.GRAINED_CRUST, "crust");
                     }
                     expect(
                             helper,
