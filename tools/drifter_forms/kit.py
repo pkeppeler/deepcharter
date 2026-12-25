@@ -441,8 +441,9 @@ def animation(period, bones):
     return {"loop": True, "animation_length": period, "bones": bones}
 
 
-def keys(length, values, steps=10):
+def keys(length, values):
     """Keyframes of a motion that runs once in `length` seconds: `values(t)` at even steps of t from 0 to 1."""
+    steps = 10
     return {
         f"{length * step / steps:.3f}": [round(stable(v), 4) + 0.0 for v in values(step / steps)]
         for step in range(steps + 1)

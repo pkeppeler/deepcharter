@@ -226,7 +226,7 @@ class Body(unittest.TestCase):
 
     def test_the_box_stands_round_the_drawn_body(self):
         bodies = {
-            "jellyfish": lambda held: bell_cubes(held),
+            "jellyfish": bell_cubes,
             "sac": lambda held: held["body"]["cubes"] + held["gills"]["cubes"],
         }
         for ident, cubes in bodies.items():

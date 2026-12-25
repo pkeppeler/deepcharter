@@ -21,8 +21,6 @@ public class DrifterRenderState extends EntityRenderState {
     public float light = 1f;
 
     public float flare;
-    /** How solid its skin is, from 0 to 1. */
-    public float solid = 1f;
 
     /** The form of the drifter a GeckoLib state was made for; GeckoLib hands its callbacks the base type. */
     static DrifterVariant variantOf(GeoRenderState state) {

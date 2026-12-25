@@ -317,7 +317,7 @@ public class DrifterSwellTest {
      * swelled at, a decoy in the middle of the drifter is where it heads, and a person who stands still near it, out of
      * its touch, is who it swells at.
      */
-    private record Swelling(Arena arena, Drifter drifter, MockPlayer person, Vec3 decoy) {
+    private record Swelling(Arena arena, Drifter drifter, MockPlayer person) {
         static Swelling build(GameTestHelper helper, ServerLevel level, BlockPos origin) {
             Arena arena = Arena.build(helper, level, origin);
             LoudPods.make(arena.pod());
@@ -328,7 +328,7 @@ public class DrifterSwellTest {
             TestCleanups.onFinish(helper, () -> DrawSources.removeDecoy(level, middle));
             MockPlayer person = MockPlayers.join(helper, "drifter-first");
             person.teleportTo(level, arena.at(-5, 0, 4), 0f, 0f);
-            return new Swelling(arena, arena.drifter(feet), person, middle);
+            return new Swelling(arena, arena.drifter(feet), person);
         }
 
         void clear() {

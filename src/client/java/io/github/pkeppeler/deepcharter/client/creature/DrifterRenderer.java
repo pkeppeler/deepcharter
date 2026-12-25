@@ -66,14 +66,14 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
         state.light = 1f - (1f - HELD_LIGHT) * state.steady * state.swell;
         state.flare =
                 motion.swell().light(swell).y() * motion.flicker().light(clock).y() * (1f - state.steady);
-        state.solid = 1f;
+        float solid = 1f;
         if (state.burst > 0f) {
             Vector3fc burst = motion.burst().light(state.burst / SharedConstants.TICKS_PER_SECOND);
             state.light *= burst.x();
             state.flare = state.flare * burst.x() + burst.y();
-            state.solid = burst.z();
+            solid = burst.z();
         }
-        state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.white(state.solid));
+        state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.white(solid));
     }
 
     private DrifterAssets.Motions motionsOf(DrifterRenderState state) {
