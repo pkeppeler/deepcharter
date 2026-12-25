@@ -12,6 +12,7 @@ TEXTURES = Path(__file__).resolve().parent.parent / "textures"
 sys.path.insert(0, str(TEXTURES.parent))
 sys.path.insert(0, str(TEXTURES))
 
+import libm_nudge  # noqa: E402
 import pngio  # noqa: E402
 import sheet  # noqa: E402
 import texgen  # noqa: E402
@@ -36,6 +37,12 @@ class CommittedTexturesTest(unittest.TestCase):
         code, out, err = run("--check")
         self.assertEqual(0, code, err)
         self.assertIn("match", out)
+
+
+class PlatformsTest(unittest.TestCase):
+    def test_a_platform_that_rounds_the_last_digit_either_way_makes_the_committed_textures_and_packs(self):
+        packs = [("--variant", name) for name in texgen.variants()]
+        self.assertEqual([], libm_nudge.failed_checks("textures/texgen.py", (), *packs))
 
 
 class RecipeRulesTest(unittest.TestCase):

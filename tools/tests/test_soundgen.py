@@ -18,6 +18,7 @@ sys.path.insert(0, str(SOUNDS))
 
 import dsp  # noqa: E402
 import first_sounds  # noqa: E402
+import libm_nudge  # noqa: E402
 import recipes  # noqa: E402
 import soundgen  # noqa: E402
 
@@ -41,9 +42,8 @@ def decode(ogg):
 
 class CommittedSoundsTest(unittest.TestCase):
     def test_every_committed_sound_matches_its_recipe(self):
-        code, out, err = run("--check")
-        self.assertEqual(0, code, err)
-        self.assertIn("match", out)
+        # With libm moved up and down, as another platform's may round: both runs have to make the committed samples.
+        self.assertEqual([], libm_nudge.failed_checks("sounds/soundgen.py"))
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to decode the OGGs")
     def test_a_committed_ogg_decodes_to_its_recipe(self):
