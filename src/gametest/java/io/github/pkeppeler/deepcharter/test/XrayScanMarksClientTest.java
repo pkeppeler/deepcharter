@@ -53,11 +53,17 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
     /** Degrees from the first look, which is a little down, to one steeply up. */
     private static final int LOOK_UP = 90;
 
+    /** The depths next to the pod's own, -219 M, by any step that fits there. */
+    private static final List<String> BY_THE_POD = List.of("-200 M", "-210 M", "-215 M", "-220 M");
+
+    /** The tilt, in degrees, of a view from almost straight below. */
+    private static final int FROM_BELOW = -79;
+
     /** The farthest a gap's edge may lie from its column, in GUI pixels. */
     private static final int GAP_REACH = 30;
 
     private static final String VAULT_LINE = "VAULT: SEE THE FLAT MAP (X)";
-    private static final String VAULT_LINE_WITH_CUT = "VAULT: SEE THE FLAT MAP (C, X)";
+    private static final String VAULT_LINE_WITH_CUT = "VAULT: SEE THE FLAT MAP (C THEN X)";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -112,6 +118,7 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         require(crosshair.equals(ScanMarksScenario.BESIDE), "a click on what is heard put the cut at " + crosshair);
         context.runOnClient(client -> map.moveTo(pod));
         aGapIsTwoEdgesAndItsFloor(context, map, pod);
+        theDepthsByThePodStay(context, map, pod);
         require(
                 !fills(context, map, XrayLook.current().scanColor()).isEmpty(),
                 "the scan's edge is not drawn with a mark on it");
@@ -289,6 +296,30 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
                         "a gap's edge lies far from its column at " + middle[0] + ": " + box);
             }
             ExploredXrayProbe.tilt(map, LOOK_UP);
+            // Shown anew it is as far off as the flat view was.
+            map.show3d(false);
+            map.show3d(true);
+            map.moveTo(pod);
+        });
+    }
+
+    /** Looked at from under the pod the post's far end is crowded, and what is left there is by the pod (#2507). */
+    private static void theDepthsByThePodStay(ClientGameTestContext context, ExploredViewScreen map, BlockPos pod) {
+        context.runOnClient(client -> {
+            int[] middle = map.middle();
+            for (int i = 0; i < CLOSER; i++) {
+                map.mouseScrolled(middle[0], middle[1], 0, 1);
+            }
+            int before = Math.round(ExploredXrayProbe.look(map)[1]);
+            ExploredXrayProbe.tilt(map, FROM_BELOW - before);
+            DrawnText.frame(map, -1, -1);
+            List<String> depths = map.labels().stream()
+                    .filter(label -> label.matches("-?[0-9,]+ M"))
+                    .toList();
+            require(
+                    depths.stream().anyMatch(BY_THE_POD::contains) && !depths.contains("0 M"),
+                    "from under a pod at -219 M the post should count near it, and not " + depths);
+            ExploredXrayProbe.tilt(map, before - FROM_BELOW);
             // Shown anew it is as far off as the flat view was.
             map.show3d(false);
             map.show3d(true);

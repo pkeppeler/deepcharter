@@ -1197,22 +1197,32 @@ public final class ExploredViewScreen extends Screen {
                 .filter(blocks -> blocks * perBlock >= RULER_GAP)
                 .findFirst()
                 .orElse(RULER_STEPS[RULER_STEPS.length - 1]);
-        List<ScreenPosition> marked = new ArrayList<>();
+        List<Integer> rows = new ArrayList<>();
         // From the first whole step at or under the top, which is over sea level where the pod is.
         for (int depth = -Math.floorDiv(post.top() - surface, step) * step;
                 surface - depth >= post.bottom();
                 depth += step) {
-            int row = surface - depth;
-            // The post's far end has less room than where it was measured, and next to none seen from above.
+            rows.add(surface - depth);
+        }
+        // The post's far end has less room than where it was measured, and next to none seen from above or below. Those
+        // nearest the pod stay, in an order that no turn of the view changes.
+        rows.sort(Comparator.comparingInt(row -> Math.abs(row - post.pod().getY())));
+        List<ScreenPosition> marked = new ArrayList<>();
+        for (int row : rows) {
             seenAt(pane, post.at(row + 0.5)).filter(on -> isApart(on, marked)).ifPresent(on -> {
-                marked.add(on);
-                int px = on.x();
-                int py = on.y();
-                graphics.fill(px - 2, py, px + 3, py + 1, XrayLook.current().postColor());
                 Component label = depth(row);
                 int beside = 3 * CLEAR;
-                if (!labels.place(label, px + beside, py - LETTERS / 2)) {
-                    labels.place(label, px - beside - labels.width(label), py - LETTERS / 2);
+                int top = on.y() - LETTERS / 2;
+                // One with no place for its label takes no room from the next.
+                if (labels.place(label, on.x() + beside, top)
+                        || labels.place(label, on.x() - beside - labels.width(label), top)) {
+                    marked.add(on);
+                    graphics.fill(
+                            on.x() - 2,
+                            on.y(),
+                            on.x() + 3,
+                            on.y() + 1,
+                            XrayLook.current().postColor());
                 }
             });
         }
