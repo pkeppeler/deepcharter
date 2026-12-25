@@ -11,9 +11,11 @@ import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import io.github.pkeppeler.deepcharter.ore.LooseOre;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
+import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -122,8 +124,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private @Nullable CrtButton next;
     private @Nullable CrtButton partsTab;
     private @Nullable CrtButton cargoTab;
-    /** What the server said a shift-click put into a slot of the view not shown, until the next click or turn. */
+    /** What the server said a click moved, until the next click or view. */
     private @Nullable Component note;
+    /** Whether {@link #note} is of a swapped part, which both layouts say; a move is said in the narrow one. */
+    private boolean swapNote;
 
     public PodScreen(PodMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, Component.translatable("screen.deepcharter.pod.intro"), new TypewriterSound());
@@ -145,10 +149,14 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         return slot.x != PARKED;
     }
 
-    /** The server put a shift-click into menu slot {@code slot}, as {@code line} says: said if it is out of view. */
+    /**
+     * The server put a shift-click into menu slot {@code slot}, as {@code line} says: said if it is out of view. A
+     * swapped part ({@link PodMovedPayload#ANY_SLOT}) is said whatever is in view.
+     */
     void moved(int slot, Component line) {
-        if (!shows(menu.getSlot(slot))) {
+        if (slot == PodMovedPayload.ANY_SLOT || !shows(menu.getSlot(slot))) {
             note = line;
+            swapNote = slot == PodMovedPayload.ANY_SLOT;
         }
     }
 
@@ -159,7 +167,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     }
 
     private boolean noteShown() {
-        return narrow && note != null && menu.refusal().isEmpty();
+        return (narrow || swapNote) && note != null && menu.refusal().isEmpty();
     }
 
     /** Whether what {@code part} holds is drawn now: the wide layout draws both. */
@@ -481,12 +489,32 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         }
         // A shift-click fits a unit without the cursor ever reaching an empty slot, so the unit says it too (#2217).
         if (hovered != null && !isPart(hovered) && PartUnits.trackOf(stack).isPresent()) {
-            lines.add(PodMenu.fittedForGood());
+            lines.add(replaces(stack).orElseGet(PodMenu::fittedForGood));
         }
         if (hovered != null && isPart(hovered)) {
             ComponentItems.trackOf(stack).ifPresent(track -> lines.addAll(menu.conditionLines(track)));
         }
         return lines;
+    }
+
+    /**
+     * What putting {@code unit} on its filled slot does to the part there, said before it is done. Empty for an empty
+     * slot, or a unit that would not fit.
+     */
+    private Optional<Component> replaces(ItemStack unit) {
+        ComponentTrack track = PartUnits.trackOf(unit).orElseThrow();
+        SlottedMenu.RuleSlot slot = menu.partSlot(track);
+        // A pod with no papers takes no unit. Whose pod another is the client cannot tell, so the lines say no "your".
+        boolean registered = menu.pod().flatMap(PodComponents::registration).isPresent();
+        if (!registered || !slot.hasItem() || slot.rule().refusal(unit).isPresent()) {
+            return Optional.empty();
+        }
+        int tier = PartUnits.tierOf(unit);
+        // Only a void part of another charter is under a tier 1 unit that fits.
+        return Optional.of(
+                tier == 1
+                        ? Component.translatable("screen.deepcharter.pod.replaces_void")
+                        : Component.translatable("screen.deepcharter.pod.replaces", tier - 1));
     }
 
     /**
@@ -504,6 +532,11 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             graphics.setTooltipForNextFrame(
                     font, Component.translatable("screen.deepcharter.pod.offhand", swap), mouseX, mouseY);
         }
+        ItemStack carried = menu.getCarried();
+        PartUnits.trackOf(carried)
+                .filter(track -> menu.partSlot(track) == hovered)
+                .flatMap(track -> replaces(carried))
+                .ifPresent(line -> graphics.setTooltipForNextFrame(font, ghostTooltip(font, line), mouseX, mouseY));
         if (hovered != null) {
             List<FormattedCharSequence> tip = emptySlotTooltip(hovered);
             if (!tip.isEmpty()) {
