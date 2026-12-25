@@ -166,7 +166,13 @@ public final class WreckLocatorHud {
     }
 
     /** What the panel draws on a GUI of one size. */
-    private record Layout(int right, int top, List<Component> beside, List<Component> below) {}
+    private record Layout(
+            int right,
+            int top,
+            WreckLocator.Reading reading,
+            List<Component> beside,
+            List<Component> below,
+            List<FormattedCharSequence> wrapped) {}
 
     private static Layout layout(Minecraft client, PodEntity pod, int guiWidth, int guiHeight) {
         ScannerLook.Locator look = ScannerLook.current().locator();
@@ -183,17 +189,17 @@ public final class WreckLocatorHud {
             right = scanner.map(rect -> rect.x() - look.gap()).orElse(guiWidth - margin);
             top = scanner.map(HudKeepClear.Rect::y).orElse(HudTop.margin(client) + margin);
         }
-        if (!expanded()) {
-            return new Layout(right, top, List.of(), List.of());
-        }
         WreckLocator.Reading reading = WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE);
+        if (!expanded()) {
+            return new Layout(right, top, reading, List.of(), List.of(), List.of());
+        }
         List<Component> beside = body(pod, reading);
         int above = top + 2 * (1 + look.pad()) + font.lineHeight + bodyHeight(font, look, beside.size());
         int most = (guiHeight / 2 - CROSSHAIR_REACH - above) / font.lineHeight;
         List<Component> below = reading.hold()
                 .map(held -> fitted(font, held, holdWidth(right), most))
                 .orElse(List.of());
-        return new Layout(right, top, beside, below);
+        return new Layout(right, top, reading, beside, below, wrapped(font, below, holdWidth(right)));
     }
 
     /** What the panel says now, the title first: the title alone when folded, and nothing when it is not shown. */
@@ -228,11 +234,12 @@ public final class WreckLocatorHud {
             for (Component line : layout.beside()) {
                 content = Math.max(content, look.dialPixels() + look.gap() + font.width(line));
             }
-            List<FormattedCharSequence> below = wrapped(font, layout.below(), holdWidth(layout.right()));
-            for (FormattedCharSequence line : below) {
+            for (FormattedCharSequence line : layout.wrapped()) {
                 content = Math.max(content, font.width(line));
             }
-            height += 1 + bodyHeight(font, look, layout.beside().size()) + below.size() * font.lineHeight;
+            height += 1
+                    + bodyHeight(font, look, layout.beside().size())
+                    + layout.wrapped().size() * font.lineHeight;
         }
         int width = 2 * inner + content;
         return new HudKeepClear.Rect("wreck locator", layout.right() - width, layout.top(), width, height);
@@ -271,7 +278,7 @@ public final class WreckLocatorHud {
         if (!expanded()) {
             return;
         }
-        WreckLocator.Reading reading = WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE);
+        WreckLocator.Reading reading = layout.reading();
         int bodyTop = top + font.lineHeight;
         List<Component> beside = layout.beside();
         int bodyHeight = bodyHeight(font, look, beside.size());
@@ -285,7 +292,7 @@ public final class WreckLocatorHud {
             textTop += font.lineHeight;
         }
         textTop = bodyTop + bodyHeight + 1;
-        for (FormattedCharSequence line : wrapped(font, layout.below(), holdWidth(layout.right()))) {
+        for (FormattedCharSequence line : layout.wrapped()) {
             graphics.text(font, line, left, textTop, colour);
             textTop += font.lineHeight;
         }

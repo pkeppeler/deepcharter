@@ -91,7 +91,8 @@ public final class UnvisitedWrecks {
 
     private static Optional<BlockPos> shrine(ServerLevel level, BlockPos from, int range) {
         Optional<Band> band = bandWithin(level, BadgerShrine.LAYER, from, range);
-        if (band.isEmpty()) {
+        // A crew that started late has it already: its wreck is taken off the shrine when the chunk loads.
+        if (band.isEmpty() || BadgerWreck.isHandedOut(level.getServer())) {
             return Optional.empty();
         }
         ChunkPos chunk = BadgerShrine.chunk(level.getSeed());

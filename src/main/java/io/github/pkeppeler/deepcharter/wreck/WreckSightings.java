@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
@@ -28,6 +29,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
@@ -201,6 +203,8 @@ public final class WreckSightings extends SavedData {
             }
         });
         ServerEntityEvents.ENTITY_UNLOAD.register(WreckSightings::onUnload);
+        // A wreck towed or salvaged while loaded, and still loaded at the stop, has had no unload to note it.
+        ServerLifecycleEvents.SERVER_STOPPING.register(WreckSightings::noteLoaded);
     }
 
     private static void onUnload(Entity entity, ServerLevel level) {
@@ -230,6 +234,16 @@ public final class WreckSightings extends SavedData {
                 data.setDirty();
             }
         });
+    }
+
+    /** Notes every loaded wreck as it is now. Never throws. Server thread. */
+    // test-seam: the server tests stop nothing, so they call what the stop does
+    public static void noteLoaded(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            // entity-query: one that is not loaded was noted when it unloaded
+            level.getEntities(EntityTypeTest.forClass(PodEntity.class), Wrecks::isWreck)
+                    .forEach(pod -> note(level, pod));
+        }
     }
 
     /** Takes the wreck {@code pod}, loaded or not, off the map. Never throws. Server thread. */

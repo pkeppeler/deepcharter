@@ -24,6 +24,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.start.StartData;
+import io.github.pkeppeler.deepcharter.start.TestLaterStart;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -33,14 +35,17 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.wreck.WreckHold;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
+import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
@@ -49,6 +54,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -472,6 +478,12 @@ public class WreckLocatorTest {
                 if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
                     throw failure(helper, "the shrine's chunk is left ungenerated");
                 }
+                WorldData.with(level.getServer(), StartData.TYPE, TestLaterStart.badgerHandedOut(), () -> {
+                    WreckLocator.Reading handedOut = WreckLocator.locate(level, pod);
+                    if (handedOut.found()) {
+                        throw failure(helper, "a Badger a late start handed out is found: %s", handedOut);
+                    }
+                });
                 estimate[0] = from.getY() + reading.dy();
                 FarChunks.force(helper, level, chunk.x(), chunk.z());
                 return;
@@ -845,6 +857,59 @@ public class WreckLocatorTest {
             made.getLast().discard();
             made.add(wreck(level, x, missings, CharterId.random()));
             expectWhose(helper, level, pod, missings, WreckLocator.Whose.NOBODY);
+        });
+    }
+
+    /** A wreck whose saved parts cannot be read is not the charter's or nobody's to take: tier 1 passes it over. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aWreckWhosePartsCannotBeReadIsAnotherCrewsToTheLocator(GameTestHelper helper) {
+        int x = 2000;
+        BlockPos offset = new BlockPos(18, 0, 0);
+        MockPlayer owner = owner(helper);
+        site(helper, x, List.of(offset), (level, made) -> {
+            PodEntity pod = locating(helper, level, x, 1, owner);
+            made.add(pod);
+            PodEntity lost = wreck(level, x, offset, charterOf(helper, owner));
+            made.add(lost);
+            CompoundTag newer = new CompoundTag();
+            newer.putInt("version", 99);
+            lost.setAttached(
+                    PodComponents.STATE,
+                    Objects.requireNonNull(PodComponents.STATE.persistenceCodec())
+                            .parse(NbtOps.INSTANCE, newer)
+                            .getOrThrow());
+            if (WreckLocator.locate(level, pod).found()) {
+                throw failure(helper, "tier 1 does not find a loaded wreck it cannot read");
+            }
+            WreckSightings.note(level, lost);
+            lost.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            if (WreckLocator.locate(level, pod).found()) {
+                throw failure(helper, "nor one it cannot read where it was last seen");
+            }
+            ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod, ComponentTrack.LOCATOR, 2);
+            expectWhose(helper, level, pod, offset, WreckLocator.Whose.OTHER);
+        });
+    }
+
+    /** A wreck changed while loaded, and still loaded at the stop, is noted as it is then: nothing unloads it. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void everyLoadedWreckIsNotedAtTheStop(GameTestHelper helper) {
+        int x = 3600;
+        BlockPos offset = new BlockPos(22, 0, 0);
+        MockPlayer owner = owner(helper);
+        site(helper, x, List.of(offset), (level, made) -> {
+            PodEntity pod = locating(helper, level, x, 2, owner);
+            made.add(pod);
+            PodEntity lost = wreck(level, x, offset, null);
+            made.add(lost);
+            lost.cargo().tryAdd(lost, HoldReason.MINED, OreRegistry.stack(OreType.GOLDIUM));
+            WreckSightings.noteLoaded(helper.getLevel().getServer());
+            WreckHold noted = WreckSightings.find(helper.getLevel().getServer(), lost.getUUID())
+                    .orElseThrow(() -> failure(helper, "the wreck is on record"))
+                    .hold();
+            if (!noted.equals(new WreckHold(true, List.of(kind(OreType.GOLDIUM, 1)), 0))) {
+                throw failure(helper, "the hold is noted as it is at the stop, got %s", noted);
+            }
         });
     }
 
