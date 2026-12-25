@@ -22,6 +22,8 @@ concurrency:
 jobs:
   deploy:
     name: deploy
+    # It deploys what is on main: a hand start on a branch has no use.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
