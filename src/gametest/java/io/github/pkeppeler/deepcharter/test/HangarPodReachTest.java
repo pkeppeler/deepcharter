@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -59,29 +60,33 @@ public class HangarPodReachTest {
     private static final int EDGE = 20;
 
     @GameTest(environment = "deepcharter-test:hangar_pod_reach", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
-    public void theConsolePaintsAndOffersAMoleOnEveryPlaceAndInTheMiddleOfTheBay(GameTestHelper helper) {
+    public void theConsolePaintsAndOffersEveryChassisOnEveryPlaceAndInTheMiddleOfTheBay(GameTestHelper helper) {
         inTheHangar(helper, scene -> {
-            List<Vec3> places = new ArrayList<>(places(scene.level(), scene.anchor(), Chassis.MOLE));
+            List<Vec3> molePlaces = places(scene.level(), scene.anchor(), Chassis.MOLE);
             expect(
                     helper,
-                    places.stream().anyMatch(place -> place.x - scene.anchor().getX() > BEFORE_BAY - 6),
+                    molePlaces.stream()
+                            .anyMatch(place -> place.x - scene.anchor().getX() > BEFORE_BAY - 6),
                     "no place before the door is among %s",
-                    places);
-            // Under the hatch: no place, and where a tow sets a pod down.
-            places.add(Vec3.atBottomCenterOf(scene.anchor()));
+                    molePlaces);
             List<String> problems = new ArrayList<>();
-            for (Vec3 place : places) {
-                PodEntity mole = scene.pod(PodRegistry.POD, place);
-                HullPaint paint = other(mole);
-                Optional<TerminalRefusal> switched = select(scene, mole);
-                Optional<TerminalRefusal> refused = paint(scene, paint);
-                if (switched.isPresent()
-                        || refused.isPresent()
-                        || !PodCoat.paintOf(mole).equals(Optional.of(paint))) {
-                    problems.add(place.subtract(Vec3.atBottomCenterOf(scene.anchor())) + " from the anchor: switch "
-                            + switched + ", paint " + refused);
+            for (Chassis chassis : Chassis.drawn()) {
+                List<Vec3> spots = new ArrayList<>(places(scene.level(), scene.anchor(), chassis));
+                // Under the hatch: no place, and where a tow sets a pod down.
+                spots.add(Vec3.atBottomCenterOf(scene.anchor()));
+                for (Vec3 place : spots) {
+                    PodEntity pod = scene.pod(PodRegistry.typeOf(chassis), place);
+                    HullPaint paint = other(pod);
+                    Optional<TerminalRefusal> switched = select(scene, pod);
+                    Optional<TerminalRefusal> refused = paint(scene, paint);
+                    if (switched.isPresent()
+                            || refused.isPresent()
+                            || !PodCoat.paintOf(pod).equals(Optional.of(paint))) {
+                        problems.add(chassis.id() + " at " + place.subtract(Vec3.atBottomCenterOf(scene.anchor()))
+                                + " from the anchor: switch " + switched + ", paint " + refused);
+                    }
+                    pod.discard();
                 }
-                mole.discard();
             }
             expect(helper, problems.isEmpty(), "%s", String.join("\n", problems));
         });
@@ -239,16 +244,11 @@ public class HangarPodReachTest {
         });
     }
 
-    /** The free places for {@code chassis}, in the bay and before its door. */
+    /** Every place for {@code chassis}, in the bay and before its door, the derelict's among them. */
     private static List<Vec3> places(ServerLevel level, BlockPos anchor, Chassis chassis) {
-        List<Vec3> found = new ArrayList<>();
-        for (BlockPos middle : List.of(anchor, anchor.east(BEFORE_BAY))) {
-            Hangar.freeSlot(level, middle, chassis, place -> {
-                found.add(place);
-                return false;
-            });
-        }
-        return found;
+        return Stream.of(anchor, anchor.east(BEFORE_BAY))
+                .flatMap(middle -> Hangar.places(level, middle, chassis).stream())
+                .toList();
     }
 
     /** A paint the pod does not wear. */

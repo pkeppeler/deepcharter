@@ -50,6 +50,8 @@ import net.minecraft.world.phys.Vec3;
 public class HangarOwnBayScenario extends EvidenceScenario {
     private static final int SMALL_WIDTH = 320;
     private static final int SMALL_HEIGHT = 240;
+    /** Blocks east of the hangar's anchor, on the street before the bay's door. */
+    private static final int BEFORE_DOOR = 16;
 
     @Override
     protected String name() {
@@ -66,6 +68,7 @@ public class HangarOwnBayScenario extends EvidenceScenario {
             int shallow = context.computeOnClient(
                     client -> LayerChain.topDepth(Objects.requireNonNull(client.level), 2) - 40);
             writeOff(context, "in-layer-1", new HangarView.Lies(300, 300, shallow, false), List.of());
+            writeOff(context, "in-layer-2", new HangarView.Lies(300, 300, shallow + 80, false), List.of());
             writeOff(
                     context,
                     "deep-long-answer",
@@ -121,6 +124,37 @@ public class HangarOwnBayScenario extends EvidenceScenario {
         context.clickScreenButton("PAINT POD");
         ClientWait.screen(context, HangarPaintScreen.class);
         stills(context, "paint-mole-in-the-bay", HangarPaintScreen.class);
+        // A second Mole before the bay's door, the farthest a pod is taken: the switch steps to it.
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
+            Vec3 door = Vec3.atBottomCenterOf(anchor.east(BEFORE_DOOR));
+            PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
+            pod.setPos(door);
+            server.overworld().addFreshEntity(pod);
+            PodComponents.register(
+                    pod,
+                    Charters.charterOfOrThrow(server, player.getUUID())
+                            .orElseThrow()
+                            .id());
+            TestEntities.require(server.overworld(), mole, PodEntity.class).discard();
+        });
+        ClientWait.until(
+                context,
+                "the Mole in the bay gone from the client's world",
+                client -> client.level != null && client.level.getEntity(mole) == null);
+        openConsole(context, console);
+        stills(context, "console-mole-before-the-door", HangarScreen.class);
+        // With none of the charter's pods left the paint screen says where to park one.
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.overworld()
+                        .getEntities(PodRegistry.POD, pod -> true)
+                        .forEach(PodEntity::discard));
+        openConsole(context, console);
+        context.clickScreenButton("PAINT POD");
+        ClientWait.screen(context, HangarPaintScreen.class);
+        stills(context, "paint-no-pod", HangarPaintScreen.class);
     }
 
     private void openConsole(ClientGameTestContext context, BlockPos console) {

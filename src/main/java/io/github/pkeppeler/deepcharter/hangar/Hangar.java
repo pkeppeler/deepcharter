@@ -987,8 +987,9 @@ public final class Hangar {
                         LoadedBlocks.isLoaded(level, BlockPos.containing(slot)) && fits(level, slot, chassis, ignored));
     }
 
-    /** Every place of the bay for {@code chassis}, in the order they are filled. */
-    private static List<Vec3> places(ServerLevel level, BlockPos anchor, Chassis chassis) {
+    /** Every place of the bay for {@code chassis}, taken or not, in the order they are filled. */
+    // test-seam: HangarPodReachTest walks every place, those something already stands on too
+    public static List<Vec3> places(ServerLevel level, BlockPos anchor, Chassis chassis) {
         HangarTuning tuning = HangarTuning.DEFAULT;
         int spacing = chassis.boreWidth() + tuning.slotGap();
         Vec3 middle = Vec3.atBottomCenterOf(anchor);
