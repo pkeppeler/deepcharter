@@ -301,11 +301,11 @@ class Cube:
             return (ox + w * fu, oy + h, oz + d * (1 - fv)), (0, 1, 0)
         return (ox + w * fu, oy, oz + d * fv), (0, -1, 0)
 
-    def emit(self, drop):
+    def emit(self, drop, turn):
         body = {"origin": lowered(self.origin, drop), "size": list(self.size)}
         if self.rotation != (0.0, 0.0, 0.0):
             body["pivot"] = lowered(self.pivot, drop)
-            body["rotation"] = [round(self.rotation[i] * TURN[i], 3) for i in range(3)]
+            body["rotation"] = [round(self.rotation[i] * turn[i], 3) for i in range(3)]
         body["uv"] = {
             face: {"uv": [self.uv[face][0], self.uv[face][1]], "uv_size": [self.uv[face][2], self.uv[face][3]]}
             for face in self.faces
@@ -331,10 +331,12 @@ class Canvas:
 
 
 class Model:
-    def __init__(self, ident, size, bounds, drop=0.0):
+    def __init__(self, ident, size, bounds, drop=0.0, turn=TURN):
         """`drop` is how far the whole model is written below where it is built, in pixels: the box a drifter is hit in
-        stands on y 0 and is its body, and what trails hangs below it."""
+        stands on y 0 and is its body, and what trails hangs below it. `turn` is the signs its cubes' turns are
+        written with."""
         self.drop = drop
+        self.turn = turn
         self.ident = ident
         self.size = size
         self.bounds = bounds
@@ -404,7 +406,7 @@ class Model:
                 body["parent"] = bone["parent"]
             body["pivot"] = lowered(bone["pivot"], self.drop)
             if bone["cubes"]:
-                body["cubes"] = [cube.emit(self.drop) for cube in bone["cubes"]]
+                body["cubes"] = [cube.emit(self.drop, self.turn) for cube in bone["cubes"]]
             bones.append(body)
         return {
             "format_version": "1.12.0",

@@ -48,7 +48,7 @@ public final class DrifterPuffs {
 
     /**
      * One puff from the gills, at {@code moment} of a loop. A drifter that comes back into view is told of every moment
-     * it missed at once: those are dropped.
+     * it missed at once: it lets out at most one puff.
      */
     static void breatheOut(KeyFrameEvent<DrifterAnimatable, ParticleKeyframeData> moment) {
         if (Math.abs(moment.getAnimationTick() - moment.keyframeData().getTime()) > LATE) {
