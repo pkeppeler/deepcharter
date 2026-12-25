@@ -103,6 +103,7 @@ no-panel PodScreen              a slot grid whose tooltips wrap, held by the 320
 no-panel RecipeConsoleScreen    its names are catalogue_name's, and the 320 pass opens it
 no-panel ScannerViewScreen      ScannerViewClientTest holds every line it writes at 320 x 240
 no-panel ExploredViewScreen     ExploredViewClientTest holds every line round its views at 320 x 240
-no-panel FuelPumpScreen         its panel comes with the second half of #2167
-no-panel HangarScreen           its panel comes with the second half of #2167
-no-panel HangarPaintScreen      its panel comes with the second half of #2167
+no-panel FuelPumpScreen         the 320 pass, with three pods, the longest risk line, debt and no parked pod
+no-panel HangarScreen           the 320 pass opens each state of the Mole and the first tow, with the dearest wreck
+no-panel HangarPaintScreen      the 320 pass opens every paint offer
+no-panel HangarWriteOffScreen   the 320 pass opens it with nothing lost, several pods and one asked

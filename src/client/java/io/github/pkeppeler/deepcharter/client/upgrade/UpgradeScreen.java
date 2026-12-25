@@ -45,7 +45,6 @@ import java.util.OptionalInt;
 import java.util.OptionalLong;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
@@ -694,11 +693,12 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     }
 
     /**
-     * How {@code track}'s label fits the tuned column: past {@link #TRACK_WIDTH}, the column grows and narrows every
-     * tier row beside it.
+     * How {@code track}'s row at its highest tier fits the tuned column: past {@link #TRACK_WIDTH}, the column grows
+     * and narrows every tier row beside it. The screen must be the open one, so that it measures in the font it draws
+     * in.
      */
     // test-seam: the lang-fit gate (#1559) measures every track name against the tuned column
-    public static TextFit trackLabelFit(Font font, ComponentTrack track) {
+    public TextFit trackLabelFit(ComponentTrack track) {
         int room = TRACK_WIDTH - LABEL_ROOM;
         return new TextFit(
                 CrtText.width(font, trackLabel(track)) - room,

@@ -7,14 +7,19 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
+import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.VisitCause;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.ScreenLayoutClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -85,6 +90,7 @@ public class LangFitScenario extends EvidenceScenario {
                 contracts(context);
                 report(context);
                 tooltips(context);
+                upgradeNotes(context);
             } finally {
                 context.getInput().resizeWindow(window[0], window[1]);
                 context.runOnClient(client -> {
@@ -164,6 +170,26 @@ public class LangFitScenario extends EvidenceScenario {
         showReport(context);
         context.waitTicks(REPORT_TYPING_TICKS); // tick-wait: the report's typewriter has no accessor
         resizedStill(context, "incident-report");
+    }
+
+    /** The upgrade terminal's notes under a part's rows, which are drawn as they are broken and do not wrap. */
+    private void upgradeNotes(ClientGameTestContext context) {
+        TerminalView view = ScreenLayoutClientTest.longestSwitchView(TerminalTypes.UPGRADE_TERMINAL);
+        context.setScreen(() -> TerminalScreens.create(view));
+        ClientWait.screen(context, UpgradeScreen.class);
+        for (ComponentTrack track :
+                List.of(ComponentTrack.HEAT_SHIELD, ComponentTrack.LOCATOR, ComponentTrack.RETURN_GAUGE)) {
+            context.runOnClient(
+                    client -> UpgradeShown.reveal(ClientSession.screen(client, UpgradeScreen.class), track));
+            context.clickScreenButton(context.computeOnClient(client -> Component.translatable(
+                            "screen.deepcharter.upgrade.track",
+                            Component.translatable("deepcharter.upgrade.track." + track.id())
+                                    .getString(),
+                            0)
+                    .getString()));
+            context.waitTick();
+            resizedStill(context, "upgrade-note-" + track.id().replace('_', '-'));
+        }
     }
 
     private void tooltips(ClientGameTestContext context) {

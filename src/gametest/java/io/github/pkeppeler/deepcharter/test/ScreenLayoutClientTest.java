@@ -900,6 +900,23 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     Charters.found(server, player.getUUID(), "W".repeat(NAME_LENGTH))
                             .isEmpty(),
                     "founding the charter should succeed");
+        });
+        ClientWait.until(
+                context,
+                "the new charter on the client",
+                client -> ClientCharter.view().isPresent(),
+                client -> "no charter");
+        // With nothing in the account every row for sale says what it lacks, the longest rows there are (#2167).
+        TerminalView shop = onlineView(TerminalTypes.UPGRADE_TERMINAL, features());
+        check(
+                context,
+                new Case(
+                        "upgrade_terminal online, nothing to spend",
+                        () -> TerminalScreens.create(shop),
+                        upgradeTrackVariants(false)),
+                problems);
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
@@ -1440,6 +1457,29 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                             hangar.notices(),
                             pods))));
         }
+        // The console in each place the Mole and the first tow can stand (#2167), with the dearest wreck to restore.
+        Map<String, HangarView> states = new LinkedHashMap<>();
+        for (HangarView.MoleState mole : HangarView.MoleState.values()) {
+            states.put(
+                    "mole " + mole, dearest(HangarViews.of(mole, HangarView.PaintOffer.REPAINT, HangarView.Job.NONE)));
+        }
+        for (HangarView.JobState state : HangarView.JobState.values()) {
+            HangarView.Job job = new HangarView.Job(state, HangarViews.DEEP, false, true);
+            states.put(
+                    "job " + state,
+                    dearest(HangarViews.of(HangarView.MoleState.WORKING, HangarView.PaintOffer.REPAINT, job)));
+            states.put(
+                    "job " + state + ", mole wrecked",
+                    HangarViews.of(HangarView.MoleState.WRECKED, HangarView.PaintOffer.REPAINT, job));
+        }
+        states.forEach((state, shown) -> cases.add(new Case(
+                "hangar console, " + state,
+                () -> TerminalScreens.create(new TerminalView(
+                        hangar.pos(),
+                        hangar.type(),
+                        Optional.<TerminalFeature>of(shown),
+                        hangar.notices(),
+                        hangar.pods())))));
         // Its write-off (#2419): nothing to give up, and several pods at their longest, asked and not.
         HangarView.Lost badger = HangarViews.lost(Chassis.BADGER, "BADGER-0001", false);
         HangarView several = HangarViews.losing(
@@ -1495,6 +1535,18 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 },
                 handbookVariants(notes)));
         return cases;
+    }
+
+    /** {@code view} with the bought Badger to restore, the longest price the console's button can name. */
+    private static HangarView dearest(HangarView view) {
+        return new HangarView(
+                view.mole(),
+                99,
+                view.lost(),
+                view.asked(),
+                Optional.of(new HangarView.Restore(Chassis.BADGER, Optional.of("BADGER-9999"), false, 0)),
+                view.paint(),
+                view.job());
     }
 
     /** More sheets than the handbook has; past it, Next is going round in circles. */

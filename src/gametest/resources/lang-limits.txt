@@ -12,3 +12,4 @@ spec_blurb  70  deepcharter.spec.item.*
 ware_line   90  screen.deepcharter.*.about.**
 not ware_line screen.deepcharter.upgrade.about.map_*  the upgrade terminal's own tip on a track, no ware
 not ware_line screen.deepcharter.hangar.about.restore_badger  the console's tip on a chassis, no ware
+not ware_line screen.deepcharter.hangar.about.scrap_wreck  the console tip on a button, no ware

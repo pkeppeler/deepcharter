@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.VisitCause;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
@@ -318,6 +319,14 @@ public class LangFitClientTest implements FabricClientGameTest {
                 }
             }
         }
+        // The frame's font (#2167): the default window draws the machine panel and the narrowest GUI does not, so a
+        // track name measured the same at both was measured in the default font.
+        String track = "deepcharter.upgrade.track." + ComponentTrack.values()[0].id();
+        if (upgradeTrack(rooms.get(1), track).over()
+                == upgradeTrack(rooms.getLast(), track).over()) {
+            problems.add(track + " measures the same in the machine panel's font and without it: the screen under"
+                    + " test was not the open one");
+        }
         for (Room room : rooms) {
             depths(room).forEach((what, fit) -> {
                 if (fit.over() > 0) {
@@ -531,7 +540,9 @@ public class LangFitClientTest implements FabricClientGameTest {
         if (track == null) {
             throw new Unmeasurable("the name of no upgrade track");
         }
-        return UpgradeScreen.trackLabelFit(room.font(), track);
+        TerminalView view = new TerminalView(
+                BlockPos.ZERO, TerminalTypes.UPGRADE_TERMINAL.id(), Optional.empty(), List.of(), PodChoice.NONE);
+        return open(room, new UpgradeScreen(view)).trackLabelFit(track);
     }
 
     private static List<String> listLines() {

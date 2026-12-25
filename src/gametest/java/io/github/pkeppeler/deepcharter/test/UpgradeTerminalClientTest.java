@@ -215,7 +215,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     "the heat shield sells tier 1, shows tier 2 locked and tier 3 for a Prospector, got " + shield);
             require(
                     context.computeOnClient(client -> DrawnText.of(fitted).stream()
-                            .anyMatch(drawn -> drawn.text().contains("BURNS THE PACK'S BRICKS FIRST"))),
+                            .anyMatch(drawn -> drawn.text().contains("BURNS PACK BRICKS FIRST"))),
                     "the heat shield's tier 3 note says it burns the pack first");
 
             // A part the account cannot pay for is dead: the engine's tier 2, over its fitted tier 1, with no money.
