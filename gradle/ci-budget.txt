@@ -83,5 +83,7 @@ build-health-tasks-seconds 62
 # Seconds of evidence scenarios (tools/evidence-weekly-weights.txt) one job of the weekly run holds (#2394). What it cuts off runs again
 # alone, so it needs no room for a restart: (82 + 125) * 1.3 = 269 s.
 evidence-shard-seconds 125
-# The longest scenario that runs in that run at all, in a job to itself; a longer one is in tools/evidence-weekly-skip.txt.
+# The longest scenario that runs in that run at all, in a job to itself; a longer one is in tools/evidence-weekly-skip.txt. It fits the
+# deadline at the measured speed only, (82 + 150) * 1.3 = 302 s: on a slow runner the first run's job cuts it as not run, it runs once
+# more alone, and a second cut is reported as out of time, never as failed.
 evidence-alone-seconds 150

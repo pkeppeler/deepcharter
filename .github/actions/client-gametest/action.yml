@@ -326,6 +326,7 @@ runs:
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
+        overwrite: true
         name: client-gc-log${{ inputs.artifact-suffix }}
         path: |
           build/client-gc.log
@@ -337,6 +338,7 @@ runs:
       if: failure()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
+        overwrite: true
         name: client-gametest-screenshots${{ inputs.artifact-suffix }}
         path: build/run/clientGameTest/screenshots
         if-no-files-found: ignore

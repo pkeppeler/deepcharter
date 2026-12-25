@@ -31,16 +31,15 @@ SKIP = "tools/evidence-weekly-skip.txt"
 WEIGHTS = "tools/evidence-weekly-weights.txt"
 # A scenario with no line in WEIGHTS counts as this many seconds: more than most take, so a new one does not overfill its shard.
 DEFAULT_WEIGHT = 45
-# A scenario is ended as hung after LIMIT_FACTOR times its weight, and no sooner than LIMIT_FLOOR seconds.
-LIMIT_FACTOR = 3
-LIMIT_FLOOR = 200
 # Gradle and the client up to the first scenario, which a launch needs left before the deadline, beside the scenario's own weight.
 LAUNCH_SECONDS = 30
 # The most scenarios run again alone. Past it something is wrong with all of them, and the rest stay as the first run left them.
 AGAIN_LIMIT = 80
-# Seconds a client has to exit after its scenario failed, or to start its first scenario.
+# Seconds a client has to exit after its scenario failed.
 EXIT_GRACE = 30
-START_GRACE = 600
+# What Minecraft logs before it hangs without a graphics backend, and what is then reported.
+NO_BACKEND = "Failed to create backend"
+NO_BACKEND_LINE = "Minecraft could not create a graphics backend"
 # What a client wait of a scenario lasts (test/support/ClientWait), under the recording's 120 s.
 WAIT_SECONDS = 60
 
@@ -52,6 +51,8 @@ BODY_LIMIT = 60_000
 _EXTENDS = re.compile(r"\bextends\s+EvidenceScenario\b")
 _NAME = re.compile(r'String name\(\)[^}]*?return "([a-z0-9][a-z0-9-]*)";', re.S)
 _MARK = re.compile(r"EVIDENCE (START|PASS|FAIL) ([a-z0-9-]+)(?: (.*))?$")
+# Fabric checks after a scenario returns, so after its PASS line: no server, no connection, the title screen.
+_AFTER = re.compile(r"Client gametest ([\w.$]+) ((?:did not finish|finished while) .*)")
 _ERROR = re.compile(r"(\b[\w.$]*(Exception|Error)\b.*|\bFAILED\b.*|What went wrong.*)")
 
 
@@ -149,7 +150,7 @@ class Launch:
         simple = ",".join(sorted(self.classes[n] for n in self.names))
         return ["./gradlew", "runClientGameTest", "-x", "deleteGameTestRunDir", *os.environ.get("SKIP_COMPILE", "").split(), f"-PclientTests={simple}"]
 
-    def run(self, limits: dict[str, int], deadline: float, on_outcome) -> int:
+    def run(self, limit: float, deadline: float, final: bool, on_outcome) -> tuple[int, str]:
         marker = f"{os.getpid()}-{time.monotonic_ns()}"
         env = os.environ | {
             "DEEPCHARTER_EVIDENCE": ",".join(self.names),
@@ -170,7 +171,7 @@ class Launch:
 
             reader = threading.Thread(target=read, daemon=True)
             reader.start()
-            state = Watch(limits, deadline, on_outcome)
+            state = Watch(limit, deadline, final, self.classes, on_outcome)
             while True:
                 ended = process.poll() is not None
                 if ended:
@@ -188,15 +189,18 @@ class Launch:
                 reader.join(EXIT_GRACE)
             process.stdout.close()
         state.close(lines, why, process.returncode, time.monotonic())
-        return state.started
+        return state.started, why
 
 
 class Watch:
-    """Reads a launch's log as it grows and settles each scenario that started: apart from the process so tests can drive it."""
+    """Reads a launch's log as it grows and settles each scenario that started: apart from the process so tests can drive it. `final` is
+    a job given to one scenario: what its deadline cuts has run out of time, where elsewhere it has not run."""
 
-    def __init__(self, limits: dict[str, int], deadline: float, on_outcome):
-        self.limits = limits
+    def __init__(self, limit: float, deadline: float, final: bool, classes: dict[str, str], on_outcome):
+        self.limit = limit
         self.deadline = deadline
+        self.final = final
+        self.names = {cls: name for name, cls in classes.items()}
         self.on_outcome = on_outcome
         self.seen = 0
         self.started = 0
@@ -204,12 +208,18 @@ class Watch:
         self.since = 0.0
         self.since_line = 0
         self.failed_at: float | None = None
-        self.launched: float | None = None
+        self.failed_after: set[str] = set()
 
     def feed(self, lines: list[str], now: float, wall: float) -> str:
         """Takes the new lines; returns why the launch must be killed, or ''."""
-        self.launched = now if self.launched is None else self.launched
         for index in range(self.seen, len(lines)):
+            if NO_BACKEND in lines[index]:
+                return NO_BACKEND
+            after = _AFTER.search(lines[index])
+            # Minecraft logs it more than once.
+            if after and after[1] in self.names and after[1] not in self.failed_after:
+                self.failed_after.add(after[1])
+                self.on_outcome(self.names[after[1]], "fail", clean(after[0]), 0)
             mark = _MARK.search(lines[index])
             if not mark:
                 continue
@@ -227,34 +237,32 @@ class Watch:
             return "deadline"
         if self.failed_at is not None and now - self.failed_at > EXIT_GRACE:
             return "stuck after a failure"
-        if self.current and now - self.since > self.limits[self.current]:
+        if self.current and now - self.since > self.limit:
             return "hung"
-        if not self.started and now - self.launched > START_GRACE:
-            return "no scenario started"
         return ""
 
     def close(self, lines: list[str], why: str, status: int, now: float) -> None:
-        """Settles a scenario that started and never ended. One the job's deadline cut short is left with no outcome (not run), unless
-        it had the whole job to itself, when it has failed to finish."""
-        if not self.current or (why == "deadline" and len(self.limits) > 1):
+        """Settles a scenario that started and never ended."""
+        if not self.current or why == NO_BACKEND or (why == "deadline" and not self.final):
             return
         seconds = now - self.since
         if why == "deadline":
-            line = f"still running after {seconds:.0f} s, all of a job of its own"
-        elif why == "hung":
-            line = f"still running after {self.limits[self.current]} s, so the client was ended"
+            self.on_outcome(self.current, "timeout", f"still running after {seconds:.0f} s, all of a job of its own", seconds)
+            return
+        if why == "hung":
+            line = f"still running after {self.limit:.0f} s, so the client was ended"
         else:
             line = first_error(lines[self.since_line :]) or f"the client exited with status {status} during the scenario"
         self.on_outcome(self.current, "fail", line, seconds)
 
 
-def run(names: list[str], classes: dict[str, str], known: dict[str, int], deadline: float, out: Path, log_dir: Path, launch=Launch) -> dict:
-    """Runs `names`, restarting the client after a failure or a hang so that the rest still run. A failure after others in one client
-    is marked `after_others`: what an earlier one left behind may be the cause, so it is run again alone."""
+def run(names: list[str], classes: dict[str, str], out: Path, log_dir: Path, deadline: float = float("inf"), limit: float = float("inf"), final: bool = False, launch=Launch) -> dict:
+    """Runs `names`, restarting the client after a failure so that the rest still run. A failure after others in one client is marked
+    `after_others`: what an earlier one left behind may be the cause, so it is run again alone."""
     results: dict[str, dict] = {}
     pending = sorted(names, key=lambda n: classes[n])
-    limits = {n: max(LIMIT_FLOOR, LIMIT_FACTOR * known.get(n, DEFAULT_WEIGHT)) for n in names}
     log_dir.mkdir(parents=True, exist_ok=True)
+    attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
     number = 0
     unstarted = "its job ran out of time"
 
@@ -267,64 +275,75 @@ def run(names: list[str], classes: dict[str, str], known: dict[str, int], deadli
         order: list[str] = []
 
         def settle(name: str, status: str, line: str, seconds: float) -> None:
-            order.append(name)
-            results[name] = {"status": status, "line": line, "seconds": round(seconds)}
+            if name not in order:
+                order.append(name)
+            results[name] = {"status": status, "line": line, "seconds": round(seconds), "attempt": attempt}
             # A restarted client may also hold what a failed one left in the run directory.
-            if status == "fail" and (len(order) > 1 or number > 1):
+            if status == "fail" and (order.index(name) > 0 or number > 1):
                 results[name]["after_others"] = True
-            pending.remove(name)
+            if name in pending:
+                pending.remove(name)
             print(f"evidence: {status} {name} ({seconds:.0f} s) {line}".rstrip(), flush=True)
             write()
 
         log = log_dir / f"client-{number}.log"
-        if not launch(list(pending), classes, log).run(limits, deadline, settle):
+        started, why = launch(list(pending), classes, log).run(limit, deadline, final, settle)
+        if not started:
             # Nothing started: a second launch would fail the same way.
-            if time.time() < deadline:
+            if why == NO_BACKEND:
+                unstarted = NO_BACKEND_LINE
+            elif time.time() < deadline:
                 unstarted = first_error(log.read_text().splitlines()) or "the client ran no scenario"
             break
     for name in pending:
-        results[name] = {"status": "not-run", "line": unstarted, "seconds": 0}
+        results[name] = {"status": "not-run", "line": unstarted, "seconds": 0, "attempt": attempt}
     write()
     return results
 
 
 def merged(results_dir: Path) -> dict[str, dict]:
-    """Every job's results. A run alone replaces the first run's, unless it did not run either and the first at least failed."""
-    found: dict[str, dict] = {}
-    for path in sorted(results_dir.rglob("results-*.json"), key=lambda p: (p.name.startswith("results-again-"), p.name)):
+    """Every job's results. A later attempt of the workflow run replaces an earlier one's. Within an attempt a run alone replaces the
+    first run's, unless it did not run either and the first at least ran."""
+    entries = []
+    for path in sorted(results_dir.rglob("results-*.json")):
         try:
             results = json.loads(path.read_text())
         except (OSError, ValueError):
             print(f"::warning::{path.name} cannot be read", flush=True)
             continue
-        for name, result in results.items():
-            if result["status"] != "not-run" or found.get(name, {}).get("status") != "fail":
-                found[name] = result
+        alone = path.name.startswith("results-again-")
+        entries += [(result.get("attempt", 1), alone, name, result) for name, result in results.items()]
+    found: dict[str, dict] = {}
+    for attempt, _, name, result in sorted(entries, key=lambda e: e[:2]):
+        earlier = found.get(name)
+        if not (earlier and earlier.get("attempt", 1) == attempt and result["status"] == "not-run" and earlier["status"] != "not-run"):
+            found[name] = result
     return found
 
 
 def leftovers(expected: list[str], results: dict[str, dict]) -> list[str]:
     """What the first run left unsettled: no result, not run, or failed after others in one client."""
     unsettled = [
-        n for n in expected if results.get(n, {}).get("status") not in ("pass", "fail") or results[n].get("after_others")
+        n for n in expected if results.get(n, {}).get("status") not in ("pass", "fail", "timeout") or results[n].get("after_others")
     ]
     return unsettled[:AGAIN_LIMIT]
 
 
 def summary(expected: list[str], results: dict[str, dict], run_url: str) -> tuple[str, bool]:
     """The issue's text, and whether every expected scenario passed."""
-    failed, missing = [], []
+    failed, slow, missing = [], [], []
     for name in sorted(expected):
         result = results.get(name)
         if result is None:
             missing.append((name, "no result from its job"))
-        elif result.get("status") == "fail":
-            failed.append((name, clean(result.get("line", ""))))
         elif result.get("status") != "pass":
-            missing.append((name, clean(result.get("line", ""))))
-    passed = len(expected) - len(failed) - len(missing)
-    text = f"{passed} of {len(expected)} scenarios passed, {len(failed)} failed, {len(missing)} did not run.\n\nRun: {run_url}\n"
-    for heading, rows, room in (("Failed", failed, BODY_LIMIT * 2 // 3), ("Not run", missing, BODY_LIMIT // 4)):
+            rows = {"fail": failed, "timeout": slow}.get(result.get("status"), missing)
+            rows.append((name, clean(result.get("line", ""))))
+    passed = len(expected) - len(failed) - len(slow) - len(missing)
+    text = f"{passed} of {len(expected)} scenarios passed, {len(failed)} failed, {len(slow)} ran out of time, {len(missing)} did not run."
+    text += f"\n\nRun: {run_url}\n"
+    sections = (("Failed", failed, BODY_LIMIT // 2), ("Ran out of time", slow, BODY_LIMIT // 6), ("Not run", missing, BODY_LIMIT // 4))
+    for heading, rows, room in sections:
         if not rows:
             continue
         kept = []
@@ -336,14 +355,18 @@ def summary(expected: list[str], results: dict[str, dict], run_url: str) -> tupl
             room -= len(row) + 1
             kept.append(row)
         text += f"\n## {heading}\n\n```\n" + "\n".join(kept) + "\n```\n"
-    if failed:
+    if failed or slow:
         text += "\nReproduce one with `tools/record-evidence.sh <scenario>`.\n"
-    return text, not failed and not missing
+    return text, not failed and not slow and not missing
 
 
 def gh(args: list[str], body: dict | None = None) -> str:
     command = ["gh", "api", *args, *(["--input", "-"] if body else [])]
-    return subprocess.run(command, input=json.dumps(body) if body else None, capture_output=True, text=True, check=True).stdout
+    done = subprocess.run(command, input=json.dumps(body) if body else None, capture_output=True, text=True)
+    if done.returncode:
+        print(done.stderr, file=sys.stderr, flush=True)
+        done.check_returncode()
+    return done.stdout
 
 
 def report(text: str, all_passed: bool, repo: str, api=gh) -> None:
@@ -390,19 +413,16 @@ def main() -> None:
     elif args.command == "run":
         classes = scenarios()
         args.out.mkdir(parents=True, exist_ok=True)
-        known = weights()
-        deadline = float("inf")
+        deadline, limit = float("inf"), float("inf")
         if args.scenarios:
             names = sorted(set(classes) - set(skipped())) if args.scenarios == "all" else args.scenarios.split(",")
             result = args.out / "results-0.json"
-            # Far above any scenario, so only a real hang is ended.
-            known = dict.fromkeys(names, 100)
+            # A hand run has no job to end a hung scenario.
+            limit = 2 * ci_shards.budgets()["evidence-alone-seconds"]
         else:
             deadline = float(os.environ["JOB_START"]) + ci_shards.budgets()["client-deadline-seconds"]
             if args.alone:
                 names, result = [args.alone], args.out / f"results-again-{args.alone}.json"
-                # The job's deadline is the only limit.
-                known = {args.alone: 600}
             else:
                 index, count = (int(x) for x in args.shard.split("/"))
                 parts = plan()
@@ -412,7 +432,7 @@ def main() -> None:
         unknown = sorted(set(names) - set(classes))
         if unknown:
             raise SystemExit(f"no evidence scenario is named {', '.join(unknown)}")
-        run(names, classes, known, deadline, result, args.out / "logs")
+        run(names, classes, result, args.out / "logs", deadline, limit, final=bool(args.alone))
     else:
         expected = sorted(set(scenarios()) - set(skipped()))
         text, all_passed = summary(expected, merged(args.results), args.run_url)

@@ -78,6 +78,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: evidence-results-${{ matrix.shard }}
+          # A re-run of the job replaces its results.
+          overwrite: true
           path: build/evidence-weekly
           if-no-files-found: ignore
           retention-days: 14
@@ -138,6 +140,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: evidence-results-again-${{ matrix.scenario }}
+          overwrite: true
           path: build/evidence-weekly
           if-no-files-found: ignore
           retention-days: 14
@@ -166,4 +169,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           mkdir -p results
-          tools/py tools/evidence_weekly.py report --results results --run-url "$RUN_URL"
+          # Only main's run speaks for main: a hand start on a branch prints what it would write.
+          dry=()
+          [[ $GITHUB_REF == refs/heads/main ]] || dry=(--dry-run)
+          tools/py tools/evidence_weekly.py report --results results --run-url "$RUN_URL" "${dry[@]}"
