@@ -60,7 +60,7 @@ OWN = ("deepcharter", "deepcharter-test")
 GENERATION = ("worldgen/", "dimension/", "dimension_type/", "structure/", "tags/block/", "tags/fluid/", "tags/worldgen/")
 # The folders no generating chunk reads.
 PLAY = (
-    "advancement/", "loot_table/", "recipe/", "damage_type/", "pod_fuel/", "deepcharter/", "colony/", "start_stages.json",
+    "advancement/", "loot_table/", "recipe/", "damage_type/", "pod_fuel/", "deepcharter/handbook_chapter/", "colony/", "start_stages.json",
     "tags/item/", "tags/entity_type/", "tags/damage_type/",
     # The test mod's own.
     "gametest/", "test_environment/", "layer_concepts/", "salvage_prefab_concepts/",
@@ -90,6 +90,8 @@ WIDE = {
     f"{TEST_JAVA}/support/TestLevels.java": "it does the measuring",
     f"{TEST_JAVA}/mixin/*": "a mixin can change any code of the game",
     "tools/cost-run.sh": "it does the measuring",
+    # Read from this checkout, not from the trees judged, so a tree that changes it is not narrowed by it at all.
+    "tools/cost-paths.txt": "it says which Java generation runs",
 }
 WINDOW = re.compile(r'^\s*(?:private static final .*)?new Window\([^,"]+,\s*"([a-z0-9_]+)",\s*"([a-z0-9_]+)"\)', re.M)
 PREFIX = "campaign_"

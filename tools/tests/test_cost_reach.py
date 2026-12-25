@@ -269,6 +269,8 @@ class ReachTest(unittest.TestCase):
             "gradle/libs.versions.toml": "versions",
             "build.gradle.kts": "the build",
             c.COST_TEST: "does the measuring",
+            "tools/cost-paths.txt": "which Java generation runs",
+            f"{MAIN}/deepcharter/deepcharter/new_registry/thing.json": "does not know",
             f"{GEN}/feature/orphan.json": "no window's world",
             f"{GEN}/new_registry/thing.json": "no window's world",
             f"{MAIN}/deepcharter/tags/block/soft.json": "a tag",
@@ -282,11 +284,32 @@ class ReachTest(unittest.TestCase):
                 text = self.base_files.get(path, "") + "// more\n" if path == c.COST_TEST else "{}"
                 self.every(why, {**layer1, path: text})
 
+    def test_a_class_the_branch_makes_a_cost_path_counts_from_a_checkout_without_the_new_list(self):
+        # LayerBlocks.java is exempt until the branch gives it work and moves it to the list, as test_cost_paths.py asks.
+        blocks, exempt = f"{JAVA}/layer/LayerBlocks.java", "tools/cost-callees-exempt.txt"
+        old = [f"{JAVA}/layer/gen/*"]
+        base = {
+            **self.base_files,
+            blocks: "class LayerBlocks {}\n",
+            "tools/cost-paths.txt": "\n".join(old) + "\n",
+            exempt: f"{blocks}  holds a block\n",
+        }
+        change = {
+            f"{GEN}/feature/ore.json": {"changed": 1},
+            blocks: "class LayerBlocks { int work; }\n",
+            "tools/cost-paths.txt": "\n".join([*old, blocks]) + "\n",
+            exempt: "",
+        }
+        for name, globs in {"the branch's own": [*old, blocks], "one with the old list": old}.items():
+            with self.subTest(name), mock.patch.object(c, "cost_globs", lambda globs=globs: globs):
+                self.assertEqual(self.reached(change, base=base), ALL)
+
     def test_what_no_chunk_reads_reaches_nothing_beside_a_band(self):
         layer1 = {f"{GEN}/feature/ore.json": {"changed": 1}}
         for path in (
             f"{JAVA}/pod/Pod.java", "docs/x.md", "src/lang/en_us/pod.json", "gradle/server-test-weights.txt",
             f"{MAIN}/deepcharter/loot_table/crate.json", f"{MAIN}/deepcharter/tags/item/ores.json",
+            f"{MAIN}/deepcharter/deepcharter/handbook_chapter/x.json", "tools/cost-callees-exempt.txt",
             f"{MAIN}/deepcharter/structure/colony/gate.nbt", "src/gametest/java/x/PodTest.java",
         ):
             with self.subTest(path):
