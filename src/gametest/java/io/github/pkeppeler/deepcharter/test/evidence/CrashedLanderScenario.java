@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.CrashSite;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
@@ -20,6 +21,8 @@ public class CrashedLanderScenario extends EvidenceScenario {
     private static final int FRAME_TICKS = 2;
     private static final int WALK_FRAMES = 60;
     private static final double EYE = 2.62;
+    private static final int RENDER_CHUNKS = 12;
+    private static final int FAR_TICKS = 100;
 
     @Override
     protected String name() {
@@ -44,31 +47,46 @@ public class CrashedLanderScenario extends EvidenceScenario {
                 views.shoot("lander-aerial", 0, 3, 0, -30, 20);
                 views.shoot("lander-range", 2, 7, 0, -40, EYE);
                 views.shoot("lander-behind", 4, 8, 0, 24, EYE);
-                views.shoot("mast-near", -22, 4, -12, -13, EYE);
-                views.shoot("mast-mid", -22, 4, -12, -22, 3);
-                views.shoot("mast-aerial", -22, 1, -12, -20, 17);
-                views.shoot("mast-range", -22, 4, -12, -40, EYE);
+                views.shoot("mast-near", -24, 4, -12, -13, EYE);
+                views.shoot("mast-mid", -24, 4, -12, -22, 3);
+                views.shoot("mast-aerial", -24, 1, -12, -20, 17);
+                views.shoot("mast-range", -24, 4, -12, -40, EYE);
                 views.shoot("both-range", -6, 6, -5, -48, EYE);
-                Vec3 lander = Vec3.atBottomCenterOf(site.foot()).add(4, 8, 0);
-                double z = road.roadHead().pos().getZ() + 0.5;
-                double eye = town.getY() + EYE;
-                for (int back : new int[] {60, 25, 0}) {
-                    Vec3 from = new Vec3(site.foot().getX() - 10 - back, eye, z);
-                    world.view(0, from, lander.add(-10, 0, 0), SETTLE_TICKS);
-                    world.still("from-road-" + back + "-west");
-                }
-                // Straight down the road: the town ahead, the wreck off to one side.
-                Vec3 ahead = new Vec3(site.foot().getX() - 70, eye, z);
-                world.view(0, ahead, ahead.add(100, 4, 0), SETTLE_TICKS);
-                world.still("down-the-road");
                 for (int i = 0; i < WALK_FRAMES; i++) {
                     views.look(-14 + i * 0.25, 7, -4, -52 + i * 0.55, EYE, i == 0 ? SETTLE_TICKS : FRAME_TICKS);
                     frame(context);
+                }
+                // From the road, where a walker first has it in sight and as they come up to it, and straight on
+                // toward the town with it off to one side.
+                double z = road.roadHead().pos().getZ() + 0.5;
+                double eye = town.getY() + EYE;
+                Vec3 windows = Vec3.atBottomCenterOf(site.foot()).add(4, 8, 0);
+                // As far as a player's own client draws, so these show what a walker sees.
+                context.runOnClient(client -> client.options.renderDistance().set(RENDER_CHUNKS));
+                for (int back : new int[] {80, 55, 30, 0}) {
+                    Vec3 from = new Vec3(site.foot().getX() - back, eye, z);
+                    far(context, world, from, windows, "from-road-" + back + "-west");
+                    far(
+                            context,
+                            world,
+                            from,
+                            from.add(100, 12, site.mirrored() ? -45 : 45),
+                            "along-road-" + back + "-west");
                 }
             });
         } finally {
             HaulRoadPins.built = false;
         }
+    }
+
+    /**
+     * A still at a player's view distance. {@link TextureTestWorld#still} waits for a whole square of chunks, and the
+     * server sends a round of them, so this waits for what the client holds to be drawn.
+     */
+    private void far(ClientGameTestContext context, TextureTestWorld world, Vec3 eye, Vec3 target, String still) {
+        world.view(0, eye, target, FAR_TICKS);
+        ClientWait.until(context, "the far chunks drawn", ClientWait::isWorldDrawn);
+        screenshot(context, still);
     }
 
     /** Cameras placed from the lander's foot, as the site lies south of the road; mirrored with it when it lies north. */

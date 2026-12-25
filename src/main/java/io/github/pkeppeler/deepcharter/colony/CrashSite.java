@@ -30,14 +30,39 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
                     BoundingBox.CODEC.listOf().fieldOf("areas").forGetter(CrashSite::areas))
             .apply(instance, CrashSite::new));
 
-    /** Feet are looked for this many blocks apart, and the ground under each read this many blocks apart. */
+    /** Places for the lander's foot are looked at this many blocks apart, and the ground under each read this many blocks apart. */
     private static final int STEP = 6;
 
     /** A corner of the outline is checked against the yard's ring, and points this far apart between two corners. */
     private static final double EDGE_STEP = 4;
 
     /** How much rise under the wreck a block nearer the road is worth: a flat place far off beats a rough one close by. */
-    private static final double NEARNESS = 0.05;
+    private static final double NEARNESS = 0.15;
+
+    /** How much rise under the wreck it is worth for {@link #STRETCH} blocks of the road to see it, over none. */
+    private static final double IN_SIGHT = 24;
+
+    /** In sight for this many blocks of the road is as good as for more: half a minute's walk. */
+    private static final double STRETCH = 90;
+
+    /** The road it is looked for from: from this many blocks west of the pad's middle to this many. */
+    private static final int LOOK_FROM = 60;
+
+    private static final int LOOK_TO = 240;
+
+    /** A walker looks for it from this far at most: past it the night's haze has it. */
+    private static final double LOOK_REACH = 110;
+
+    /** What a walker sees of it first: the lander's windows, this far east of its foot and above it. */
+    private static final int WINDOWS_EAST = 6;
+
+    private static final int WINDOWS_UP = 13;
+
+    /** A walker's eyes over the road's ground block. */
+    private static final double EYES = 2.6;
+
+    /** The road's levelled ground either side of its middle, from which its banks rise a block a column. */
+    private static final int ROAD_HALF = 5;
 
     public CrashSite {
         areas = List.copyOf(areas);
@@ -64,15 +89,16 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
     /**
      * The place for {@code plan} by the pad centred at {@code centre}: the whole of it in the yard's ring, west of the
      * town, past the pad's graded margin, and no nearer the road's line than the pad's own half width, so it never
-     * stands between a walker on the road and the town. Of all such places, the one whose ground rises and falls least,
-     * and the nearer to the road of two alike. Empty when there is none, which a pad far from the world's origin, where
-     * the ring is, can bring about.
+     * stands between a walker on the road and the town. Of all such places, the one on the
+     * flattest ground, in sight of the most of the road by it, and the nearest to it: a trade of the three. Empty when
+     * there is none, which a pad far from the world's origin, where the ring is, can bring about.
      *
      * @param graded the pad and the land graded round it
+     * @param road   the Z of the road's middle
      * @param ground the height of the natural ground at a column
      */
     public static Optional<CrashSite> choose(
-            CrashSitePlan plan, BlockPos centre, BoundingBox graded, IntBinaryOperator ground) {
+            CrashSitePlan plan, BlockPos centre, BoundingBox graded, int road, IntBinaryOperator ground) {
         Map<Long, Integer> heights = new HashMap<>();
         IntBinaryOperator read =
                 (x, z) -> heights.computeIfAbsent(BlockPos.asLong(x, 0, z), key -> ground.applyAsInt(x, z));
@@ -87,26 +113,71 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
                     if (!fits(edge, foot, centre, graded)) {
                         continue;
                     }
-                    List<BoundingBox> areas = plan.areas().stream()
-                            .map(box -> turned(box, side).moved(foot.getX(), 0, foot.getZ()))
-                            .toList();
-                    int[] under = under(areas, read);
-                    double cost = under[under.length - 1] - under[0] + NEARNESS * dz;
+                    int[] under = under(at(plan, foot, side).areas(), read);
+                    BlockPos standing = foot.atY(under[under.length / 2]);
+                    double cost = under[under.length - 1]
+                            - under[0]
+                            + NEARNESS * dz
+                            + IN_SIGHT * (1 - inSight(standing, centre, road, read));
                     if (cost < best) {
                         best = cost;
-                        int y = under[under.length / 2];
-                        chosen = Optional.of(new CrashSite(
-                                foot.atY(y),
-                                side < 0,
-                                areas.stream()
-                                        .map(area -> new BoundingBox(
-                                                area.minX(), y, area.minZ(), area.maxX(), y, area.maxZ()))
-                                        .toList()));
+                        chosen = Optional.of(at(plan, standing, side));
                     }
                 }
             }
         }
         return chosen;
+    }
+
+    /**
+     * How much of the road by {@code foot} the lander is in sight of, nothing of the land hiding it: 1 for
+     * {@link #STRETCH} blocks of it or more.
+     *
+     * @param centre the pad's middle, at the road's height
+     */
+    private static double inSight(BlockPos foot, BlockPos centre, int road, IntBinaryOperator ground) {
+        double toX = foot.getX() + WINDOWS_EAST;
+        double toY = foot.getY() + WINDOWS_UP;
+        double toZ = foot.getZ();
+        int seen = 0;
+        for (int west = LOOK_FROM; west <= LOOK_TO; west += STEP) {
+            double x = centre.getX() - west;
+            double far = Math.hypot(toX - x, toZ - road);
+            if (far > LOOK_REACH) {
+                continue;
+            }
+            boolean clear = true;
+            for (double at = STEP; at < far - STEP && clear; at += STEP) {
+                double t = at / far;
+                double z = road + t * (toZ - road);
+                double bank = centre.getY() + Math.max(0, Math.abs(z - road) - ROAD_HALF);
+                double land = ground.applyAsInt(snap(x + t * (toX - x)), snap(z));
+                if (Math.abs(z - road) <= ROAD_HALF + ColonyTuning.DEFAULT.haulRoadBank()) {
+                    land = Math.min(land, bank);
+                }
+                double eye = centre.getY() + EYES;
+                clear = land + 1 < eye + t * (toY - eye);
+            }
+            if (clear) {
+                seen++;
+            }
+        }
+        return Math.min(1, seen * STEP / STRETCH);
+    }
+
+    private static int snap(double at) {
+        return (int) Math.round(at / STEP) * STEP;
+    }
+
+    /** The site with its foot at {@code foot}, on the side of the road {@code side} says: 1 south, -1 north. */
+    // test-seam: CrashedLanderTest lays one out where it builds it
+    public static CrashSite at(CrashSitePlan plan, BlockPos foot, int side) {
+        return new CrashSite(
+                foot,
+                side < 0,
+                plan.areas().stream()
+                        .map(box -> turned(box, side).moved(foot.getX(), foot.getY(), foot.getZ()))
+                        .toList());
     }
 
     private static boolean fits(List<double[]> edge, BlockPos foot, BlockPos centre, BoundingBox graded) {

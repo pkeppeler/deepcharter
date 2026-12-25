@@ -12,7 +12,7 @@
           },
           {
             "type": "minecraft:random_chance",
-            "chance": 0.012
+            "chance": 0.01
           }
         ]
       },
@@ -33,7 +33,7 @@
           },
           {
             "type": "minecraft:random_chance",
-            "chance": 0.008
+            "chance": 0.007
           }
         ]
       },
@@ -54,7 +54,7 @@
           },
           {
             "type": "minecraft:random_chance",
-            "chance": 0.004
+            "chance": 0.003
           }
         ]
       },

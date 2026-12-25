@@ -295,7 +295,7 @@ public final class ColonyBuilder {
                                 roadCuts.add(road.out() + " " + cut.length() + " long, " + cut.depth() + " deep"));
             }
             gradingNanos = System.nanoTime() - began;
-            crashSitePlan(layout).ifPresent(plan -> chooseCrashSite(plan, margins));
+            crashSitePlan(layout).ifPresent(plan -> chooseCrashSite(plan, margins, haul));
             site.gradedEdge();
         }
         flatten(
@@ -338,15 +338,19 @@ public final class ColonyBuilder {
      * Chooses where the crashed lander and the mast lie (#471), clear of the land just graded round the pad, and saves
      * it. A level with no yard (a superflat) has none.
      */
-    private void chooseCrashSite(CrashSitePlan plan, ColonyEdge.Margins margins) {
+    private void chooseCrashSite(CrashSitePlan plan, ColonyEdge.Margins margins, Optional<HaulRoadPlan> haul) {
         if (!SalvageLots.hasYard(level)) {
             return;
         }
         int half = ColonyTuning.DEFAULT.padSize() / 2;
         int minX = centre.getX() - half - margins.west().width();
         int minZ = centre.getZ() - half - margins.north().width();
+        int road = centre.getZ()
+                + haul.map(HaulRoadPlan::road)
+                        .map(line -> (line.low() + line.high()) / 2)
+                        .orElse(0);
         BoundingBox graded = new BoundingBox(minX, 0, minZ, minX + margins.sizeX() - 1, 0, minZ + margins.sizeZ() - 1);
-        Optional<CrashSite> chosen = CrashSite.choose(plan, centre, graded, this::generatedGround);
+        Optional<CrashSite> chosen = CrashSite.choose(plan, centre, graded, road, this::generatedGround);
         if (chosen.isEmpty()) {
             DeepCharter.LOGGER.error("No place in the salvage yard for the crashed lander: the pad is at {}", centre);
         }
@@ -367,8 +371,21 @@ public final class ColonyBuilder {
             levelAreas(site.areas(), site.foot().getY());
             data.levelledLand();
         }
-        plan.pieces().forEach(piece -> piece.place(level, site.foot(), site.mirror()));
+        setDown(plan, site);
         DeepCharter.LOGGER.info("The crashed lander lies at {}", site.foot().toShortString());
+    }
+
+    private void setDown(CrashSitePlan plan, CrashSite site) {
+        plan.pieces().forEach(piece -> piece.place(level, site.foot(), site.mirror()));
+    }
+
+    /** Levels the ground of {@code site} and sets the wreck down there, for a pad centred at {@code centre}. */
+    // test-seam: CrashedLanderTest builds one in the sample world; the flat test world has no yard, so its colony has
+    // none
+    public static void crash(ServerLevel level, BlockPos centre, CrashSitePlan plan, CrashSite site) {
+        ColonyBuilder builder = new ColonyBuilder(level, centre);
+        builder.levelAreas(site.areas(), site.foot().getY());
+        builder.setDown(plan, site);
     }
 
     /** The Y of the ground the generator makes at X and Z, read without generating the chunk. */

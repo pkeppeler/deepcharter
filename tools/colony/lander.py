@@ -81,7 +81,7 @@ def _furrow(p: Piece, rng: random.Random) -> None:
             elif abs(z) < half + 1.6 and along > 0.35:
                 p.set(x, 1, z, state("deepcharter:regolith_packed"))
     for _ in range(26):
-        x, z = rng.randint(-22, 16), rng.choice((-1, 1)) * rng.randint(7, 11)
+        x, z = rng.randint(-22, 16), rng.choice((-1, 1)) * rng.randint(7, 8)
         if p.get(x, 0, z) is None and p.get(x, 1, z) is None:
             p.set(x, 1, z, state("deepcharter:regolith_packed"))
 
@@ -100,9 +100,16 @@ def _radius(v: int) -> float:
     return (4.6, 4.2, 3.7, 3.1, 2.3, 1.5, 0.8)[v - BODY_TOP - 1]
 
 
-def _in_gash(v: int, angle: float) -> bool:
-    """The tear in the cargo bay, on the side toward the road, wider at the bottom; its edge steps with the plates."""
-    return 6 <= v <= 9 and abs(angle + 90) < 40 - 6 * (v - 6)
+def _hatch(u: int, v: int, w: int) -> str:
+    """Where a skin block is in the cargo hatch, square in the side toward the road and torn open: its "door", its "rim" or ""."""
+    if w > -3 or abs(u) > 3 or not 6 <= v <= 9:
+        return ""
+    return "rim" if abs(u) == 3 or v == 9 else "door"
+
+
+# One row of round windows under the nose, all the way round.
+WINDOWS = {(4, 0), (3, 3), (0, 4), (-3, 3), (-4, 0), (-3, -3), (0, -4), (3, -3)}
+WINDOW_ROW = 12
 
 
 def _hull(p: Piece, rng: random.Random) -> None:
@@ -116,13 +123,13 @@ def _hull(p: Piece, rng: random.Random) -> None:
                     d = max(abs(u), abs(w), (abs(u) + abs(w)) * 0.72)  # the stage under it is eight-sided
                 if d > r:
                     continue
-                at, angle = _lean(u, v, w), math.degrees(math.atan2(w, u))
+                at = _lean(u, v, w)
                 skin = d > r - 1.05
                 if v < 2:
                     if skin:
                         p.set(*at, hull("scorched"))
-                elif skin and not _in_gash(v, angle):
-                    p.set(*at, hull(_look(u, v, w, angle)))
+                elif skin and _hatch(u, v, w) != "door":
+                    p.set(*at, hull(_look(u, v, w)))
                 elif v in (2, 5, 10, 14) or v > 16:
                     p.set(*at, hull("frame"))
                 elif 6 <= v <= 9:
@@ -131,23 +138,25 @@ def _hull(p: Piece, rng: random.Random) -> None:
     p.set(x + 1, y + 1, z, strut("up_east", heavy=False))
 
 
-def _look(u: int, v: int, w: int, angle: float) -> str:
+def _look(u: int, v: int, w: int) -> str:
     if v <= STAGE_TOP:
         return "hazard" if v == STAGE_TOP else "scorched" if v == 2 else "red"
     if v > BODY_TOP:
         return "red"
-    if v in (12, 13) and any(abs((angle - a + 180) % 360 - 180) < 9 for a in (-135, -90, -45, 45, 90, 135)):
+    if v == WINDOW_ROW and (u, w) in WINDOWS:
         return "porthole"
+    if _hatch(u, v, w):
+        return "hazard"
     return "scorched" if v == STAGE_TOP + 1 and (u * 7 + w * 3) % 4 == 0 else "pale"
 
 
 def _bay(p: Piece, rng: random.Random, at, u: int, v: int, w: int) -> None:
-    """The cargo bay, seen through the tear: crates still racked on the deck, and one lamp still burning at the back."""
-    if (u, v, w) == (0, 9, 0):
+    """The cargo bay, seen through the hatch: crates still racked on the deck, and one lamp still burning at the back."""
+    if (u, v, w) == (-1, 9, 0):
         p.set(*at, hull("lamp"))
-    elif v == 6 and w in (-3, -2) and abs(u) < 2 or (u, v, w) == (0, 7, -2):
+    elif v == 6 and w == -3 and -3 < u < 1 or (u, v, w) == (-1, 7, -3):
         p.set(*at, crate(rng.choice(("north", "south", "east", "west"))))
-    elif w > 1:
+    elif w > 1 or abs(u) > 2:
         p.set(*at, hull("frame"))
 
 
@@ -221,21 +230,19 @@ def _canopy(p: Piece, rng: random.Random) -> None:
 
 
 def _spill(p: Piece, rng: random.Random) -> None:
-    """Crates that fell from the tear, on the ground under it."""
-    for x, z in ((3, -9), (5, -8), (4, -11), (8, -9), (7, -12), (1, -12)):
+    """Crates that fell from the hatch, on the ground under it."""
+    for x, z in ((5, -8), (4, -11), (8, -9), (1, -12)):
         if p.get(x, 1, z) is None and p.get(x, 0, z) is None:
             p.set(x, 1, z, crate(rng.choice(("north", "south", "east", "west"))))
-    if p.get(5, 1, -8) is not None:
-        p.set(5, 2, -8, crate("north"))
-    for x, z, look in ((-3, -11, "pale"), (-2, -11, "pale"), (-3, -12, "pale"), (11, -7, "red"), (12, -7, "red")):
+    for x, z, look in ((-4, -10, "pale"), (-3, -10, "pale"), (-4, -11, "pale"), (-3, -11, "hazard"), (11, -7, "red"), (12, -7, "red")):
         p.set(x, 1, z, hull(look))
 
 
 # ---------------------------------------------------------------------------------------------------------------- the mast
 
-MAST_FOOT, MAST_Z = -38, -12
+MAST_FOOT, MAST_Z = -40, -12
 # The mast in sections from its foot: how many blocks wide, how many bays of bracing.
-SECTIONS = ((7, 2, "red"), (5, 2, "pale"), (3, 3, "red"))
+SECTIONS = ((7, 2, "pale"), (5, 2, "red"), (3, 3, "pale"))
 
 
 def mast() -> Piece:
@@ -261,7 +268,7 @@ def mast() -> Piece:
                     p.set(x + i, y, MAST_Z - half + k, strut(slant, paint, False))
             x += inner + 1
         wheel_at = x
-    _collar(p, wheel_at, 3, "red")
+    _collar(p, wheel_at, 3, "pale")
     _wheel(p, wheel_at + 1)
     _feet(p)
     return p
