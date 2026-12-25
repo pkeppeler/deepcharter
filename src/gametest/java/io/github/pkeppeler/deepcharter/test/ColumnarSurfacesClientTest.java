@@ -45,8 +45,9 @@ import org.slf4j.LoggerFactory;
  * beside ore and a placed block, and rock behind still and flowing lava and behind glass, dry, flooded, and by
  * ambient light. The wall with a block taken out is the control. A floor, a roof and the core a shaft lays open show
  * columns that run on from block to block, one inside the rock draws nothing, and one beside buried lava draws its
- * cube's face. A pillar one block across shows nothing at its joints (#2510). The core and the generated lining have one colour in each zone (#2485), and beside slabs, stairs and
- * other partial blocks the core shows no more of what is behind them than the lining does (#2494).
+ * cube's face. The core and the generated lining have one colour in each zone (#2485), and beside slabs, stairs and
+ * other partial blocks the core shows no more of what is behind them than the lining does (#2494). A pillar one block
+ * across shows nothing at its joints (#2510).
  */
 public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarSurfacesClientTest.class);
