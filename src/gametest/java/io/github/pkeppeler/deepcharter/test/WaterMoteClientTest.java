@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.test.mixin.SingleQuadParticleAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.Hollows;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 
 /**
  * Client GameTest for #2453: vanilla's underwater mote ({@code minecraft:underwater}) takes the biome's water tint in
@@ -51,8 +53,8 @@ public class WaterMoteClientTest implements FabricClientGameTest {
             server.runCommand("tp @a %d %d %d".formatted(AT.getX(), AT.getY(), AT.getZ()));
             ClientWait.chunksAround(context, AT.getX(), AT.getZ(), HALF);
 
-            List<Identifier> ours = context.computeOnClient(
-                    client -> level(client).registryAccess().lookupOrThrow(Registries.BIOME).keySet().stream()
+            List<Identifier> ours = context.computeOnClient(client ->
+                    ClientLight.clientLevel(client).registryAccess().lookupOrThrow(Registries.BIOME).keySet().stream()
                             .filter(id -> id.getNamespace().equals(DeepCharter.MOD_ID))
                             .sorted()
                             .toList());
@@ -62,9 +64,9 @@ public class WaterMoteClientTest implements FabricClientGameTest {
             for (Identifier biome : ours) {
                 fill(context, server, biome, -HALF, HALF);
                 wrong.addAll(context.computeOnClient(client -> {
-                    int water = level(client).getBiome(AT).value().getWaterColor();
-                    float[] tint = {(water >> 16 & 0xFF) / 255f, (water >> 8 & 0xFF) / 255f, (water & 0xFF) / 255f};
-                    return check(biome.toString(), mote(), tint);
+                    int water =
+                            ClientLight.clientLevel(client).getBiome(AT).value().getWaterColor();
+                    return check(biome.toString(), mote(), rgb(water));
                 }));
             }
             for (Identifier other : new Identifier[] {
@@ -77,14 +79,14 @@ public class WaterMoteClientTest implements FabricClientGameTest {
             fill(context, server, WEST, -HALF, -1);
             fill(context, server, EAST, 0, HALF);
             wrong.addAll(context.computeOnClient(client -> {
-                int blended = BiomeColors.getAverageWaterColor(level(client), AT);
-                int west = level(client).getBiome(AT.west(HALF / 2)).value().getWaterColor();
-                int east = level(client).getBiome(AT.east(HALF / 2)).value().getWaterColor();
+                ClientLevel level = ClientLight.clientLevel(client);
+                int blended = BiomeColors.getAverageWaterColor(level, AT);
+                int west = level.getBiome(AT.west(HALF / 2)).value().getWaterColor();
+                int east = level.getBiome(AT.east(HALF / 2)).value().getWaterColor();
                 ClientChecks.require(
                         (blended & 0xFFFFFF) != (west & 0xFFFFFF) && (blended & 0xFFFFFF) != (east & 0xFFFFFF),
                         "the spot does not blend the two biomes: %06x".formatted(blended & 0xFFFFFF));
-                float[] tint = {(blended >> 16 & 0xFF) / 255f, (blended >> 8 & 0xFF) / 255f, (blended & 0xFF) / 255f};
-                return check("where two biomes meet", mote(), tint);
+                return check("where two biomes meet", mote(), rgb(blended));
             }));
             ClientChecks.require(wrong.isEmpty(), String.join("; ", wrong));
         }
@@ -99,16 +101,11 @@ public class WaterMoteClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the client in " + biome,
-                client -> level(client)
-                        .getBiome(read)
-                        .unwrapKey()
-                        .orElseThrow()
-                        .identifier()
-                        .equals(biome));
+                client -> ClientLight.clientLevel(client).getBiome(read).is(biome));
     }
 
-    private static ClientLevel level(Minecraft client) {
-        return Objects.requireNonNull(client.level, "the client's level");
+    private static float[] rgb(int colour) {
+        return new float[] {ARGB.redFloat(colour), ARGB.greenFloat(colour), ARGB.blueFloat(colour)};
     }
 
     private static float[] mote() {

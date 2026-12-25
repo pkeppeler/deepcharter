@@ -16,9 +16,9 @@ import net.minecraft.util.ARGB;
 
 /**
  * The motes under water in a biome of ours (#2453). Vanilla colours {@code minecraft:underwater} a fixed blue, which
- * stands out as navy squares in our brown water. Here the mote takes the water tint the water block is drawn with,
- * blended across biomes as the block's is, and is vanilla's in everything else. Outside a biome of ours it is vanilla's
- * in colour too.
+ * stands out as navy squares in our brown water. Here the mote takes the water tint where it is made, as
+ * {@link BiomeColors} blends it across biomes, and is vanilla's in everything else. Outside a biome of ours it is
+ * vanilla's in colour too.
  */
 final class WaterMotes {
     private WaterMotes() {}
@@ -39,10 +39,8 @@ final class WaterMotes {
     }
 
     private static void tint(SingleQuadParticle mote, ClientLevel level, BlockPos at) {
-        boolean ours = level.getBiome(at)
-                .unwrapKey()
-                .filter(biome -> biome.identifier().getNamespace().equals(DeepCharter.MOD_ID))
-                .isPresent();
+        boolean ours =
+                level.getBiome(at).is(biome -> biome.identifier().getNamespace().equals(DeepCharter.MOD_ID));
         if (ours) {
             int water = BiomeColors.getAverageWaterColor(level, at);
             mote.setColor(ARGB.redFloat(water), ARGB.greenFloat(water), ARGB.blueFloat(water));
