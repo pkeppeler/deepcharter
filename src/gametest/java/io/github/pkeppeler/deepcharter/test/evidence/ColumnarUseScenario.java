@@ -86,6 +86,18 @@ public class ColumnarUseScenario extends EvidenceScenario {
             server.runOnServer(minecraftServer -> build(TestLayers.level(minecraftServer, ColumnarScene.LAYER), floor));
             ClientChecks.withHudShown(context, () -> aim(context, server, floor));
             ClientChecks.withHudHidden(context, () -> {
+                shoot(
+                        context,
+                        server,
+                        "floor",
+                        Vec3.atCenterOf(floor.above(2)).add(1.2, 0, 1.2),
+                        Vec3.atCenterOf(floor.below()).add(-0.5, 0, -0.5));
+                shoot(
+                        context,
+                        server,
+                        "roof",
+                        Vec3.atCenterOf(floor).add(1.2, 0.6, 1.2),
+                        Vec3.atCenterOf(floor.above(ROOM_HEIGHT)).add(-0.5, 0, -0.5));
                 hang(context, server, floor);
                 film(context, server, floor);
                 sinkFreely(context, server, floor);

@@ -17,10 +17,10 @@ The four slanted sides of a column also came out near black, a limit round 2 of 
 
 ## Decision
 
-- **The client draws the columns, by one model type, `deepcharter:column_faces`** (`ColumnFacesModel`), which both basalt blocks name in their blockstates. It reads the block's neighbours when a section is meshed. A face is open where the neighbour does not fill its cell and is not columned rock itself.
+- **The client draws the columns, by one model type, `deepcharter:column_faces`** (`ColumnFacesModel`), which both basalt blocks name in their blockstates. It reads the block's neighbours when a section is meshed. A face is open where the neighbour does not fill its cell and is neither columned rock itself nor lava.
 - **Each block has a dark body of its own behind its columns.** The body is flush with every closed face and stands 7 pixels back from every open one (`groove`; at 4 it covered the columns' slanted sides, and 4, 5 and 7 cost the same faces), so rock of any thickness is as closed as a cube. A post closes the corner where two blocks meet only along an edge.
 - **One vertical column of blocks has one look**, picked by x and z alone, so a column runs on from block to block. Picked per block, as the lining was before, a wall seen from above read as loose shards. The price is that a column repeats its texture and its joint every block.
-- **A side against lava keeps its cube's face.** Lava hides the rock it lies against, and it is up to 6% of the layer's rock, buried: columns there would draw about ten faces where nobody can look.
+- **A side against lava is one whole face of the body.** Lava hides the rock it lies against but for a slit over it, and it is up to 6% of the layer's rock, buried: columns there would draw about ten faces where nobody can look.
 - **A column's face takes the light of the open cell it looks into**, with no ambient occlusion.
 - **A shaft keeps its zone's colour.** The core's columns are multiplied by its zone's tint over its home tint (`RockTint`), so a shaft in the Spore Fields or the Quiet has the cast its cubes had. The lining is untinted, as before.
 - **The core is columned in layer 3's rows only** (`CampaignBands.LAYER_3`), as `RockTint` colours a rock by its rows.
@@ -38,20 +38,23 @@ Faces within 24 blocks of the camera in the `columnar-surfaces` scenario, after 
 
 | View | Before | After |
 |---|---|---|
-| Cave | 114,171 | 34,508 |
-| Shaft, looking at the wall | 75,635 | 33,267 |
-| Shaft, looking up | 81,683 | 35,455 |
-| Thin rock between two shafts | 73,310 | 33,807 |
-| Flooded shaft | 75,838 | 34,523 |
-| Shaft in the Spore Fields | 87,021 | 35,706 |
-| Seam to layer 4 | 117,741 | 52,418 |
+| Cave | 114,171 | 42,550 |
+| Shaft, looking at the wall | 75,635 | 45,388 |
+| Shaft, looking up | 81,683 | 47,865 |
+| Thin rock between two shafts | 73,310 | 46,225 |
+| Flooded shaft | 75,838 | 47,028 |
+| Shaft in the Spore Fields | 87,021 | 44,480 |
+| Seam to layer 4 | 117,741 | 68,443 |
+
+The fall comes from the caverns' lining, which drew every side of every column. Core gets dearer: a block in a shaft's wall draws about 9 faces where its cube drew 1.
 
 ## Consequences
 
 - No world changes: no chunk generates differently, no new world is needed, and shafts dug before this show columns.
 - Digging costs no extra chunk rebuild. The game already meshes again every section within one block of a changed block, and the model reads no further than that.
-- Rock with no open face draws nothing, and a column draws only the faces that look towards an open side.
+- Rock with no open face draws nothing, and a column leaves out the faces that look away from every open side. On a floor or a roof that is none of its flanks: they show down the grooves.
 - The core stays a full cube to light, collision, creatures and culling. Its neighbours leave out the face they have towards it, so the model closes the ends of its grooves itself.
 - The hit box stays the full cube, so the outline, the overgrowth's film and what hangs on a wall sit at the block's face, up to 7 pixels before a groove, as they do on the lining.
+- The breaking overlay, and a block a piston moves or that falls, are drawn with nothing round them, so as a whole column. The overlay is drawn at the block's place, where that is the column shown, so the cracks lie on it.
 - A core a player builds with in layer 3 shows columns too: the block does not record who placed it.
 - A renderer mod must support Fabric's renderer API, as `deepcharter:connected` ([ADR 0037](0037-texture-layers-are-generated-data-and-casings-connect-through-one-model-type.md)) already needs.

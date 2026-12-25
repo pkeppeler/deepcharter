@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -17,6 +18,7 @@ import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,9 +30,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -52,6 +55,8 @@ public final class ColumnarScene {
     private static final int WALL_Z = 7;
     /** Blocks from the spawn to the room, clear of the spawn's own column. */
     private static final int FROM_SPAWN = 8;
+    /** How far a face's direction must be off both axes to be a slanted flank. */
+    private static final float SLANTED = 0.1f;
 
     /** The rock a wall under test is made of. */
     public enum Wall {
@@ -64,7 +69,9 @@ public final class ColumnarScene {
         /** Blocks that meet only along their edges: each cell of the wall stands in one of its two rows, by turns. */
         STAGGERED,
         /** Columns, core, ore and a placed block side by side, one thick. */
-        MIXED
+        MIXED,
+        /** Columns and core behind lava, still and flowing, with air over each: one looks over it at the rock. */
+        BEHIND_LAVA
     }
 
     private ColumnarScene() {}
@@ -93,6 +100,15 @@ public final class ColumnarScene {
         }
     }
 
+    /** Lays one row of {@code rock} on the room's floor and one under its roof; returns the middle block of each. */
+    public static List<BlockPos> floorAndRoof(ServerLevel level, BlockPos corner, Block rock) {
+        List<BlockPos> middles = List.of(corner.offset(4, 0, 3), corner.offset(4, HEIGHT - 1, 3));
+        for (BlockPos middle : middles) {
+            fill(level, middle.offset(-2, 0, -2), middle.offset(2, 0, 2), rock);
+        }
+        return middles;
+    }
+
     /** Puts {@code wall} across the room, and water or air on the camera's side of it. */
     public static void wall(ServerLevel level, BlockPos corner, Wall wall, boolean flooded) {
         for (int x = 0; x < WIDTH; x++) {
@@ -117,7 +133,15 @@ public final class ColumnarScene {
         BlockState columns = LayerBlocks.COLUMNAR_BASALT.defaultBlockState();
         BlockState core = LayerBlocks.BASALT_CORE.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
+        // Flowing lava at half its height.
+        BlockState flowing = Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, 4);
         return switch (wall) {
+            case BEHIND_LAVA -> {
+                if (row == 1) {
+                    yield (x / 2) % 2 == 0 ? columns : core;
+                }
+                yield y % 2 == 1 ? air : x % 2 == 0 ? Blocks.LAVA.defaultBlockState() : flowing;
+            }
             case COLUMNS_ONE_DEEP -> row == 0 ? columns : air;
             case COLUMNS_TWO_DEEP -> columns;
             case CORE_ONE_DEEP -> row == 0 ? core : air;
@@ -237,13 +261,21 @@ public final class ColumnarScene {
         return quads(client, level, pos, state, quad -> quad.color(0));
     }
 
-    /** Where each face of one block starts, across and along, one entry a face drawn. */
-    public static List<Vec2> starts(Minecraft client, ClientLevel level, BlockPos pos, BlockState state) {
-        return quads(client, level, pos, state, quad -> new Vec2(quad.x(0), quad.z(0)));
+    /**
+     * The slanted flanks a block's column is drawn with, each by where it starts, across, along and up; {@code around}
+     * is what the block sees round it. Nothing else of the rock is slanted, so none is a groove's wall.
+     */
+    public static List<Vec3> flanks(Minecraft client, BlockAndTintGetter around, BlockPos pos, BlockState state) {
+        List<Optional<Vec3>> starts = quads(client, around, pos, state, quad -> {
+            Vector3fc normal = quad.faceNormal();
+            boolean slanted = Math.abs(normal.x()) > SLANTED && Math.abs(normal.z()) > SLANTED;
+            return slanted ? Optional.of(new Vec3(quad.x(0), quad.y(0), quad.z(0))) : Optional.empty();
+        });
+        return starts.stream().flatMap(Optional::stream).toList();
     }
 
     private static <T> List<T> quads(
-            Minecraft client, ClientLevel level, BlockPos pos, BlockState state, Function<QuadView, T> read) {
+            Minecraft client, BlockAndTintGetter level, BlockPos pos, BlockState state, Function<QuadView, T> read) {
         BlockStateModel model = client.getModelManager().getBlockStateModelSet().get(state);
         Predicate<@Nullable Direction> culled =
                 side -> side != null && !Block.shouldRenderFace(state, level.getBlockState(pos.relative(side)), side);

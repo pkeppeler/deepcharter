@@ -45,7 +45,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class ColumnFacesModel implements BlockStateModel {
     private static final Direction[] SIDES = Direction.values();
-    /** How far a column's face must look towards an open side to be drawn. */
+    /** How far a face's direction may be off a right angle and still count as at one. */
     private static final float TOWARDS = 0.01f;
 
     private static final float CELL = 16f;
@@ -68,9 +68,13 @@ final class ColumnFacesModel implements BlockStateModel {
     }
 
     /**
-     * The model as a blockstate names it: {@code plain}, the block where it stands in no rock of layer 3 and as a thing
-     * out of the world, {@code columns}, the columns, {@code body}, the texture behind them, and {@code groove}, how
-     * many pixels behind an open side the body stands: past the columns' flat sides, short of the cell's middle.
+     * The model as a blockstate names it: {@code plain}, the block outside layer 3's rows and its particles, {@code
+     * columns}, the columns, {@code body}, the texture behind them, and {@code groove}, how many pixels behind an open
+     * side the body stands: past the columns' flat sides, short of the cell's middle.
+     *
+     * <p>The breaking overlay and a block a piston moves or that falls are drawn with nothing round them, so as a whole
+     * column that stands alone. The overlay is drawn at the block's own place, where that is the very column the world
+     * shows, so the cracks lie on it.
      */
     record Unbaked(BlockStateModel.Unbaked plain, BlockStateModel.Unbaked columns, Material body, float groove)
             implements CustomUnbakedBlockStateModel, ModelDebugName {
@@ -142,18 +146,12 @@ final class ColumnFacesModel implements BlockStateModel {
                 open |= bit(side);
             }
         }
-        if (lava != 0) {
-            int covered = lava;
-            emitter.pushTransform(quad -> quad.cullFace() != null && has(covered, quad.cullFace()));
-            plain.emitQuads(emitter, level, pos, state, random, cullTest);
-            emitter.popTransform();
-        }
-        if (open == 0) {
+        if ((open | lava) == 0) {
             return;
         }
         int[] light = new int[SIDES.length];
         for (Direction side : SIDES) {
-            if (has(open, side)) {
+            if (has(open | lava, side)) {
                 light[side.ordinal()] = LightCoordsUtil.getLightCoords(level, at.setWithOffset(pos, side));
             }
         }
@@ -163,6 +161,15 @@ final class ColumnFacesModel implements BlockStateModel {
             quad.multiplyColor(cast);
             return true;
         });
+        for (Direction side : SIDES) {
+            if (has(lava, side)) {
+                face(emitter, side, new float[3], new float[] {1f, 1f, 1f}, light[side.ordinal()]);
+            }
+        }
+        if (open == 0) {
+            emitter.popTransform();
+            return;
+        }
         emitter.pushTransform(quad -> facesOpen(quad, sides, light));
         // One look for a whole column of blocks, or each would turn and shift its own piece and a wall seen from above
         // would read as loose shards.
@@ -206,15 +213,22 @@ final class ColumnFacesModel implements BlockStateModel {
         return !state.isSolidRender() && !isColumned(state, pos) && !isLava(state);
     }
 
-    /** Lava hides the rock it lies against, and most of the layer's is buried: a rock keeps its cube's face to it. */
+    /**
+     * Lava hides the rock it lies against but for a slit over it, and most of the layer's is buried: a rock's body is
+     * flush to it, one whole face.
+     */
     private static boolean isLava(BlockState state) {
         return state.is(Blocks.LAVA);
     }
 
-    /** Keeps a column's face that looks towards an open side, and gives it the light of the side it looks to most. */
+    /**
+     * Keeps a column's face that can be seen from an open side, and gives it the light of the side it looks to most: a
+     * flank that does not look away from the side, since the columns of a floor show theirs down the grooves, and an end
+     * that looks to it.
+     */
     private static boolean facesOpen(MutableQuadView quad, int open, int[] light) {
         Vector3fc normal = quad.faceNormal();
-        float most = TOWARDS;
+        float most = Math.abs(normal.y()) > TOWARDS ? TOWARDS : -TOWARDS;
         Direction towards = null;
         for (Direction side : SIDES) {
             float faces = normal.x() * side.getStepX() + normal.y() * side.getStepY() + normal.z() * side.getStepZ();
@@ -266,14 +280,14 @@ final class ColumnFacesModel implements BlockStateModel {
     /**
      * Whether the groove at the open {@code side} of a rock in {@code state} needs a wall at the closed neighbour
      * {@code next}: not where the neighbour's own groove goes on, nor where the neighbour draws its face, which a full
-     * cube does towards a rock that does not hide it.
+     * cube does towards a rock that does not hide it. Lava is lower than its cell, so a groove always ends there.
      */
     private static boolean grooveEnds(
             BlockAndTintGetter level, BlockPos.MutableBlockPos next, Direction side, BlockState state) {
         if (isColumned(level.getBlockState(next), next)) {
             return !isOpen(level, next.move(side));
         }
-        return state.isSolidRender();
+        return state.isSolidRender() || isLava(level.getBlockState(next));
     }
 
     /** The wall that ends the groove at {@code side} on the cell's {@code across} face, looking into the cell. */
