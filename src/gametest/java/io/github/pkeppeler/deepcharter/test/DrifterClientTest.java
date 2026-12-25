@@ -226,6 +226,8 @@ public class DrifterClientTest implements FabricClientGameTest {
                 burst.size() >= DrifterTuning.DEFAULT.huskTicks() / 2,
                 "the client saw only " + burst + " of the burst");
         DrifterNoise.stop();
+        // Its gas hangs before the player for a while, and would be in the measure.
+        context.waitTicks(DrifterTuning.DEFAULT.cloud().ticks() + 100); // tick-wait: the gas thins out
         frameTimes(context, server, sent);
     }
 

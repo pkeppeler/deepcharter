@@ -19,6 +19,7 @@ import net.minecraft.world.phys.Vec3;
 public final class DrifterFrames {
     private static final int FRAMES = 200;
     private static final int WARM_UP = 60;
+    private static final int SETTLE_TICKS = 20;
     private static final double AHEAD_BLOCKS = 9;
     private static final double APART_BLOCKS = 3.5;
 
@@ -42,6 +43,8 @@ public final class DrifterFrames {
 
     /** The median of {@value #FRAMES} frames drawn in one client task, in milliseconds. */
     public static double medianMillis(ClientGameTestContext context) {
+        context.waitTicks(
+                SETTLE_TICKS); // tick-wait: what was just added is ticked and in view, and the frame is steady
         return context.computeOnClient(client -> {
             DeltaTracker time = client.getDeltaTracker();
             List<Long> taken = new ArrayList<>();
