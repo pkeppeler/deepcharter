@@ -165,6 +165,11 @@ rerun() { # rerun: a run into the pools dir as it stands, with no reset; sets st
   status=0
   STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
 }
+resume() { # resume <args...>: --resume the pools dir (or $dir) as it stands, against $ref (default later); sets status
+  status=0
+  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base "${ref:-later}" --resume "${dir:-$work/pools}" "$@" \
+    >"$work/out" 2>&1 || status=$?
+}
 
 STUB_STATUS_SEEN=$work/seen run 0 --rounds 4 --pairs 2 campaign_layer_1 campaign_layer_1_floor
 same "within: exit 0" "$status" 0
@@ -252,11 +257,7 @@ git -C "$repo" worktree remove --force "$work/pools/base-tree"
 gitc commit --quiet --allow-empty -m "main merged"
 echo later >"$repo/side"
 before=$(wc -l <"$work/log")
-refull() { # refull: a resume of the pools dir, with $STUB_FULL runs wanted; sets status
-  status=0
-  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --resume "$work/pools" >"$work/out" 2>&1 || status=$?
-}
-refull
+resume --pairs 2
 same "resumes with only the missing ones, of the measured commit" "$status|$(tail -n +$((before + 1)) "$work/log" | cut -d' ' -f1-2 | tr '\n' '|')" \
   "0|build branch|branch 6|branch 6|"
 same "beside the one kept" "$(tr '\n' ' ' <"$work/pools/full.tsv")" "reading 5 reading 7 reading 8 "
@@ -264,12 +265,12 @@ has "to the measured commit's body line" "Cost pair (${branch_sha:0:12}): every 
 same "and its worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
 before=$(wc -l <"$work/log")
 printf 'a\nb\nc\n' >"$work/pools/full.tsv"
-refull
+resume --pairs 2
 same "runs of an earlier session are judged, with nothing built or run" "$status|$(tail -n +$((before + 1)) "$work/log")" "0|"
 has "all of them" "full.tsv full 3"
 rm "$work/pools/full.tsv"
 ln -s "$work/escaped" "$work/pools/full.tsv"
-refull
+resume --pairs 2
 same "a planted symlink at full.tsv is refused" "$status" 2
 has "and named" "full.tsv is a symlink"
 echo branch >"$repo/side"
@@ -350,11 +351,6 @@ printf '3 3 1' >>"$work/pools/pairs"
 git -C "$repo" worktree remove --force "$work/pools/base-tree"
 mkdir -p "$work/pools/base-tree"
 echo stale >"$work/pools/base-tree/stale"
-resume() { # resume <args...>: --resume the pools dir (or $dir) as it stands, against $ref (default later); sets status
-  status=0
-  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base "${ref:-later}" --resume "${dir:-$work/pools}" "$@" \
-    >"$work/out" 2>&1 || status=$?
-}
 snapshot() { cat "$1/base.tsv" "$1/branch.tsv" "$1/status" "$1/pairs" | cksum; }
 refused() { # refused <description> <text the refusal names>: the last resume refused, and the pools are as they were
   same "$1: refused" "$status" 2

@@ -251,8 +251,9 @@ def checked(base, branch, reach, full):
     return every_world_pool(branch, full, reach)
 
 
-def is_reached(band, reach):
-    return reach.get(band, (True, ""))[0]
+def reached_bands(branch, reach):
+    """The measured bands to judge: one the reach does not name is judged."""
+    return [band for band in branch.bands() if reach.get(band, (True, ""))[0]]
 
 
 def limit_of(band, base):
@@ -272,7 +273,7 @@ def lacking(base, branch, reach, every):
         return FULL_RUNS - taken
     if taken == FULL_RUNS and all(
         ratio <= limit_of(band, base)
-        for band in branch.bands() if is_reached(band, reach)
+        for band in reached_bands(branch, reach)
         for ratio in reference_ratios(every, band)
     ):
         return 0
@@ -288,8 +289,8 @@ def judge(base, branch, reach, full, limit=LIMIT):
     """One line per band and whether any is over; raises Unjudged when the pools cannot be judged."""
     every = checked(base, branch, reach, full)
     lacks = lacking(base, branch, reach, every)
-    if every is None or lacks:
-        bands = [band for band in branch.bands() if is_reached(band, reach)]
+    bands = reached_bands(branch, reach)
+    if lacks:
         taken = len(every.runs) if every else 0
         raise Unjudged(f"the branch holds {taken} of the {taken + lacks} runs of every world that"
                        f" the ceiling of {', '.join(bands)} is judged on: tools/cost-pair.sh --resume <its directory>"
@@ -297,12 +298,11 @@ def judge(base, branch, reach, full, limit=LIMIT):
     lines = []
     over = False
     for band in sorted({*reach, *branch.bands()}):
-        reached, why = reach.get(band, (True, "the reach does not name it"))
-        if not reached:
+        if band not in bands:
             read = ""
             if band in branch.bands() and band in base.bands():
                 read = f" (read {math.exp(statistics.fmean(pair_logs(base, branch, band))):.3f}x, not judged)"
-            lines.append(f"{band}: not reached: {why}{read}")
+            lines.append(f"{band}: not reached: {reach[band][1]}{read}")
             continue
         per_run = reference_ratios(every, band)
         # Of FULL_RUNS runs each is at or under the limit here (lacking), so the dearest says more than the bound.

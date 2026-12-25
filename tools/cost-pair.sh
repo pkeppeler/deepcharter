@@ -12,13 +12,11 @@
 # and is kept, the worktree is not). Last, tools/cost_pair.py judges the pools (its header says how). N defaults to
 # cost_pair.PAIRS, the fewest the judge takes, and must be even.
 #
-# The full-list runs (#2516): the ratio to the reference that the absolute ceiling holds depends on which worlds a run
-# starts, and the ceiling was set on runs of every one. So after pairs of a short list come 3 runs of the branch alone
-# over every band's window and floor and the reference, about 10 minutes each, into <dir>/full.tsv, and 7 more when one
-# of the 3 is over a ceiling. They run in a worktree of the branch sha, so a HEAD that moved meanwhile changes nothing.
-# The judge reads from the pools which worlds each run started, judges the ceiling on the runs of every world alone, and
-# says how many are missing (none when the pairs are such runs, or when the pairs cannot be judged anyway). A LOADED one
-# is dropped and taken again like a pair.
+# The full-list runs (#2516): the absolute ceiling is judged on runs that started every world alone (cost_pair.py's
+# header says why, and how many). So after pairs of a short list come the runs of the branch that the judge says are
+# missing, over every band's window and floor and the reference, about 10 minutes each, into <dir>/full.tsv. It says
+# none when the pairs are such runs, or when the pairs cannot be judged anyway. They run in a worktree of the branch sha,
+# so a HEAD that moved meanwhile changes nothing. A LOADED one is dropped and taken again like a pair.
 #
 # Worlds: none means the window and floor of each band the change can reach, and always the reference (tall_layer and its
 # floor), in both trees; a tree runs only the worlds its CampaignCostTest names, so a new band's window runs in the
@@ -70,7 +68,8 @@
 # runs are missing, a resume takes them and no pair. Runs of every world that an earlier session took of the branch sha
 # count too, with as many rounds: put their pool file at <dir>/full.tsv. A pool does not say how loaded the machine was,
 # so only runs whose [cost-run] line says (quiet) may go there, from the same kind of machine, and every one taken.
-# On resume a failed fetch of <ref> is a warning: the local ref still names the base the record is checked against. The PID check covers a lost container, where the whole tree died: a kill of this script alone (the OOM
+# On resume a failed fetch of <ref> is a warning: the local ref still names the base the record is checked against. The
+# PID check covers a lost container, where the whole tree died: a kill of this script alone (the OOM
 # killer) can leave its cost-run.sh and JVM appending to a pool, so stop them before a resume. The judge still sees N
 # whole pairs from one base sha and one branch sha, so the verdict means what it did; only a pair's two runs need be
 # minutes apart, so the pairs on either side of the break may come from two containers (ADR 0124).
@@ -120,16 +119,25 @@ sha=$(git merge-base HEAD "$tip") || { echo "cost-pair.sh: HEAD and $base_ref sh
 branch_sha=$(git rev-parse HEAD)
 clean=1
 [[ -z $(git status --porcelain --untracked-files=no) ]] || clean=0
-# read_reach: sets $reach to tools/cost_reach.py's lines for $sha and $branch_sha, and $reached to the bands' worlds.
+# read_reach: sets $reach to tools/cost_reach.py's lines for $sha and $branch_sha, $bands to every band's world in them
+# and $reached to those of the reached ones.
 read_reach() {
   local from=$sha world state
   [[ $clean == 1 ]] || from=--dirty
   reach=$("$here/tools/py" "$here/tools/cost_reach.py" "$from" "$branch_sha") \
     || { echo "cost-pair.sh: cannot work out the bands the change reaches" >&2; exit 2; }
+  bands=()
   reached=()
   while IFS=$'\t' read -r world state _; do
+    bands+=("$world")
     [[ $state != reached ]] || reached+=("$world")
   done <<<"$reach"
+}
+# with_floors <band>...: sets $floored to the window and floor of each band, then of the reference.
+with_floors() {
+  local band
+  floored=()
+  for band in "$@" tall_layer; do floored+=("$band" "${band}_floor"); done
 }
 # What makes a run resumable, one `<key> <value>` line each; a resume compares it line by line.
 record() {
@@ -232,7 +240,8 @@ if [[ -n $resume ]]; then
 else
   read_reach
   if [[ ${#worlds[@]} -eq 0 ]]; then
-    for world in "${reached[@]}" tall_layer; do worlds+=("$world" "${world}_floor"); done
+    with_floors "${reached[@]}"
+    worlds=("${floored[@]}")
   fi
   if [[ -z $out ]]; then
     out=$(mktemp -d)
@@ -375,9 +384,7 @@ judge=("$out/base.tsv" "$out/branch.tsv" "$out/reach" "$out/full.tsv")
 ask() { missing=$("$here/tools/py" "$here/tools/cost_pair.py" --missing "${judge[@]}") || missing=0; }
 ask
 if ((missing)); then
-  every=()
-  while IFS=$'\t' read -r world _; do every+=("$world" "${world}_floor"); done <<<"$reach"
-  every+=(tall_layer tall_layer_floor)
+  with_floors "${bands[@]}"
   git worktree add --quiet --detach "$full_tree" "$branch_sha"
   build "$full_tree"
 fi
@@ -386,7 +393,7 @@ while ((missing)); do
     rm -f "$out/full-run.tsv"
     loaded=
     echo "[cost-pair] full-list run for the ceiling, $missing to go, attempt $attempt: branch"
-    run_one branch "$full_tree" "$out/full-run.tsv" "${every[@]}"
+    run_one branch "$full_tree" "$out/full-run.tsv" "${floored[@]}"
     [[ -n $loaded ]] || break
     if [[ $attempt -eq 3 ]]; then
       echo "cost-pair.sh: a full-list run was LOADED three times: the machine is not quiet enough to judge" >&2
