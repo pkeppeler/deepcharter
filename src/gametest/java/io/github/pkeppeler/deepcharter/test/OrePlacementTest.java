@@ -108,7 +108,7 @@ public class OrePlacementTest {
      */
     private static final double[] CICATRIUM = {0, 0, 0, 0, 0.0002, 0.0006};
 
-    /** Layer 1 leaves the original's rows for these ores, so that each zone pays better than the one above (ADR 0251). */
+    /** Layer 1 leaves the original's rows for these ores, so each zone pays better than the one above (ADR 0251). */
     private static final List<Map<OreType, Double>> DEEPER_PAYS_BETTER = List.of(
             Map.of(OreType.IRONIUM, 0.022, OreType.BRONZIUM, 0.025, OreType.SILVERIUM, 0.003, OreType.GOLDIUM, 0.00025),
             Map.of(
