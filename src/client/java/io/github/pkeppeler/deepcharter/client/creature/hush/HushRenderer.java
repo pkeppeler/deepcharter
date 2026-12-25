@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.creature.hush;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.theme.HushLook;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import java.util.Arrays;
@@ -20,6 +21,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 
@@ -106,7 +108,7 @@ public final class HushRenderer {
 
     private static double sag(int gx, int gz) {
         int slot = Math.floorMod(gx, SIDE) * SIDE + Math.floorMod(gz, SIDE);
-        long key = ((long) gx << 32) ^ (gz & 0xFFFFFFFFL);
+        long key = ChunkPos.pack(gx, gz);
         if (SAG_KEY[slot] != key) {
             SAG_KEY[slot] = key;
             SAG[slot] = HushShape.sag(gx * STEP, gz * STEP);
@@ -143,18 +145,18 @@ public final class HushRenderer {
             float ny = (float) (2 * STEP);
             float len = Mth.sqrt(nx * nx + ny * ny + nz * nz);
             float slope = 1 - ny / len;
+            HushLook tuned = HushLook.current();
             int color;
-            int light;
             if (glow) {
-                float a = Mth.clamp((look == 1 ? 0.2f : 0.3f) + slope * 0.2f + GLOW[at], 0f, 1f);
-                color = ARGB.colorFromFloat(a, 0.7f + 0.3f * GLOW[at], 0.9f, 1f);
-                light = LightCoordsUtil.FULL_BRIGHT;
+                double alpha = tuned.veinRest() + slope * tuned.veinFold() + GLOW[at];
+                color = ARGB.color(
+                        (float) Math.min(1, alpha), tuned.vein()); // colour-ok: the theme's colour with alpha
             } else {
                 int block = level.getBrightness(LightLayer.BLOCK, BlockPos.containing(x, y + camera.y - 2, z));
-                float shade = 0.66f * (1 - 0.8f * slope) + 0.5f * GLOW[at] + 0.035f * block;
-                color = ARGB.colorFromFloat(
-                        1f, Math.min(1, shade * 0.93f), Math.min(1, shade), Math.min(1, shade * 1.05f));
-                light = LightCoordsUtil.FULL_BRIGHT;
+                double shade = tuned.skinRest() * (1 - tuned.foldShade() * slope)
+                        + tuned.skinRipple() * GLOW[at]
+                        + tuned.blockLight() * block;
+                color = ARGB.scaleRGB(tuned.skin(), (float) Math.min(1, shade));
             }
             // The veins lie a little nearer the camera than the skin, from either side of it.
             float near = glow ? 0.985f : 1f;
@@ -162,7 +164,7 @@ public final class HushRenderer {
                     .setColor(color)
                     .setUv((float) (x / TILE), (float) (z / TILE))
                     .setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(light)
+                    .setLight(LightCoordsUtil.FULL_BRIGHT)
                     .setNormal(pose, 0f, -1f, 0f);
         }
     }

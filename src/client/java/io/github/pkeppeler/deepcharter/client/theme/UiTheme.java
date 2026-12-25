@@ -35,6 +35,7 @@ import org.jspecify.annotations.Nullable;
  * @param wreckMarker what is the wreck's own in that marker
  * @param waypoint what is the player's own waypoints' in that marker, and the column over a place (#2289)
  * @param plinth the plaque of a find set's plinth (#1878)
+ * @param hush the Hush's membrane over the Quiet (#920)
  */
 public record UiTheme(
         CrtTuning crt,
@@ -57,7 +58,8 @@ public record UiTheme(
         MarkerLook marker,
         WreckMarkerLook wreckMarker,
         WaypointLook waypoint,
-        PlinthLook plinth) {
+        PlinthLook plinth,
+        HushLook hush) {
     /** The areas, each one a file {@code theme/<name>.json}. */
     static final Set<String> AREAS = Set.of(
             "crt",
@@ -79,7 +81,8 @@ public record UiTheme(
             "marker",
             "wreck_marker",
             "waypoint",
-            "plinth");
+            "plinth",
+            "hush");
 
     private static volatile @Nullable UiTheme current;
 
@@ -131,7 +134,8 @@ public record UiTheme(
                 MarkerLook.of(area(areas, "marker")),
                 WreckMarkerLook.of(area(areas, "wreck_marker")),
                 WaypointLook.of(area(areas, "waypoint")),
-                PlinthLook.of(area(areas, "plinth")));
+                PlinthLook.of(area(areas, "plinth")),
+                HushLook.of(area(areas, "hush")));
         if (theme.transmission().maxWidth() <= 2 * theme.crt().padding()) {
             throw new IllegalArgumentException(area(areas, "transmission")
                             .conflict(
