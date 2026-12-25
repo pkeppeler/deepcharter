@@ -23,7 +23,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
    | Its main parts bought again, reported only | 36 | 28 | 27 | 22 |
 
    - The model asks it in the middle of each layer and of its top and bottom zones. Near a border below layer 1 the price of giving up leaves the range, because the price grows smoothly with depth and income jumps there.
-   - **The hangar console does not charge these yet.** It charges the older ones until #2419 lands.
+   - The first restore of a wreck that a crew finds is not in the table: it is the price of the next chassis ([ADR 0250](../adr/0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)).
 4. **Choice: are different builds about as quick?** A warning when one takes over 1.5 times as long. A pilot who guards the pod first is ready for layer 2 after about 145 minutes, because the parts that guard are priced for layer 2's income, where haul first and reach first take 44 and 48.
 5. **Crew: does the last player wait long?** A warning, on the same measure. In a crew of four all pods are ready for layer 2 within a few minutes of each other. That is luck as much as balance: a few prices moved by $100 put the last one anywhere from 52 to 111 minutes, for no more than who buys what on which landing.
 6. **Extras: what can a player do without?** Reported only. All five main parts hold back layer 2 when one is not for sale. Every upgrade takes about 310 minutes, the tools a pilot carries and the suit tiers that no built layer asks for about 20 more.
