@@ -1,11 +1,12 @@
 """Tests tools/stable_floats.py, and that generated files can be the same bytes on every platform (#2191). The generators
-themselves run under tools/tests/libm_nudge.py in their own tests."""
+themselves run under tools/tests/libm_nudge.py in their own tests, and here if no other test does it."""
 import ast
 import math
 import re
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
 import git_env
 import libm_nudge
@@ -22,7 +23,9 @@ SOURCES = (
     "lampless_figure.py", "layer_concepts/*.py", "pod_concepts.py", "sounds/dsp.py", "sounds/recipes.py", "sounds/soundgen.py",
     "tally.py", "terminal_art.py", "terminal_concepts.py", "textures/*.py",
 )
-_RECORDINGS = "cuts and treats recordings that are not in the repository, so no test can run it under the nudge"
+_RECORDINGS = (
+    "its build needs recordings that are not in the repository; its --check runs under the nudge inside sounds/soundgen.py --check"
+)
 # Scripts that take --check and are not in SOURCES, each with why.
 NOT_IN_SOURCES = {
     "feature_map.py": "its outputs are never committed (ADR 0054): --check validates the map",
@@ -67,7 +70,7 @@ def past_the_nudge(text: str) -> list[str]:
             # ast.walk visits a call before the name it calls, so `ruled` holds that name by now.
             if (
                 (isinstance(node, ast.Name) and node.id in ("pow", "__pow__") and node not in ruled)
-                or (isinstance(node, ast.Attribute) and node.attr in ("__pow__", "__rpow__", "__ipow__"))
+                or (isinstance(node, ast.Attribute) and node.attr in ("__pow__", "__rpow__", "__ipow__", "ipow"))
                 or (isinstance(node, ast.Attribute) and node.attr == "pow" and ast.unparse(node) != "math.pow")
                 or (isinstance(node, ast.Import) and any(a.name == "math" and a.asname for a in node.names))
                 or (isinstance(node, ast.ImportFrom) and any(a.name == "pow" for a in node.names))
@@ -77,6 +80,21 @@ def past_the_nudge(text: str) -> list[str]:
         if not (isinstance(exponent, ast.Constant) and type(exponent.value) is int):
             found.append(ast.unparse(node))
     return found
+
+
+def checking_sources() -> set[str]:
+    """The scripts in SOURCES that take --check, as paths under tools/."""
+    return {str(p.relative_to(TOOLS)) for pattern in SOURCES for p in TOOLS.glob(pattern) if takes_check(p.read_text())}
+
+
+def run_under_the_nudge_by(text: str) -> set[str]:
+    """The scripts the Python source `text` names in a call of failed_checks."""
+    return {
+        node.args[0].value
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "failed_checks"
+        and node.args and isinstance(node.args[0], ast.Constant)
+    }
 
 
 def takes_check(text: str) -> bool:
@@ -101,6 +119,7 @@ class Powers(unittest.TestCase):
             ("map(pow, xs, ys)", "pow"),
             ("x.__pow__(y)", "x.__pow__"),
             ("float.__rpow__(x, y)", "float.__rpow__"),
+            ("operator.ipow(x, y)", "operator.ipow"),
             ("import math as m", "import math as m"),
             ("from operator import pow as power", "from operator import pow as power"),
         ):
@@ -138,6 +157,15 @@ class Sources(unittest.TestCase):
     def test_a_script_that_only_mentions_check_in_its_docstring_does_not_take_it(self):
         self.assertFalse(takes_check('"""Its --check passes."""'))
         self.assertTrue(takes_check('parser.add_argument("--check")'))
+
+
+class Nudged(unittest.TestCase):
+    def test_every_source_that_takes_check_and_no_other_test_runs_is_run_under_the_nudge(self):
+        others = [path for path in sorted(TOOLS.glob("tests/test_*.py")) if path != Path(__file__).resolve()]
+        named = {script for path in others for script in run_under_the_nudge_by(path.read_text())}
+        for script in sorted(checking_sources() - named):
+            with self.subTest(script=script):
+                self.assertEqual([], libm_nudge.failed_checks(script))
 
 
 class Committed(unittest.TestCase):
