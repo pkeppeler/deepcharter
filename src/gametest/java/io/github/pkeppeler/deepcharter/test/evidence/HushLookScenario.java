@@ -16,7 +16,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec3;
 
-/** PROTOTYPE: the resting membrane over the Badger's shrine, in the game's own light, in three looks. */
+/** Concept stills for #920: the resting membrane over the Badger's shrine, in the game's own light, in three looks. */
 public class HushLookScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 25;
 
@@ -45,17 +45,35 @@ public class HushLookScenario extends EvidenceScenario {
                         .orElseThrow();
                 return Vec3.atLowerCornerOf(BadgerShrine.at(site, 0, floor, 0));
             });
-            double rest = singleplayer.getServer().computeOnServer(server -> HushShape.restHeight(
-                    TestLayers.band(TestLayers.level(server, BadgerShrine.LAYER), BadgerShrine.LAYER)));
-            System.out.println("HUSH floor " + middle + " rest " + rest);
+            double rest = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> HushShape.restHeight(
+                            TestLayers.band(TestLayers.level(server, BadgerShrine.LAYER), BadgerShrine.LAYER)));
             ClientChecks.withHudHidden(context, () -> {
-                for (int mode = 0; mode < 3; mode++) {
-                    HushRenderer.look = 0;
-                    HushRenderer.glowMode = mode;
+                String[] looks = {"caul", "shroud", "drum"};
+                for (int look = 0; look < looks.length; look++) {
+                    HushRenderer.look = look;
+                    HushRenderer.ripple = new double[] {0, 0, -1};
                     HushRenderer.lobe = HushShape.Lobe.NONE;
-                    shot(context, singleplayer, middle.add(-9, 1.6, 9), middle.add(3, 26, -3), "mode" + mode + "-rest");
+                    String id = looks[look];
+                    // From behind the kneeling shapes, over the wreck.
+                    shot(
+                            context,
+                            singleplayer,
+                            middle.add(-2, 1.6, 12),
+                            middle.add(1, 13, -3),
+                            id + "-1-over-the-shrine");
+                    shot(
+                            context,
+                            singleplayer,
+                            middle.add(-14, rest - middle.y - 9, 14),
+                            new Vec3(middle.x + 16, rest - 2, middle.z - 16),
+                            id + "-2-close-under");
+                    HushRenderer.ripple = new double[] {middle.x, middle.z, 9};
+                    shot(context, singleplayer, middle.add(-9, 1.6, 9), middle.add(3, 26, -3), id + "-3-a-ripple");
+                    HushRenderer.ripple = new double[] {0, 0, -1};
                     HushRenderer.lobe = new HushShape.Lobe(middle.x + 6, middle.z - 6, rest - middle.y - 9);
-                    shot(context, singleplayer, middle.add(-9, 1.6, 9), middle.add(3, 14, -3), "mode" + mode + "-low");
+                    shot(context, singleplayer, middle.add(-9, 1.6, 9), middle.add(3, 14, -3), id + "-4-lowered");
                 }
             });
         }
@@ -69,14 +87,7 @@ public class HushLookScenario extends EvidenceScenario {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.setGameMode(GameType.SPECTATOR);
             player.teleportTo(
-                    TestLayers.level(server, BadgerShrine.LAYER),
-                    at.x,
-                    at.y - 1.62,
-                    at.z,
-                    Set.of(),
-                    yaw,
-                    pitch,
-                    true);
+                    TestLayers.level(server, BadgerShrine.LAYER), at.x, at.y - 1.62, at.z, Set.of(), yaw, pitch, true);
         });
         context.waitTicks(SETTLE_TICKS);
         screenshot(context, name);

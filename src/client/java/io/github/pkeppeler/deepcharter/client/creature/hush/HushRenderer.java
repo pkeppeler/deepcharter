@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import java.util.Arrays;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -36,11 +37,12 @@ public final class HushRenderer {
     /** Blocks one repeat of the texture covers. */
     private static final double TILE = 16;
 
-    /** PROTOTYPE: the look the stills are taken in. */
+    // test-seam: the concept stills of #920 pick one of three looks; the fight's state replaces it once one is chosen
     public static int look;
 
-    public static int glowMode;
+    // test-seam: the concept stills of #920 show a ripple (x, z, radius) before the server sends any
     public static double[] ripple = {0, 0, -1};
+    // test-seam: the concept stills of #920 show the skin lowered before the server lowers it
     public static HushShape.Lobe lobe = HushShape.Lobe.NONE;
 
     private static final String[] LOOKS = {"caul", "shroud", "drum"};
@@ -53,17 +55,18 @@ public final class HushRenderer {
     private HushRenderer() {}
 
     public static void init() {
-        java.util.Arrays.fill(SAG_KEY, Long.MIN_VALUE);
+        Arrays.fill(SAG_KEY, Long.MIN_VALUE);
         LevelRenderEvents.COLLECT_SUBMITS.register(HushRenderer::submit);
     }
 
     private static Identifier texture(String suffix) {
-        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "textures/entity/hush_" + LOOKS[look] + suffix + ".png");
+        return Identifier.fromNamespaceAndPath(
+                DeepCharter.MOD_ID, "textures/entity/hush_" + LOOKS[look] + suffix + ".png");
     }
 
     private static void submit(LevelRenderContext context) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || look < 0) {
+        if (level == null) {
             return;
         }
         Vec3 camera = context.levelState().cameraRenderState.pos;
@@ -96,12 +99,8 @@ public final class HushRenderer {
         Sheet skin = new Sheet(level, camera, cx, cz, false);
         Sheet veins = new Sheet(level, camera, cx, cz, true);
         RenderType skinType = RenderTypes.entityTranslucentEmissive(texture(""));
-        RenderType glowType = glowMode == 1
-                ? RenderTypes.entityTranslucentEmissive(texture("_glowmask"))
-                : RenderTypes.eyes(texture("_glowmask"));
-        if (glowMode != 2) {
-            context.submitNodeCollector().submitCustomGeometry(context.poseStack(), skinType, skin);
-        }
+        RenderType glowType = RenderTypes.entityTranslucentEmissive(texture("_glowmask"));
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), skinType, skin);
         context.submitNodeCollector().order(1).submitCustomGeometry(context.poseStack(), glowType, veins);
     }
 
@@ -115,7 +114,8 @@ public final class HushRenderer {
         return SAG[slot];
     }
 
-    private record Sheet(ClientLevel level, Vec3 camera, int cx, int cz, boolean glow) implements CustomGeometryRenderer {
+    private record Sheet(ClientLevel level, Vec3 camera, int cx, int cz, boolean glow)
+            implements CustomGeometryRenderer {
         @Override
         public void render(PoseStack.Pose pose, VertexConsumer vertices) {
             for (int i = 1; i < SIDE - 2; i++) {
@@ -146,13 +146,14 @@ public final class HushRenderer {
             int color;
             int light;
             if (glow) {
-                float a = Mth.clamp((look == 1 ? 0.25f : 0.7f) + slope * 0.3f + GLOW[at], 0f, 1f);
-                color = ARGB.colorFromFloat(a, 0.62f + 0.35f * GLOW[at], 0.9f, 1f);
+                float a = Mth.clamp((look == 1 ? 0.2f : 0.3f) + slope * 0.2f + GLOW[at], 0f, 1f);
+                color = ARGB.colorFromFloat(a, 0.7f + 0.3f * GLOW[at], 0.9f, 1f);
                 light = LightCoordsUtil.FULL_BRIGHT;
             } else {
                 int block = level.getBrightness(LightLayer.BLOCK, BlockPos.containing(x, y + camera.y - 2, z));
-                float shade = 0.42f * (1 - 0.8f * slope) + 0.5f * GLOW[at] + 0.035f * block;
-                color = ARGB.colorFromFloat(1f, Math.min(1, shade * 0.93f), Math.min(1, shade), Math.min(1, shade * 1.05f));
+                float shade = 0.66f * (1 - 0.8f * slope) + 0.5f * GLOW[at] + 0.035f * block;
+                color = ARGB.colorFromFloat(
+                        1f, Math.min(1, shade * 0.93f), Math.min(1, shade), Math.min(1, shade * 1.05f));
                 light = LightCoordsUtil.FULL_BRIGHT;
             }
             // The veins lie a little nearer the camera than the skin, from either side of it.
