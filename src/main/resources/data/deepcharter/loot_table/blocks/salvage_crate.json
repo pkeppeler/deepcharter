@@ -10,7 +10,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "minecraft:oak_planks",
+          "name": "deepcharter:salvage_timber",
           "modifier": [
             {
               "type": "minecraft:set_count",

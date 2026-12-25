@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -434,7 +435,7 @@ public class SalvageBootstrapTest {
                     .orElseThrow(() -> helper.assertionException("%s: no furnace recipe takes %s", forWhat, what));
             int needed = recipe.value().cookingTime() * times;
             while (needed > 0) {
-                Item fuel = Stream.of(item("stalk_planks"), Items.OAK_PLANKS)
+                Item fuel = Stream.of(item("stalk_planks"), item("salvage_timber"))
                         .filter(candidate -> count(candidate) > 0)
                         .findFirst()
                         .orElseThrow(() -> helper.assertionException("%s: nothing left to burn", forWhat));
@@ -449,6 +450,28 @@ public class SalvageBootstrapTest {
                 add(recipe.value().assemble(input));
             }
         }
+    }
+
+    /**
+     * Salvage timber is planks to the recipes that take any (#472): the first crafts need no stalk. The pieces vanilla
+     * makes of oak planks alone (stairs, slab, door and the rest) are not made of it: stalk has its own.
+     */
+    @GameTest
+    public void salvageTimberMakesWhatAnyPlanksMakeAndNoOakPieces(GameTestHelper helper) {
+        Bag bag = new Bag(helper.getLevel());
+        Item timber = item("salvage_timber");
+        for (int board = 0; board < 16; board++) {
+            bag.add(new ItemStack(timber));
+        }
+        bag.craft(helper, "sticks", 1, 2, timber, timber);
+        bag.craft(helper, "a crafting table", 2, 2, timber, timber, timber, timber);
+        bag.craft(helper, "a chest", 3, 3, timber, timber, timber, timber, Items.AIR, timber, timber, timber, timber);
+        CraftingInput row = CraftingInput.of(3, 1, Collections.nCopies(3, new ItemStack(timber)));
+        ServerLevel level = helper.getLevel();
+        level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, row, level).ifPresent(recipe -> {
+            throw helper.assertionException("three salvage timber in a row made %s", recipe.id());
+        });
+        helper.succeed();
     }
 
     /**
@@ -579,7 +602,7 @@ public class SalvageBootstrapTest {
     /** A world's chunks, loot and saved progress name these ids, so a rename is a decision (ADR 0047): each is pinned by its literal. */
     @GameTest
     public void theIdsThatWorldsAndLootNameArePinned(GameTestHelper helper) {
-        for (String path : List.of("salvage_crate", "fungal_stalk", "stalk_planks")) {
+        for (String path : List.of("salvage_crate", "fungal_stalk", "stalk_planks", "salvage_timber")) {
             Identifier id = Identifier.fromNamespaceAndPath("deepcharter", path);
             if (!BuiltInRegistries.BLOCK.containsKey(id) || !BuiltInRegistries.ITEM.containsKey(id)) {
                 throw helper.assertionException("%s should be a block and an item", id);

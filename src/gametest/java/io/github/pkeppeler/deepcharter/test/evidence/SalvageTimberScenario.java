@@ -4,10 +4,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
-import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import io.github.pkeppeler.deepcharter.test.support.TestPacks;
 import java.util.List;
 import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -27,21 +25,12 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "salvage-timber" (#472): three looks of the plank a salvage crate drops, each as a 4 x 4 wall
- * between a piece of the town's own building kit, a crate and vanilla oak, in the lit town at night and underground
- * by a lamp; then all three side by side, and their icons beside the crate's other drops. The looks are a test pack
- * over birch, jungle and bamboo planks, which stand in for them, so no game code exists before one is picked. There
- * is no suit lamp yet: the underground light is the level 12 lamp the texture scenarios use.
+ * Evidence scenario "salvage-timber" (#472): the planks a salvage crate drops, as a 4 x 4 wall between a piece of the
+ * town's own building kit, a crate and vanilla oak, in the lit town at night and underground by a lamp; then its icon
+ * beside the crate's other drops, with stalk planks and oak planks to tell it apart from. The underground light is the
+ * level 12 lamp the texture scenarios use. The three looks the pick was made from are on #472's PR.
  */
 public class SalvageTimberScenario extends EvidenceScenario {
-    /** A look's letter and the vanilla planks the test pack draws it over. */
-    private record Look(String letter, Block standIn) {}
-
-    private static final List<Look> LOOKS = List.of(
-            new Look("a", Blocks.BIRCH_PLANKS),
-            new Look("b", Blocks.JUNGLE_PLANKS),
-            new Look("c", Blocks.BAMBOO_PLANKS));
-
     /** East and south of the colony's centre: where the walls stand, on the pad. */
     private static final BlockPos TOWN_OFFSET = new BlockPos(-8, 0, 12);
 
@@ -83,39 +72,23 @@ public class SalvageTimberScenario extends EvidenceScenario {
                 cave.setBlock(CAVE.offset(4, 3, 4), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
                 cave.setBlock(CAVE.offset(13, 3, 4), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
             });
-            ClientPacks.enable(context, TestPacks.TIMBER_LOOKS);
-            try {
-                shootScenes(world, "town", 0, town);
-                shootScenes(world, "lamp", 1, CAVE);
-                shootIcons(context, world);
-            } finally {
-                ClientPacks.disable(context, TestPacks.TIMBER_LOOKS);
-            }
+            shootScene(world, "town", 0, town);
+            shootScene(world, "lamp", 1, CAVE);
+            shootIcons(context, world);
             frame(context);
         });
     }
 
-    private static void shootScenes(TextureTestWorld world, String place, int layer, BlockPos origin) {
-        for (Look look : LOOKS) {
-            world.serverDo(server -> {
-                ServerLevel level = TestLayers.level(server, layer);
-                clear(level, origin);
-                kitWall(level, origin);
-                crates(level, origin.east(5));
-                wall(level, origin.east(7), look.standIn());
-                wall(level, origin.east(12), Blocks.OAK_PLANKS);
-            });
-            shoot(world, "look-" + look.letter() + "-" + place, layer, origin, 8, 8.5);
-        }
+    private static void shootScene(TextureTestWorld world, String place, int layer, BlockPos origin) {
         world.serverDo(server -> {
             ServerLevel level = TestLayers.level(server, layer);
             clear(level, origin);
-            for (int i = 0; i < LOOKS.size(); i++) {
-                wall(level, origin.east(i * (WALL + 1)), LOOKS.get(i).standIn());
-            }
-            wall(level, origin.east(LOOKS.size() * (WALL + 1)), Blocks.OAK_PLANKS);
+            kitWall(level, origin);
+            crates(level, origin.east(5));
+            wall(level, origin.east(7), kit("salvage_timber"));
+            wall(level, origin.east(12), Blocks.OAK_PLANKS);
         });
-        shoot(world, "all-" + place, layer, origin, 9.5, 11);
+        shoot(world, place, layer, origin, 8, 8.5);
     }
 
     /** Looks north at the point {@code east} blocks along the row, from {@code distance} blocks south of it. */
@@ -131,13 +104,9 @@ public class SalvageTimberScenario extends EvidenceScenario {
             ServerPlayer player = player(server.getPlayerList().getPlayers());
             player.setGameMode(GameType.SURVIVAL);
             player.getInventory().clearContent();
-            List<Item> planks = List.of(
-                    Blocks.BIRCH_PLANKS.asItem(),
-                    Blocks.JUNGLE_PLANKS.asItem(),
-                    Blocks.BAMBOO_PLANKS.asItem(),
-                    Blocks.OAK_PLANKS.asItem());
-            // Top to bottom A, B, C and, in the hotbar, oak; each beside the crate's other drops.
-            int[] firstSlot = {9, 18, 27, 0};
+            // Top to bottom: the hotbar holds oak, the two rows above it salvage timber and stalk planks.
+            List<Item> planks = List.of(item("deepcharter:salvage_timber"), item("deepcharter:stalk_planks"));
+            int[] firstSlot = {18, 27};
             List<String> drops = List.of(
                     "minecraft:stick",
                     "deepcharter:salvage_cloth",
@@ -147,17 +116,21 @@ public class SalvageTimberScenario extends EvidenceScenario {
                     "deepcharter:company_ration");
             for (int row = 0; row < planks.size(); row++) {
                 player.getInventory().setItem(firstSlot[row], new ItemStack(planks.get(row), 3));
-                for (int i = 0; i < drops.size(); i++) {
-                    Item drop = BuiltInRegistries.ITEM.getValue(Identifier.parse(drops.get(i)));
-                    player.getInventory().setItem(firstSlot[row] + i + 1, new ItemStack(drop));
-                }
             }
+            for (int i = 0; i < drops.size(); i++) {
+                player.getInventory().setItem(firstSlot[0] + i + 1, new ItemStack(item(drops.get(i))));
+            }
+            player.getInventory().setItem(0, new ItemStack(Blocks.OAK_PLANKS, 3));
         });
         context.waitTicks(SETTLE_TICKS); // tick-wait: the items reach the client
         context.runOnClient(client -> client.gui.setScreen(new InventoryScreen(Objects.requireNonNull(client.player))));
         context.waitTicks(SETTLE_TICKS); // tick-wait: the screen is drawn
         screenshot(context, "icons");
         context.runOnClient(client -> client.gui.setScreen(null));
+    }
+
+    private static Item item(String id) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
     }
 
     private static ServerPlayer player(List<ServerPlayer> players) {

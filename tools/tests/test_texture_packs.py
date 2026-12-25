@@ -67,9 +67,7 @@ MIN_FIND_ORE_DELTA_E = 25.0
 FILLS = texgen.ROOT / "src/main/resources/data/deepcharter/worldgen/feature"
 # The vanilla blocks a pack may redraw: the texture density packs redraw stone and deepslate. The layer concept packs (docs/design/layer-concepts-2.md)
 # stand in vanilla andesite and diorite for the rock and rubble of layer 3, which has no blocks of its own until M3 (#504).
-# The timber looks pack (#472) stands in birch, jungle and bamboo planks for its three looks, so oak stays in the same still.
-VANILLA_BLOCKSTATES = {f"minecraft/blockstates/{name}.json" for name in ("stone", "deepslate", "andesite", "diorite", "birch_planks",
-                                                                         "jungle_planks", "bamboo_planks")}
+VANILLA_BLOCKSTATES = {f"minecraft/blockstates/{name}.json" for name in ("stone", "deepslate", "andesite", "diorite")}
 
 
 def resolve(pack_assets: Path, ref: str, kind: str, suffix: str) -> Path | None:
