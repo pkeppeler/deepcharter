@@ -36,6 +36,13 @@ public final class ClientWait {
     private ClientWait() {}
 
     /**
+     * How long a wait with no time of its own lasts: {@link FarChunks#WAIT_SECONDS}, or less where the environment says so. The
+     * weekly evidence run shortens it (tools/evidence_weekly.py), so a broken scenario names its error inside one CI job.
+     */
+    private static final int SECONDS = Integer.parseInt(
+            System.getenv().getOrDefault("DEEPCHARTER_CLIENT_WAIT_SECONDS", String.valueOf(FarChunks.WAIT_SECONDS)));
+
+    /**
      * Waits until {@code synced} holds on the client, for up to {@link FarChunks#WAIT_SECONDS}.
      *
      * @param what names the awaited state in the failure message
@@ -69,7 +76,7 @@ public final class ClientWait {
      */
     public static void until(
             ClientGameTestContext context, String what, BooleanSupplier condition, Supplier<String> actual) {
-        until(context, what, FarChunks.WAIT_SECONDS, condition, actual);
+        until(context, what, SECONDS, condition, actual);
     }
 
     /**

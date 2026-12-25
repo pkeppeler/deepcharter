@@ -1,2 +1,17 @@
 # Evidence scenarios the weekly run leaves out (tools/evidence_weekly.py): `<scenario> <why>`. Every other one is in it.
 design-tour  takes about 30 minutes and a job stops at 5 (ADR 0115); it is run by hand before and after an art PR
+arrival-road  measured 167 s, over the 150 s a job has for one scenario
+drowned-tour  measured 160 s, over the 150 s a job has for one scenario
+explored-map  measured 252 s, over the 150 s a job has for one scenario
+first-tow  measured 226 s, over the 150 s a job has for one scenario
+giant-fungi  measured 700 s, over the 150 s a job has for one scenario
+haul-road  measured 202 s, over the 150 s a job has for one scenario
+hollows-tour  measured 222 s, over the 150 s a job has for one scenario
+kells-shaft  measured 154 s, over the 150 s a job has for one scenario
+layer-concepts  measured 288 s, over the 150 s a job has for one scenario
+overgrowth  measured 156 s, over the 150 s a job has for one scenario
+parked-no-fuel  measured 151 s, over the 150 s a job has for one scenario
+pods  measured 160 s, over the 150 s a job has for one scenario
+m2-slice  still running after 300 s, over the 150 s a job has for one scenario
+m2-transmissions  still running after 300 s, over the 150 s a job has for one scenario
+m3-campaign-atmosphere  still running after 300 s, over the 150 s a job has for one scenario

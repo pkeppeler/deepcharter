@@ -262,6 +262,16 @@ class ReportTest(unittest.TestCase):
 
 
 class WorkflowTest(unittest.TestCase):
+    def test_the_plan_fits_a_job_matrix(self):
+        self.assertLessEqual(len(weekly.plan()), 256, "GitHub runs no matrix over 256 jobs: cut the run into two matrices")
+
+    def test_the_java_side_reads_what_the_tool_sets_and_writes_what_it_reads(self):
+        java = REPO / "src/gametest/java/io/github/pkeppeler/deepcharter/test"
+        self.assertIn('"DEEPCHARTER_CLIENT_WAIT_SECONDS"', (java / "support/ClientWait.java").read_text())
+        scenario = (java / "evidence/EvidenceScenario.java").read_text()
+        for mark in ("START", "PASS", "FAIL"):
+            self.assertIn(f"EVIDENCE {mark} {{}}", scenario)
+
     def test_only_the_report_job_may_write_and_only_issues(self):
         text = (REPO / ".github/workflows/evidence-weekly.yml").read_text()
         parts = re.split(r"\n  (\w+):\n", text.split("\njobs:")[1])

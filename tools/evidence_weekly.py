@@ -41,6 +41,8 @@ AGAIN_LIMIT = 40
 # Seconds a client has to exit after its scenario failed, or to start its first scenario.
 EXIT_GRACE = 30
 START_GRACE = 150
+# What a client wait of a scenario lasts (test/support/ClientWait), under the recording's 120 s.
+WAIT_SECONDS = 60
 
 TITLE = "Weekly evidence run: scenarios failing or not run"
 AUTHOR = "github-actions[bot]"
@@ -153,6 +155,7 @@ class Launch:
             "DEEPCHARTER_EVIDENCE": ",".join(self.names),
             "DEEPCHARTER_EVIDENCE_DIR": str(REPO / "build/evidence"),
             "DEEPCHARTER_EVIDENCE_LAUNCH": marker,
+            "DEEPCHARTER_CLIENT_WAIT_SECONDS": str(WAIT_SECONDS),
         }
         lines: list[str] = []
         with self.log.open("w") as out:
@@ -245,15 +248,6 @@ class Watch:
         self.on_outcome(self.current, "fail", line, seconds)
 
 
-def grid(name: str) -> tuple[str, str]:
-    """The check record-evidence.sh makes of the rock texture stills, which fails that recording."""
-    stills = REPO / "build/evidence" / name / "screenshots"
-    checked = subprocess.run([sys.executable, "-I", str(REPO / "tools/layer_concepts/grid.py"), str(stills)], capture_output=True, text=True)
-    if not checked.returncode:
-        return "pass", ""
-    return "fail", clean("tools/layer_concepts/grid.py: " + (first_error(checked.stderr.splitlines()) or f"exit status {checked.returncode}"))
-
-
 def run(names: list[str], classes: dict[str, str], known: dict[str, int], deadline: float, out: Path, log_dir: Path, launch=Launch) -> dict:
     """Runs `names`, restarting the client after a failure or a hang so that the rest still run. A failure after others in one client
     is marked `after_others`: what an earlier one left behind may be the cause, so it is run again alone."""
@@ -274,10 +268,9 @@ def run(names: list[str], classes: dict[str, str], known: dict[str, int], deadli
 
         def settle(name: str, status: str, line: str, seconds: float) -> None:
             order.append(name)
-            if status == "pass" and name == "layer-concepts":
-                status, line = grid(name)
             results[name] = {"status": status, "line": line, "seconds": round(seconds)}
-            if status == "fail" and len(order) > 1:
+            # A restarted client may also hold what a failed one left in the run directory.
+            if status == "fail" and (len(order) > 1 or number > 1):
                 results[name]["after_others"] = True
             pending.remove(name)
             print(f"evidence: {status} {name} ({seconds:.0f} s) {line}".rstrip(), flush=True)
