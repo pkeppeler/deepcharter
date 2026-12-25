@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 
 /**
  * Evidence scenario "terminal-pod-switch" for #1657: two of the charter's pods are parked at a fuel pump. The screen
@@ -81,7 +82,11 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
 
     /** Waits until the switch names {@code pod}, the second of two: a narrow screen's switch leaves the count out. */
     private static void awaitPicked(ClientGameTestContext context, String pod) {
-        List<String> labels = List.of(pod + "  2/2 >", pod + " >");
+        List<String> labels = context.computeOnClient(client -> List.of(
+                Component.translatable("screen.deepcharter.terminal.pod_switch", pod, 2, 2)
+                        .getString(),
+                Component.translatable("screen.deepcharter.terminal.pod_switch_short", pod)
+                        .getString()));
         ClientWait.until(
                 context,
                 "the pod switch naming " + pod,

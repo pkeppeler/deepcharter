@@ -111,11 +111,10 @@ public class HandbookTaskCueScenario extends EvidenceScenario {
 
             ClientCursor.moveTo(context, AWAY, AWAY);
             hold(context);
-            screenshot(context, "card-items-wrap");
             Rect card = context.computeOnClient(client -> wrap.indexCardBox(1));
             zoomStill(
                     context,
-                    "card-items-wrap",
+                    "card-item",
                     "card-items-wrap-zoom",
                     Math.max(0, card.x() - CARD_MARGIN),
                     Math.max(0, card.y() - CARD_MARGIN),

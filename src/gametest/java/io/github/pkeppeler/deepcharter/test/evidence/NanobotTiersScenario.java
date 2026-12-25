@@ -31,7 +31,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Evidence scenario "nanobot-tiers" (#1671): the three nanobot tiers as a player meets them, at the narrowest GUI (320
- * wide) and the default (427 wide, the GUI scale 2 of the 854 x 480 window). The repair station's SUPPLIES rows of all
+ * wide) and the default (427 wide, the GUI scale 2 of the 854 x 480 window). The Company Store's SUPPLIES rows of all
  * three with their prices, the MK 3 row focused so its spec line shows; the MK 3 spec sheet; and the hotbar with the
  * three icons side by side, their tier pips on the label.
  */

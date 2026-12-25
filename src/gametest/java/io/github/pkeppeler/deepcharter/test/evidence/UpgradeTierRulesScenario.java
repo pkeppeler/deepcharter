@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -18,11 +19,15 @@ import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -112,7 +117,22 @@ public class UpgradeTierRulesScenario extends EvidenceScenario {
                         .filter(CrtButton.class::isInstance)
                         .map(button -> ((CrtButton) button).getMessage().getString())
                         .toList());
-                if (rows.stream().noneMatch(label -> label.matches(".*TIER 4  \\$[0-9,]+  (NEEDS A|NO CHASSIS).*"))) {
+                Chassis needed = Chassis.smallestTaking(4).orElseThrow();
+                List<String> priced = context.computeOnClient(client -> {
+                    String start = Component.translatable("screen.deepcharter.upgrade.over_cap", 4, "", "")
+                            .getString()
+                            .stripTrailing();
+                    String chassis = TierRefusal.chassisName(needed).getString().toUpperCase(Locale.ROOT);
+                    List<String> refusals = Stream.of("needs", "needs_short")
+                            .map(form -> Component.translatable("screen.deepcharter.upgrade.over_cap." + form, chassis)
+                                    .getString())
+                            .toList();
+                    return rows.stream()
+                            .filter(row ->
+                                    row.startsWith(start) && refusals.stream().anyMatch(row::endsWith))
+                            .toList();
+                });
+                if (priced.isEmpty()) {
                     throw new AssertionError(
                             "the scanner's tier 4 row should give its price before the refusal: " + rows);
                 }

@@ -28,6 +28,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -84,7 +85,9 @@ public class PodHeatShieldTiersScenario extends EvidenceScenario {
             screenshot(context, "heat-shield-prices");
             String buy = context.computeOnClient(client -> ClientChecks.buttons(screen).stream()
                     .map(button -> button.getMessage().getString())
-                    .filter(label -> label.startsWith("BUY TIER 2  $"))
+                    .filter(label ->
+                            label.startsWith(Component.translatable("screen.deepcharter.upgrade.buy", 2, "", "")
+                                    .getString()))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("no heat shield tier 2 row for sale")));
             context.clickScreenButton(buy);

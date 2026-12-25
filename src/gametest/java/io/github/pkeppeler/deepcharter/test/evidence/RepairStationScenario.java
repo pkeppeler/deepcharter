@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -24,8 +25,8 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "m2-repair-station" for #70: a charter repairs the hull at the station and buys dynamite and a matter
- * transmitter, then pilots its pod, blasts the rock around it with the dynamite, is carried 48 blocks away and uses the
+ * Evidence scenario "m2-repair-station" for #70: a charter repairs the hull at the station, buys dynamite at the Company
+ * Store and a matter transmitter at the station, then pilots its pod, blasts the rock around it with the dynamite, is carried 48 blocks away and uses the
  * transmitter to come back. Stills of the station screen and of the blast.
  */
 public class RepairStationScenario extends EvidenceScenario {
@@ -159,7 +160,8 @@ public class RepairStationScenario extends EvidenceScenario {
                 .getHoverName()
                 .getString()
                 .toUpperCase(Locale.ROOT));
-        return "BUY " + name + " $" + Money.format(consumable.price());
+        return Component.translatable("screen.deepcharter.repair.buy", name, Money.format(consumable.price()))
+                .getString();
     }
 
     private static int carried(MinecraftServer server, Consumable consumable) {

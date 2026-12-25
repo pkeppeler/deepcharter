@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -142,11 +143,18 @@ public class PodUpgradeScenario extends EvidenceScenario {
             frame(context);
         }
         // The screen opens on the first track of the list.
-        context.clickScreenButton("DRILL  T" + (tier - 1));
+        context.clickScreenButton(context.computeOnClient(client -> Component.translatable(
+                        "screen.deepcharter.upgrade.track",
+                        Component.translatable("deepcharter.upgrade.track." + ComponentTrack.DRILL.id()),
+                        tier - 1)
+                .getString()));
         ClientWait.until(
                 context, "the drill track chosen", client -> UpgradeShown.isChosen(screen, ComponentTrack.DRILL));
         hold(context, singleplayer, scene);
-        String buy = context.computeOnClient(client -> label(screen, "BUY TIER " + tier));
+        String buy = context.computeOnClient(client -> label(
+                screen,
+                Component.translatable("screen.deepcharter.upgrade.buy", tier, "", "")
+                        .getString()));
         screenshot(context, "terminal-buy-drill");
         context.clickScreenButton(buy);
         // The server installs the part and the client's pod is told: the cutter changes with the next frame.
