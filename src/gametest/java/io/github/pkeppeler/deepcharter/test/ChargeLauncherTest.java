@@ -653,7 +653,9 @@ public class ChargeLauncherTest {
         });
     }
 
-    /** With seats free, a rider's use click on the pod round them is passed on to the item in hand, on every chassis. */
+    /**
+     * With seats free, a rider's use click on the pod round them is passed on to the item in hand, on every chassis.
+     */
     @GameTest
     public void aPodWithASeatFreePassesItsOwnRidersClickOn(GameTestHelper helper) {
         for (PodEntity pod :

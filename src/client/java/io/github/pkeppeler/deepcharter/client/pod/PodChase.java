@@ -139,9 +139,10 @@ public final class PodChase {
     }
 
     /**
-     * Where the camera of {@code viewer}, in {@code view}, moves back from: its {@code eyes}, or, for an operator in the
-     * chase view, {@link #OPERATOR_LIFT} over them, so that they see over the pod to what they aim at (#923). A roof in
-     * the way holds it lower, and one too low to see over the pod from leaves it at the eyes. Asked on every frame.
+     * Where the camera of {@code viewer}, in {@code view}, moves back from: its {@code eyes}, or, for an operator in
+     * the chase view, {@link #OPERATOR_LIFT} over them, so that they see over the pod to what they aim at (#923). A
+     * roof in the way holds it lower, and one too low to see over the pod from leaves it at the eyes. Asked on every
+     * frame.
      */
     public static Vec3 pivot(Entity viewer, CameraType view, Vec3 eyes) {
         if (view != CameraType.THIRD_PERSON_BACK
