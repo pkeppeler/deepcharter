@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderOwner;
@@ -178,6 +179,9 @@ public class CostReachTest {
         Collector collector = new Collector(biomes);
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         collector.walk(level.dimensionTypeRegistration().unwrapKey().orElseThrow());
+        // A test that generated here before has filled the generator's memo of every biome's features. Fill it always,
+        // so the order of the tests changes nothing.
+        generator.validate();
         collector.walk(generator);
         biomes.forEach(collector::walk);
         for (Holder<Biome> biome : biomesCarvedFrom(level)) {
@@ -229,7 +233,8 @@ public class CostReachTest {
     private static final class Collector {
         /**
          * Where the walk stops: a block, an item and the like is code; a codec, a registry and a level hold the whole
-         * game. The biome source names every band's biomes, and {@link #biomesIn} asks it instead.
+         * game. The biome source names every band's biomes, and {@link #biomesIn} asks it instead. A supplier is a memo
+         * of what code worked out: the generator's holds the sorted features of every biome once anything has asked it.
          */
         private static final List<Class<?>> ENDS = List.of(
                 Block.class,
@@ -242,6 +247,7 @@ public class CostReachTest {
                 HolderOwner.class,
                 Level.class,
                 BiomeSource.class,
+                Supplier.class,
                 Class.class);
 
         private final Set<Holder<Biome>> biomes;
@@ -308,7 +314,7 @@ public class CostReachTest {
                 }
                 return;
             }
-            // A lambda is code: the generator's own hold its sorted features of every biome.
+            // A lambda is code, and may hold what it was made from.
             if (type.isHidden()
                     || object instanceof Enum<?>
                     || type.getName().startsWith("java.")
