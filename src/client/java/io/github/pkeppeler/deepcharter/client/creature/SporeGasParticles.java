@@ -16,13 +16,13 @@ import net.minecraft.world.phys.Vec3;
  * CreatureRegistry#SPORE_GAS}); the client strews the motes, so a cloud costs a packet and not one for each.
  */
 final class SporeGasParticles {
-    /** Motes a tick for each square block of the gas's reach: about 250 in the air for a jellyfish's. */
-    private static final double MOTES = 0.4;
+    /** Motes a tick for each square block of the gas's reach: about 730 in the air for a jellyfish's. */
+    private static final double MOTES = 1.2;
     /** Where a mote starts, as a share of the reach: it ends its life at the whole of it. */
     private static final double START = 0.8;
 
     private static final int MOTE_TICKS = 30;
-    private static final float MOTE_SIZE = 1.3f;
+    private static final float MOTE_SIZE = 0.9f;
 
     private SporeGasParticles() {}
 

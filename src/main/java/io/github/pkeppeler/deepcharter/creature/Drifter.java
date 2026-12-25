@@ -60,7 +60,7 @@ public final class Drifter extends Mob {
     /** Ticks since it burst, from 1; 0 for one that has not. */
     private static final EntityDataAccessor<Integer> BURST =
             SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.INT);
-    /** Whether it hears a noise at this tick: a swell that does not is held, and shows it. Synced, for the client's light. */
+    /** Whether it hears a noise now: a swell that does not is held, and its light shows it. Synced. */
     private static final EntityDataAccessor<Boolean> HEARS =
             SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.BOOLEAN);
     /** How much of the gap between its drift and the one it wants it closes each tick: it eases into a turn, it does not snap. */
@@ -288,7 +288,7 @@ public final class Drifter extends Mob {
         }
     }
 
-    /** Tells the one whose noise draws it what the swell means and how to end it, at the first swell of this drifter. */
+    /** Tells the one whose noise draws it what the swell means and how to end it, once for this drifter. */
     private void tellOfTheSwell(ServerLevel level, Drifters.Noise noise) {
         if (!swellTold && level.getPlayerByUUID(noise.listener()) instanceof ServerPlayer person) {
             swellTold = true;
