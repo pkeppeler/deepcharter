@@ -133,6 +133,7 @@ echo "merge-pr $*" >>"$LOG"
 case $1 in
   --preflight)
     if [[ -e $ST/pre_fail.$2 ]]; then echo "REFUSED: PR #$2 lacks the review-passed label"; exit 1; fi
+    [[ ! -e $ST/pre_note.$2 ]] || echo "NOTE: PR #$2 owes no cost pair: a note"
     echo "PREFLIGHT OK: PR #$2 at $(cat "$ST/sha.$2")" ;;
   --ci)
     k=$(($(cat "$ST/ci_calls" 2>/dev/null || echo 0) + 1))
@@ -291,8 +292,10 @@ roadmap_on_main() { git --git-dir="$ORIGIN" show refs/heads/main:docs/ROADMAP.md
 # --- green: three PRs, one CI run, one commit per PR ---
 reset
 mkpr 1; mkpr 2; mkpr 3
+: >"$ST/pre_note.2"
 run_b 1 2 3
 exited "green: exit 0" 0
+printed "green: a preflight's note is printed (#2442)" "NOTE: PR #2 owes no cost pair: a note"
 printed "green: summary lists the PRs as merged" "merged:  #1 #2 #3"
 printed "green: nothing dropped, refused or stopped" "dropped: none"
 if [[ $(main_subjects) == "Title 1 (#1)|Title 2 (#2)|Title 3 (#3)|" ]]; then pass "green: main holds one squash commit per PR, in order"; else fail "green: main subjects: $(main_subjects)"; fi

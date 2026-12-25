@@ -13,7 +13,7 @@ import net.minecraft.sounds.SoundEvent;
  * <ul>
  *   <li>the drone beds, {@code ambient.*}
  *   <li>the Lamp Hymn, {@code hymn.*} (#249)
- *   <li>the cave-in, {@code cave_in.*} (#1293)
+ *   <li>the cave-in and a roof bolt driven home, {@code cave_in.*} (#1293, #1700)
  *   <li>the chord of a machine coming online, {@code terminal.online} (#1267)
  *   <li>the gate breaker and the lamps coming on, {@code town.*} (#2198)
  *   <li>Hal keying his radio, {@code radio.hal} (#2203)
@@ -31,6 +31,9 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>a building's shutter rolling up, {@code town.shutter}: the file of {@code town.lamps}, with its own subtitle
  *       (#2205)
  *   <li>the cab starting to flood and its air running low, {@code pod.cab_leak} and {@code pod.air_low} (#2171)
+ *   <li>an engine's soot scraped out, {@code repair.scrape}: the file of {@code repair.nanobots}, and the wreck
+ *       locator's find, {@code scanner.locator}: the file of {@code scanner.ping}, each with its own subtitle (#1700)
+ *   <li>the suit's warning as its reserve runs low, {@code suit.*} (#1700)
  * </ul>
  */
 public enum DeepSound {
@@ -43,8 +46,6 @@ public enum DeepSound {
     POD_ENGINE_DRILL_SIDE("pod.engine_drill_side"),
     POD_ENGINE_DRILL_DOWN("pod.engine_drill_down"),
     POD_ROTOR("pod.rotor"),
-    POD_TRANSFORM_LAND("pod.transform_land"),
-    POD_TRANSFORM_LAUNCH("pod.transform_launch"),
     POD_CRASH("pod.crash"),
     POD_EXPLOSION("pod.explosion"),
     POD_HULL_BURNING("pod.hull_burning"),
@@ -69,7 +70,6 @@ public enum DeepSound {
     CREATURE_RETAINED_DREAD("creature.retained_dread"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),
-    DRILL_LAVA("drill.lava"),
     DRILL_DYNAMITE("drill.dynamite"),
     DRILL_PLASTIC("drill.plastic"),
     CARGO_COLLECT("cargo.collect"),
@@ -80,11 +80,12 @@ public enum DeepSound {
     FUEL_RETURN_CHIME("fuel.return_chime"),
     FUEL_REFUEL("fuel.refuel"),
     REPAIR_NANOBOTS("repair.nanobots"),
+    REPAIR_SCRAPE("repair.scrape"),
     BREACH_RUMBLE("breach.rumble"),
-    BREACH_CROSS("breach.cross"),
     CAVE_IN_COLLAPSE("cave_in.collapse"),
+    CAVE_IN_BOLT("cave_in.bolt"),
     SCANNER_PING("scanner.ping"),
-    SCANNER_SWEEP("scanner.sweep"),
+    SCANNER_LOCATOR("scanner.locator"),
     UI_TYPEWRITER("ui.typewriter"),
     UI_HOVER("ui.hover"),
     UI_SELECT("ui.select"),
@@ -98,11 +99,11 @@ public enum DeepSound {
     TERMINAL_TELEPORT("terminal.teleport"),
     TRANSMISSION_INCOMING("transmission.incoming"),
     TRANSMISSION_MENACE("transmission.menace"),
-    MOTHERSHIP_ARRIVE("mothership.arrive"),
-    MOTHERSHIP_IDLE("mothership.idle"),
-    MOTHERSHIP_LEAVE("mothership.leave"),
     ALARM_FUEL_CRITICAL("alarm.fuel_critical"),
     ALARM_HULL_CRITICAL("alarm.hull_critical"),
+    SUIT_WARNING("suit.warning"),
+    /** The suit's reserve nearly gone, once a second, and low when it is spent. */
+    SUIT_CRITICAL("suit.critical"),
     MUSIC_LAYER_1("music.layer_1"),
     MUSIC_LAYER_2("music.layer_2"),
     MUSIC_TERMINAL("music.terminal"),
