@@ -13,7 +13,6 @@ import io.github.pkeppeler.deepcharter.test.support.ScreenBox;
 import io.github.pkeppeler.deepcharter.test.support.ShaftViews;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import java.nio.file.Path;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -63,6 +62,9 @@ public class FogEdgesScenario extends EvidenceScenario {
                 surfaceWater(context, server);
                 drownedRoad(context, server);
                 pools(context, server);
+                descentFromPod(context, server);
+                naturalRockPool(context, server);
+                underWaterAtTheSurface(context, server);
             });
             frame(context);
         }
@@ -201,6 +203,56 @@ public class FogEdgesScenario extends EvidenceScenario {
         }
     }
 
+    /** The way down from the surface into layer 1 under night vision, as a pilot sees it from the pod's seat. */
+    private void descentFromPod(ClientGameTestContext context, TestServerContext server) {
+        BlockPos edge = new BlockPos(X + 6 * STEP, CampaignBands.SURFACE.minY(), Z);
+        server.runOnServer(
+                s -> carve(TestLayers.level(s, 1), edge.offset(-40, -40, -40), edge.offset(40, 14, 40), Blocks.AIR));
+        ClientWait.lightSettled(context, server, 1, edge.getX(), edge.getZ(), 3);
+        for (int row : EDGE_ROWS) {
+            ShaftViews.nightVision(server, true);
+            inPod(context, server, 1, edge.above(row), 0f);
+            shot(context, "surface-edge-in-pod-night-vision-" + row(row));
+            server.runOnServer(s -> {
+                ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
+                if (player.getVehicle() instanceof PodEntity pod) {
+                    player.stopRiding();
+                    pod.discard();
+                }
+            });
+        }
+        ShaftViews.nightVision(server, false);
+    }
+
+    /** A lit pool and spill in a room cut into layer 1's own rock, its floor and walls left as they generate. */
+    private void naturalRockPool(ClientGameTestContext context, TestServerContext server) {
+        BlockPos floor = server.computeOnServer(s -> hallFeet(s, 1, X + 7 * STEP));
+        server.runOnServer(s -> {
+            ServerLevel level = TestLayers.level(s, 1);
+            carve(level, floor.offset(-6, 0, -6), floor.offset(12, 6, 6), Blocks.AIR);
+            carve(level, floor.offset(0, -1, -3), floor.offset(6, -1, 3), Blocks.WATER);
+            carve(level, floor.offset(8, 0, -1), floor.offset(10, 2, 1), Blocks.COBBLED_DEEPSLATE);
+            level.setBlock(floor.offset(9, 3, 0), Blocks.WATER.defaultBlockState(), 3);
+            for (int side : new int[] {-5, 5}) {
+                level.setBlock(floor.offset(3, 1, side), Blocks.GLOWSTONE.defaultBlockState(), 3);
+                level.setBlock(floor.offset(9, 1, side), Blocks.GLOWSTONE.defaultBlockState(), 3);
+            }
+        });
+        stand(context, server, 1, floor.offset(-4, 3, 0), 32f);
+        context.waitTicks(120);
+        shot(context, "pool-layer-1-natural-rock");
+    }
+
+    /** Under the water of a pool dug into the surface's own ground, looking along it. */
+    private void underWaterAtTheSurface(ClientGameTestContext context, TestServerContext server) {
+        BlockPos ground = server.computeOnServer(s -> ShaftViews.ground(TestLayers.level(s, 1), X + 8 * STEP, Z));
+        server.runOnServer(s ->
+                carve(TestLayers.level(s, 1), ground.offset(-4, -10, -12), ground.offset(32, -1, 12), Blocks.WATER));
+        stand(context, server, 1, ground.offset(0, -6, 0), -10f);
+        eyesAdjusted(context);
+        shot(context, "surface-pool-under");
+    }
+
     private static void onFoot(ClientGameTestContext context, TestServerContext server) {
         server.runOnServer(s -> {
             ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
@@ -267,9 +319,11 @@ public class FogEdgesScenario extends EvidenceScenario {
     }
 
     private void shot(ClientGameTestContext context, String name) {
-        Path shot = ClientChecks.skyShot(context, "fog-edges-" + name);
-        LOGGER.info("[fog-edges] {}: {}", name, ScreenBox.boxMedian(shot).medianHex());
         screenshot(context, name);
+        LOGGER.info(
+                "[fog-edges] {}: {}",
+                name,
+                ScreenBox.boxMedian(screenshotsDir().resolve(name + ".png")).medianHex());
     }
 
     private static String row(int row) {
