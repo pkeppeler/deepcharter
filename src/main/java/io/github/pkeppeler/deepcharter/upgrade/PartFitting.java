@@ -128,8 +128,8 @@ public final class PartFitting {
     }
 
     /**
-     * Why {@code part} would not fit {@code pod} for {@code player}, if it would not ({@link #tierRefusal} has the rules
-     * of tiers). Server only; changes nothing.
+     * Why {@code part} would not fit {@code pod} for {@code player}, if it would not ({@link #tierRefusal} has the
+     * rules of tiers). Server only; changes nothing.
      */
     public static Optional<Refusal> check(ServerPlayer player, PodEntity pod, Fittable part) {
         MinecraftServer server = player.level().getServer();
@@ -198,8 +198,8 @@ public final class PartFitting {
 
     /**
      * Fits {@code part}, taken from the player by the caller; only after {@link #check}. The pod screen
-     * ({@code PodMenu}) and the right-click shortcut both fit through here. Fires {@link UpgradeEvents#FITTED} after the
-     * change. A unit over the tier below trades that part in, used up (#1661). A part item moves the charter's own
+     * ({@code PodMenu}) and the right-click shortcut both fit through here. Fires {@link UpgradeEvents#FITTED} after
+     * the change. A unit over the tier below trades that part in, used up (#1661). A part item moves the charter's own
      * property, so the part under it drops at the pod. A void part of another charter drops in either case. Returns the
      * charter's own part that dropped.
      */
