@@ -47,6 +47,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -199,7 +200,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
 
     /**
      * #411: a Director of a charter with a 32-character name of wide letters would have a status line wider than the screen. The name is cut
-     * and ended in "...", the text after it survives, and a short name is left whole. ("..." and not one ellipsis character, which the terminal font may lack.)
+     * and ended in "..", the text after it survives, and a short name is left whole. (Dots and not one ellipsis character, which the terminal font may lack.)
      */
     private static void aLongCharterNameIsCutAndTheLineKeepsItsEnd(ClientGameTestContext context) {
         context.runOnClient(client -> {
@@ -223,8 +224,8 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     ContractState.Crew.NONE));
             String line = screen.statusLine().getString();
             require(
-                    line.startsWith("DIRECTOR OF W") && line.contains("...") && !line.contains(name),
-                    "a 32-letter name is cut and ended in '...', got '" + line + "'");
+                    line.startsWith("DIRECTOR OF W") && line.contains("..") && !line.contains(name),
+                    "a 32-letter name is cut and ended in '..', got '" + line + "'");
             require(
                     line.contains(". APPLICATIONS WAITING: 7."),
                     "the text after the name survives the cut, got '" + line + "'");
@@ -235,6 +236,19 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             require(
                     tooltipsOverLine(screen, line).equals(List.of(List.of(name))),
                     "the cut line's tooltip is the whole name, it reads " + tooltipsOverLine(screen, line));
+            // With the last member gone the crew list says a line with no name in it: nothing is cut, so no tooltip.
+            screen.show(longNamed(name, List.of(new ContractState.Member(UUID.randomUUID(), "Pat"))));
+            ContractShown.button(
+                            screen,
+                            Component.translatable("screen.deepcharter.contract.crew", 1)
+                                    .getString())
+                    .onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+            screen.show(longNamed(name, List.of()));
+            String alone = screen.statusLine().getString();
+            require(!alone.contains("W"), "the crew list of nobody names no charter, got '" + alone + "'");
+            require(
+                    tooltipsOverLine(screen, alone).isEmpty(),
+                    "a line that cut nothing has no tooltip, it reads " + tooltipsOverLine(screen, alone));
             screen.show(new ContractState(
                     Role.CREW,
                     "ACME",
@@ -748,6 +762,23 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         context.clickScreenButton("LEAVE CHARTER");
         awaitState(context, ContractShown::hasNoCharter);
         theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(context, two);
+    }
+
+    /** A Director's state of the charter {@code name} with {@code members} on its crew list. */
+    private static ContractState longNamed(String name, List<ContractState.Member> members) {
+        return new ContractState(
+                Role.DIRECTOR,
+                name,
+                List.of(),
+                0,
+                List.of(),
+                0,
+                List.of(),
+                0,
+                false,
+                false,
+                Optional.empty(),
+                new ContractState.Crew(members, Optional.empty(), 0));
     }
 
     /** The tooltips {@code screen} sets with the cursor on the start of its line {@code line}. Client thread. */

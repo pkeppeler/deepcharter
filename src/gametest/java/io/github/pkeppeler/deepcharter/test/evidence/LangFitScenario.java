@@ -16,8 +16,12 @@ import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.ScreenLayoutClientTest;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ContractShown;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Collections;
@@ -28,6 +32,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -123,6 +128,13 @@ public class LangFitScenario extends EvidenceScenario {
                         false,
                         Optional.of(CharterRefusal.ALREADY_ON_A_CHARTER.translationKey()),
                         ContractState.Crew.NONE));
+        // The whole of a cut name, on the button that cuts it.
+        hoverStill(context, "tooltip-name-button", () -> {
+            Button cut = ContractShown.buttonsStarting(
+                            ClientSession.screen(Minecraft.getInstance(), ContractScreen.class), "APPLY: CONSOL")
+                    .getFirst();
+            return new int[] {cut.getX() + cut.getWidth() / 2, cut.getY() + cut.getHeight() / 2};
+        });
         contract(
                 context,
                 "contract-director",
@@ -139,6 +151,42 @@ public class LangFitScenario extends EvidenceScenario {
                         false,
                         Optional.of(CharterRefusal.OWES_DEBT.translationKey()),
                         ContractState.Crew.NONE));
+        // And on the status line that cuts it.
+        contract(
+                context,
+                "contract-director-long-name",
+                new ContractState(
+                        ContractState.Role.DIRECTOR,
+                        charter,
+                        List.of(),
+                        0,
+                        List.of(),
+                        0,
+                        List.of(player),
+                        1,
+                        false,
+                        false,
+                        Optional.empty(),
+                        ContractState.Crew.NONE));
+        hoverStill(context, "tooltip-name-status", () -> {
+            ContractScreen screen = ClientSession.screen(Minecraft.getInstance(), ContractScreen.class);
+            String line = screen.statusLine().getString();
+            Box box = DrawnText.of(screen).stream()
+                    .filter(drawn -> drawn.text().equals(line))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("the screen does not draw '" + line + "'"))
+                    .box();
+            return new int[] {box.x() + box.width() / 2, box.y() + box.height() / 2};
+        });
+    }
+
+    /** A still with the cursor on the GUI pixel {@code at} finds, once the tooltip there has drawn. */
+    private void hoverStill(ClientGameTestContext context, String still, Supplier<int[]> at) {
+        int[] spot = context.computeOnClient(client -> at.get());
+        ClientCursor.moveTo(context, spot[0], spot[1]);
+        context.waitTick();
+        resizedStill(context, still);
+        ClientCursor.moveTo(context, 0, 0);
     }
 
     private void contract(ClientGameTestContext context, String still, ContractState state) {

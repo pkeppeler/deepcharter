@@ -78,8 +78,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private static final int REQUIRE_APPROVAL_WIDTH = 130;
     private static final int BAR_GAP = 4;
     private static final int MILLIS_PER_TICK = 50;
-    /** What a name cut to its button's width ends in. */
+    /** What a name cut to its button or to the status line ends in. */
     private static final String CUT = "..";
+    /** The pixels a cut label leaves free of its button's room, so that it does not touch the borders. */
+    private static final int CUT_MARGIN = 4;
     /** The least room between the title and a button at the header's right. */
     private static final int HEADER_GAP = 6;
     /** The widest count and balance a line of this screen is measured with. */
@@ -99,6 +101,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private String fitKey = "";
 
     private Component fitValue = Component.empty();
+    /** Whether {@link #fitValue} holds less than the whole name. */
+    private boolean fitCut;
+    /** Whether the status line last asked of {@link #statusLine} cuts a name. */
+    private boolean statusCut;
 
     /** True while a Director looks at the crew list instead of the applications. */
     private boolean crewShown;
@@ -549,8 +555,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private Component namedLabel(String labelKey, String name, int width) {
         String upper = name.toUpperCase(Locale.ROOT);
         Component label = Component.translatable(labelKey, upper);
+        if (overButton(label, width) <= 0) {
+            return label;
+        }
         for (int kept = upper.codePointCount(0, upper.length()) - 1;
-                kept >= 0 && overButton(label, width) > 0;
+                kept >= 0 && overButton(label, width) > -CUT_MARGIN;
                 kept--) {
             label = Component.translatable(labelKey, head(upper, kept).stripTrailing() + CUT);
         }
@@ -791,29 +800,33 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return new TextFit(over, room);
     }
 
-    /** The status line for {@code name}, with the name cut and ended in "..." when the line would be wider than the content: a long charter name must not run off the screen. */
+    /** The status line for {@code name}, with the name cut and ended in ".." when the line would be wider than the content: a long charter name must not run off the screen. */
     private Component fitted(String name, Function<String, Component> line) {
         Component full = line.apply(name);
         String key = full.getString() + '|' + contentWidth(MARGIN);
         if (key.equals(fitKey)) {
+            statusCut = fitCut;
             return fitValue; // the status line is read every frame: measure it once for a given text and width
         }
         Component result = full;
         if (CrtText.width(font, full.getString()) > contentWidth(MARGIN)) {
             int kept = name.codePointCount(0, name.length());
             while (kept > 0
-                    && CrtText.width(font, line.apply(head(name, kept) + "...").getString()) > contentWidth(MARGIN)) {
+                    && CrtText.width(font, line.apply(head(name, kept) + CUT).getString()) > contentWidth(MARGIN)) {
                 kept--;
             }
-            result = line.apply(head(name, kept) + "...");
+            result = line.apply(head(name, kept) + CUT);
         }
         fitKey = key;
         fitValue = result;
+        fitCut = result != full;
+        statusCut = fitCut;
         return result;
     }
 
     /** The status line as the screen draws it, for a test to read. */
     public Component statusLine() {
+        statusCut = false;
         return state.map(this::status).orElse(Component.translatable("screen.deepcharter.contract.loading"));
     }
 
@@ -841,7 +854,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 && mouseY >= textY
                 && mouseY < textY + font.lineHeight;
         state.map(ContractState::charter)
-                .filter(name -> over && !name.isEmpty() && !status.contains(name))
+                .filter(name -> over && statusCut)
                 .ifPresent(name -> graphics.setTooltipForNextFrame(
                         font, List.of(Component.literal(name)), Optional.empty(), mouseX, mouseY));
         List<Component> details = state.map(this::details).orElse(List.of());
