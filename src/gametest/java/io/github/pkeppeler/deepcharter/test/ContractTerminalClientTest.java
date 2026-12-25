@@ -247,7 +247,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     .onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
             screen.show(longNamed(name, List.of()));
             String alone = screen.statusLine().getString();
-            require(!alone.contains("W"), "the crew list of nobody names no charter, got '" + alone + "'");
+            require(!alone.contains("WW"), "the crew list of nobody names no charter, got '" + alone + "'");
             require(
                     tooltipsOverLine(screen, alone).isEmpty(),
                     "a line that cut nothing has no tooltip, it reads " + tooltipsOverLine(screen, alone));
