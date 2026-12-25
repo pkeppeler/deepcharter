@@ -448,7 +448,6 @@ class OwnCuesTest(unittest.TestCase):
                 self.assertLess(abs(sum(left) / len(left)), 0.01 * dsp.peak(left))
 
     def test_no_file_reaches_full_scale(self):
-        # Read from the OGG: a mono file comes out 3 dB over its recipe, so a recipe that does not clip can make a file that does.
         close = over_full_scale(soundgen.OUT, 0.95)
         self.assertEqual({}, {name: close[name] for name in self.files() if name in close})
 

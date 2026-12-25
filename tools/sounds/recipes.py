@@ -604,7 +604,7 @@ def cave_in():
     _stones(rng, mix, [1.3 + 1.2 * rng.random() for _ in range(40)], (600, 2400), 0.02, lambda at: 0.1 * (1 - (at - 1.3) / 1.3))
     room = dsp.reverb(dsp.filt(mix, "lp", 3500, 0.7), 1.0, 0.3)
     faded = dsp.fade(room, 0.0, 0.9)
-    # Pressed a little before it is levelled: its file has to stay under full scale, and the fall as loud as it was.
+    # Pressed a little before it is levelled: its file stays under full scale without the fall losing loudness.
     pressed = dsp.shape(dsp.scale(faded, 1 / dsp.peak(faded)), 0.9)
     return dsp.normalize(_same(pressed), 0.66)
 

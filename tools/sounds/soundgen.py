@@ -64,7 +64,7 @@ def _encode(clip, target, mono):
     """Writes `clip` to `target`; a `mono` one (recipes.MONO) as one channel, which only libvorbis writes.
 
     A mono file comes out 3 dB over its recipe: ffmpeg adds the two equal channels at 0.707 each. The game's levels are set with that in
-    them, so a mono recipe peaks under 0.7 (`test_soundgen.PeakTest` reads the files)."""
+    them, so a mono recipe peaks under 0.7."""
     if mono and not first_sounds.has_libvorbis():
         raise SystemExit(f"soundgen: {target.name} is mono, and ffmpeg has no libvorbis; its native Vorbis encoder writes stereo")
     target.parent.mkdir(parents=True, exist_ok=True)
