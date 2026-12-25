@@ -1,40 +1,142 @@
 package io.github.pkeppeler.deepcharter.hangar;
 
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.netty.buffer.ByteBuf;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 /**
- * What the hangar console's screen needs beyond the generic terminal view: the state of the viewing player's one Mole.
- * It rides on the view as the terminal's {@link TerminalFeature}.
+ * What the hangar console's screen needs beyond the generic terminal view. It rides on the view as the terminal's
+ * {@link TerminalFeature}.
  *
- * @param mole              the state of the viewing player's Mole, {@link MoleState#NONE} when they have none, can buy
- *                          one, or the records cannot be read
- * @param armedTicksLeft    the ticks left of the player's first press on Write Off, which the second must come within;
- * 0
- *                          unless {@code mole} is {@link MoleState#WRECKED}
- * @param paint             what the paint shop offers the pod the console serves (#1601): a price, or why it takes none
- * @param job               where the viewer's charter stands with the first tow (#2204)
+ * @param mole     the state of the viewing player's Mole, {@link MoleState#NONE} when they have none, can buy one, or
+ *                 the records cannot be read
+ * @param lastMole how deep, in metres, the Mole lay that the one on sale replaces: it prices it
+ * @param lost     the pods the viewer may give up, their own Mole first (#2419)
+ * @param asked    the viewer's first press on Write Off, while the second may come
+ * @param restore  the wreck by the console that Restore would take
+ * @param paint    what the paint shop offers the pod the console serves (#1601): a price, or why it takes none
+ * @param job      where the viewer's charter stands with the first tow (#2204)
  */
-public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint, Job job) implements TerminalFeature {
+public record HangarView(
+        MoleState mole,
+        int lastMole,
+        List<Lost> lost,
+        Optional<Asked> asked,
+        Optional<Restore> restore,
+        PaintOffer paint,
+        Job job)
+        implements TerminalFeature {
     /** How long a first press on Write Off stays armed for the second, in ticks: thirty seconds. */
     public static final int ARM_WINDOW_TICKS = 600;
 
     /** How long after the first press a second one is ignored, so a double click never writes a wreck off. */
     public static final int CONFIRM_DELAY_TICKS = 30;
 
-    /** True while an armed write-off takes no second press yet. */
-    public boolean confirmLocked() {
-        return armedTicksLeft > ARM_WINDOW_TICKS - CONFIRM_DELAY_TICKS;
-    }
-
     /**
      * The view of a player with no Mole: shown when the records cannot be read, the viewer has no charter, or before
      * the server's first view arrives.
      */
     public static HangarView noMole(PaintOffer paint) {
-        return new HangarView(MoleState.NONE, 0, paint, Job.NONE);
+        return new HangarView(MoleState.NONE, 0, List.of(), Optional.empty(), Optional.empty(), paint, Job.NONE);
+    }
+
+    private static final StreamCodec<ByteBuf, Chassis> CHASSIS =
+            ByteBufCodecs.idMapper(Chassis.all()::get, Chassis.all()::indexOf);
+
+    /**
+     * A pod the viewer may give up.
+     *
+     * @param serial empty for a Mole of an older world whose number is not on record
+     * @param depth  the deepest it has lain, in metres, which prices it
+     * @param own    it is the viewer's own Mole, and not the crew's pod
+     * @param gone   it left no wreck to tow
+     * @param lies   where its wreck is, if that is on record
+     */
+    public record Lost(
+            UUID pod,
+            Chassis chassis,
+            Optional<String> serial,
+            int depth,
+            boolean own,
+            boolean gone,
+            Optional<Lies> lies) {
+        static final StreamCodec<ByteBuf, Lost> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC,
+                Lost::pod,
+                CHASSIS,
+                Lost::chassis,
+                ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8),
+                Lost::serial,
+                ByteBufCodecs.VAR_INT,
+                Lost::depth,
+                ByteBufCodecs.BOOL,
+                Lost::own,
+                ByteBufCodecs.BOOL,
+                Lost::gone,
+                ByteBufCodecs.optional(Lies.STREAM_CODEC),
+                Lost::lies,
+                Lost::new);
+    }
+
+    /**
+     * Where a wreck is.
+     *
+     * @param depth how deep it lies now, in metres
+     * @param home  it is in reach of the console, which restores it there
+     */
+    public record Lies(int x, int z, int depth, boolean home) {
+        static final StreamCodec<ByteBuf, Lies> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT,
+                Lies::x,
+                ByteBufCodecs.VAR_INT,
+                Lies::z,
+                ByteBufCodecs.VAR_INT,
+                Lies::depth,
+                ByteBufCodecs.BOOL,
+                Lies::home,
+                Lies::new);
+    }
+
+    /** The pod a first press was for, and the ticks left for the second. */
+    public record Asked(UUID pod, int ticksLeft) {
+        static final StreamCodec<ByteBuf, Asked> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, Asked::pod, ByteBufCodecs.VAR_INT, Asked::ticksLeft, Asked::new);
+
+        public Asked {
+            if (ticksLeft <= 0) {
+                throw new IllegalArgumentException("a press with " + ticksLeft + " ticks left asks nothing");
+            }
+        }
+    }
+
+    /**
+     * The wreck that Restore would take.
+     *
+     * @param serial its number, if it has one
+     * @param own    the charter had it already, so the depth it was lost at prices it and it needs no ore
+     * @param depth  that depth, in metres
+     */
+    public record Restore(Chassis chassis, Optional<String> serial, boolean own, int depth) {
+        static final StreamCodec<ByteBuf, Restore> STREAM_CODEC = StreamCodec.composite(
+                CHASSIS,
+                Restore::chassis,
+                ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8),
+                Restore::serial,
+                ByteBufCodecs.BOOL,
+                Restore::own,
+                ByteBufCodecs.VAR_INT,
+                Restore::depth,
+                Restore::new);
+
+        public long dollars() {
+            return own ? HangarPrices.restoringOwn(depth) : HangarPrices.restoring(chassis);
+        }
     }
 
     /** What a pick at the paint shop would do to the served pod, so the screen shows a price only where one applies. */
@@ -104,7 +206,13 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint, J
             ByteBufCodecs.idMapper(ordinal -> MoleState.values()[ordinal], MoleState::ordinal),
             HangarView::mole,
             ByteBufCodecs.VAR_INT,
-            HangarView::armedTicksLeft,
+            HangarView::lastMole,
+            Lost.STREAM_CODEC.apply(ByteBufCodecs.list()),
+            HangarView::lost,
+            ByteBufCodecs.optional(Asked.STREAM_CODEC),
+            HangarView::asked,
+            ByteBufCodecs.optional(Restore.STREAM_CODEC),
+            HangarView::restore,
             // values()[ordinal] throws on a place no offer has: the wire refuses it, as the paint codecs do.
             ByteBufCodecs.idMapper(ordinal -> PaintOffer.values()[ordinal], PaintOffer::ordinal),
             HangarView::paint,
@@ -113,9 +221,11 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint, J
             HangarView::new);
 
     public HangarView {
-        if (armedTicksLeft < 0 || (armedTicksLeft > 0 && mole != MoleState.WRECKED)) {
-            throw new IllegalArgumentException(
-                    "a Mole that is " + mole + " cannot have a write-off armed for " + armedTicksLeft + " ticks");
+        lost = List.copyOf(lost);
+        for (Asked press : asked.stream().toList()) {
+            if (lost.stream().noneMatch(pod -> pod.pod().equals(press.pod()))) {
+                throw new IllegalArgumentException("a write-off is asked for " + press.pod() + ", not one of " + lost);
+            }
         }
     }
 }

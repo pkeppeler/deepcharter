@@ -15,7 +15,7 @@ from java_scan import strip_comments
 REPO = Path(__file__).resolve().parents[2]
 SOURCES = ("src/main/java", "src/client/java")
 CALL = re.compile(r"\.\s*(\w+)\s*\(")
-REGISTERS = re.compile(r"\bEconomy\s*\.\s*(?:payout|ware|charge|rate)\s*\(")
+REGISTERS = re.compile(r"\bEconomy\s*\.\s*(?:payout|ware|charge|rate|byDepth)\s*\(")
 # A method of a tuning record that works out a sum: its name may be a common one (`price`), so only a call on a tuning counts.
 METHOD = re.compile(r"\bpublic\s+long\s+(\w+)\s*\(")
 

@@ -68,7 +68,7 @@ public class RepairStationScenario extends EvidenceScenario {
                     () -> singleplayer.getServer().computeOnServer(server -> carried(server, Consumable.DYNAMITE))
                             + " dynamite");
             hold(context);
-            RepairStationClientTest.clickRow(context, "BUY MATTER TRANSMITTER $1,650");
+            RepairStationClientTest.clickRow(context, "BUY MATTER TRANSMITTER $2,600");
             ClientWait.until(
                     context,
                     "one matter transmitter carried",

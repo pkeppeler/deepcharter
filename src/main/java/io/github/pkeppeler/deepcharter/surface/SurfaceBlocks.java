@@ -30,7 +30,7 @@ public final class SurfaceBlocks {
      */
     public static final IntegerProperty CACHE = IntegerProperty.create("cache", 0, 3);
 
-    /** How long stalk planks, and the pieces that are as thick as they are, take to break. */
+    /** How long stalk planks, salvage timber, and the pieces that are as thick as they are, take to break. */
     static final float PLANKS_STRENGTH = 1.5F;
 
     /** What a blast must beat to break them. */
@@ -97,6 +97,13 @@ public final class SurfaceBlocks {
                 id("great_stalk_cap"),
                 key -> new GreatStalkBlock(
                         BlockBehaviour.Properties.of().setId(key).strength(1.0F).sound(SoundType.FUNGUS), true));
+        // The boards of a broken salvage crate, the other planks (#472).
+        registerWoodBlock(
+                id("salvage_timber"),
+                key -> new Block(BlockBehaviour.Properties.of()
+                        .setId(key)
+                        .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
+                        .sound(SoundType.WOOD)));
         // Planks pressed from stalk: any recipe that takes planks takes them.
         StalkPieces.register(registerWoodBlock(
                 id("stalk_planks"),

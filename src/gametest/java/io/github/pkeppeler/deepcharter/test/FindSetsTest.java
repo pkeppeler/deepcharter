@@ -765,7 +765,7 @@ public class FindSetsTest {
                     level.getBlockState(door).useWithoutItem(level, owner, click);
                     long after =
                             Charters.readableFind(server, charter).orElseThrow().account();
-                    expect(helper, after - before == 2250, "the vault paid $%s, not the payroll", after - before);
+                    expect(helper, after - before == 3400, "the vault paid $%s, not the payroll", after - before);
                     ItemStack strongbox = new ItemStack(PartUnits.unit(ComponentTrack.STRONGBOX));
                     expect(
                             helper,

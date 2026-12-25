@@ -148,10 +148,10 @@ public class SignalDecayTest {
                 || UpgradeTuning.DEFAULT.ratio(ComponentTrack.CONSOLE, 0) != 1f) {
             throw failure(helper, "the console ships with every pod (tier 0 free, ratio 1)");
         }
-        if (UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 1) != 200
-                || UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 2) != 500
-                || UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 3) != 1250) {
-            throw failure(helper, "the console's tiers cost $200, $500 and $1,250");
+        if (UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 1) != 500
+                || UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 2) != 1200
+                || UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 3) != 3000) {
+            throw failure(helper, "the console's tiers cost $500, $1,200 and $3,000");
         }
         if (!BuiltInRegistries.ITEM.containsKey(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "console_unit"))) {
             throw failure(helper, "the console has a unit");

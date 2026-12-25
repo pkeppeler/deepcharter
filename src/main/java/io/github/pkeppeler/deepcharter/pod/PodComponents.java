@@ -370,6 +370,8 @@ public final class PodComponents {
             // new maximum.
             pod.setHull(pod.hull() + Math.max(0f, after.maxHull() - before.maxHull()));
         }
+        // A bay bears a share of its ore's weight, so the same ore weighs another amount in another bay.
+        pod.cargo().weighAgain(pod);
     }
 
     /**
@@ -419,10 +421,14 @@ public final class PodComponents {
         if (axes == null || tier == 0) {
             return stats;
         }
-        float ratio = UpgradeTuning.DEFAULT.ratio(track, tier);
         PodStats result = stats;
         for (PartAxis axis : axes) {
-            result = axis.scale(result, ratio);
+            // An engine's speed has a table of its own; every other stat follows the track's.
+            result = axis.scale(
+                    result,
+                    axis == PartAxis.HORIZONTAL_SPEED
+                            ? UpgradeTuning.DEFAULT.engineSpeed(tier)
+                            : UpgradeTuning.DEFAULT.ratio(track, tier));
         }
         return result;
     }

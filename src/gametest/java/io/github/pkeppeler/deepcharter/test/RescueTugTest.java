@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -408,7 +409,8 @@ public class RescueTugTest {
      * The tug's range, measured and modelled. Measured: the litres a metre a tug burns climbing a room of layer 1 with
      * a wreck in tow. Modelled from it, for a wreck at the floor of each layer: the way down costs what the way up does
      * (the pilot feathers the rotor), and {@link #SEARCH_SECONDS} of driving finds the wreck. A stock tug makes the
-     * round trip to layer 1's floor and not layer 2's; a tier 2 tank makes layer 2's, a tier 3 tank the last layer's.
+     * round trip to layer 1's floor and not layer 2's; a tier 2 tank makes layer 2's, a tier 3 tank the last layer's,
+     * and so does a stock tank with a full fuel can.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
     public void aTugsTankTiersReachTheLayersTheyAreTunedFor(GameTestHelper helper) {
@@ -460,6 +462,16 @@ public class RescueTugTest {
                 expectReach(helper, "a stock tug", stock, perMetre, search, 2, false);
                 expectReach(helper, "a tier 2 tank", tierTwo, perMetre, search, 2, true);
                 expectReach(helper, "a tier 3 tank", tierThree, perMetre, search, CampaignBands.lastLayer(), true);
+                // What the write-off screen promises (#2267): a stock tug and a full fuel can bring a wreck home from
+                // any layer, and the can does not pin the tug that tows.
+                FuelTuning.Can can = FuelTuning.DEFAULT.can();
+                for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
+                    expectReach(
+                            helper, "a stock tug with a full can", stock + can.litres(), perMetre, search, layer, true);
+                }
+                float load = TugTuning.DEFAULT.towLoad() + can.fullMass();
+                float limit = PodLoad.of(tug, stats).climbLimit();
+                expect(helper, load < limit, "a tow and a full can weigh %s, the tug climbs with %s", load, limit);
                 end(pods, pilot);
                 helper.succeed();
             } catch (RuntimeException failed) {

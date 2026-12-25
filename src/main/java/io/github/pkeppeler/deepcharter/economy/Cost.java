@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.economy;
 
+import java.util.function.IntToLongFunction;
 import net.minecraft.resources.Identifier;
 
 /** Something a charter pays for. It makes the {@link Price} that an account pays or goes into debt for. */
@@ -59,6 +60,46 @@ public sealed interface Cost extends EconomyEntry {
 
         public Price price() {
             return new Price(this, 1, dollars);
+        }
+
+        @Override
+        public String toString() {
+            return id.getPath();
+        }
+    }
+
+    /** What a loss costs, by how many metres down it happened. */
+    final class ByDepth implements Cost {
+        private final Identifier id;
+        private final IntToLongFunction at;
+
+        ByDepth(Identifier id, IntToLongFunction at) {
+            this.id = id;
+            this.at = at;
+        }
+
+        @Override
+        public Identifier id() {
+            return id;
+        }
+
+        @Override
+        public Kind kind() {
+            return Kind.AFTER_LOSS;
+        }
+
+        /** The least it costs: at the surface. */
+        @Override
+        public long dollars() {
+            return dollars(0);
+        }
+
+        public long dollars(int depth) {
+            return at.applyAsLong(depth);
+        }
+
+        public Price price(int depth) {
+            return new Price(this, 1, dollars(depth));
         }
 
         @Override
