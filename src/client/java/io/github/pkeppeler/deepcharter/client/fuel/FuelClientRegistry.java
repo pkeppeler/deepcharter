@@ -13,6 +13,7 @@ public final class FuelClientRegistry {
 
     public static void register() {
         TerminalScreens.register(TerminalTypes.FUEL_PUMP, FuelPumpScreen::new);
+        // lang-fit: tooltip
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) ->
                 lines.addAll(Math.min(AFTER_NAME, lines.size()), FuelCan.tooltip(stack)));
     }

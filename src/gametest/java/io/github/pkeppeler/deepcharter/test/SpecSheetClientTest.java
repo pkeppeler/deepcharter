@@ -34,6 +34,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
+import io.github.pkeppeler.deepcharter.test.support.LangLimits;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -335,7 +336,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                     !blurb.startsWith("deepcharter.spec."),
                     BuiltInRegistries.ITEM.getKey(item) + " has no blurb in the lang file, it reads '" + blurb + "'");
             require(
-                    blurb.length() <= 70,
+                    blurb.length() <= LangLimits.most("spec_blurb"),
                     BuiltInRegistries.ITEM.getKey(item) + "'s blurb is short, this one is " + blurb.length()
                             + " characters: " + blurb);
         }

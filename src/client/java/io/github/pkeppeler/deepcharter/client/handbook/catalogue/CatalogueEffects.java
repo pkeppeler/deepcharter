@@ -89,6 +89,7 @@ public final class CatalogueEffects {
             float tickRate =
                     client.level == null ? 20f : client.level.tickRateManager().tickrate();
             Component label = label(effect);
+            // lang-fit: tooltip
             graphics.setTooltipForNextFrame(
                     client.font,
                     LoadTooltip.lines(effect, label, player)

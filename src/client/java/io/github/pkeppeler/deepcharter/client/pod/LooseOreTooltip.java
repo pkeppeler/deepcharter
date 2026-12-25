@@ -18,6 +18,7 @@ public final class LooseOreTooltip {
     private LooseOreTooltip() {}
 
     public static void init() {
+        // lang-fit: tooltip
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player != null

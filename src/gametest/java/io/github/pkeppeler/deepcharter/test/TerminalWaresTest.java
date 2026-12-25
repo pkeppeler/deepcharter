@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares.Ware;
+import io.github.pkeppeler.deepcharter.test.support.LangLimits;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +31,7 @@ import net.minecraft.resources.Identifier;
  */
 public class TerminalWaresTest {
     /** The longest a line may be, so that it wraps to the tip's rows. */
-    private static final int MAX_LINE = 90;
+    private static final int MAX_LINE = LangLimits.most("ware_line");
 
     /**
      * The actions that sell nothing, as {@code <terminal>/<action>} with why. A new action not named here must be a

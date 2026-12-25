@@ -4,6 +4,9 @@ import com.google.common.base.Splitter;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterTuning;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
@@ -11,13 +14,21 @@ import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
+import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
+import io.github.pkeppeler.deepcharter.outpost.VisitCause;
+import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -28,6 +39,8 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -46,10 +59,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.item.ItemStack;
 
 /** #1559: every lang key of a family in {@code lang-fit.txt} fits the panel that draws it; the list says how. */
 public class LangFitClientTest implements FabricClientGameTest {
@@ -77,8 +94,17 @@ public class LangFitClientTest implements FabricClientGameTest {
     /** A step of a shipped chapter: the chapter's number and the step's id. */
     private record Step(int chapter, Identifier id) {}
 
-    /** What a panel needs to measure a line: the font, the size, the handbook laid out at it, and the shipped steps. */
-    private record Room(Font font, Size size, HandbookScreen handbook, Map<String, Step> steps, int lastChapter) {}
+    /**
+     * What a panel needs to measure a line: the font, the size, the handbook laid out at it, the shipped steps, and the
+     * number of the chapter each title and map note is of.
+     */
+    private record Room(
+            Font font,
+            Size size,
+            HandbookScreen handbook,
+            Map<String, Step> steps,
+            Map<String, Integer> chapterKeys,
+            int lastChapter) {}
 
     /** A key a panel cannot measure: the data its screen reads has nothing it draws the key for. */
     private static final class Unmeasurable extends RuntimeException {
@@ -103,6 +129,12 @@ public class LangFitClientTest implements FabricClientGameTest {
     private static final String SHORTEN =
             "shorten the line in its fragment under src/lang/en_us/, keeping what it says";
 
+    /** The longest player name Mojang gives, in the widest letter a name can have. */
+    private static final String WIDEST_PLAYER = "W".repeat(16);
+
+    /** The longest charter name, in a wide letter. */
+    private static final String WIDEST_CHARTER = "W".repeat(CharterTuning.DEFAULT.maxNameLength());
+
     /** The panels, by the name {@code lang-fit.txt} and the {@code // lang-fit:} marker at each draw site use. */
     private static final Map<String, Panel> PANELS = panels();
 
@@ -113,6 +145,17 @@ public class LangFitClientTest implements FabricClientGameTest {
                 new Panel(
                         (room, key) -> room.handbook().contentsRowFit(room.lastChapter(), Component.translatable(key)),
                         SHORTEN));
+        panels.put(
+                "front_matter",
+                new Panel(
+                        (room, key) -> room.handbook().pageFit(key, WIDEST_PLAYER, Component.literal(WIDEST_CHARTER)),
+                        SHORTEN));
+        panels.put("book_button", new Panel((room, key) -> room.handbook().buttonFit(key), SHORTEN));
+        panels.put("chapter_map", new Panel(LangFitClientTest::chapterMap, SHORTEN));
+        panels.put("pencil_box", new Panel((room, key) -> room.handbook().pencilFit(key), SHORTEN));
+        panels.put("contract_screen", new Panel(LangFitClientTest::contractLine, SHORTEN));
+        panels.put("incident_report", new Panel(LangFitClientTest::incidentReport, SHORTEN));
+        panels.put("tooltip", new Panel(LangFitClientTest::tooltip, SHORTEN));
         panels.put("note_row", new Panel(LangFitClientTest::noteRow, SHORTEN));
         panels.put(
                 "margin_note",
@@ -206,10 +249,15 @@ public class LangFitClientTest implements FabricClientGameTest {
         }
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         Map<String, Step> steps = new HashMap<>();
+        Map<String, Integer> chapterKeys = new HashMap<>();
         int lastChapter = 0;
         for (HandbookPage page : pages) {
             if (page instanceof HandbookPage.Chapter chapter) {
                 lastChapter = Math.max(lastChapter, chapter.number());
+                chapterKeys.put(HandbookScreen.marginKey(chapter.id()), chapter.number());
+                if (chapter.chapter().title().getContents() instanceof TranslatableContents title) {
+                    chapterKeys.put(title.getKey(), chapter.number());
+                }
                 for (HandbookChapter.Entry entry : chapter.chapter().directives()) {
                     if (entry.text().getContents() instanceof TranslatableContents text) {
                         steps.put(text.getKey(), new Step(chapter.number(), entry.id()));
@@ -221,7 +269,7 @@ public class LangFitClientTest implements FabricClientGameTest {
         for (Size size : SIZES) {
             HandbookScreen screen = new HandbookScreen(pages, id -> true, id -> {}, List.of(), new HandbookMemory());
             screen.init(size.width(), size.height());
-            rooms.add(new Room(client.font, size, screen, steps, lastChapter));
+            rooms.add(new Room(client.font, size, screen, steps, chapterKeys, lastChapter));
         }
         Set<Truncates> marking = new HashSet<>();
         Set<Truncates> cutting = new HashSet<>();
@@ -266,6 +314,7 @@ public class LangFitClientTest implements FabricClientGameTest {
                 }
             }
         }
+        client.gui.setScreen(null);
         for (Truncates truncate : truncates) {
             String line = TRUNCATE_OK + " " + truncate.panel() + " " + truncate.keys();
             if (!marking.contains(truncate)) {
@@ -326,6 +375,85 @@ public class LangFitClientTest implements FabricClientGameTest {
                 .findFirst()
                 .orElseThrow(() -> new Unmeasurable("the title of no Note the handbook knows"));
         return room.handbook().noteRowFit(note, Component.translatable(key));
+    }
+
+    /** The quest map of the chapter {@code key} is the title or the map note of. */
+    private static TextFit chapterMap(Room room, String key) {
+        Integer number = room.chapterKeys().get(key);
+        if (number == null) {
+            throw new Unmeasurable("the title or map note of no shipped chapter");
+        }
+        return room.handbook().chapterMapFit(number);
+    }
+
+    /**
+     * {@code screen} opened as the game opens it, at {@code room}'s size: a terminal screen measures in the font and
+     * the frame of the open screen.
+     */
+    private static <T extends Screen> T open(Room room, T screen) {
+        Minecraft.getInstance().gui.setScreen(screen);
+        screen.resize(room.size().width(), room.size().height());
+        return screen;
+    }
+
+    private static TextFit contractLine(Room room, String key) {
+        TerminalView view = new TerminalView(
+                BlockPos.ZERO, ContractTerminal.TYPE.id(), Optional.empty(), List.of(), PodChoice.NONE);
+        return open(room, new ContractScreen(view)).lineFit(key, WIDEST_CHARTER, WIDEST_PLAYER);
+    }
+
+    /**
+     * The incident report at its longest that shows {@code key}: every cause, every line the report holds, of the
+     * longest item's name, and the heaps.
+     */
+    private static TextFit incidentReport(Room room, String key) {
+        String name = key.substring("screen.deepcharter.incident_report.".length());
+        IncidentReportPayload.Kind kind = name.equals("fuel")
+                ? IncidentReportPayload.Kind.FUEL
+                : name.equals("ore") ? IncidentReportPayload.Kind.ORE : IncidentReportPayload.Kind.BROKEN;
+        boolean none = name.equals("none");
+        // The longest name of what such a line counts: a fuel, an ore, or anything of ours that a visit breaks.
+        Identifier item = BuiltInRegistries.ITEM.stream()
+                .filter(candidate ->
+                        BuiltInRegistries.ITEM.getKey(candidate).getNamespace().equals(DeepCharter.MOD_ID))
+                .filter(candidate -> switch (kind) {
+                    case FUEL -> new ItemStack(candidate).is(PodFuelItems.TAG);
+                    case ORE -> OreRegistry.typeOf(new ItemStack(candidate)).isPresent();
+                    case BROKEN -> true;
+                })
+                .max(Comparator.comparingInt(candidate -> room.font().width(new ItemStack(candidate).getHoverName())))
+                .map(BuiltInRegistries.ITEM::getKey)
+                .orElseThrow();
+        IncidentReportPayload report = new IncidentReportPayload(
+                9,
+                name.equals("visits.one") ? 1 : 99,
+                none
+                        ? List.of()
+                        : Collections.nCopies(
+                                IncidentReportPayload.MAX_LINES, new IncidentReportPayload.Line(item, 9999, kind)),
+                none ? 0 : name.equals("more.one") ? 1 : 99,
+                none ? 0 : 99,
+                List.of(VisitCause.values()));
+        return open(room, new IncidentReportScreen(report, null)).reportFit();
+    }
+
+    /** The tooltip line {@code key} is, with the widest figures and names the game gives it. */
+    private static TextFit tooltip(Room room, String key) {
+        String price = Money.format(999_999);
+        Object[] args = switch (key) {
+            case "deepcharter.market.tooltip.price" -> new Object[] {price, price};
+            case "deepcharter.phonograph.label" ->
+                new Object[] {Component.translatable("deepcharter.recording.edison_around_the_world"), 1889};
+            case "effect.deepcharter.overburdened.load" -> new Object[] {"9999.9", 100};
+            case "item.deepcharter.part.serial" -> new Object[] {"PROSPECTOR-9999"};
+            case "spec.deepcharter.ratings" -> new Object[] {99, 99, 99, 99};
+            // Every other figure these lines take is short.
+            default -> new Object[] {9999, 9999, 9999};
+        };
+        Component line = key.startsWith("deepcharter.recording.")
+                ? Component.translatable("deepcharter.phonograph.label", Component.translatable(key), 1889)
+                : Component.translatable(key, args);
+        return TextFit.tooltip(room.font(), line, room.size().width());
     }
 
     /** The index card of the step whose text {@code key} is: the one place a step not yet done shows whole. */

@@ -24,7 +24,6 @@ import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -150,17 +149,17 @@ public class SurveySlipTest {
     /** The slip's tooltip says what reading it does and how far it reaches. */
     @GameTest
     public void theSlipsTooltipSaysWhatReadingItDoes(GameTestHelper helper) {
-        Optional<Component> line = SurveySlipItem.tooltip(new ItemStack(ScannerRegistry.SURVEY_SLIP));
-        boolean told = line.map(Component::getContents)
-                .filter(contents -> contents instanceof TranslatableContents translatable
-                        && translatable.getKey().equals("item.deepcharter.survey_slip.tooltip")
-                        && List.of(translatable.getArgs()).equals(List.of(SurveySlipItem.REACH)))
-                .isPresent();
-        if (!told) {
-            throw failure(helper, "the survey slip's tooltip should say what reading it does, it says %s", line);
+        List<Component> lines = SurveySlipItem.tooltip(new ItemStack(ScannerRegistry.SURVEY_SLIP));
+        boolean told = lines.stream()
+                .map(Component::getContents)
+                .anyMatch(contents -> contents instanceof TranslatableContents translatable
+                        && translatable.getKey().equals("item.deepcharter.survey_slip.tooltip.2")
+                        && List.of(translatable.getArgs()).equals(List.of(SurveySlipItem.REACH)));
+        if (!told || lines.size() != 2) {
+            throw failure(helper, "the survey slip's tooltip should say what reading it does, it says %s", lines);
         }
-        if (SurveySlipItem.tooltip(new ItemStack(ScannerRegistry.SCANNER_UNIT)).isPresent()) {
-            throw failure(helper, "only a survey slip should get the slip's tooltip line");
+        if (!SurveySlipItem.tooltip(new ItemStack(ScannerRegistry.SCANNER_UNIT)).isEmpty()) {
+            throw failure(helper, "only a survey slip should get the slip's tooltip lines");
         }
         helper.succeed();
     }

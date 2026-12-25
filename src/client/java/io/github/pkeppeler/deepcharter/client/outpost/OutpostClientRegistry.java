@@ -20,6 +20,7 @@ public final class OutpostClientRegistry {
     private OutpostClientRegistry() {}
 
     public static void register() {
+        // lang-fit: tooltip
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             if (stack.getItem() instanceof BlockItem item) {
                 lines.addAll(AFTER_NAME, SpecSheet.lines(item.getBlock().defaultBlockState()));

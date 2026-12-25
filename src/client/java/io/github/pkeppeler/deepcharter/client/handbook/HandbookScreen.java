@@ -13,12 +13,15 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.handbook.PencilPath;
+import io.github.pkeppeler.deepcharter.handbook.PencilPaths;
 import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -518,6 +521,7 @@ public final class HandbookScreen extends Screen {
         layOutSheets();
 
         int tabY = paperTop - tuning().tabHeight() + 1;
+        // lang-fit: book_button
         int tabX = paperLeft + tuning().bindingWidth() + 4;
         PaperButton handbookTab = addRenderableWidget(new PaperButton(
                 tabX,
@@ -808,6 +812,7 @@ public final class HandbookScreen extends Screen {
             drawPage(graphics, shown, shownSheet, hoveredStep, opens ? atMouse : null);
             if (atMouse != null && !opens) {
                 // The item's recipe has no room to open, so its cue is disabled; say why, and how to make room.
+                // lang-fit: tooltip
                 graphics.setTooltipForNextFrame(
                         font,
                         List.of(tr("quest.item_closed"), tr("quest.item_closed.fix")),
@@ -868,65 +873,170 @@ public final class HandbookScreen extends Screen {
     }
 
     private void drawCover(GuiGraphicsExtractor graphics) {
-        int y = PaperDraw.centered(
-                graphics,
-                font,
-                tr("cover.company"),
-                centerX(),
-                paperTop + tuning().topMargin() + 6,
-                1,
-                tuning().faintInkColor());
-        y = PaperDraw.centered(graphics, font, tr("cover.divisions"), centerX(), y, 1, tuning().faintInkColor());
-        Component title = tr("cover.title");
-        float scale =
-                Math.min(2f, (float) textWidth / Math.max(1, font.width(PaperDraw.ink(title, tuning().inkColor()))));
-        y = PaperDraw.centered(graphics, font, title, centerX(), y + 14, scale, tuning().inkColor());
-        PaperDraw.centered(graphics, font, tr("cover.subtitle"), centerX(), y + 4, 1, tuning().inkColor());
-        PaperDraw.stamp(graphics, font, tr("cover.stamp"), centerX(), bottom() - 28, -7, tuning().stampColor());
+        // lang-fit: front_matter
+        coverPage().draw(graphics);
     }
 
     private void drawSlip(GuiGraphicsExtractor graphics) {
-        int y = PaperDraw.centered(
-                        graphics,
-                        font,
-                        tr("slip.heading"),
-                        centerX(),
-                        paperTop + tuning().topMargin(),
-                        1.5f,
-                        tuning().inkColor())
-                + tuning().paragraphGap();
         String player = minecraft != null && minecraft.player != null
                 ? minecraft.player.getName().getString()
                 : "";
-        y = PaperDraw.wrapped(graphics, font, tr("slip.issued_to", player), textLeft, y, textWidth, tuning().inkColor())
-                + 2;
         Component charter = ClientCharter.view()
                 .map(view -> (Component) Component.literal(view.name()))
                 .orElseGet(() -> tr("slip.no_charter"));
-        y = PaperDraw.wrapped(graphics, font, tr("slip.charter", charter), textLeft, y, textWidth, tuning().inkColor())
-                + tuning().paragraphGap() * 2;
-        PaperDraw.wrapped(graphics, font, tr("slip.note"), textLeft, y, textWidth, tuning().inkColor());
+        slipPage(player, charter).draw(graphics);
         margin(graphics, "deepcharter.handbook.slip.margin");
-        PaperDraw.stamp(graphics, font, tr("slip.stamp"), centerX(), bottom() - 28, 6, tuning().stampColor());
     }
 
     private void drawLetter(GuiGraphicsExtractor graphics) {
-        int y = PaperDraw.centered(
-                        graphics,
-                        font,
-                        tr("letter.heading"),
-                        centerX(),
-                        paperTop + tuning().topMargin(),
-                        1.25f,
-                        tuning().inkColor())
-                + tuning().paragraphGap();
-        y = PaperDraw.wrapped(graphics, font, tr("letter.body.1"), textLeft, y, textWidth, tuning().inkColor())
-                + tuning().paragraphGap();
-        y = PaperDraw.wrapped(graphics, font, tr("letter.body.2"), textLeft, y, textWidth, tuning().inkColor())
-                + tuning().paragraphGap();
-        PaperDraw.centered(
-                graphics, font, tr("letter.signature"), textLeft + textWidth * 3 / 4, y, 1, tuning().inkColor());
+        letterPage().draw(graphics);
         margin(graphics, "deepcharter.handbook.letter.margin");
+    }
+
+    private Page coverPage() {
+        Page sheet = new Page(paperTop + tuning().topMargin() + 6);
+        sheet.centred("cover.company", tr("cover.company"), 1, tuning().faintInkColor());
+        sheet.centred("cover.divisions", tr("cover.divisions"), 1, tuning().faintInkColor());
+        Component title = tr("cover.title");
+        // The title is scaled down to the text column, so it is never wider than the sheet.
+        float scale =
+                Math.min(2f, (float) textWidth / Math.max(1, font.width(PaperDraw.ink(title, tuning().inkColor()))));
+        sheet.gap(14);
+        sheet.centred("cover.title", title, scale, tuning().inkColor());
+        sheet.gap(4);
+        sheet.centred("cover.subtitle", tr("cover.subtitle"), 1, tuning().inkColor());
+        sheet.stamp("cover.stamp", -7);
+        return sheet;
+    }
+
+    private Page slipPage(String player, Component charter) {
+        Page sheet = new Page(paperTop + tuning().topMargin());
+        sheet.centred("slip.heading", tr("slip.heading"), 1.5f, tuning().inkColor());
+        sheet.gap(tuning().paragraphGap());
+        sheet.wrapped(tr("slip.issued_to", player));
+        sheet.gap(2);
+        sheet.wrapped(tr("slip.charter", charter));
+        sheet.gap(tuning().paragraphGap() * 2);
+        sheet.wrapped(tr("slip.note"));
+        sheet.stamp("slip.stamp", 6);
+        return sheet;
+    }
+
+    private Page letterPage() {
+        Page sheet = new Page(paperTop + tuning().topMargin());
+        sheet.centred("letter.heading", tr("letter.heading"), 1.25f, tuning().inkColor());
+        sheet.gap(tuning().paragraphGap());
+        sheet.wrapped(tr("letter.body.1"));
+        sheet.gap(tuning().paragraphGap());
+        sheet.wrapped(tr("letter.body.2"));
+        sheet.gap(tuning().paragraphGap());
+        sheet.signature(textLeft + textWidth * 3 / 4);
+        return sheet;
+    }
+
+    private Page appendixPage() {
+        Page sheet = new Page(paperTop + tuning().topMargin());
+        sheet.centred("appendix.heading", tr("appendix.heading"), 1.25f, tuning().inkColor());
+        sheet.gap(tuning().paragraphGap());
+        sheet.wrapped(tr("appendix.restricted"));
+        sheet.stamp("appendix.stamp", -9);
+        return sheet;
+    }
+
+    /** The Notes tab with no Note found: the heading, then the empty line and where Notes come from. */
+    private Page emptyNotesPage() {
+        Page sheet = new Page(paperTop + tuning().topMargin());
+        sheet.centred("notes.heading", tr("notes.heading"), 1.25f, tuning().inkColor());
+        sheet.gap(tuning().paragraphGap() * 4);
+        sheet.centred("notes.empty", tr("notes.empty"), 1, tuning().inkColor());
+        sheet.gap(2);
+        sheet.wrapped(tr("notes.hint"), tuning().faintInkColor());
+        return sheet;
+    }
+
+    /** The widest a line centred on the sheet can be and stay on the paper, clear of the binding. */
+    private int centredRoom() {
+        return paperWidth - tuning().bindingWidth() - 2;
+    }
+
+    /** Where the stamp at a page's foot is centred, down the sheet. */
+    private int footStampY() {
+        return bottom() - 28;
+    }
+
+    /**
+     * A page whose text sits at fixed places, which {@link SheetFlow} does not flow onto more sheets: its lines are
+     * placed once, both to draw them and to measure that they stay on the paper, above the stamp at its foot.
+     */
+    private final class Page {
+        private final List<Consumer<GuiGraphicsExtractor>> ink = new ArrayList<>();
+        /** How many pixels each centred line or stamp runs past the sheet's sides, by its key. */
+        private final Map<String, Integer> sides = new HashMap<>();
+
+        private int y;
+        private int inkBottom;
+        /** The lowest row the text may end on: the sheet's foot, or the top of the stamp there. */
+        private int floor = bottom();
+
+        Page(int top) {
+            y = top;
+            inkBottom = top;
+        }
+
+        void gap(int pixels) {
+            y += pixels;
+        }
+
+        void centred(String key, Component text, float scale, int color) {
+            int top = y;
+            ink.add(graphics -> PaperDraw.centered(graphics, font, text, centerX(), top, scale, color));
+            sides.put(key, Mth.ceil(font.width(PaperDraw.ink(text, color)) * scale) - centredRoom());
+            inkBottom = top + Math.round(font.lineHeight * scale);
+            y = inkBottom + 2;
+        }
+
+        /** The letter's signature, a line of its own centred on {@code x}, off the middle of the sheet. */
+        void signature(int x) {
+            Component text = tr("letter.signature");
+            int top = y;
+            int half = (font.width(PaperDraw.ink(text, 0)) + 1) / 2;
+            ink.add(graphics -> PaperDraw.centered(graphics, font, text, x, top, 1, tuning().inkColor()));
+            sides.put(
+                    "letter.signature",
+                    Math.max(x + half - (paperLeft + paperWidth), paperLeft + tuning().bindingWidth() - x + half));
+            inkBottom = top + font.lineHeight;
+            y = inkBottom + 2;
+        }
+
+        void wrapped(Component text) {
+            wrapped(text, tuning().inkColor());
+        }
+
+        void wrapped(Component text, int color) {
+            int top = y;
+            ink.add(graphics -> PaperDraw.wrapped(graphics, font, text, textLeft, top, textWidth, color));
+            y += PaperDraw.wrappedHeight(font, text, textWidth);
+            inkBottom = y - 1;
+        }
+
+        void stamp(String key, float degrees) {
+            Component text = tr(key);
+            ink.add(graphics ->
+                    PaperDraw.stamp(graphics, font, text, centerX(), footStampY(), degrees, tuning().stampColor()));
+            sides.put(key, 2 * PaperDraw.stampHalfWidth(font, text) - centredRoom());
+            floor = footStampY() - PaperDraw.stampReach(font, text, degrees);
+        }
+
+        void draw(GuiGraphicsExtractor graphics) {
+            ink.forEach(line -> line.accept(graphics));
+        }
+
+        /** How far this page's line {@code key} runs off the sheet, or the page's text past its floor. */
+        TextFit fit(String key) {
+            return new TextFit(
+                    Math.max(inkBottom - floor, sides.getOrDefault(key, Integer.MIN_VALUE)),
+                    "a page whose text ends by y " + floor + " with lines " + centredRoom() + " px wide at most");
+        }
     }
 
     /**
@@ -1107,6 +1217,135 @@ public final class HandbookScreen extends Screen {
                         + ", its Step label clear of its page link");
     }
 
+    /**
+     * How the line of {@code key}, on a page whose text sits at fixed places, fits that page: the front matter with
+     * {@code player} and {@code charter} on the issue slip, the headings of the contents and the Notes, the empty Notes
+     * tab, a classified chapter's page and the stamps.
+     */
+    // test-seam: the lang-fit gate (#2167) measures each page's fixed text against the sheet the screen lays out
+    public TextFit pageFit(String key, String player, Component charter) {
+        String name = key.substring("deepcharter.handbook.".length());
+        return switch (name) {
+            case "cover.company", "cover.divisions", "cover.title", "cover.subtitle", "cover.stamp" ->
+                coverPage().fit(name);
+            case "slip.heading", "slip.issued_to", "slip.charter", "slip.no_charter", "slip.note", "slip.stamp" ->
+                slipPage(player, name.equals("slip.no_charter") ? tr(name) : charter)
+                        .fit(name);
+            case "letter.heading", "letter.body.1", "letter.body.2", "letter.signature" ->
+                letterPage().fit(name);
+            case "appendix.heading", "appendix.restricted", "appendix.stamp" ->
+                appendixPage().fit(name);
+            case "notes.heading", "notes.empty", "notes.hint" ->
+                emptyNotesPage().fit(name);
+            case "contents.heading", "contents.heading.part" ->
+                new TextFit(
+                        Mth.ceil(inkWidth(tr(name, 9, 9).getString()) * 1.25f) - centredRoom(),
+                        "a heading across the sheet");
+            case "chapter.classified" ->
+                new TextFit(
+                        classified(chapters.size()).noteTop()
+                                + PaperDraw.wrappedHeight(font, tr(name), textWidth)
+                                - 1
+                                - bottom(),
+                        "a classified page whose note ends by y " + bottom());
+            case "contents.entry.classified" -> {
+                int lines = PaperDraw.redactedLines(
+                                font, I18n.get(key, chapters.size()), textWidth, tuning().inkColor())
+                        .size();
+                yield new TextFit(
+                        (lines - 1) * PaperDraw.redactedPitch(font),
+                        "a one-line contents row " + textWidth + " px wide");
+            }
+            case "chapter.stamp.classified" ->
+                new TextFit(2 * PaperDraw.stampHalfWidth(font, tr(name)) - centredRoom(), "a stamp across the sheet");
+            case "chapter.stamp.coming", "chapter.stamp.complete" -> {
+                int x = QuestMapTuning.current().stampLeft();
+                int half = PaperDraw.stampHalfWidth(font, tr(name));
+                yield new TextFit(
+                        half - Math.min(x, mapWidth() - x), "a stamp centred " + x + " px into a chapter's heading");
+            }
+            default -> throw new IllegalArgumentException("no page of the handbook draws " + key);
+        };
+    }
+
+    /** How the label of the button {@code key} names fits its button: a tab, Back or Next, or the page counter. */
+    // test-seam: the lang-fit gate (#2167) measures every button of the book against the width the screen gives it
+    public TextFit buttonFit(String key) {
+        String name = key.substring("deepcharter.handbook.".length());
+        int room = switch (name) {
+            case "screen.tab.handbook", "screen.tab.notes" -> tuning().tabWidth() - 2;
+            case "screen.back", "screen.next", "notes.back" -> tuning().buttonWidth() - 2;
+            case "pencil.tab" -> QuestMapTuning.current().chapterTabWidth() - 2;
+            // between Back and Next, which the counter is centred between
+            case "screen.page" ->
+                paperLeft
+                        + paperWidth
+                        - tuning().padding()
+                        - tuning().buttonWidth()
+                        - (textLeft + tuning().buttonWidth());
+            default -> throw new IllegalArgumentException("no button of the handbook says " + key);
+        };
+        Component label = name.equals("screen.page") ? tr(name, 999, 999) : tr(name);
+        return new TextFit(font.width(PaperDraw.ink(label, 0)) - room, "a button label " + room + " px wide");
+    }
+
+    /**
+     * How the quest map of chapter {@code number} fits its sheet with its heading and its pencilled note as the lang
+     * file has them: each word within the width it wraps to, and the map above the foot, with the redaction bars of a
+     * chapter whose next is still classified.
+     */
+    // test-seam: the lang-fit gate (#2167) measures chapter titles and map notes against the map as laid out
+    public TextFit chapterMapFit(int number) {
+        HandbookPage.Chapter chapter = chapterPage(number);
+        MapFrame frame = mapFrame(chapter);
+        QuestMap.Layout layout = mapLayout(chapter, new QuestMap.Model(chapter, chapters.containsKey(number + 1)));
+        int over =
+                layout.height() - (frame.clip().h() - QuestMapTuning.current().mapPad());
+        over = Math.max(over, widestWord(chapter.chapter().title()) - headingWidth(chapter));
+        Component note = mapNote(chapter);
+        if (note != null) {
+            over = Math.max(over, widestWord(note) - QuestMapTuning.current().noteWidth());
+        }
+        return new TextFit(
+                over,
+                "a map " + mapWidth() + " px wide and " + frame.clip().h() + " px deep under a heading "
+                        + headingWidth(chapter) + " px wide");
+    }
+
+    private int widestWord(Component text) {
+        return Arrays.stream(text.getString().split("\\s+"))
+                .mapToInt(this::inkWidth)
+                .max()
+                .orElse(0);
+    }
+
+    /**
+     * How the line of {@code key} fits its box of a pencil sheet with every path drawn, the tightest the rows get: a
+     * path's hint or place, or the title of the Note that draws it.
+     */
+    // test-seam: the lang-fit gate (#2167) measures every pencil line against the box the screen lays out
+    public TextFit pencilFit(String key) {
+        HandbookPage.Pencil pencil = new HandbookPage.Pencil(
+                1,
+                1,
+                PencilPaths.ALL.stream()
+                        .map(path -> new HandbookPage.PencilEntry(path, false))
+                        .toList());
+        for (PencilSheet.Row row :
+                pencilLayout(pencil, pencilRule() + tuning().paragraphGap() + 2).rows()) {
+            PencilPath path = row.entry().path();
+            boolean source = Notes.titleKey(path.from()).equals(key);
+            if (!source && !path.hintKey().equals(key) && !path.placeKey().equals(key)) {
+                continue;
+            }
+            QuestMap.Rect box = source ? row.source() : row.payoff();
+            Component text = source ? PencilSheet.sourceLabel(path) : Component.translatable(key);
+            return new TextFit(
+                    PencilSheet.overflow(font, text, box), "a pencil box " + box.w() + " x " + box.h() + " px");
+        }
+        throw new IllegalArgumentException("no box of the pencil sheet says " + key);
+    }
+
     private int chapterNumberAt(int pageIndex) {
         return switch (pages.get(pageIndex)) {
             case HandbookPage.ChapterText text -> text.number();
@@ -1197,7 +1436,8 @@ public final class HandbookScreen extends Screen {
             drawMap(graphics, chapter, hoveredStep, hoveredItem);
             return;
         }
-        int y = PaperDraw.wrapped(
+        Classified page = classified(chapter.number());
+        PaperDraw.wrapped(
                 graphics,
                 font,
                 tr("chapter.label", chapter.number()),
@@ -1205,30 +1445,39 @@ public final class HandbookScreen extends Screen {
                 paperTop + tuning().topMargin(),
                 textWidth,
                 tuning().faintInkColor());
-        int noteLines = font.split(tr("chapter.classified"), textWidth).size();
-        int noteHeight = noteLines * (font.lineHeight + 1);
-        // A short sheet gives up redaction bars before the note runs under Back and Next.
-        int bars = Mth.clamp((bottom() - y - 10 - noteHeight) / (font.lineHeight + 4), 0, 3);
-        for (int bar = 0; bar < bars; bar++) {
+        for (int bar = 0; bar < page.bars(); bar++) {
             PaperDraw.redaction(
                     graphics,
                     textLeft,
-                    y + 4 + bar * (font.lineHeight + 4),
+                    page.barsTop() + bar * (font.lineHeight + 4),
                     textWidth * (9 - (chapter.number() + bar) % 3) / 10,
                     font.lineHeight);
         }
-        y += 3 * (font.lineHeight + 4) + 10;
-        if (bars < 3) {
-            y -= (3 - bars) * (font.lineHeight + 4);
-        }
         int noteEnd = PaperDraw.wrapped(
-                graphics, font, tr("chapter.classified"), textLeft, y, textWidth, tuning().inkColor());
-        int stampY = bottom() - 28;
+                graphics, font, tr("chapter.classified"), textLeft, page.noteTop(), textWidth, tuning().inkColor());
         // The stamp's frame stands 3 px above its lettering; with no room under the note it is left out.
-        if (stampY - 3 >= noteEnd) {
+        if (footStampY() - 3 >= noteEnd) {
             PaperDraw.stamp(
-                    graphics, font, tr("chapter.stamp.classified"), centerX(), stampY, -12, tuning().stampColor());
+                    graphics,
+                    font,
+                    tr("chapter.stamp.classified"),
+                    centerX(),
+                    footStampY(),
+                    -12,
+                    tuning().stampColor());
         }
+    }
+
+    /** Where a classified chapter's page puts its redaction bars and, under them, its note. */
+    private record Classified(int barsTop, int bars, int noteTop) {}
+
+    private Classified classified(int number) {
+        int labelTop = paperTop + tuning().topMargin();
+        int y = labelTop + PaperDraw.wrappedHeight(font, tr("chapter.label", number), textWidth);
+        int noteHeight = font.split(tr("chapter.classified"), textWidth).size() * (font.lineHeight + 1);
+        // A short sheet gives up redaction bars before the note runs under Back and Next.
+        int bars = Mth.clamp((bottom() - y - 10 - noteHeight) / (font.lineHeight + 4), 0, 3);
+        return new Classified(y + 4, bars, y + 10 + bars * (font.lineHeight + 4));
     }
 
     /** The map's mouse-facing geometry: the heading it hangs under, the view the flowchart is clipped to, and the corner it grows from. */
@@ -1273,6 +1522,10 @@ public final class HandbookScreen extends Screen {
     }
 
     private QuestMap.Layout mapLayout(HandbookPage.Chapter chapter) {
+        return mapLayout(chapter, QuestMap.model(chapters, chapter.number()));
+    }
+
+    private QuestMap.Layout mapLayout(HandbookPage.Chapter chapter, QuestMap.Model model) {
         Component note = mapNote(chapter);
         int noteLines = note == null
                 ? 0
@@ -1281,7 +1534,7 @@ public final class HandbookScreen extends Screen {
         return QuestMap.layout(
                 mapWidth(),
                 mapFrame(chapter).clip().h() - QuestMapTuning.current().mapPad(),
-                QuestMap.model(chapters, chapter.number()),
+                model,
                 font.lineHeight,
                 noteLines);
     }
@@ -1439,6 +1692,7 @@ public final class HandbookScreen extends Screen {
                 frame.headingBottom() + 2,
                 Colors.opaque(tuning().inkColor()));
         QuestMap.Model model = QuestMap.model(chapters, chapter.number());
+        // lang-fit: chapter_map
         QuestMap.Layout layout = mapLayout(chapter);
         QuestMap.drawChart(
                 graphics,
@@ -1486,7 +1740,7 @@ public final class HandbookScreen extends Screen {
                 paperTop + tuning().topMargin(),
                 mapWidth(),
                 tuning().faintInkColor());
-        y = PaperDraw.wrapped(
+        PaperDraw.wrapped(
                 graphics,
                 font,
                 tr("pencil.title"),
@@ -1495,8 +1749,19 @@ public final class HandbookScreen extends Screen {
                 mapWidth(),
                 tuning().inkColor());
         // as drawMap's rule: across the whole sheet the rows are drawn on
-        graphics.fill(textLeft, y + 1, textLeft + mapWidth(), y + 2, Colors.opaque(tuning().inkColor()));
-        PencilSheet.draw(graphics, font, pencilLayout(pencil, y + tuning().paragraphGap() + 2));
+        int rule = pencilRule();
+        graphics.fill(textLeft, rule + 1, textLeft + mapWidth(), rule + 2, Colors.opaque(tuning().inkColor()));
+        // lang-fit: pencil_box
+        PencilSheet.draw(graphics, font, pencilLayout(pencil, rule + tuning().paragraphGap() + 2));
+    }
+
+    /** Where the pencil sheet's rule goes, under its label and title; its rows start below it. */
+    private int pencilRule() {
+        return paperTop
+                + tuning().topMargin()
+                + PaperDraw.wrappedHeight(font, tr("pencil.label"), mapWidth())
+                + QuestMapTuning.current().headingGap()
+                + PaperDraw.wrappedHeight(font, tr("pencil.title"), mapWidth());
     }
 
     private PencilSheet.Layout pencilLayout(HandbookPage.Pencil pencil, int top) {
@@ -1504,18 +1769,8 @@ public final class HandbookScreen extends Screen {
     }
 
     private void drawAppendix(GuiGraphicsExtractor graphics) {
-        int y = PaperDraw.centered(
-                        graphics,
-                        font,
-                        tr("appendix.heading"),
-                        centerX(),
-                        paperTop + tuning().topMargin(),
-                        1.25f,
-                        tuning().inkColor())
-                + tuning().paragraphGap();
-        PaperDraw.wrapped(graphics, font, tr("appendix.restricted"), textLeft, y, textWidth, tuning().inkColor());
+        appendixPage().draw(graphics);
         margin(graphics, "deepcharter.handbook.appendix.margin");
-        PaperDraw.stamp(graphics, font, tr("appendix.stamp"), centerX(), bottom() - 28, -9, tuning().stampColor());
     }
 
     /**
@@ -1607,28 +1862,18 @@ public final class HandbookScreen extends Screen {
             drawNote(graphics, note(openNote));
             return;
         }
-        int y = PaperDraw.centered(
-                        graphics,
-                        font,
-                        tr("notes.heading"),
-                        centerX(),
-                        paperTop + tuning().topMargin(),
-                        1.25f,
-                        tuning().inkColor())
-                + tuning().paragraphGap();
         if (notes.isEmpty()) {
-            y = PaperDraw.centered(
-                            graphics,
-                            font,
-                            tr("notes.empty"),
-                            centerX(),
-                            y + tuning().paragraphGap() * 3,
-                            1,
-                            tuning().inkColor())
-                    + 2;
-            PaperDraw.wrapped(graphics, font, tr("notes.hint"), textLeft, y, textWidth, tuning().faintInkColor());
+            emptyNotesPage().draw(graphics);
             return;
         }
+        PaperDraw.centered(
+                graphics,
+                font,
+                tr("notes.heading"),
+                centerX(),
+                paperTop + tuning().topMargin(),
+                1.25f,
+                tuning().inkColor());
         for (NoteRow row : noteRows()) {
             HandbookNote note = note(row.note());
             boolean unread = noteUnread(note.id());

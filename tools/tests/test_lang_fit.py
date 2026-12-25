@@ -43,8 +43,66 @@ DRAW_SITES = {
     "catalogue_name": "RecipeConsole.java",
     "upgrade_track": "UpgradeScreen.java",
     "objective_line": "ObjectiveHud.java",
+    "front_matter": "HandbookScreen.java",
+    "book_button": "HandbookScreen.java",
+    "chapter_map": "HandbookScreen.java",
+    "pencil_box": "HandbookScreen.java",
+    "contract_screen": "ContractScreen.java",
+    "incident_report": "IncidentReportScreen.java",
+    "tooltip": ("FuelClientRegistry.java", "LooseOreTooltip.java", "OutpostClientRegistry.java",
+                "UpgradeClientRegistry.java", "ScannerClientInit.java", "OreClientInit.java", "HandBreakClient.java",
+                "HandbookScreen.java", "CatalogueEffects.java", "EffectsInInventoryLoadMixin.java"),
 }
+CONTRACT_SCREEN = CLIENT / "io/github/pkeppeler/deepcharter/client/charter/terminal/ContractScreen.java"
+# A file that puts a line in a tooltip the game does not wrap.
+TOOLTIP_SOURCE = re.compile(r"ItemTooltipCallback\.EVENT|TooltipProvider\b[^;(]*\{|setTooltipForNextFrame")
+# Each such file, and whether every lang key it names whole is a tooltip line (a file that says other things too is
+# covered by TOOLTIP_KEY alone). PodScreen's tooltips are wrapped by its ghostTooltip.
+TOOLTIP_FILES = {
+    "FuelClientRegistry.java": False, "LooseOreTooltip.java": True, "OutpostClientRegistry.java": False,
+    "UpgradeClientRegistry.java": True, "ScannerClientInit.java": False, "OreClientInit.java": False,
+    "HandBreakClient.java": False, "HandbookScreen.java": False, "CatalogueEffects.java": False,
+    "EffectsInInventoryLoadMixin.java": False, "PodScreen.java": False, "Recording.java": False, "UnitTier.java": True,
+    "PartLabel.java": True, "OreWeight.java": True, "CargoWeight.java": True,
+}
+# The files whose lines those callbacks add.
+TOOLTIP_BUILDERS = ("MassTooltip.java", "OrePriceTooltip.java", "LoadTooltip.java", "PartLift.java",
+                    "outpost/SpecSheet.java")
+TOOLTIP_KEY = re.compile(
+    r"tooltip\.deepcharter\..+|.+\.tooltip(\..+)?|effect\.deepcharter\.overburdened\..+|item\.deepcharter\.part\..+"
+    r"|deepcharter\.recording\..+|deepcharter\.phonograph\.label|deepcharter\.fuel\.can\.heavy|spec\.deepcharter\..+"
+    r"|deepcharter\.handbook\.quest\.item_closed(\.fix)?")
+WRAPPED_TOOLTIP = re.compile(r"options\..+|deepcharter\.upgrade\.tip\..+|screen\..+")
+JAVA = (Path("src/main/java"), CLIENT)
+TRANSLATABLE = re.compile(r'translatable\(\s*"([a-z0-9_.]*[a-z0-9_])"')
+# The lang keys a terminal screen names whole.
+SCREEN_KEY = re.compile(r'"((?:screen\.deepcharter|block\.deepcharter)\.[a-z0-9_.]*[a-z0-9_])"')
 TRUNCATE_OK = "truncate-ok"
+PENCIL_PATHS = Path("src/main/java/io/github/pkeppeler/deepcharter/handbook/PencilPaths.java")
+PENCIL_PATH = re.compile(r'new PencilPath\(\s*"([a-z0-9_]+)",\s*(\d+)')
+# `tr("x")`, a page's `stamp("x")` and `I18n.get("deepcharter.handbook.x")` in HandbookScreen are the key
+# deepcharter.handbook.x.
+HANDBOOK_ROW = re.compile(r'(?:\btr\(|\.stamp\(|I18n\.get\(\s*"deepcharter\.handbook\.)\s*"?([a-z0-9_]+\.[a-z0-9_.]+)"')
+HANDBOOK_BUTTON = re.compile(r'"(deepcharter\.handbook\.(?:screen\.(?!title")[a-z0-9_.]+|notes\.back|pencil\.tab))"')
+# The `tr` keys of HandbookScreen that the front_matter panel does not draw, with what keeps each from being cut.
+HANDBOOK_ELSEWHERE = {
+    "chapter.label": "wraps in a heading the map or the sheets make room for",
+    "controls.label": "wraps in a heading the sheets make room for",
+    "contents.done": "the stamp contents_row leaves room for",
+    "contents.new": "the stamp contents_row leaves room for",
+    "contents.entry": "the row contents_row measures",
+    "notes.entry": "the row note_row measures",
+    "notes.new": "the stamp note_row leaves room for",
+    "notes.label": "wraps in a heading the sheets make room for",
+    "appendix.title": "wraps in a heading the sheets make room for",
+    "appendix.title.part": "wraps in a heading the sheets make room for",
+    "pencil.label": "wraps above the pencil rows",
+    "pencil.title": "wraps above the pencil rows",
+    "quest.step": "index_card keeps it clear of the page link",
+    "quest.see_page": "index_card keeps it clear of the step label",
+    "quest.item_closed": "a tooltip",
+    "quest.item_closed.fix": "a tooltip",
+}
 MARKER = re.compile(r"//\s*lang-fit:\s*([a-z_]+)\s*$")
 ENUM_ID = re.compile(r"^\s*[A-Z_]+\(\"([a-z_]+)\"", re.MULTILINE)
 SHIPPED = re.compile(r"\bSHIPPED = (\d+);")
@@ -88,6 +146,10 @@ def margin_pages(root: Path, keys: set[str]) -> set[str]:
     return {page + ".margin" for page in pages if page + ".margin" in keys} | (named & keys)
 
 
+def java_files(root: Path) -> list[Path]:
+    return [path for base in JAVA for path in sorted((root / base).rglob("*.java"))]
+
+
 def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
     """The keys `panel` draws, from the data its screen reads; None for a panel this test does not know."""
     if panel == "contents_row":
@@ -109,6 +171,28 @@ def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
             item = f"item.deepcharter.{path.stem}"
             names.add(item if item in keys else f"block.deepcharter.{path.stem}")
         return names
+    if panel == "front_matter":
+        rows = set(HANDBOOK_ROW.findall((root / HANDBOOK_SCREEN).read_text(encoding="utf-8")))
+        return {f"deepcharter.handbook.{row}" for row in rows - HANDBOOK_ELSEWHERE.keys()}
+    if panel == "book_button":
+        return set(HANDBOOK_BUTTON.findall((root / HANDBOOK_SCREEN).read_text(encoding="utf-8")))
+    if panel == "chapter_map":
+        return chapter_keys(root, "title") | {stem + ".margin" for stem in chapter_ids(root) if stem + ".margin" in keys}
+    if panel == "pencil_box":
+        paths = PENCIL_PATH.findall((root / PENCIL_PATHS).read_text(encoding="utf-8"))
+        return ({f"deepcharter.handbook.pencil.{name}.{end}" for name, _ in paths for end in ("hint", "place")}
+                | {f"deepcharter.handbook.note.n{int(note):02d}.title" for _, note in paths})
+    if panel == "tooltip":
+        found = {key for key in keys if TOOLTIP_KEY.fullmatch(key) and not WRAPPED_TOOLTIP.fullmatch(key)}
+        for path in java_files(root):
+            if TOOLTIP_FILES.get(path.name) or path.as_posix().endswith(TOOLTIP_BUILDERS):
+                found |= set(TRANSLATABLE.findall(path.read_text(encoding="utf-8")))
+        return found
+    if panel == "contract_screen":
+        return (set(SCREEN_KEY.findall((root / CONTRACT_SCREEN).read_text(encoding="utf-8")))
+                | {key for key in keys if key.startswith("deepcharter.charter.refusal.")})
+    if panel == "incident_report":
+        return {key for key in keys if key.startswith("screen.deepcharter.incident_report.")}
     if panel == "upgrade_track":
         return {f"deepcharter.upgrade.track.{track}" for track in ENUM_ID.findall((root / TRACKS).read_text(encoding="utf-8"))}
     return None
@@ -140,6 +224,11 @@ def markers(root: Path) -> dict[str, list[str]]:
     return found
 
 
+def sites(panel: str) -> tuple[str, ...]:
+    site = DRAW_SITES.get(panel, ())
+    return (site,) if isinstance(site, str) else site
+
+
 def problems(root: Path) -> list[str]:
     keys = lang_keys(root)
     families, truncates = read_list(root)
@@ -158,16 +247,21 @@ def problems(root: Path) -> list[str]:
                 found.append(f"{LIST}: {panel} {glob} matches no key the panel draws; remove it")
     marked = markers(root)
     for panel in families:
-        site = DRAW_SITES.get(panel)
-        if not any(Path(where.split(":")[0]).name == site for where in marked.get(panel, [])):
-            found.append(f"{LIST}: {panel} has no `// lang-fit: {panel}` marker at its draw site in {site}")
+        for site in sites(panel):
+            if not any(Path(where.split(":")[0]).name == site for where in marked.get(panel, [])):
+                found.append(f"{LIST}: {panel} has no `// lang-fit: {panel}` marker at its draw site in {site}")
     for panel, where in sorted(marked.items()):
         if panel not in families:
             found.append(f"{where[0]}: `// lang-fit: {panel}` names no panel of {LIST}")
             continue
         for place in where:
-            if Path(place.split(":")[0]).name != DRAW_SITES.get(panel):
-                found.append(f"{place}: `// lang-fit: {panel}` is not in {DRAW_SITES.get(panel)}, which draws it")
+            if Path(place.split(":")[0]).name not in sites(panel):
+                found.append(f"{place}: `// lang-fit: {panel}` is not in {' or '.join(sites(panel))}, which draws it")
+    if "tooltip" in families:
+        for path in java_files(root):
+            if path.name not in TOOLTIP_FILES and TOOLTIP_SOURCE.search(path.read_text(encoding="utf-8")):
+                found.append(f"{path.relative_to(root)}: puts a line in a tooltip; add it to TOOLTIP_FILES and, for a"
+                             " client file, DRAW_SITES")
     if "margin_note" in families:
         for key in sorted(k for k in keys if k.startswith("deepcharter.handbook.") and k.endswith(".margin")):
             if key not in margin_pages(root, keys) and not MAP_NOTE.fullmatch(key):
@@ -262,9 +356,51 @@ class FixtureTest(unittest.TestCase):
             f"{LIST}: truncate-ok upgrade_track deepcharter.upgrade.track.hull: say where the player reads it whole, in three words or more",
             f"{LIST}: truncate-ok upgrade_track deepcharter.upgrade.track.gone: the panel draws no such key"], problems(self.root))
 
+    def test_a_new_row_on_a_handbook_page_or_a_new_button_fails(self):
+        self.write(str(HANDBOOK_SCREEN), "class HandbookScreen {\n    // lang-fit: front_matter\n    // lang-fit: book_button\n"
+                   '    void f() { tr("slip.note"); tr("slip.new_row"); tr("contents.entry"); }\n'
+                   '    String a = "deepcharter.handbook.screen.next", b = "deepcharter.handbook.screen.more";\n'
+                   '    String c = "deepcharter.handbook.screen.title";\n}\n')
+        self.write(str(LIST), self.FAMILIES + "front_matter deepcharter.handbook.slip.note\n"
+                   "book_button deepcharter.handbook.screen.next\n")
+        self.assertEqual([
+            f"{LIST}: front_matter draws deepcharter.handbook.slip.new_row, which none of its globs match; widen a glob or add one",
+            f"{LIST}: book_button draws deepcharter.handbook.screen.more, which none of its globs match; widen a glob or add one"],
+            problems(self.root))
+
+    def test_a_new_chapter_and_a_new_pencil_path_fail(self):
+        stem = "deepcharter.handbook.chapter.deepcharter.welcome"
+        self.handbook("chapter_map", "pencil_box")
+        self.lang({f"{stem}.margin": "Map note"})
+        self.write(str(PENCIL_PATHS), 'class PencilPaths {\n    A = new PencilPath("old_shaft", 10, x);\n}\n')
+        self.write(str(LIST), self.FAMILIES + f"chapter_map {stem}.title\n"
+                   "pencil_box deepcharter.handbook.pencil.old_shaft.hint deepcharter.handbook.pencil.old_shaft.place\n")
+        self.assertEqual([
+            f"{LIST}: chapter_map draws {stem}.margin, which none of its globs match; widen a glob or add one",
+            f"{LIST}: pencil_box draws deepcharter.handbook.note.n10.title, which none of its globs match;"
+            " widen a glob or add one"], problems(self.root))
+
+    def test_a_new_row_on_the_contract_screen_fails(self):
+        self.write(str(CONTRACT_SCREEN), 'class ContractScreen {\n    // lang-fit: contract_screen\n'
+                   '    String a = "screen.deepcharter.contract.found", b = "screen.deepcharter.contract.new_row";\n}\n')
+        self.write(str(LIST), self.FAMILIES + "contract_screen screen.deepcharter.contract.found\n")
+        self.assertEqual([f"{LIST}: contract_screen draws screen.deepcharter.contract.new_row, which none of its globs match;"
+                          " widen a glob or add one"], problems(self.root))
+
+    def test_a_new_tooltip_line_and_a_new_tooltip_source_fail(self):
+        self.write(str(CLIENT / "pod/LooseOreTooltip.java"),
+                   'class LooseOreTooltip {\n    // lang-fit: tooltip\n    void f() { translatable("a.new.line"); }\n}\n')
+        self.write(str(CLIENT / "Extra.java"), "class Extra {\n    void f() { ItemTooltipCallback.EVENT.register(x); }\n}\n")
+        self.write(str(LIST), self.FAMILIES + "tooltip tooltip.deepcharter.old\n")
+        self.lang({"tooltip.deepcharter.old": "Old"})
+        found = problems(self.root)
+        self.assertIn(f"{LIST}: tooltip draws a.new.line, which none of its globs match; widen a glob or add one", found)
+        self.assertIn(f"{CLIENT / 'Extra.java'}: puts a line in a tooltip; add it to TOOLTIP_FILES and, for a client"
+                      " file, DRAW_SITES", found)
+
     def test_an_unknown_panel_fails(self):
-        self.write(str(LIST), self.FAMILIES + "tooltip  item.deepcharter.*\n")
-        self.assertIn(f"{LIST}: tooltip is no panel this test knows", problems(self.root)[0])
+        self.write(str(LIST), self.FAMILIES + "new_panel  item.deepcharter.*\n")
+        self.assertIn(f"{LIST}: new_panel is no panel this test knows", problems(self.root)[0])
 
     def test_contents_steps_and_notes_come_from_the_chapter_files_and_the_shipped_notes(self):
         self.handbook("contents_row", "note_row")

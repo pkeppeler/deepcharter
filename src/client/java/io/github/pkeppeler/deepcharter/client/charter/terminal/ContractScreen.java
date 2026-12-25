@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.charter.terminal;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
@@ -17,10 +18,13 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTextField;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
+import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -34,6 +38,7 @@ import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.CompoundTag;
@@ -73,7 +78,14 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private static final int REQUIRE_APPROVAL_WIDTH = 130;
     private static final int BAR_GAP = 4;
     private static final int MILLIS_PER_TICK = 50;
-    private static final int MAX_LABEL_NAME = 18;
+    /** What a name cut to its button's width ends in. */
+    private static final String CUT = "..";
+    /** The least room between the title and a button at the header's right. */
+    private static final int HEADER_GAP = 6;
+    /** The widest count and balance a line of this screen is measured with. */
+    private static final int WIDEST_COUNT = 99;
+
+    private static final long WIDEST_MONEY = 999_999_999L;
     /** The y, from the top of the rows, under the name field and the found button, where the revive rows start. */
     private static final int BELOW_FOUND = 2 * ROW_PITCH + 2;
     /** The y, from the top of the rows, of a Director's approval button, under the applications. */
@@ -244,8 +256,8 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     }
 
     /** The y of the greeting: nearer the header when it wraps to three lines, so it stays clear of the status. */
-    private int greetingY() {
-        int lines = CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size();
+    private int greetingY(String greeting) {
+        int lines = CrtText.wrap(font, greeting, contentWidth(MARGIN)).size();
         return contentTop(MARGIN) + font.lineHeight + (lines > 2 ? 8 : 14);
     }
 
@@ -260,6 +272,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         nameField = null;
         crewButtons.clear();
         confirmLocked = locked();
+        // lang-fit: contract_screen
         int left = contentLeft(MARGIN);
         int closeY = contentBottom(MARGIN) - ROW_HEIGHT;
         addRenderableWidget(new CrtButton(
@@ -275,7 +288,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         ContractState shown = state.get();
         int columnWidth = columnWidth();
         int rightX = left + columnWidth + COLUMN_GAP;
-        int actionX = left + CLOSE_WIDTH + 6;
+        int actionX = actionX();
         if (crewShown) {
             layoutCrew(shown, left, actionX, closeY);
             return;
@@ -365,10 +378,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         shown.outpostsShared()
                                 ? "screen.deepcharter.contract.outposts.toggle_on"
                                 : "screen.deepcharter.contract.outposts.toggle_off");
-                // Leave gives up width on a narrow window, so the sharing button keeps its label.
-                int leaveWidth = Math.min(
-                        ACTION_WIDTH,
-                        contentRight(MARGIN) - actionX - 6 - CrtText.width(font, share.getString()) - SHARE_PADDING);
+                int leaveWidth = leaveWidth(share);
                 leaveButton(actionX, closeY, leaveWidth, "screen.deepcharter.contract.leave");
                 int shareX = actionX + leaveWidth + 6;
                 addRenderableWidget(new CrtButton(
@@ -401,8 +411,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                     button -> send(ContractActions.REQUIRE_APPROVAL, "")));
         }
         crewList.beginLayout();
-        int barWidth = CrtTuning.current().scrollBarWidth();
-        int width = contentWidth(MARGIN) - barWidth - BAR_GAP;
+        int width = crewWidth();
         int rows = crewRows();
         List<ContractState.Member> members = shown.crew().members();
         for (int i = 0; i < rows && crewList.first() + i < members.size(); i++) {
@@ -429,6 +438,33 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         crewList.placeBar(left + width + BAR_GAP, rowsTop(), rowsTop() + rows * ROW_PITCH - (ROW_PITCH - ROW_HEIGHT));
     }
 
+    /** Where the second button of the Close row starts. */
+    private int actionX() {
+        return contentLeft(MARGIN) + CLOSE_WIDTH + 6;
+    }
+
+    /** Leave gives up width on a narrow window, so the sharing button {@code share} labels keeps its label. */
+    private int leaveWidth(Component share) {
+        return Math.min(
+                ACTION_WIDTH,
+                contentRight(MARGIN) - actionX() - 6 - CrtText.width(font, share.getString()) - SHARE_PADDING);
+    }
+
+    /** The width of the way to town beside a leaving crew member's narrower Leave. */
+    private int reportWidth() {
+        return contentRight(MARGIN) - actionX() - ROAD_LEAVE_WIDTH - 6;
+    }
+
+    /** The width of a crew list's removal button: the content, less the list's scroll bar. */
+    private int crewWidth() {
+        return contentWidth(MARGIN) - CrtTuning.current().scrollBarWidth() - BAR_GAP;
+    }
+
+    /** The width of a button at the header's right: its label and padding, and at least a back button's. */
+    private int headerWidth(Component label) {
+        return Math.max(BACK_WIDTH, CrtText.width(font, label.getString()) + CREW_PADDING);
+    }
+
     private void showCrew(boolean shown) {
         crewShown = shown;
         rebuildWidgets();
@@ -437,7 +473,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     /** A button at the right end of the header line, where the pod terminals have their pod switch. */
     private void headerButton(Component label, Runnable press) {
         int height = font.lineHeight + CrtTuning.current().headerRuleGap();
-        int width = Math.max(BACK_WIDTH, CrtText.width(font, label.getString()) + CREW_PADDING);
+        int width = headerWidth(label);
         addRenderableWidget(new CrtButton(
                 contentRight(MARGIN) - width,
                 contentTop(MARGIN) - (height - font.lineHeight) / 2,
@@ -454,8 +490,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     /** At the Haul Road's head: a narrower leave button, and the way to town filling the rest of the row. */
     private void leaveAndReport(int x, int y) {
         leaveButton(x, y, ROAD_LEAVE_WIDTH, "screen.deepcharter.contract.leave");
-        int reportX = x + ROAD_LEAVE_WIDTH + 6;
-        reportButton(reportX, y, contentRight(MARGIN) - reportX);
+        reportButton(x + ROAD_LEAVE_WIDTH + 6, y, reportWidth());
     }
 
     private void reportButton(int x, int y, int width) {
@@ -485,14 +520,26 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     }
 
     private void row(String name, int x, int columnWidth, int offsetY, String labelKey, Identifier action) {
-        String shownName = name.length() > MAX_LABEL_NAME ? name.substring(0, MAX_LABEL_NAME) + ".." : name;
-        addRenderableWidget(new CrtButton(
-                x,
-                rowsTop() + offsetY,
-                columnWidth,
-                ROW_HEIGHT,
-                Component.translatable(labelKey, shownName.toUpperCase(Locale.ROOT)),
-                button -> send(action, name)));
+        Component label = namedLabel(labelKey, name, columnWidth);
+        CrtButton button =
+                new CrtButton(x, rowsTop() + offsetY, columnWidth, ROW_HEIGHT, label, pressed -> send(action, name));
+        // A cut name reads whole on the button's tooltip.
+        String whole =
+                Component.translatable(labelKey, name.toUpperCase(Locale.ROOT)).getString();
+        if (!label.getString().equals(whole)) {
+            button.setTooltip(Tooltip.create(Component.literal(name)));
+        }
+        addRenderableWidget(button);
+    }
+
+    /** {@code labelKey} with {@code name}, cut and ended in ".." when a button {@code width} wide cannot hold it. */
+    private Component namedLabel(String labelKey, String name, int width) {
+        String upper = name.toUpperCase(Locale.ROOT);
+        Component label = Component.translatable(labelKey, upper);
+        for (int kept = upper.length() - 1; kept >= 0 && overButton(label, width) > 0; kept--) {
+            label = Component.translatable(labelKey, upper.substring(0, kept).stripTrailing() + CUT);
+        }
+        return label;
     }
 
     private void send(Identifier action, String name) {
@@ -616,6 +663,136 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                                 : "screen.deepcharter.contract.outposts.private"));
     }
 
+    /** How many pixels {@code label} runs past what a button {@code width} wide holds. */
+    private int overButton(Component label, int width) {
+        return CrtText.width(font, label.getString()) - CrtButton.labelRoom(width);
+    }
+
+    /** How many pixels {@code line} runs past the content, drawn from {@code x}. */
+    private int overLine(Component line, int x) {
+        return CrtText.width(font, line.getString()) - (contentRight(MARGIN) - x);
+    }
+
+    private int overLine(Component line) {
+        return overLine(line, contentLeft(MARGIN));
+    }
+
+    /** How far the greeting reaches down into the status line under it. */
+    private int overGreeting(String greeting) {
+        int lines = CrtText.wrap(font, greeting, contentWidth(MARGIN)).size();
+        return greetingY(greeting)
+                + lines * (font.lineHeight + CrtTuning.current().lineSpacing())
+                - statusY();
+    }
+
+    private static Component refused(String refusalKey) {
+        return Component.literal(
+                Component.translatable("screen.deepcharter.contract.refused", Component.translatable(refusalKey))
+                        .getString()
+                        .toUpperCase(Locale.ROOT));
+    }
+
+    private Component shownTitle() {
+        return Component.literal(title.getString().toUpperCase(Locale.ROOT));
+    }
+
+    /**
+     * How the line of lang key {@code key} fits where this screen puts it, with {@code charter} and {@code player} for
+     * the names and the widest counts and balance. The screen must be the open one, so that it measures in the font and
+     * the frame it draws in.
+     */
+    // test-seam: the lang-fit gate (#2167) measures every line of the contract screen against the room it lays out
+    public TextFit lineFit(String key, String charter, String player) {
+        int column = columnWidth();
+        String room = "content " + contentWidth(MARGIN) + " px wide, columns " + column + " px";
+        if (key.startsWith("deepcharter.charter.refusal.")) {
+            return new TextFit(overLine(refused(key)), room);
+        }
+        int over = switch (key) {
+            case "block.deepcharter.contract_terminal" -> overLine(shownTitle());
+            case "screen.deepcharter.terminal.close" -> overButton(Component.translatable(key), CLOSE_WIDTH);
+            case "screen.deepcharter.terminal.debt" ->
+                overGreeting(
+                        Component.translatable(key, Money.format(WIDEST_MONEY)).getString());
+            case "screen.deepcharter.contract.intro" ->
+                overGreeting(Component.translatable(key).getString());
+            case "screen.deepcharter.contract.name_hint" ->
+                CrtText.width(font, Component.translatable(key).getString()) - (column - 2 * CrtTextField.FRAME);
+            case "screen.deepcharter.contract.found",
+                    "screen.deepcharter.contract.approval.toggle_on",
+                    "screen.deepcharter.contract.approval.toggle_off" ->
+                overButton(Component.translatable(key), column);
+            case "screen.deepcharter.contract.revive",
+                    "screen.deepcharter.contract.join",
+                    "screen.deepcharter.contract.apply" -> overButton(namedLabel(key, charter, column), column);
+            case "screen.deepcharter.contract.approve", "screen.deepcharter.contract.deny" ->
+                overButton(namedLabel(key, player, column), column);
+            case "screen.deepcharter.contract.crew.remove", "screen.deepcharter.contract.crew.confirm" ->
+                overButton(Component.translatable(key, player.toUpperCase(Locale.ROOT)), crewWidth());
+            case "screen.deepcharter.contract.crew.require_approval" ->
+                overButton(Component.translatable(key), REQUIRE_APPROVAL_WIDTH);
+            case "screen.deepcharter.contract.withdraw" -> overButton(Component.translatable(key), ACTION_WIDTH);
+            case "screen.deepcharter.contract.leave" -> {
+                // the narrowest of the widths it is given: at the road head, and beside either sharing button
+                int shared = leaveWidth(Component.translatable("screen.deepcharter.contract.outposts.toggle_on"));
+                int kept = leaveWidth(Component.translatable("screen.deepcharter.contract.outposts.toggle_off"));
+                yield overButton(Component.translatable(key), Math.min(ROAD_LEAVE_WIDTH, Math.min(shared, kept)));
+            }
+            case "screen.deepcharter.contract.outposts.toggle_on",
+                    "screen.deepcharter.contract.outposts.toggle_off" -> {
+                Component share = Component.translatable(key);
+                yield overButton(share, contentRight(MARGIN) - actionX() - leaveWidth(share) - 6);
+            }
+            case "screen.deepcharter.contract.report_straight" ->
+                overButton(Component.translatable(key), Math.min(column, reportWidth()));
+            case "screen.deepcharter.contract.crew", "screen.deepcharter.contract.crew.back" ->
+                overLine(shownTitle()) + HEADER_GAP + headerWidth(Component.translatable(key, WIDEST_COUNT));
+            case "screen.deepcharter.contract.status.none" ->
+                overLine(Component.translatable(key)
+                        .append(" ")
+                        .append(Component.translatable("screen.deepcharter.contract.more", WIDEST_COUNT)));
+            case "screen.deepcharter.contract.status.applicant", "screen.deepcharter.contract.status.director_open" ->
+                overLine(fitted(charter, name -> Component.translatable(key, name)));
+            case "screen.deepcharter.contract.status.director", "screen.deepcharter.contract.status.crew_list" ->
+                overLine(fitted(charter, name -> Component.translatable(key, name, WIDEST_COUNT)));
+            case "screen.deepcharter.contract.status.crew",
+                    "screen.deepcharter.contract.outposts.private",
+                    "screen.deepcharter.contract.outposts.shared" -> {
+                Component outposts = Component.translatable(
+                        key.endsWith(".shared")
+                                ? "screen.deepcharter.contract.outposts.shared"
+                                : "screen.deepcharter.contract.outposts.private");
+                yield overLine(fitted(
+                        charter,
+                        name -> Component.translatable("screen.deepcharter.contract.status.crew", name)
+                                .append(" ")
+                                .append(outposts)));
+            }
+            case "screen.deepcharter.contract.shown" ->
+                overLine(Component.translatable(key, WIDEST_COUNT, WIDEST_COUNT));
+            case "screen.deepcharter.contract.more",
+                    "screen.deepcharter.contract.approval.admits_road",
+                    "screen.deepcharter.contract.road",
+                    "screen.deepcharter.contract.loading",
+                    "screen.deepcharter.contract.crew.none",
+                    "screen.deepcharter.contract.crew.mole",
+                    "screen.deepcharter.contract.crew.money",
+                    "screen.deepcharter.contract.crew.open",
+                    "screen.deepcharter.contract.crew.apply",
+                    "screen.deepcharter.contract.status.applicant_waits" ->
+                overLine(Component.translatable(key, WIDEST_COUNT));
+            case "screen.deepcharter.contract.approval.admits" ->
+                overLine(Component.translatable(key, WIDEST_COUNT), contentLeft(MARGIN) + column + COLUMN_GAP);
+            case "screen.deepcharter.contract.refused" ->
+                Arrays.stream(CharterRefusal.values())
+                        .mapToInt(refusal -> overLine(refused(refusal.translationKey())))
+                        .max()
+                        .orElseThrow();
+            default -> throw new IllegalArgumentException("no line of the contract screen says " + key);
+        };
+        return new TextFit(over, room);
+    }
+
     /** The status line for {@code name}, with the name cut and ended in "..." when the line would be wider than the content: a long charter name must not run off the screen. */
     private Component fitted(String name, Function<String, Component> line) {
         Component full = line.apply(name);
@@ -653,9 +830,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 contentRight(MARGIN));
         // The crew list gives the greeting's room to what a removal does.
         if (!crewShown) {
-            drawTypewriter(graphics, typewriter, contentLeft(MARGIN), greetingY(), contentWidth(MARGIN));
+            drawTypewriter(
+                    graphics, typewriter, contentLeft(MARGIN), greetingY(typewriter.text()), contentWidth(MARGIN));
         }
-        int textY = crewShown ? greetingY() : statusY();
+        int textY = crewShown ? greetingY(typewriter.text()) : statusY();
         CrtDraw.glowText(graphics, font, statusLine().getString(), contentLeft(MARGIN), textY, tuning.phosphorColor());
         List<Component> details = state.map(this::details).orElse(List.of());
         for (int i = 0; i < details.size(); i++) {

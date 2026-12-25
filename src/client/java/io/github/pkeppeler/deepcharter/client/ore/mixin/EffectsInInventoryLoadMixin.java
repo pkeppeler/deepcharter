@@ -60,6 +60,7 @@ public abstract class EffectsInInventoryLoadMixin {
         original.call(
                 list, graphics, name, slower.get(), font, x, y, width, height, Integer.MIN_VALUE, Integer.MIN_VALUE);
         if (mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height) {
+            // lang-fit: tooltip
             graphics.setTooltipForNextFrame(font, lines.get(), Optional.empty(), mouseX, mouseY);
         }
     }

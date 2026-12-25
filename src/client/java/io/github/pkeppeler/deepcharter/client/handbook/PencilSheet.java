@@ -102,13 +102,27 @@ final class PencilSheet {
         }
     }
 
+    /** How many pixels of {@code text} {@code box} cuts off; 0 or less when it shows whole. */
+    static int overflow(Font font, Component text, QuestMap.Rect box) {
+        return QuestMap.overflowLines(font, text.getString(), textWidth(box), maxLines(font, box))
+                * (font.lineHeight + QuestMapTuning.current().pencilLineGap());
+    }
+
+    private static int textWidth(QuestMap.Rect box) {
+        return box.w() - 2 * QuestMapTuning.current().pencilBoxInset();
+    }
+
+    private static int maxLines(Font font, QuestMap.Rect box) {
+        QuestMapTuning q = QuestMapTuning.current();
+        return Math.max(1, (box.h() - q.pencilTextTop()) / (font.lineHeight + q.pencilLineGap()));
+    }
+
     private static void box(
             GuiGraphicsExtractor graphics, Font font, QuestMap.Rect box, Component text, int color, int seed) {
         QuestMapTuning q = QuestMapTuning.current();
         PaperDraw.sketchBox(graphics, box.x(), box.y(), box.right(), box.bottom(), color, seed, q.pencilWobble());
-        int lines = Math.max(1, (box.h() - q.pencilTextTop()) / (font.lineHeight + q.pencilLineGap()));
         int y = box.y() + q.pencilTextTop();
-        for (String line : QuestMap.clip(font, text.getString(), box.w() - 2 * q.pencilBoxInset(), lines)) {
+        for (String line : QuestMap.clip(font, text.getString(), textWidth(box), maxLines(font, box))) {
             graphics.text(
                     font, PaperDraw.ink(Component.literal(line), color), box.x() + q.pencilBoxInset(), y, color, false);
             y += font.lineHeight + q.pencilLineGap();

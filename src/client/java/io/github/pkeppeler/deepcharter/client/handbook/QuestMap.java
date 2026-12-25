@@ -322,8 +322,17 @@ final class QuestMap {
 
     /** How many pixels {@code text} runs past the lines a clickable step box {@code boxWidth} wide shows of it. */
     static int stepOverflow(Font font, String text, int boxWidth) {
-        int lines = wrap(font, text, stepTextWidth(boxWidth, true)).size();
-        return (lines - QuestMapTuning.current().stepMaxLines()) * linePitch(font);
+        return overflowLines(
+                        font,
+                        text,
+                        stepTextWidth(boxWidth, true),
+                        QuestMapTuning.current().stepMaxLines())
+                * linePitch(font);
+    }
+
+    /** How many lines of {@code text} wrapped to {@code width} {@link #clip} would cut; 0 or less when it all shows. */
+    static int overflowLines(Font font, String text, int width, int maxLines) {
+        return wrap(font, text, width).size() - maxLines;
     }
 
     private static int linePitch(Font font) {
