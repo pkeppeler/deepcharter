@@ -95,7 +95,7 @@ public class CrashedLanderTest {
     /** A walker sees it from this far: the night's haze closes at 150 blocks. */
     private static final double SIGHT = 110;
 
-    /** The most the ground under it may lie off its level: a bank covers 12, and a step or two more shows as a ledge. */
+    /** The most the ground under it may lie off its level: a bank covers 12, a step or two more is a ledge. */
     private static final int MOST_OFF = 14;
 
     /** In sight for this many blocks of the road, about ten seconds' walk, counts as seen. */
