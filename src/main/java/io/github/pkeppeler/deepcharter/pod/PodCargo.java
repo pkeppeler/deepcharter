@@ -189,7 +189,7 @@ public final class PodCargo {
         requireOwnServerPod(pod);
         requireReadable(pod);
         ItemStack left = scrap.copy();
-        if (occupied() > PodStats.of(pod).cargoSlots()) {
+        if (isOver(occupied(), PodStats.of(pod).cargoSlots())) {
             return left;
         }
         for (ItemStack stack : slots) {
@@ -357,6 +357,15 @@ public final class PodCargo {
     /** How many slots, from the first, the hold's contents reach: the last one that holds something, plus one. */
     public int reach() {
         return slots.size();
+    }
+
+    /**
+     * Whether {@code occupied} stacks are more than a bay of {@code capacity} slots takes: the bay is a smaller one
+     * than before, or its tier got smaller (#2267). Such a hold keeps all it has and takes nothing, not even onto a
+     * stack, until it fits. Each way into a hold that can grow a stack asks this; the others need a free slot.
+     */
+    static boolean isOver(int occupied, int capacity) {
+        return occupied > capacity;
     }
 
     /** How many slots hold something. */
