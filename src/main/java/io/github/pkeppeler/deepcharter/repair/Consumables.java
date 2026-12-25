@@ -44,7 +44,7 @@ final class Consumables {
     }
 
     private static Optional<Component> pilot(ServerPlayer player, Consumable consumable) {
-        boolean fires = LooseCharges.isLoose(consumable) && ChargeLauncher.operates(player);
+        boolean fires = ChargeLauncher.fires(player, consumable);
         if (!(player.getVehicle() instanceof PodEntity pod) || (!fires && pod.getControllingPassenger() != player)) {
             return refusal(
                     !player.isPassenger() && LooseCharges.isLoose(consumable) ? "charge_hand_aim" : "not_piloting");

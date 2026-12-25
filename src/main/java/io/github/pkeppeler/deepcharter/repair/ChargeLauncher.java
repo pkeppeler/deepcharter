@@ -112,9 +112,11 @@ public final class ChargeLauncher {
 
     private ChargeLauncher() {}
 
-    /** Whether {@code player} sits at a launcher. */
-    public static boolean operates(Player player) {
-        return player.getVehicle() instanceof PodEntity pod && PodSeat.isOperator(pod, player);
+    /** Whether a use of {@code charge} by {@code player} fires it: an explosive, from the operator's seat. */
+    static boolean fires(Player player, Consumable charge) {
+        return LooseCharges.isLoose(charge)
+                && player.getVehicle() instanceof PodEntity pod
+                && PodSeat.isOperator(pod, player);
     }
 
     /**
@@ -125,7 +127,7 @@ public final class ChargeLauncher {
         Level level = pod.level();
         Vec3 from = muzzle(pod, operator);
         Vec3 at = from;
-        Vec3 speed = operator.getLookAngle().scale(tuning.speed());
+        Vec3 speed = launchSpeed(operator);
         boolean wet = false;
         // Where it struck a creature on its way, or null.
         Vec3 strike = null;
@@ -219,6 +221,10 @@ public final class ChargeLauncher {
         return PodCharge.reachShare(site.volume(), pod.getBoundingBox(), RepairTuning.DEFAULT.chargeReach()) > 0;
     }
 
+    private static Vec3 launchSpeed(Player operator) {
+        return operator.getLookAngle().scale(LauncherTuning.DEFAULT.speed());
+    }
+
     /** Where a charge leaves the hull: on the operator's line of sight, just inside the pod's box. */
     public static Vec3 muzzle(PodEntity pod, Player operator) {
         Vec3 eye = operator.getEyePosition();
@@ -256,8 +262,7 @@ public final class ChargeLauncher {
             return refusal.get().line();
         }
         Vec3 from = muzzle(pod, operator);
-        Vec3 speed = operator.getLookAngle().scale(LauncherTuning.DEFAULT.speed());
-        level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, charge, from, speed));
+        level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, charge, from, launchSpeed(operator)));
         level.playSound(null, from.x, from.y, from.z, DeepSound.POD_LAUNCHER_FIRE.event(), SoundSource.PLAYERS, 1f, 1f);
         operator.sendOverlayMessage(Component.translatable(
                 "message.deepcharter.repair.launch_fired", PodCharge.seconds(RepairTuning.DEFAULT.dropFuseTicks())));

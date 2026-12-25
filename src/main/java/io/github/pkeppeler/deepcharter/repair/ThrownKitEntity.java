@@ -360,9 +360,10 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                 "message.deepcharter.repair.struck." + path, creature.getName().getString());
     }
 
-    /** The pod that fired it, while it is still about in this level. */
-    private Optional<PodEntity> firedFrom() {
-        return Optional.ofNullable(launcher).filter(pod -> !pod.isRemoved() && pod.level() == level());
+    /** The pod that fired it, while it is still about in this level and in reach of a blast at {@code blastSite}. */
+    private Optional<PodEntity> launcherInReach(ChargeSite blastSite) {
+        return Optional.ofNullable(launcher)
+                .filter(pod -> !pod.isRemoved() && pod.level() == level() && ChargeLauncher.reaches(blastSite, pod));
     }
 
     /**
@@ -382,7 +383,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
      * is, so that the operator's count does not write over the warning.
      */
     private boolean warnCrew(ChargeSite burning, int ticksLeft) {
-        Optional<PodEntity> pod = firedFrom().filter(fired -> ChargeLauncher.reaches(burning, fired));
+        Optional<PodEntity> pod = launcherInReach(burning);
         if (pod.isPresent() && ticksLeft % WARN_EVERY_TICKS == 0) {
             for (Entity rider : pod.get().getPassengers()) {
                 if (rider instanceof ServerPlayer crew) {
@@ -401,7 +402,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         int seconds = PodCharge.seconds(fuseTicks);
         if (launcher != null) {
             // In reach, the warning to the whole crew speaks instead ({@link #warnCrew}).
-            if (firedFrom().filter(pod -> ChargeLauncher.reaches(stuck, pod)).isEmpty()) {
+            if (launcherInReach(stuck).isEmpty()) {
                 setter.sendOverlayMessage(
                         Component.translatable("message.deepcharter.repair.charge_landed_clear", seconds));
             }

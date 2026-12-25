@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LauncherScene;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -31,6 +32,7 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -107,9 +109,9 @@ public class ChargeLauncherTest {
     }
 
     private static void lookAt(ServerPlayer player, Vec3 target) {
-        Vec3 to = target.subtract(player.getEyePosition());
-        player.setYRot((float) Math.toDegrees(Math.atan2(-to.x, to.z)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(to.y, to.horizontalDistance())));
+        float[] look = LauncherScene.look(player.getEyePosition(), target);
+        player.setYRot(look[0]);
+        player.setXRot(look[1]);
     }
 
     private static int held(ServerPlayer player, Consumable charge) {
@@ -129,10 +131,6 @@ public class ChargeLauncherTest {
         return Component.translatable("message.deepcharter.repair." + key, args);
     }
 
-    private interface Verify {
-        void check(ThrowRoom room, PodEntity pod, BlockPos struck);
-    }
-
     /**
      * From a Badger at rest the operator, alone, fires {@code charge} toward {@code (tx, ty, tz)} of the room: it lands
      * where the aim said, the fuse burns from there, and {@code verify} is run once it is past, with the pod's hull
@@ -144,7 +142,7 @@ public class ChargeLauncherTest {
             Consumer<ThrowRoom> build,
             Consumable charge,
             double[] target,
-            Verify verify) {
+            BiConsumer<ThrowRoom, BlockPos> verify) {
         PodEntity[] pod = {null};
         float[] hull = {0};
         ChargeLauncher.Aim[] aim = {null};
@@ -207,7 +205,7 @@ public class ChargeLauncherTest {
                                 "the pod that fired takes nothing: %s of %s",
                                 pod[0].hull(),
                                 hull[0]);
-                        verify.check(room, pod[0], BlockPos.containing(aim[0].at()));
+                        verify.accept(room, BlockPos.containing(aim[0].at()));
                         pod[0].discard();
                         helper.succeed();
                     }
@@ -230,7 +228,7 @@ public class ChargeLauncherTest {
                 },
                 Consumable.DYNAMITE,
                 new double[] {0.5, 2, 4.5},
-                (room, pod, struck) -> {
+                (room, struck) -> {
                     int dz = struck.getZ() - ThrowRoom.Z;
                     expect(helper, dz > 0, "it lands far down the room, at %d", dz);
                     for (int z = dz - 1; z <= dz + 1; z++) {
@@ -302,7 +300,7 @@ public class ChargeLauncherTest {
                 },
                 charge,
                 new double[] {0.5, 3.5, 0},
-                (room, pod, struck) -> {
+                (room, struck) -> {
                     for (int dz = 0; dz < wall; dz++) {
                         BlockPos cell = new BlockPos(struck.getX(), struck.getY(), ThrowRoom.Z + dz);
                         if (dz < depth) {
@@ -326,7 +324,8 @@ public class ChargeLauncherTest {
             ServerPlayer operator = room.thrower().player();
             if (room.ticks() == 7) {
                 // A bar's line reaches the client a tick after it is sent.
-                for (String why : List.of("launch_too_close", "launch_roof", "charge_no_company_rock_hand")) {
+                for (String why :
+                        List.of("launch_too_close", "launch_roof", "charge_no_company_rock_hand", "not_piloting")) {
                     expectLine(helper, room.thrower(), repairLine(why));
                 }
                 expect(helper, room.kits().isEmpty(), "a refused shot fires nothing");
@@ -409,19 +408,15 @@ public class ChargeLauncherTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aShotFromAMovingPodLandsWhereTheAimSaid(GameTestHelper helper) {
         PodEntity[] pod = {null};
-        MockPlayer[] crew = {null, null};
+        MockPlayer[] crew = {null};
         ChargeLauncher.Aim[] aim = {null};
         ThrowRoom.start(
                 helper,
                 room(5),
                 room -> {
                     pod[0] = badger(room);
-                    crew[0] = MockPlayers.join(helper, "LauncherPilot");
-                    crew[1] = MockPlayers.join(helper, "LauncherNavigator");
-                    for (MockPlayer mate : crew) {
-                        mate.teleportTo(room.level(), room.throwingSpot(), 0f, 0f);
-                        expect(helper, mate.player().startRiding(pod[0]), "a mate could not board");
-                    }
+                    crew[0] = board(helper, room, pod[0], "LauncherPilot");
+                    board(helper, room, pod[0], "LauncherNavigator");
                     expect(helper, room.thrower().player().startRiding(pod[0]), "the operator could not board");
                 },
                 room -> {
@@ -608,7 +603,7 @@ public class ChargeLauncherTest {
                 },
                 Consumable.DYNAMITE,
                 new double[] {0.5, 3, 4.5},
-                (room, pod, struck) -> {
+                (room, struck) -> {
                     int far = struck.getZ() - ThrowRoom.Z - POD_Z;
                     expect(
                             helper,
@@ -1095,7 +1090,7 @@ public class ChargeLauncherTest {
         helper.succeed();
     }
 
-    /** A chassis with no operator's seat offers none, and its pilot keeps every charge the seat has today. */
+    /** A chassis with no operator's seat offers none, and a press leaves its pilot at the controls. */
     @GameTest
     public void aPodWithoutAnOperatorsSeatOffersNoSwap(GameTestHelper helper) {
         List<PodEntity> pods =

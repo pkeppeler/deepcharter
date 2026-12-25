@@ -22,7 +22,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Evidence scenario "operator-launcher-seat" (#923), all from the operator's seat of a Badger with a mock pilot and a
@@ -162,9 +161,9 @@ public class OperatorLauncherSeatScenario extends EvidenceScenario {
         context.waitTicks(SETTLE_TICKS); // tick-wait: the look reaches the server and the camera
     }
 
-    private static ServerPlayer real(MinecraftServer server, TwoPlayerServer two, @Nullable MockPlayer other) {
+    private static ServerPlayer real(MinecraftServer server, TwoPlayerServer two, MockPlayer other) {
         return server.getPlayerList().getPlayers().stream()
-                .filter(player -> player != two.mock().player() && (other == null || player != other.player()))
+                .filter(player -> player != two.mock().player() && player != other.player())
                 .findFirst()
                 .orElseThrow();
     }

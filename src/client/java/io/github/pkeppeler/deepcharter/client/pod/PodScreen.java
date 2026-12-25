@@ -283,10 +283,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 }));
         if (offer != tipped) {
             tipped = offer;
-            button.setTooltip(offer.line()
-                    .or(() -> Optional.of(Component.translatable("screen.deepcharter.pod.seat_tip")))
-                    .map(Tooltip::create)
-                    .orElseThrow());
+            button.setTooltip(Tooltip.create(
+                    offer.line().orElseGet(() -> Component.translatable("screen.deepcharter.pod.seat_tip"))));
         }
     }
 

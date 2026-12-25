@@ -176,12 +176,14 @@ public final class PodSeats {
         }
         List<UUID> order = order(pod);
         List<UUID> crew = crew(order, operator(pod, order));
-        return crew.isEmpty()
-                ? null
-                : pod.getPassengers().stream()
-                        .filter(rider -> rider.getUUID().equals(crew.getFirst()))
-                        .findFirst()
-                        .orElse(null);
+        return crew.isEmpty() ? null : passenger(pod, crew.getFirst()).orElse(null);
+    }
+
+    /** The passenger of {@code pod} with {@code uuid}, or empty: not aboard, or, on a client, not loaded. */
+    private static Optional<Entity> passenger(PodEntity pod, UUID uuid) {
+        return pod.getPassengers().stream()
+                .filter(rider -> rider.getUUID().equals(uuid))
+                .findFirst();
     }
 
     /**
@@ -196,11 +198,9 @@ public final class PodSeats {
         List<UUID> minding = crew.isEmpty() ? order : crew;
         return minding.isEmpty()
                 ? null
-                : pod.getPassengers().stream()
-                        .filter(rider -> rider.getUUID().equals(minding.getFirst()))
+                : passenger(pod, minding.getFirst())
                         .filter(Player.class::isInstance)
                         .map(Player.class::cast)
-                        .findFirst()
                         .orElse(null);
     }
 
@@ -266,9 +266,7 @@ public final class PodSeats {
                 .findFirst();
         // A client may not have loaded them yet; the server decides.
         return next.isPresent()
-                && pod.getPassengers().stream()
-                        .filter(rider -> rider.getUUID().equals(next.get()))
-                        .allMatch(Player.class::isInstance);
+                && passenger(pod, next.get()).map(Player.class::isInstance).orElse(true);
     }
 
     /** Server only: moves {@code rider} as {@link #offer} says, and returns it: a refusal moves nobody. */

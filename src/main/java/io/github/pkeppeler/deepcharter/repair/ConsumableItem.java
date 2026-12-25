@@ -37,7 +37,7 @@ public final class ConsumableItem extends Item {
         }
         ItemStack stack = server.getItemInHand(hand);
         InteractionResult result = settle(server, stack, Consumables.use(server, consumable));
-        if (result.consumesAction() && LooseCharges.isLoose(consumable) && ChargeLauncher.operates(server)) {
+        if (result.consumesAction() && ChargeLauncher.fires(server, consumable)) {
             ChargeLauncher.reload(server);
         }
         return result;
