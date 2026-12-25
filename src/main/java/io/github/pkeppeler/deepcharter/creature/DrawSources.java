@@ -173,6 +173,11 @@ public final class DrawSources {
         }
     }
 
+    /** Whether the decoy at exactly {@code pos} still sounds: false once something has silenced it. */
+    public static boolean isSounding(ServerLevel level, Vec3 pos) {
+        return sounding(level).contains(pos);
+    }
+
     /** The places of the decoys that sound in {@code level} now. */
     public static List<Vec3> sounding(ServerLevel level) {
         long now = level.getGameTime();

@@ -47,6 +47,7 @@ final class TestSiteTable {
         claim("BadgerChassisTest", 3, -208, 207, -208, 207);
         // The halls of the Hush's fights, a chunk of rock and more between each two.
         claim("HushTest", 3, 17008, 17055, 17008, 18079);
+        claim("HushSoloTest", 3, 17008, 17055, 18160, 18207);
 
         claim("PadLandingTest", 1, 8251, 8269, 9491, 9509);
         // The halls at the floors of layers 1, 3 and the last, and the rock a Badger bores on into.

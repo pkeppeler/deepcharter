@@ -28,6 +28,7 @@ creature.deepcharter.hush_holds
 creature.deepcharter.hush_holds_pod
 creature.deepcharter.hush_over_you
 creature.deepcharter.hush_recoils  20
+creature.deepcharter.hush_smothers
 creature.deepcharter.hush_strand  8
 creature.deepcharter.spores
 creature.deepcharter.tally_approach

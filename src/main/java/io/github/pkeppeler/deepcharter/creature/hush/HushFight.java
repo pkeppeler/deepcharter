@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -67,6 +68,11 @@ final class HushFight {
     /** How far down it may come over what it wants: the noise's height, or the rock over it. */
     private double goal;
 
+    /** The decoy it goes to, if it goes to one, and the ticks it has lain on it. */
+    private @Nullable Vec3 lure;
+
+    private int smothered;
+
     private long deafUntil;
     private double nerve;
     private long lastStruck = Long.MIN_VALUE / 2;
@@ -113,6 +119,7 @@ final class HushFight {
             listen(level, now);
         }
         move(now, tuning);
+        smother(level, now);
         if (now >= deafUntil) {
             grip(level, now);
         } else {
@@ -148,13 +155,19 @@ final class HushFight {
                 loudest = noise;
             }
         }
+        Vec3 decoy = null;
         if (loudest == null || loudest.loud() < tuning.noise().blast()) {
             // It listens from the floor under its tip: a decoy's pull is meant for what walks and drifts down there.
-            Vec3 lure = DrawSources.noiseTarget(level, new Vec3(x, badgerAt.y, z), NOWHERE);
-            if (lure != NOWHERE && near(badgerAt, lure)) {
-                loudest = new HushEar.Noise(lure, tuning.noise().decoy());
+            Vec3 sounding = DrawSources.noiseTarget(level, new Vec3(x, badgerAt.y, z), NOWHERE);
+            if (sounding != NOWHERE && near(badgerAt, sounding)) {
+                decoy = sounding;
+                loudest = new HushEar.Noise(sounding, tuning.noise().decoy());
             }
         }
+        if (!Objects.equals(decoy, lure)) {
+            smothered = 0;
+        }
+        lure = decoy;
         if (loudest != null) {
             wanted = loudest;
             heardAt = now;
@@ -203,6 +216,27 @@ final class HushFight {
         depth = depth < wantedDepth
                 ? Math.min(wantedDepth, depth + speed.down() * share)
                 : Math.max(wantedDepth, depth - speed.up());
+    }
+
+    /** Sound dies under it: a decoy it lies on goes silent after {@link HushTuning#smotherTicks}. */
+    private void smother(ServerLevel level, long now) {
+        if (lure == null || now < deafUntil) {
+            return;
+        }
+        boolean on =
+                Math.hypot(lure.x - x, lure.z - z) <= HushTuning.DEFAULT.tipRadius() && rest - depth <= goal + BITE;
+        if (on && ++smothered >= HushTuning.DEFAULT.smotherTicks()) {
+            DrawSources.removeDecoy(level, lure);
+            lure = null;
+            smothered = 0;
+            Component line = Component.translatable("creature.deepcharter.hush_smothers");
+            for (ServerPlayer player : level.players()) {
+                if (near(badgerAt, player.position())) {
+                    // action-bar: creature.deepcharter.hush_smothers
+                    player.sendOverlayMessage(line);
+                }
+            }
+        }
     }
 
     /** Holds and crushes what the tip is on, and warns whom it is about to reach. */

@@ -9,6 +9,7 @@ package io.github.pkeppeler.deepcharter.creature.hush;
  * @param patienceTicks  ticks of silence after which it stops looking for a noise, and lets go of what it holds
  * @param lookTicks      ticks between two looks at what makes a noise
  * @param aimBlocks      how near over a noise the tip has to be before it comes all the way down
+ * @param smotherTicks   ticks it lies on a decoy before the decoy is silent
  * @param speed          how it moves
  * @param noise          how loud each thing is to it
  * @param hold           what it does to what it has reached
@@ -22,6 +23,7 @@ public record HushTuning(
         int patienceTicks,
         int lookTicks,
         double aimBlocks,
+        int smotherTicks,
         Speed speed,
         Noise noise,
         Hold hold,
@@ -34,11 +36,12 @@ public record HushTuning(
             50,
             5,
             6,
+            160,
             new Speed(0.28, 0.17, 0.1, 0.9, 0.35),
             new Noise(6, 18, 30, 26, 44, 50, 60, 100, 160, 0.4),
             new Hold(30, 20, 1.5f, 0.03f, 120f),
             new Nerve(5, 0.5, 0.25, 8, 400, 600),
-            new Growth(8, 3, 12));
+            new Growth(8, 5, 15));
 
     /**
      * Each speed is what the loudest thing gets ({@link Noise#decoy}); a quieter one gets its share of it.
