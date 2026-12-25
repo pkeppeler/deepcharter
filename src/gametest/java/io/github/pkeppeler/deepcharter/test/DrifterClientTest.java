@@ -175,8 +175,8 @@ public class DrifterClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A chain south of the player, drawn to them, comes round to face north; then it is shot, and each of its links pops
-     * once, the head, which is nearest, first.
+     * A chain south of the player, drawn to them, comes round to face north; then it is shot, and each of its links
+     * pops once, the head, which is nearest, first.
      */
     private static void aChainTurnsAndPopsLinkByLink(ClientGameTestContext context, TestServerContext server) {
         UUID id = server.computeOnServer(minecraftServer -> {
