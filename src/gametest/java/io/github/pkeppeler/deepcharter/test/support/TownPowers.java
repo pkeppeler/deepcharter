@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -77,6 +78,16 @@ public final class TownPowers {
     public static void openBuildings(MinecraftServer server) {
         // world-data: a client test's or evidence scenario's own world keeps its buildings open
         server.getDataStorage().set(BuildingPower.TYPE, everyBuildingAwake());
+    }
+
+    /**
+     * The town as a crew has it with every fuse in: powered, every building open, its shutters and lamps drawn. The one
+     * call for a client test or an evidence scenario that uses a terminal, whichever building it stands in.
+     */
+    public static void wakeTown(MinecraftServer server) {
+        switchOn(server);
+        openBuildings(server);
+        TownLights.draw(server, TownPower.get(server));
     }
 
     /** Powers the world's town until it is replaced, for a world of a client test or an evidence scenario. */

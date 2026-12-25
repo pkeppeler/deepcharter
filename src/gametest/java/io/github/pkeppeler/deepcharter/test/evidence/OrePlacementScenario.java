@@ -50,8 +50,9 @@ public class OrePlacementScenario extends EvidenceScenario {
                 player.addEffect(new MobEffectInstance(
                         MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false));
             });
-            // Deep Claim is the bottom third of layer 1 (y 3 to 63); Prospector's Run the bottom third of layer 2 (y 3
-            // to 84).
+            // Heights in the layer: Deep Claim is the bottom third of layer 1 (3 to 63), Prospector's Run the bottom
+            // third
+            // of layer 2 (3 to 84).
             show(context, singleplayer, 1, 20, "layer-1-deep-claim", false);
             show(context, singleplayer, 2, 30, "layer-2-prospectors-run", true);
         }
@@ -61,7 +62,7 @@ public class OrePlacementScenario extends EvidenceScenario {
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
             int layer,
-            int y,
+            int localY,
             String shot,
             boolean pan) {
         BlockPos room = singleplayer.getServer().computeOnServer(server -> {
@@ -69,7 +70,7 @@ public class OrePlacementScenario extends EvidenceScenario {
             @Nullable BlockPos best = null;
             int most = -1;
             for (int i = 0; i < ROOMS_TRIED; i++) {
-                BlockPos candidate = new BlockPos(START_X + STEP * i, y, START_Z);
+                BlockPos candidate = TestLayers.pos(layer, START_X + STEP * i, localY, START_Z);
                 int lava = lavaOnWall(level, candidate);
                 if (lava > most) {
                     most = lava;

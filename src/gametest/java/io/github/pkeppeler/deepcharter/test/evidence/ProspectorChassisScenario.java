@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.Set;
@@ -133,6 +134,7 @@ public class ProspectorChassisScenario extends EvidenceScenario {
                 level.addFreshEntity(pod);
                 wreck[0] = pod.getUUID();
                 Charters.found(server, player.getUUID(), "Riggs and Sons");
+                TownPowers.wakeTown(server);
                 TestMoney.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player.getUUID())

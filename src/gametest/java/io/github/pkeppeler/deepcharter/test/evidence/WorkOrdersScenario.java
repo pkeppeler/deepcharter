@@ -18,7 +18,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -60,7 +62,12 @@ public class WorkOrdersScenario extends EvidenceScenario {
             // the south street.
             Vec3 hands = Vec3.atCenterOf(colony.center()).add(0, 12, 0);
             Vec3 statueViewpoint = Vec3.atBottomCenterOf(colony.center()).add(0, 1, 12);
-            Vec3 terminalViewpoint = Vec3.atBottomCenterOf(colony.center()).add(-4, 1, -4);
+            Direction front = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> server.overworld()
+                            .getBlockState(processor)
+                            .getValue(BlockStateProperties.HORIZONTAL_FACING));
+            Vec3 terminalViewpoint = Vec3.atBottomCenterOf(processor.relative(front, 2));
 
             stand(singleplayer, statueViewpoint, hands);
             context.waitTicks(SETTLE_TICKS);
