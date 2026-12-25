@@ -94,6 +94,17 @@ final class Digging {
      * @param harm       hull points that the rock takes from a dive, on average
      */
     record Work(double dives, double minutes, double dollars, double wrecked, double spare, double harm) {
+        /** What comes of {@code dives}, dug {@link #STARTS} times over. */
+        private static Work of(List<Dive> dives) {
+            return new Work(
+                    dives.size() / (double) STARTS,
+                    dives.stream().mapToDouble(Dive::seconds).sum() / 60 / STARTS,
+                    dives.stream().mapToDouble(Dive::net).sum() / STARTS,
+                    dives.stream().mapToDouble(Dive::wreck).average().orElseThrow(),
+                    dives.stream().mapToDouble(Dive::spare).average().orElseThrow(),
+                    dives.stream().mapToDouble(Dive::harm).average().orElseThrow());
+        }
+
         double dollarsAMinute() {
             return dollars / minutes;
         }
@@ -121,36 +132,46 @@ final class Digging {
         return fit.works().computeIfAbsent(ground, asked -> work(fit, asked));
     }
 
-    /**
-     * Each zone is dug from its top {@link #STARTS} times over, each time a part of a dive further down. The last dive
-     * of a zone is a short one, and how short is chance: without this a pod that lifts a twentieth more could seem to
-     * earn a tenth more, or nothing.
-     */
     private static Work work(RealPods.Fit fit, Ground ground) {
         List<Dive> dives = new ArrayList<>();
         double racked = PodLining.rackSize(0);
         for (int zone = 0; zone < ground.zones().size(); zone++) {
-            // The zone once over without counting it: the bricks at hand settle at what the pod burns and makes there.
-            Digging before = new Digging(ground, zone, 0, racked);
-            double rows = before.dive(fit, null).rows();
-            for (int dive = 1; dive < MOST_DIVES && !before.done; dive++) {
-                before.dive(fit, null);
-            }
-            racked = before.racked;
-            for (int start = 0; start < STARTS; start++) {
-                Digging digging = new Digging(ground, zone, rows * start / STARTS, racked);
-                for (int dive = 0; dive < MOST_DIVES && !digging.done; dive++) {
-                    dives.add(digging.dive(fit, null));
-                }
-                racked = digging.racked;
-            }
+            Dug dug = dig(fit, ground, zone, racked);
+            dives.addAll(dug.dives());
+            racked = dug.racked();
         }
-        return new Work(
-                dives.size() / (double) STARTS,
-                dives.stream().mapToDouble(Dive::seconds).sum() / 60 / STARTS,
-                dives.stream().mapToDouble(Dive::net).sum() / STARTS,
-                dives.stream().mapToDouble(Dive::wreck).average().orElseThrow(),
-                dives.stream().mapToDouble(Dive::spare).average().orElseThrow(),
-                dives.stream().mapToDouble(Dive::harm).average().orElseThrow());
+        return Work.of(dives);
+    }
+
+    /** What {@code fit} makes of one zone of {@code ground}. */
+    static Work wholeZone(RealPods.Fit fit, Ground ground, int zone) {
+        return Work.of(dig(fit, ground, zone, PodLining.rackSize(0)).dives());
+    }
+
+    /** The dives of a zone, and the slag bricks at hand after the last of them. */
+    private record Dug(List<Dive> dives, double racked) {}
+
+    /**
+     * A zone is dug from its top {@link #STARTS} times over, each time a part of a dive further down. The last dive
+     * of a zone is a short one, and how short is chance: without this a pod that lifts a twentieth more could seem to
+     * earn a tenth more, or nothing.
+     */
+    private static Dug dig(RealPods.Fit fit, Ground ground, int zone, double racked) {
+        // The zone once over without counting it: the bricks at hand settle at what the pod burns and makes there.
+        Digging before = new Digging(ground, zone, 0, racked);
+        double rows = before.dive(fit, null).rows();
+        for (int dive = 1; dive < MOST_DIVES && !before.done; dive++) {
+            before.dive(fit, null);
+        }
+        List<Dive> dives = new ArrayList<>();
+        double atHand = before.racked;
+        for (int start = 0; start < STARTS; start++) {
+            Digging digging = new Digging(ground, zone, rows * start / STARTS, atHand);
+            for (int dive = 0; dive < MOST_DIVES && !digging.done; dive++) {
+                dives.add(digging.dive(fit, null));
+            }
+            atHand = digging.racked;
+        }
+        return new Dug(dives, atHand);
     }
 }

@@ -5,59 +5,55 @@
     [
       {
         "block": "deepcharter:ironium_ore",
-        "weight": 20
+        "weight": 22
       },
       {
         "block": "deepcharter:bronzium_ore",
-        "weight": 24
+        "weight": 25
       },
       {
         "block": "deepcharter:silverium_ore",
-        "weight": 10
+        "weight": 6
       },
       {
         "block": "deepcharter:goldium_ore",
-        "weight": 4
+        "weight": 1
       }
     ],
     [
       {
         "block": "deepcharter:ironium_ore",
-        "weight": 20
+        "weight": 11
       },
       {
         "block": "deepcharter:bronzium_ore",
-        "weight": 24
+        "weight": 18
       },
       {
         "block": "deepcharter:silverium_ore",
-        "weight": 10
+        "weight": 31
       },
       {
         "block": "deepcharter:goldium_ore",
-        "weight": 4
+        "weight": 9
       }
     ],
     [
       {
         "block": "deepcharter:ironium_ore",
-        "weight": 20
-      },
-      {
-        "block": "deepcharter:bronzium_ore",
-        "weight": 24
-      },
-      {
-        "block": "deepcharter:silverium_ore",
-        "weight": 12
-      },
-      {
-        "block": "deepcharter:goldium_ore",
         "weight": 4
       },
       {
-        "block": "deepcharter:platinium_ore",
-        "weight": 3
+        "block": "deepcharter:bronzium_ore",
+        "weight": 8
+      },
+      {
+        "block": "deepcharter:silverium_ore",
+        "weight": 30
+      },
+      {
+        "block": "deepcharter:goldium_ore",
+        "weight": 62
       }
     ]
   ],
