@@ -32,9 +32,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The look of layer 3's rock where it is open (#504, ADR 0259): hexagonal columns on every side that faces air, water
- * or anything else but lava that does not fill its cell, standing in front of a dark body that nothing shows through. A shaft
- * shows them as a cavern does, because the rock's sections are drawn again when a block beside it goes: no block of the
- * world changes.
+ * or anything else but lava that does not fill its cell, standing in front of a dark body that nothing shows through.
+ * A shaft shows them as a cavern does, because the rock's sections are drawn again when a block beside it goes: no
+ * block of the world changes.
  *
  * <p>The body fills the cell but for a groove, {@code groove} deep, at each open side, so it is flush with the rock it
  * touches and a wall one block thick is as closed as a cube. A groove goes on into the next block's where that is open
