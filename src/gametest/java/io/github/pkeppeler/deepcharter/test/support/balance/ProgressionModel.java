@@ -27,7 +27,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A charter's whole climb, dive by dive, from its first dive into layer 1 to the last thing that is worth money to a
  * built chassis (#2294, ADR 0222). Each pilot flies {@link Dive} after dive, sells to one account, and at each stop
- * buys the cheapest lasting thing their pod does not have yet. The clock starts as the first pod reaches layer 1.
+ * buys the cheapest lasting thing their pod does not have yet, or the cheapest that mends what the pod is short of for
+ * the next layer, once they can know it (#2488). The clock starts as the first pod reaches layer 1.
  *
  * <p>A pilot works a layer's zones from the top down and starts a new shaft at its floor. They go a layer deeper once
  * their pod is {@link Ready} for it and is the chassis the layer is built for, or once nothing is left to buy that
@@ -41,7 +42,7 @@ public final class ProgressionModel {
 
     /** What a pilot saves for. */
     public enum Shopper {
-        /** Everything their pod can use, the cheapest first. */
+        /** Everything their pod can use, the cheapest first, but for what mends a pod short of something. */
         EVERYTHING,
         /** As {@link #EVERYTHING}, but for suits: it tells what those cost. */
         NO_SUITS,
@@ -93,6 +94,7 @@ public final class ProgressionModel {
      * @param danger         false for rock that hurts no pod
      * @param debt           false when nothing lost comes back on debt
      * @param unsold         a track that nobody sells; null for none
+     * @param ballast        what every pod weighs more than it does
      */
     public record WhatIf(
             double layerOnePrices,
@@ -103,46 +105,52 @@ public final class ProgressionModel {
             Prices prices,
             boolean danger,
             boolean debt,
-            @Nullable ComponentTrack unsold) {
+            @Nullable ComponentTrack unsold,
+            double ballast) {
         /** The game as it is. */
         public static final WhatIf AS_IT_IS =
-                new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE, true, true, null);
+                new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE, true, true, null, 0);
 
         /** Layer 1's parts, all but the first scanner, at {@code times} their price. */
         public WhatIf withLayerOnePricesTimes(double times) {
-            return new WhatIf(times, wallGold, towJob, layers, luck, prices, danger, debt, unsold);
+            return new WhatIf(times, wallGold, towJob, layers, luck, prices, danger, debt, unsold, ballast);
         }
 
         public WhatIf withoutWallGold() {
-            return new WhatIf(layerOnePrices, false, towJob, layers, luck, prices, danger, debt, unsold);
+            return new WhatIf(layerOnePrices, false, towJob, layers, luck, prices, danger, debt, unsold, ballast);
         }
 
         public WhatIf withoutTowJob() {
-            return new WhatIf(layerOnePrices, wallGold, false, layers, luck, prices, danger, debt, unsold);
+            return new WhatIf(layerOnePrices, wallGold, false, layers, luck, prices, danger, debt, unsold, ballast);
         }
 
         public WhatIf withLayers(int most) {
-            return new WhatIf(layerOnePrices, wallGold, towJob, most, luck, prices, danger, debt, unsold);
+            return new WhatIf(layerOnePrices, wallGold, towJob, most, luck, prices, danger, debt, unsold, ballast);
         }
 
         WhatIf withLuck(Luck drawn) {
-            return new WhatIf(layerOnePrices, wallGold, towJob, layers, drawn, prices, danger, debt, unsold);
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, drawn, prices, danger, debt, unsold, ballast);
         }
 
         public WhatIf withPrices(Prices others) {
-            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, others, danger, debt, unsold);
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, others, danger, debt, unsold, ballast);
         }
 
         public WhatIf withoutDanger() {
-            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, false, debt, unsold);
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, false, debt, unsold, ballast);
         }
 
         public WhatIf withoutDebt() {
-            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, danger, false, unsold);
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, danger, false, unsold, ballast);
         }
 
         WhatIf without(ComponentTrack track) {
-            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, danger, debt, track);
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, danger, debt, track, ballast);
+        }
+
+        /** Every pod with {@code mass} more on it than it has, on every dive. */
+        public WhatIf withBallast(double mass) {
+            return new WhatIf(layerOnePrices, wallGold, towJob, layers, luck, prices, danger, debt, unsold, mass);
         }
 
         /** True when a crew with no money gets a lost pod of {@code chassis} back at once. */
@@ -175,14 +183,14 @@ public final class ProgressionModel {
     }
 
     /** The key of {@link #GROUNDS}: to read a layer's files again for every climb takes longer than the climbs. */
-    private record Asked(Pilot pilot, int layer, boolean wallGold, boolean danger, Prices prices) {}
+    private record Asked(Pilot pilot, int layer, boolean wallGold, boolean danger, Prices prices, double ballast) {}
 
     private static final Map<Asked, Digging.Ground> GROUNDS = new HashMap<>();
 
     /** {@code layer} as {@code whatIf} has it. */
     static Digging.Ground ground(Pilot pilot, int layer, WhatIf whatIf) {
         return GROUNDS.computeIfAbsent(
-                new Asked(pilot, layer, whatIf.wallGold(), whatIf.danger(), whatIf.prices()),
+                new Asked(pilot, layer, whatIf.wallGold(), whatIf.danger(), whatIf.prices(), whatIf.ballast()),
                 asked -> readGround(pilot, layer, whatIf));
     }
 
@@ -193,7 +201,7 @@ public final class ProgressionModel {
                 .map(zone -> whatIf.wallGold() ? zone : zone.withoutWallGold())
                 .map(zone -> whatIf.danger() ? zone : zone.withoutDanger())
                 .toList();
-        return new Digging.Ground(pilot, layer, zones, whatIf.prices());
+        return new Digging.Ground(pilot, layer, zones, whatIf.prices(), whatIf.ballast());
     }
 
     /**
@@ -554,16 +562,51 @@ public final class ProgressionModel {
     }
 
     /**
-     * The cheapest thing the pilot can use and does not have, of what their kind buys first while there is any. At the
-     * same price it is a restore, else the first of {@link Buy#all}.
+     * What the pilot buys next, and saves for until they can: the cheapest of what their kind buys first while there is
+     * any, else of what mends a pod that is short of something for the next layer ({@link #mending}), else of all that
+     * their pod can use. At the same price it is a restore, else the first of {@link Buy#all}.
      */
     private Optional<Buy> next(Pod pod, Pod lead, List<Buy> wares) {
-        return wares.stream()
+        List<Buy> wanted = wares.stream()
                 .filter(buy -> wants(pod, buy) && (pod == lead || lead.owned.contains(buy.id())))
-                .min(Comparator.comparing((Buy buy) -> !shopper.leads(buy))
-                        .thenComparingDouble(whatIf::price)
-                        // (A) Of two at one price the next chassis, which takes them deeper, before any part.
-                        .thenComparing(buy -> !(buy instanceof Buy.Restore)));
+                .toList();
+        List<Buy> first = wanted.stream().filter(shopper::leads).toList();
+        if (!first.isEmpty()) {
+            return first.stream().min(cheapest(whatIf::price));
+        }
+        return mending(pod, wanted).stream()
+                .min(cheapest(buy -> whatIf.price(buy) + hopperFor(pod, buy)))
+                .or(() -> wanted.stream().min(cheapest(whatIf::price)));
+    }
+
+    /** (A) Of two at one price the next chassis, which takes them deeper, before any part. */
+    private static Comparator<Buy> cheapest(ToDoubleFunction<Buy> price) {
+        return Comparator.comparingDouble(price).thenComparing(buy -> !(buy instanceof Buy.Restore));
+    }
+
+    /**
+     * What of {@code wanted} brings a figure that is short for the next layer to what is asked, or a good step closer
+     * ({@link Ready#mends}). Empty when the pod is ready, when no part does, while the pod is not the next layer's
+     * chassis, and in a layer where the pilot cannot know yet ({@link Assumption#MENDS_FROM_LAYER}).
+     */
+    private List<Buy> mending(Pod pod, List<Buy> wanted) {
+        int next = pod.layer() + 1;
+        if (!pilot.mendsIn(pod.layer()) || next > whatIf.layers() || !Ready.chassisFits(pod.chassis, next)) {
+            return List.of();
+        }
+        Digging.Ground ground = layers.get(next - 1);
+        Ready now = Ready.forLayer(pod.fit(), ground);
+        if (now.is(pilot)) {
+            return List.of();
+        }
+        // A liner or a shield was bought and is of no use yet.
+        if (wanted.contains(HOPPER)) {
+            return List.of(HOPPER);
+        }
+        return wanted.stream()
+                .filter(buy ->
+                        Ready.forLayer(Questions.after(pod.fit(), buy), ground).mends(now, pilot))
+                .toList();
     }
 
     /** What the hopper costs that {@code buy} is of no use without: a pilot buys the two at one stop. */

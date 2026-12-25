@@ -161,6 +161,7 @@ sealed interface Buy {
             Map.entry(ComponentTrack.MAP_ABOVE, 2),
             Map.entry(ComponentTrack.MAP_OUTLINES, 2),
             Map.entry(ComponentTrack.MAP_CREW, 2),
+            Map.entry(ComponentTrack.MAP_XRAY, 3),
             Map.entry(ComponentTrack.LISTENER, 3));
 
     /** The parts that do nothing without slag brick, which only a pod with a spoil hopper has. */

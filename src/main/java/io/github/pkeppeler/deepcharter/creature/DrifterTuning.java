@@ -11,12 +11,18 @@ import java.util.List;
  * @param driftSpeed      blocks a tick it drifts toward a noise
  * @param wanderSpeed     blocks a tick it drifts when nothing makes a noise
  * @param noise           what each noise draws them from
- * @param armTicks        ticks it must be drawn without a break before it can burst on touch: the tell, at least 3 seconds
+ * @param armTicks        ticks it swells before it can burst on touch: the tell, at least 3 seconds. A tick in which it
+ *                        hears nothing does not count
+ * @param noticeTicks     ticks a person or a pod must have been within reach of the swell before it bursts on them,
+ *                        however long it has been full for someone else
+ * @param sinkPerTick     ticks of its swell it loses each tick once it is no longer drawn
+ * @param huskTicks       ticks the torn body plays its burst, harming and blocking nothing, before it is gone
  * @param calmTicks       ticks after the last noise it heard that it counts as drawn; then it drifts on, harmless
  * @param touchBlocks     how far past its skin a pod or a person must be to touch it
  * @param drilledBeside   a drifter this close to the hull (the gap between the two boxes) of a pod that is drilling bursts
  * @param hissTicks       ticks between hisses, at most; the hiss is the tell by ear
- * @param cloud           the spore gas
+ * @param bodies          the size of each {@link DrifterVariant} and of the gas it leaves, in the variants' order
+ * @param cloud           the spore gas, whatever the form
  * @param spawn           how they appear
  * @param alarm           what a kill does to the zone
  */
@@ -26,22 +32,53 @@ public record DrifterTuning(
         double wanderSpeed,
         Noise noise,
         int armTicks,
+        int noticeTicks,
+        int sinkPerTick,
+        int huskTicks,
         int calmTicks,
         double touchBlocks,
         double drilledBeside,
         int hissTicks,
+        List<Body> bodies,
         Cloud cloud,
         Spawn spawn,
         Alarm alarm) {
     public static final DrifterTuning DEFAULT = new DrifterTuning(
-            4f, 0.08, 0.02, Noise.DEFAULT, 60, 40, 0.2, 2.5, 80, Cloud.DEFAULT, Spawn.DEFAULT, Alarm.DEFAULT);
+            4f,
+            0.08,
+            0.02,
+            Noise.DEFAULT,
+            60,
+            20,
+            2,
+            10,
+            40,
+            0.2,
+            2.5,
+            80,
+            List.of(
+                    // The bell and its lobes; the tendrils hang below it.
+                    new Body(1.6, 1.4, 0.97, 4.5),
+                    // The bag and its gills.
+                    new Body(1.8, 1.8, 0.28, 5.5),
+                    // The middle of the string, whose ends trail past it.
+                    new Body(1.2, 1.2, 1.03, 3.5)),
+            Cloud.DEFAULT,
+            Spawn.DEFAULT,
+            Alarm.DEFAULT);
 
     public DrifterTuning {
+        bodies = List.copyOf(bodies);
         if (maxHealth <= 0
                 || driftSpeed <= 0
                 || wanderSpeed < 0
                 || wanderSpeed >= driftSpeed
                 || armTicks < 60
+                || noticeTicks < 0
+                || noticeTicks > armTicks
+                || sinkPerTick < 1
+                || huskTicks < 1
+                || bodies.size() != DrifterVariant.values().length
                 || calmTicks < 1
                 || touchBlocks < 0
                 || drilledBeside <= 0
@@ -86,20 +123,35 @@ public record DrifterTuning(
     }
 
     /**
-     * The gas a burst leaves.
+     * The size of one form, which follows its drawn body ({@code tools/drifter_forms}).
      *
-     * @param radius        blocks from where it burst
+     * @param width     blocks across, of the box that is touched, hit and stopped by rock
+     * @param height    blocks from the box's bottom to its top
+     * @param hang      blocks over the ground it carries the box where it can, for what trails below it
+     * @param gasRadius blocks its gas reaches from the middle of the box
+     */
+    public record Body(double width, double height, double hang, double gasRadius) {
+        public Body {
+            if (width <= 0 || height <= 0 || hang < 0 || gasRadius <= 0) {
+                throw new IllegalArgumentException("drifter body out of range: " + this);
+            }
+        }
+    }
+
+    /**
+     * The gas a burst leaves. How far it reaches is the form's ({@link Body#gasRadius}).
+     *
      * @param ticks         how long it hangs
      * @param hullPerSecond hull a pod loses a second while its box is in the gas, for each cloud
      * @param poisonTicks   a person on foot in the gas is poisoned for this long, renewed each look
      * @param blindTicks    and blinded for this long
      * @param lookTicks     ticks between two looks at who is in the gas
      */
-    public record Cloud(double radius, int ticks, float hullPerSecond, int poisonTicks, int blindTicks, int lookTicks) {
-        public static final Cloud DEFAULT = new Cloud(4.5, 160, 3f, 80, 40, 10);
+    public record Cloud(int ticks, float hullPerSecond, int poisonTicks, int blindTicks, int lookTicks) {
+        public static final Cloud DEFAULT = new Cloud(160, 3f, 80, 40, 10);
 
         public Cloud {
-            if (radius <= 0 || ticks < 1 || hullPerSecond <= 0 || poisonTicks < 1 || blindTicks < 1 || lookTicks < 1) {
+            if (ticks < 1 || hullPerSecond <= 0 || poisonTicks < 1 || blindTicks < 1 || lookTicks < 1) {
                 throw new IllegalArgumentException("cloud tuning out of range: " + this);
             }
         }
@@ -174,6 +226,19 @@ public record DrifterTuning(
                 throw new IllegalArgumentException("alarm tuning out of range: " + this);
             }
         }
+    }
+
+    /** The size of {@code variant}. */
+    public Body body(DrifterVariant variant) {
+        return bodies.get(variant.ordinal());
+    }
+
+    /**
+     * How far off, past where it would burst, a drifter begins to swell: what it drifts while it swells, so that it is
+     * full as it arrives.
+     */
+    public double swellBlocks() {
+        return driftSpeed * armTicks;
     }
 
     /** The hull a pod loses for each tick it sits in one cloud. */

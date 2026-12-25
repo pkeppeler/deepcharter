@@ -52,7 +52,7 @@ Each judgment is a line of `Assumption` with its reason, and the `assumption` li
 
 **Danger** is gas, lava and falls, counted on real terrain (`balance/cave-ore.txt`). What a hit takes is the game's own sum for that pod with its parts. A pilot turns back with 40% of the hull left, and a wreck is towed home and restored, in time and money.
 
-**The pilot** (A) buys the cheapest thing their pod can use, once what it needs is there (a spoil hopper comes with the first liner or shield, and a larger slag rack after them), works a layer from the top down, and goes deeper once ready. Of two things at one price the next chassis comes before a part. They build the outposts on the floors of layers 1 and 3, find the Prospector and the Badger with their catalysts, and fly the tow job after their second dive. A crew flies a pod each and fits out one first.
+**The pilot** (A) buys the cheapest thing their pod can use, once what it needs is there (a spoil hopper comes with the first liner or shield, and a larger slag rack after them), works a layer from the top down, and goes deeper once ready. Below layer 1, a pod that has the next layer's chassis but is short of haul, tank or safety there gets the cheapest part that mends it first, and the pilot saves for that. Of two things at one price the next chassis comes before a part. They build the outposts on the floors of layers 1 and 3, find the Prospector and the Badger with their catalysts, and fly the tow job after their second dive. A crew flies a pod each and fits out one first.
 
 **Luck** moves a charter by about one dive either way (`CaveOreSurveyTest` rolls 200 of them).
 

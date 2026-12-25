@@ -513,6 +513,23 @@
       "...kkkkkkkk",
       "",
       ""]}},
+    "item/part_map_xray": {"template": "sprite", "args": {"legend": {"h": "steel.5", "l": "steel.4", "m": "steel.3", "k": "steel.1", "e": "cold.1", "s": "signal.4", "t": "signal.3", "c": "cold.4"}, "rows": [
+      "",
+      ".hhhhhhhhhhhhhh",
+      ".heeeeecceeeeel",
+      ".heeecceecceeel",
+      ".hecceesteeccel",
+      ".heceeccsceecel",
+      ".heceeesteeecel",
+      ".hecssssttttcel",
+      ".heceeecceeecel",
+      ".hecceecceeccel",
+      ".heeecceecceeel",
+      ".heeeeecceeeeel",
+      ".llllllllllllll",
+      ".....mmmm",
+      "...kkkkkkkk",
+      ""]}},
     "item/part_return_gauge": {"template": "sprite", "args": {"legend": {
       "h": "steel.5", "l": "steel.4", "m": "steel.3", "d": "steel.2", "k": "steel.1", "e": "cold.1", "N": "signal.4", "n": "signal.3", "B": "brass.4", "b": "brass.3"}, "rows": [
       "",

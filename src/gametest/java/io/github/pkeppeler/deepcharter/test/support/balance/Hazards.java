@@ -33,6 +33,7 @@ final class Hazards {
     private final PodEntity pod;
     private final HullChance hull;
     private final double racked;
+    private final double ballast;
     private double bricks;
     private double quenches;
     private double quenched;
@@ -44,8 +45,12 @@ final class Hazards {
     /** True with a hopper and a part that takes its bricks. With no such part the pilot dumps the spoil. */
     private final boolean brickMade;
 
-    /** @param racked slag bricks at hand on leaving, of which the pod takes what its rack holds */
-    Hazards(Pilot pilot, RealPods.Fit fit, double racked) {
+    /**
+     * @param racked  slag bricks at hand on leaving, of which the pod takes what its rack holds
+     * @param ballast what the pod weighs more than it does
+     */
+    Hazards(Pilot pilot, RealPods.Fit fit, double racked, double ballast) {
+        this.ballast = ballast;
         this.pilot = pilot;
         this.fit = fit;
         this.pod = fit.pod();
@@ -75,10 +80,10 @@ final class Hazards {
         return Math.min(PodLining.rackSize(pod), bricks + spoil / PodLiningTuning.DEFAULT.spoilPerBrick());
     }
 
-    /** What the hopper's spoil, the rack's bricks and any dead weight weigh now. */
+    /** What the hopper's spoil, the rack's bricks, the ballast and any dead weight weigh now. */
     double extraMass() {
         PodLiningTuning lining = PodLiningTuning.DEFAULT;
-        return fit.deadWeight() + spoil * lining.spoilMass() + bricks * lining.brickMass();
+        return ballast + fit.deadWeight() + spoil * lining.spoilMass() + bricks * lining.brickMass();
     }
 
     /** The drill has bored {@code blocks} of waste rock: a hopper keeps them for brick while its bay has room. */

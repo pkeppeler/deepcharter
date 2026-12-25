@@ -624,7 +624,7 @@ public final class Hangar {
         boolean givenBack = !towing && TowJob.returnTug(server, pod, crew);
         pod.ejectPassengers();
         PodTug.retire(pod, PodReason.TAKEN_BACK);
-        TowJob.tugDocked(server);
+        TowJob.tugDocked(server, brought);
         // A wreck stays where it fell, in the console's reach.
         List<PodEntity> working =
                 brought.stream().filter(towed -> !Wrecks.isWreck(towed)).toList();

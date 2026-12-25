@@ -756,7 +756,7 @@ public class SpecSheetsTest {
                                 ScannerTuning.DEFAULT.area(fitted).down()));
                     case LIGHTS -> List.of(Integer.toString(PodLights.partLevel(pod)));
                     case CONSOLE -> List.of(figure(UpgradeTuning.DEFAULT.ratio(track, fitted) * 100f));
-                    case SPOIL_HOPPER, MAP_MEMORY, MAP_ABOVE, MAP_OUTLINES, MAP_CREW -> List.of();
+                    case SPOIL_HOPPER, MAP_MEMORY, MAP_ABOVE, MAP_OUTLINES, MAP_CREW, MAP_XRAY -> List.of();
                     case LINER ->
                         List.of(Integer.toString(
                                 PodLinerTuning.DEFAULT.tier(fitted).ringEverySlabs()));

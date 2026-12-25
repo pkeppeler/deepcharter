@@ -130,6 +130,7 @@ public record Dive(
      * @param racked     slag bricks at hand on leaving
      * @param luck       what each ore taken off a wall is; null for the average of the walls
      * @param prices     what everything costs and pays
+     * @param ballast    what the pod weighs more than it does
      */
     static Dive run(
             Pilot pilot,
@@ -141,7 +142,8 @@ public record Dive(
             double walls,
             double racked,
             @Nullable Luck luck,
-            Prices prices) {
+            Prices prices,
+            double ballast) {
         Chassis chassis = fit.chassis();
         PodStats stats = fit.stats();
         double shaft = rowsAbove(layer) + rowsBefore;
@@ -163,7 +165,7 @@ public record Dive(
         double leastClimb = pilot.get(Assumption.LEAST_CLIMB) * EarlyRunModel.climbSpeed(stats, 0f);
         double waste = 1 - zone.chanceInRock();
         double oreInSlab = 1 - Math.pow(waste, chassis.slabCells());
-        Hazards hazards = new Hazards(pilot, fit, racked);
+        Hazards hazards = new Hazards(pilot, fit, racked, ballast);
         double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft), (float) hazards.extraMass());
         double turnBack = pilot.get(Assumption.TURN_BACK);
         Sum sum = new Sum(prices, layer, zone.companyRock() ? pilot.get(Assumption.CHARGES) : 0);

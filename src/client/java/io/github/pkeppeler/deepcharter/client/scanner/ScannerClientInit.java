@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
+import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayView;
 import io.github.pkeppeler.deepcharter.scanner.SurveySlipItem;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
@@ -17,6 +18,7 @@ public final class ScannerClientInit {
         ScannerHud.init();
         ScannerViewKeys.register();
         ClientExplored.init();
+        XrayView.init();
         ClientCrew.init();
         // What a survey slip does when read (#1653), after its spec line.
         ItemTooltipCallback.EVENT.register(
