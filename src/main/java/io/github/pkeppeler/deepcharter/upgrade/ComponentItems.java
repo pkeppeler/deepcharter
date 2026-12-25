@@ -9,10 +9,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -75,6 +77,11 @@ public final class ComponentItems {
     /** The track a stack is a part of, if it is one of ours. */
     public static Optional<ComponentTrack> trackOf(ItemStack stack) {
         return stack.getItem() instanceof ComponentItem part ? Optional.of(part.track()) : Optional.empty();
+    }
+
+    /** How a loose part goes on a pod (#2482). The pod screen takes it off the tooltip of a part that is on one. */
+    public static Component fitLine() {
+        return Component.translatable("item.deepcharter.part.fit").withStyle(ChatFormatting.GRAY);
     }
 
     /** The label of a part stack. Empty for a stack that is not a part or has no label (for example one given by a command). */

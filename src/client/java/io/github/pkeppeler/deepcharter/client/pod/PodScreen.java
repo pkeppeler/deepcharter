@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtMenuScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
-import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeClientRegistry;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import io.github.pkeppeler.deepcharter.ore.LooseOre;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
@@ -495,7 +494,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             lines.add(replaces(stack).orElseGet(PodMenu::fittedForGood));
         }
         if (hovered != null && isPart(hovered)) {
-            lines.remove(UpgradeClientRegistry.fitLine());
+            lines.remove(ComponentItems.fitLine());
             ComponentItems.trackOf(stack).ifPresent(track -> lines.addAll(menu.conditionLines(track)));
         }
         return lines;
