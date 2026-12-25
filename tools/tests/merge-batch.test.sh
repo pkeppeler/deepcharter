@@ -328,6 +328,17 @@ printed "preflight drop: the others merged" "merged:  #1 #3"
 if [[ $(main_subjects) == "Title 1 (#1)|Title 3 (#3)|" ]]; then pass "preflight drop: main has only the passing PRs"; else fail "preflight drop: $(main_subjects)"; fi
 not_logged "preflight drop: the refused PR is never closed" "pulls/2 -f state=closed"
 
+if [[ $out != *"this clone is shallow"* ]]; then pass "full clone: nothing said of its history"; else fail "full clone: nothing said of its history ($out)"; fi
+# A shallow clone: the wait for its history is announced before the preflights, whose output is captured.
+reset
+mkpr 1
+: >"$ST/pre_fail.1"
+git -C "$work/repo" rev-parse HEAD >"$work/repo/.git/shallow"
+run_b --solo "shallow" 1
+rm "$work/repo/.git/shallow"
+printed "shallow clone: says the fetch may take minutes, before the preflight" "batch: this clone is shallow: a worldgen PR's cost check may fetch the whole history first, which can take minutes, once per clone
+batch: preflight PR #1"
+
 # --- a PR that conflicts is dropped, never resolved ---
 reset
 mkpr 1 shared.txt "ONE"; mkpr 2 shared.txt "TWO"; mkpr 3

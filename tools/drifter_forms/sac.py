@@ -48,7 +48,7 @@ def sag(y):
 def body_centre(y):
     """Where the middle of the body is at height y: the lower it hangs, the further it leans to one side, with a lump or
     two."""
-    u = sag(y) ** 1.5
+    u = math.pow(sag(y), 1.5)
     # Above the middle the top slumps the other way, so that the whole bag is bent.
     crumple = max(0.0, (y - CENTRE - 3.0) / (SHOULDER - 3.0))
     return (
@@ -106,7 +106,7 @@ def seam_x(y):
 
 def seam_half(y):
     """Half the seam's gap at height y: shut at its top, widest low down."""
-    return 0.25 + 1.5 * sag(y) ** 1.3
+    return 0.25 + 1.5 * math.pow(sag(y), 1.3)
 
 
 def paint_skin(t):

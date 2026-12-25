@@ -95,6 +95,8 @@ source "$root/tools/lib/adr.sh"
 source "$root/tools/lib/generated-paths.sh"
 # shellcheck source=lib/branch-delete.sh
 source "$root/tools/lib/branch-delete.sh"
+# shellcheck source=lib/cost-paths.sh
+source "$root/tools/lib/cost-paths.sh"
 
 merged=()
 dropped=()
@@ -568,6 +570,8 @@ process_group() {
 
 # --- preflight ---
 passing=()
+note=$(shallow_cost_note)
+[[ -z $note ]] || say "$note"
 for n in "$@"; do
   say "preflight PR #$n"
   rc=0
