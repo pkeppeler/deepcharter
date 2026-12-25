@@ -20,10 +20,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Evidence scenario "columnar-surfaces" (#504): layer 3's rock where it is open, by lamp. A generated cavern's wall, a
- * shaft cut through solid basalt with ore in it, that shaft flooded, the thin rock between two shafts, a shaft in the Spore
- * Fields, and a shaft down
- * through layer 3's floor into layer 4's top. It logs the faces each view's rock is drawn with.
+ * Evidence scenario "columnar-surfaces" (#504): layer 3's rock where it is open, by lamp. A generated cavern's wall,
+ * a shaft cut through solid basalt with ore in it, that shaft flooded, the thin rock between two shafts, a shaft in
+ * the Spore Fields, and a shaft down through layer 3's floor into layer 4's top. It logs the faces each view's rock
+ * is drawn with.
  */
 public class ColumnarSurfacesScenario extends EvidenceScenario {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarSurfacesScenario.class);

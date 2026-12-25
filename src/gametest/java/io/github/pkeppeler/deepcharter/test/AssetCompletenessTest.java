@@ -36,12 +36,12 @@ import org.jspecify.annotations.Nullable;
  * replace. The checks start from the registries, so a new registration with no assets fails here instead of showing as a
  * purple-black cube.
  *
- * <p>A block needs a blockstate with a variant for each of its states; an item needs an item definition; each model they name must
- * exist, so must its parent, and so must every texture the models list, glow layers included. A connected casing
- * ({@code "fabric:type": "deepcharter:connected"}, ADR 0037) needs its five tiles, and rock in
- * columns ({@code "deepcharter:column_faces"}, ADR 0259) its two looks and its body. A texture taller than it is wide is an animation:
- * it needs a {@code .png.mcmeta} with an {@code animation}, and a whole number of square frames. Vanilla ids (the {@code minecraft}
- * namespace) are not ours to check.
+ * <p>A block needs a blockstate with a variant for each of its states; an item needs an item definition; each model
+ * they name must exist, so must its parent, and so must every texture the models list, glow layers included. A
+ * connected casing ({@code "fabric:type": "deepcharter:connected"}, ADR 0037) needs its five tiles, and rock in
+ * columns ({@code "deepcharter:column_faces"}, ADR 0259) its two looks and its body. A texture taller than it is wide
+ * is an animation: it needs a {@code .png.mcmeta} with an {@code animation}, and a whole number of square frames.
+ * Vanilla ids (the {@code minecraft} namespace) are not ours to check.
  */
 public class AssetCompletenessTest {
     /**
@@ -161,8 +161,9 @@ public class AssetCompletenessTest {
     }
 
     /**
-     * Every string under a key called "model", at any depth (a blockstate's variants and parts, an item definition's tree),
-     * into {@code models}; the textures a custom model type names into {@code textures}. Any other custom model type is a problem.
+     * Every string under a key called "model", at any depth (a blockstate's variants and parts, an item definition's
+     * tree), into {@code models}; the textures a custom model type names into {@code textures}. Any other custom
+     * model type is a problem.
      */
     private static void collectRefs(
             List<String> problems, String owner, JsonElement json, List<String> models, List<String> textures) {
