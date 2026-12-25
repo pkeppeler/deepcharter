@@ -197,6 +197,10 @@ public class ScanMarksScenario extends EvidenceScenario {
         context.getInput().resizeWindow(640, 480);
         context.waitTicks(10);
         resizedStill(context, "scan-marks-3d-small");
+        // With a cut of the player's own, which X would keep, the line on the vault names C too.
+        context.runOnClient(client -> map.moveTo(map.crosshair().offset(6, -2, 6)));
+        context.waitTicks(3);
+        resizedStill(context, "scan-marks-3d-cut");
         context.runOnClient(client -> ExploredXrayProbe.forgetHowItWasLeft());
         close(context);
     }

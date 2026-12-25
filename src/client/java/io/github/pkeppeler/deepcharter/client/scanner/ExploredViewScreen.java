@@ -179,8 +179,8 @@ public final class ExploredViewScreen extends Screen {
     /** Whether the large view shows the mine in 3D. */
     private boolean in3d;
 
-    /** The crosshair as it was when the 3D view was shown. */
-    private BlockPos cutBefore3d;
+    /** Whether the player put the crosshair where it is: not the pod's place, nor the scan's that X led to. */
+    private boolean cutIsTheirs;
 
     /** Whether the player asked for 3D where it cannot be drawn, until they do something else. */
     private boolean saysRefused;
@@ -261,13 +261,12 @@ public final class ExploredViewScreen extends Screen {
         ClientExplored.show(ridden.level().dimension());
         ClientExplored.showCrew(features.crew());
         this.crosshair = pod;
-        this.cutBefore3d = pod;
         this.in3d = leftIn3d && features.xray();
         this.large = features.fromAbove() ? MapPlane.WEST_EAST : MapPlane.along(ridden.getDirection());
         for (MapPlane plane : MapPlane.values()) {
             pictures.put(plane, new ExploredPicture(plane));
         }
-        moveTo(pod);
+        centreOn(pod);
     }
 
     /** Shown for the first time, or again once the waypoint list over it has closed. */
@@ -342,15 +341,14 @@ public final class ExploredViewScreen extends Screen {
         switch (tool) {
             case VIEW -> {
                 if (in3d
-                        && crosshair.equals(cutBefore3d)
+                        && !cutIsTheirs
                         && ScanMarks.current()
                                 .filter(ExploredViewScreen::isVaultMarked)
                                 .isPresent()) {
-                    // The 3D view has sent the player here for the vault: only the scan's own view, cut at it, has it.
-                    // A cut that they have set since is what they come for instead.
+                    // As the line on the vault says: only the scan's own view, cut at it, has it.
                     ScanSlice scanned = scan().orElseThrow();
                     large = MapPlane.along(scanned.facing());
-                    moveTo(scanned.origin());
+                    centreOn(scanned.origin());
                 }
                 show3d(!in3d);
             }
@@ -363,7 +361,7 @@ public final class ExploredViewScreen extends Screen {
     }
 
     private void toPod() {
-        pod().ifPresent(pod -> moveTo(pod.blockPosition()));
+        pod().ifPresent(pod -> centreOn(pod.blockPosition()));
     }
 
     /** Shows the mine in 3D in the large view, or its flat view again. A pod without the x-ray has no 3D. */
@@ -371,7 +369,6 @@ public final class ExploredViewScreen extends Screen {
         boolean can = features.xray() && !xray.isRefused();
         saysRefused = show && features.xray() && !can;
         if (show && can && !in3d) {
-            cutBefore3d = crosshair;
             Pane pane = panes().getFirst();
             xray.scaleTo(pane.height(), perBlock());
             xray.open(middle3d());
@@ -391,9 +388,21 @@ public final class ExploredViewScreen extends Screen {
         return new Vec3(x, y, z);
     }
 
-    /** Puts the crosshair, and the middle of the view, at {@code pos}. */
+    /** Puts the crosshair, and the middle of the view, at {@code pos}, as the player's own choice. */
     public void moveTo(BlockPos pos) {
+        centreOn(pos);
+        cutIsTheirs = true;
+    }
+
+    private void cutAt(BlockPos pos) {
         crosshair = pos;
+        cutIsTheirs = true;
+    }
+
+    /** Puts the crosshair, and the middle of the view, at {@code pos}, which the player did not choose. */
+    private void centreOn(BlockPos pos) {
+        crosshair = pos;
+        cutIsTheirs = false;
         look(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
 
@@ -1039,7 +1048,11 @@ public final class ExploredViewScreen extends Screen {
         List<ScanMarks.Line> lines = new ArrayList<>(marks.lines());
         if (isVaultMarked(marks)) {
             lines.add(new ScanMarks.Line(
-                    Component.translatable("screen.deepcharter.explored.vault_flat"),
+                    // X keeps a cut of the player's own, and the pod's key lets go of it.
+                    cutIsTheirs
+                            ? Component.translatable(
+                                    "screen.deepcharter.explored.vault_flat.pod", ScannerViewScreen.CENTRE_KEY_NAME)
+                            : Component.translatable("screen.deepcharter.explored.vault_flat"),
                     ScanMarks.colour(ScanMarks.Kind.VAULT)));
         }
         int row = pane.bottom() - 2 * CLEAR - LETTERS;
@@ -1184,12 +1197,15 @@ public final class ExploredViewScreen extends Screen {
                 .filter(blocks -> blocks * perBlock >= RULER_GAP)
                 .findFirst()
                 .orElse(RULER_STEPS[RULER_STEPS.length - 1]);
+        List<ScreenPosition> marked = new ArrayList<>();
         // From the first whole step at or under the top, which is over sea level where the pod is.
         for (int depth = -Math.floorDiv(post.top() - surface, step) * step;
                 surface - depth >= post.bottom();
                 depth += step) {
             int row = surface - depth;
-            seenAt(pane, post.at(row + 0.5)).ifPresent(on -> {
+            // The post's far end has less room than where it was measured, and next to none seen from above.
+            seenAt(pane, post.at(row + 0.5)).filter(on -> isApart(on, marked)).ifPresent(on -> {
+                marked.add(on);
                 int px = on.x();
                 int py = on.y();
                 graphics.fill(px - 2, py, px + 3, py + 1, XrayLook.current().postColor());
@@ -1200,6 +1216,11 @@ public final class ExploredViewScreen extends Screen {
                 }
             });
         }
+    }
+
+    /** Whether {@code at} is as far from all of {@code others} as two depths have to be. */
+    private static boolean isApart(ScreenPosition at, List<ScreenPosition> others) {
+        return others.stream().allMatch(other -> Math.hypot(at.x() - other.x(), at.y() - other.y()) >= RULER_GAP);
     }
 
     /** A line between two places of the mine, over all that is drawn of it. */
@@ -2416,7 +2437,7 @@ public final class ExploredViewScreen extends Screen {
             return true;
         }
         Optional<MapPlane> on = paneAt(event.x(), event.y()).map(Pane::plane);
-        clickedAt(event.x(), event.y()).ifPresent(at -> crosshair = at);
+        clickedAt(event.x(), event.y()).ifPresent(this::cutAt);
         on.filter(plane -> plane != large).ifPresent(plane -> {
             enlarge(plane.ordinal() + 1);
             moveTo(crosshair);
@@ -2482,7 +2503,7 @@ public final class ExploredViewScreen extends Screen {
         }
         if (minecraft.hasShiftDown() && features.fromAbove()) {
             MapPlane plane = paneAt(mouseX, mouseY).map(Pane::plane).orElse(large);
-            crosshair = plane.pos(plane.across(crosshair), plane.down(crosshair), plane.depth(crosshair) + steps);
+            cutAt(plane.pos(plane.across(crosshair), plane.down(crosshair), plane.depth(crosshair) + steps));
             return true;
         }
         Pane pane = panes().getFirst();
@@ -2533,7 +2554,7 @@ public final class ExploredViewScreen extends Screen {
 
     /** Moves the crosshair to the height {@code to}, in the world, and the flat view with it: the 3D view stays. */
     private void level(int to) {
-        crosshair = crosshair.atY(Math.clamp(to, level().getMinY(), level().getMaxY()));
+        cutAt(crosshair.atY(Math.clamp(to, level().getMinY(), level().getMaxY())));
         if (!is3d(panes().getFirst())) {
             y = crosshair.getY() + 0.5;
         }

@@ -20,22 +20,30 @@ import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayOreFile;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
 import io.github.pkeppeler.deepcharter.test.support.XrayMapScene;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -46,6 +54,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Client GameTest for the explored mine in 3D (#2292) on the map: only with its part, by its key and its buttons, what
@@ -63,6 +73,24 @@ public class XrayViewClientTest implements FabricClientGameTest {
     private static final int FAR_OFF = -29_000;
 
     private static final int DRAG = 30;
+
+    /** Low in the campaign world, for a post with several steps of the longest kind. */
+    private static final int DEEP = -1990;
+
+    /** GUI pixels between two depths on the post, at the least, and the longest step in blocks. */
+    private static final int DEPTHS_APART = 24;
+
+    private static final int LONGEST_STEP = 500;
+
+    /** More steps of the wheel, and more degrees, than there are from one end to the other. */
+    private static final int WHOLE_WAY = 40;
+
+    private static final int ALL_DEGREES = 180;
+
+    /** GUI pixels from a name to the middle of the crewmate under it, and how far from the pod one is looked for. */
+    private static final int MATE_UNDER = 8;
+
+    private static final int REACH = 24;
 
     private static final String REFUSED = "NO 3D ON THIS COMPUTER";
 
@@ -105,6 +133,9 @@ public class XrayViewClientTest implements FabricClientGameTest {
             anOreFileItCannotReadIsNeverWrittenOver();
             backToTheFlatViews(context, map);
             fitsTheSmallestGui(context, map);
+            see(singleplayer, ground.atY(DEEP), ground.atY(DEEP), ROCK);
+            theDepthsOnThePostStandApart(context, ground);
+            thePodIsNamedBeforeACrewmate(context, singleplayer, scene);
             aRefusalLeavesTheFlatViews(context, map);
         } finally {
             context.runOnClient(client -> {
@@ -399,6 +430,116 @@ public class XrayViewClientTest implements FabricClientGameTest {
         context.takeScreenshot("xray-view-small");
         context.getInput().resizeWindow(window[0], window[1]);
         context.waitTicks(5); // tick-wait: as above
+    }
+
+    /** At every tilt and distance (#2507), and with the longest step where even that has too little room. */
+    private static void theDepthsOnThePostStandApart(ClientGameTestContext context, BlockPos ground) {
+        ExploredViewScreen map = current(context);
+        ClientWait.until(context, "the deep rock", client -> depths(map).size() > 1);
+        context.runOnClient(client -> {
+            map.moveTo(ground);
+            int[] middle = map.middle();
+            for (int i = 0; i < WHOLE_WAY; i++) {
+                map.mouseScrolled(middle[0], middle[1], 0, -1);
+            }
+            ExploredXrayProbe.tilt(map, -ALL_DEGREES);
+            ExploredXrayProbe.tilt(map, ALL_DEGREES / 2);
+            int step = Math.abs(map.onScreen(ground.below(LONGEST_STEP)).top()
+                    - map.onScreen(ground).top());
+            require(step < DEPTHS_APART, "from the farthest the longest step should be too short, not " + step);
+            Collection<String> far = depths(map).values();
+            require(far.size() > 1, "from the farthest the post has only " + far);
+            for (String depth : far) {
+                int metres = Integer.parseInt(depth.replaceAll("[^0-9]", ""));
+                require(metres % LONGEST_STEP == 0, "from the farthest the post counts by the longest step: " + far);
+            }
+            for (int zoom = 0; zoom < WHOLE_WAY; zoom += 2) {
+                ExploredXrayProbe.tilt(map, -ALL_DEGREES);
+                for (int tilt = 0; tilt < ALL_DEGREES; tilt += 4) {
+                    apart(depths(map), "at " + Arrays.toString(ExploredXrayProbe.look(map)));
+                    ExploredXrayProbe.tilt(map, 4);
+                }
+                map.mouseScrolled(middle[0], middle[1], 0, 2);
+                map.mouseScrolled(middle[0], middle[1], 0, 2);
+            }
+        });
+    }
+
+    /** The depths on the post in a new frame, with where. Client thread. */
+    private static Map<ScreenRectangle, String> depths(ExploredViewScreen map) {
+        DrawnText.frame(map, -1, -1);
+        return map.placed().entrySet().stream()
+                .filter(label -> label.getValue().text().matches("-?[0-9,]+ M"))
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey, label -> label.getValue().text()));
+    }
+
+    private static void apart(Map<ScreenRectangle, String> depths, String when) {
+        List<ScreenRectangle> boxes = List.copyOf(depths.keySet());
+        for (int i = 0; i < boxes.size(); i++) {
+            for (ScreenRectangle other : boxes.subList(i + 1, boxes.size())) {
+                ScreenRectangle box = boxes.get(i);
+                double gap = Math.hypot(box.left() - other.left(), box.top() - other.top());
+                require(
+                        gap >= DEPTHS_APART,
+                        when + " " + depths.get(box) + " and " + depths.get(other) + " are " + gap + " apart");
+            }
+        }
+    }
+
+    /** A mate stands where their name would take the pod's first place (#2507). */
+    private static void thePodIsNamedBeforeACrewmate(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, XrayMapScene scene) {
+        ExploredViewScreen map = current(context);
+        BlockPos pod =
+                context.computeOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                        .blockPosition());
+        context.runOnClient(client -> {
+            map.show3d(false);
+            map.moveTo(pod);
+            map.show3d(true);
+            ExploredXrayProbe.tilt(map, -ALL_DEGREES);
+            ExploredXrayProbe.tilt(map, ALL_DEGREES / 2);
+        });
+        drawn(context, map);
+        ScreenRectangle alone = podName(context, map);
+        // Their name goes over them: as far under the middle of the pod's as puts one on the other.
+        int across = alone.left() + alone.width() / 2;
+        int down = alone.bottom() + MATE_UNDER;
+        BlockPos spot = context.computeOnClient(client -> BlockPos.betweenClosedStream(new AABB(pod).inflate(REACH))
+                .map(BlockPos::immutable)
+                .min(Comparator.comparingDouble(pos -> {
+                    ScreenRectangle at = map.onScreen(pos);
+                    return Math.hypot(at.left() - across, at.top() - down);
+                }))
+                .orElseThrow());
+        singleplayer
+                .getServer()
+                .runOnServer(server -> scene.mate()
+                        .teleportTo(WreckMarkerScene.player(server).level(), Vec3.atBottomCenterOf(spot), 0, 0));
+        ClientWait.until(
+                context,
+                "Riggs at " + spot,
+                client -> XrayMapScene.hoverNow(map, spot)
+                        .filter(line -> line.getString().startsWith("Riggs"))
+                        .isPresent());
+        context.takeScreenshot("xray-view-pod-and-mate");
+        ScreenRectangle beside = podName(context, map);
+        require(beside.equals(alone), "a mate's name sent the pod's from " + alone + " to " + beside);
+        require(
+                context.computeOnClient(client -> map.placed().entrySet().stream()
+                        .filter(label -> label.getValue().text().equals("Riggs"))
+                        .noneMatch(label ->
+                                label.getKey().bottom() < map.onScreen(spot).top())),
+                "the test has the mate's name over them, so it was never in the pod's way");
+    }
+
+    private static ScreenRectangle podName(ClientGameTestContext context, ExploredViewScreen map) {
+        return context.computeOnClient(client -> map.placed().entrySet().stream()
+                .filter(label -> label.getValue().text().startsWith("POD "))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the pod has no name")));
     }
 
     private static void fits(ClientGameTestContext context, ExploredViewScreen map, String what) {
