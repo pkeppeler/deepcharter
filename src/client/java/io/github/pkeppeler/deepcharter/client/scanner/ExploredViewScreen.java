@@ -775,12 +775,11 @@ public final class ExploredViewScreen extends Screen {
             if (point.kind() == ScanMarks.Kind.HEARD) {
                 if (view.containsPoint(cell.left() + cell.width() / 2, cell.top() + cell.height() / 2)) {
                     boolean hollow = heardOff(plane, point.pos()).isPresent();
-                    FlatScanMarks.draw(graphics, point, cell, view, view, hollow)
-                            .ifPresent(drawn::add);
+                    FlatScanMarks.draw(graphics, point, cell, view, view, hollow, drawn);
                 }
             } else if (extent.isPresent() && holdsFind(pane, own, point)) {
                 ScreenRectangle scanned = FlatScanMarks.widened(extent.get());
-                FlatScanMarks.draw(graphics, point, cell, scanned, view, false).ifPresent(drawn::add);
+                FlatScanMarks.draw(graphics, point, cell, scanned, view, false, drawn);
             }
         }
         drawnMarks.put(plane, drawn);
@@ -788,7 +787,9 @@ public final class ExploredViewScreen extends Screen {
         if (plane == large) {
             drawn.stream()
                     .filter(mark -> mark.point().kind() == ScanMarks.Kind.HEARD)
-                    .forEach(mark -> heardOff(plane, mark.point().pos()).ifPresent(off -> nameOff(labels, mark, off)));
+                    .forEach(mark -> heardOff(plane, mark.point().pos())
+                            .ifPresent(
+                                    off -> nameOff(labels, mark, ScannerViewScreen.heardOffLabel(off), frame(pane))));
         }
     }
 
@@ -812,12 +813,14 @@ public final class ExploredViewScreen extends Screen {
 
     /**
      * Writes how far off a mark lies beside it, else over or under it: past the crosshair's box, which a mark on the
-     * pod's own column lies in.
+     * pod's own column lies in. Never across the edge of the scan's {@code frame} or just over it, where it would read
+     * as the frame's title.
      */
-    private static void nameOff(MapLabels labels, FlatScanMarks.Drawn mark, Component off) {
+    private static void nameOff(
+            MapLabels labels, FlatScanMarks.Drawn mark, Component off, Optional<ScreenRectangle> frame) {
         int width = labels.width(off);
         int middle = mark.box().left() + mark.box().width() / 2;
-        int row = mark.box().top() - 1;
+        int row = mark.box().top();
         int reach = ScannerLook.current().explored().crosshairBoxPixels() + 2 * CLEAR;
         List<ScreenPosition> spots = new ArrayList<>();
         for (int out : new int[] {reach, reach + LINE}) {
@@ -828,12 +831,29 @@ public final class ExploredViewScreen extends Screen {
             spots.add(new ScreenPosition(middle + out, row - LINE));
             spots.add(new ScreenPosition(middle - out - width, row - LINE));
         }
+        frame.ifPresent(edge -> {
+            spots.add(new ScreenPosition(edge.right() + 2 * CLEAR, row));
+            spots.add(new ScreenPosition(edge.left() - 2 * CLEAR - width, row));
+        });
         int colour = ScanMarks.colour(mark.point().kind());
         for (ScreenPosition spot : spots) {
-            if (labels.placeMoving(off, spot.x(), spot.y(), colour)) {
+            ScreenRectangle box = new ScreenRectangle(spot.x() - 1, spot.y() - 1, width + 2, LETTERS + 2);
+            if (frame.map(edge -> isOff(box, edge)).orElse(true)
+                    && labels.placeMoving(off, spot.x(), spot.y(), colour)) {
                 return;
             }
         }
+    }
+
+    /** Whether {@code box} is well inside {@code frame}, or clear of it and of the row its name is on. */
+    private static boolean isOff(ScreenRectangle box, ScreenRectangle frame) {
+        boolean inside = box.left() > frame.left() + 1
+                && box.right() < frame.right() - 1
+                && box.top() > frame.top() + 1
+                && box.bottom() < frame.bottom() - 1;
+        return inside
+                || !box.overlaps(new ScreenRectangle(
+                        frame.left() - 1, frame.top() - LINE, frame.width() + 2, frame.height() + LINE + 1));
     }
 
     /**
@@ -878,7 +898,9 @@ public final class ExploredViewScreen extends Screen {
 
     /** What a mark reads as under the pointer. */
     private Component reads(FlatScanMarks.Drawn mark) {
-        return mark.reads(() -> line(mark.point().name(), mark.point().pos()));
+        return mark.reads(
+                scan().orElseThrow(),
+                () -> line(mark.point().name(), mark.point().pos()));
     }
 
     /** Whether lines may not lie on {@code cell}: lava, gas or a find. */

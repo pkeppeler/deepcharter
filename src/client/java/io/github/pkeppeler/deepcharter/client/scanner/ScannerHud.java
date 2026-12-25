@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.SurveyMarks;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -361,6 +362,7 @@ public final class ScannerHud {
         ScanMarks marks = ScanMarks.of(client, scanned, gaps);
         Function<BlockPos, ScreenRectangle> cellOf = cells(scanned, cell, left, top);
         marks.gaps().forEach(gap -> FlatScanMarks.draw(graphics, gap, cellOf));
+        List<FlatScanMarks.Drawn> drawn = new ArrayList<>();
         marks.points()
                 .forEach(point -> FlatScanMarks.draw(
                         graphics,
@@ -368,7 +370,8 @@ public final class ScannerHud {
                         cellOf.apply(point.pos()),
                         shown,
                         shown,
-                        besideScan(scanned, point.pos()).isPresent()));
+                        besideScan(scanned, point.pos()).isPresent(),
+                        drawn));
         // The first line is the bottom one.
         for (int i = 0; i < marks.lines().size(); i++) {
             int y = shown.bottom() - (i + 1) * (client.font.lineHeight + 1);

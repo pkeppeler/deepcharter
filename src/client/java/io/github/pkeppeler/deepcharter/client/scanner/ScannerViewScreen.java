@@ -232,7 +232,7 @@ public final class ScannerViewScreen extends Screen {
     }
 
     /** Where the cell lies from the pod's feet, in metres along the facing and up or down. */
-    private static Component where(int ahead, int up) {
+    static Component where(int ahead, int up) {
         Component along = ahead == 0
                 ? Component.translatable("screen.deepcharter.scanner_view.at_pod")
                 : Component.translatable(
@@ -320,8 +320,7 @@ public final class ScannerViewScreen extends Screen {
         marks.gaps().forEach(gap -> FlatScanMarks.draw(graphics, gap, cellOf));
         for (ScanMarks.Point point : marks.points()) {
             boolean hollow = ScannerHud.besideScan(scanned, point.pos()).isPresent();
-            FlatScanMarks.draw(graphics, point, cellOf.apply(point.pos()), cells, room, hollow)
-                    .ifPresent(drawnMarks::add);
+            FlatScanMarks.draw(graphics, point, cellOf.apply(point.pos()), cells, room, hollow, drawnMarks);
         }
         List<ScreenRectangle> taken = new ArrayList<>();
         taken.add(cellOf.apply(scanned.origin()));
@@ -343,8 +342,8 @@ public final class ScannerViewScreen extends Screen {
             if (off.isEmpty()) {
                 continue;
             }
-            ScanMarks.Line line =
-                    new ScanMarks.Line(off.get(), ScanMarks.colour(mark.point().kind()));
+            ScanMarks.Line line = new ScanMarks.Line(
+                    heardOffLabel(off.get()), ScanMarks.colour(mark.point().kind()));
             int width = font.width(line.text());
             int y = mark.box().top() - 2;
             int before = mark.box().left() - 2 - width;
@@ -423,16 +422,23 @@ public final class ScannerViewScreen extends Screen {
         return true;
     }
 
+    /** A heard mark's offset, naming what is that far off: the label stands a little way from its mark. */
+    static Component heardOffLabel(Component off) {
+        return Component.translatable("deepcharter.scanner.mark.heard_off", off);
+    }
+
     /** What a mark reads as under the pointer. */
     private Component reads(ScanSlice scanned, FlatScanMarks.Drawn mark) {
         BlockPos pos = mark.point().pos();
-        return mark.reads(() -> Component.translatable(
-                "screen.deepcharter.scanner_view.hover",
-                mark.point().name(),
-                ScannerHud.besideScan(scanned, pos)
-                        .orElseGet(() -> where(
-                                ScannerHud.ahead(scanned, pos),
-                                pos.getY() - scanned.origin().getY()))));
+        return mark.reads(
+                scanned,
+                () -> Component.translatable(
+                        "screen.deepcharter.scanner_view.hover",
+                        mark.point().name(),
+                        ScannerHud.besideScan(scanned, pos)
+                                .orElseGet(() -> where(
+                                        ScannerHud.ahead(scanned, pos),
+                                        pos.getY() - scanned.origin().getY()))));
     }
 
     private void centred(GuiGraphicsExtractor graphics, Component line, int y, int colour) {

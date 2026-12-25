@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetsSyncPayload;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
@@ -14,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -22,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestPacks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,6 +67,9 @@ public class ScanMarksScenario extends EvidenceScenario {
     /** The claim set's vault: ahead of the pod, past the scan's cells, and beside its plane. */
     public static final BlockPos VAULT = new BlockPos(10, FEET_Y - 4, 40);
 
+    /** A place for the vault inside the scan's cells, still 10 blocks beside its plane. */
+    public static final BlockPos VAULT_INSIDE = new BlockPos(10, FEET_Y - 4, 20);
+
     /** The creatures the server keeps moving, as the listener hears only what moves: behind, then beside. */
     private static final AtomicReference<List<Entity>> MOVERS = new AtomicReference<>(List.of());
 
@@ -96,6 +102,14 @@ public class ScanMarksScenario extends EvidenceScenario {
             context.waitTicks(40);
             stage(context, singleplayer);
             try {
+                // The pilot's own view of the scanner, in the cockpit's window and on the plain panel.
+                quiet(context);
+                screenshot(context, "scan-marks-cockpit");
+                ClientPacks.enable(context, TestPacks.COCKPIT_OFF);
+                context.waitTicks(10);
+                screenshot(context, "scan-marks-panel");
+                ClientPacks.disable(context, TestPacks.COCKPIT_OFF);
+                context.waitTicks(10);
                 open(context, ScannerViewScreen.class);
                 screenshot(context, "scan-marks-plain");
                 frame(context);
@@ -133,11 +147,40 @@ public class ScanMarksScenario extends EvidenceScenario {
                 });
                 context.waitTicks(10);
                 resizedStill(context, "scan-marks-small");
+                moveVault(context, singleplayer, VAULT_INSIDE);
+                pointAtVault(context);
+                resizedStill(context, "scan-marks-vault-inside");
                 close(context);
             } finally {
                 release();
             }
         }
+    }
+
+    /** Waits out the transmissions that founding and boarding fire. */
+    private static void quiet(ClientGameTestContext context) {
+        for (int round = 0; round < 8; round++) {
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            context.waitTicks(20); // tick-wait: the transmissions arrive over several seconds
+        }
+        context.runOnClient(client -> client.gui.toastManager().clear());
+    }
+
+    /** Tells the client the claim set is done and where its vault is. Server thread. */
+    private static void sendSets(ServerPlayer player, ServerLevel level, BlockPos vault) {
+        ServerPlayNetworking.send(
+                player,
+                new FindSetsSyncPayload(
+                        Set.of(FindKind.CLAIM_TOOLS), Optional.of(GlobalPos.of(level.dimension(), vault))));
+    }
+
+    /** Moves the vault the client knows of to {@code vault}, and waits for a scan that shows it. */
+    public static void moveVault(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos vault) {
+        singleplayer
+                .getServer()
+                .runOnServer(server ->
+                        sendSets(server.getPlayerList().getPlayers().getFirst(), TestLayers.level(server, 1), vault));
+        context.waitTicks(ScannerTuning.DEFAULT.rescanTicks() + 4);
     }
 
     /** Fits the parts that make the big view the remembered map, and waits for the client to have them. */
@@ -172,7 +215,7 @@ public class ScanMarksScenario extends EvidenceScenario {
             ClientChecks.Box box = DrawnText.frame(map, -1, -1).fills().stream()
                     .filter(fill -> fill.color() == colour)
                     .map(DrawnText.Fill::box)
-                    .filter(fill -> fill.width() <= 5 && fill.height() <= 5)
+                    .filter(fill -> fill.width() <= 3 && fill.height() <= 3)
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("no vault mark to point at"));
             int scale = client.getWindow().getGuiScale();
@@ -243,10 +286,7 @@ public class ScanMarksScenario extends EvidenceScenario {
                 throw new AssertionError("the player could not mount the pod");
             }
             // After the founding's own sync, which says no set is done.
-            ServerPlayNetworking.send(
-                    player,
-                    new FindSetsSyncPayload(
-                            Set.of(FindKind.CLAIM_TOOLS), Optional.of(GlobalPos.of(one.dimension(), VAULT))));
+            sendSets(player, one, VAULT);
         });
         ClientWait.until(
                 context,

@@ -44,8 +44,8 @@ public class ScanMarksClientTest implements FabricClientGameTest {
     private static final int STEPS = 40;
     /** The map's opening scale, on {@link ExploredViewScreen#zoomTo}. */
     private static final int OPENING_SCALE = 5;
-    /** The breadth of a mark: a longer fill of its colour is the map's crosshair. */
-    private static final int MARK = 5;
+    /** The breadth of the widest mark: a longer fill of its colour is not one. */
+    private static final int MARK = 9;
     /** The start of the line that names the nearest heard creature, here the armor stand. */
     private static final String HEARD = "ARMOR STAND";
 
@@ -59,7 +59,7 @@ public class ScanMarksClientTest implements FabricClientGameTest {
             ScanMarksScenario.stage(context, singleplayer);
             try {
                 List<String> problems = new ArrayList<>();
-                plainView(context, problems);
+                plainView(context, singleplayer, problems);
                 rememberedMap(context, singleplayer, problems);
                 require(problems.isEmpty(), String.join("; ", problems));
             } finally {
@@ -68,18 +68,39 @@ public class ScanMarksClientTest implements FabricClientGameTest {
         }
     }
 
-    private static void plainView(ClientGameTestContext context, List<String> problems) {
+    /**
+     * A vault inside the scan's cells is still 10 blocks beside them: it is a hollow diamond, says how far ahead and
+     * down it is and that its side is unknown, and gives no distance from the pod.
+     */
+    private static void vaultInside(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, String where, List<String> problems) {
+        ScanMarksScenario.moveVault(context, singleplayer, ScanMarksScenario.VAULT_INSIDE);
+        int vault = ScannerLook.current().finds().vaultMarkColor();
+        List<ClientChecks.Box> drawn = marks(context, vault);
+        if (drawn.isEmpty() || drawn.stream().anyMatch(box -> box.width() > 1 || box.height() > 1)) {
+            problems.add(where + " draws the vault inside the scan as a diamond of single pixels, got " + drawn);
+        }
+        String read = under(context, vault);
+        if (!read.equals("Vault · 20 M ahead, 4 M down · side unknown")) {
+            problems.add(where + " reads the vault inside the scan as '" + read + "'");
+        }
+        ScanMarksScenario.moveVault(context, singleplayer, ScanMarksScenario.VAULT);
+    }
+
+    private static void plainView(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, List<String> problems) {
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.screen(context, ScannerViewScreen.class);
         context.waitTicks(2);
         context.takeScreenshot("scan-marks-plain");
         String where = "the plain view";
         drawsAll(context, where, problems);
-        if (texts(context).stream().noneMatch("19 M EAST"::equals)) {
-            problems.add(where + " does not say '19 M EAST': " + texts(context));
+        if (texts(context).stream().noneMatch("HEARD 19 M EAST"::equals)) {
+            problems.add(where + " does not say 'HEARD 19 M EAST': " + texts(context));
         }
         // The vault is past the cells: an arrow at their edge, which says no more than that.
         pastScan(context, where, problems);
+        vaultInside(context, singleplayer, where, problems);
         everyZoom(context, where, problems);
         // Panned as far as it goes, the marks that leave the view are drawn at its edge.
         context.runOnClient(
@@ -116,6 +137,8 @@ public class ScanMarksClientTest implements FabricClientGameTest {
         pastScan(context, own, problems);
         namesUnderThePointer(context, find, "Find", own, problems);
         everyZoom(context, own, problems);
+        show(context, 2, "scan-marks-map-own-vault");
+        vaultInside(context, singleplayer, own, problems);
 
         show(context, 3, "scan-marks-above");
         String above = "the view from above";
@@ -252,9 +275,38 @@ public class ScanMarksClientTest implements FabricClientGameTest {
                         && Math.abs(box.y() + box.height() / 2.0 - y) <= 4)) {
             problems.add(where + " marks the creature beside at " + x + "," + y + ", it drew " + marks(context, heard));
         }
-        if (off && texts(context).stream().noneMatch("19 M EAST"::equals)) {
-            problems.add(where + " does not say '19 M EAST': " + texts(context));
+        labelOffTheFrame(context, where, problems);
+        if (off && texts(context).stream().noneMatch("HEARD 19 M EAST"::equals)) {
+            problems.add(where + " does not say 'HEARD 19 M EAST': " + texts(context));
         }
+    }
+
+    /** No heard mark's offset lies across the edge of the scan's frame or on the row of its name. */
+    private static void labelOffTheFrame(ClientGameTestContext context, String where, List<String> problems) {
+        problems.addAll(context.computeOnClient(client -> {
+            ExploredViewScreen map = ClientSession.screen(client, ExploredViewScreen.class);
+            Optional<ScreenRectangle> frame = map.scanFrame();
+            return DrawnText.of(map, -1, -1).stream()
+                    .filter(text ->
+                            text.text().startsWith("HEARD ") && !text.text().startsWith(HEARD))
+                    .filter(text -> frame.filter(edge -> {
+                                ScreenRectangle box = new ScreenRectangle(
+                                        text.box().x(),
+                                        text.box().y(),
+                                        text.box().width(),
+                                        text.box().height());
+                                boolean inside = box.left() > edge.left()
+                                        && box.right() < edge.right()
+                                        && box.top() > edge.top()
+                                        && box.bottom() < edge.bottom();
+                                return !inside
+                                        && box.overlaps(new ScreenRectangle(
+                                                edge.left(), edge.top() - 9, edge.width(), edge.height() + 9));
+                            })
+                            .isPresent())
+                    .map(text -> where + " lays '" + text.text() + "' on the frame at " + text.box())
+                    .toList();
+        }));
     }
 
     /** What the screen reads under the mark of {@code colour} that lies farthest right. */

@@ -1,11 +1,13 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -13,18 +15,37 @@ import net.minecraft.util.Mth;
 
 /** Draws {@link ScanMarks} in a flat view of the scan, and finds the one under the pointer. */
 final class FlatScanMarks {
-    /** A mark as a view drew it, for the pointer: where, and whether it is an arrow to a place past the scan. */
-    record Drawn(ScreenRectangle box, ScanMarks.Point point, boolean pastScan) {
-        /** What it reads as under the pointer: {@code there}, or past the scan no distance. */
-        Component reads(Supplier<Component> there) {
-            return pastScan
-                    ? Component.translatable("screen.deepcharter.scanner.mark_past", point.name())
-                    : there.get();
+    /**
+     * A mark as a view drew it, for the pointer: where, and whether it is an arrow to a place past the scan.
+     *
+     * @param arrow the way it points where it is an arrow, as a unit step, else (0, 0)
+     */
+    record Drawn(ScreenRectangle box, ScanMarks.Point point, boolean pastScan, ScreenPosition arrow) {
+        /**
+         * What it reads as under the pointer: {@code there}, or past the scan no distance, or with its side unknown how
+         * far ahead and down it is in {@code scanned} and no distance from the pod.
+         */
+        Component reads(ScanSlice scanned, Supplier<Component> there) {
+            if (pastScan) {
+                return Component.translatable("screen.deepcharter.scanner.mark_past", point.name());
+            }
+            if (point.sideUnknown()) {
+                return Component.translatable(
+                        "screen.deepcharter.scanner.side_unknown",
+                        point.name(),
+                        ScannerViewScreen.where(
+                                ScannerHud.ahead(scanned, point.pos()),
+                                point.pos().getY() - scanned.origin().getY()));
+            }
+            return there.get();
         }
     }
 
     /** Half a mark's breadth: a mark covers 2 * HALF + 1 pixels each way. */
     private static final int HALF = 2;
+
+    /** Half a hollow mark's breadth: wider than the pod's square on the map, so that one round it shows. */
+    private static final int WIDE = 4;
 
     private FlatScanMarks() {}
 
@@ -66,53 +87,83 @@ final class FlatScanMarks {
 
     /**
      * {@code point} over the middle of {@code cell}, or where that lies outside {@code scan} or {@code bounds}, an
-     * arrow at their edge that points to it. Empty where the two do not meet, so there is no place for it.
+     * arrow at their edge that points to it, added to {@code drawn}. Nothing where the two do not meet, as there is no
+     * place for it. A place whose side is unknown is a hollow diamond.
      *
      * @param scan the part of the view the scan is drawn in
      * @param bounds the part of the screen a mark stays inside
      * @param hollow whether it lies off what the view is cut through
+     * @param drawn the marks the view has drawn so far; an arrow moves along its edge off one that points another way
      */
-    static Optional<Drawn> draw(
+    static void draw(
             GuiGraphicsExtractor graphics,
             ScanMarks.Point point,
             ScreenRectangle cell,
             ScreenRectangle scan,
             ScreenRectangle bounds,
-            boolean hollow) {
+            boolean hollow,
+            List<Drawn> drawn) {
         ScreenRectangle shown = scan.intersection(bounds);
         if (shown == null) {
-            return Optional.empty();
+            return;
         }
         int atX = cell.left() + cell.width() / 2;
         int atY = cell.top() + cell.height() / 2;
         // How far past what shows the place is, and which way.
         int pastX = atX < shown.left() ? atX - shown.left() : Math.max(0, atX - shown.right() + 1);
         int pastY = atY < shown.top() ? atY - shown.top() : Math.max(0, atY - shown.bottom() + 1);
-        int x = within(within(atX, shown.left(), shown.right()), bounds.left(), bounds.right());
-        int y = within(within(atY, shown.top(), shown.bottom()), bounds.top(), bounds.bottom());
+        boolean isArrow = pastX != 0 || pastY != 0;
+        boolean wide = !isArrow && (hollow || point.sideUnknown());
+        int half = wide ? WIDE : HALF;
+        int x = within(within(atX, shown.left(), shown.right(), half), bounds.left(), bounds.right(), half);
+        int y = within(within(atY, shown.top(), shown.bottom(), half), bounds.top(), bounds.bottom(), half);
         int colour = ScanMarks.colour(point.kind());
-        if (pastX != 0 || pastY != 0) {
-            arrow(graphics, x, y, pastX, pastY, colour);
+        ScreenPosition way = new ScreenPosition(0, 0);
+        if (isArrow) {
+            boolean across = Math.abs(pastX) >= Math.abs(pastY);
+            way = across ? new ScreenPosition(Integer.signum(pastX), 0) : new ScreenPosition(0, Integer.signum(pastY));
+            // Two arrows that point two ways would read as a plus where they meet in a corner.
+            int step = 2 * HALF + 2;
+            for (int tries = 0; tries < 3 && meetsAnother(drawn, x, y, way); tries++) {
+                if (across) {
+                    y += y < shown.top() + shown.height() / 2 ? step : -step;
+                } else {
+                    x += x < shown.left() + shown.width() / 2 ? step : -step;
+                }
+            }
+            arrow(graphics, x, y, way, colour);
+        } else if (point.sideUnknown()) {
+            for (int dx = -WIDE; dx <= WIDE; dx++) {
+                int dy = WIDE - Math.abs(dx);
+                graphics.fill(x + dx, y - dy, x + dx + 1, y - dy + 1, colour);
+                graphics.fill(x + dx, y + dy, x + dx + 1, y + dy + 1, colour);
+            }
         } else if (hollow) {
-            graphics.outline(x - HALF, y - HALF, 2 * HALF + 1, 2 * HALF + 1, colour);
+            graphics.outline(x - WIDE, y - WIDE, 2 * WIDE + 1, 2 * WIDE + 1, colour);
         } else {
             graphics.fill(x - 1, y - 2, x + 2, y + 3, colour);
             graphics.fill(x - 2, y - 1, x + 3, y + 2, colour);
         }
         boolean pastScan = atX < scan.left() || atX >= scan.right() || atY < scan.top() || atY >= scan.bottom();
-        return Optional.of(
-                new Drawn(new ScreenRectangle(x - HALF, y - HALF, 2 * HALF + 1, 2 * HALF + 1), point, pastScan));
+        ScreenRectangle box = new ScreenRectangle(x - half, y - half, 2 * half + 1, 2 * half + 1);
+        drawn.add(new Drawn(box, point, pastScan, way));
     }
 
-    /** A triangle round ({@code x}, {@code y}) that points the way it is farther {@code pastX} or {@code pastY}. */
-    private static void arrow(GuiGraphicsExtractor graphics, int x, int y, int pastX, int pastY, int colour) {
-        boolean across = Math.abs(pastX) >= Math.abs(pastY);
-        int way = Integer.signum(across ? pastX : pastY);
+    private static boolean meetsAnother(List<Drawn> drawn, int x, int y, ScreenPosition way) {
+        ScreenRectangle room = new ScreenRectangle(x - HALF - 1, y - HALF - 1, 2 * HALF + 3, 2 * HALF + 3);
+        return drawn.stream()
+                .anyMatch(other -> !other.arrow().equals(new ScreenPosition(0, 0))
+                        && !other.arrow().equals(way)
+                        && other.box().overlaps(room));
+    }
+
+    /** A triangle round ({@code x}, {@code y}) that points {@code way}. */
+    private static void arrow(GuiGraphicsExtractor graphics, int x, int y, ScreenPosition way, int colour) {
         for (int step = 0; step <= HALF; step++) {
             // From the base, the widest, to the point.
-            int along = way * (step - 1);
+            int along = (way.x() + way.y()) * (step - 1);
             int half = HALF - step;
-            if (across) {
+            if (way.x() != 0) {
                 graphics.fill(x + along, y - half, x + along + 1, y + half + 1, colour);
             } else {
                 graphics.fill(x - half, y + along, x + half + 1, y + along + 1, colour);
@@ -120,8 +171,8 @@ final class FlatScanMarks {
         }
     }
 
-    /** {@code value} kept far enough inside {@code from} to {@code to} (exclusive) for a whole mark. */
-    private static int within(int value, int from, int to) {
-        return Math.clamp(value, from + HALF, Math.max(from + HALF, to - HALF - 1));
+    /** {@code value} kept far enough inside {@code from} to {@code to} (exclusive) for a mark {@code half} broad. */
+    private static int within(int value, int from, int to, int half) {
+        return Math.clamp(value, from + half, Math.max(from + half, to - half - 1));
     }
 }
