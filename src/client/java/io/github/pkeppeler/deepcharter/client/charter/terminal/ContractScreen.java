@@ -800,7 +800,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return new TextFit(over, room);
     }
 
-    /** The status line for {@code name}, with the name cut and ended in ".." when the line would be wider than the content: a long charter name must not run off the screen. */
+    /**
+     * The status line for {@code name}, with the name cut and ended in ".." when the line would be wider than the
+     * content: a long charter name must not run off the screen.
+     */
     private Component fitted(String name, Function<String, Component> line) {
         Component full = line.apply(name);
         String key = full.getString() + '|' + contentWidth(MARGIN);

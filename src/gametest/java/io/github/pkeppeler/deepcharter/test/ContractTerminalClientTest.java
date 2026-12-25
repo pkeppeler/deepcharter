@@ -200,7 +200,9 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
 
     /**
      * #411: a Director of a charter with a 32-character name of wide letters would have a status line wider than the screen. The name is cut
-     * and ended in "..", the text after it survives, and a short name is left whole. (Dots and not one ellipsis character, which the terminal font may lack.)
+     * and ended in "..",
+     * the text after it survives, and a short name is left whole. (Dots and not one ellipsis character, which the
+     * terminal font may lack.)
      */
     private static void aLongCharterNameIsCutAndTheLineKeepsItsEnd(ClientGameTestContext context) {
         context.runOnClient(client -> {
