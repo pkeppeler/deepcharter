@@ -180,8 +180,7 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_DRIFTER_BURST, 16.8f);
         FADES.put(DeepSound.TOOL_WINCH, 19.2f);
         FADES.put(DeepSound.STALK_COLLAPSE, 19.2f);
-        // The bell it was fades over 576 blocks: a thrower 40 blocks off, as far as it draws a creature, hears it
-        // plainly.
+        // As the bell it was: a thrower 40 blocks off, as far as it draws a creature, hears it plainly.
         FADES.put(DeepSound.TOOL_DECOY, 576f);
     }
 
