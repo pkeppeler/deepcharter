@@ -54,7 +54,7 @@ public final class PartsCatalogue {
         this.items = known.stream().sorted(ORDER).toList();
     }
 
-    private static boolean isOurs(Item item) {
+    static boolean isOurs(Item item) {
         return BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(DeepCharter.MOD_ID);
     }
 
