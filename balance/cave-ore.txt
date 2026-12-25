@@ -39,22 +39,22 @@ again stone_benches ore bronzium 1248
 again stone_benches ore silverium 1005
 again stone_benches ore goldium 122
 again deep_claim rows 4880
-again deep_claim bored 4947
-again deep_claim caves 13
-again deep_claim flown 3683
-again deep_claim gas bored 193
-again deep_claim gas taking 88
-again deep_claim lava bored 646
-again deep_claim lava taking 209
+again deep_claim bored 4860
+again deep_claim caves 14
+again deep_claim flown 3105
+again deep_claim gas bored 184
+again deep_claim gas taking 74
+again deep_claim lava bored 643
+again deep_claim lava taking 173
 again deep_claim lava blocks bored 907
-again deep_claim lava blocks taking 230
-again deep_claim slabs taking 3823
+again deep_claim lava blocks taking 191
+again deep_claim slabs taking 3380
 again deep_claim falls 9
 again deep_claim fallen 114
-again deep_claim ore ironium 231
-again deep_claim ore bronzium 591
-again deep_claim ore silverium 1761
-again deep_claim ore goldium 606
+again deep_claim ore ironium 215
+again deep_claim ore bronzium 525
+again deep_claim ore silverium 1578
+again deep_claim ore goldium 572
 again upper_levels rows 6800
 again upper_levels bored 4354
 again upper_levels caves 100
@@ -285,22 +285,22 @@ once stone_benches ore bronzium 3213
 once stone_benches ore silverium 2932
 once stone_benches ore goldium 574
 once deep_claim rows 19520
-once deep_claim bored 18877
+once deep_claim bored 18777
 once deep_claim caves 70
-once deep_claim flown 13985
-once deep_claim gas bored 787
+once deep_claim flown 14161
+once deep_claim gas bored 774
 once deep_claim gas taking 312
-once deep_claim lava bored 2378
-once deep_claim lava taking 682
-once deep_claim lava blocks bored 3379
-once deep_claim lava blocks taking 684
-once deep_claim slabs taking 12659
-once deep_claim falls 39
-once deep_claim fallen 542
-once deep_claim ore ironium 1030
-once deep_claim ore bronzium 1973
-once deep_claim ore silverium 6018
-once deep_claim ore goldium 2027
+once deep_claim lava bored 2365
+once deep_claim lava taking 692
+once deep_claim lava blocks bored 3365
+once deep_claim lava blocks taking 681
+once deep_claim slabs taking 12995
+once deep_claim falls 41
+once deep_claim fallen 554
+once deep_claim ore ironium 1054
+once deep_claim ore bronzium 2046
+once deep_claim ore silverium 6051
+once deep_claim ore goldium 2231
 once upper_levels rows 27200
 once upper_levels bored 14874
 once upper_levels caves 340

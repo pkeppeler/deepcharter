@@ -105,7 +105,7 @@ price tow_cable: $90
 price fuel_can: $50
 dive topsoil_claims: 4.0 minutes, 14 ores for $960, $15 spent, home on full hold, 0 in 100 cut short and 0.0 wrecked
 dive stone_benches: 4.2 minutes, 14 ores for $1,400, $77 spent, home on full hold, 0 in 100 cut short and 0.0 wrecked
-dive deep_claim: 4.6 minutes, 12 ores for $1,700, $240 spent, home on weight, 32 in 100 cut short and 0.0 wrecked
+dive deep_claim: 4.7 minutes, 12 ores for $1,700, $240 spent, home on weight, 31 in 100 cut short and 0.0 wrecked
 dive upper_levels: 3.7 minutes, 14 ores for $1,900, $190 spent, home on full hold, 5 in 100 cut short and 0.0 wrecked
 dive shift_change: 2.3 minutes, 5 ores for $570, $320 spent, home on full hold, 99 in 100 cut short and 0.6 wrecked
 dive prospectors_run: 2.5 minutes, 3 ores for $610, $330 spent, home on fuel, 97 in 100 cut short and 3.3 wrecked
@@ -212,40 +212,40 @@ answer crew layer 2: the last of 4 is ready 24 min after the first, WARNING: ove
 answer crew layer 3: the last of 4 is ready 18 min after the first
 answer crew layer 4: the last of 4 is ready 30 min after the first
 answer deeper stone_benches: a minute pays $170, and $160 in topsoil_claims above it, to the pod they have after 20 min; $240 and $220 with the best main parts
-answer deeper deep_claim: a minute pays $190, and $190 in stone_benches above it, to the pod they have after 40 min; $260 and $240 with the best main parts
+answer deeper deep_claim: a minute pays $200, and $190 in stone_benches above it, to the pod they have after 40 min; $260 and $240 with the best main parts
 answer deeper upper_levels: a minute pays $430, and $260 in deep_claim above it, to the pod they have after 60 min; $430 and $260 with the best main parts
 answer payoff cargo_bay 1: in layer 1, haul +19%, reach 0%, survive -10%, in a crew of 4 +19% at most
-answer payoff cargo_bay 2: in layer 1, haul +15%, reach 0%, survive -27%, in a crew of 4 +15% at most
+answer payoff cargo_bay 2: in layer 1, haul +14%, reach 0%, survive -26%, in a crew of 4 +14% at most
 answer payoff cargo_bay 3: in layer 3, haul +13%, reach 0%, survive -14%, in a crew of 4 +13% at most
 answer payoff cargo_bay 4: in layer 4, haul +9.3%, reach 0%, survive -16%, in a crew of 4 +9.3% at most
-answer payoff drill 1: in layer 1, haul +9.9%, reach 0%, survive -5.0%, in a crew of 4 +9.9% at most
-answer payoff drill 2: in layer 2, haul +11%, reach 0%, survive -0.6%, in a crew of 4 +5.6% at most
+answer payoff drill 1: in layer 1, haul +9.6%, reach 0%, survive -4.7%, in a crew of 4 +9.6% at most
+answer payoff drill 2: in layer 2, haul +11%, reach 0%, survive -0.6%, in a crew of 4 +5.5% at most
 answer payoff drill 3: in layer 2, haul +6.0%, reach 0%, survive 0%, in a crew of 4 +3.7% at most
 answer payoff drill 4: in layer 4, haul +6.1%, reach 0%, survive 0%, in a crew of 4 +6.1% at most
-answer payoff fuel_tank 1: in layer 1, haul +14%, reach +30%, survive -9.4%, in a crew of 4 +30% at most
-answer payoff fuel_tank 2: in layer 1, haul +0.6%, reach +31%, survive +0.1%, in a crew of 4 +31% at most
+answer payoff fuel_tank 1: in layer 1, haul +13%, reach +30%, survive -8.3%, in a crew of 4 +30% at most
+answer payoff fuel_tank 2: in layer 1, haul -0.1%, reach +31%, survive 0%, in a crew of 4 +31% at most
 answer payoff fuel_tank 3: in layer 3, haul -1.1%, reach +47%, survive +0.1%, in a crew of 4 +47% at most
 answer payoff fuel_tank 4: in layer 4, haul 0%, reach +44%, survive 0%, in a crew of 4 +44% at most
-answer payoff hull 1: in layer 1, haul +12%, reach 0%, survive +136%, in a crew of 4 +136% at most
-answer payoff hull 2: in layer 1, haul +4.0%, reach 0%, survive +157%, in a crew of 4 +157% at most
+answer payoff hull 1: in layer 1, haul +12%, reach 0%, survive +134%, in a crew of 4 +134% at most
+answer payoff hull 2: in layer 1, haul +3.4%, reach 0%, survive +156%, in a crew of 4 +156% at most
 answer payoff hull 3: in layer 2, haul +22%, reach 0%, survive +157%, in a crew of 4 +120% at most
 answer payoff hull 4: in layer 3, haul +20%, reach 0%, survive +89%, in a crew of 4 +87% at most
-answer payoff engine 1: in layer 1, haul +20%, reach 0%, survive -20%, in a crew of 4 +17% at most
-answer payoff engine 2: in layer 1, haul +20%, reach 0%, survive -0.6%, in a crew of 4 +20% at most
+answer payoff engine 1: in layer 1, haul +21%, reach 0%, survive -20%, in a crew of 4 +17% at most
+answer payoff engine 2: in layer 2, haul +19%, reach 0%, survive -11%, in a crew of 4 +18% at most
 answer payoff engine 3: in layer 3, haul +23%, reach 0%, survive -24%, in a crew of 4 +22% at most
 answer payoff engine 4: in layer 4, haul +14%, reach 0%, survive -23%, in a crew of 4 +14% at most
 answer payoff radiator 1: in layer 2, haul +5.0%, reach 0%, survive +15%, in a crew of 4 +15% at most
 answer payoff radiator 2: in layer 2, haul +8.1%, reach 0%, survive +26%, in a crew of 4 +26% at most
 answer payoff radiator 3: in layer 3, haul +1.8%, reach 0%, survive +26%, in a crew of 4 +26% at most
 answer payoff radiator 4: in layer 4, haul +3.7%, reach 0%, survive +53%, in a crew of 4 +53% at most
-answer payoff liner 1: in layer 1, haul -6.2%, reach 0%, survive +157%, in a crew of 4 +76% at most
+answer payoff liner 1: in layer 1, haul -6.3%, reach 0%, survive +154%, in a crew of 4 +76% at most
 answer payoff liner 2: in layer 2, haul +2.1%, reach 0%, survive +34%, in a crew of 4 +34% at most
 answer payoff sounder 1: in layer 2, haul +16%, reach 0%, survive +66%, in a crew of 4 +66% at most
 answer payoff sounder 2: in layer 2, haul +1.2%, reach 0%, survive +97%, in a crew of 4 +97% at most
-answer payoff heat_shield 1: in layer 1, haul 0%, reach 0%, survive +139%, in a crew of 4 +57% at most
-answer payoff heat_shield 2: in layer 1, haul +0.1%, reach 0%, survive +16%, in a crew of 4 +0.5% at most
+answer payoff heat_shield 1: in layer 1, haul 0%, reach 0%, survive +142%, in a crew of 4 +57% at most
+answer payoff heat_shield 2: in layer 1, haul 0%, reach 0%, survive +14%, in a crew of 4 +0.5% at most
 answer payoff heat_shield 3: in layer 3, haul +8.9%, reach 0%, survive +97%, in a crew of 4 +97% at most
-answer payoff coolant 1: in layer 1, haul +1.3%, reach 0%, survive +203%, in a crew of 4 +70% at most
+answer payoff coolant 1: in layer 1, haul +1.8%, reach 0%, survive +203%, in a crew of 4 +70% at most
 answer payoff coolant 2: in layer 2, haul +7.3%, reach 0%, survive +49%, in a crew of 4 +49% at most
 answer payoff scanner 1: sight, stated and not measured
 answer payoff scanner 2: sight, stated and not measured
@@ -287,7 +287,7 @@ answer payoff tow_cable: a use of its own, stated and not measured
 answer payoff fuel_can: a use of its own, stated and not measured
 answer payoff prospector restore: the next layer, stated and not measured
 answer payoff badger restore: the next layer, stated and not measured
-answer stakes layer 1, one player: minutes of digging for a wreck towed home 1.1, a wreck given up 11.2, its main parts bought again 34.7, a dry tank 0.4, a lost hold 4.0, a gas pocket 0.2, lava 0.1
+answer stakes layer 1, one player: minutes of digging for a wreck towed home 1.1, a wreck given up 11.3, its main parts bought again 34.8, a dry tank 0.4, a lost hold 4.0, a gas pocket 0.2, lava 0.1
 answer stakes layer 1, a crew of 4: minutes of digging for a wreck towed home 0.3, a wreck given up 2.8, its main parts bought again 8.7, a dry tank 0.1, a lost hold 1.0, a gas pocket 0.0, lava 0.0
 answer stakes layer 2, one player: minutes of digging for a wreck towed home 1.3, a wreck given up 13.3, its main parts bought again 26.7, a dry tank 0.3, a lost hold 3.2, a gas pocket 0.2, lava 0.1
 answer stakes layer 2, a crew of 4: minutes of digging for a wreck towed home 0.3, a wreck given up 3.3, its main parts bought again 6.7, a dry tank 0.1, a lost hold 0.8, a gas pocket 0.1, lava 0.0
@@ -298,9 +298,9 @@ answer stakes layer 4, a crew of 4: minutes of digging for a wreck towed home 0.
 answer choice layer 2, one player: ready after haul first 48, reach first 50, survive first 135 min, WARNING: over 1.5 times as long
 answer choice layer 3, one player: ready after haul first 100, reach first 105, survive first 165 min, WARNING: over 1.5 times as long
 answer choice layer 4, one player: ready after haul first 180, reach first 190, survive first 240 min
-answer choice layer 2, a crew of 4: ready after haul first 44, reach first 60, survive first 165 min, WARNING: over 1.5 times as long
-answer choice layer 3, a crew of 4: ready after haul first 100, reach first 105, survive first 180 min, WARNING: over 1.5 times as long
-answer choice layer 4, a crew of 4: ready after haul first 190, reach first 190, survive first 230 min
+answer choice layer 2, a crew of 4: ready after haul first 44, reach first 60, survive first 160 min, WARNING: over 1.5 times as long
+answer choice layer 3, a crew of 4: ready after haul first 100, reach first 105, survive first 170 min, WARNING: over 1.5 times as long
+answer choice layer 4, a crew of 4: ready after haul first 190, reach first 190, survive first 240 min
 answer choice cargo_bay 2: WARNING: engine 1 costs no more, does no less of anything and more of something
 answer choice drill 2: WARNING: sounder 1 costs no more, does no less of anything and more of something
 answer choice drill 3: WARNING: radiator 2 costs no more, does no less of anything and more of something

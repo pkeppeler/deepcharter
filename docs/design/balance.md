@@ -26,9 +26,9 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
 
 - **Weight and space take turns.** A pod's thrust falls with its load, so with half its engine's power in cargo it does not climb. A bay fills in layers 1 and 2 with the engine of its own tier; below that the ore is so heavy that the pod always leaves on weight, and a bay helps by the share it bears ([mechanics.md](mechanics.md#what-upgrades-do-and-cost-2267)).
 - **A fuller pod stays down longer and is hurt more,** so in layers 3 and 4 most dives with only the main parts turn back for the hull. Radiators, sounders and shields then earn money too.
-- **Each step down from the top of layer 1 pays better,** into layer 2's first zone too ([ADR 0251](../adr/0251-each-zone-of-layer-1-pays-better-than-the-one-above-it.md)): a minute earns about $225, $245, $261 and then $434 with the best main parts, after what the dangers cost. The build fails when a step turns round (the `answer deeper` lines). After 40 minutes Stone Benches and the Deep Claim pay the same.
+- **Each step down from the top of layer 1 pays better,** into layer 2's first zone too ([ADR 0251](../adr/0251-each-zone-of-layer-1-pays-better-than-the-one-above-it.md)): a minute earns about $225, $245, $255 and then $434 with the best main parts, after what the dangers cost. After 40 minutes Stone Benches pays $194 and the Deep Claim $203. The build fails when a step turns round, or gives a pod on its way down less than 3% more (the `answer deeper` lines).
   - For a stock Mole the top zone still pays best. Parts are what open the way down.
-  - It is the typical pilot's order. For one who takes one ore in four it turns round: $239, $217, $213.
+  - It is the typical pilot's order. For one who takes one ore in four the top still pays best: $239, $217, $228.
   - It is an average over 25 starts. A stretch with few caves pays less.
   - Layer 2 below its first zone pays a Mole that has only just got there $96 in Shift Change and $126 in Prospectors Run. A Prospector ready for layer 3 finds $325 and $444, against $287 in the Deep Claim.
 - **Prices move the pace almost in proportion.** `BalanceModelTest` logs what dearer layer 1 parts would do.

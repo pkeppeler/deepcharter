@@ -27,6 +27,12 @@ public final class Questions {
     /** Under this an upgrade does nothing at all; from here to its line it works and is too weak to feel. */
     private static final double NOTHING = 0.005;
 
+    /**
+     * (A) How much better the next zone pays the pod on the way there, at least. The smallest step was measured at
+     * 4.95% over 25 starts, and under 3% nobody feels it (#2418).
+     */
+    private static final double STEP_LEAST = 0.03;
+
     private static final String ADD_NOTHING =
             " Do not add a miss to balance/limits.txt, nor move a line of it, nor mark an upgrade as stated:"
                     + " change the price, the effect or the place, or ask the user.";
@@ -282,17 +288,21 @@ public final class Questions {
         return RealPods.fit(rig.chassis(), rig.tiers());
     }
 
+    /** True when a step from a zone that pays {@code before} to one that pays {@code after} is too small to feel. */
+    public static boolean isFlat(double before, double after) {
+        return after - before < STEP_LEAST * Math.abs(before) || after <= before;
+    }
+
     private static void deeper(Step step, Map<String, Miss> misses) {
-        double more = Math.min(step.after() - step.before(), step.bestAfter() - step.bestBefore());
-        if (more <= 0) {
+        if (isFlat(step.before(), step.after()) || step.bestAfter() <= step.bestBefore()) {
             misses.put(
                     "deeper " + step.to(),
                     new Miss(
-                            more,
+                            Math.min(step.after() - step.before(), step.bestAfter() - step.bestBefore()),
                             true,
                             ("%s pays $%.0f a minute and %s above it $%.0f to the pod a pilot has after %.0f minutes, and"
                                                     + " $%.0f and $%.0f to a Mole with the best main parts: going deeper"
-                                                    + " has to pay better.")
+                                                    + " has to pay better, by %s at least for the pod on the way.")
                                             .formatted(
                                                     step.to(),
                                                     step.after(),
@@ -300,7 +310,8 @@ public final class Questions {
                                                     step.before(),
                                                     step.minute(),
                                                     step.bestAfter(),
-                                                    step.bestBefore())
+                                                    step.bestBefore(),
+                                                    Effect.percent(STEP_LEAST))
                                     + ADD_NOTHING));
         }
     }

@@ -382,6 +382,16 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /** A step that is too small to feel is a miss, below zero too. */
+    @GameTest
+    public void aStepThatNobodyFeelsIsFlat(GameTestHelper helper) {
+        expect(helper, Questions.isFlat(100, 102), "2%% more is a step");
+        expect(helper, !Questions.isFlat(100, 104), "4%% more is flat");
+        expect(helper, Questions.isFlat(-57, -60), "a loss that grows is a step");
+        expect(helper, !Questions.isFlat(-57, 10), "a loss that turns to pay is flat");
+        helper.succeed();
+    }
+
     /** Payoff broken on purpose: with no danger, what only guards against it does nothing. */
     @GameTest
     public void anUpgradeThatDoesNothingIsNamed(GameTestHelper helper) {
