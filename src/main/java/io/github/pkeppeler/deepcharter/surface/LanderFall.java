@@ -42,8 +42,8 @@ import net.minecraft.world.phys.Vec3;
  * How the crashed lander and the mast come apart (#471). A player who breaks one block takes the panel round it, so a
  * hull of hundreds of blocks is some dozens of breaks. At the end of the tick, what is then joined to no block that
  * stands on the ground comes down, from the top over about a second, the crates of the cargo bay with it. Each block
- * that a hand takes or that comes down rolls its own loot table once. A falling hull's salvage lands in heaps beside its
- * foot, by a lamp of its own.
+ * that a hand takes or that comes down rolls its own loot table once. A falling hull's salvage lands in heaps beside
+ * its foot, by a lamp of its own.
  *
  * <p>Every block that comes down has a scheduled tick of its own, set all at once. The chunk saves those, so a stop or
  * an unload half way finishes the fall when the chunk next ticks; and a block that is gone by then, by a hand or a
@@ -181,8 +181,9 @@ final class LanderFall {
 
     /**
      * Has every block of {@code part} come down, the highest first, and pays out its salvage now: a block with a tick
-     * scheduled is paid for ({@link #paidOut}), which the chunk saves with it. So nothing drops twice, whatever takes the
-     * block in the meantime, and nothing is lost if the server stops. A block that is coming down already keeps its time.
+     * scheduled is paid for ({@link #paidOut}), which the chunk saves with it. So nothing drops twice, whatever takes
+     * the block in the meantime, and nothing is lost if the server stops. A block that is coming down already keeps its
+     * time.
      */
     private static void letGo(ServerLevel level, List<BlockPos> part) {
         List<BlockPos> fresh = part.stream()
