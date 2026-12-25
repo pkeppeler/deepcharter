@@ -362,7 +362,7 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** Deeper pays better (#2418), broken on purpose: with Silverium and Goldium worth no more than Ironium, it does not. */
+    /** Deeper pays better (#2418), broken on purpose: Silverium and Goldium are worth no more than Ironium. */
     @GameTest
     public void aZoneThatPaysLessThanTheOneAboveIsNamed(GameTestHelper helper) {
         expectNone(helper, WhatIf.AS_IT_IS, "deeper");

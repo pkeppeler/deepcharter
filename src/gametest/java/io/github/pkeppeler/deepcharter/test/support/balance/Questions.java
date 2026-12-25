@@ -240,7 +240,7 @@ public final class Questions {
     record Step(
             String from, String to, double minute, double before, double after, double bestBefore, double bestAfter) {}
 
-    /** The steps from the top of layer 1 to layer 2. (A) A pilot gives each zone an equal share of the time until ready. */
+    /** The steps from layer 1's top to layer 2. (A) A pilot gives each zone an equal share of the time until ready. */
     List<Step> steps() {
         Digging.Ground first = ground(1);
         List<Function<RealPods.Fit, Digging.Work>> digs = new ArrayList<>();

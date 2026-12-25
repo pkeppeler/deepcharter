@@ -17,8 +17,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The ore a pilot passes on cave walls and the danger they meet, measured on real terrain (#2294, #2316): the inputs
  * of the progression model that no table holds. It sends pilots down {@link CaveSurvey#PATCHES} patches of the campaign
- * world and holds what they met to {@code balance/cave-ore.txt}, which the model reads. No cave of layer 1 may pay for a
- * Mole's main parts in one hold, and the top zone's caves have to show something early (#2418).
+ * world and holds what they met to {@code balance/cave-ore.txt}, which the model reads. No cave of layer 1
+ * may pay for a Mole's main parts in one hold, and the top zone's caves have to show something early (#2418).
  */
 public class CaveOreSurveyTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(CaveOreSurveyTest.class);
