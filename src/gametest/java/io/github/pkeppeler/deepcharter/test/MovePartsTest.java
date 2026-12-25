@@ -418,7 +418,7 @@ public class MovePartsTest {
         });
     }
 
-    /** The Mole's bay moves up from under a full hold (#2267): all of it stays, and the player is told why it takes no more. */
+    /** The Mole's bay moves up from under a full hold (#2267): all of it stays, and the player is told of it. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aBayThatMovesFromUnderAFullHoldLosesNothingAndSaysSo(GameTestHelper helper) {
         withFreshWorld(helper, () -> {

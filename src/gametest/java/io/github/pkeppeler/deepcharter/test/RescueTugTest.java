@@ -409,8 +409,8 @@ public class RescueTugTest {
      * The tug's range, measured and modelled. Measured: the litres a metre a tug burns climbing a room of layer 1 with
      * a wreck in tow. Modelled from it, for a wreck at the floor of each layer: the way down costs what the way up does
      * (the pilot feathers the rotor), and {@link #SEARCH_SECONDS} of driving finds the wreck. A stock tug makes the
-     * round trip to layer 1's floor and not layer 2's; a tier 2 tank makes layer 2's, a tier 3 tank the last layer's, and
-     * so does a stock tank with a full fuel can.
+     * round trip to layer 1's floor and not layer 2's; a tier 2 tank makes layer 2's, a tier 3 tank the last layer's,
+     * and so does a stock tank with a full fuel can.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
     public void aTugsTankTiersReachTheLayersTheyAreTunedFor(GameTestHelper helper) {
