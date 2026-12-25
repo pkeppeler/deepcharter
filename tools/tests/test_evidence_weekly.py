@@ -200,6 +200,11 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
         self.assertEqual("java.lang.IllegalStateException: render thread died", results["a"]["line"])
         self.assertEqual("pass", results["c"]["status"])
 
+    def test_an_error_a_passing_scenario_logged_is_not_the_cause_of_a_later_one(self):
+        lines = ["java.lang.IllegalStateException: lived through", "EVIDENCE PASS a", "java.lang.IllegalStateException: died"]
+        self.assertEqual("java.lang.IllegalStateException: died", weekly.first_error(lines))
+        self.assertEqual("", weekly.first_error(lines[:2]))
+
     def test_a_hang_in_a_hand_run_is_ended_and_the_rest_run(self):
         results, _ = self.play(first_client(says("EVIDENCE START a") + "sleep 60"), limit=1)
         self.assertIn("still running after 1 s", results["a"]["line"])

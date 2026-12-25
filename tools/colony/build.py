@@ -27,6 +27,8 @@ sys.path.insert(0, str(HERE))
 
 import horizon  # noqa: E402
 import kit  # noqa: E402
+import lander  # noqa: E402
+import lander_blocks  # noqa: E402
 import road  # noqa: E402
 import nbt  # noqa: E402
 import signs  # noqa: E402
@@ -75,6 +77,9 @@ def outputs() -> dict[Path, bytes]:
             files[ASSETS / f"models/block/colony/{name}.json"] = _json(model.json(f"{block.name} model {name}"))
         if block.name != "colony_sculpture":
             files[ASSETS / f"items/{block.name}.json"] = _json({"model": {"type": "minecraft:model", "model": block.item_model}})
+    states, models = lander_blocks.files()
+    files.update({ASSETS / f"blockstates/{name}.json": _json(body) for name, body in states.items()})
+    files.update({ASSETS / f"models/block/colony/{name}.json": _json(body) for name, body in models.items()})
     files[SIGN_RECIPES] = (json.dumps({"recipes": signs.recipes()}, indent=1) + "\n").encode()
     lang = json.loads(LANG.read_text()) if LANG.is_file() else {}
     # A block's name goes with its blockstate: the names of kit blocks deleted since are dropped.
@@ -84,20 +89,23 @@ def outputs() -> dict[Path, bytes]:
     files[LANG] = _json(dict(sorted(lang.items())))
     built = town.build()
     files[ASSETS / "horizon/town.json"] = _json(horizon.drawing(built, town.lights(built)))
-    pieces, later, road_pieces = [], [], []
-    for path, piece in built.pieces + built.later + built.road:
+    pieces, later, road_pieces, lander_pieces = [], [], [], []
+    fallen = [("lander", lander.lander()), ("mast", lander.mast())]
+    for path, piece in built.pieces + built.later + built.road + fallen:
         root, origin = piece.to_nbt()
         data = nbt.encode(root)
         file = DATA / f"structure/colony/{path}.nbt"
         if files.setdefault(file, data) != data:
             raise ValueError(f"{path} is built two ways")
         placed = {"structure": f"deepcharter:colony/{path}", "offset": list(origin), "blocks": len(piece.blocks), "displays": len(piece.displays)}
-        (later if (path, piece) in built.later else road_pieces if (path, piece) in built.road else pieces).append(placed)
+        (later if (path, piece) in built.later else road_pieces if (path, piece) in built.road else lander_pieces
+         if (path, piece) in fallen else pieces).append(placed)
     files[DATA / "colony/layout.json"] = _json({"pieces": pieces, "later": later,
                                                 "anchors": {name: list(at) for name, at in sorted(built.anchors.items())},
                                                 "facings": {name: facing for name, (_, facing) in sorted(town.TERMINALS.items())},
                                                 "roads": town.ROADS,
                                                 "haul_road": road.layout(road_pieces),
+                                                "lander": lander.layout(lander_pieces, [piece for _, piece in fallen]),
                                                 "dig_yard": {"from": list(town.DIG_YARD[:2]), "to": list(town.DIG_YARD[2:])},
                                                 "doors": [door.json() for door in built.doors],
                                                 "power": {"breaker": list(town.BREAKER), "fuse_rack": list(town.FUSE_RACK),

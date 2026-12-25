@@ -164,8 +164,10 @@ fi
 
 open=
 gh_list open "repos/$repo/pulls?state=open&per_page=100" \
-  ".[] | select(.draft | not) | select(.base.ref == \"main\") | select(.number != $exclude) | [.number, .head.sha] | @tsv" \
+  ".[] | select(.base.ref == \"main\") | select(.number != $exclude) | [.number, .head.sha, .draft] | @tsv" \
   || die "could not list the open PRs: $gh_list_err"
+drafts=$(awk -F'\t' '$3 == "true" { printf " #%s", $1 }' <<<"$open")
+open=$(awk -F'\t' '$3 != "true"' <<<"$open")
 
 lock=${DEEPCHARTER_GRADLE_LOCK:-$(cd "$(git rev-parse --git-common-dir)" && pwd -P)/gradle-slot.lock}
 gradle_env=(GITHUB_ACTIONS=true)
@@ -297,6 +299,7 @@ done <<<"$open"
 
 echo
 echo "=== Gate sweep for $label: ${#failed[@]} open PR(s) would fail, ${#swept_ok[@]} pass, ${#conflicted[@]} conflict, ${#sweep_errors[@]} sweep error(s)"
+[[ -z $drafts ]] || echo "not swept (draft):$drafts"
 [[ ${#failed[@]} -eq 0 ]] || echo "would fail: ${failed[*]}"
 [[ ${#conflicted[@]} -eq 0 ]] || echo "conflict with the gate PR (not swept): ${conflicted[*]}"
 if [[ ${#sweep_errors[@]} -gt 0 ]]; then
