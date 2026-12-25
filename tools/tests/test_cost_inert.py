@@ -5,6 +5,7 @@ itself reads none of the listed keys on the server, which the last tests here wa
 import json
 import re
 import sys
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -94,10 +95,22 @@ class TheModReadsNoListedKey(unittest.TestCase):
     """The list was proved against the jar alone. A mod class or data file that reads a listed key could read it while a
     chunk generates, and then the key has to come off the list."""
 
+    def test_the_list_was_checked_against_this_minecraft(self) -> None:
+        catalog = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text(encoding="utf-8"))
+        version = catalog["versions"]["minecraft"]
+        self.assertEqual(
+            cost_inert.CHECKED_MINECRAFT,
+            version,
+            f"Minecraft is {version} now: check in its jar what reads each key of UNREAD in tools/cost_inert.py, take off "
+            "any that a generating chunk or a spawner reads, then raise CHECKED_MINECRAFT",
+        )
+
     def test_no_server_java_reads_one(self) -> None:
         names = [name.rsplit("/", 1)[1].upper() for name in cost_inert.UNREAD["attributes"]]
         reads = re.compile(
-            rf"EnvironmentAttributes\.({'|'.join(names)})\b|\bget(Water|Foliage|DryFoliage|Grass)Color\b|getSpecialEffects\b"
+            rf"EnvironmentAttributes\s*\.\s*({'|'.join(names)})\b"
+            r"|import\s+static\s+net\.minecraft\.world\.attribute\.EnvironmentAttributes\s*\.\s*\*"
+            r"|\bget(Water|Foliage|DryFoliage|Grass)Color\b|getSpecialEffects\b"
         )
         found = [
             str(path.relative_to(ROOT))

@@ -286,6 +286,7 @@ measured=$head
 biome_json '#222222' a >"$biome" && publish after
 echo "$biome" >"$COMPARE"
 gate "Cost pair ($measured): every band within, 10 pairs against ${base:0:12}" "$fill" "$biome"
+note="NOTE: PR #7 needs no new cost pair for the changes since $measured"
 noted "after the run: a colour commit keeps the measurement, and says so"
 biome_json '#222222' b >"$biome" && publish later
 gate "Cost pair ($measured): every band within, 10 pairs against ${base:0:12}" "$fill" "$biome"

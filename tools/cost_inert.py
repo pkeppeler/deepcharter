@@ -22,15 +22,19 @@ import semantic_diff  # noqa: E402
 
 # The biome keys that generating a chunk and spawning read nothing of, each with what reads it in the 26.3 jar (classes of
 # net.minecraft). The one copy of the list. A key that is not here owes a pair, an attribute vanilla or a later version
-# adds too. Check the readers again when the Minecraft version moves.
+# adds too.
 #
-# Besides these, the server reads a biome's attributes by name only in the loot predicate EnvironmentAttributeCheck and the
-# number provider EnvironmentAttributeValue, which name their attribute in data: no data of vanilla's or the mod's uses
-# either (tools/tests/test_cost_inert.py holds the mod's to that, and its Java to reading none of these).
-# EnvironmentAttributeSystem builds a layer for every attribute a biome sets, and evaluates one only when it is asked for.
+# Besides these, the server reads a biome's attributes in two places. The mod's layer/LayerAtmosphere reads the keys every
+# biome sets, and the modifier of each visual/* and audio/* one, when a level is built, which costs no chunk anything. The
+# loot predicate EnvironmentAttributeCheck and the number provider EnvironmentAttributeValue read the attribute their data
+# names: no data of vanilla's or the mod's uses either (tools/tests/test_cost_inert.py holds the mod's to that, and its
+# Java to naming none of these). EnvironmentAttributeSystem builds a layer for every attribute a biome sets, and evaluates
+# one only when it is asked for.
+CHECKED_MINECRAFT = "26.3"  # the version whose jar the readers below were read in
 _FOG = "client/renderer/fog/environment/AtmosphericFogEnvironment"
 _SKY = "client/renderer/SkyRenderer"
 _LIGHT = "client/renderer/LightmapRenderStateExtractor"
+_ITEM_TIME = "client/renderer/item/properties/numeric/Time"
 _TINT = "read only through world/level/biome/Biome, by client/renderer/BiomeColors"
 UNREAD = {
     "attributes": {
@@ -48,7 +52,7 @@ UNREAD = {
         "minecraft:visual/sky_light_factor": f"{_LIGHT}, client/multiplayer/ClientLevel",
         "minecraft:visual/star_brightness": _SKY,
         # The server's one reader is a player's daylight detector, which is neither generation nor a spawner.
-        "minecraft:visual/sun_angle": f"{_SKY}, {_FOG}, world/level/block/DaylightDetectorBlock",
+        "minecraft:visual/sun_angle": f"{_SKY}, {_FOG}, {_ITEM_TIME}, world/level/block/DaylightDetectorBlock",
         "minecraft:visual/sunrise_sunset_color": f"{_SKY}, {_FOG}",
         "minecraft:visual/water_fog_color": "client/renderer/fog/environment/WaterFogEnvironment",
         "minecraft:visual/water_fog_end_distance": "client/renderer/fog/environment/WaterFogEnvironment",

@@ -180,7 +180,7 @@ check_gate_sweep() {
 # nor any other worldgen path that differs between the two revisions differs in anything a generating chunk reads: Java in
 # comments alone (#2219, ADR 0247), a biome file in the keys that tool lists (#2442). The other paths come from git, so once
 # GitHub lists one worldgen path, what its list leaves out is still judged. Returns 1 on any doubt, the reason in
-# $cost_doubt. $cost_note says why when a biome file differed, for the caller to print.
+# $cost_doubt. $cost_note says why when a biome file differed, for the caller's NOTE line.
 cost_code_untouched() {
   local old=$1 new=$2 changed path out tools errors reason status=0
   local -a paths
@@ -202,7 +202,7 @@ cost_code_untouched() {
   rm -f "$errors"
   [[ $status -eq 0 ]] || { cost_doubt=${reason:-tools/cost_inert.py exited $status}; return 1; }
   if [[ $out =~ ^unread-biome-keys\ ([0-9]+)\ (.+)$ ]]; then
-    cost_note="NOTE: PR #$pr owes no cost pair for its ${BASH_REMATCH[1]} changed biome file(s) (first ${BASH_REMATCH[2]}): their JSON differs at most in attributes and effects that generating a chunk does not read (tools/cost_inert.py)"
+    cost_note="${BASH_REMATCH[1]} changed biome file(s) (first ${BASH_REMATCH[2]}) differ at most in attributes and effects that generating a chunk does not read (tools/cost_inert.py)"
   elif [[ $out != comment-only ]]; then
     cost_doubt="tools/cost_inert.py did not answer 'comment-only': ${out:-$reason}"
     return 1
@@ -246,7 +246,7 @@ check_cost_pair() {
   done <<<"$pr_files"
   [[ ${#cost_files[@]} -gt 0 ]] || return 0
   if cost_pr_untouched "${cost_files[@]}"; then
-    [[ -z $cost_note ]] || echo "$cost_note"
+    [[ -z $cost_note ]] || echo "NOTE: PR #$pr owes no cost pair: $cost_note"
     return 0
   fi
   line=$(grep -E '^Cost pair \([0-9a-f]{7,40}\): ' <<<"$body" | head -1 | tr -d '\r' || true)
@@ -275,7 +275,7 @@ check_cost_pair() {
   [[ ${#later[@]} -gt 0 ]] || return 0
   cost_code_untouched "$measured" "$sha" "${later[@]}" \
     || refuse "has a 'Cost pair ($measured)' line, but the worldgen path ${later[0]} changed after it: run tools/cost-pair.sh again at the head and update the line (not proved to be something no generating chunk reads: $cost_doubt)"
-  [[ -z $cost_note ]] || echo "$cost_note"
+  [[ -z $cost_note ]] || echo "NOTE: PR #$pr needs no new cost pair for the changes since $measured: $cost_note"
 }
 
 # A PR that moves the game's balance says so (#2294, ADR 0222). balance/snapshot.txt is the progression model's answer, so a
