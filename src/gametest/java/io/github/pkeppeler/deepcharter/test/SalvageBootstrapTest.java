@@ -456,7 +456,7 @@ public class SalvageBootstrapTest {
 
     /**
      * Salvage timber is planks to the recipes that take any (#472): the first crafts need no stalk. The pieces vanilla
-     * makes of oak planks alone (stairs, slab, door and the rest) are not made of it: stalk has its own.
+     * makes of oak planks alone are not made of it.
      */
     @GameTest
     public void salvageTimberMakesWhatAnyPlanksMakeAndNoOakPieces(GameTestHelper helper) {
@@ -468,11 +468,37 @@ public class SalvageBootstrapTest {
         bag.craft(helper, "sticks", 1, 2, timber, timber);
         bag.craft(helper, "a crafting table", 2, 2, timber, timber, timber, timber);
         bag.craft(helper, "a chest", 3, 3, timber, timber, timber, timber, Items.AIR, timber, timber, timber, timber);
-        // Vanilla's slab, stairs, door and fence shapes, none of which takes any planks.
-        for (String rows : List.of("###", "#  /## /###", "##/##/##", "#|#/#|#")) {
+        // Vanilla's button, pressure plate, slab, trapdoor, stairs, door, fence, gate, boat and sign shapes.
+        for (List<String> rows : List.of(
+                List.of("#"),
+                List.of("##"),
+                List.of("###"),
+                List.of("###", "###"),
+                List.of("#  ", "## ", "###"),
+                List.of("##", "##", "##"),
+                List.of("#|#", "#|#"),
+                List.of("|#|", "|#|"),
+                List.of("# #", "###"),
+                List.of("###", "###", " | "))) {
             expectNoRecipe(helper, rows, timber);
         }
         helper.succeed();
+    }
+
+    /** Fails if the grid {@code rows} draws ('#' the plank, '|' a stick, ' ' empty; one string a row) makes anything. */
+    private static void expectNoRecipe(GameTestHelper helper, List<String> rows, Item plank) {
+        List<ItemStack> grid = rows.stream()
+                .flatMap(row -> row.chars().mapToObj(cell -> switch (cell) {
+                    case '#' -> new ItemStack(plank);
+                    case '|' -> new ItemStack(Items.STICK);
+                    default -> ItemStack.EMPTY;
+                }))
+                .toList();
+        ServerLevel level = helper.getLevel();
+        CraftingInput input = CraftingInput.of(rows.getFirst().length(), rows.size(), grid);
+        level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level).ifPresent(recipe -> {
+            throw helper.assertionException("salvage timber as %s made %s", rows, recipe.id());
+        });
     }
 
     /**
@@ -481,25 +507,6 @@ public class SalvageBootstrapTest {
      * with the game's real recipes: planks, sticks, a crafting table, the stone tools, a furnace, charcoal, a torch and
      * a lantern. Nothing in the bag comes from a vanilla tree or ore. No handbook step asks for any of it since #2218.
      */
-    /** Fails if the grid {@code rows} draws ('#' the plank, '|' a stick, ' ' empty; rows split by '/') makes anything. */
-    private static void expectNoRecipe(GameTestHelper helper, String rows, Item plank) {
-        String[] lines = rows.split("/");
-        List<ItemStack> grid = new ArrayList<>();
-        for (String line : lines) {
-            for (char cell : line.toCharArray()) {
-                grid.add(
-                        cell == '#'
-                                ? new ItemStack(plank)
-                                : cell == '|' ? new ItemStack(Items.STICK) : ItemStack.EMPTY);
-            }
-        }
-        ServerLevel level = helper.getLevel();
-        CraftingInput input = CraftingInput.of(lines[0].length(), lines.length, grid);
-        level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level).ifPresent(recipe -> {
-            throw helper.assertionException("salvage timber as %s made %s", rows, recipe.id());
-        });
-    }
-
     @GameTest(maxTicks = 200)
     public void aNewPlayerMakesToolsAndLightFromSalvageAndStalksAlone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

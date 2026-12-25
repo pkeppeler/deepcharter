@@ -675,8 +675,8 @@ public class MaterialsTreeTest {
     public void aDenseRecipeTangleKeepsTheTreeSmall(GameTestHelper helper) {
         List<Item> items = BuiltInRegistries.ITEM.stream()
                 .filter(item -> ObtainableItems.isObtainable(item.getDefaultInstance()))
-                // A two-choice cell takes the nearer item (#2261), which would reshape the tangle.
-                .filter(item -> !item.getDefaultInstance().is(ObtainableItems.CATALOGUE_UNNAMED))
+                // A two-choice cell takes the shallower item (#2261, #472), which would reshape the tangle.
+                .filter(item -> ObtainableItems.catalogueDepth(item.getDefaultInstance()) == 0)
                 .limit(TANGLE_ITEMS)
                 .toList();
         Function<Item, List<KnownRecipe>> known = tangle(helper, items);
