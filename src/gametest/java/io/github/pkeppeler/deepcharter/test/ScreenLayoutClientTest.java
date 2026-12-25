@@ -695,7 +695,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         finishTyping(screen);
         List<Box> parked = parkedSlots(screen);
         for (Drawn drawn : DrawnText.of(screen)) {
-            if (parked.stream().anyMatch(slot -> overlaps(slot, drawn.box()))) {
+            if (parked.stream().anyMatch(slot -> ClientChecks.overlaps(slot, drawn.box()))) {
                 continue;
             }
             if (scrollRegions.stream().noneMatch(region -> contains(region, drawn.box()))) {
@@ -754,13 +754,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 .filter(slot -> !pod.shows(slot))
                 .map(slot -> new Box(left + slot.x, top + slot.y, 16, 16))
                 .toList();
-    }
-
-    private static boolean overlaps(Box one, Box other) {
-        return other.x() < one.right()
-                && other.right() > one.x()
-                && other.y() < one.bottom()
-                && other.bottom() > one.y();
     }
 
     private static boolean contains(Box region, Box box) {

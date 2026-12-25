@@ -13,17 +13,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_lang_fit import ITEMS, LANG, ROOT, glob_pattern
+from test_lang_fit import ITEMS, LANG, ROOT, glob_pattern, lang_lines
 
 LIMITS = Path("src/gametest/resources/lang-limits.txt")
 BLURB = "deepcharter.spec.item."
-
-
-def lang_lines(root: Path) -> dict[str, str]:
-    lines: dict[str, str] = {}
-    for path in sorted((root / LANG).glob("*.json")):
-        lines |= json.loads(path.read_text(encoding="utf-8"))
-    return lines
 
 
 def problems(root: Path) -> list[str]:

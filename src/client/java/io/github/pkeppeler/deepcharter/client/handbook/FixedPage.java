@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -100,15 +100,10 @@ final class FixedPage {
         ink.forEach(line -> line.accept(graphics));
     }
 
-    boolean has(String key) {
-        return sides.containsKey(key);
-    }
-
-    /** How far the line of {@code key}, which this page {@link #has}, runs off the sides of the sheet. */
-    TextFit widthFit(String key) {
-        return new TextFit(
-                Objects.requireNonNull(sides.get(key), () -> "no line of this page is " + key),
-                "a line " + sheet.centredRoom() + " px wide at most");
+    /** How far the line of {@code key} runs off the sides of the sheet; empty when this page has no such line. */
+    Optional<TextFit> widthFit(String key) {
+        return Optional.ofNullable(sides.get(key))
+                .map(over -> new TextFit(over, "a line " + sheet.centredRoom() + " px wide at most"));
     }
 
     /** How far this page's text runs past the row it must end on. */

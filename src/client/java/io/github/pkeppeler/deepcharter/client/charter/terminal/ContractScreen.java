@@ -246,8 +246,16 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
 
     /** The refusal the server last sent, as the screen shows it. */
     public Optional<Component> refusal() {
-        return state.flatMap(ContractState::notice)
-                .map(key -> Component.translatable("screen.deepcharter.contract.refused", Component.translatable(key)));
+        return state.flatMap(ContractState::notice).map(ContractScreen::refused);
+    }
+
+    private static Component refused(String refusalKey) {
+        return Component.translatable("screen.deepcharter.contract.refused", Component.translatable(refusalKey));
+    }
+
+    /** {@code line} in capitals, as the title and a refusal are drawn. */
+    private static Component capitals(Component line) {
+        return Component.literal(line.getString().toUpperCase(Locale.ROOT));
     }
 
     /** The y of the status line: the same distance below the top of the content as before the panel. */
@@ -592,7 +600,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 fitted(
                         shown.charter(),
                         name -> Component.translatable("screen.deepcharter.contract.status.crew", name)
-                                .append(outpostsState(shown)));
+                                .append(outpostsState(shown.outpostsShared())));
             case DIRECTOR ->
                 fitted(
                         shown.charter(),
@@ -662,10 +670,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     }
 
     /** A space and whether the charter's outposts are open to other charters. */
-    private static Component outpostsState(ContractState shown) {
+    private static Component outpostsState(boolean shared) {
         return Component.literal(" ")
                 .append(Component.translatable(
-                        shown.outpostsShared()
+                        shared
                                 ? "screen.deepcharter.contract.outposts.shared"
                                 : "screen.deepcharter.contract.outposts.private"));
     }
@@ -692,17 +700,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 - statusY();
     }
 
-    private static Component refused(String refusalKey) {
-        return Component.literal(
-                Component.translatable("screen.deepcharter.contract.refused", Component.translatable(refusalKey))
-                        .getString()
-                        .toUpperCase(Locale.ROOT));
-    }
-
-    private Component shownTitle() {
-        return Component.literal(title.getString().toUpperCase(Locale.ROOT));
-    }
-
     /**
      * How the line of lang key {@code key} fits where this screen puts it, with {@code charter} and {@code player} for
      * the names and the widest counts and balance. The screen must be the open one, so that it measures in the font and
@@ -713,10 +710,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         int column = columnWidth();
         String room = "content " + contentWidth(MARGIN) + " px wide, columns " + column + " px";
         if (key.startsWith("deepcharter.charter.refusal.")) {
-            return new TextFit(overLine(refused(key)), room);
+            return new TextFit(overLine(capitals(refused(key))), room);
         }
         int over = switch (key) {
-            case "block.deepcharter.contract_terminal" -> overLine(shownTitle());
+            case "block.deepcharter.contract_terminal" -> overLine(capitals(title));
             case "screen.deepcharter.terminal.close" -> overButton(Component.translatable(key), CLOSE_WIDTH);
             case "screen.deepcharter.terminal.debt" ->
                 overGreeting(
@@ -753,7 +750,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
             case "screen.deepcharter.contract.report_straight" ->
                 overButton(Component.translatable(key), Math.min(column, reportWidth()));
             case "screen.deepcharter.contract.crew", "screen.deepcharter.contract.crew.back" ->
-                overLine(shownTitle()) + HEADER_GAP + headerWidth(Component.translatable(key, WIDEST_COUNT));
+                overLine(capitals(title)) + HEADER_GAP + headerWidth(Component.translatable(key, WIDEST_COUNT));
             case "screen.deepcharter.contract.status.none" ->
                 overLine(Component.translatable(key)
                         .append(" ")
@@ -764,17 +761,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 overLine(fitted(charter, name -> Component.translatable(key, name, WIDEST_COUNT)));
             case "screen.deepcharter.contract.status.crew",
                     "screen.deepcharter.contract.outposts.private",
-                    "screen.deepcharter.contract.outposts.shared" -> {
-                Component outposts = Component.translatable(
-                        key.endsWith(".shared")
-                                ? "screen.deepcharter.contract.outposts.shared"
-                                : "screen.deepcharter.contract.outposts.private");
-                yield overLine(fitted(
+                    "screen.deepcharter.contract.outposts.shared" ->
+                overLine(fitted(
                         charter,
                         name -> Component.translatable("screen.deepcharter.contract.status.crew", name)
-                                .append(" ")
-                                .append(outposts)));
-            }
+                                .append(outpostsState(key.endsWith(".shared")))));
             case "screen.deepcharter.contract.shown" ->
                 overLine(Component.translatable(key, WIDEST_COUNT, WIDEST_COUNT));
             case "screen.deepcharter.contract.more",
@@ -792,7 +783,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 overLine(Component.translatable(key, WIDEST_COUNT), contentLeft(MARGIN) + column + COLUMN_GAP);
             case "screen.deepcharter.contract.refused" ->
                 Arrays.stream(CharterRefusal.values())
-                        .mapToInt(refusal -> overLine(refused(refusal.translationKey())))
+                        .mapToInt(refusal -> overLine(capitals(refused(refusal.translationKey()))))
                         .max()
                         .orElseThrow();
             default -> throw new IllegalArgumentException("no line of the contract screen says " + key);
@@ -832,7 +823,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         CrtDraw.header(
                 graphics,
                 font,
-                title.getString().toUpperCase(Locale.ROOT),
+                capitals(title).getString(),
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
@@ -872,7 +863,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 .ifPresent(message -> CrtDraw.glowText(
                         graphics,
                         font,
-                        message.getString().toUpperCase(Locale.ROOT),
+                        capitals(message).getString(),
                         contentLeft(MARGIN),
                         refusalY,
                         tuning.refusalColor()));
