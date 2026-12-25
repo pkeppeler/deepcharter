@@ -180,8 +180,7 @@ final class ColumnFacesModel implements BlockStateModel {
         float green = (float) ARGB.green(zone) / ARGB.green(home);
         float blue = (float) ARGB.blue(zone) / ARGB.blue(home);
         float most = Math.max(red, Math.max(green, blue));
-        // colour-ok: a ratio of two of RockTint's colours, not a colour of its own
-        return ARGB.colorFromFloat(1f, red / most, green / most, blue / most);
+        return ARGB.colorFromFloat(1f, red / most, green / most, blue / most); // colour-ok: a ratio of two rock tints
     }
 
     /** Whether a rock's side towards {@code pos} can be seen from there. */
@@ -259,7 +258,7 @@ final class ColumnFacesModel implements BlockStateModel {
     private void end(QuadEmitter emitter, Direction side, Direction across, float[] low, float[] high, int light) {
         float[] from = low.clone();
         float[] to = high.clone();
-        span(side, from, to, 0f, groove);
+        span(side, from, to, groove);
         // Two grooves that meet on this face would both cover their corner: the lower axis takes it.
         for (Direction.Axis axis : Direction.Axis.VALUES) {
             if (axis != side.getAxis()
@@ -269,7 +268,7 @@ final class ColumnFacesModel implements BlockStateModel {
                 to[axis.ordinal()] = 1f;
             }
         }
-        span(across, from, to, 0f, 0f);
+        span(across, from, to, 0f);
         face(emitter, across.getOpposite(), from, to, light);
     }
 
@@ -277,8 +276,8 @@ final class ColumnFacesModel implements BlockStateModel {
     private void post(QuadEmitter emitter, Direction a, Direction b, int open, int[] light) {
         float[] from = {0f, 0f, 0f};
         float[] to = {1f, 1f, 1f};
-        span(a, from, to, 0f, groove);
-        span(b, from, to, 0f, groove);
+        span(a, from, to, groove);
+        span(b, from, to, groove);
         face(emitter, a, from, to, light[a.ordinal()]);
         face(emitter, b, from, to, light[b.ordinal()]);
         face(emitter, a.getOpposite(), from, to, light[b.ordinal()]);
@@ -290,12 +289,12 @@ final class ColumnFacesModel implements BlockStateModel {
         }
     }
 
-    /** Sets a box's extent along {@code side}'s axis to the depths {@code near} to {@code far} behind that side. */
-    private static void span(Direction side, float[] from, float[] to, float near, float far) {
+    /** Sets a box's extent along {@code side}'s axis to reach from that side to {@code depth} behind it. */
+    private static void span(Direction side, float[] from, float[] to, float depth) {
         int axis = side.getAxis().ordinal();
         boolean positive = side.getAxisDirection() == Direction.AxisDirection.POSITIVE;
-        from[axis] = positive ? 1 - far : near;
-        to[axis] = positive ? 1 - near : far;
+        from[axis] = positive ? 1 - depth : 0f;
+        to[axis] = positive ? 1f : depth;
     }
 
     /** Draws the {@code side} face of the box in the body's texture, lit as the open cell it is seen from. */
