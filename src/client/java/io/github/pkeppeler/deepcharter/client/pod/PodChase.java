@@ -9,6 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,7 +22,8 @@ import org.jspecify.annotations.Nullable;
  * angle also eases back behind a pod that is driving, once the mouse has been still for a moment. With no room behind
  * the rider for the chase view (a pod backed against a bore wall, or a view turned toward a side wall in a tight bore),
  * its camera goes to the rider's eyes until there is room again (#1972, ADR 0169). The operator's view does neither: it
- * is the launcher's aim, and holds still in the world (#923). Client thread only.
+ * is the launcher's aim, and holds still in the world, and it looks over the
+ * pod ({@link #pivot}, #923). Client thread only.
  */
 public final class PodChase {
     /** Ticks the mouse is still before the chase view starts to settle behind the pod. */
@@ -40,6 +43,12 @@ public final class PodChase {
 
     /** Blocks of room the chase view needs to leave the eyes again: over {@link #EYES_BELOW}, so it never flickers. */
     public static final double CHASE_ABOVE = 2.0;
+
+    /** Blocks over an operator's eyes that their chase view stands: the floor 10 blocks ahead shows over the pod. */
+    private static final double OPERATOR_LIFT = 4;
+
+    /** Blocks the lifted view keeps under a roof, so the roof never fills it. */
+    private static final double UNDER_A_ROOF = 0.3;
 
     /** Off only while a test or scenario that stages its own cockpit view runs, which {@link #setAutomatic} sets. */
     private static boolean automatic = true;
@@ -127,6 +136,27 @@ public final class PodChase {
                 && viewer.getVehicle() instanceof PodEntity
                 && room < (atEyes ? CHASE_ABOVE : EYES_BELOW);
         return atEyes;
+    }
+
+    /**
+     * Where the camera of {@code viewer}, in {@code view}, moves back from: its {@code eyes}, or, for an operator in the
+     * chase view, {@link #OPERATOR_LIFT} over them, so that they see over the pod to what they aim at (#923). A roof in
+     * the way holds it lower, and one too low to see over the pod from leaves it at the eyes. Asked on every frame.
+     */
+    public static Vec3 pivot(Entity viewer, CameraType view, Vec3 eyes) {
+        if (view != CameraType.THIRD_PERSON_BACK
+                || !(viewer.getVehicle() instanceof PodEntity pod)
+                || !PodSeat.isOperator(pod, viewer)) {
+            return eyes;
+        }
+        Vec3 top = eyes.add(0, OPERATOR_LIFT, 0);
+        double room = viewer.level()
+                        .clip(new ClipContext(eyes, top, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer))
+                        .getLocation()
+                        .y
+                - eyes.y
+                - UNDER_A_ROOF;
+        return eyes.y + room > pod.getBoundingBox().maxY ? eyes.add(0, room, 0) : eyes;
     }
 
     /** The turn that brings a view {@code offset} degrees off the pod's nose a step nearer it. */

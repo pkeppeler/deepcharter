@@ -169,6 +169,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
         PodChase.setAutomatic(true);
         try {
             context.waitTicks(SETTLE_TICKS); // tick-wait: the camera takes the seat
+            theTargetShowsOverThePod(context);
             float before = context.computeOnClient(
                     client -> ClientSession.player(client).getYRot());
             for (int step = 0; step < 10; step++) {
@@ -193,6 +194,24 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
         } finally {
             PodChase.setAutomatic(false);
         }
+    }
+
+    /** In the shipped chase view the pod is not between the camera and where the charge would land. */
+    private static void theTargetShowsOverThePod(ClientGameTestContext context) {
+        String hidden = context.computeOnClient(client -> {
+            Vec3 camera = client.gameRenderer.mainCamera().position();
+            Vec3 at = OperatorHud.reading(client)
+                    .orElseThrow()
+                    .aim()
+                    .orElseThrow()
+                    .at();
+            PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+            return pod.getBoundingBox().clip(camera, at).isPresent()
+                    ? "from " + camera + " the pod hides the landing place " + at
+                    : "";
+        });
+        require(hidden.isEmpty(), hidden);
+        context.takeScreenshot("operator-launcher-over-the-pod");
     }
 
     /** Opens the pod screen with the inventory key and clicks the button labelled {@code label} with the mouse. */

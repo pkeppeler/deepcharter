@@ -4135,7 +4135,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 | NO ROCK TO CLEAR | dynamite or plastic where no natural rock lies | natural rock only |
 | LAVA BEHIND IT | a shaped charge whose run ends on lava | a blasting charge |
 
-**It holds still.** The operator's view does not turn with the pod or settle behind it, as every other seat's does, and a shot does not carry the pod's speed. So a mark held while the pilot drives is where the charge lands.
+**It sees over the pod and holds still.** In the chase view the operator's camera stands over the pod where there is room, so the pod is not in front of the target; in a bore there is no room, and the view is the chase view every seat has. The operator's view does not turn with the pod or settle behind it, as every other seat's does, and a shot does not carry the pod's speed. So a mark held while the pilot drives is where the charge lands.
 
 **Near is the pilot's, far is the operator's.** A charge that would reach its own pod is refused, and one the pod drives into before it lands fizzles and comes back. So the launcher never costs its own hull, and it does not replace the charge set under the pod.
 

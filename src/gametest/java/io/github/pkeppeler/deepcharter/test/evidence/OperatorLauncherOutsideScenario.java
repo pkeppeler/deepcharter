@@ -68,7 +68,7 @@ public class OperatorLauncherOutsideScenario extends EvidenceScenario {
                 framesWithinTicks(context, 6, 1);
                 screenshot(context, "launcher-charge-in-flight");
                 framesWithinTicks(context, SHOT_TICKS, 1);
-                fire(two, Consumable.BLASTING_CHARGE, LauncherScene.densestone());
+                fire(two, Consumable.BLASTING_CHARGE, LauncherScene.overDensestone());
                 framesWithinTicks(context, SHOT_TICKS, 1);
                 screenshot(context, "launcher-after-both-shots");
             });

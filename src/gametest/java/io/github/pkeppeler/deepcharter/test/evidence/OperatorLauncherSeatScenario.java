@@ -89,10 +89,10 @@ public class OperatorLauncherSeatScenario extends EvidenceScenario {
                 awaitLoaded(context, Consumable.DYNAMITE);
                 aim(context, LauncherScene.floor(3, 16));
                 still(context, "operator-panel-ready");
-                resizedStill(context, "operator-panel-ready-320x240", LauncherScene.floor(3, 16));
+                narrowStill(context, "operator-panel-ready-320x240", LauncherScene.floor(3, 16));
                 aim(context, LauncherScene.floor(1, 1));
                 still(context, "operator-panel-too-close");
-                resizedStill(context, "operator-panel-too-close-320x240", LauncherScene.floor(1, 1));
+                narrowStill(context, "operator-panel-too-close-320x240", LauncherScene.floor(1, 1));
 
                 // The clip: the pilot drives down the hall and swings the pod while the operator holds the mark.
                 aim(context, LauncherScene.floor(4, 20));
@@ -106,7 +106,7 @@ public class OperatorLauncherSeatScenario extends EvidenceScenario {
 
                 load(two, navigator[0], Consumable.BLASTING_CHARGE, 4);
                 awaitLoaded(context, Consumable.BLASTING_CHARGE);
-                aim(context, LauncherScene.densestone());
+                aim(context, LauncherScene.overDensestone());
                 framesWithinTicks(context, 10, FRAMES_PER_TICK);
                 context.getInput().pressKey(options -> options.keyUse);
                 framesWithinTicks(context, SHOT_TICKS, FRAMES_PER_TICK);
@@ -123,11 +123,12 @@ public class OperatorLauncherSeatScenario extends EvidenceScenario {
         }
     }
 
-    private void resizedStill(ClientGameTestContext context, String name, Vec3 target) {
+    /** The panel with the view on {@code target}, at the narrowest GUI. */
+    private void narrowStill(ClientGameTestContext context, String name, Vec3 target) {
         context.getInput().resizeWindow(640, 480);
         try {
             aim(context, target);
-            screenshot(context, name);
+            resizedStill(context, name);
         } finally {
             context.getInput().resizeWindow(854, 480);
             context.waitTicks(2); // tick-wait: the GUI takes the window's size on the next frame

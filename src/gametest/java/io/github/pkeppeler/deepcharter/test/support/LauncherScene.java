@@ -68,9 +68,9 @@ public final class LauncherScene {
         return new Vec3(X + 5.5, FLOOR_Y, Z + 0.5);
     }
 
-    /** The middle of the Densestone at the far end. */
-    public static Vec3 densestone() {
-        return new Vec3(X + 0.5, FLOOR_Y + 3.5, Z + AHEAD + 1);
+    /** Where to look from the pod to hit the middle of the Densestone at the far end: over it, by the charge's fall. */
+    public static Vec3 overDensestone() {
+        return new Vec3(X + 0.5, FLOOR_Y + 7, Z + AHEAD + 1);
     }
 
     /**
