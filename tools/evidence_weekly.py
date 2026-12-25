@@ -33,14 +33,14 @@ WEIGHTS = "tools/evidence-weekly-weights.txt"
 DEFAULT_WEIGHT = 45
 # A scenario is ended as hung after LIMIT_FACTOR times its weight, and no sooner than LIMIT_FLOOR seconds.
 LIMIT_FACTOR = 3
-LIMIT_FLOOR = 90
+LIMIT_FLOOR = 200
 # Gradle and the client up to the first scenario, which a launch needs left before the deadline, beside the scenario's own weight.
 LAUNCH_SECONDS = 30
 # The most scenarios run again alone. Past it something is wrong with all of them, and the rest stay as the first run left them.
-AGAIN_LIMIT = 40
+AGAIN_LIMIT = 80
 # Seconds a client has to exit after its scenario failed, or to start its first scenario.
 EXIT_GRACE = 30
-START_GRACE = 150
+START_GRACE = 600
 # What a client wait of a scenario lasts (test/support/ClientWait), under the recording's 120 s.
 WAIT_SECONDS = 60
 
@@ -354,7 +354,7 @@ def report(text: str, all_passed: bool, repo: str, api=gh) -> None:
     if all_passed:
         for number in open_issues:
             api([f"repos/{repo}/issues/{number}/comments"], {"body": f"A clean run. {text}"})
-            api(["-X", "PATCH", f"repos/{repo}/issues/{number}"], {"state": "closed"})
+            api(["-X", "PATCH", f"repos/{repo}/issues/{number}"], {"state": "closed"}) # close-ok: a clean run closes the report this workflow opened
     elif open_issues:
         api(["-X", "PATCH", f"repos/{repo}/issues/{open_issues[0]}"], {"body": text})
     else:

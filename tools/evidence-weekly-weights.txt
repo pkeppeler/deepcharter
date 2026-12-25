@@ -38,6 +38,7 @@ company-smoker-blast 43
 company-workstations 50
 crate-caves 109
 creature-sounds 102
+crew-map 115
 crt-corner 66
 death-sequence 52
 death-sequence-crewmate 33
@@ -106,6 +107,7 @@ m2-scanner-tiers 87
 m2-seated-terminals 40
 m2-spec-sheet 35
 m2-suit-timer 73
+m2-suit-tracks 44
 m2-surface-breach 49
 m2-towing 53
 m2-upgrade-terminal 55
@@ -163,7 +165,7 @@ pod-load 41
 pod-rack-offhand 46
 pod-rotor-paint 30
 pod-screen 43
-pod-screen-layout 52
+pod-screen-layout 69
 pod-shell 19
 pod-sounder 73
 pod-spoil-items 81
@@ -173,13 +175,14 @@ pod-strain 53
 pod-stranded 106
 pod-under-water 51
 reacher-figure 64
-regolith-slump 53
+regolith-slump 44
 retained-drain 72
 retained-helmet-light 53
 retained-on-foot 75
 return-gauge 139
 rock-gradient 38
 salvage-cloth 20
+salvage-concepts 85
 salvage-gather 53
 salvage-lots 60
 salvage-prefab-concepts 96
@@ -195,7 +198,7 @@ signal-decay-console 93
 skin-swap 38
 small-fixes 27
 spare-fuel 75
-spawn 53
+spawn 57
 stale-light 85
 stalk-collapse 40
 stalk-pieces 40
@@ -210,6 +213,7 @@ texture-density 134
 texture-layers 47
 tow-chain 91
 tow-line-air 80
+tow-line-ground 93
 tow-line-ledge 92
 tow-line-shaft 70
 tow-on-foot 44
@@ -223,10 +227,11 @@ tug-wall-headroom 48
 ui-theme 12
 unbuilt-depth 51
 underwater-fog 61
-upgrade-tracks 36
+upgrade-tracks 35
 void-below 115
 waypoints 83
 waypoints-map 76
+wide-scan 144
 wreck-locator 67
 wreck-marker 80
 wreck-site 74
