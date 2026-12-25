@@ -24,6 +24,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -52,7 +56,7 @@ import net.minecraft.world.phys.Vec3;
  * the volume goes with the blast and vents no more, as in a gas blast. Every pod within {@code chargeReach} of the
  * volume takes {@code chargeDamage} less its distance share, the setter's too unless it gets clear: it climbs from a
  * charge below and backs away from one ahead (a wreck takes nothing; another charter's pod in reach is hurt, the risk
- * of a shared shaft).
+ * of a shared shaft). Every creature of the deep in reach takes {@code creatureDamage} the same way (#923).
  *
  * <p>A charge is never a suicide button: a pod cannot set one with no more hull than {@code chargeDamage} plus the
  * hard landing of a free fall to the bottom of the hole it opens under itself ({@link #dropRows}; none for a charge
@@ -196,7 +200,7 @@ public final class PodCharge {
      * for itself. A blasting charge needs Company rock somewhere in its volume; a shaped charge needs some column to
      * start in Company rock and none to end on lava; a cube needs natural rock it may clear.
      */
-    public static Optional<String> whyNot(ServerLevel level, Kind kind, ChargeSite site) {
+    public static Optional<String> whyNot(Level level, Kind kind, ChargeSite site) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         return switch (kind) {
             case SHAPED -> checkShaped(level, blocks, site);
@@ -247,7 +251,7 @@ public final class PodCharge {
 
     /** Refuses a shaped charge that has no Company rock to start in, or that would open onto lava: some column's run
      * must start at the face and none may end on lava. */
-    private static Optional<String> checkShaped(ServerLevel level, LoadedBlocks blocks, ChargeSite site) {
+    private static Optional<String> checkShaped(Level level, LoadedBlocks blocks, ChargeSite site) {
         boolean anyRock = false;
         for (BlockPos start : site.faceCells()) {
             int run = runLength(level, blocks, start, site);
@@ -264,7 +268,7 @@ public final class PodCharge {
 
     /** Cells of Company rock in a row along the site's facing from {@code start}, as far as the site goes and no
      * further. */
-    private static int runLength(ServerLevel level, LoadedBlocks blocks, BlockPos start, ChargeSite site) {
+    private static int runLength(Level level, LoadedBlocks blocks, BlockPos start, ChargeSite site) {
         int run = 0;
         for (int row = 0; row < site.depth(); row++) {
             BlockPos cell = start.relative(site.facing(), row);
@@ -363,7 +367,7 @@ public final class PodCharge {
     }
 
     /** Whether the volume {@code low} to {@code high} holds Company rock in a loaded chunk: the rule that lets a blasting charge be set, or clear anything. */
-    private static boolean hasCompanyRock(ServerLevel level, BlockPos low, BlockPos high) {
+    private static boolean hasCompanyRock(Level level, BlockPos low, BlockPos high) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         return BlockPos.betweenClosedStream(low, high)
                 .anyMatch(cell -> blocks.getBlockState(cell).is(HazardBlocks.UNDIGGABLE));
@@ -372,6 +376,11 @@ public final class PodCharge {
     /** The share of a blast's damage that reaches a box: 1 touching the blast's volume, falling in a straight line to 0 at {@code reach} blocks from it. */
     public static double reachShare(AABB volume, AABB box, double reach) {
         return 1 - Math.sqrt(distanceSqr(volume, box)) / reach;
+    }
+
+    /** Whether {@code entity} is a creature of the deep, which a charge harms: never an animal or a person. */
+    public static boolean isCreature(Entity entity) {
+        return entity instanceof Mob && entity.getType().getCategory() == MobCategory.MONSTER;
     }
 
     private static void blast(ServerLevel level, Fuse fuse, boolean clearRock, Predicate<PodEntity> hurts) {
@@ -386,6 +395,16 @@ public final class PodCharge {
             double share = reachShare(volume, pod.getBoundingBox(), fuse.reach());
             if (share > 0) {
                 HullLosses.take(pod, HullCause.CHARGE, (float) (fuse.damage() * share));
+            }
+        }
+        // entity-query: as the pods above
+        for (Entity creature : level.getEntities(
+                (Entity) null, volume.inflate(fuse.reach()), entity -> entity.isAlive() && isCreature(entity))) {
+            double share = reachShare(volume, creature.getBoundingBox(), fuse.reach());
+            if (share > 0) {
+                // Each family decides what an explosion does to it: a drifter pops, the Retained do not feel it.
+                creature.hurtServer(level, level.damageSources().explosion(null, null), (float)
+                        (RepairTuning.DEFAULT.creatureDamage() * share));
             }
         }
         List<BlockPos> cells = clearRock ? cleared(level, new LoadedBlocks(level), fuse) : List.of();
@@ -425,7 +444,7 @@ public final class PodCharge {
     }
 
     /** Whether a blast of {@code kind} clears {@code cell}: natural rock, and Company rock unless it is a cube. */
-    private static boolean clears(ServerLevel level, LoadedBlocks blocks, Kind kind, BlockPos cell) {
+    private static boolean clears(Level level, LoadedBlocks blocks, Kind kind, BlockPos cell) {
         if (!changeable(level, blocks, cell)) {
             return false;
         }
@@ -434,7 +453,7 @@ public final class PodCharge {
     }
 
     /** Inside the world, under the ceiling row, and in a loaded chunk: where a blast may change a block at all. */
-    private static boolean changeable(ServerLevel level, LoadedBlocks blocks, BlockPos cell) {
+    private static boolean changeable(Level level, LoadedBlocks blocks, BlockPos cell) {
         return !level.isOutsideBuildHeight(cell) && cell.getY() < level.getMaxY() && blocks.canChange(cell);
     }
 

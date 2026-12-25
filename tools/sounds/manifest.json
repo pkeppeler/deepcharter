@@ -195,6 +195,10 @@
     "ogg_sha256": "31c9bc5fef63cb1a354a4f26b1a60d188ba9813d46ffd6f4778327497f57d09f",
     "pcm_sha256": "e97c158612affe3cccf46538a242c15bebaa6c272e5768d561d2d48455bf7f38"
   },
+  "pod/launcher_fire": {
+    "ogg_sha256": "663d46ab5483c74279f82c0bc6997501d69888ca61458d790dd5513fb69a203a",
+    "pcm_sha256": "19871e388150caa06e55dcab627dc6d4a4102b21fcf1c83844c21fed7e48cdaf"
+  },
   "pod/rotor_loop": {
     "ogg_sha256": "0e660e9a1f334d17822421e6b310732278f8d06b06b5406ceb8cf0be4edbfb4c",
     "pcm_sha256": "0fb4831bea5f2633b2c30b4d0ed8a07cdc2f1b024ac975340a00c1af0eb8e36f"

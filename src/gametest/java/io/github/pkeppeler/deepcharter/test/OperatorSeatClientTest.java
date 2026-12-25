@@ -24,6 +24,7 @@ import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -33,7 +34,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Client GameTest on a real dedicated server (#2164): two mock players take a Badger's pilot's and navigator's seats
  * and the real client boards third, so it is the operator. The operator's panel shows, and the sonar scope does not;
- * its status and the line on what it will work each fit on one line, every line it draws lies inside its box, and the
+ * every line it can say fits its width, every line it draws lies inside its box, and the
  * box stays on the screen and clear of every other part of the HUD, at the default GUI and the game's smallest.
  */
 public class OperatorSeatClientTest implements FabricClientGameTest {
@@ -125,14 +126,11 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         int height = client.getWindow().getGuiScaledHeight();
         OperatorHud.Layout layout = OperatorHud.Layout.of(client.font, SonarLook.current(), height);
         String where = "at GUI scale " + scale + " (" + width + " x " + height + ")";
-        require(
-                layout.statusLines().size() == 1,
-                "the operator's status fits on one line " + where + ", it takes "
-                        + layout.statusLines().size());
-        require(
-                layout.aboutLines().size() == 1,
-                "what the seat will work fits on one line " + where + ", it takes "
-                        + layout.aboutLines().size());
+        for (Component line : OperatorHud.everyLine()) {
+            require(
+                    client.font.width(line) <= layout.width(),
+                    "the panel's line '" + line.getString() + "' fits its width " + layout.width() + " " + where);
+        }
         Rect rect = layout.box(client.font);
         Box box = new Box(rect.x(), rect.y(), rect.width(), rect.height());
         LOGGER.info(
@@ -146,7 +144,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                 box.x() >= 0 && box.y() >= 0 && box.right() <= width && box.bottom() <= height,
                 "the operator's panel " + box + " lies on the screen " + where);
         List<Drawn> drawn = DrawnText.of(graphics -> OperatorHud.extract(graphics, client.getDeltaTracker()));
-        require(drawn.size() == 2 + layout.aboutLines().size(), "the panel draws its title, status and about " + where);
+        require(drawn.size() == 4, "the panel draws its title and three lines " + where);
         for (Drawn line : drawn) {
             require(
                     line.box().x() >= box.x()

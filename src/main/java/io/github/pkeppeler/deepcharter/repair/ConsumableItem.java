@@ -13,7 +13,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * One of the items of the repair station. A right click uses it, and only the server decides what that does. A person
+ * One of the items of the repair station. A right click uses it, and only the server decides what that does. An
+ * operator fires an explosive from the pod ({@link ChargeLauncher}, #923). A person
  * on foot sets an explosive by hand with a right click on a floor or a wall (#1656, {@link LooseCharges#setByHand}).
  */
 public final class ConsumableItem extends Item {
@@ -24,12 +25,22 @@ public final class ConsumableItem extends Item {
         this.consumable = consumable;
     }
 
+    /** Which of the terminals' items it is. */
+    public Consumable consumable() {
+        return consumable;
+    }
+
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (!(player instanceof ServerPlayer server)) {
             return InteractionResult.PASS;
         }
-        return settle(server, server.getItemInHand(hand), Consumables.use(server, consumable));
+        ItemStack stack = server.getItemInHand(hand);
+        InteractionResult result = settle(server, stack, Consumables.use(server, consumable));
+        if (result.consumesAction() && LooseCharges.isLoose(consumable) && ChargeLauncher.operates(server)) {
+            ChargeLauncher.reload(server);
+        }
+        return result;
     }
 
     /**
@@ -69,6 +80,8 @@ public final class ConsumableItem extends Item {
             // action-bar: message.deepcharter.repair.charge_opens_lava_hand
             // action-bar: message.deepcharter.repair.charge_no_rock_hand message.deepcharter.suit.reserve_unreadable
             // action-bar: message.deepcharter.suit.full message.deepcharter.suit.refilling
+            // action-bar: message.deepcharter.repair.launch_too_close message.deepcharter.repair.launch_roof
+            // action-bar: message.deepcharter.repair.launch_no_target
             server.sendOverlayMessage(refusal.get());
             return InteractionResult.FAIL;
         }

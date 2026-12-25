@@ -46,6 +46,8 @@ public enum DeepSound {
     POD_ENGINE_DRILL_SIDE("pod.engine_drill_side"),
     POD_ENGINE_DRILL_DOWN("pod.engine_drill_down"),
     POD_ROTOR("pod.rotor"),
+    /** The operator's charge launcher firing (#923). */
+    POD_LAUNCHER_FIRE("pod.launcher_fire"),
     POD_CRASH("pod.crash"),
     POD_EXPLOSION("pod.explosion"),
     POD_HULL_BURNING("pod.hull_burning"),

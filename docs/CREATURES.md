@@ -307,7 +307,7 @@ Mining gear comes first; the turret comes late (SPEC section 13). Every round fi
 | Passive listening | navigator | layer 3 part | silent; hears movement at short range | Drifters, Listeners, the Hush | the part |
 | Sonar burst | navigator | layer 5 part | stuns the Sleeper's for a few seconds and wakes everything else near | Listeners, the Great Listener | power; very loud |
 | Manipulator arm | operator | the Badger | pries off clingers, cuts clamps, grabs | Limpets, masks, Recovery clamps | nothing |
-| Charge launcher | operator | the Badger | fires bought charges at range: dynamite, plastic, blasting and shaped charges | everything; the only ranged pod damage before layer 6 | the charges |
+| Charge launcher | operator | built | fires bought charges at range: dynamite, plastic, blasting and shaped charges ([mechanics.md](design/mechanics.md#the-charge-launcher-923-a)) | everything; the only ranged pod damage before layer 6 | the charges |
 | Flare rounds | operator | layer 4 | a burst of light | Moloch's | the round |
 | Light tower | placed | built | lights 24 blocks round it while it burns pod fuel; nothing of Moloch's enters its light or holds anything in it ([mechanics.md](design/mechanics.md#the-light-tower-1614-a)) | the Retained, Tallies | the tower, fuel |
 | Decoy rounds | operator | layer 4 | a noise far off | the Sleeper's | the round |

@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A thrown flare, decoy or charge (#985), or an explosive dropped from a flying pod or set by hand ({@link
+ * A thrown flare, decoy or charge (#985), or an explosive dropped from a flying pod, fired by its operator (#923) or set by hand ({@link
  * LooseCharges}), in the air and where it lies. It flies as a snowball does. A flare or a decoy lands on the top face
  * of a block; any other face or a creature turns it back, and it drops to the floor. A charge sticks to any face it
  * reaches but the underside of a block, a wall as well as a floor (#1656), and blasts into that face. What it does then
@@ -106,6 +106,11 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
      */
     private Optional<CharterId> blaster = Optional.empty();
 
+    /** The pod whose operator fired it (#923), or null for one thrown, dropped or set by hand. */
+    private @Nullable PodEntity launcher;
+    /** Whether a fired charge has struck a creature: it is spent, even when it then lands on nothing it can clear. */
+    private boolean struck;
+
     public ThrownKitEntity(EntityType<? extends ThrownKitEntity> type, Level level) {
         super(type, level);
     }
@@ -122,6 +127,17 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         charge.blaster = PodCharge.blasterOf(pod);
         charge.setPos(pod.getX(), pod.getY() + DROP_START_ABOVE_FEET, pod.getZ());
         charge.setDeltaMovement(0, Math.min(0, pod.getDeltaMovement().y) - DROP_SPEED, 0);
+        return charge;
+    }
+
+    /** A loose charge {@code operator} fires from {@code pod}'s launcher at {@code from}, {@code speed} blocks a tick. */
+    static ThrownKitEntity launched(
+            ServerLevel level, PodEntity pod, ServerPlayer operator, Consumable kind, Vec3 from, Vec3 speed) {
+        ThrownKitEntity charge = loose(level, operator, kind, RepairTuning.DEFAULT.dropFuseTicks());
+        charge.blaster = PodCharge.blasterOf(pod);
+        charge.launcher = pod;
+        charge.setPos(from);
+        charge.setDeltaMovement(speed);
         return charge;
     }
 
@@ -190,6 +206,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         // the dropper, as a fizzled one does. The type is never saved, so a refund cannot come back with the chunk.
         if (LooseCharges.isLoose(kind)
                 && !landed
+                && !struck
                 && level() instanceof ServerLevel
                 && getOwner() instanceof ServerPlayer dropper) {
             dropper.sendOverlayMessage(Component.translatable("message.deepcharter.repair.charge_lost_dropped"));
@@ -216,6 +233,15 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     protected void onHitEntity(EntityHitResult hit) {
         super.onHitEntity(hit);
         if (!level().isClientSide()) {
+            if (launcher != null
+                    && PodCharge.isCreature(hit.getEntity())
+                    && hit.getEntity()
+                            .hurtServer(
+                                    (ServerLevel) level(),
+                                    level().damageSources().thrown(this, getOwner()),
+                                    LauncherTuning.DEFAULT.strikeDamage())) {
+                struck = true;
+            }
             setDeltaMovement(getDeltaMovement().multiply(-TURN_BACK_KEEPS, 0, -TURN_BACK_KEEPS));
         }
     }
@@ -269,7 +295,10 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     private void arm(ServerLevel level, BlockHitResult hit) {
         ChargeSite stuck = LooseCharges.siteFor(kind, hit.getBlockPos(), hit.getDirection(), tuning);
         PodCharge.Kind blast = LooseCharges.kindOf(kind);
-        Optional<String> refused = PodCharge.whyNot(level, blast, stuck);
+        // A fired charge was refused for this before the shot; the pod has moved under it since.
+        Optional<String> refused = launcher != null && !launcher.isRemoved() && ChargeLauncher.reaches(stuck, launcher)
+                ? Optional.of("charge_too_close")
+                : PodCharge.whyNot(level, blast, stuck);
         ServerPlayer dropper = getOwner() instanceof ServerPlayer player ? player : null;
         if (refused.isPresent()) {
             level.playSound(null, getX(), getY(), getZ(), DeepSound.LIGHT_FIZZLE.event(), SoundSource.BLOCKS, 0.4f, 1f);
@@ -280,9 +309,13 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                 // action-bar: message.deepcharter.repair.charge_no_rock_dropped
                 // action-bar: message.deepcharter.repair.charge_no_company_rock_dropped
                 // action-bar: message.deepcharter.repair.charge_opens_lava_dropped
-                dropper.sendOverlayMessage(
-                        Component.translatable("message.deepcharter.repair." + refused.get() + "_dropped"));
-                dropper.addItem(new ItemStack(RepairRegistry.item(kind)));
+                // action-bar: message.deepcharter.repair.charge_too_close_dropped
+                // action-bar: message.deepcharter.repair.charge_spent
+                dropper.sendOverlayMessage(Component.translatable(
+                        "message.deepcharter.repair." + (struck ? "charge_spent" : refused.get() + "_dropped")));
+                if (!struck) {
+                    dropper.addItem(new ItemStack(RepairRegistry.item(kind)));
+                }
             }
             // Landed already, so the removal does not refund it a second time.
             discard();
@@ -290,8 +323,11 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         }
         light(stuck);
         if (dropper != null) {
-            double left = LooseCharges.clearDistance(kind, RepairTuning.DEFAULT)
-                    - (dropper.getRootVehicle().getY() - hit.getLocation().y);
+            // A fired charge landed clear of its pod, or it would have fizzled: only a drop has a climb to count.
+            double left = launcher != null
+                    ? 0
+                    : LooseCharges.clearDistance(kind, RepairTuning.DEFAULT)
+                            - (dropper.getRootVehicle().getY() - hit.getLocation().y);
             int seconds = PodCharge.seconds(fuseTicks);
             dropper.sendOverlayMessage(
                     left > 0

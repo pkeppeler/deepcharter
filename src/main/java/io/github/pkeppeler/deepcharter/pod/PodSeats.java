@@ -15,11 +15,14 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The server's seat assignment (#1088): who sits where in a pod, by UUID, in boarding order (the first is the pilot, see {@link PodSeat}). It is
@@ -38,25 +41,37 @@ import net.minecraft.world.entity.player.Player;
  * next seat after the listed ones, so nobody is without a role for a tick. The pilot's seat counts only when its rider is a player, as the
  * server's {@code getControllingPassenger} does; the list carries that flag for the riders the client has not loaded.
  *
+ * <p>A rider may take the operator's seat of a chassis that has one while it is free, and give it up again ({@link
+ * #swap}, ADR 0260): the others then hold the seats before it in their order, so a pilot who goes to the launcher hands
+ * the controls to the navigator, or, alone in a pod at rest, leaves them free. Free controls last only while the pod
+ * rests: once it falls with nobody at them, the operator is back at them on that tick.
+ *
  * <p>Not saved: it is derived from the passengers, which the pod's own save restores, and rewritten on the first tick. Unreadable (a newer build's
  * version on the wire) reads as no listed seats, so every visible rider falls back to its place in the passenger list and nothing throws.
  */
 public final class PodSeats {
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     /**
      * The seat assignment.
      *
-     * @param riders        the UUIDs of the pod's riders in boarding order
-     * @param pilotIsPlayer whether the first rider is a player, who is the only kind that pilots
+     * @param riders        the UUIDs of the pod's riders in seat order, but for {@code operator}: boarding order until
+     *                      one swaps seats
+     * @param pilotIsPlayer whether the pilot's seat is held by a player, who is the only kind that pilots
+     * @param operator      the rider who took the operator's seat by choice, wherever they stand in {@code riders}
+     * @param swapped       whether {@code riders} is no longer the order the pod's passengers are in
      */
-    public record State(List<UUID> riders, boolean pilotIsPlayer) {
-        public static final State EMPTY = new State(List.of(), false);
+    public record State(List<UUID> riders, boolean pilotIsPlayer, Optional<UUID> operator, boolean swapped) {
+        public static final State EMPTY = new State(List.of(), false, Optional.empty(), false);
         public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list()),
                 State::riders,
                 ByteBufCodecs.BOOL,
                 State::pilotIsPlayer,
+                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC),
+                State::operator,
+                ByteBufCodecs.BOOL,
+                State::swapped,
                 State::new);
 
         public State {
@@ -85,14 +100,16 @@ public final class PodSeats {
     }
 
     /**
-     * The riders' UUIDs in seat order. On a client this is the server's synced assignment, less any listed rider
+     * The riders' UUIDs in seat order, the operator by choice still among them. On a client this is the server's synced assignment, less any listed rider
      * it saw get off (#1927), then the visible riders it has not reached yet; on the server it is the pod's
-     * passengers, which the assignment is written from.
+     * passengers, which the assignment is written from, until a rider swaps seats: from then it is the assignment's
+     * order, less who got off and then who boarded since.
      */
     static List<UUID> order(PodEntity pod) {
         List<UUID> seen = pod.getPassengers().stream().map(Entity::getUUID).toList();
         if (!pod.level().isClientSide()) {
-            return seen;
+            State state = synced(pod);
+            return state.swapped() ? kept(state.riders(), seen) : seen;
         }
         Set<UUID> shown = SHOWN_ABOARD.computeIfAbsent(pod, _ -> new HashSet<>());
         shown.addAll(seen);
@@ -110,6 +127,131 @@ public final class PodSeats {
         return order;
     }
 
+    /** The riders of {@code order} who are still among {@code aboard}, then those aboard it does not list. */
+    private static List<UUID> kept(List<UUID> order, List<UUID> aboard) {
+        List<UUID> kept = new ArrayList<>(order);
+        kept.retainAll(aboard);
+        for (UUID rider : aboard) {
+            if (!kept.contains(rider)) {
+                kept.add(rider);
+            }
+        }
+        return kept;
+    }
+
+    /** The seat of {@code rider}, or empty when they hold none: not aboard, or past the last role. */
+    static Optional<PodSeat> seat(PodEntity pod, UUID rider) {
+        List<UUID> order = order(pod);
+        Optional<UUID> operator = operator(pod, order);
+        if (operator.filter(rider::equals).isPresent()) {
+            return Optional.of(PodSeat.OPERATOR);
+        }
+        int index = crew(order, operator).indexOf(rider);
+        // A rider past the last role, on a chassis with more seats than roles, holds none rather than the operator's.
+        return index < 0 || index >= PodSeat.values().length ? Optional.empty() : Optional.of(PodSeat.values()[index]);
+    }
+
+    /** The rider of {@code order} who took the operator's seat by choice. */
+    private static Optional<UUID> operator(PodEntity pod, List<UUID> order) {
+        return synced(pod).operator().filter(order::contains);
+    }
+
+    /** {@code order} without {@code operator}: who holds the seats from the pilot's on. */
+    private static List<UUID> crew(List<UUID> order, Optional<UUID> operator) {
+        return order.stream()
+                .filter(rider -> operator.filter(rider::equals).isEmpty())
+                .toList();
+    }
+
+    /**
+     * The passenger in the pilot's seat, of any kind, or null: no rider, one at the launcher alone, or, on a client, a
+     * pilot it has not loaded.
+     */
+    static @Nullable Entity atTheControls(PodEntity pod) {
+        // Asked many times a tick: only a swap parts the pilot's seat from the first passenger.
+        if (!synced(pod).swapped()) {
+            return pod.getFirstPassenger();
+        }
+        List<UUID> order = order(pod);
+        List<UUID> crew = crew(order, operator(pod, order));
+        return crew.isEmpty()
+                ? null
+                : pod.getPassengers().stream()
+                        .filter(rider -> rider.getUUID().equals(crew.getFirst()))
+                        .findFirst()
+                        .orElse(null);
+    }
+
+    /** What a rider's press of the seat button does now, or why it is refused. */
+    public enum Swap {
+        /** To the operator's seat, free. */
+        TO_LAUNCHER,
+        /** From the operator's seat to the controls, which nobody holds. */
+        TO_CONTROLS,
+        /** From the operator's seat to the navigator's, as someone pilots. */
+        TO_NAVIGATOR,
+        /** The rider pilots a pod that is not at rest, and would leave it to fall. */
+        NOT_AT_REST,
+        /** Another rider holds the operator's seat. */
+        TAKEN,
+        /** The rider operates and every other seat is held. */
+        FULL,
+        /** The chassis has no operator's seat, or the player rides elsewhere. */
+        NONE;
+
+        /** Whether a press moves the rider. */
+        public boolean moves() {
+            return this == TO_LAUNCHER || this == TO_CONTROLS || this == TO_NAVIGATOR;
+        }
+
+        /** Why the rider may not move, for a button's tooltip and the action bar; empty when they may, or for none. */
+        public Optional<Component> line() {
+            return switch (this) {
+                case NOT_AT_REST -> Optional.of(Component.translatable("deepcharter.pod.seat.not_at_rest"));
+                case TAKEN -> Optional.of(Component.translatable("deepcharter.pod.seat.taken"));
+                case FULL -> Optional.of(Component.translatable("deepcharter.pod.seat.full"));
+                case TO_LAUNCHER, TO_CONTROLS, TO_NAVIGATOR, NONE -> Optional.empty();
+            };
+        }
+    }
+
+    /** What {@code rider} would do by swapping seats in {@code pod} now. The same on both sides. */
+    public static Swap offer(PodEntity pod, Entity rider) {
+        Optional<PodSeat> held = PodSeat.find(pod, rider);
+        if (held.isEmpty() || pod.chassis().seats() <= PodSeat.OPERATOR.ordinal()) {
+            return Swap.NONE;
+        }
+        List<UUID> order = order(pod);
+        if (held.get() == PodSeat.OPERATOR) {
+            return switch (order.size()) {
+                case 1 -> Swap.TO_CONTROLS;
+                case 2 -> Swap.TO_NAVIGATOR;
+                default -> Swap.FULL;
+            };
+        }
+        if (order.stream().anyMatch(other -> seat(pod, other).equals(Optional.of(PodSeat.OPERATOR)))) {
+            return Swap.TAKEN;
+        }
+        return held.get() == PodSeat.PILOT && !pod.onGround() ? Swap.NOT_AT_REST : Swap.TO_LAUNCHER;
+    }
+
+    /** Server only: moves {@code rider} as {@link #offer} says, and returns it: a refusal moves nobody. */
+    public static Swap swap(PodEntity pod, ServerPlayer rider) {
+        Swap offer = offer(pod, rider);
+        // Unreadable (never on a server's own unsaved value): nothing is written over it.
+        if (!offer.moves() || Versioned.readable(pod, STATE).isEmpty()) {
+            return offer;
+        }
+        // Last in the order: who comes back from the launcher takes no one's seat.
+        List<UUID> order = new ArrayList<>(order(pod));
+        order.remove(rider.getUUID());
+        order.add(rider.getUUID());
+        Optional<UUID> operator = offer == Swap.TO_LAUNCHER ? Optional.of(rider.getUUID()) : Optional.empty();
+        pod.setAttached(STATE, Versioned.of(new State(order, false, operator, true)));
+        write(pod);
+        return offer;
+    }
+
     /**
      * The UUID of the pilot's seat holder, loaded on this side or not; empty when the first rider is not a player.
      * On a client a loaded first rider answers by its own class. One the client has not loaded answers by the
@@ -121,18 +263,19 @@ public final class PodSeats {
             return Optional.ofNullable(pod.getControllingPassenger()).map(Entity::getUUID);
         }
         List<UUID> order = order(pod);
-        if (order.isEmpty()) {
+        List<UUID> crew = crew(order, operator(pod, order));
+        if (crew.isEmpty()) {
             return Optional.empty();
         }
-        UUID first = order.getFirst();
+        UUID first = crew.getFirst();
         // entity-query: client only; a miss falls to the synced flag below, so a queued pilot keeps its seat (#1088)
         Entity loaded = pod.level().getEntity(first);
         if (loaded != null) {
             return loaded instanceof Player ? Optional.of(first) : Optional.empty();
         }
         State synced = synced(pod);
-        boolean listedPilot =
-                !synced.riders().isEmpty() && synced.riders().getFirst().equals(first);
+        List<UUID> listed = crew(synced.riders(), synced.operator());
+        boolean listedPilot = !listed.isEmpty() && listed.getFirst().equals(first);
         return listedPilot && synced.pilotIsPlayer() ? Optional.of(first) : Optional.empty();
     }
 
@@ -148,10 +291,29 @@ public final class PodSeats {
     }
 
     private static void afterTick(PodEntity pod) {
-        Entity first = pod.getFirstPassenger();
-        State now = new State(order(pod), first instanceof Player);
+        State state = synced(pod);
+        if (state.operator().isPresent()
+                && !pod.onGround()
+                && atTheControls(pod) == null
+                && pod.getFirstPassenger() instanceof ServerPlayer alone) {
+            pod.setAttached(STATE, Versioned.of(new State(state.riders(), false, Optional.empty(), state.swapped())));
+            alone.sendOverlayMessage(Component.translatable("deepcharter.pod.seat.back_at_controls"));
+        }
+        write(pod);
+    }
+
+    /** Writes who sits where now, when it changed. */
+    private static void write(PodEntity pod) {
         Optional<State> read = Versioned.readable(pod, STATE);
-        if (read.isPresent() && !read.get().equals(now)) {
+        if (read.isEmpty()) {
+            return;
+        }
+        List<UUID> order = order(pod);
+        Optional<UUID> operator = operator(pod, order);
+        List<UUID> aboard = pod.getPassengers().stream().map(Entity::getUUID).toList();
+        boolean swapped = operator.isPresent() || (read.get().swapped() && !order.equals(aboard));
+        State now = new State(order, atTheControls(pod) instanceof Player, operator, swapped);
+        if (!read.get().equals(now)) {
             pod.setAttached(STATE, Versioned.of(now));
         }
     }

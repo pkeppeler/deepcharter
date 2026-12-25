@@ -750,6 +750,20 @@ def tally_clamp():
     return _world(out, 0.3, 0.2)
 
 
+def launcher_fire():
+    """The operator's launcher (#923): a catch lets go, a slug of compressed air punches the charge out of its tube, and
+    the tube rings hollow while the air bleeds off."""
+    rng = random.Random(923)
+    out = [0.0] * dsp.seconds(0.7)
+    _place(out, 0.0, _tick(rng, 0.02, 2600, 0.004), 0.5)
+    body = dsp.seconds(0.4)
+    _place(out, 0.02, _sub(body, 150, 48, 0.09, 0.003), 1.0)
+    _place(out, 0.02, _brass(body, 210, ((1.0, 0.7, 0.07), (2.4, 0.3, 0.04))), 0.5)
+    air = dsp.seconds(0.6)
+    _place(out, 0.03, _hit(dsp.filt(dsp.noise(rng, air), "bp", 900, 0.7), 0.13, 0.004), 0.9)
+    return _world(out, 0.3, 0.2)
+
+
 def tally_break():
     """A Tally breaks: a crack, flat cracked brass, and its wheels and springs fall out in a rattle."""
     rng = random.Random(1455)
@@ -1161,6 +1175,7 @@ def suit_critical():
 
 RECIPES = {
     "pod/cab_leak": cab_leak,
+    "pod/launcher_fire": launcher_fire,
     "pod/air_low": air_low,
     "pod/coolant_quench": coolant_quench,
     "ambient/surface_loop": surface_loop,
@@ -1241,6 +1256,7 @@ MONO = frozenset(
         "continuity/lamp_out",
         "light/out",
         "pod/coolant_quench",
+        "pod/launcher_fire",
         "layer/cave_in",
         "creature/tally_take",
         "creature/tally_click_1",

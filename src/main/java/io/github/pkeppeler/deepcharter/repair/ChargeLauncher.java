@@ -1,0 +1,223 @@
+package io.github.pkeppeler.deepcharter.repair;
+
+import io.github.pkeppeler.deepcharter.pod.ChargeSite;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import java.util.Locale;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The operator's charge launcher (#923, CREATURES section 8): from the operator's seat a right click with an explosive
+ * in hand fires it along the operator's look. It flies as a thrown thing does, sticks to the first floor or wall it
+ * reaches and is a loose charge from there ({@link ThrownKitEntity}, {@link LooseCharges}): the same site, fuse, blast
+ * and price as one dropped or set by hand.
+ *
+ * <p>{@link #aim} works out the flight before the shot, the same on both sides, so the operator's panel says where a
+ * charge would land and why it would be refused, and the server refuses it for that reason and keeps the charge. A
+ * charge that would land with the pod in its blast is refused: a launcher clears what is far off, and what is near is
+ * the pilot's to set. The shot does not carry the pod's own speed, so it goes where the panel says while the pod moves.
+ */
+public final class ChargeLauncher {
+    /** A thrown thing's fall and drag each tick, vanilla's ({@code ThrowableProjectile}); {@code ChargeLauncherTest} holds a real flight to them. */
+    private static final double GRAVITY = 0.03;
+
+    private static final double AIR_KEEPS = 0.99f;
+    private static final double WATER_KEEPS = 0.8f;
+    /** Ticks of flight looked ahead: more than a charge takes to fall out of reach. */
+    private static final int LOOK_AHEAD_TICKS = 200;
+    /** How far inside the hull's face a charge starts, so that a block flush with the hull still stops it. */
+    private static final double INSIDE_THE_HULL = 0.05;
+    /** How near a flight passes a creature and strikes it: vanilla's margin for a thrown thing. */
+    private static final float STRIKE_MARGIN = 0.3f;
+
+    /** Why a charge would not be fired. */
+    public enum Refusal {
+        /** Its blast would reach the pod it was fired from. */
+        TOO_CLOSE("launch_too_close"),
+        /** It would hit the underside of a block, where no charge sticks. */
+        ROOF("launch_roof"),
+        /** Nothing for it to stick to in reach. */
+        NO_TARGET("launch_no_target"),
+        NO_DENSESTONE("charge_no_company_rock_hand"),
+        OPENS_LAVA("charge_opens_lava_hand"),
+        NO_ROCK("charge_no_rock_hand");
+
+        private final String reason;
+
+        Refusal(String reason) {
+            this.reason = reason;
+        }
+
+        /** The panel's word for it, the last part of a {@code hud.deepcharter.operator.} key. */
+        public String key() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        private static Refusal of(String whyNot) {
+            return switch (whyNot) {
+                case "charge_no_company_rock" -> NO_DENSESTONE;
+                case "charge_opens_lava" -> OPENS_LAVA;
+                case "charge_no_rock" -> NO_ROCK;
+                default -> throw new IllegalStateException(whyNot + " is no refusal of a charge's site");
+            };
+        }
+    }
+
+    /**
+     * Where a charge fired now would go.
+     *
+     * @param at      where it lands, or strikes a creature, or was last seen in reach
+     * @param strikes whether a creature is in its way: it is fired whatever lies behind
+     * @param refusal why it would not be fired, empty when it would
+     */
+    public record Aim(Vec3 at, boolean strikes, Optional<Refusal> refusal) {}
+
+    private ChargeLauncher() {}
+
+    /** Whether {@code player} sits at a launcher. */
+    public static boolean operates(Player player) {
+        return player.getVehicle() instanceof PodEntity pod && PodSeat.isOperator(pod, player);
+    }
+
+    /** Where {@code charge} would go, fired from {@code pod} along {@code operator}'s look. Both sides; loads no chunk. */
+    public static Aim aim(PodEntity pod, Player operator, Consumable charge) {
+        LauncherTuning tuning = LauncherTuning.DEFAULT;
+        Level level = pod.level();
+        Vec3 from = muzzle(pod, operator);
+        Vec3 at = from;
+        Vec3 speed = operator.getLookAngle().scale(tuning.speed());
+        boolean wet = false;
+        for (int tick = 0; tick < LOOK_AHEAD_TICKS; tick++) {
+            speed = speed.add(0, -GRAVITY, 0).scale(wet ? WATER_KEEPS : AIR_KEEPS);
+            Vec3 next = at.add(speed);
+            if (next.distanceTo(from) > tuning.reachBlocks()) {
+                // The last step is cut at the reach, so a wall just inside it still counts.
+                next = at.add(speed.normalize().scale(Math.max(0, tuning.reachBlocks() - at.distanceTo(from))));
+            }
+            if (!LoadedBlocks.isLoaded(level, BlockPos.containing(next))) {
+                return new Aim(at, false, Optional.of(Refusal.NO_TARGET));
+            }
+            BlockHitResult hit =
+                    level.clip(new ClipContext(at, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, operator));
+            boolean lands = hit.getType() == HitResult.Type.BLOCK;
+            Vec3 end = lands ? hit.getLocation() : next;
+            EntityHitResult struck = struck(level, pod, operator, at, end);
+            if (struck != null) {
+                return new Aim(struck.getLocation(), true, Optional.empty());
+            }
+            if (lands) {
+                return new Aim(end, false, refusal(pod, charge, hit));
+            }
+            if (next.distanceTo(from) >= tuning.reachBlocks() - 1e-6) {
+                break;
+            }
+            at = next;
+            wet = level.getFluidState(BlockPos.containing(at)).is(FluidTags.WATER);
+        }
+        return new Aim(at, false, Optional.of(Refusal.NO_TARGET));
+    }
+
+    /** The creature a charge flying from {@code at} to {@code end} strikes first, or null. */
+    private static @Nullable EntityHitResult struck(Level level, PodEntity pod, Player operator, Vec3 at, Vec3 end) {
+        return ProjectileUtil.getEntityHitResult(
+                level,
+                operator,
+                at,
+                end,
+                new AABB(at, end).inflate(1),
+                entity -> entity.canBeHitByProjectile() && entity.getRootVehicle() != pod && isCreature(entity),
+                STRIKE_MARGIN);
+    }
+
+    /** Whether a charge harms {@code entity} as a creature of the deep: its strike and its blast ({@link PodCharge}). */
+    static boolean isCreature(Entity entity) {
+        return PodCharge.isCreature(entity);
+    }
+
+    private static Optional<Refusal> refusal(PodEntity pod, Consumable charge, BlockHitResult hit) {
+        if (hit.getDirection() == Direction.DOWN) {
+            return Optional.of(Refusal.ROOF);
+        }
+        ChargeSite site = LooseCharges.siteFor(charge, hit.getBlockPos(), hit.getDirection(), ThrownKitTuning.DEFAULT);
+        if (reaches(site, pod)) {
+            return Optional.of(Refusal.TOO_CLOSE);
+        }
+        return PodCharge.whyNot(pod.level(), LooseCharges.kindOf(charge), site).map(Refusal::of);
+    }
+
+    /** Whether a blast at {@code site} costs {@code pod} hull. */
+    static boolean reaches(ChargeSite site, PodEntity pod) {
+        return PodCharge.reachShare(site.volume(), pod.getBoundingBox(), RepairTuning.DEFAULT.chargeReach()) > 0;
+    }
+
+    /** Where a charge leaves the hull: on the operator's line of sight, just inside the pod's box. */
+    private static Vec3 muzzle(PodEntity pod, Player operator) {
+        Vec3 eye = operator.getEyePosition();
+        Vec3 look = operator.getLookAngle();
+        AABB hull = pod.getBoundingBox();
+        double across = hull.getXsize() + hull.getYsize() + hull.getZsize();
+        // From outside back to the eye, so the first face met is the one the shot leaves by. An eye outside the box
+        // (a cab turned in a tight bore) fires from the eye.
+        return hull.contains(eye)
+                ? hull.clip(eye.add(look.scale(across)), eye)
+                        .map(face -> face.subtract(look.scale(INSIDE_THE_HULL)))
+                        .orElse(eye)
+                : eye;
+    }
+
+    /**
+     * Server only: fires {@code charge} for {@code operator} of {@code pod}. Empty when it is away (the caller uses it
+     * up), or why it was not fired.
+     */
+    static Optional<Component> fire(PodEntity pod, ServerPlayer operator, Consumable charge) {
+        ServerLevel level = operator.level();
+        Aim aim = aim(pod, operator, charge);
+        Optional<Refusal> refusal = aim.refusal()
+                // A charge stands still in a chunk that ticks no entities, and never lands.
+                .or(() -> level.isPositionEntityTicking(BlockPos.containing(aim.at()))
+                        ? Optional.empty()
+                        : Optional.of(Refusal.NO_TARGET));
+        if (refusal.isPresent()) {
+            return Consumables.refusal(refusal.get().reason);
+        }
+        Vec3 from = muzzle(pod, operator);
+        Vec3 speed = operator.getLookAngle().scale(LauncherTuning.DEFAULT.speed());
+        level.addFreshEntity(ThrownKitEntity.launched(level, pod, operator, charge, from, speed));
+        level.playSound(null, from.x, from.y, from.z, DeepSound.POD_LAUNCHER_FIRE.event(), SoundSource.PLAYERS, 1f, 1f);
+        operator.sendOverlayMessage(Component.translatable(
+                "message.deepcharter.repair.launch_fired", PodCharge.seconds(RepairTuning.DEFAULT.dropFuseTicks())));
+        return Optional.empty();
+    }
+
+    /** The wait after a shot, on every explosive, shown on the hotbar as vanilla shows any. */
+    static void reload(ServerPlayer operator) {
+        for (Consumable charge : Consumable.values()) {
+            if (LooseCharges.isLoose(charge)) {
+                operator.getCooldowns()
+                        .addCooldown(new ItemStack(RepairRegistry.item(charge)), LauncherTuning.DEFAULT.reloadTicks());
+            }
+        }
+    }
+}

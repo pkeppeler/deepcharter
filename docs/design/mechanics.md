@@ -2620,7 +2620,7 @@ The price order inside each pair follows the blast. Across them it does not: a b
 
 **Knobs.** `RepairTuning` `dropFuseTicks` (40), `looseWidth` (2); the depths, fuse and reach are the pod's. **Tests:** `DroppedChargeTest`, `HandChargeTest`, and `ThrownKitTest` (a charge sticks to a wall).
 
-**Open.** Whether a dropped charge should be steerable (a pilot moving sideways throws it forward), and whether the charge launcher replaces the drop at layer 4.
+**Open.** Whether a dropped charge should be steerable (a pilot moving sideways throws it forward). The charge launcher does not replace the drop: it refuses what lands near the pod.
 
 ## The Kells' shaft (#716, A)
 
@@ -4090,7 +4090,7 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 
 **The seats.** Three abreast in one wide cab (`PodRegistry`, the model's `seat_*` bones, [ADR 0127](../adr/0127-riders-sit-in-a-tub-on-seat-bones-and-the-prospectors-crew-sit-side-by-side.md)): the pilot on the left and the navigator on the right, as in a Prospector, and the operator between them, each 16 pixels, a rider's shoulders, apart. Seats are boarding order (`PodSeat`): the first aboard pilots, the second navigates, the third operates; when the pilot gets off, each moves up a seat. A rider steps out on its own side; the operator, on the middle line, on the left, as the Mole's pilot does.
 
-**The operator seat, until #923.** The operator's arm and charge launcher are #923's. Until they land, the operator's panel (`OperatorHud`) stands where the navigator's sonar scope does and says what the seat will work, so it never reads as a dead seat: "OPERATOR / ARM AND LAUNCHER NOT ISSUED / Will fire charges, work an arm." It wears the scope's look, so no theme keys are added, and is as wide as its widest line, so a seat with nothing to work takes little of the screen; its lines are in the scope's dim hint colour, so it does not read as an alert. The operator sees the scanner, as the navigator does, and none of the pilot's gauges or alarms.
+**The operator seat.** It fires charges: [The charge launcher](#the-charge-launcher-923-a). Its panel (`OperatorHud`) stands where the navigator's sonar scope does and wears its look. The operator sees the scanner, as the navigator does, and none of the pilot's gauges or alarms. A rider may take the seat while it is free ([ADR 0260](../adr/0260-a-rider-may-take-the-operators-seat-while-it-is-free-and-no-pod-is-left-to-fly-itself.md)). The manipulator arm comes with what it is for, the limpets (#921).
 
 **The wreck: a shrine in the Quiet.** One per world. `BadgerShrine.chunk(seed)` draws one chunk 96 to 192 blocks from the world's origin, at an angle the seed picks; the colony stands at the world spawn, near the origin, so the shrine is a walk across the Quiet's floor from the Conduit's shaft. The feature (`BadgerShrineFeature`) stands in layer 3's step 10 after the crate caves, where it sorts after every feature already there and so reseeds none of them (ADR 0015's amendment), and it runs after the fill, the lining and the growth, so it clears and builds on what they made; steps 0 to 4 run before them and step 9 is the surface's. It draws from the seed alone, never the decoration random, so a feature added later in the same step cannot move it. It writes only its own chunk, 3 blocks clear of its sides (ADR 0088). In the chunk's middle it clears an 8 by 8 floor, 7 rows high, and seals the shell round it:
 
@@ -4117,6 +4117,48 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 **Open questions.**
 - The shrine is not on the wreck locator until its chunk has loaded once, like any wreck, and no Note leads to it yet. A lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat.
 - Until #920 the wreck is reachable with no boss fight.
+
+## The charge launcher (#923, A)
+
+**Problem.** The Badger's third seat had nothing to work, and a pod could blast only under itself, on the face ahead or where a charge fell. A caved-in passage, a Densestone wall across a cavern or a drifter hanging in the way meant driving up to it or climbing out.
+
+**What it does.** From the operator's seat a right click with an explosive in hand fires it along the operator's view (`ChargeLauncher`). It flies as a thrown thing does, sticks to the first floor or wall and is a loose charge from there ([Explosives without a resting pod](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)): the same site, 2 second fuse, blast and cave-in as a dropped one, and the same things spared (the grained crust, lava, anything built). Ore in the blast is lost, as in every blast. Charges come from the operator's own pack at the store's prices.
+
+**The aim.** The panel names the charge in hand and how many are in the pack, and says READY with the distance, RELOADING, or why the shot would be refused. A mark stands in the view where the charge would land. The server makes the same sum when the button is pressed, so what the panel says is what happens, and a refused shot keeps the charge:
+
+| The panel says | When | The cure in the bar |
+|---|---|---|
+| TOO CLOSE TO THE POD | the blast would reach the pod | aim farther off |
+| WON'T STICK TO A ROOF | it would hit the underside of a block | a wall or a floor |
+| NOTHING IN RANGE | nothing to stick to within 48 blocks | nearer rock |
+| NO DENSESTONE THERE | a blasting or shaped charge at plain rock | dynamite |
+| NO ROCK TO CLEAR | dynamite or plastic where no natural rock lies | natural rock only |
+| LAVA BEHIND IT | a shaped charge whose run ends on lava | a blasting charge |
+
+**It holds still.** The operator's view does not turn with the pod or settle behind it, as every other seat's does, and a shot does not carry the pod's speed. So a mark held while the pilot drives is where the charge lands.
+
+**Near is the pilot's, far is the operator's.** A charge that would reach its own pod is refused, and one the pod drives into before it lands fizzles and comes back. So the launcher never costs its own hull, and it does not replace the charge set under the pod.
+
+**Against creatures (A).** A fired charge that strikes a creature takes 6 health from it: it pops a drifter (4) and ends a Retained (12) in two. It is then spent even where it finds nothing to clear, or a blasting charge over plain rock would be a round that costs nothing. And every charge's blast, however it was set, now harms the creatures in its reach by the rule a hull has, 8 at the blast and less with distance. [Drifters](#drifters-and-the-alarm-973-a) had promised that since #973 and it was not so. The Retained do not feel a blast, by their own rule. A drifter popped raises the alarm, as any kill does.
+
+**Alone, or two.** A lone pilot lands, takes the seat from the pod's screen, fires and takes the controls back. Two players are a pilot and an operator.
+
+**What it costs, and why it is no cheap drill.** A shot costs what the same charge costs dropped, and clears the same cells:
+
+| Charge | Price | Clears into a floor | A block costs |
+|---|---|---|---|
+| Dynamite | $120 | 9 of natural rock (its cube's other rows are the air over the floor) | $13.33 |
+| Plastic explosives | $400 | 50 of natural rock | $8.00 |
+| Blasting charge | $60 | 16, only where Densestone lies among them | $3.75 |
+| Shaped charge | $175 | up to 48, Densestone only | $3.65 at best |
+
+DRILL_COST Every blast destroys the ore in it, so a shot gathers nothing. What the launcher sells is reach.
+
+**Under water** a charge slows as a thrown thing does and carries about 9 blocks. The panel's sum counts the water.
+
+**Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
+
+**Open questions.** Whether the pilot should be warned that a charge is in the way they drive; whether water should be kinder to a charge in the Drowned Deep, once the limpets and the Undertow are there to fire at.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
 

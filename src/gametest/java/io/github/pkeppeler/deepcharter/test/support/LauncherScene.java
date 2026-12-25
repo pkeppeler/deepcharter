@@ -1,0 +1,111 @@
+package io.github.pkeppeler.deepcharter.test.support;
+
+import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Where the operator's launcher is tried on a client (#923): a stone hall in the sky with a lamp in each bay, a Badger at
+ * rest near its south end facing down it, and a stretch of Densestone in the wall at the far end. Shared by the client
+ * test and the evidence scenarios.
+ */
+public final class LauncherScene {
+    public static final int X = 2600;
+    public static final int Z = 2600;
+    public static final int FLOOR_Y = 200; // fixed-pos: a slab of our own in the open sky, over any terrain
+    /** Half the hall's width, and its length down the way the pod faces; the pod stands at {@code (X, Z)}. */
+    public static final int HALF = 9;
+
+    public static final int BACK = 8;
+    public static final int AHEAD = 30;
+    private static final int HEIGHT = 9;
+    private static final int SHELL = 6;
+    private static final int LAMP_EVERY = 6;
+
+    private LauncherScene() {}
+
+    public static void build(ServerLevel level) {
+        RoomCarver.carve(
+                level,
+                X - HALF - SHELL,
+                X + HALF + SHELL,
+                FLOOR_Y - SHELL,
+                FLOOR_Y + HEIGHT + SHELL,
+                Z - BACK - SHELL,
+                Z + AHEAD + SHELL,
+                Blocks.STONE);
+        RoomCarver.carve(level, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + HEIGHT, Z - BACK, Z + AHEAD, Blocks.AIR);
+        for (int z = Z - BACK + 2; z < Z + AHEAD; z += LAMP_EVERY) {
+            for (int side : List.of(-1, 1)) {
+                level.setBlock(
+                        new BlockPos(X + side * (HALF + 1), FLOOR_Y + 6, z), Blocks.SEA_LANTERN.defaultBlockState(), 3);
+            }
+        }
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dy = 0; dy <= 6; dy++) {
+                for (int dz = 1; dz <= 3; dz++) {
+                    level.setBlock(
+                            new BlockPos(X + dx, FLOOR_Y + dy, Z + AHEAD + dz),
+                            HazardBlocks.COMPANY_ROCK.defaultBlockState(),
+                            3);
+                }
+            }
+        }
+    }
+
+    /** A place for a player to stand before they board, beside the pod. */
+    public static Vec3 beside() {
+        return new Vec3(X + 5.5, FLOOR_Y, Z + 0.5);
+    }
+
+    /** The middle of the Densestone at the far end. */
+    public static Vec3 densestone() {
+        return new Vec3(X + 0.5, FLOOR_Y + 3.5, Z + AHEAD + 1);
+    }
+
+    /** A place on the floor {@code ahead} blocks down the hall and {@code side} to the left of the way the pod faces. */
+    public static Vec3 floor(double side, double ahead) {
+        return new Vec3(X + side, FLOOR_Y, Z + ahead);
+    }
+
+    /** A Badger at rest, {@code riders} aboard in that order: the first pilots, the third operates. */
+    // seats-pod: adds the Badger and seats its riders
+    public static PodEntity badger(ServerLevel level, ServerPlayer... riders) {
+        PodEntity pod = TestEntities.create(PodRegistry.BADGER, level);
+        pod.setPos(X, FLOOR_Y, Z);
+        pod.setYRot(0f);
+        pod.setFuel(100f);
+        level.addFreshEntity(pod);
+        for (ServerPlayer rider : riders) {
+            require(rider.startRiding(pod), rider.getName().getString() + " could not board the Badger");
+        }
+        return pod;
+    }
+
+    /** {@code player} sees in the dark, takes no harm and holds nothing. */
+    public static void prepare(ServerPlayer player) {
+        player.setPermanentlyInvulnerable(true);
+        player.getInventory().clearContent();
+        player.addEffect(
+                new MobEffectInstance(MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false));
+    }
+
+    /** The yaw and pitch that look from {@code eye} to {@code target}. */
+    public static float[] look(Vec3 eye, Vec3 target) {
+        Vec3 to = target.subtract(eye);
+        return new float[] {
+            (float) Math.toDegrees(Math.atan2(-to.x, to.z)),
+            (float) -Math.toDegrees(Math.atan2(to.y, to.horizontalDistance()))
+        };
+    }
+}

@@ -6,8 +6,8 @@ import net.minecraft.world.entity.Entity;
 /**
  * Where a rider sits in a pod, which is the order they boarded: the first aboard is the pilot, who drives, and the second is the
  * navigator, who sees the scanner and works the sonar ({@link PodSonar}). A Badger's third aboard is the operator
- * (#2164), whose arm and charge launcher are #923's; until they land, the seat tells its rider what it will work. When
- * the pilot gets off, the navigator is the first aboard, and is the pilot, and the operator is the navigator.
+ * (#2164), who fires charges from the pod ({@code ChargeLauncher}, #923). A rider may also take the operator's seat while it
+ * is free, and give it up again ({@link PodSeats#swap}). When the pilot gets off, the navigator is the first aboard, and is the pilot, and the operator is the navigator.
  */
 public enum PodSeat {
     PILOT,
@@ -21,12 +21,7 @@ public enum PodSeat {
      * last role: a render or tick path treats that as no readout and never throws.
      */
     public static Optional<PodSeat> find(PodEntity pod, Entity rider) {
-        int index = PodSeats.order(pod).indexOf(rider.getUUID());
-        // A rider past the last role, on a chassis with more seats than roles, holds none rather than the operator's.
-        if (index < 0 || index >= values().length) {
-            return Optional.empty();
-        }
-        return Optional.of(values()[index]);
+        return PodSeats.seat(pod, rider.getUUID());
     }
 
     /** True when {@code rider} is the operator, the third seat of a Badger. */

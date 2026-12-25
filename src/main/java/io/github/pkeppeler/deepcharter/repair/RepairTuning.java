@@ -32,6 +32,8 @@ package io.github.pkeppeler.deepcharter.repair;
  * @param nanobotMk2Hp      hull points the MK 2 nanobots add (#1671): 80, a quarter of a tier 2 hull's 300
  * @param nanobotMk3Share   the share of the pod's max hull the MK 3 nanobots add (#1671): a half, so they grow with
  *                          the hull part, 250 on a tier 3 hull and 400 on a tier 4
+ * @param creatureDamage health a creature at a charge's blast takes, less with distance as a pod's hull does (#923): 8,
+ *                       a thrown charge's to a person, so a drifter's 4 goes within half the reach
  */
 public record RepairTuning(
         long repairCostPerHp,
@@ -52,7 +54,8 @@ public record RepairTuning(
         int dropFuseTicks,
         int looseWidth,
         float nanobotMk2Hp,
-        float nanobotMk3Share) {
+        float nanobotMk3Share,
+        float creatureDamage) {
     public static final RepairTuning DEFAULT =
-            new RepairTuning(1L, 10, 25f, 30f, 1, 2, 8.0, 60, 4, 2, 20f, 3.0, 12, 8, 100, 40, 2, 80f, 0.5f);
+            new RepairTuning(1L, 10, 25f, 30f, 1, 2, 8.0, 60, 4, 2, 20f, 3.0, 12, 8, 100, 40, 2, 80f, 0.5f, 8f);
 }

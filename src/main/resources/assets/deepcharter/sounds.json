@@ -4,6 +4,7 @@
 	"pod.engine_drill_side": { "sounds": [{ "name": "deepcharter:pod/engine_drill_side_loop", "volume": 0.7 }] },
 	"pod.engine_drill_down": { "sounds": [{ "name": "deepcharter:pod/engine_drill_down_loop", "volume": 0.7 }] },
 	"pod.rotor": { "sounds": [{ "name": "deepcharter:pod/rotor_loop", "volume": 0.6 }] },
+	"pod.launcher_fire": { "sounds": [{ "name": "deepcharter:pod/launcher_fire" }], "subtitle": "subtitles.deepcharter.pod.launcher_fire" },
 	"pod.crash": { "sounds": [{ "name": "deepcharter:pod/crash" }], "subtitle": "subtitles.deepcharter.pod.crash" },
 	"pod.explosion": { "sounds": [{ "name": "deepcharter:layer/cave_in", "pitch": 0.8 }] },
 	"pod.hull_burning": { "sounds": [{ "name": "minecraft:entity.generic.burn", "type": "event" }] },

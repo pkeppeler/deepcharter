@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -18,7 +19,8 @@ import org.jspecify.annotations.Nullable;
  * riders', so the mouse look the player has stays: it is not clamped, as a boat's is. In the third-person view the
  * angle also eases back behind a pod that is driving, once the mouse has been still for a moment. With no room behind
  * the rider for the chase view (a pod backed against a bore wall, or a view turned toward a side wall in a tight bore),
- * its camera goes to the rider's eyes until there is room again (#1972, ADR 0169). Client thread only.
+ * its camera goes to the rider's eyes until there is room again (#1972, ADR 0169). The operator's view does neither: it is
+ * the launcher's aim, and holds still in the world (#923). Client thread only.
  */
 public final class PodChase {
     /** Ticks the mouse is still before the chase view starts to settle behind the pod. */
@@ -100,6 +102,13 @@ public final class PodChase {
         stillTicks = Math.abs(Mth.wrapDegrees(yaw - lastViewYaw)) > 0f ? 0 : stillTicks + 1;
         float turned = Mth.wrapDegrees(seated.getYRot() - lastPodYaw);
         lastPodYaw = seated.getYRot();
+        if (PodSeat.isOperator(seated, player)) {
+            // The operator aims the launcher with the view, which so holds its place in the world while the pilot
+            // turns and drives (#923). The mouse counts as just moved, so a change of seat starts no settling.
+            lastViewYaw = yaw;
+            stillTicks = 0;
+            return;
+        }
         boolean chasing = client.options.getCameraType() != CameraType.FIRST_PERSON;
         float settle = chasing && stillTicks >= LOOK_HOLD_TICKS && drives(seated)
                 ? settleTurn(Mth.wrapDegrees(yaw + turned - seated.getYRot()))
