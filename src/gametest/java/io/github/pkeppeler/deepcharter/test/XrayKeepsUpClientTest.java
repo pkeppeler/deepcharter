@@ -27,8 +27,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 
 /**
- * Client GameTest for the explored mine in 3D (#2292) while the world goes on, after another world: what is dug after another screen lay
- * over it, the resource packs read again, a mate's ground taken away, another level, and at last the connection lost.
+ * Client GameTest for the explored mine in 3D (#2292) while the world goes on, after another world: what is dug after
+ * another screen lay over it, the resource packs read again, a mate's ground taken away, another level, and at last the
+ * connection lost.
  */
 public class XrayKeepsUpClientTest implements FabricClientGameTest {
     @Override

@@ -1024,7 +1024,7 @@ public final class ExploredViewScreen extends Screen {
         return Optional.ofNullable(ScannerHud.slice());
     }
 
-    /** Lines at the top of the large view: that there is no 3D, when it was asked for, and why there is little to see. */
+    /** Lines at the top of the large view: that there is no 3D when it was asked for, and why there is little shown. */
     private void notice(Pane pane, MapLabels labels, ScannerLook look) {
         if (pane.plane() != large) {
             return;

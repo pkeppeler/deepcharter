@@ -133,7 +133,7 @@ public final class XrayModel implements AutoCloseable {
         return heap;
     }
 
-    /** Begins with the cubes {@code sections}, the regions nearest {@code middle} first, as they show as they are done. */
+    /** Begins with the cubes {@code sections}, the regions nearest {@code middle} first: each shows once it is done. */
     public void begin(LongCollection sections, Vec3 middle) {
         long start = System.nanoTime();
         sections.forEach((long section) -> changed.computeIfAbsent(XrayRegion.of(section), _ -> new LongOpenHashSet())

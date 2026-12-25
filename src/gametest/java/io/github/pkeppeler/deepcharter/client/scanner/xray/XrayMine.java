@@ -20,7 +20,8 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 
 /**
  * A made-up mine explored as a campaign leaves it (#2292): rock with caves, veins and lava, shafts {@value #DEPTH}
- * blocks deep with side tunnels, gas in its lower half and a find here and there, and in memory only what the scans, the bores and the eyes of those who dug it showed.
+ * blocks deep with side tunnels, gas in its lower half and a find here and there, and in memory only what the scans,
+ * the bores and the eyes of those who dug it showed.
  */
 public final class XrayMine {
     public static final int DEPTH = 2000;

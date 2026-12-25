@@ -63,7 +63,7 @@ public final class XrayShape {
         return area(mesh().shell(), direction);
     }
 
-    /** Whether a block at ({@code x}, {@code y}, {@code z}) of this cube is near the open space of it, or of {@code east}. */
+    /** Whether a block of this cube is near the open space of it, or of {@code east}, the next one. */
     public boolean isNearSpace(int x, int y, int z, XrayShape east) {
         long here = SectionPos.asLong(0, 0, 0);
         long there = SectionPos.asLong(1, 0, 0);
