@@ -4,6 +4,7 @@ import com.google.common.base.Splitter;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
@@ -77,8 +78,17 @@ public class LangFitClientTest implements FabricClientGameTest {
     /** A step of a shipped chapter: the chapter's number and the step's id. */
     private record Step(int chapter, Identifier id) {}
 
-    /** What a panel needs to measure a line: the font, the size, the handbook laid out at it, and the shipped steps. */
-    private record Room(Font font, Size size, HandbookScreen handbook, Map<String, Step> steps, int lastChapter) {}
+    /**
+     * What a panel needs to measure a line: the font, the size, the handbook laid out at it, the shipped steps, and the
+     * number of the chapter each title and map note is of.
+     */
+    private record Room(
+            Font font,
+            Size size,
+            HandbookScreen handbook,
+            Map<String, Step> steps,
+            Map<String, Integer> chapterKeys,
+            int lastChapter) {}
 
     /** A key a panel cannot measure: the data its screen reads has nothing it draws the key for. */
     private static final class Unmeasurable extends RuntimeException {
@@ -103,6 +113,12 @@ public class LangFitClientTest implements FabricClientGameTest {
     private static final String SHORTEN =
             "shorten the line in its fragment under src/lang/en_us/, keeping what it says";
 
+    /** The longest player name Mojang gives, in the widest letter a name can have. */
+    private static final String WIDEST_PLAYER = "W".repeat(16);
+
+    /** The longest charter name, in a wide letter. */
+    private static final String WIDEST_CHARTER = "W".repeat(CharterTuning.DEFAULT.maxNameLength());
+
     /** The panels, by the name {@code lang-fit.txt} and the {@code // lang-fit:} marker at each draw site use. */
     private static final Map<String, Panel> PANELS = panels();
 
@@ -113,6 +129,14 @@ public class LangFitClientTest implements FabricClientGameTest {
                 new Panel(
                         (room, key) -> room.handbook().contentsRowFit(room.lastChapter(), Component.translatable(key)),
                         SHORTEN));
+        panels.put(
+                "front_matter",
+                new Panel(
+                        (room, key) -> room.handbook().pageFit(key, WIDEST_PLAYER, Component.literal(WIDEST_CHARTER)),
+                        SHORTEN));
+        panels.put("book_button", new Panel((room, key) -> room.handbook().buttonFit(key), SHORTEN));
+        panels.put("chapter_map", new Panel(LangFitClientTest::chapterMap, SHORTEN));
+        panels.put("pencil_box", new Panel((room, key) -> room.handbook().pencilFit(key), SHORTEN));
         panels.put("note_row", new Panel(LangFitClientTest::noteRow, SHORTEN));
         panels.put(
                 "margin_note",
@@ -206,10 +230,15 @@ public class LangFitClientTest implements FabricClientGameTest {
         }
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         Map<String, Step> steps = new HashMap<>();
+        Map<String, Integer> chapterKeys = new HashMap<>();
         int lastChapter = 0;
         for (HandbookPage page : pages) {
             if (page instanceof HandbookPage.Chapter chapter) {
                 lastChapter = Math.max(lastChapter, chapter.number());
+                chapterKeys.put(HandbookScreen.marginKey(chapter.id()), chapter.number());
+                if (chapter.chapter().title().getContents() instanceof TranslatableContents title) {
+                    chapterKeys.put(title.getKey(), chapter.number());
+                }
                 for (HandbookChapter.Entry entry : chapter.chapter().directives()) {
                     if (entry.text().getContents() instanceof TranslatableContents text) {
                         steps.put(text.getKey(), new Step(chapter.number(), entry.id()));
@@ -221,7 +250,7 @@ public class LangFitClientTest implements FabricClientGameTest {
         for (Size size : SIZES) {
             HandbookScreen screen = new HandbookScreen(pages, id -> true, id -> {}, List.of(), new HandbookMemory());
             screen.init(size.width(), size.height());
-            rooms.add(new Room(client.font, size, screen, steps, lastChapter));
+            rooms.add(new Room(client.font, size, screen, steps, chapterKeys, lastChapter));
         }
         Set<Truncates> marking = new HashSet<>();
         Set<Truncates> cutting = new HashSet<>();
@@ -326,6 +355,15 @@ public class LangFitClientTest implements FabricClientGameTest {
                 .findFirst()
                 .orElseThrow(() -> new Unmeasurable("the title of no Note the handbook knows"));
         return room.handbook().noteRowFit(note, Component.translatable(key));
+    }
+
+    /** The quest map of the chapter {@code key} is the title or the map note of. */
+    private static TextFit chapterMap(Room room, String key) {
+        Integer number = room.chapterKeys().get(key);
+        if (number == null) {
+            throw new Unmeasurable("the title or map note of no shipped chapter");
+        }
+        return room.handbook().chapterMapFit(number);
     }
 
     /** The index card of the step whose text {@code key} is: the one place a step not yet done shows whole. */

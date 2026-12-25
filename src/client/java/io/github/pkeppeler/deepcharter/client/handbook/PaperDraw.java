@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 
 /** Drawing helpers of the paper look. Every colour comes from {@link HandbookScreenTuning}. */
 final class PaperDraw {
@@ -68,6 +69,21 @@ final class PaperDraw {
         return y + Math.round(font.lineHeight * scale) + 2;
     }
 
+    /** How far a {@link #stamp} of {@code text} reaches to either side of its centre, unturned. */
+    static int stampHalfWidth(Font font, Component text) {
+        return font.width(text.copy().withStyle(Style.EMPTY.withBold(true))) / 2 + 5;
+    }
+
+    /** How far a {@link #stamp} of {@code text} turned by {@code degrees} reaches above its centre. */
+    static int stampReach(Font font, Component text, float degrees) {
+        double turn = Math.toRadians(degrees);
+        return Mth.ceil(stampHalfWidth(font, text) * Math.abs(Math.sin(turn)) + stampHalfHeight(font) * Math.cos(turn));
+    }
+
+    private static int stampHalfHeight(Font font) {
+        return font.lineHeight / 2 + 3;
+    }
+
     /** A rubber stamp: bold capitals in a double frame, turned by {@code degrees}. */
     static void stamp(
             GuiGraphicsExtractor graphics,
@@ -78,8 +94,8 @@ final class PaperDraw {
             float degrees,
             int color) {
         Component styled = text.copy().withStyle(Style.EMPTY.withBold(true).withColor(Colors.rgb(color)));
-        int halfWidth = font.width(styled) / 2 + 5;
-        int halfHeight = font.lineHeight / 2 + 3;
+        int halfWidth = stampHalfWidth(font, text);
+        int halfHeight = stampHalfHeight(font);
         graphics.pose().pushMatrix();
         graphics.pose().translate(centerX, centerY);
         graphics.pose().rotate((float) Math.toRadians(degrees));

@@ -20,5 +20,25 @@ catalogue_name  item.deepcharter.* block.deepcharter.*
 upgrade_track   deepcharter.upgrade.track.*
 objective_line  deepcharter.objective.**
 
+# The handbook's pages whose text sits at fixed places, measured against the sheet and the stamp at its foot. A new key
+# HandbookScreen draws with `tr` goes here, or in HANDBOOK_ELSEWHERE of test_lang_fit.py with why it cannot be cut.
+front_matter    deepcharter.handbook.cover.company deepcharter.handbook.cover.divisions deepcharter.handbook.cover.title
+front_matter    deepcharter.handbook.cover.subtitle deepcharter.handbook.cover.stamp
+front_matter    deepcharter.handbook.slip.heading deepcharter.handbook.slip.issued_to deepcharter.handbook.slip.charter
+front_matter    deepcharter.handbook.slip.no_charter deepcharter.handbook.slip.note deepcharter.handbook.slip.stamp
+front_matter    deepcharter.handbook.letter.heading deepcharter.handbook.letter.body.* deepcharter.handbook.letter.signature
+front_matter    deepcharter.handbook.appendix.heading deepcharter.handbook.appendix.restricted deepcharter.handbook.appendix.stamp
+front_matter    deepcharter.handbook.contents.heading deepcharter.handbook.contents.heading.part deepcharter.handbook.contents.entry.classified
+front_matter    deepcharter.handbook.notes.heading deepcharter.handbook.notes.empty deepcharter.handbook.notes.hint
+front_matter    deepcharter.handbook.chapter.classified deepcharter.handbook.chapter.stamp.*
+# The book's buttons and tabs, and the page counter between Back and Next. A chapter's tab carries its number.
+book_button     deepcharter.handbook.screen.tab.* deepcharter.handbook.screen.back deepcharter.handbook.screen.next
+book_button     deepcharter.handbook.screen.page deepcharter.handbook.notes.back deepcharter.handbook.pencil.tab
+# The chapter's heading and its pencilled note, where the quest map places them.
+chapter_map     deepcharter.handbook.chapter.*.*.title deepcharter.handbook.chapter.*.*.margin
+# The pencil sheet's boxes, which cut with dots.
+pencil_box      deepcharter.handbook.pencil.*.hint deepcharter.handbook.pencil.*.place
+pencil_box      deepcharter.handbook.note.n07.title deepcharter.handbook.note.n10.title
+
 # A step box shows two lines and ends in dots: the user's decision on #1413 (2026-11-26), with the click cue of #1480.
 truncate-ok quest_step deepcharter.handbook.directive.*.*  the index card shows the picked step whole (index_card is measured), and the popup when it is done

@@ -43,8 +43,37 @@ DRAW_SITES = {
     "catalogue_name": "RecipeConsole.java",
     "upgrade_track": "UpgradeScreen.java",
     "objective_line": "ObjectiveHud.java",
+    "front_matter": "HandbookScreen.java",
+    "book_button": "HandbookScreen.java",
+    "chapter_map": "HandbookScreen.java",
+    "pencil_box": "HandbookScreen.java",
 }
 TRUNCATE_OK = "truncate-ok"
+PENCIL_PATHS = Path("src/main/java/io/github/pkeppeler/deepcharter/handbook/PencilPaths.java")
+PENCIL_PATH = re.compile(r'new PencilPath\(\s*"([a-z0-9_]+)",\s*(\d+)')
+# `tr("x")`, a page's `stamp("x")` and `I18n.get("deepcharter.handbook.x")` in HandbookScreen are the key
+# deepcharter.handbook.x.
+HANDBOOK_ROW = re.compile(r'(?:\btr\(|\.stamp\(|I18n\.get\(\s*"deepcharter\.handbook\.)\s*"?([a-z0-9_]+\.[a-z0-9_.]+)"')
+HANDBOOK_BUTTON = re.compile(r'"(deepcharter\.handbook\.(?:screen\.(?!title")[a-z0-9_.]+|notes\.back|pencil\.tab))"')
+# The `tr` keys of HandbookScreen that the front_matter panel does not draw, with what keeps each from being cut.
+HANDBOOK_ELSEWHERE = {
+    "chapter.label": "wraps in a heading the map or the sheets make room for",
+    "controls.label": "wraps in a heading the sheets make room for",
+    "contents.done": "the stamp contents_row leaves room for",
+    "contents.new": "the stamp contents_row leaves room for",
+    "contents.entry": "the row contents_row measures",
+    "notes.entry": "the row note_row measures",
+    "notes.new": "the stamp note_row leaves room for",
+    "notes.label": "wraps in a heading the sheets make room for",
+    "appendix.title": "wraps in a heading the sheets make room for",
+    "appendix.title.part": "wraps in a heading the sheets make room for",
+    "pencil.label": "wraps above the pencil rows",
+    "pencil.title": "wraps above the pencil rows",
+    "quest.step": "index_card keeps it clear of the page link",
+    "quest.see_page": "index_card keeps it clear of the step label",
+    "quest.item_closed": "a tooltip",
+    "quest.item_closed.fix": "a tooltip",
+}
 MARKER = re.compile(r"//\s*lang-fit:\s*([a-z_]+)\s*$")
 ENUM_ID = re.compile(r"^\s*[A-Z_]+\(\"([a-z_]+)\"", re.MULTILINE)
 SHIPPED = re.compile(r"\bSHIPPED = (\d+);")
@@ -109,6 +138,17 @@ def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
             item = f"item.deepcharter.{path.stem}"
             names.add(item if item in keys else f"block.deepcharter.{path.stem}")
         return names
+    if panel == "front_matter":
+        rows = set(HANDBOOK_ROW.findall((root / HANDBOOK_SCREEN).read_text(encoding="utf-8")))
+        return {f"deepcharter.handbook.{row}" for row in rows - HANDBOOK_ELSEWHERE.keys()}
+    if panel == "book_button":
+        return set(HANDBOOK_BUTTON.findall((root / HANDBOOK_SCREEN).read_text(encoding="utf-8")))
+    if panel == "chapter_map":
+        return chapter_keys(root, "title") | {stem + ".margin" for stem in chapter_ids(root) if stem + ".margin" in keys}
+    if panel == "pencil_box":
+        paths = PENCIL_PATH.findall((root / PENCIL_PATHS).read_text(encoding="utf-8"))
+        return ({f"deepcharter.handbook.pencil.{name}.{end}" for name, _ in paths for end in ("hint", "place")}
+                | {f"deepcharter.handbook.note.n{int(note):02d}.title" for _, note in paths})
     if panel == "upgrade_track":
         return {f"deepcharter.upgrade.track.{track}" for track in ENUM_ID.findall((root / TRACKS).read_text(encoding="utf-8"))}
     return None
@@ -261,6 +301,30 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual([
             f"{LIST}: truncate-ok upgrade_track deepcharter.upgrade.track.hull: say where the player reads it whole, in three words or more",
             f"{LIST}: truncate-ok upgrade_track deepcharter.upgrade.track.gone: the panel draws no such key"], problems(self.root))
+
+    def test_a_new_row_on_a_handbook_page_or_a_new_button_fails(self):
+        self.write(str(HANDBOOK_SCREEN), "class HandbookScreen {\n    // lang-fit: front_matter\n    // lang-fit: book_button\n"
+                   '    void f() { tr("slip.note"); tr("slip.new_row"); tr("contents.entry"); }\n'
+                   '    String a = "deepcharter.handbook.screen.next", b = "deepcharter.handbook.screen.more";\n'
+                   '    String c = "deepcharter.handbook.screen.title";\n}\n')
+        self.write(str(LIST), self.FAMILIES + "front_matter deepcharter.handbook.slip.note\n"
+                   "book_button deepcharter.handbook.screen.next\n")
+        self.assertEqual([
+            f"{LIST}: front_matter draws deepcharter.handbook.slip.new_row, which none of its globs match; widen a glob or add one",
+            f"{LIST}: book_button draws deepcharter.handbook.screen.more, which none of its globs match; widen a glob or add one"],
+            problems(self.root))
+
+    def test_a_new_chapter_and_a_new_pencil_path_fail(self):
+        stem = "deepcharter.handbook.chapter.deepcharter.welcome"
+        self.handbook("chapter_map", "pencil_box")
+        self.lang({f"{stem}.margin": "Map note"})
+        self.write(str(PENCIL_PATHS), 'class PencilPaths {\n    A = new PencilPath("old_shaft", 10, x);\n}\n')
+        self.write(str(LIST), self.FAMILIES + f"chapter_map {stem}.title\n"
+                   "pencil_box deepcharter.handbook.pencil.old_shaft.hint deepcharter.handbook.pencil.old_shaft.place\n")
+        self.assertEqual([
+            f"{LIST}: chapter_map draws {stem}.margin, which none of its globs match; widen a glob or add one",
+            f"{LIST}: pencil_box draws deepcharter.handbook.note.n10.title, which none of its globs match;"
+            " widen a glob or add one"], problems(self.root))
 
     def test_an_unknown_panel_fails(self):
         self.write(str(LIST), self.FAMILIES + "tooltip  item.deepcharter.*\n")
