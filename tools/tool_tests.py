@@ -78,11 +78,6 @@ def worker(report: Path, progress: Path, limit: int, modules: list[str]) -> int:
     return 0 if result.wasSuccessful() and not empty and not broken else 1
 
 
-def cores() -> int:
-    affinity = getattr(os, "sched_getaffinity", None)  # Linux: a container's share. macOS has none.
-    return len(affinity(0)) if affinity else os.cpu_count() or 1
-
-
 def number(name: str, default: int) -> int:
     raw = os.environ.get(name, "")
     if not raw:
@@ -177,8 +172,6 @@ class Part:
 
 
 def _stop(running: list[Part]) -> None:
-    if not running:
-        return
     for part in running:
         part.signal(signal.SIGTERM)
     deadline = time.monotonic() + 1  # for the workers to leave; what is still there then is killed
@@ -246,7 +239,7 @@ def main(argv: list[str]) -> int:
     import ci_tool_parts
     import tool_test_reads
 
-    jobs = number("DEEPCHARTER_TOOL_TEST_JOBS", cores())
+    jobs = number("DEEPCHARTER_TOOL_TEST_JOBS", os.process_cpu_count() or 1)
     limit = number("DEEPCHARTER_TOOL_TEST_SECONDS", PART_SECONDS)
     slot_wait = number("DEEPCHARTER_TOOL_TEST_SLOT_WAIT", SLOT_WAIT_SECONDS)
     files = sorted(path.name for path in TESTS.glob(ci_tool_parts.KINDS["python"]))

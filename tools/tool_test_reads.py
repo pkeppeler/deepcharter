@@ -28,11 +28,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# A test runs when its code starts a command that is not one of these: ffmpeg or ffprobe, this Python running a tool named by a
-# literal (or code held in the file), and git doing one of the things below. None of them reads the tree on its own.
+# A command that may be started (with this Python on a named tool, or on code held in the file): none reads the tree on its own.
 MEDIA = {"ffmpeg", "ffprobe"}
 GIT_WRITES = {"init", "add", "commit", "config"}
-RUNNERS = {"run", "Popen", "call", "check_call", "check_output"}
+RUNNERS = {f"subprocess.{name}" for name in ("run", "Popen", "call", "check_call", "check_output")}
 # Every other way to start a program, by module.
 OTHER_RUNNERS = re.compile(r"subprocess\.(getoutput|getstatusoutput)|os\.(system|popen|posix_spawnp?|exec\w+|spawn\w+)|asyncio\.create_subprocess_\w+")
 SHELL_SCRIPT = re.compile(r"[\w./-]*\w\.sh")
@@ -85,7 +84,6 @@ class Tree:
     def __init__(self, tools: Path) -> None:
         self.tools = tools
         found = [p for p in tools.rglob("*") if "__pycache__" not in p.parts]
-        self.directories = [tools, *sorted(p for p in found if p.is_dir())]
         self.named: dict[str, list[Path]] = {}
         for path in sorted(p for p in found if p.is_file()):
             self.named.setdefault(path.name, []).append(path)
@@ -122,14 +120,10 @@ def _words(node: ast.expr | None, bound: dict[str, list[ast.expr | None]], seen:
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         return _words(node.left, bound, seen)
     if isinstance(node, (ast.List, ast.Tuple)) and node.elts:
-        first, rest = node.elts[0], node.elts[1:]
+        first = node.elts[0]
         if isinstance(first, ast.Starred):
-            return [head + rest for head in _words(first.value, bound, seen)]
-        if isinstance(first, ast.Name):
-            values = bound.get(first.id, [])
-            if values and all(isinstance(v, ast.Constant) for v in values):
-                return [[v, *rest] for v in values if v is not None]
-        return [[first, *rest]]
+            return [head + node.elts[1:] for head in _words(first.value, bound, seen)]
+        return [node.elts]
     if isinstance(node, ast.Name) and node.id not in seen:
         values = bound.get(node.id, [])
         lines = [_words(v, bound, seen | {node.id}) for v in values]
@@ -203,10 +197,9 @@ def _computed_script(node: ast.AST) -> bool:
         return isinstance(part, ast.Constant) and isinstance(part.value, str) and part.value.endswith(".py") and " " not in part.value
 
     if isinstance(node, ast.JoinedStr):
-        spaced = any(isinstance(v, ast.Constant) and re.search(r"\s", str(v.value)) for v in node.values)
-        return not spaced and py(node.values[-1]) and any(isinstance(v, ast.FormattedValue) for v in node.values)
+        return py(node.values[-1]) and any(isinstance(v, ast.FormattedValue) for v in node.values)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        return py(node.right) and not isinstance(node.left, ast.Constant)
+        return py(node.right)
     return isinstance(node, ast.Call) and _name(node) == "with_suffix" and any(map(py, node.args))
 
 
@@ -218,10 +211,9 @@ def _bindings(nodes: list[ast.AST]) -> dict[str, list[ast.expr | None]]:
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name):
-                    plain.add(id(target))
+                    plain.add(id(target))  # ast.walk lists an assignment before its targets
                     bound.setdefault(target.id, []).append(node.value)
-    for node in nodes:
-        if isinstance(node, ast.arg):
+        elif isinstance(node, ast.arg):
             bound.setdefault(node.arg, []).append(None)
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and id(node) not in plain:
             bound.setdefault(node.id, []).append(None)
@@ -249,19 +241,18 @@ def _read(path: Path, files: Tree) -> tuple[Code, list[Path]]:
     nodes = list(ast.walk(tree))
     skipped = _docstrings(nodes)
     assigned = _bindings(nodes)
-    # argv names: `args += [...]` adds to the end and leaves the head as it was.
     scopes = _scopes(nodes)
     imported = {alias.asname or alias.name: alias.name for node in nodes if isinstance(node, ast.Import) for alias in node.names}
     imported |= {alias.asname or alias.name: f"{node.module}.{alias.name}"
                  for node in nodes if isinstance(node, ast.ImportFrom) for alias in node.names}
     called = {id(node.func) for node in nodes if isinstance(node, ast.Call)}
-    runners = {f"subprocess.{name}" for name in RUNNERS}
     for node in nodes:
-        imports = []
+        modules, roots = [], []  # what an import may load; what has to be Python's own or under tools/
         if isinstance(node, ast.Import):
-            imports = [alias.name for alias in node.names]
+            modules = roots = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
-            imports = [node.module or "", *(f"{node.module}.{alias.name}" if node.module else alias.name for alias in node.names)]
+            modules = [node.module or "", *(f"{node.module}.{alias.name}" if node.module else alias.name for alias in node.names)]
+            roots = [node.module] if node.module and not node.level else []
         elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skipped:
             code.strings.append((node.value, where))
             further += files.named_files(path, node.value)
@@ -269,10 +260,9 @@ def _read(path: Path, files: Tree) -> tuple[Code, list[Path]]:
                 code.opaque = code.opaque or f"{where} names the shell script {node.value}, which this cannot follow"
         if _computed_script(node):
             code.opaque = code.opaque or f"{where} puts a script's name together"
-        if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in called and _dotted(node, imported) in runners:
+        if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in called and _dotted(node, imported) in RUNNERS:
             code.opaque = code.opaque or f"{where} hands on {_dotted(node, imported)}, which this cannot follow"
-        for root_name in ([a.name for a in node.names] if isinstance(node, ast.Import)
-                          else [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []):
+        for root_name in roots:
             top = root_name.split(".")[0]
             if top in OPAQUE_MODULES or (top not in sys.stdlib_module_names and not files.module_files(root_name)):
                 code.opaque = code.opaque or f"{where} imports {root_name}, which this cannot follow"
@@ -280,7 +270,7 @@ def _read(path: Path, files: Tree) -> tuple[Code, list[Path]]:
             dotted = _dotted(node.func, imported)
             if OTHER_RUNNERS.fullmatch(dotted):
                 code.opaque = code.opaque or f"{where} calls {dotted}, which this cannot follow"
-            elif dotted in runners:
+            elif dotted in RUNNERS:
                 argv = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "args"), None)
                 heads = scopes.get(id(node), scopes[0])
                 lines = _words(argv, heads)
@@ -305,9 +295,8 @@ def _read(path: Path, files: Tree) -> tuple[Code, list[Path]]:
                     code.globs.append((pattern.value, where))
                 else:
                     code.opaque = code.opaque or f"{where} globs a pattern that is not a literal"
-        for module in imports:
-            if module:
-                further += files.module_files(module)
+        for module in modules:
+            further += files.module_files(module)
     return code, further
 
 
