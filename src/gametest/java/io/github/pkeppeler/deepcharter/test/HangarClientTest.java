@@ -302,6 +302,8 @@ public class HangarClientTest implements FabricClientGameTest {
         HangarWriteOffScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
         press(context, screen, "WRITE OFF: $");
+        // tick-wait: the server ignores a second press this soon after the first, as a double click
+        context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
         press(context, screen, "CONFIRM: $");
         awaitSaid(context, screen, "No room in or before the bay");
         ClientChecks.require(
