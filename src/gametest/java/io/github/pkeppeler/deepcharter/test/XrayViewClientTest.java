@@ -1,37 +1,46 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.closeMap;
+import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.current;
+import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.drawn;
+import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.hover;
+import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.openMap;
+import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.see;
+import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.show;
+import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.text;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredXrayProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayFaults;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayOre;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayOreFile;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
-import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
-import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
-import io.github.pkeppeler.deepcharter.test.support.DrawnText;
-import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
-import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
-import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
+import io.github.pkeppeler.deepcharter.test.support.XrayMapScene;
+import java.awt.image.BufferedImage;
+import java.util.Collection;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Client GameTest for the explored mine in 3D (#2292) on the map: only with its part, by its key and its buttons, what
@@ -50,43 +59,53 @@ public class XrayViewClientTest implements FabricClientGameTest {
 
     private static final int DRAG = 30;
 
+    private static final String REFUSED = "NO 3D ON THIS COMPUTER";
+
+    /** From the pod to a find that lies alone, between {@link #ROCK} that the outline of the surface goes round. */
+    private static final Vec3i FAR_FIND = new Vec3i(1500, -20, 0);
+
+    private static final Reading FIND = new Reading(
+            Reading.Kind.FIND, FindBlocks.of(FindKind.COLONY_RELICS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()));
+    private static final Reading ORE = new Reading(Reading.Kind.ORE, Blocks.GOLD_ORE.defaultBlockState());
+    private static final Reading ROCK = new Reading(Reading.Kind.ROCK, Blocks.STONE.defaultBlockState());
+
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            BlockPos ground = WreckMarkerScene.platform(context, singleplayer);
-            WreckMarkerScene.seat(context, singleplayer);
-            BlockPos own = ground.offset(-20, -20, 0);
-            BlockPos crews = ground.offset(20, -20, 0);
-            MockPlayer mate = CrewMapScene.mate(context, singleplayer, "Riggs", crews);
-            CrewMapScene.dug(singleplayer, mate, List.<BlockPos[]>of(tunnel(crews)));
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> ExploredProbe.dug(
-                            WreckMarkerScene.player(server), BlockPos.betweenClosed(tunnel(own)[0], tunnel(own)[1])));
-            CrewMapScene.fit(singleplayer, true);
-            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true, false));
+            XrayMapScene scene = XrayMapScene.set(context, singleplayer);
+            BlockPos ground = scene.ground();
+            BlockPos own = scene.own();
+            see(singleplayer, own.below(7).offset(-1, -1, -1), own.below(7).offset(1, 1, 1), ORE);
+            see(singleplayer, ground.offset(FAR_FIND), ground.offset(FAR_FIND), FIND);
+            see(singleplayer, ground.offset(1600, -20, -300), ground.offset(1600, -20, -300), ROCK);
+            see(singleplayer, ground.offset(-400, -20, 300), ground.offset(-400, -20, 300), ROCK);
             notWithoutThePart(context, ground);
-            WaypointScene.fit(singleplayer, ComponentTrack.MAP_XRAY);
-            CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true, true));
+            XrayMapScene.fitXray(context, singleplayer);
 
             ExploredViewScreen map = openMap(context, ground.below(20));
             show(context, map);
             context.takeScreenshot("xray-view");
-            whatIsUnderThePointer(context, map, own, crews);
+            saysWhatItIs(context, map);
+            whatIsUnderThePointer(context, map, own, scene.crews());
+            oreThatIsNotShownIsNotNamed(context, map, own.below(7));
+            aFindShowsFromAnyDistance(context, map, ground.offset(FAR_FIND));
             turnsPansAndZooms(context, map, own);
+            theKeysOfTheCutMoveTheCrosshairAlone(context, map, own);
             aWaypointIsMarkedAndTheViewStays(context, map, own);
+            aRightClickOnNothingSaysWhereTo(context, map);
             oreIsChosenAndKept(context, map);
+            theMapOpensAsItWasLeft(context);
+            theMapKeyComesFirst(context);
             backToTheFlatViews(context, map);
             fitsTheSmallestGui(context, map);
             aRefusalLeavesTheFlatViews(context, map);
         } finally {
-            context.runOnClient(client -> XrayOreFile.shared().save(XrayOre.FIRST));
+            context.runOnClient(client -> {
+                XrayOreFile.shared().save(XrayOre.FIRST);
+                ExploredXrayProbe.forgetHowItWasLeft();
+            });
         }
-    }
-
-    private static BlockPos[] tunnel(BlockPos middle) {
-        return new BlockPos[] {middle.offset(-12, -1, -1), middle.offset(12, 1, 1)};
     }
 
     private static void notWithoutThePart(ClientGameTestContext context, BlockPos ground) {
@@ -98,16 +117,114 @@ public class XrayViewClientTest implements FabricClientGameTest {
         closeMap(context);
     }
 
-    private static void show(ClientGameTestContext context, ExploredViewScreen map) {
-        RealInput.key(context, InputConstants.KEY_X, 0);
-        ClientWait.until(
-                context,
-                "the mine in 3D",
-                client -> ExploredXrayProbe.triangles(map) > 0 && !ExploredXrayProbe.isBuilding(map));
-        context.waitTicks(3);
+    private static void saysWhatItIs(ClientGameTestContext context, ExploredViewScreen map) {
         String text = text(context, map);
         require(text.contains("3D ·") && text.contains("X FLAT"), "the view and its button say 3D, got " + text);
         require(text.contains("Right-drag turns"), "the hints name the controls, got " + text);
+        require(text.contains("Orange: your crew's"), "the hints name the crew's colour, got " + text);
+        Collection<String> labels = context.computeOnClient(client -> map.labels());
+        require(labels.contains("N"), "north is marked, got " + labels);
+        require(labels.stream().anyMatch(label -> label.matches("-?[0-9,]+ M")), "the post has depths, got " + labels);
+    }
+
+    private static void oreThatIsNotShownIsNotNamed(
+            ClientGameTestContext context, ExploredViewScreen map, BlockPos ore) {
+        String near = hover(context, map, ore);
+        require(near.startsWith("Gold"), "the ore by the tunnel, got " + near);
+        context.runOnClient(client -> XrayOreFile.shared().save(XrayOre.NONE));
+        String none = hover(context, map, ore);
+        require(!none.contains("Gold"), "ore that is not shown is named: " + none);
+        context.runOnClient(client -> XrayOreFile.shared().save(XrayOre.FIRST));
+    }
+
+    private static void aFindShowsFromAnyDistance(
+            ClientGameTestContext context, ExploredViewScreen map, BlockPos find) {
+        int[] middle = context.computeOnClient(client -> map.middle());
+        zoom(context, map, middle, -30);
+        String name = Component.translatable(FindKind.COLONY_RELICS.nameKey()).getString();
+        String far = hover(context, map, find);
+        require(far.startsWith(name), "the find from " + look(context, map)[2] + " blocks off, got " + far);
+        ScreenRectangle at = pointAt(context, map, find);
+        BufferedImage shot = ScreenInk.shot(context, "xray-view-far-find");
+        int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        int colour = context.computeOnClient(client -> ExploredXrayProbe.markColour(FIND));
+        int ink = ScreenInk.count(shot, scale, colour, at.left() - 4, at.top() - 4, 9, 9);
+        require(ink >= 9, "the find's mark is " + ink + " pixels, and not 3 by 3 at the least");
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+        BlockPos crosshair = context.computeOnClient(client -> map.crosshair());
+        require(crosshair.equals(find), "a click on the find at " + find + " put the crosshair at " + crosshair);
+        zoom(context, map, middle, 30);
+        zoom(context, map, middle, -10);
+    }
+
+    private static void zoom(ClientGameTestContext context, ExploredViewScreen map, int[] at, int steps) {
+        context.runOnClient(client -> {
+            for (int i = 0; i < Math.abs(steps); i++) {
+                map.mouseScrolled(at[0], at[1], 0, Integer.signum(steps));
+            }
+        });
+        context.waitTicks(3);
+    }
+
+    private static void theKeysOfTheCutMoveTheCrosshairAlone(
+            ClientGameTestContext context, ExploredViewScreen map, BlockPos own) {
+        context.runOnClient(client -> map.moveTo(own));
+        ScreenRectangle before = context.computeOnClient(client -> map.onScreen(own));
+        RealInput.key(context, InputConstants.KEY_DOWN, 0);
+        BlockPos down = context.computeOnClient(client -> map.crosshair());
+        require(down.getY() < own.getY(), "Down should move the cut, which stays at " + down);
+        RealInput.key(context, InputConstants.KEY_UP, 0);
+        BlockPos up = context.computeOnClient(client -> map.crosshair());
+        require(up.equals(own), "Up should move it back, and not to " + up);
+        RealInput.key(context, InputConstants.KEY_L, 0);
+        require(text(context, map).contains("ABOVE · LEVEL"), "L should have the small view show one level");
+        RealInput.key(context, InputConstants.KEY_L, 0);
+        ScreenRectangle after = context.computeOnClient(client -> map.onScreen(own));
+        require(after.equals(before), "the keys of the cut moved the view from " + before + " to " + after);
+    }
+
+    private static void aRightClickOnNothingSaysWhereTo(ClientGameTestContext context, ExploredViewScreen map) {
+        ClientCursor.moveTo(context, context.computeOnClient(client -> map.middle())[0], 40);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_RIGHT);
+        require(current(context) == map, "a right click on nothing should open nothing");
+        String text = text(context, map);
+        require(text.contains("Point at a tunnel to mark"), "it should say what can be marked, got " + text);
+    }
+
+    private static void theMapOpensAsItWasLeft(ClientGameTestContext context) {
+        ExploredViewScreen map = current(context);
+        context.runOnClient(client -> ExploredXrayProbe.turn(map, 45));
+        float[] left = look(context, map);
+        closeMap(context);
+        require(
+                context.computeOnClient(client -> XrayFaults.held()).isEmpty(),
+                "with the map closed the drawing holds " + context.computeOnClient(client -> XrayFaults.held()));
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, ExploredViewScreen.class);
+        ExploredViewScreen again = current(context);
+        drawn(context, again);
+        require(text(context, again).contains("X FLAT"), "the map should open in 3D again");
+        require(look(context, again)[0] == left[0], "and turned as it was left");
+    }
+
+    private static void theMapKeyComesFirst(ClientGameTestContext context) {
+        ExploredViewScreen map = current(context);
+        for (int key : new int[] {InputConstants.KEY_X, InputConstants.KEY_O}) {
+            context.runOnClient(client -> bind(InputConstants.Type.KEYBOARD.getOrCreate(key)));
+            RealInput.key(context, key, 0);
+            boolean closed = context.computeOnClient(client -> client.gui.screen() == null);
+            context.runOnClient(client -> bind(ScannerViewKeys.OPEN.getDefaultKey()));
+            require(closed, "a map key on key " + key + " should close the map");
+            context.getInput().pressKey(ScannerViewKeys.OPEN);
+            ClientWait.screen(context, ExploredViewScreen.class);
+        }
+        require(current(context) != map, "the map was opened again");
+        drawn(context, current(context));
+    }
+
+    private static void bind(InputConstants.Key key) {
+        ScannerViewKeys.OPEN.setKey(key);
+        KeyMapping.resetMapping();
     }
 
     private static void whatIsUnderThePointer(
@@ -258,35 +375,22 @@ public class XrayViewClientTest implements FabricClientGameTest {
     private static void aRefusalLeavesTheFlatViews(ClientGameTestContext context, ExploredViewScreen before) {
         ExploredViewScreen map = current(context);
         require(map != before, "the map was opened again");
-        context.runOnClient(client -> ExploredXrayProbe.refuse(map));
-        context.waitTicks(3);
-        String text = text(context, map);
-        require(text.contains("CANNOT DRAW IT IN 3D"), "the map says why there is no 3D, got " + text);
-        require(text.contains("ABOVE ·") && !text.contains("X FLAT"), "and shows the flat view, got " + text);
-        context.takeScreenshot("xray-view-refused");
-        closeMap(context);
-    }
-
-    private static ExploredViewScreen current(ClientGameTestContext context) {
-        return context.computeOnClient(client -> ClientSession.screen(client, ExploredViewScreen.class));
-    }
-
-    private static ExploredViewScreen openMap(ClientGameTestContext context, BlockPos middle) {
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.screen(context, ExploredViewScreen.class);
-        ExploredViewScreen map = current(context);
-        ClientWait.until(context, "the map whole", client -> !map.loading());
         context.runOnClient(client -> {
-            map.enlarge(1);
-            map.moveTo(middle);
+            ExploredXrayProbe.refuse(map);
         });
         context.waitTicks(3);
-        return map;
-    }
-
-    private static void closeMap(ClientGameTestContext context) {
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
+        String text = text(context, map);
+        require(text.contains(REFUSED), "the map says that there is no 3D, got " + text);
+        require(text.contains("ABOVE ·") && text.contains("X 3D"), "and shows the flat view, got " + text);
+        require(!context.computeOnClient(client -> ClientChecks.button(map, "X 3D").active), "the button is off");
+        String why = context.computeOnClient(client -> map.labels()).toString();
+        require(why.contains("NO SCANNER") || why.contains("JUST BEGUN"), "another line is hidden, got " + why);
+        context.takeScreenshot("xray-view-refused");
+        RealInput.key(context, InputConstants.KEY_2, 0);
+        require(!text(context, map).contains(REFUSED), "the line goes in the flat views");
+        RealInput.key(context, InputConstants.KEY_X, 0);
+        require(text(context, map).contains(REFUSED), "and comes when 3D is asked for again");
+        closeMap(context);
     }
 
     private static int triangles(ClientGameTestContext context, ExploredViewScreen map) {
@@ -297,28 +401,10 @@ public class XrayViewClientTest implements FabricClientGameTest {
         return context.computeOnClient(client -> ExploredXrayProbe.look(map));
     }
 
-    /** All that the map says with the cursor where it is, the labels of its buttons too. */
-    private static String text(ClientGameTestContext context, ExploredViewScreen map) {
-        return context.computeOnClient(client -> Stream.concat(
-                        DrawnText.atCursor(map).stream().map(DrawnText.Drawn::text),
-                        ClientChecks.visibleWidgets(map).stream()
-                                .map(widget -> widget.getMessage().getString()))
-                .collect(Collectors.joining(" | ")));
-    }
-
     private static ScreenRectangle pointAt(ClientGameTestContext context, ExploredViewScreen map, BlockPos pos) {
         ScreenRectangle at = context.computeOnClient(client -> map.onScreen(pos));
         ClientCursor.moveTo(context, at.left() + 0.5, at.top() + 0.5);
         return at;
-    }
-
-    private static String hover(ClientGameTestContext context, ExploredViewScreen map, BlockPos pos) {
-        return context.computeOnClient(client -> {
-            ScreenRectangle at = map.onScreen(pos);
-            return map.hover(at.left() + 0.5, at.top() + 0.5)
-                    .map(Component::getString)
-                    .orElse("nothing");
-        });
     }
 
     private static void clickButton(ClientGameTestContext context, String label) {

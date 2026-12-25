@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import org.jspecify.annotations.Nullable;
 
 /** One cube of made-up ground and its shape in the 3D view (#2292), for the tests in other packages. */
@@ -60,6 +61,18 @@ public final class XrayShape {
     /** As {@link #wall}, of the edge of the known ground. */
     public int edge(Direction direction) {
         return area(mesh().shell(), direction);
+    }
+
+    /** Whether a block at ({@code x}, {@code y}, {@code z}) of this cube is near the open space of it, or of {@code east}. */
+    public boolean isNearSpace(int x, int y, int z, XrayShape east) {
+        long here = SectionPos.asLong(0, 0, 0);
+        long there = SectionPos.asLong(1, 0, 0);
+        return new XraySpace(
+                        here,
+                        section -> section == here
+                                ? mesh().space()
+                                : section == there ? east.mesh().space() : 0)
+                .isNear(x, y, z);
     }
 
     public int faces() {

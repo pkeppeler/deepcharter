@@ -2,18 +2,23 @@ package io.github.pkeppeler.deepcharter.client.scanner.xray;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Mesh;
+import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMesher.Point;
 import io.github.pkeppeler.deepcharter.client.theme.XrayLook;
+import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongCollection;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -47,6 +52,9 @@ public final class XrayModel implements AutoCloseable {
     /** The cubes of each region to work out again, the region that has waited longest first. */
     private final LongLinkedOpenHashSet waiting = new LongLinkedOpenHashSet();
 
+    /** The marks of the finds in each cube that has any, which are few. */
+    private final Long2ObjectOpenHashMap<IntList> finds = new Long2ObjectOpenHashMap<>();
+
     private final Long2ObjectOpenHashMap<LongOpenHashSet> changed = new Long2ObjectOpenHashMap<>();
     private final XrayHeap heap = new XrayHeap();
     private final List<Job> jobs = new ArrayList<>();
@@ -64,14 +72,17 @@ public final class XrayModel implements AutoCloseable {
 
     private record Done(Map<Long, Mesh> meshes, XrayRegion.Built built, long nanos) {}
 
-    private record Job(long region, LongOpenHashSet cubes, CompletableFuture<Done> done) {}
+    /** A region at work: its cubes that are worked out again, and the open space beside it that it knows of. */
+    private record Job(
+            long region, LongOpenHashSet cubes, Long2LongOpenHashMap spaceBeside, CompletableFuture<Done> done) {}
 
     /**
      * What has been done since the start.
      *
      * @param cubes the cubes worked out
      * @param workerNanos the time that and the laying out took on the workers
-     * @param clientNanos the render thread's time to hand over the cubes and to upload what came back
+     * @param clientNanos the render thread's time to put the first cubes in order, to hand them over and to upload what
+     *     came back
      * @param uploads the regions uploaded
      * @param uploadedBytes their bytes
      */
@@ -122,13 +133,31 @@ public final class XrayModel implements AutoCloseable {
         return heap;
     }
 
+    /** Begins with the cubes {@code sections}, the regions nearest {@code middle} first, as they show as they are done. */
+    public void begin(LongCollection sections, Vec3 middle) {
+        long start = System.nanoTime();
+        sections.forEach((long section) -> changed.computeIfAbsent(XrayRegion.of(section), _ -> new LongOpenHashSet())
+                .add(section));
+        changed.keySet()
+                .longStream()
+                .boxed()
+                .sorted(Comparator.comparingDouble(region -> middle(region).distanceToSqr(middle)))
+                .forEach(region -> waiting.add(region.longValue()));
+        work = work.plus(0, 0, System.nanoTime() - start, 0, 0);
+    }
+
     /** The cube {@code section} has arrived or changed: its shape follows, and the sides of those beside it. */
     public void arrived(long section) {
+        if (refused) {
+            return;
+        }
         change(section);
         for (Direction direction : Direction.values()) {
             long beside = SectionPos.offset(section, direction);
             Map<Long, Mesh> region = meshes.get(XrayRegion.of(beside));
-            if (region != null && region.containsKey(beside)) {
+            // One at work for the first time was handed its ground without this cube.
+            if ((region != null && region.containsKey(beside))
+                    || jobs.stream().anyMatch(job -> job.cubes().contains(beside))) {
                 change(beside);
             }
         }
@@ -157,6 +186,16 @@ public final class XrayModel implements AutoCloseable {
     void refuse(RuntimeException why) {
         DeepCharter.LOGGER.error("The 3D view of the mine cannot be drawn here; the flat views go on", why);
         refused = true;
+        close();
+    }
+
+    /** The block in the middle of the mark of each find drawn. */
+    public void eachFind(Consumer<BlockPos> each) {
+        finds.long2ObjectEntrySet().fastForEach(cube -> {
+            BlockPos corner = SectionPos.of(cube.getLongKey()).origin();
+            cube.getValue()
+                    .forEach((int mark) -> each.accept(corner.offset(Point.x(mark), Point.y(mark), Point.z(mark))));
+        });
     }
 
     /** Takes in what the workers have done, and gives them the next regions. Once a frame, before the drawing. */
@@ -185,12 +224,13 @@ public final class XrayModel implements AutoCloseable {
     }
 
     private int take(Job job) {
-        Done done;
-        try {
-            done = job.done().join();
-        } catch (RuntimeException e) {
-            DeepCharter.LOGGER.error("A part of the 3D view is not shown", e);
-            return 0;
+        // One that failed throws here, which refuses the view: a hole would read as ground not explored.
+        Done done = job.done().join();
+        int bytes = done.built().bytes().remaining();
+        Optional<XrayRegion> now = XrayRegion.upload(done.built(), heap);
+        XrayRegion old = now.isPresent() ? regions.put(job.region(), now.get()) : regions.remove(job.region());
+        if (old != null) {
+            old.close();
         }
         Map<Long, Mesh> before =
                 Optional.ofNullable(meshes.put(job.region(), done.meshes())).orElse(Map.of());
@@ -198,14 +238,20 @@ public final class XrayModel implements AutoCloseable {
             if (space(before, cube) != space(done.meshes(), cube)) {
                 layOutBeside(job.region(), cube);
             }
+            Mesh mesh = done.meshes().get(cube);
+            if (mesh == null || mesh.finds().isEmpty()) {
+                finds.remove(cube);
+            } else {
+                finds.put(cube, mesh.finds());
+            }
         });
-        int bytes = done.built().bytes().remaining();
-        XrayRegion old = regions.put(job.region(), XrayRegion.upload(done.built(), heap));
-        if (old != null) {
-            old.close();
+        if (done.meshes().values().stream().anyMatch(mesh -> !mesh.ore().isEmpty())
+                && !job.spaceBeside().equals(spaceBeside(job.region()))) {
+            // A region beside it was done meanwhile, and did not find its ore here yet to have it laid out again.
+            waiting.add(job.region());
         }
         version++;
-        work = work.plus(0, done.nanos(), 0, 1, bytes);
+        work = work.plus(0, done.nanos(), 0, now.isPresent() ? 1 : 0, bytes);
         return bytes;
     }
 
@@ -279,6 +325,7 @@ public final class XrayModel implements AutoCloseable {
         jobs.add(new Job(
                 region,
                 cubes,
+                beside,
                 CompletableFuture.supplyAsync(
                         () -> workOut(cubes, ground, before, beside, palette), Util.backgroundExecutor())));
     }
@@ -335,6 +382,7 @@ public final class XrayModel implements AutoCloseable {
         waiting.clear();
         changed.clear();
         meshes.clear();
+        finds.clear();
         regions.clear();
         heap.close();
         version++;

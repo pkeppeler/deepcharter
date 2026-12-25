@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.scanner.ExploredPicture.Scale;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPicture.Shot;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayOreFile;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.client.theme.XrayLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
@@ -29,6 +30,7 @@ import io.github.pkeppeler.deepcharter.scanner.explored.CrewPlacesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredViewPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -57,6 +59,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
@@ -132,14 +135,6 @@ public final class ExploredViewScreen extends Screen {
             InputConstants.KEY_PAGEUP,
             InputConstants.KEY_PAGEDOWN);
 
-    /** Those of them that move the cut, which the 3D view does not show. */
-    private static final Set<Integer> CUT_KEYS = Set.of(
-            InputConstants.KEY_L,
-            InputConstants.KEY_UP,
-            InputConstants.KEY_DOWN,
-            InputConstants.KEY_PAGEUP,
-            InputConstants.KEY_PAGEDOWN);
-
     private static final int OPENING_SCALE = 5;
 
     /** A waypoint's icon reaches this many pixels from its middle, its outline left out. */
@@ -167,10 +162,23 @@ public final class ExploredViewScreen extends Screen {
     private final MapFeatures features;
     private final ExploredXray xray = new ExploredXray();
 
+    /** How long the line stays that a right click on nothing gets, in ticks. */
+    private static final int TIP_TICKS = 60;
+
+    /** The headings of the 3D view, by eighths of a turn from north. */
+    private static final int HEADINGS = 8;
+
+    /** Whether the player left the map in 3D, until the game closes. */
+    private static boolean leftIn3d;
+
     /** Whether the large view shows the mine in 3D. */
     private boolean in3d;
 
-    private Optional<CrtButton> oreButton = Optional.empty();
+    /** Whether the player asked for 3D where it cannot be drawn, until they do something else. */
+    private boolean saysRefused;
+
+    private int tipTicks;
+    private final Map<Tool, CrtButton> buttons = new EnumMap<>(Tool.class);
     private final Map<MapPlane, ExploredPicture> pictures = new EnumMap<>(MapPlane.class);
     private MapPlane large;
     private boolean allDepths = true;
@@ -238,6 +246,7 @@ public final class ExploredViewScreen extends Screen {
         ClientExplored.show(ridden.level().dimension());
         ClientExplored.showCrew(features.crew());
         this.crosshair = pod;
+        this.in3d = leftIn3d && features.xray();
         this.large = features.fromAbove() ? MapPlane.WEST_EAST : MapPlane.along(ridden.getDirection());
         for (MapPlane plane : MapPlane.values()) {
             pictures.put(plane, new ExploredPicture(plane));
@@ -260,16 +269,15 @@ public final class ExploredViewScreen extends Screen {
         Pane pane = panes().getFirst();
         int top = pane.top() - ListButton.HEIGHT - 2;
         addRenderableWidget(ListButton.at(this, pane.right(), top, MapLabels::type));
-        oreButton = Optional.empty();
+        buttons.clear();
         int right = pane.right() - ListButton.WIDTH - BUTTON_GAP;
         for (Tool tool : tools()) {
             Component label = type(toolLabel(tool));
             int wide = font.width(label) + BUTTON_PAD;
             CrtButton button = addRenderableWidget(
                     new CrtButton(right - wide, top, wide, ListButton.HEIGHT, label, _ -> use(tool)));
-            if (tool == Tool.ORE) {
-                oreButton = Optional.of(button);
-            }
+            button.active = tool != Tool.VIEW || !xray.isRefused();
+            buttons.put(tool, button);
             right -= wide + BUTTON_GAP;
         }
     }
@@ -293,10 +301,28 @@ public final class ExploredViewScreen extends Screen {
             case VIEW -> Component.translatable("screen.deepcharter.explored.button." + (in3d ? "flat" : "xray"));
             case POD ->
                 Component.translatable("screen.deepcharter.explored.button.pod", ScannerViewScreen.CENTRE_KEY_NAME);
-            case ORE ->
-                Component.translatable("screen.deepcharter.explored.button.ore."
-                        + XrayOreFile.shared().ore().id());
+            case ORE -> {
+                String key = "screen.deepcharter.explored.button.ore."
+                        + XrayOreFile.shared().ore().id();
+                Component whole = Component.translatable(key);
+                yield oreFits(whole) ? whole : Component.translatable(key + ".short");
+            }
         };
+    }
+
+    /** Whether the ore button has room for {@code label} beside the title that says which way the view faces. */
+    private boolean oreFits(Component label) {
+        int title = IntStream.range(0, HEADINGS)
+                .map(heading -> font.width(type(facing("facing", heading))))
+                .max()
+                .orElse(0);
+        int others = ListButton.WIDTH + buttonWidth(toolLabel(Tool.VIEW)) + buttonWidth(toolLabel(Tool.POD));
+        return title + MARGIN + others + buttonWidth(label)
+                <= panes().getFirst().width();
+    }
+
+    private int buttonWidth(Component label) {
+        return font.width(type(label)) + BUTTON_PAD + BUTTON_GAP;
     }
 
     private void use(Tool tool) {
@@ -316,12 +342,15 @@ public final class ExploredViewScreen extends Screen {
 
     /** Shows the mine in 3D in the large view, or its flat view again. A pod without the x-ray has no 3D. */
     public void show3d(boolean show) {
-        if (show && features.xray() && !in3d) {
+        boolean can = features.xray() && !xray.isRefused();
+        saysRefused = show && features.xray() && !can;
+        if (show && can && !in3d) {
             Pane pane = panes().getFirst();
             xray.scaleTo(pane.height(), perBlock());
             xray.open(middle3d());
         }
-        in3d = show && features.xray();
+        in3d = show && can;
+        leftIn3d = in3d;
         rebuildWidgets();
     }
 
@@ -424,6 +453,10 @@ public final class ExploredViewScreen extends Screen {
         for (Component line : hints()) {
             lines.add(new int[] {font.width(type(line)), width - 2 * MARGIN});
         }
+        for (String line : List.of("ore_hint.all", "ore_hint.near", "ore_hint.none", "ore_hint.always", "point")) {
+            Component tip = Component.translatable("screen.deepcharter.explored." + line);
+            lines.add(new int[] {font.width(type(tip)), width - 2 * MARGIN});
+        }
         for (String line : List.of("loading", "loading_crew", "no_scanner", "just_begun", "building", "refused")) {
             Component notice = Component.translatable("screen.deepcharter.explored." + line);
             lines.add(new int[] {
@@ -456,7 +489,7 @@ public final class ExploredViewScreen extends Screen {
     private int buttonsWidth() {
         return ListButton.WIDTH
                 + tools().stream()
-                        .mapToInt(tool -> font.width(type(toolLabel(tool))) + BUTTON_PAD + BUTTON_GAP)
+                        .mapToInt(tool -> buttonWidth(toolLabel(tool)))
                         .sum();
     }
 
@@ -560,7 +593,10 @@ public final class ExploredViewScreen extends Screen {
     /** The two lines under the map: what is under the pointer and what it is worth, or else the controls. */
     private List<Component> footer(double mouseX, double mouseY) {
         List<Component> lines = new ArrayList<>();
-        if (oreButton.filter(CrtButton::isHovered).isPresent()) {
+        if (isOver(Tool.VIEW) && xray.isRefused()) {
+            return List.of(Component.translatable("screen.deepcharter.explored.refused"));
+        }
+        if (isOver(Tool.ORE)) {
             String hint = "screen.deepcharter.explored.ore_hint.";
             return List.of(
                     Component.translatable(hint + XrayOreFile.shared().ore().id()),
@@ -574,7 +610,15 @@ public final class ExploredViewScreen extends Screen {
                         "screen.deepcharter.explored.waypoint_" + (edit.isPresent() ? "edit" : "list")))
                 .or(() -> worth(mouseX, mouseY))
                 .ifPresent(lines::add);
+        if (lines.isEmpty() && tipTicks > 0) {
+            lines.add(Component.translatable("screen.deepcharter.explored.point"));
+        }
         return lines.isEmpty() ? hints() : lines;
+    }
+
+    private boolean isOver(Tool tool) {
+        CrtButton button = buttons.get(tool);
+        return button != null && button.isHovered();
     }
 
     private List<String> wrapped(Component line) {
@@ -689,10 +733,7 @@ public final class ExploredViewScreen extends Screen {
     private List<Component> hints() {
         Component key = ScannerViewKeys.OPEN.getTranslatedKeyMessage();
         if (is3d(panes().getFirst())) {
-            String xrayHint = "screen.deepcharter.explored.hint.xray.";
-            return List.of(
-                    Component.translatable(xrayHint + "1"),
-                    Component.translatable(xrayHint + "2", key, ScannerViewScreen.CENTRE_KEY_NAME));
+            return hints3d(key);
         }
         boolean above = large == MapPlane.ABOVE;
         String view = !features.fromAbove() ? "memory" : above ? "above" : "side";
@@ -713,14 +754,45 @@ public final class ExploredViewScreen extends Screen {
                         Component.translatable(hint + "crew", crews))
                 : List.of(wide, first);
         return List.of(
-                best.stream()
-                        .filter(line -> font.width(type(line)) <= width - 2 * MARGIN)
-                        .findFirst()
-                        .orElse(best.getLast()),
+                fitting(best, width - 2 * MARGIN),
                 Component.translatable(
                         hint + (features.xray() ? "with_xray." : "") + keys + ".2",
                         key,
                         ScannerViewScreen.CENTRE_KEY_NAME));
+    }
+
+    /** The controls in 3D, which name the colour of the crew's ground for who has the crew map. */
+    private List<Component> hints3d(Component key) {
+        String hint = "screen.deepcharter.explored.hint.";
+        List<Component> controls = Stream.of("1", "1.short", "1.shortest")
+                .<Component>map(line -> Component.translatable(hint + "xray." + line))
+                .toList();
+        Component crews = Component.translatable(hint + "crew_colour");
+        List<Component> first = !features.crew()
+                ? controls
+                : controls.stream()
+                        .<Component>map(line -> Component.translatable(hint + "with_crew", line, crews))
+                        .toList();
+        List<Component> second = Stream.of("2", "2.short")
+                .<Component>map(
+                        line -> Component.translatable(hint + "xray." + line, key, ScannerViewScreen.CENTRE_KEY_NAME))
+                .toList();
+        int room = width - 2 * MARGIN;
+        return List.of(fitting(first, room), fitting(second, room));
+    }
+
+    /** The first of {@code lines} that is no wider than {@code room}, or else the last. */
+    private Component fitting(List<Component> lines, int room) {
+        return lines.stream()
+                .filter(line -> font.width(type(line)) <= room)
+                .findFirst()
+                .orElse(lines.getLast());
+    }
+
+    /** The title of the 3D view towards {@code heading}: "remembered", "facing" or "short", the longest first. */
+    private static Component facing(String form, int heading) {
+        Component way = Component.translatable("screen.deepcharter.explored.xray." + heading);
+        return Component.translatable("screen.deepcharter.explored.xray." + form, way);
     }
 
     private Component zoom() {
@@ -731,7 +803,11 @@ public final class ExploredViewScreen extends Screen {
 
     private Component title(Pane pane) {
         if (is3d(pane)) {
-            return Component.translatable("screen.deepcharter.explored.xray." + xray.heading());
+            return fitting(
+                    Stream.of("remembered", "facing", "short")
+                            .map(form -> facing(form, xray.heading()))
+                            .toList(),
+                    pane.width() - buttonsWidth() - MARGIN);
         }
         return switch (pane.plane()) {
             case WEST_EAST -> Component.translatable("screen.deepcharter.explored.west_east", crosshair.getZ());
@@ -828,6 +904,8 @@ public final class ExploredViewScreen extends Screen {
         ticks = List.of();
         pod().ifPresent(pod -> labels.keepClear(podAt(pane, pod)));
         labels.keepClear(crosshairBox(pane, look));
+        surface(graphics, pane, labels);
+        post(graphics, pane);
         notice(pane, labels, look);
         if (minecraft.debugEntries.isOverlayVisible()) {
             labels.force(Component.literal(xray.stats().line()), pane.left(), pane.bottom());
@@ -842,6 +920,101 @@ public final class ExploredViewScreen extends Screen {
                 box.width(),
                 box.height(),
                 look.explored().crosshairColor());
+        // After the names, which are left out where there is no room, as these are.
+        depths(graphics, pane, labels);
+    }
+
+    /** Sea level, where depth counts from, as an outline over all that is known, with an N on its north side. */
+    private void surface(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels) {
+        Optional<AABB> ground = xray.ground();
+        if (ground.isEmpty()) {
+            return;
+        }
+        AABB box = ground.get();
+        double top = Depth.of(level(), 0);
+        List<Vec3> corners = List.of(
+                new Vec3(box.minX, top, box.minZ),
+                new Vec3(box.maxX, top, box.minZ),
+                new Vec3(box.maxX, top, box.maxZ),
+                new Vec3(box.minX, top, box.maxZ));
+        for (int i = 0; i < corners.size(); i++) {
+            int colour = XrayLook.current().surfaceColor();
+            line(graphics, pane, corners.get(i), corners.get((i + 1) % corners.size()), colour);
+        }
+        Component north = Component.translatable("screen.deepcharter.explored.north");
+        xray.seen(middle3d(), corners.get(0).lerp(corners.get(1), 0.5), pane.height())
+                .ifPresent(at -> labels.place(
+                        north,
+                        (int) (pane.middleX() + at.x) - labels.width(north) / 2,
+                        (int) (pane.middleY() + at.y) - LETTERS - CLEAR));
+    }
+
+    /** The place of the pod, through which the post goes that shows the depth. */
+    private BlockPos post() {
+        return pod().map(PodEntity::blockPosition).orElse(crosshair);
+    }
+
+    /** The post, from sea level, or the pod over it, to the lowest that is known. */
+    private void post(GuiGraphicsExtractor graphics, Pane pane) {
+        BlockPos at = post();
+        double top = Math.max(Depth.of(level(), 0), at.getY());
+        double bottom = Math.min(ClientExplored.lowest(), at.getY());
+        line(
+                graphics,
+                pane,
+                new Vec3(at.getX() + 0.5, top, at.getZ() + 0.5),
+                new Vec3(at.getX() + 0.5, bottom, at.getZ() + 0.5),
+                XrayLook.current().postColor());
+    }
+
+    /** Marks depths on the post, as far apart as there is room for. */
+    private void depths(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels) {
+        BlockPos at = post();
+        int surface = Depth.of(level(), 0);
+        int lowest = Math.min(ClientExplored.lowest(), at.getY());
+        Vec3 near = new Vec3(at.getX() + 0.5, Math.clamp(y, lowest, Math.max(surface, at.getY())), at.getZ() + 0.5);
+        double perBlock = xray.line(middle3d(), near, near.add(0, 1, 0), pane.height())
+                .map(ends -> Math.hypot(ends.getLast().x - ends.getFirst().x, ends.getLast().y - ends.getFirst().y))
+                .orElse(0.0);
+        Optional<Integer> step = Arrays.stream(RULER_STEPS)
+                .boxed()
+                .filter(blocks -> blocks * perBlock >= RULER_GAP)
+                .findFirst();
+        if (step.isEmpty()) {
+            return;
+        }
+        int highest = Math.max(surface, at.getY());
+        // From the first whole step at or under the top, which is over sea level where the pod is.
+        for (int depth = -Math.floorDiv(highest - surface, step.get()) * step.get();
+                surface - depth >= lowest;
+                depth += step.get()) {
+            int row = surface - depth;
+            xray.seen(middle3d(), new Vec3(near.x, row + 0.5, near.z), pane.height())
+                    .ifPresent(on -> {
+                        int px = (int) Math.floor(pane.middleX() + on.x);
+                        int py = (int) Math.floor(pane.middleY() + on.y);
+                        graphics.fill(
+                                px - 2, py, px + 3, py + 1, XrayLook.current().postColor());
+                        Component label = depth(row);
+                        int beside = 3 * CLEAR;
+                        if (!labels.place(label, px + beside, py - LETTERS / 2)) {
+                            labels.place(label, px - beside - labels.width(label), py - LETTERS / 2);
+                        }
+                    });
+        }
+    }
+
+    /** A line one pixel wide between two places of the mine, over all that is drawn of it. */
+    private void line(GuiGraphicsExtractor graphics, Pane pane, Vec3 from, Vec3 to, int colour) {
+        xray.line(middle3d(), from, to, pane.height()).ifPresent(ends -> {
+            Vec2 first = ends.getFirst();
+            Vec2 last = ends.getLast();
+            graphics.pose().pushMatrix();
+            graphics.pose().translate((float) pane.middleX() + first.x, (float) pane.middleY() + first.y);
+            graphics.pose().rotate((float) Math.atan2(last.y - first.y, last.x - first.x));
+            graphics.fill(0, 0, (int) Math.ceil(Math.hypot(last.x - first.x, last.y - first.y)), 1, colour);
+            graphics.pose().popMatrix();
+        });
     }
 
     /** The cockpit's own scan, in the level the map shows. */
@@ -849,28 +1022,30 @@ public final class ExploredViewScreen extends Screen {
         return Optional.ofNullable(ScannerHud.slice());
     }
 
-    /** One line at the top of the large view that says why there is little to see, when there is. */
+    /** Lines at the top of the large view: that there is no 3D, when it was asked for, and why there is little to see. */
     private void notice(Pane pane, MapLabels labels, ScannerLook look) {
         if (pane.plane() != large) {
             return;
         }
         // Black means not explored, so while cubes are still on their way the view says it is not all there.
-        String why = xray.isRefused()
-                ? "refused"
-                : loading()
-                        ? ClientExplored.filled() ? "loading_crew" : "loading"
-                        : is3d(pane) && xray.isBuilding()
-                                ? "building"
-                                : scan().isEmpty()
-                                        ? "no_scanner"
-                                        : ClientExplored.cubes() < FEW_CUBES ? "just_begun" : "";
-        if (!why.isEmpty()) {
-            Component line = Component.translatable("screen.deepcharter.explored." + why);
-            int left = (int) pane.middleX() - labels.width(line) / 2;
-            int top = pane.top() + look.explored().crosshairPixels() + CLEAR;
-            if (!labels.place(line, left, top) && !labels.place(line, left, top + LINE)) {
-                labels.force(line, left, top);
+        String why = loading()
+                ? ClientExplored.filled() ? "loading_crew" : "loading"
+                : is3d(pane) && xray.isBuilding()
+                        ? "building"
+                        : scan().isEmpty() ? "no_scanner" : ClientExplored.cubes() < FEW_CUBES ? "just_begun" : "";
+        int top = pane.top() + look.explored().crosshairPixels() + CLEAR;
+        for (String line : List.of(saysRefused ? "refused" : "", why)) {
+            if (!line.isEmpty()) {
+                notice(pane, labels, Component.translatable("screen.deepcharter.explored." + line), top);
+                top += LINE;
             }
+        }
+    }
+
+    private static void notice(Pane pane, MapLabels labels, Component line, int top) {
+        int left = (int) pane.middleX() - labels.width(line) / 2;
+        if (!labels.place(line, left, top) && !labels.place(line, left, top + LINE)) {
+            labels.force(line, left, top);
         }
     }
 
@@ -1309,8 +1484,11 @@ public final class ExploredViewScreen extends Screen {
                             edit -> edit.accept(this), () -> ClientWaypoints.openList(minecraft, Optional.of(this)));
             return;
         }
-        markedAt(mouseX, mouseY)
-                .filter(pos -> !level().isOutsideBuildHeight(pos))
+        Optional<BlockPos> at = markedAt(mouseX, mouseY);
+        if (at.isEmpty() && paneAt(mouseX, mouseY).filter(this::is3d).isPresent()) {
+            tipTicks = TIP_TICKS;
+        }
+        at.filter(pos -> !level().isOutsideBuildHeight(pos))
                 .ifPresent(pos -> ClientWaypoints.addAt(minecraft, pos, this));
     }
 
@@ -1733,6 +1911,8 @@ public final class ExploredViewScreen extends Screen {
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
+        saysRefused = false;
+        tipTicks = 0;
         pressed = Optional.of(new Vec2((float) event.x(), (float) event.y()));
         dragsLarge = paneAt(event.x(), event.y())
                 .filter(pane -> pane.plane() == large)
@@ -1798,6 +1978,7 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        saysRefused = false;
         int steps = (int) Math.signum(scrollY != 0 ? scrollY : scrollX);
         Pane first = panes().getFirst();
         if (is3d(first) && (first.contains(mouseX, mouseY) || !minecraft.hasShiftDown())) {
@@ -1828,19 +2009,23 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        saysRefused = false;
+        if (ScannerViewKeys.OPEN.matches(event)) {
+            onClose();
+            return true;
+        }
         if (!features.fromAbove() && FROM_ABOVE_KEYS.contains(event.key())) {
             return true;
         }
-        if (is3d(panes().getFirst()) && CUT_KEYS.contains(event.key())) {
+        if (event.key() == InputConstants.KEY_X && tools().contains(Tool.VIEW)) {
+            use(Tool.VIEW);
+            return true;
+        }
+        if (event.key() == InputConstants.KEY_O && tools().contains(Tool.ORE)) {
+            use(Tool.ORE);
             return true;
         }
         switch (event.key()) {
-            case InputConstants.KEY_X -> show3d(!in3d);
-            case InputConstants.KEY_O -> {
-                if (in3d) {
-                    use(Tool.ORE);
-                }
-            }
             case InputConstants.KEY_1 -> enlarge(1);
             case InputConstants.KEY_2 -> enlarge(2);
             case InputConstants.KEY_3 -> enlarge(3);
@@ -1851,19 +2036,18 @@ public final class ExploredViewScreen extends Screen {
             case InputConstants.KEY_PAGEDOWN -> zone(-1);
             case ScannerViewScreen.CENTRE_KEY -> toPod();
             default -> {
-                if (!ScannerViewKeys.OPEN.matches(event)) {
-                    return super.keyPressed(event);
-                }
-                onClose();
+                return super.keyPressed(event);
             }
         }
         return true;
     }
 
-    /** Moves the crosshair to the height {@code to}, in the world. */
+    /** Moves the crosshair to the height {@code to}, in the world, and the flat view with it: the 3D view stays. */
     private void level(int to) {
         crosshair = crosshair.atY(Math.clamp(to, level().getMinY(), level().getMaxY()));
-        y = crosshair.getY() + 0.5;
+        if (!is3d(panes().getFirst())) {
+            y = crosshair.getY() + 0.5;
+        }
     }
 
     /** Moves the crosshair to the middle of the next zone up ({@code way} 1) or down (-1). */
@@ -1895,8 +2079,9 @@ public final class ExploredViewScreen extends Screen {
         }
         ClientExplored.show(pod.level().dimension());
         if (in3d && xray.isRefused()) {
-            show3d(false);
+            show3d(true);
         }
+        tipTicks = Math.max(0, tipTicks - 1);
         if (!features.fromAbove()) {
             // Map memory alone: one side view, which turns with the pod and is cut where the pod is.
             large = MapPlane.along(pod.getDirection());

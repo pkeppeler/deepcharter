@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.scanner.xray;
 
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec2;
@@ -20,6 +21,9 @@ public record XrayCamera(Vec3 middle, float yaw, float pitch, float distance) {
 
     /** The pixels a block fills one block from the eye, for each pixel of the view's height. */
     private static final double SCALE = 1 / (2 * Math.tan(Math.toRadians(FIELD / 2)));
+
+    /** Blocks before the eye at which a place is still seen. */
+    private static final double CLOSEST = 1;
 
     /** The distance at which a block in the middle of a view {@code height} pixels high fills {@code pixels}. */
     public static float distance(double height, double pixels) {
@@ -50,13 +54,45 @@ public record XrayCamera(Vec3 middle, float yaw, float pitch, float distance) {
      * empty for a place behind the eye.
      */
     public Optional<Vec2> seen(Vec3 place, double height) {
-        Vec3 from = place.subtract(eye());
-        double away = from.dot(ahead());
-        if (away < 1) {
+        return sight().seen(place, height);
+    }
+
+    /** The two ends of what is seen of the line from {@code one} to {@code other}, as {@link #seen} has them. */
+    public Optional<List<Vec2>> line(Vec3 one, Vec3 other, double height) {
+        Sight sight = sight();
+        double from = sight.away(one);
+        double to = sight.away(other);
+        if (Math.max(from, to) <= CLOSEST) {
             return Optional.empty();
         }
-        double pixels = pixelsABlock(height, away);
-        return Optional.of(new Vec2((float) (from.dot(right()) * pixels), (float) (-from.dot(up()) * pixels)));
+        // What lies behind the eye is cut off.
+        Vec3 first = from >= CLOSEST ? one : one.lerp(other, (CLOSEST - from) / (to - from));
+        Vec3 last = to >= CLOSEST ? other : other.lerp(one, (CLOSEST - to) / (from - to));
+        return Optional.of(List.of(sight.at(first, height), sight.at(last, height)));
+    }
+
+    /** The eye and the ways it looks by, for many places at once. */
+    public Sight sight() {
+        return new Sight(eye(), ahead(), right(), up());
+    }
+
+    /** What {@link #sight} answers. */
+    public record Sight(Vec3 eye, Vec3 ahead, Vec3 right, Vec3 up) {
+        /** How many blocks before the eye {@code place} lies. */
+        public double away(Vec3 place) {
+            return place.subtract(eye).dot(ahead);
+        }
+
+        /** As {@link XrayCamera#seen}. */
+        public Optional<Vec2> seen(Vec3 place, double height) {
+            return away(place) < CLOSEST ? Optional.empty() : Optional.of(at(place, height));
+        }
+
+        private Vec2 at(Vec3 place, double height) {
+            Vec3 from = place.subtract(eye);
+            double pixels = pixelsABlock(height, away(place));
+            return new Vec2((float) (from.dot(right) * pixels), (float) (-from.dot(up) * pixels));
+        }
     }
 
     /** The way from the eye through the pixel {@code x} to the right of the view's middle and {@code y} down. */

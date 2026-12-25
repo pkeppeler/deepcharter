@@ -12,6 +12,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import java.util.function.LongUnaryOperator;
@@ -46,8 +47,9 @@ final class XrayRegion {
         NEAR_DEEP_ORE,
         FAR_ORE,
         FAR_DEEP_ORE,
-        /** Gas and finds. */
-        SIGNS
+        NEAR_GAS,
+        FAR_GAS,
+        FINDS
     }
 
     private record Part(int first, int quads) {}
@@ -89,9 +91,25 @@ final class XrayRegion {
             Ore ore = Ore.of(mesh.ore(), new XraySpace(cube.getKey(), spaceOf));
             ores.put(cube.getKey(), ore);
             quads += mesh.near().size() + mesh.far().size() + mesh.shell().size();
-            quads += mesh.trail().size() + mesh.signs().size() + ore.size();
+            quads += mesh.trail().size() + 2 * mesh.gas().size() + mesh.finds().size() + ore.size();
         }
         ByteBuffer bytes = MemoryUtil.memAlloc(Math.max(quads, 1) * QUAD_BYTES);
+        try {
+            return new Built(bytes, layOut(bytes, cubes, ores, anchor, palette, look));
+        } catch (RuntimeException e) {
+            MemoryUtil.memFree(bytes);
+            throw e;
+        }
+    }
+
+    /** Fills {@code bytes}, and answers which layer lies where. */
+    private static Map<Layer, Part> layOut(
+            ByteBuffer bytes,
+            Map<Long, Mesh> cubes,
+            Map<Long, Ore> ores,
+            BlockPos anchor,
+            XrayPalette palette,
+            XrayLook look) {
         Map<Layer, Part> parts = new EnumMap<>(Layer.class);
         for (Layer layer : Layer.values()) {
             int first = bytes.position() / QUAD_BYTES;
@@ -106,7 +124,9 @@ final class XrayRegion {
                     case FAR_CAVES -> faces(bytes, mesh.far(), corner, look, code -> code == XrayPalette.CAVE);
                     case TRAIL -> points(bytes, mesh.trail(), corner, code -> whole(look, code));
                     case SHELL -> faces(bytes, mesh.shell(), corner, look, _ -> true);
-                    case SIGNS -> points(bytes, mesh.signs(), corner, ofMark);
+                    case NEAR_GAS -> points(bytes, mesh.gas(), corner, ofMark);
+                    case FAR_GAS -> points(bytes, XrayMesher.gathered(mesh.gas(), XrayMesher.SIDE), corner, ofMark);
+                    case FINDS -> points(bytes, mesh.finds(), corner, ofMark);
                     case NEAR_ORE -> points(bytes, ore.near(), corner, ofMark);
                     case NEAR_DEEP_ORE -> points(bytes, ore.nearDeep(), corner, ofMark);
                     case FAR_ORE -> points(bytes, ore.far(), corner, ofMark);
@@ -115,7 +135,8 @@ final class XrayRegion {
             });
             parts.put(layer, new Part(first, bytes.position() / QUAD_BYTES - first));
         }
-        return new Built(bytes.flip(), parts);
+        bytes.flip();
+        return parts;
     }
 
     /** A cube's marks near open space and the deep rest, each for a near view and gathered for a far one. */
@@ -210,10 +231,12 @@ final class XrayRegion {
         return ARGB.color(ARGB.alpha(whole), shaded); // colour-ok: the theme's
     }
 
-    /** Puts {@code built} on the graphics card and frees it. Render thread. */
-    static XrayRegion upload(Built built, XrayHeap heap) {
+    /** Puts {@code built} on the graphics card and frees it, or answers empty where it has no shape. Render thread. */
+    static Optional<XrayRegion> upload(Built built, XrayHeap heap) {
         try {
-            return new XrayRegion(heap.put(built.bytes()), built.parts());
+            return built.bytes().hasRemaining()
+                    ? Optional.of(new XrayRegion(heap.put(built.bytes()), built.parts()))
+                    : Optional.empty();
         } finally {
             built.free();
         }

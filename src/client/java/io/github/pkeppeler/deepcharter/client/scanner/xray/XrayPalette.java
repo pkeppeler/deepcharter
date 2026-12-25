@@ -8,7 +8,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
  * made, so another thread may read it.
  *
  * @param codes one of the codes below for each number
- * @param marks for a number whose code is {@link #ORE} or {@link #SIGN}, its place in {@code colours}
+ * @param marks for a number whose code is {@link #ORE}, {@link #GAS} or {@link #FIND}, its place in {@code colours}
  * @param colours the colours of the marks, ARGB
  */
 public record XrayPalette(ByteList codes, ByteList marks, IntList colours) {
@@ -18,21 +18,25 @@ public record XrayPalette(ByteList codes, ByteList marks, IntList colours) {
     /** Ore: a bright point, where the player has ore shown. */
     public static final byte ORE = 2;
 
-    /** Gas or a find: a bright point always. */
-    public static final byte SIGN = 3;
+    /** Gas: a point whatever ore is shown. */
+    public static final byte GAS = 3;
+
+    /** A find: a point that shows from any distance. */
+    public static final byte FIND = 4;
 
     /** The codes from here on are drawn as shapes: each a surface where it ends. */
-    public static final byte TUNNEL = 4;
+    public static final byte TUNNEL = 5;
 
-    public static final byte CAVE = 5;
-    public static final byte CREW = 6;
-    public static final byte LAVA = 7;
+    public static final byte CAVE = 6;
+    public static final byte CREW = 7;
+    public static final byte LAVA = 8;
 
     /** Never a block's: the edge of the known ground where it ends in open space, and not in rock. */
-    static final byte OPEN_END = 8;
+    static final byte OPEN_END = 9;
 
-    static boolean isPoint(int code) {
-        return code == ORE || code == SIGN;
+    /** Whether it is drawn as a point, whose colour the palette has. */
+    public static boolean isPoint(int code) {
+        return code == ORE || code == GAS || code == FIND;
     }
 
     static boolean isDug(int code) {

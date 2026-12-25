@@ -1,7 +1,10 @@
 package io.github.pkeppeler.deepcharter.client.scanner.xray;
 
 import io.github.pkeppeler.deepcharter.client.theme.XrayLook;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongCollection;
 import java.util.Optional;
+import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -18,11 +21,15 @@ public final class XrayMineScreen extends Screen {
     private XrayOre ore = XrayOre.ALL;
 
     public XrayMineScreen(XrayMine mine) {
+        this(mine::cube, new LongArrayList(mine.sections()));
+    }
+
+    XrayMineScreen(LongFunction<Optional<Supplier<short[]>>> cubes, LongCollection sections) {
         super(Component.empty());
         XrayModel.Source source = new XrayModel.Source() {
             @Override
             public Optional<Supplier<short[]>> cube(long section) {
-                return mine.cube(section);
+                return cubes.apply(section);
             }
 
             @Override
@@ -31,7 +38,7 @@ public final class XrayMineScreen extends Screen {
             }
         };
         model = new XrayModel(source, BlockPos.ZERO, XrayLook.current());
-        mine.sections().forEach(model::arrived);
+        model.begin(sections, Vec3.ZERO);
         camera = new XrayCamera(Vec3.ZERO, 0, 0, 100);
     }
 
@@ -49,6 +56,21 @@ public final class XrayMineScreen extends Screen {
 
     public boolean isWhole() {
         return model.isWhole();
+    }
+
+    public boolean isRefused() {
+        return model.isRefused();
+    }
+
+    /** The shapes of {@code layer} on the graphics card. */
+    int quads(XrayRegion.Layer layer) {
+        return model.regions().values().stream()
+                .mapToInt(region -> region.quads(layer))
+                .sum();
+    }
+
+    public int regions() {
+        return model.regions().size();
     }
 
     public XrayModel.Work work() {
@@ -75,5 +97,6 @@ public final class XrayMineScreen extends Screen {
     @Override
     public void removed() {
         model.close();
+        XrayView.letGo();
     }
 }

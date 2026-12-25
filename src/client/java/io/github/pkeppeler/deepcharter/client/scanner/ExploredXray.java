@@ -14,7 +14,7 @@ import io.github.pkeppeler.deepcharter.scanner.explored.ExploredSection;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import java.util.Comparator;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -23,6 +23,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -55,10 +56,21 @@ final class ExploredXray implements ClientExplored.Watcher {
     /** How far round the pointer a tunnel or a mark is found, as from afar they are a pixel wide. */
     private static final int[] REACHES = {2, 4};
 
-    private float yaw = FIRST_YAW;
-    private float pitch = FIRST_PITCH;
-    private float distance = 100;
+    /** As far from the middle of a find's mark as it is found. */
+    private static final double FIND_REACH = 4;
+
+    /** Blocks behind the wall of a tunnel at which a find still shows, as its mark stands out of it. */
+    private static final double BEHIND = 4;
+
+    // As it was left, until the game closes.
+    private static float yaw = FIRST_YAW;
+    private static float pitch = FIRST_PITCH;
+    private static float distance = 100;
     private @Nullable XrayModel model;
+    /** Whether an earlier model was refused: it is not tried again while the map is open. */
+    private boolean refused;
+
+    private Optional<AABB> ground = Optional.empty();
     private XrayStats stats = new XrayStats();
     private Optional<Look> last = Optional.empty();
 
@@ -109,7 +121,7 @@ final class ExploredXray implements ClientExplored.Watcher {
             Optional<Reading> reading = readings().get(number);
             byte code = reading.isEmpty() ? XrayPalette.UNKNOWN : code(reading.get(), ClientExplored.isCrews(number));
             int place = 0;
-            if (code == XrayPalette.ORE || code == XrayPalette.SIGN) {
+            if (XrayPalette.isPoint(code)) {
                 int colour = ScannerMap.markColour(look, ClientExplored.cell(reading.orElseThrow()));
                 place = used.indexOf(colour);
                 if (place < 0) {
@@ -131,7 +143,8 @@ final class ExploredXray implements ClientExplored.Watcher {
             case LAVA_NEAR -> reading.state().isAir() ? XrayPalette.CAVE : XrayPalette.ROCK;
             case LAVA -> XrayPalette.LAVA;
             case ORE -> XrayPalette.ORE;
-            case GAS, FIND_GLINT, CAVE_GLINT, FIND -> XrayPalette.SIGN;
+            case GAS -> XrayPalette.GAS;
+            case FIND_GLINT, CAVE_GLINT, FIND -> XrayPalette.FIND;
         };
     }
 
@@ -142,7 +155,7 @@ final class ExploredXray implements ClientExplored.Watcher {
 
     /** Begins to draw the mine, what is nearest {@code middle} first. */
     void open(Vec3 middle) {
-        if (model == null) {
+        if (model == null && !refused) {
             stats = new XrayStats();
             build(middle);
             ClientExplored.watch(this);
@@ -151,14 +164,11 @@ final class ExploredXray implements ClientExplored.Watcher {
 
     private void build(Vec3 middle) {
         XrayModel built = new XrayModel(source, BlockPos.containing(middle), XrayLook.current());
-        // The nearest first, as they are drawn as they are done.
-        ClientExplored.sections()
-                .longStream()
-                .boxed()
-                .sorted(Comparator.comparingDouble(
-                        section -> SectionPos.of(section).center().distToCenterSqr(middle)))
-                .forEach(built::arrived);
+        LongOpenHashSet sections = ClientExplored.sections();
+        built.begin(sections, middle);
         model = built;
+        ground = Optional.empty();
+        sections.forEach(this::include);
         last = Optional.empty();
     }
 
@@ -166,7 +176,19 @@ final class ExploredXray implements ClientExplored.Watcher {
     public void arrived(BlockPos corner) {
         if (model != null) {
             model.arrived(SectionPos.asLong(corner));
+            include(SectionPos.asLong(corner));
         }
+    }
+
+    private void include(long section) {
+        SectionPos at = SectionPos.of(section);
+        AABB cube = new AABB(at.origin()).expandTowards(15, 15, 15);
+        ground = Optional.of(ground.map(known -> known.minmax(cube)).orElse(cube));
+    }
+
+    /** The box round the known ground, or empty while there is none. */
+    Optional<AABB> ground() {
+        return ground;
     }
 
     @Override
@@ -187,14 +209,17 @@ final class ExploredXray implements ClientExplored.Watcher {
             if (stats.frames()[0] > 0) {
                 DeepCharter.LOGGER.info("{}; {}", stats.line(), model.work());
             }
+            refused = model.isRefused();
             model.close();
             model = null;
+            last = Optional.empty();
+            XrayView.letGo();
         }
     }
 
     /** Whether it cannot be drawn on this machine. */
     boolean isRefused() {
-        return model != null && model.isRefused();
+        return refused || (model != null && model.isRefused());
     }
 
     /** Whether some of the known ground is not drawn yet. */
@@ -243,8 +268,9 @@ final class ExploredXray implements ClientExplored.Watcher {
     }
 
     /**
-     * What is seen at the pointer, {@code x} and {@code y} from the middle of a view {@code height} high: a tunnel,
-     * lava or a mark there or just beside it, else a cave, else the known ground.
+     * What is seen at the pointer, {@code x} and {@code y} from the middle of a view {@code height} high: a find, whose
+     * mark shows from any distance; a tunnel, lava or another mark there or just beside it; else a cave, else the known
+     * ground.
      */
     Optional<BlockPos> at(Vec3 middle, double x, double y, double height) {
         XrayModel drawn = model;
@@ -268,6 +294,10 @@ final class ExploredXray implements ClientExplored.Watcher {
     private Optional<BlockPos> find(
             XrayModel drawn, XrayCamera camera, XrayOre ore, double x, double y, double height) {
         Hit straight = ray(drawn, camera, ore, x, y, height);
+        Optional<BlockPos> find = findAt(drawn, camera, straight, x, y, height);
+        if (find.isPresent()) {
+            return find;
+        }
         if (straight.solid().isPresent()) {
             return straight.solid();
         }
@@ -283,6 +313,46 @@ final class ExploredXray implements ClientExplored.Watcher {
             }
         }
         return straight.cave().or(straight::rock);
+    }
+
+    /** The find whose mark lies nearest the pointer, if one is under it and no tunnel or lava lies before it. */
+    private Optional<BlockPos> findAt(
+            XrayModel drawn, XrayCamera camera, Hit straight, double x, double y, double height) {
+        XrayCamera.Sight sight = camera.sight();
+        double hidden = straight.solid()
+                .filter(pos -> codeOf(pos) != XrayPalette.ORE && codeOf(pos) != XrayPalette.GAS)
+                .map(pos -> sight.away(Vec3.atCenterOf(pos)) + BEHIND)
+                .orElse(Double.MAX_VALUE);
+        BlockPos[] best = new BlockPos[1];
+        double[] least = {FIND_REACH * FIND_REACH};
+        drawn.eachFind(pos -> {
+            Vec3 middle = Vec3.atCenterOf(pos);
+            sight.seen(middle, height).ifPresent(at -> {
+                double from = Mth.square(at.x - x) + Mth.square(at.y - y);
+                if (from < least[0] && sight.away(middle) < hidden) {
+                    least[0] = from;
+                    best[0] = pos;
+                }
+            });
+        });
+        return Optional.ofNullable(best[0]).map(this::nearestFind);
+    }
+
+    /** The find that the mark in the middle of some at {@code mark} stands for, as that block may be none itself. */
+    private BlockPos nearestFind(BlockPos mark) {
+        for (BlockPos pos : BlockPos.withinManhattan(mark, 9)) {
+            if (codeOf(pos) == XrayPalette.FIND) {
+                return pos.immutable();
+            }
+        }
+        return mark;
+    }
+
+    private int codeOf(BlockPos pos) {
+        short[] cells = ClientExplored.cells(SectionPos.asLong(pos));
+        return cells == null
+                ? XrayPalette.UNKNOWN
+                : palette().codes().getByte(cells[ExploredSection.index(pos.getX(), pos.getY(), pos.getZ())]);
     }
 
     /** The first of each that a ray meets; a tunnel or mark only as far past a cave as one looks through it. */
@@ -311,7 +381,8 @@ final class ExploredXray implements ClientExplored.Watcher {
             if (code == XrayPalette.CAVE && cave == null) {
                 cave = pos.immutable();
                 end = Math.min(end, far + THROUGH);
-            } else if (code != XrayPalette.UNKNOWN && rock == null) {
+            } else if (code != XrayPalette.UNKNOWN && code != XrayPalette.ORE && rock == null) {
+                // Ore that is not shown is not told of either.
                 rock = pos.immutable();
             }
             far = past(at, way, far, 1);
@@ -322,7 +393,8 @@ final class ExploredXray implements ClientExplored.Watcher {
     private static boolean isShown(XrayModel drawn, XrayOre ore, int code, BlockPos pos, double height, double far) {
         return switch (code) {
             case XrayPalette.TUNNEL, XrayPalette.CREW, XrayPalette.LAVA -> true;
-            case XrayPalette.SIGN -> isWide(height, far);
+            case XrayPalette.FIND -> true;
+            case XrayPalette.GAS -> isWide(height, far);
             case XrayPalette.ORE ->
                 isWide(height, far)
                         && switch (ore) {
@@ -356,6 +428,11 @@ final class ExploredXray implements ClientExplored.Watcher {
     /** Where {@code place} is seen from the view's middle, or empty when it is behind the eye. */
     Optional<Vec2> seen(Vec3 middle, Vec3 place, double height) {
         return camera(middle).seen(place, height);
+    }
+
+    /** The ends of what is seen of the line from {@code one} to {@code other}, from the view's middle. */
+    Optional<List<Vec2>> line(Vec3 middle, Vec3 one, Vec3 other, double height) {
+        return camera(middle).line(one, other, height);
     }
 
     /** The compass point the view looks towards, 0 for north and on by eighths of a turn. */

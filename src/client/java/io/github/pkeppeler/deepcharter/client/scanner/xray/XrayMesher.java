@@ -41,13 +41,21 @@ public final class XrayMesher {
      *     pixel wide
      * @param shell the edge of the known ground
      * @param ore one {@link Point} for the ore of a colour in each cell of {@link #COARSEST} blocks
-     * @param signs as {@code ore}, gas and finds
+     * @param gas as {@code ore}, gas
+     * @param finds as {@code ore}, finds
      * @param trail what was dug, one {@link Point} for each such cell with its code as the colour: a tunnel seen from
      *     so far that its walls are thinner than a pixel
      * @param space which of the cells hold open space, a bit each ({@link XraySpace})
      */
     public record Mesh(
-            IntList near, IntList far, IntList shell, IntList ore, IntList signs, IntList trail, long space) {}
+            IntList near,
+            IntList far,
+            IntList shell,
+            IntList ore,
+            IntList gas,
+            IntList finds,
+            IntList trail,
+            long space) {}
 
     /** A face: its direction, the lowest block of it, its size along the two other axes, and what it is the edge of. */
     static final class Face {
@@ -134,7 +142,8 @@ public final class XrayMesher {
         IntList far = surfaces(2);
         IntList shell = shell();
         IntArrayList ore = new IntArrayList();
-        IntArrayList signs = new IntArrayList();
+        IntArrayList gas = new IntArrayList();
+        IntArrayList finds = new IntArrayList();
         IntArrayList dug = new IntArrayList();
         long space = 0;
         for (int i = 0; i < cells.length; i++) {
@@ -143,7 +152,7 @@ public final class XrayMesher {
             int z = i >> 4 & 15;
             int code = blocks[block(x, y, z)];
             if (XrayPalette.isPoint(code)) {
-                (code == XrayPalette.ORE ? ore : signs)
+                (code == XrayPalette.ORE ? ore : code == XrayPalette.GAS ? gas : finds)
                         .add(Point.of(x, y, z, 1, palette.marks().getByte(cells[i]) & 255));
             } else if (XrayPalette.isDug(code)) {
                 dug.add(Point.of(x, y, z, 1, code));
@@ -153,7 +162,14 @@ public final class XrayMesher {
             }
         }
         return new Mesh(
-                near, far, shell, gathered(ore, COARSEST), gathered(signs, COARSEST), gathered(dug, COARSEST), space);
+                near,
+                far,
+                shell,
+                gathered(ore, COARSEST),
+                gathered(gas, COARSEST),
+                gathered(finds, COARSEST),
+                gathered(dug, COARSEST),
+                space);
     }
 
     /** A copy that nothing changes, of no more memory than it needs. */

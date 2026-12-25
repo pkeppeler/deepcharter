@@ -2,8 +2,12 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayFaults;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayModel;
+import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import java.lang.reflect.Field;
 import java.util.Objects;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /** What of the explored map's 3D view (#2292) only a test asks for. Render thread. */
@@ -39,6 +43,31 @@ public final class ExploredXrayProbe {
         return new float[] {camera.yaw(), camera.pitch(), camera.distance()};
     }
 
+    /** The colour of the mark of {@code reading}. */
+    public static int markColour(Reading reading) {
+        return ScannerMap.markColour(ScannerLook.current(), ClientExplored.cell(reading));
+    }
+
+    /** Has the next map open as the first one does. */
+    public static void forgetHowItWasLeft() {
+        try {
+            Field left = ExploredViewScreen.class.getDeclaredField("leftIn3d");
+            left.setAccessible(true);
+            left.setBoolean(null, false);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("could not forget the 3D view", failure);
+        }
+    }
+
+    public static XrayModel model(ExploredViewScreen screen) {
+        return (XrayModel) field(of(screen), "model");
+    }
+
+    /** Has the map be of the level {@code level}, as a change of level does. */
+    public static void showLevel(ResourceKey<Level> level) {
+        ClientExplored.show(level);
+    }
+
     /** Turns the view by {@code degrees}. */
     public static void turn(ExploredViewScreen screen, int degrees) {
         of(screen).turn(2 * degrees, 0);
@@ -50,7 +79,7 @@ public final class ExploredXrayProbe {
      */
     public static void refuse(ExploredViewScreen screen) {
         ExploredXray xray = of(screen);
-        XrayFaults.loseBuffers((XrayModel) field(xray, "model"));
+        XrayFaults.loseBuffers(model(screen));
         xray.turn(1, 0);
     }
 }

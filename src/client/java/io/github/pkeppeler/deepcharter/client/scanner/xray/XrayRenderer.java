@@ -50,7 +50,7 @@ import org.jspecify.annotations.Nullable;
  * screen. The buffers stay on the graphics card, and nothing is drawn again while neither the eye nor the mine moves.
  *
  * <p>Nothing is sorted. What has been dug hides what is behind it; the walls of caves are all but one colour, so
- * their order does not show; the brightest mark shows; and the shell adds light, in any order.
+ * their order does not show; the brightest ore shows; and the shell adds light, in any order.
  */
 final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
     private static final float NEAR = 0.5f;
@@ -58,6 +58,11 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
 
     /** The least pixels a block fills where the near shapes are drawn: under it two blocks are one cell. */
     private static final double NEAR_PIXELS = 1.25;
+
+    // The shapes of marks, as xray_point.fsh counts them.
+    private static final float SQUARE = 0;
+    private static final float DIAMOND = 1;
+    private static final float ROUND = 2;
 
     /** Light as strong as its alpha. */
     private static final BlendFunction FAINT_LIGHT = new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE);
@@ -72,6 +77,8 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
             shapes("xray_shell", "deepcharter:core/xray_shell", new ColorTargetState(FAINT_LIGHT), false);
     private static final RenderPipeline ORE = points("xray_ore", new ColorTargetState(BlendFunction.MAX), false);
     private static final RenderPipeline TRAIL = points("xray_trail", ColorTargetState.DEFAULT, true);
+    private static final RenderPipeline SIGNS =
+            points("xray_signs", new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA), false);
 
     /** What the texture shows, so that a frame like the last one costs nothing. */
     private record Shown(XrayModel model, int version, XrayCamera camera, XrayOre ore) {}
@@ -91,14 +98,20 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
                     height,
                     1,
                     1);
-            GpuTexture depth = device.createTexture(
-                    "deepcharter x-ray depth",
-                    GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_DST,
-                    GpuFormat.D32_FLOAT,
-                    width,
-                    height,
-                    1,
-                    1);
+            GpuTexture depth;
+            try {
+                depth = device.createTexture(
+                        "deepcharter x-ray depth",
+                        GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_DST,
+                        GpuFormat.D32_FLOAT,
+                        width,
+                        height,
+                        1,
+                        1);
+            } catch (RuntimeException e) {
+                colour.close();
+                throw e;
+            }
             return new Target(colour, device.createTextureView(colour), depth, device.createTextureView(depth));
         }
 
@@ -160,7 +173,7 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
         } catch (RuntimeException e) {
             // Any of the graphics card's refusals: a buffer, a texture or a shader. The screen says so.
             state.model().refuse(e);
-            close();
+            letGo();
         }
     }
 
@@ -274,17 +287,20 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
     /** What is drawn after what: a tunnel seen from afar lies over all that would hide it. */
     private static List<Step> steps(XrayLook look, Matrix4f view, XrayOre ore, int width, int height) {
         GpuBufferSlice plain = transforms(view, new Vector4f(1), new Vector3f());
-        // The numbers that xray_shell.vsh and xray_point.vsh read, which say what each is.
+        // The numbers that xray_shell.vsh and xray_point.vsh read, which say what each is. A mark that is gone under -1
+        // pixels never fades.
         GpuBufferSlice shell = transforms(
                 view, new Vector4f(1), new Vector3f(height, (float) look.shellPixels(), look.shellFarPercent() / 100f));
         GpuBufferSlice marks = transforms(
                 view,
-                new Vector4f((float) look.markGonePixels(), (float) look.markFullPixels(), height, 1),
+                new Vector4f((float) look.markGonePixels(), (float) look.markFullPixels(), height, SQUARE),
                 new Vector3f(0, 0, look.markGlowPercent() / 100f));
-        GpuBufferSlice trail = transforms(
+        GpuBufferSlice trail = lasting(view, look.tunnelPixels(), SQUARE, 100, width, height);
+        GpuBufferSlice gas = transforms(
                 view,
-                new Vector4f(-1, 0, height, 1),
-                new Vector3f((float) look.tunnelPixels() / width, (float) look.tunnelPixels() / height, 1));
+                new Vector4f((float) look.markGonePixels(), (float) look.markFullPixels(), height, ROUND),
+                new Vector3f(0, 0, look.markGlowPercent() / 100f));
+        GpuBufferSlice finds = lasting(view, look.findPixels(), DIAMOND, look.markGlowPercent(), width, height);
         List<Step> steps = new ArrayList<>(List.of(
                 new Step(SOLID, plain, List.of(Layer.NEAR_SOLID), List.of(Layer.FAR_SOLID)),
                 new Step(CAVES, plain, List.of(Layer.NEAR_CAVES), List.of(Layer.FAR_CAVES)),
@@ -294,15 +310,24 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
                 steps.add(new Step(
                         ORE,
                         marks,
-                        List.of(Layer.SIGNS, Layer.NEAR_ORE, Layer.NEAR_DEEP_ORE),
-                        List.of(Layer.SIGNS, Layer.FAR_ORE, Layer.FAR_DEEP_ORE)));
-            case NEAR ->
-                steps.add(new Step(
-                        ORE, marks, List.of(Layer.SIGNS, Layer.NEAR_ORE), List.of(Layer.SIGNS, Layer.FAR_ORE)));
-            case NONE -> steps.add(new Step(ORE, marks, List.of(Layer.SIGNS), List.of(Layer.SIGNS)));
+                        List.of(Layer.NEAR_ORE, Layer.NEAR_DEEP_ORE),
+                        List.of(Layer.FAR_ORE, Layer.FAR_DEEP_ORE)));
+            case NEAR -> steps.add(new Step(ORE, marks, List.of(Layer.NEAR_ORE), List.of(Layer.FAR_ORE)));
+            case NONE -> {}
         }
         steps.add(new Step(TRAIL, trail, List.of(), List.of(Layer.TRAIL)));
+        steps.add(new Step(SIGNS, gas, List.of(Layer.NEAR_GAS), List.of(Layer.FAR_GAS)));
+        steps.add(new Step(SIGNS, finds, List.of(Layer.FINDS), List.of(Layer.FINDS)));
         return steps;
+    }
+
+    /** For marks of {@code shape} that are never under {@code least} pixels wide and never fade. */
+    private static GpuBufferSlice lasting(
+            Matrix4f view, double least, float shape, int glowPercent, int width, int height) {
+        return transforms(
+                view,
+                new Vector4f(-1, 0, height, shape),
+                new Vector3f((float) least / width, (float) least / height, glowPercent / 100f));
     }
 
     private static GpuBufferSlice transforms(Matrix4f view, Vector4f first, Vector3f second) {
@@ -365,6 +390,12 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
     @Override
     public void close() {
         super.close();
+        letGo();
+    }
+
+    /** Frees all it has on the graphics card and forgets the mine: a view that is shown again makes them anew. */
+    void letGo() {
+        shown = null;
         if (target != null) {
             target.close();
             target = null;

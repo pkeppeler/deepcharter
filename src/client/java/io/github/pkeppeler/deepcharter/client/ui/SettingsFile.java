@@ -54,6 +54,7 @@ public final class SettingsFile {
                 | IllegalStateException
                 | IllegalArgumentException
                 | UnsupportedOperationException
+                | ClassCastException
                 | NullPointerException e) {
             writable = false;
             DeepCharter.LOGGER.warn("The settings file {} cannot be read; they stay in memory", file, e);

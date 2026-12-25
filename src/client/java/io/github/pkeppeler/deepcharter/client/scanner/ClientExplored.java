@@ -111,7 +111,8 @@ final class ClientExplored {
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(ExploredCubesPayload.TYPE, (payload, context) -> receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(CrewCubesPayload.TYPE, (payload, context) -> receive(payload));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        // The event can fire on a network thread, and what is forgotten here has buffers on the graphics card.
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             READINGS.subList(1, READINGS.size()).clear();
             ORDERS.size(1);
             CREWS.clear();
@@ -119,7 +120,7 @@ final class ClientExplored {
             CREW_NUMBERS.size(1);
             forget();
             level = null;
-        });
+        }));
     }
 
     /** Tells {@code view} what arrives from now on. */

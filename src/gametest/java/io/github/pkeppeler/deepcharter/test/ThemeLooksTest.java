@@ -439,9 +439,9 @@ public class ThemeLooksTest {
                         0xFF7CFC9A,
                         0xFFFFA34D,
                         0xFFFF4A20,
-                        0x703FA060,
+                        0x705C86B8,
                         0x262E7A45,
-                        0x4C3FA060,
+                        0x4C5C86B8,
                         100,
                         72,
                         56,
@@ -450,8 +450,11 @@ public class ThemeLooksTest {
                         5,
                         200,
                         1.5,
+                        6,
                         2.5,
-                        25),
+                        25,
+                        0xA0B8D8C0,
+                        0x80B8D8C0),
                 XrayLook.of(area("xray", null)));
         expect(helper, "wreck_marker", new WreckMarkerLook(0xFFFF7A2A), WreckMarkerLook.of(area("wreck_marker", null)));
         helper.succeed();

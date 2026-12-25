@@ -4,7 +4,8 @@
 #include <minecraft:dynamictransforms.glsl>
 #include <minecraft:projection.glsl>
 
-// ColorModulator: the width in pixels at which a mark is gone, the width at which it is full, the view's height.
+// ColorModulator: the width in pixels at which a mark is gone, the width at which it is full, the view's height,
+// the shape that xray_point.fsh draws.
 // ModelOffset: the least reach of a mark from its middle, of the view's width and height, and how much wider its glow is.
 
 // The middle of a mark, the same for its four corners; its alpha is its width in half blocks.

@@ -100,6 +100,19 @@ public class XrayShapeTest {
         helper.succeed();
     }
 
+    /** Near is within two cells of 4 blocks, over the border of a cube too. */
+    @GameTest
+    public void oreIsNearSpaceWithinTwoCellsOfIt(GameTestHelper helper) {
+        XrayShape rock = shape().fill(XrayShape.ROCK);
+        XrayShape space = shape().fill(XrayShape.ROCK).set(0, 5, 5, 0, 5, 5, XrayShape.CAVE);
+        expect(helper, space.isNearSpace(11, 5, 5, rock), "ore 11 blocks from space is not near it");
+        expect(helper, !space.isNearSpace(12, 5, 5, rock), "ore 12 blocks from space is near it");
+        expect(helper, rock.isNearSpace(8, 5, 5, space), "ore 8 blocks from space in the next cube is not near it");
+        expect(helper, !rock.isNearSpace(7, 5, 5, space), "ore 9 blocks from space in the next cube is near it");
+        expect(helper, !rock.isNearSpace(8, 5, 5, rock), "ore in rock alone is near space");
+        helper.succeed();
+    }
+
     @GameTest
     public void lavaShowsItsSurfaceUnderTheOpenSpaceOverIt(GameTestHelper helper) {
         XrayShape lake = shape().fill(XrayShape.CAVE).set(0, 0, 0, 15, 3, 15, XrayShape.LAVA);

@@ -20,7 +20,7 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 
 /**
  * A made-up mine explored as a campaign leaves it (#2292): rock with caves, veins and lava, shafts {@value #DEPTH}
- * blocks deep with side tunnels, and in memory only what the scans, the bores and the eyes of those who dug it showed.
+ * blocks deep with side tunnels, gas in its lower half and a find here and there, and in memory only what the scans, the bores and the eyes of those who dug it showed.
  */
 public final class XrayMine {
     public static final int DEPTH = 2000;
@@ -55,6 +55,13 @@ public final class XrayMine {
     static final short FIRST_ORE = 6;
 
     private static final int ORES = 8;
+    static final short GAS = FIRST_ORE + ORES;
+    static final short FIND = GAS + 1;
+
+    /** One block in so many of the rock is gas from half the depth on, as in the layers there, and a find anywhere. */
+    private static final int GAS_IN = 15;
+
+    private static final int FIND_IN = 40_000;
 
     public static final XrayPalette PALETTE = palette();
 
@@ -69,7 +76,7 @@ public final class XrayMine {
     private XrayMine() {}
 
     private static XrayPalette palette() {
-        byte[] codes = new byte[FIRST_ORE + ORES];
+        byte[] codes = new byte[FIND + 1];
         byte[] marks = new byte[codes.length];
         codes[ROCK] = XrayPalette.ROCK;
         codes[OPEN_SPACE] = XrayPalette.CAVE;
@@ -84,8 +91,14 @@ public final class XrayMine {
                 0xFFFFD21E, // colour-ok: made-up ground
                 0xFFD8C0FF,
                 0xFF2EF0C8,
-                0xFFC8243E,
-                0xFF4A7CFF); // colour-ok: made-up ground
+                0xFFC8243E, // colour-ok: made-up ground
+                0xFF4A7CFF,
+                0xFFB4E05A,
+                0xFFFFF0A0); // colour-ok: made-up ground
+        codes[GAS] = XrayPalette.GAS;
+        marks[GAS] = ORES;
+        codes[FIND] = XrayPalette.FIND;
+        marks[FIND] = ORES + 1;
         for (int ore = 0; ore < ORES; ore++) {
             codes[FIRST_ORE + ore] = XrayPalette.ORE;
             marks[FIRST_ORE + ore] = (byte) ore;
@@ -254,10 +267,7 @@ public final class XrayMine {
         int cx = Math.floorDiv(x, 5);
         int cy = Math.floorDiv(y, 5);
         int cz = Math.floorDiv(z, 5);
-        long hash = BlockPos.asLong(cx, cy, cz) * 0x9E3779B97F4A7C15L;
-        hash ^= hash >>> 29;
-        hash *= 0xBF58476D1CE4E5B9L;
-        hash ^= hash >>> 32;
+        long hash = mixed(BlockPos.asLong(cx, cy, cz));
         if ((hash & 3) == 0) {
             int dx = Math.floorMod(x, 5) - 2;
             int dy = Math.floorMod(y, 5) - 2;
@@ -266,6 +276,17 @@ public final class XrayMine {
                 return (short) (FIRST_ORE + Math.min(ORES - 1, -y * 5 / DEPTH + (int) (hash >>> 8 & 3)));
             }
         }
-        return ROCK;
+        long own = mixed(BlockPos.asLong(x, y, z));
+        if (Math.floorMod(own, FIND_IN) == 0) {
+            return FIND;
+        }
+        return y < -DEPTH / 2 && Math.floorMod(own >> 20, GAS_IN) == 0 ? GAS : ROCK;
+    }
+
+    private static long mixed(long place) {
+        long hash = place * 0x9E3779B97F4A7C15L;
+        hash ^= hash >>> 29;
+        hash *= 0xBF58476D1CE4E5B9L;
+        return hash ^ hash >>> 32;
     }
 }

@@ -17,13 +17,16 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param sidePercent one that looks north or south
  * @param otherSidePercent one that looks west or east
  * @param bottomPercent one that looks down
- * @param markGonePixels a mark this many screen pixels wide or less does not show: from afar ore is a haze
+ * @param markGonePixels ore or gas this many screen pixels wide or less does not show: from afar it is a haze
  * @param markFullPixels one this wide or more is as bright as its colour, with the steps between
  * @param markGlowPercent how wide the glow round a mark is, of the mark
  * @param tunnelPixels the least width of a tunnel, in screen pixels
+ * @param findPixels the least width of the mark of a find, which never fades
  * @param shellPixels the shell is as bright as its colour where a block is this many screen pixels wide, and dimmer
  *     with the distance past it
  * @param shellFarPercent how bright it is at the least
+ * @param postColor the post through the pod that shows the depth
+ * @param surfaceColor the outline of the surface over the known ground
  */
 public record XrayLook(
         int backColor,
@@ -41,8 +44,11 @@ public record XrayLook(
         double markFullPixels,
         int markGlowPercent,
         double tunnelPixels,
+        double findPixels,
         double shellPixels,
-        int shellFarPercent) {
+        int shellFarPercent,
+        int postColor,
+        int surfaceColor) {
     public static XrayLook current() {
         return UiTheme.current().xray();
     }
@@ -69,7 +75,10 @@ public record XrayLook(
                 full,
                 d.integer("markGlowPercent", 100, 400),
                 d.decimal("tunnelPixels", 0, 16),
+                d.decimal("findPixels", 3, 32),
                 d.decimal("shellPixels", 0.1, 64),
-                d.integer("shellFarPercent", 0, 100));
+                d.integer("shellFarPercent", 0, 100),
+                d.color("postColor"),
+                d.color("surfaceColor"));
     }
 }
