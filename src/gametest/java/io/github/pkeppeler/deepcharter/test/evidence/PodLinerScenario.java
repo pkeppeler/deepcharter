@@ -27,10 +27,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "pod-liner" (#339): a pilot in a pod with a tier 2 liner and the thermal scanner holds the drill down a shaft with
- * a lava pocket on either side of it at two depths. The pilot never lets go of the drill and never presses the lining key: every three
- * slabs the liner stops the lava with slag brick, and the pod drills past both pockets with the hull as it was and no lava ever touching it.
- * The HUD shows the slag in the rack and the slabs to the next ring.
+ * Evidence scenario "pod-liner" (#339): a pilot in a pod with a tier 2 liner, the larger slag rack (#2311) and the
+ * thermal scanner holds the drill down a shaft with a lava pocket on either side of it at two depths. The pilot never
+ * lets go of the drill and never presses the lining key: every three slabs the liner stops the lava with slag brick,
+ * and the pod drills past both pockets with the hull as it was and no lava ever touching it. The HUD shows the slag in
+ * the rack and the slabs to the next ring.
  */
 public class PodLinerScenario extends EvidenceScenario {
     private static final int X = 4500;
@@ -47,8 +48,8 @@ public class PodLinerScenario extends EvidenceScenario {
     private static final int BOTTOM_Y = FLOOR_Y - 14;
     private static final int TICKS_PER_FRAME = 4;
     private static final int MAX_TICKS = 6000;
-    /** A full rack. */
-    private static final int BRICKS = PodLining.rackSize(0);
+    /** A full larger rack (#2311). */
+    private static final int BRICKS = PodLining.rackSize(1);
 
     private static final float LOOK_DOWN = 30f;
     private static final float FACING_EAST = -90f;
@@ -83,6 +84,7 @@ public class PodLinerScenario extends EvidenceScenario {
                 ScannerPods.fit(server, player, pod, THERMAL_TIER);
                 ScannerPods.fit(server, player, pod, ComponentTrack.SPOIL_HOPPER, 1);
                 ScannerPods.fit(server, player, pod, ComponentTrack.LINER, LINER_TIER);
+                ScannerPods.fit(server, player, pod, ComponentTrack.BRICK_RACK, 1);
                 // The slower drill and a tier 2 tank: the stock tank runs dry before the second pocket.
                 ScannerPods.fit(server, player, pod, ComponentTrack.FUEL_TANK, 2);
                 pod.setFuel(100f);
