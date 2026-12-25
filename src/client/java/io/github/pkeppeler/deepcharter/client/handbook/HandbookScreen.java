@@ -812,6 +812,7 @@ public final class HandbookScreen extends Screen {
             drawPage(graphics, shown, shownSheet, hoveredStep, opens ? atMouse : null);
             if (atMouse != null && !opens) {
                 // The item's recipe has no room to open, so its cue is disabled; say why, and how to make room.
+                // lang-fit: tooltip
                 graphics.setTooltipForNextFrame(
                         font,
                         List.of(tr("quest.item_closed"), tr("quest.item_closed.fix")),

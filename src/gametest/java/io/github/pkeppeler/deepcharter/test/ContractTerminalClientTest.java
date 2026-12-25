@@ -743,17 +743,25 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     /** #2213: two long charter names cut to the same label keep the keys on their own button through a rebuild. */
     private static void theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(
             ClientGameTestContext context, TwoPlayerServer two) {
-        String alike = "JOIN: CONSOLIDATED DEEP ..";
+        String start = "JOIN: CONSOLIDATED";
         two.server().runOnServer(server -> {
-            for (String name : List.of("Consolidated Deep Works", "Consolidated Deep Yards")) {
+            // Longer than a column holds in either font, and alike as far as the button reads.
+            for (String name : List.of("Consolidated Deep Holdings Works", "Consolidated Deep Holdings Yards")) {
                 require(Charters.found(server, UUID.randomUUID(), name).isEmpty(), "founding " + name);
             }
         });
-        awaitState(context, open -> ContractShown.buttons(open, alike).size() == 2);
+        awaitState(context, open -> ContractShown.buttonsStarting(open, start).size() == 2);
         int second = context.computeOnClient(client -> {
             ContractScreen open = ClientSession.screen(client, ContractScreen.class);
-            open.setFocused(ContractShown.buttons(open, alike).get(1));
-            return ContractShown.buttons(open, alike).get(1).getY();
+            List<Button> alike = ContractShown.buttonsStarting(open, start);
+            require(
+                    alike.get(0)
+                            .getMessage()
+                            .getString()
+                            .equals(alike.get(1).getMessage().getString()),
+                    "the two long names read alike once cut");
+            open.setFocused(alike.get(1));
+            return alike.get(1).getY();
         });
         String later = "Yet Another Hold";
         two.server()

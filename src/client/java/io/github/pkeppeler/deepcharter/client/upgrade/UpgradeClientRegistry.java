@@ -21,6 +21,7 @@ public final class UpgradeClientRegistry {
     public static void register() {
         TerminalScreens.register(TerminalTypes.UPGRADE_TERMINAL, UpgradeScreen::new);
         // A label's own lines come from the PartLabel component; a stack without one has no component to carry them.
+        // lang-fit: tooltip
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             if (stack.getItem() instanceof ComponentItem && !stack.has(ComponentItems.LABEL)) {
                 lines.add(AFTER_NAME, Component.translatable("item.deepcharter.part.unlabelled"));

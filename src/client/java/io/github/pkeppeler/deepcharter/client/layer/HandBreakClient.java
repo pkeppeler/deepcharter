@@ -82,6 +82,7 @@ final class HandBreakClient {
             lastEcho = -1;
         });
         // A drill says how deep it cuts, so the buyer knows before the rock refuses it.
+        // lang-fit: tooltip
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> HandDrill.of(stack)
                 .ifPresent(drill -> {
                     lines.add(Component.translatable(

@@ -19,6 +19,7 @@ public final class OreClientInit {
 
     public static void init() {
         // The mass line, then an ore's price beside it (#1669).
+        // lang-fit: tooltip
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             List<Component> added = new ArrayList<>();
             MassTooltip.line(stack).ifPresent(added::add);

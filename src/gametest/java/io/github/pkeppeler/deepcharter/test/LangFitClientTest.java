@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
@@ -154,6 +155,7 @@ public class LangFitClientTest implements FabricClientGameTest {
         panels.put("pencil_box", new Panel((room, key) -> room.handbook().pencilFit(key), SHORTEN));
         panels.put("contract_screen", new Panel(LangFitClientTest::contractLine, SHORTEN));
         panels.put("incident_report", new Panel(LangFitClientTest::incidentReport, SHORTEN));
+        panels.put("tooltip", new Panel(LangFitClientTest::tooltip, SHORTEN));
         panels.put("note_row", new Panel(LangFitClientTest::noteRow, SHORTEN));
         panels.put(
                 "margin_note",
@@ -433,6 +435,25 @@ public class LangFitClientTest implements FabricClientGameTest {
                 none ? 0 : 99,
                 List.of(VisitCause.values()));
         return open(room, new IncidentReportScreen(report, null)).reportFit();
+    }
+
+    /** The tooltip line {@code key} is, with the widest figures and names the game gives it. */
+    private static TextFit tooltip(Room room, String key) {
+        String price = Money.format(999_999);
+        Object[] args = switch (key) {
+            case "deepcharter.market.tooltip.price" -> new Object[] {price, price};
+            case "deepcharter.phonograph.label" ->
+                new Object[] {Component.translatable("deepcharter.recording.edison_around_the_world"), 1889};
+            case "effect.deepcharter.overburdened.load" -> new Object[] {"9999.9", 100};
+            case "item.deepcharter.part.serial" -> new Object[] {"PROSPECTOR-9999"};
+            case "spec.deepcharter.ratings" -> new Object[] {99, 99, 99, 99};
+            // Every other figure these lines take is short.
+            default -> new Object[] {9999, 9999, 9999};
+        };
+        Component line = key.startsWith("deepcharter.recording.")
+                ? Component.translatable("deepcharter.phonograph.label", Component.translatable(key), 1889)
+                : Component.translatable(key, args);
+        return TextFit.tooltip(room.font(), line, room.size().width());
     }
 
     /** The index card of the step whose text {@code key} is: the one place a step not yet done shows whole. */

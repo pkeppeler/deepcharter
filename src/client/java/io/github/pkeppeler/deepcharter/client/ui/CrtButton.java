@@ -69,8 +69,8 @@ public final class CrtButton extends Button implements PanelButton {
 
     /**
      * The most a label can be wide in a button {@code width} wide: with the machine panel drawn, inside the left-set
-     * label's padding and the sprite's right border; else inside the plain button's own border. A pip is dropped when it
-     * does not fit, so it takes none of this room.
+     * label's padding and the sprite's right border, else inside the plain button's own border. A pip is dropped where
+     * it does not fit, so it takes none of this room.
      */
     public static int labelRoom(int width) {
         if (PanelLook.drawn()) {

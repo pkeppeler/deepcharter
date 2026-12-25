@@ -78,6 +78,13 @@ public final class ContractShown {
                 .toList();
     }
 
+    /** Every button whose label starts with {@code start}, top to bottom. */
+    public static List<Button> buttonsStarting(ContractScreen screen, String start) {
+        return ClientChecks.buttons(screen).stream()
+                .filter(button -> button.getMessage().getString().startsWith(start))
+                .toList();
+    }
+
     /** The button labelled {@code label}. */
     public static Button button(ContractScreen screen, String label) {
         return ClientChecks.buttons(screen).stream()
