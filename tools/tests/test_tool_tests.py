@@ -1,5 +1,6 @@
 """tools/tool_tests.py, the pre-push hook's parallel runner of the Python tool tests (#2454): planted failures, a hang, a killed
 worker and a stopped run each go red and name what did it, and two runs share the machine's slots."""
+import fcntl
 import os
 import shutil
 import signal
@@ -71,7 +72,7 @@ class ToolTestsRunner(unittest.TestCase):
         done = self.run_tests()
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn("3 files in 2 parts", done.stdout)
-        self.assertIn("no weight in ci-tool-test-weights.txt, so counted as 2 s and run: test_a.py test_b.py test_c.py", done.stdout)
+        self.assertIn("3 files have no weight in ci-tool-test-weights.txt: each runs, counted as 2 s", done.stdout)
 
     def test_a_failure_in_each_part_names_its_test_and_file(self):
         for name in ("test_a", "test_b"):
@@ -91,6 +92,52 @@ class ToolTestsRunner(unittest.TestCase):
         owners = [line.split()[-1] for line in done.stdout.splitlines() if line.startswith("line of ")]
         self.assertEqual(400, len(owners))
         self.assertEqual(1, sum(a != b for a, b in zip(owners, owners[1:])))
+
+    def test_a_failed_subtest_names_its_file(self):
+        self.plant("test_a", """
+            import unittest
+            class T(unittest.TestCase):
+                def test_each(self):
+                    with self.subTest(how=1):
+                        self.fail("planted")
+        """)
+        done = self.run_tests()
+        self.assertEqual(1, done.returncode)
+        self.assertIn("FAIL tools/tests/test_a.py: test_a.T.test_each (how=1)", done.stdout)
+
+    def test_a_file_that_does_not_parse_is_named_and_the_others_run(self):
+        self.plant("test_a", "def (\n")
+        self.plant("test_b", PASS.replace("pass\n", "self.fail('ran')\n"))
+        done = self.run_tests(DEEPCHARTER_TOOL_TEST_JOBS="1")
+        self.assertEqual(1, done.returncode)
+        self.assertIn("FAIL tools/tests/test_a.py: cannot be imported: SyntaxError", done.stdout)
+        self.assertIn("FAIL tools/tests/test_b.py: test_b.T.test_ok", done.stdout)
+
+    def test_slots_held_elsewhere_past_the_wait_fail_the_run(self):
+        self.plant("test_a", PASS)
+        (self.tmp / "slots").mkdir()
+        with open(self.tmp / "slots/slot-0", "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            done = self.run_tests(DEEPCHARTER_TOOL_TEST_JOBS="1", DEEPCHARTER_TOOL_TEST_SLOT_WAIT="1")
+        self.assertEqual(1, done.returncode)
+        self.assertIn("waiting for a free test slot", done.stdout)
+        self.assertIn("no test slot free for 1 s", done.stdout)
+        self.assertIn("not run: tools/tests/test_a.py", done.stdout)
+
+    def test_a_slot_lock_that_cannot_be_opened_fails_and_names_it(self):
+        self.plant("test_a", PASS)
+        (self.tmp / "slots/slot-0").mkdir(parents=True)
+        done = self.run_tests()
+        self.assertEqual(1, done.returncode)
+        self.assertIn(f"cannot open the slot lock {self.tmp / 'slots/slot-0'}", done.stderr)
+
+    def test_a_change_that_would_leave_out_every_test_runs_them_all(self):
+        self.plant("test_a", PASS)
+        changed = self.tmp / "changed"
+        changed.write_text("docs/a.md\n")
+        done = self.run_tests("--changed", str(changed))
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("ok part 1/1: 1 tests of 1 files", done.stdout)
 
     def test_a_failed_import_and_a_failed_set_up_name_their_file(self):
         self.plant("test_a", "import no_such_module\n")

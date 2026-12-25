@@ -10,17 +10,20 @@ Runs the Python tool tests (tools/tests/test_*.py) in parallel: one part a core,
   DEEPCHARTER_TOOL_TEST_JOBS      how many parts run at once on this machine, all runs together (default: the cores this process may use)
   DEEPCHARTER_TOOL_TEST_SECONDS   the limit of one part, after which it is stopped and fails (default 900)
   DEEPCHARTER_TOOL_TEST_SLOT_DIR  where the machine-wide slot locks are (default /tmp/deepcharter-tool-test-slots-<uid>)
+  DEEPCHARTER_TOOL_TEST_SLOT_WAIT how long to wait while other runs hold every slot, in seconds (default 1800)
 
 Exit 0 only when every file ran and passed. A part that dies, hangs or runs no test from a file fails and says which. Exit 130 and the
 like when a signal stopped the run."""
 import fcntl
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
 import tempfile
 import time
+import traceback
 import unittest
 from pathlib import Path
 
@@ -37,12 +40,12 @@ def path_of(module: str) -> str:
 
 def module_of(test: unittest.TestCase) -> str:
     """The test file a result belongs to. unittest stands in its own object for a failed import and for a failed setUpClass or
-    setUpModule, which carry the module in a method name and a description."""
-    name = test.id()
+    setUpModule, which carry the module in a method name and a description; a failed subtest's id ends in its parameters."""
+    name = getattr(test, "test_case", test).id()
     if name.startswith("unittest.loader._FailedTest."):
         return name.rsplit(".", 1)[1]
-    if "(" in name:  # "setUpClass (test_x.SomeTest)"
-        return name.split("(", 1)[1].rstrip(")").split(".")[0]
+    if holder := re.match(r"(?:setUp|tearDown)(?:Class|Module) \((.*)\)$", name):  # "setUpClass (test_x.SomeTest)"
+        return holder[1].split(".")[0]
     return name.split(".")[0]
 
 
@@ -58,13 +61,21 @@ def worker(report: Path, progress: Path, limit: int, modules: list[str]) -> int:
             super().startTest(test)
 
     loader = unittest.TestLoader()
-    suites = {module: loader.loadTestsFromName(module) for module in modules}
+    suites: dict[str, unittest.TestSuite] = {}
+    broken: list[tuple[str, str]] = []
+    for module in modules:
+        # unittest makes a failed test of an ImportError alone; anything else (a syntax error) would end the whole part.
+        try:
+            suites[module] = loader.loadTestsFromName(module)
+        except Exception as error:
+            traceback.print_exc()
+            broken.append((module, f"cannot be imported: {type(error).__name__}"))
     empty = [module for module, suite in suites.items() if suite.countTestCases() == 0]
     result = unittest.TextTestRunner(resultclass=Result, verbosity=1).run(unittest.TestSuite(suites.values()))
     bad = [test for test, _ in result.errors + result.failures] + result.unexpectedSuccesses
-    failed = sorted({(module_of(test), test.id()) for test in bad})
+    failed = sorted({(module_of(test), test.id()) for test in bad} | set(broken))
     report.write_text(json.dumps({"ran": result.testsRun, "failed": failed, "empty": empty}))
-    return 0 if result.wasSuccessful() and not empty else 1
+    return 0 if result.wasSuccessful() and not empty and not broken else 1
 
 
 def cores() -> int:
@@ -91,7 +102,11 @@ class Slots:
 
     def take(self) -> int | None:
         for path in self.paths:
-            held = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                held = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+            except OSError as error:
+                raise SystemExit(f"FAIL tool tests: cannot open the slot lock {path}: {error.strerror}. Remove it, or point "
+                                 "DEEPCHARTER_TOOL_TEST_SLOT_DIR elsewhere") from error
             try:
                 fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 return held
@@ -128,7 +143,10 @@ class Part:
     def last_started(self) -> str:
         if not self.progress.is_file():
             return "no test had started"
-        module, test = self.progress.read_text().splitlines()
+        lines = self.progress.read_text().splitlines()
+        if len(lines) != 2:  # stopped while writing it
+            return "the test it was on cannot be read"
+        module, test = lines
         return f"it was on {test} ({path_of(module)})"
 
     def outcome(self, status: int | None, limit: int) -> bool:
@@ -159,6 +177,8 @@ class Part:
 
 
 def _stop(running: list[Part]) -> None:
+    if not running:
+        return
     for part in running:
         part.signal(signal.SIGTERM)
     deadline = time.monotonic() + 1  # for the workers to leave; what is still there then is killed
@@ -168,7 +188,7 @@ def _stop(running: list[Part]) -> None:
         part.signal(signal.SIGKILL)
 
 
-def run(parts: list[Part], slots: Slots, limit: int) -> bool:
+def run(parts: list[Part], slots: Slots, limit: int, slot_wait: int) -> bool:
     waiting = list(parts)
     running: list[Part] = []
     passed = True
@@ -179,37 +199,40 @@ def run(parts: list[Part], slots: Slots, limit: int) -> bool:
     stopped: list[int] = []
     for signum in STOP_SIGNALS:
         signal.signal(signum, lambda number, _frame: stopped.append(number))
-    while waiting or running:
-        if stopped:
-            _stop(running)
-            print(f"tool tests: stopped by signal {stopped[0]}", file=sys.stderr)
-            raise SystemExit(128 + stopped[0])
-        while waiting and not stopped and (slot := slots.take()) is not None:
-            part = waiting.pop(0)
-            part.start(slot, limit)
-            running.append(part)
-        if running:
-            idle_since = time.monotonic()
-        elif not said:
-            print(f"tool tests: waiting for a free test slot; other runs hold all {len(slots.paths)}", flush=True)
-            said = True
-        elif time.monotonic() - idle_since > SLOT_WAIT_SECONDS:
-            names = " ".join(path_of(module) for part in waiting for module in part.modules)
-            print(f"FAIL tool tests: no test slot free for {SLOT_WAIT_SECONDS} s (locks: {slots.paths[0].parent}); not run: {names}")
-            return False
-        time.sleep(0.1)
-        for part in list(running):
-            assert part.process is not None
-            status = part.process.poll()
-            if status is None and time.monotonic() - part.started < limit:
-                continue
-            if status is None:
-                part.signal(signal.SIGTERM)
-                time.sleep(1)
-            part.signal(signal.SIGKILL)  # also what a finished or failed worker left running
-            part.process.wait()
-            running.remove(part)
-            passed &= part.outcome(status, limit)
+    try:
+        while waiting or running:
+            if stopped:
+                print(f"tool tests: stopped by signal {stopped[0]}", file=sys.stderr)
+                raise SystemExit(128 + stopped[0])
+            while waiting and not stopped and (slot := slots.take()) is not None:
+                part = waiting.pop(0)
+                part.start(slot, limit)
+                running.append(part)
+            if running:
+                idle_since = time.monotonic()
+            elif not said:
+                print(f"tool tests: waiting for a free test slot; other runs hold all {len(slots.paths)}", flush=True)
+                said = True
+            elif time.monotonic() - idle_since > slot_wait:
+                names = " ".join(path_of(module) for part in waiting for module in part.modules)
+                print(f"FAIL tool tests: no test slot free for {slot_wait} s (locks: {slots.paths[0].parent}); not run: {names}")
+                return False
+            time.sleep(0.1)
+            for part in list(running):
+                assert part.process is not None
+                status = part.process.poll()
+                if status is None and time.monotonic() - part.started < limit:
+                    continue
+                if status is None:
+                    part.signal(signal.SIGTERM)
+                    time.sleep(1)
+                part.signal(signal.SIGKILL)  # also what a finished or failed worker left running
+                part.process.wait()
+                running.remove(part)
+                passed &= part.outcome(status, limit)
+    finally:
+        # Nothing outlives the run, whatever ends it: a stop signal, a slot that never comes, or an error in this loop.
+        _stop(running)
     return passed
 
 
@@ -225,28 +248,29 @@ def main(argv: list[str]) -> int:
 
     jobs = number("DEEPCHARTER_TOOL_TEST_JOBS", cores())
     limit = number("DEEPCHARTER_TOOL_TEST_SECONDS", PART_SECONDS)
+    slot_wait = number("DEEPCHARTER_TOOL_TEST_SLOT_WAIT", SLOT_WAIT_SECONDS)
     files = sorted(path.name for path in TESTS.glob(ci_tool_parts.KINDS["python"]))
     if not files:
         print("FAIL tool tests: no tools/tests/test_*.py found; nothing was checked")
         return 1
     unweighed = sorted(set(files) - set(ci_tool_parts.weights()))
     if unweighed:
-        print(f"tool tests: no weight in ci-tool-test-weights.txt, so counted as {ci_tool_parts.DEFAULT_SECONDS} s and run: "
-              f"{' '.join(unweighed)}", flush=True)
+        print(f"tool tests: {len(unweighed)} files have no weight in ci-tool-test-weights.txt: each runs, counted as "
+              f"{ci_tool_parts.DEFAULT_SECONDS} s", flush=True)
     if len(argv) == 3:
         changed = [line for line in Path(argv[2]).read_text().splitlines() if line]
         skipped, _ = tool_test_reads.skippable(changed, files)
         if skipped:
             print(f"tool tests: left out {len(skipped)} files this change of prose alone cannot reach (CI runs them; "
                   f"tools/py tools/tool_test_reads.py <path> says why the others run): {' '.join(skipped)}", flush=True)
-            files = [name for name in files if name not in skipped] or files
+            files = [name for name in files if name not in skipped] or files  # nothing left to run is no pass: run all
     count = min(jobs, len(files))
     split = ci_tool_parts.parts("python", count, files)
     slot_dir = Path(os.environ.get("DEEPCHARTER_TOOL_TEST_SLOT_DIR") or f"/tmp/deepcharter-tool-test-slots-{os.getuid()}")
     print(f"tool tests: {len(files)} files in {count} parts", flush=True)
     with tempfile.TemporaryDirectory() as work:
         parts = [Part(i, count, [name.removesuffix(".py") for name in chosen], Path(work)) for i, chosen in enumerate(split, 1) if chosen]
-        return 0 if run(parts, Slots(slot_dir, jobs), limit) else 1
+        return 0 if run(parts, Slots(slot_dir, jobs), limit, slot_wait) else 1
 
 
 if __name__ == "__main__":
