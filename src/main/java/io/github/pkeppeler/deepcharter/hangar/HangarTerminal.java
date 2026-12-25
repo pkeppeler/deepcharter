@@ -37,7 +37,6 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -53,7 +52,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -444,8 +442,9 @@ public final class HangarTerminal {
     /**
      * Scraps the nearest wreck of the charter in reach of the console, for no money: the hold's contents, and what its
      * strongbox kept (#1878), go to the player's pack (what does not fit drops at their feet), the fitted parts drop
-     * as items at the wreck, and the pod is gone. If it held a player's Mole place, the place is free. Only a wreck
-     * the charter owns can be scrapped, so a wreck nobody owns is restored first.
+     * as items at the wreck, to be fitted by hand ({@code PartFitting}), and the pod is gone. If it held a player's
+     * Mole place, the place is free. Only a wreck the charter owns can be scrapped, so a wreck nobody owns is restored
+     * first.
      */
     private static Optional<Component> scrapWreck(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -497,16 +496,9 @@ public final class HangarTerminal {
         if (Wrecks.packHasNoRecipient(server, wreck, holder)) {
             return refuse("pack_owner_away");
         }
-        for (ComponentTrack track : ComponentTrack.values()) {
-            PodComponents.partOf(wreck, track)
-                    .ifPresent(label -> wreck.level()
-                            .addFreshEntity(new ItemEntity(
-                                    wreck.level(),
-                                    wreck.getX(),
-                                    wreck.getY() + wreck.getBbHeight(),
-                                    wreck.getZ(),
-                                    ComponentItems.stackOf(track, label))));
-        }
+        // A void part drops too, but the line promises only what this charter can fit.
+        boolean dropped = PodComponents.dropParts(wreck).stream()
+                .anyMatch(label -> label.charter().equals(charter.id()));
         handBackPack(server, wreck, holder);
         Wrecks.salvage(context.player(), wreck);
         // The salvage took the hold, hopper and rack. What is left goes to the scrapper too: the fuel slot, and what a
@@ -521,7 +513,11 @@ public final class HangarTerminal {
         data.get().release(wreck.getUUID());
         Pods.remove(wreck, PodReason.SCRAPPED);
         Records.salvaged(server, charter.id());
-        context.player().sendOverlayMessage(Component.translatable("deepcharter.hangar.scrapped"));
+        String line = dropped ? "deepcharter.hangar.scrapped" : "deepcharter.hangar.scrapped_bare";
+        // action-bar: deepcharter.hangar.scrapped deepcharter.hangar.scrapped_bare
+        context.player().sendOverlayMessage(Component.translatable(line));
+        // The console stays open over the action bar, so its page says it too.
+        WriteOff.say(server, context.player(), Component.translatable(line));
         return Optional.empty();
     }
 

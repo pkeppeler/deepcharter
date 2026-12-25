@@ -4082,6 +4082,29 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 - A Mole removed any way but a wreck holds its place for good. Nothing removes one today.
 - Should the hangar show where a wrecked Mole went down? The charter is told in chat when it happens (#67).
 
+## The parts a scrap drops fit by hand (#2482, A)
+
+**Problem.** A scrap dropped the wreck's parts, and nothing took them: only a unit fitted by hand, no terminal buys a part, and Move Parts works between two standing pods.
+
+**The rule.** A part item fits by use on a pod, or in the pod screen, by the rules of a unit: stamped for your charter, on a pod your charter owns, within the chassis' cap. It keeps its serial. Three differences from a unit:
+
+- **It may skip tiers.** The charter climbed the ladder when it bought the part, and the lower tiers were traded in (#1661). Asking for the tier below would leave every tier 2 part as dead as before. Move Parts skips tiers too.
+- **A loose part carries nothing in.** The pod keeps its litres, up to the new tank's size, and the damage it has taken, as with Move Parts. A part may have been on a pod before, so a fill would make fuel and repairs from nothing. A unit and a purchase still fill.
+- **The part it replaces goes to the pilot's pack,** or to their feet when the pack is full. A unit uses the old part up; a loose part is the charter's own property changing pods, as with Move Parts, so nothing vanishes. An equal or better part is refused.
+
+A part that a scrap, a tug or a swap leaves on the ground does not despawn. Lava and the void still take it. A stock part is no item: a scrap drops one part at most for each track that had one fitted.
+
+**The economy.** Per wreck lost in the middle of layers 1 to 4 ([what losing a pod costs](#what-losing-a-pod-costs-2419-user-decision)):
+
+| Way | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Parts |
+|---|---|---|---|---|---|
+| Give up | $2,600 | $4,000 | $11,900 | $48,200 | lost |
+| Tow and restore | $260 | $400 | $1,190 | $4,820 | stay on the pod |
+| Tow, scrap, buy the next Mole | $260 | $400 | $1,190 | $4,820 | refitted by hand |
+| Tow, scrap, hand the parts to a second pod | $100 | $100 | $100 | $100 | on that pod |
+
+The last row is the one new gain. The player who lost the Mole has none, and the rest of the bill is due only when they buy one again; it goes with them to another charter, and the parts stay the old charter's. Nothing sells a part, so no money comes in by this door, and no price moves.
+
 ## The hangar hatch (#2279, A)
 
 **Problem.** The bay had a solid roof, and its door is 4 wide and 4 high. A tower with a wreck behind it had to come down outside, line up and drag the wreck through the door: the game teaches a pod to come home from above, so the last ten blocks were the hardest.
