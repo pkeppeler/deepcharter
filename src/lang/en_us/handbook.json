@@ -666,7 +666,7 @@
   "deepcharter.handbook.controls.scanner.views": "Map above: 1, 2, 3 swap views; a click moves all three cuts there.",
   "deepcharter.handbook.controls.scanner.waypoints": "On that map, right-click marks a place of your own. Right-click the mark to rename or remove it.",
   "deepcharter.handbook.controls.scanner.crew": "Crew map: stripes are crewmates' ground, figures are them. Crewmates with a Crew map see you, your ground and what you SHARE. A leaver's ground goes with them.",
-  "deepcharter.handbook.controls.scanner.xray": "Map x-ray: X shows your mine in 3D. Drag moves it, right-drag turns it, O picks which ore shows.",
+  "deepcharter.handbook.controls.scanner.xray": "Map x-ray: X for 3D. Right-drag turns it, O picks the ore.",
   "deepcharter.handbook.controls.scanner.levels": "L: one level; Up/Down move it, Page Up/Down by a zone. Shift + scroll: next slice.",
   "deepcharter.handbook.controls.tow.title": "Towing",
   "deepcharter.handbook.controls.tow.hook": "With a cable, %s the working pod, then the other.",
