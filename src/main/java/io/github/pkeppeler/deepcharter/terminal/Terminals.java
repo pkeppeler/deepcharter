@@ -168,12 +168,17 @@ public final class Terminals {
      * picks from it.
      */
     public static List<PodEntity> parkedPods(Level level, BlockPos pos) {
-        double radius = TerminalTuning.DEFAULT.parkedRadius();
+        return parkedWithin(level, pos, TerminalTuning.DEFAULT.parkedRadius());
+    }
+
+    /** As {@link #parkedPods(Level, BlockPos)}, out to {@code radius}. */
+    private static List<PodEntity> parkedWithin(Level level, BlockPos pos, double radius) {
         Vec3 centre = Vec3.atCenterOf(pos);
-        // entity-query: 8 blocks round a terminal the player stands within reach of (and the client's own world), so
-        // the chunks are entity-ticking
+        // entity-query: at most the 17 blocks of the hangar's reach round a terminal the player stands within reach
+        // of (and the client's own world), so the chunks are entity-ticking
         return level
-                .getEntitiesOfClass(PodEntity.class, new AABB(pos).inflate(radius), pod -> isParkedAt(pod, pos))
+                .getEntitiesOfClass(
+                        PodEntity.class, new AABB(pos).inflate(radius), pod -> isParkedWithin(pod, pos, radius))
                 .stream()
                 .sorted(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(centre)))
                 .toList();
@@ -184,7 +189,10 @@ public final class Terminals {
      * blocks of its middle, and neither flying nor drilling.
      */
     public static boolean isParkedAt(PodEntity pod, BlockPos pos) {
-        double radius = TerminalTuning.DEFAULT.parkedRadius();
+        return isParkedWithin(pod, pos, TerminalTuning.DEFAULT.parkedRadius());
+    }
+
+    private static boolean isParkedWithin(PodEntity pod, BlockPos pos, double radius) {
         return !pod.flying()
                 && !pod.drilling()
                 && pod.position().distanceToSqr(Vec3.atCenterOf(pos)) <= radius * radius;
@@ -213,7 +221,12 @@ public final class Terminals {
      * unowned pod parked nearer never hides the player's own.
      */
     public static List<PodEntity> parkedPods(ServerLevel level, BlockPos pos, Optional<Charter> charter) {
-        return parkedPods(level, pos).stream()
+        return parkedPods(level, pos, charter, TerminalTuning.DEFAULT.parkedRadius());
+    }
+
+    /** As {@link #parkedPods(ServerLevel, BlockPos, Optional)}, out to {@code radius}. */
+    static List<PodEntity> parkedPods(ServerLevel level, BlockPos pos, Optional<Charter> charter, double radius) {
+        return parkedWithin(level, pos, radius).stream()
                 .filter(pod -> PodComponents.mayAccess(pod, charter))
                 .sorted(Comparator.comparing(
                         pod -> PodComponents.ownerCharter(pod).isEmpty()))

@@ -112,7 +112,7 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
         TerminalActions.register(TYPE, TowJob.TAKE_JOB, TowJob::take);
-        PodPick.register(TYPE);
+        PodPick.registerWithReach(TYPE, Hangar::podReach);
         TerminalWares.register(TYPE, TAKE_MOLE, ware(TAKE_MOLE), "screen.deepcharter.hangar.about.take_mole");
         TerminalWares.register(
                 TYPE, RESTORE_WRECK, ware(RESTORE_WRECK), "screen.deepcharter.hangar.about.restore_wreck");
@@ -532,7 +532,7 @@ public final class HangarTerminal {
 
     /**
      * Moves the charter's parts to its bigger pod (#1681, SPEC section 7: parts move over when you change chassis).
-     * Exactly two of the charter's working pods must stand parked in reach of the console, with nobody aboard, on
+     * Exactly two of the charter's working pods must stand in reach of the console ({@link Hangar#podReach}), with nobody aboard, on
      * chassis of different caps: the parts go from the smaller to the bigger. The player names no pod, so the client
      * sends nothing the server must trust. Each track's better part ends on the bigger pod and the one it displaces
      * goes back to the smaller ({@link PodComponents#moveBetterParts}): nothing drops and nothing costs money.
@@ -541,9 +541,8 @@ public final class HangarTerminal {
         Charter charter = context.charter()
                 .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
         Vec3 console = Vec3.atCenterOf(context.pos());
-        double radius = HangarTuning.DEFAULT.wreckRadius();
-        int reach = (int) radius;
-        // entity-query: the player stands within reach of the console, so the wreckRadius (24 blocks) round it lies
+        double radius = Hangar.podReach(context.player().level(), context.pos());
+        // entity-query: the player stands within reach of the console, so the reach (under 17 blocks) round it lies
         // within the entity-ticking distance round the player, which EntityQueryAuditTest measures; a miss refuses
         // before anything moves
         List<PodEntity> owned =
@@ -565,12 +564,12 @@ public final class HangarTerminal {
                 .filter(pod -> !Wrecks.isWreck(pod) && !pod.isVehicle())
                 .toList();
         if (parked.size() > 2) {
-            return refuse("move_too_many", parked.size(), reach);
+            return refuse("move_too_many", parked.size());
         }
         if (parked.size() < 2) {
             // Say why a pod of the charter in reach did not count, so the player knows what to fix.
             MutableComponent refusal =
-                    Component.translatable("deepcharter.hangar.refusal.move_needs_two", parked.size(), reach);
+                    Component.translatable("deepcharter.hangar.refusal.move_needs_two", parked.size());
             long wrecked = owned.stream().filter(Wrecks::isWreck).count();
             long aboard = owned.stream()
                     .filter(pod -> !Wrecks.isWreck(pod) && pod.isVehicle())

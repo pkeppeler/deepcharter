@@ -25,6 +25,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
@@ -74,6 +75,13 @@ public final class PodPick {
     /** Each player's active pod, by player UUID. Server thread only. */
     private static final Map<UUID, UUID> ACTIVE = new HashMap<>();
 
+    /** How far from itself a terminal of a type serves a parked pod. */
+    @FunctionalInterface
+    public interface Reach {
+        double blocks(ServerLevel level, BlockPos terminal);
+    }
+
+    private static final Map<Identifier, Reach> REACHES = new HashMap<>();
     private static final Set<Identifier> TYPES = new HashSet<>();
     private static final Map<Identifier, BiPredicate<PodEntity, Optional<Charter>>> WORKS_ON = new HashMap<>();
 
@@ -102,6 +110,12 @@ public final class PodPick {
         register(type);
     }
 
+    /** As {@link #register(TerminalType)}, for a terminal that serves pods as far as {@code reach} says. */
+    public static void registerWithReach(TerminalType type, Reach reach) {
+        REACHES.put(type.id(), reach);
+        register(type);
+    }
+
     /** Whether {@code type} acts on a parked pod, by {@link #register}. */
     static boolean serves(TerminalType type) {
         return TYPES.contains(type.id());
@@ -112,13 +126,13 @@ public final class PodPick {
      * that they may use.
      */
     public static Optional<PodEntity> served(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
-        List<PodEntity> parked = Terminals.parkedPods(player.level(), pos, charter);
+        List<PodEntity> parked = parked(player, pos, charter);
         return pick(player, parked, offered(player, pos, parked, charter));
     }
 
     /** What the screen of the terminal at {@code pos} offers {@code player}. */
     static PodChoice choice(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
-        List<PodEntity> parked = Terminals.parkedPods(player.level(), pos, charter);
+        List<PodEntity> parked = parked(player, pos, charter);
         List<PodEntity> pods = offered(player, pos, parked, charter);
         return new PodChoice(
                 pods.stream()
@@ -131,6 +145,15 @@ public final class PodPick {
                                 Wrecks.isWreck(pod) ? Optional.empty() : PodCoat.paintOf(pod)))
                         .toList(),
                 pick(player, parked, pods).map(Entity::getUUID));
+    }
+
+    /** The pods parked at the terminal at {@code pos}, as far as its type reaches, that {@code charter} may use. */
+    private static List<PodEntity> parked(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
+        double radius = player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
+                        && REACHES.containsKey(terminal.type().id())
+                ? REACHES.get(terminal.type().id()).blocks(player.level(), pos)
+                : TerminalTuning.DEFAULT.parkedRadius();
+        return Terminals.parkedPods(player.level(), pos, charter, radius);
     }
 
     /** The pods of {@code parked} the terminal at {@code pos} can work on, or all of them when it can on none. */
@@ -174,7 +197,7 @@ public final class PodPick {
         Optional<UUID> wanted = context.args().getString(POD_KEY).flatMap(PodPick::parse);
         ServerPlayer player = context.player();
         if (wanted.isEmpty()
-                || named(Terminals.parkedPods(player.level(), context.pos(), context.charter()), wanted.get())
+                || named(parked(player, context.pos(), context.charter()), wanted.get())
                         .isEmpty()) {
             return Optional.of(Component.translatable("deepcharter.terminal.refusal.pod_not_parked"));
         }

@@ -805,6 +805,7 @@ final class TestSiteTable {
         claim("WriteOffTest", 0, 171328, 171343, 171008, 171023);
         exempt("GateBreakerTest", spawn);
         exempt("HangarHatchTest", spawn);
+        exempt("HangarPodReachTest", spawn);
         claim("HangarHatchTest", 0, 170000, 170031, 170000, 170015);
         exempt("HaulRoadLampReachTest", spawn);
         exempt("HaulRoadSalvageTest", "sets a pad in campaign_sample's yard and restores it within the one tick");

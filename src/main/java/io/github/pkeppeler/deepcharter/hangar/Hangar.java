@@ -702,6 +702,20 @@ public final class Hangar {
     }
 
     /**
+     * How far from the console at {@code console} a pod may stand and be the console's to paint, to offer on its pod
+     * switch and to move parts to or from: as far as the farthest place of the bay or before its door (#2439).
+     */
+    static double podReach(ServerLevel level, BlockPos console) {
+        BlockPos anchor = console.subtract(CONSOLE_OFFSET);
+        Vec3 middle = Vec3.atCenterOf(console);
+        return Stream.of(anchor, anchor.offset(BEFORE_BAY, 0, 0))
+                .flatMap(at -> Chassis.drawn().stream().flatMap(chassis -> places(level, at, chassis).stream()))
+                .mapToDouble(middle::distanceTo)
+                .max()
+                .orElseThrow();
+    }
+
+    /**
      * A free place in the bay for a new pod of {@code chassis}, the nearest to the anchor first; empty when the bay is
      * full. The places are a bore width and {@link HangarTuning#slotGap()} apart, and a place is free when a pod's box
      * fits there clear of blocks and of other pods. Under a roof with a hatch (#2279) they stand on a ring round it,
