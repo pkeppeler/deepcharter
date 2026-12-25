@@ -135,6 +135,20 @@ def _values(expression, text):
     return set()
 
 
+def _check_unnamed(source, method, arguments, text):
+    """A call whose event is not a DeepSound constant (`sound.event()`, a ternary, a helper) is in no table, so it may not be louder than 1."""
+    if source.name in ("SpacedSounds.java", "SoundPackets.java"):
+        return  # Their callers are read.
+    at = next((i for i, argument in enumerate(arguments) if re.fullmatch(r"SoundSource\.\w+|source|\w*[sS]oundSource\(\)", argument)), None)
+    if method == "playSound" and at is not None and len(arguments) > at + 1:
+        volumes = _values(arguments[at + 1], text)
+        assert volumes and max(volumes) <= 1, f"{source.name}: name the DeepSound of a call at volume {arguments[at + 1]}, so the range test sees it"
+    elif method == "SpacedSounds.play":
+        raise AssertionError(f"{source.name}: name the DeepSound in {', '.join(arguments)}")
+    elif method == "playSound":
+        assert at is not None, f"{source.name}: no sound source in {', '.join(arguments)}"
+
+
 @functools.cache
 def server_calls():
     """The loudest volume and the pitches at which the server's calls play each event they name. A pitch the code works out is left out."""
@@ -146,11 +160,14 @@ def server_calls():
             arguments = _split(text, call.end())
             at = next((i for i, argument in enumerate(arguments) if re.fullmatch(r"DeepSound\.[A-Z_\d]+(\.event\(\))?", argument)), None)
             if at is None:
+                _check_unnamed(source, call[1], arguments, text)
                 continue
             event = events[arguments[at].split(".")[1]]
-            # playSound(..., event, source, volume, pitch); SoundPackets.playTo(player, sound, source, pitch); SpacedSounds.play(..., gap) is 1 and 1.
+            # playSound(..., event, source, volume, pitch); SoundPackets.playTo(player, sound, source, pitch); SpacedSounds.play(..., sound, volume,
+            # pitch, gap), or (..., sound, source) at an entity, which plays at 1 and 1.
             tail = arguments[at + 2 :]
-            volume, pitch = {"playSound": tail or ["1", "1"], "playTo": ["1", *(tail or ["1"])], "SpacedSounds.play": ["1", "1"]}[call[1]]
+            spaced = arguments[at + 1 : at + 3] if len(arguments) - at == 4 else ["1", "1"]
+            volume, pitch = {"playSound": tail or ["1", "1"], "playTo": ["1", *(tail or ["1"])], "SpacedSounds.play": spaced}[call[1]]
             volumes = _values(volume, text)
             assert volumes, f"{source.name}: the volume of {event}, {volume}, is not one this can read"
             calls[event][0] = max(calls[event][0], *volumes)
@@ -179,6 +196,8 @@ def repeat_ticks():
     slab = int(re.search(r"PodSounderTuning DEFAULT\s*=.*?,\s*(\d+)\);", (MAIN / "pod/PodSounderTuning.java").read_text(), re.S)[1])
     return {
         "cave_in.creak": tuned("layer/CaveInTuning.java", "CaveInTuning", "creakTicks"),
+        "cave_in.shatter": constant(MAIN / "layer/CaveIns.java", "SHATTER_GAP_TICKS"),
+        "pod.lining_place": tuned("pod/PodLiningTuning.java", "PodLiningTuning", "ticksPerBrick"),
         "grain.soak": constant(MAIN / "layer/GrainedCrustBlock.java", "SOAK_GAP_TICKS"),
         "drill.skate": constant(MAIN / "layer/GrainedCrust.java", "SQUEAL_TICKS"),
         "tool.winch": tuned("pod/TetherTuning.java", "TetherTuning", "noiseInterval"),

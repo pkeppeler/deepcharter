@@ -33,9 +33,9 @@ public final class SpacedSounds {
     }
 
     /** Plays {@code sound} in the middle of {@code at}, unless it played near there within {@code gap} ticks. */
-    public static void play(ServerLevel level, BlockPos at, DeepSound sound, int gap) {
+    public static void play(ServerLevel level, BlockPos at, DeepSound sound, float volume, float pitch, int gap) {
         if (due(level, Vec3.atCenterOf(at), sound, gap)) {
-            level.playSound(null, at, sound.event(), SoundSource.BLOCKS);
+            level.playSound(null, at, sound.event(), SoundSource.BLOCKS, volume, pitch);
         }
     }
 
@@ -46,13 +46,19 @@ public final class SpacedSounds {
         }
     }
 
-    private static boolean due(ServerLevel level, Vec3 at, DeepSound sound, int gap) {
+    /** The crust crumbles a block with the sound of its squeeze, on the same pulse: the two are copies. */
+    private static DeepSound heardAs(DeepSound sound) {
+        return sound == DeepSound.GRAIN_CRUMBLE ? DeepSound.GRAIN_SQUEEZE : sound;
+    }
+
+    private static boolean due(ServerLevel level, Vec3 at, DeepSound played, int gap) {
+        DeepSound sound = heardAs(played);
         int now = level.getServer().getTickCount();
-        PLAYED.removeIf(played -> now >= played.until());
-        for (Played played : PLAYED) {
-            if (played.sound() == sound
-                    && played.level().equals(level.dimension())
-                    && played.at().distanceToSqr(at) <= REACH * REACH) {
+        PLAYED.removeIf(past -> now >= past.until());
+        for (Played near : PLAYED) {
+            if (near.sound() == sound
+                    && near.level().equals(level.dimension())
+                    && near.at().distanceToSqr(at) <= REACH * REACH) {
                 return false;
             }
         }

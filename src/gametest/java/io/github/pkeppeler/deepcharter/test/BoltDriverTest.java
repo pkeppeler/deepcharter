@@ -685,8 +685,7 @@ public class BoltDriverTest {
     /** How many creaks {@code person} has heard from the cave-in over {@code feet}. */
     private static long creaks(MockPlayer person, BlockPos feet) {
         return person.soundsHeardAtPlaces().stream()
-                .filter(sound ->
-                        sound.id().equals(CREAK) && sound.at().distanceTo(Vec3.atCenterOf(feet)) < COLLAPSE_EARSHOT)
+                .filter(sound -> sound.id().equals(CREAK) && sound.at().distanceTo(Vec3.atCenterOf(feet)) < 1)
                 .count();
     }
 
@@ -733,6 +732,40 @@ public class BoltDriverTest {
             }
             if (elapsed == CAVE_IN.warnTicks() + 5) {
                 expect(helper, !corridor.standing(7), "the roof should have fallen, or this was no cave-in");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** #2448: the creak is all the warning a cave-in gives by ear, so one beside another keeps both of its own. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCaveInBesideAnotherAMomentLaterCreaksTwiceOfItsOwn(GameTestHelper helper) {
+        Corridor corridor = corridor(helper, LENGTH, 40);
+        MockPlayer listener = walker(helper, corridor, "bolt-creak-pair", 6, EAST);
+        BlockPos first = corridor.floor(4);
+        BlockPos second = corridor.floor(9);
+        long[] startedAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (!corridor.ready().isPresent() || helper.getTick() < SPAWN_PROTECTION_TICKS) {
+                return;
+            }
+            ServerLevel level = corridor.level();
+            if (startedAt[0] < 0) {
+                CaveIns.shake(level, first);
+                startedAt[0] = level.getGameTime();
+                return;
+            }
+            long elapsed = level.getGameTime() - startedAt[0];
+            if (elapsed == 10) {
+                CaveIns.shake(level, second);
+            }
+            if (elapsed == 10 + CAVE_IN.warnTicks() + 5) {
+                expect(
+                        helper,
+                        creaks(listener, first) == 2 && creaks(listener, second) == 2,
+                        "each of two cave-ins creaks twice, the first was heard %d times and the second %d",
+                        creaks(listener, first),
+                        creaks(listener, second));
                 helper.succeed();
             }
         });

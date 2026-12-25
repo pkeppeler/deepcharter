@@ -715,6 +715,44 @@ public class GrainedCrustTest {
         });
     }
 
+    /** #2448: the crumble is the squeeze's own sound: on one pulse the two would sum to more than the hull alarm. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBlockThatCrumblesBesideASqueezedPersonSoundsOnceWithTheSqueeze(GameTestHelper helper) {
+        int x = 5280;
+        ServerLevel level = room(helper, x);
+        pad(level, x);
+        MockPlayer person = MockPlayers.join(helper, "grain-crumble");
+        person.player().setGameMode(GameType.SURVIVAL);
+        Arrival<Boolean> ready = new Arrival<>("the room", "the far chunk ticks");
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(x, FLOOR, Z), () -> {
+            person.teleportTo(level, new Vec3(x + 0.5, FLOOR, Z + 0.5), 0f, 0f);
+            ready.set(true);
+        });
+        BlockPos placed = new BlockPos(x + 2, FLOOR, Z);
+        TestTicks.each(helper, () -> {
+            if (!ready.isPresent()) {
+                return;
+            }
+            if (level.getBlockState(placed).isAir()) {
+                level.setBlock(placed, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_ALL);
+            }
+            long warnings =
+                    person.soundsHeard().stream().filter(WARNING::equals).count();
+            long squeezes = person.soundsHeard().stream()
+                    .filter(DeepSound.GRAIN_SQUEEZE.event().location()::equals)
+                    .count();
+            long crumbles = heardAt(person, DeepSound.GRAIN_CRUMBLE, Vec3.atCenterOf(placed));
+            // Each pulse has its warning, but the first, which may come as the person arrives.
+            if (squeezes + crumbles > warnings + 1) {
+                throw failure(
+                        helper, "%d pulses were heard as %d squeezes and %d crumbles", warnings, squeezes, crumbles);
+            }
+            if (crumbles >= 3) {
+                helper.succeed();
+            }
+        });
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void rightClickingAChestWithABlockDoesNotSpendTheExplanation(GameTestHelper helper) {
         int x = 5120;

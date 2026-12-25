@@ -350,6 +350,34 @@ public class StalkCollapseTest {
         });
     }
 
+    /** #2448: a blast fells several stalks in one tick, and copies of a sound add up. */
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
+    public void twoStalksFelledInOneTickCoughOnce(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
+        ServerLevel level = helper.getLevel();
+        clearArea(helper, COLUMN_HEIGHT);
+        MockPlayer player = MockPlayers.join(helper, "stalk-cough-two");
+        player.player().setGameMode(GameType.SURVIVAL);
+        player.teleportTo(level, Vec3.atBottomCenterOf(at(helper, new BlockPos(3, BASE_ROW, 2))), 0, 0);
+        column(helper, 2, 2, COLUMN_HEIGHT);
+        column(helper, 4, 2, COLUMN_HEIGHT);
+        helper.runAfterDelay(1, () -> {
+            Identifier cough = DeepSound.STALK_COLLAPSE.event().location();
+            long before =
+                    player.soundsInTheWorld().stream().filter(cough::equals).count();
+            level.destroyBlock(at(helper, new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)), false);
+            level.destroyBlock(at(helper, new BlockPos(4, BASE_ROW + BROKEN_SEGMENT, 2)), false);
+            helper.runAfterDelay(2, () -> {
+                long coughs =
+                        player.soundsInTheWorld().stream().filter(cough::equals).count() - before;
+                if (coughs != 1) {
+                    throw failure(helper, "two stalks felled in one tick coughed %s times, not once", coughs);
+                }
+                helper.succeed();
+            });
+        });
+    }
+
     /** Breaking the top block, or a block with nothing above it, starts no collapse; neither does a stalk lying on its side. */
     @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void breakingTheTopOfAColumnLeavesTheRestStanding(GameTestHelper helper) {

@@ -133,7 +133,7 @@ public final class GrainedCrustBlock extends Block {
     private static void absorb(ServerLevel level, BlockPos at) {
         // removeBlock would put the fluid back: it sets the block's own fluid in place of it.
         level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-        SpacedSounds.play(level, at, DeepSound.GRAIN_SOAK, SOAK_GAP_TICKS);
+        SpacedSounds.play(level, at, DeepSound.GRAIN_SOAK, 1f, 1f, SOAK_GAP_TICKS);
         level.sendParticles(
                 ParticleTypes.SMOKE, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 6, 0.25, 0.25, 0.25, 0.01);
     }
@@ -142,6 +142,6 @@ public final class GrainedCrustBlock extends Block {
     private static void crumble(ServerLevel level, BlockPos at) {
         GrainedCrust.explainCrumble(level, at);
         level.destroyBlock(at, false);
-        SpacedSounds.play(level, at, DeepSound.GRAIN_CRUMBLE, SpacedSounds.ONCE_A_TICK);
+        SpacedSounds.play(level, at, DeepSound.GRAIN_CRUMBLE, 1f, 1f, SpacedSounds.ONCE_A_TICK);
     }
 }
