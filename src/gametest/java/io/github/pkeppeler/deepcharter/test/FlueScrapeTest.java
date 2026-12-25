@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.FlueScrape;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -166,6 +167,16 @@ public class FlueScrapeTest {
                     heard(scene.pilot(), "scraped"),
                     "the pilot should be told, heard %s",
                     scene.pilot().actionBarMessages());
+            expect(
+                    helper,
+                    scene.pilot().soundsHeardAtPlaces().stream()
+                            .anyMatch(sound -> sound.id()
+                                            .equals(DeepSound.REPAIR_SCRAPE
+                                                    .event()
+                                                    .location())
+                                    && sound.at().closerThan(pod.position(), 2)),
+                    "the scrape should sound at the pod, heard %s",
+                    scene.pilot().soundsHeardAtPlaces());
             expect(helper, scene.pilot().player().startRiding(pod), "the pilot should board the pod");
             scene.pilot().setInput(Inputs.SPRINT);
         });

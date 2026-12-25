@@ -224,7 +224,7 @@ public class SoundRangeTest {
                     HullCause.HARD_LANDING,
                     2f,
                     shown -> Component.literal("landed " + shown),
-                    DeepSound.POD_CRASH,
+                    PodCues.HitSound.CRASH,
                     ParticleTypes.POOF,
                     1);
             played.add(id(DeepSound.POD_CRASH));

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.sound;
 
 import io.github.pkeppeler.deepcharter.client.layer.SeamSwapEvents;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.pod.PodCuesTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
@@ -13,7 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -70,7 +70,7 @@ public final class PodLoops {
 
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(PodLoops::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset(null));
+        ClientDisconnect.onLeave("pod loops", () -> reset(null));
         // A swap keeps the pods and everything playing: the loops follow the pod into the new level.
         SeamSwapEvents.SWAPPED.register((from, to) -> trackedLevel = to);
     }

@@ -14,6 +14,18 @@ cp "$repo/tools/shellcheck.sh" "$repo/tools/py" "$work/tools/"
 cp "$repo/tools/lib/jdk25.sh" "$work/tools/lib/"
 cp "$repo/.python-version" "$work/.python-version"
 cp "$repo/.githooks/pre-push" "$work/.githooks/pre-push"
+# The hook's repo lints step runs the real runner over the marked tests of the tree being pushed: here one fixture lint.
+add_lint() { # add_lint <tree>
+  mkdir -p "$1/tools/tests"
+  cp "$repo/tools/repo-lints.sh" "$1/tools/"
+  cat >"$1/tools/tests/fixture-lint.test.sh" <<'S'
+#!/usr/bin/env bash
+# repo-lint
+echo "fixture-lint ran" >>"${STUB_LOG:-/dev/null}.lints"
+[[ ${STUB_FAIL:-} != lint ]] || { echo "FAIL src/A.java: add the missing call"; exit 1; }
+S
+}
+add_lint "$work"
 cat >"$work/gradlew" <<'S'
 #!/usr/bin/env bash
 echo "gradlew $*" >>"$STUB_LOG"
@@ -74,6 +86,71 @@ check "branch delete is skipped" "0:0" "$(run_hook "(delete) $zero refs/heads/b 
 check "push to pr-media is skipped" "0:0" "$(run_hook "refs/heads/pr-media $sha refs/heads/pr-media $zero$nl")"
 check "empty push is skipped" "0:0" "$(run_hook "")"
 check "delete plus normal push still runs checks" "0:7" "$(run_hook "(delete) $zero refs/heads/a $sha${nl}refs/heads/b $sha refs/heads/b $zero$nl")"
+lint_runs() { wc -l <"$work/calls.lints" 2>/dev/null | tr -d ' ' || echo 0; }
+out_has() { grep -qF -- "$1" "$work/out" && echo yes || echo no; }
+rm -f "$work/calls.lints"
+check "a passing repo lint does not block, and runs once" "0:7:1" "$(run_hook "refs/heads/b $sha refs/heads/b $zero$nl"):$(lint_runs)"
+check "each lint is named as it is waited on" "yes" "$(out_has 'repo lint tools/tests/fixture-lint.test.sh')"
+check "a failing repo lint blocks, gradle not reached" "1:3" "$(STUB_FAIL=lint run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
+check "the failure names the lint" "yes" "$(out_has 'FAIL repo lint tools/tests/fixture-lint.test.sh:')"
+check "the failure shows the lint's own message" "yes" "$(out_has 'FAIL src/A.java: add the missing call')"
+check "the hook says which step failed" "yes" "$(out_has 'pre-push: repo lints')"
+rm -f "$work/calls.lints"
+check "a branch delete runs no lint" "0:0:no" "$(run_hook "(delete) $zero refs/heads/b $sha$nl"):$([[ -e $work/calls.lints ]] && echo yes || echo no)"
+
+# Markers: not-run and unmarked tests stay out, a missing command skips with a warning, a bad marker or an empty list fails.
+other=$work/tools/tests/other.test.sh
+with_other() { # with_other <header line>: the hook's result with a second shell test that always fails
+  printf '#!/usr/bin/env bash\n%s\necho "other failed"\nexit 1\n' "$1" >"$other"
+  run_hook "refs/heads/b $sha refs/heads/b $zero$nl"
+}
+check "an unmarked shell test is not run" "0:7" "$(with_other '# a tool test')"
+check "a not-run test is not run" "0:7" "$(with_other '# repo-lint: not-run it starts Gradle')"
+check "a marker below the header comment does not count" "0:7" "$(with_other $'true\n# repo-lint')"
+check "a needed command that is missing skips the lint" "0:7" "$(with_other '# repo-lint: needs bash no-such-command')"
+check "the skip is warned, naming the lint and the command" "yes" \
+  "$(out_has 'repo lint tools/tests/other.test.sh needs no-such-command, not found: skipping')"
+check "a needed command that is there runs the lint" "1:3" "$(with_other '# repo-lint: needs bash')"
+check "an unreadable marker blocks and names the test" "1:3:yes" \
+  "$(with_other '# repo-lint: sometimes'):$(out_has 'FAIL repo lint tools/tests/other.test.sh: unreadable marker')"
+check "two markers in one test block and name it" "1:3:yes" \
+  "$(with_other $'# repo-lint: not-run it starts Gradle\n# repo-lint'):$(out_has 'other.test.sh: more than one')"
+rm "$other"
+mv "$work/tools/tests/fixture-lint.test.sh" "$work/fixture-lint.aside"
+check "no marked test at all blocks: nothing was checked" "1:3:yes" \
+  "$(run_hook "refs/heads/b $sha refs/heads/b $zero$nl"):$(out_has 'nothing was checked')"
+mv "$work/fixture-lint.aside" "$work/tools/tests/fixture-lint.test.sh"
+
+# The lints run at the same time: each of these two waits for the other's file, which a serial run never makes in time.
+for pair in "a b" "b a"; do
+  read -r me you <<<"$pair"
+  printf '#!/usr/bin/env bash\n# repo-lint\n: >"%s/%s.up"\nfor _ in {1..100}; do [[ -e "%s/%s.up" ]] && exit 0; sleep 0.1; done\nexit 1\n' \
+    "$work" "$me" "$work" "$you" >"$work/tools/tests/$me.test.sh"
+done
+check "the lints run in parallel" "0:7" "$(run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
+rm "$work/tools/tests/a.test.sh" "$work/tools/tests/b.test.sh"
+
+# A lint that hangs: stopped at the limit with what it started, or when the run is stopped.
+printf '#!/usr/bin/env bash\n# repo-lint\nsleep 30 &\necho $! >"%s/sleeper"\nwait\n' "$work" >"$other"
+# A killed child nobody has reaped yet (state Z) is gone.
+alive() { case $(ps -o stat= -p "$(cat "$work/sleeper")" 2>/dev/null) in '' | Z*) echo gone ;; *) echo alive ;; esac; }
+check "a lint past the limit blocks, names itself and takes its children with it" "1:yes:gone" \
+  "$(DEEPCHARTER_REPO_LINT_SECONDS=1 run_hook "refs/heads/b $sha refs/heads/b $zero$nl" | cut -d: -f1):$(out_has 'other.test.sh: still running after 1 s'):$(alive)"
+for signal in INT TERM; do
+  rm -f "$work/sleeper"
+  # -m gives the runner a group of its own and leaves its INT handler in place, as a Ctrl-C at a terminal finds it.
+  set -m
+  STUB_LOG="$work/calls" bash "$work/tools/repo-lints.sh" >"$work/out" 2>&1 &
+  runner=$!
+  set +m
+  for _ in {1..100}; do [[ -s $work/sleeper ]] && break; sleep 0.1; done
+  kill -"$signal" "$runner"
+  wait "$runner" || true
+  sleep 0.2
+  check "$signal to the runner stops the running lints" "gone" "$(alive)"
+done
+rm "$other"
+
 check "conflict-marker failure blocks, gradle not reached" "1:1" "$(STUB_FAIL=conflict run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
 check "conflict-marker failure message names the reason" "yes" "$(grep -q 'conflict markers failed' "$work/out" && echo yes || echo no)"
 check "comment-length gate failure blocks, gradle not reached" "1:2" "$(STUB_FAIL=comment run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
@@ -154,6 +231,7 @@ cp "$repo/tools/py" "$repo/tools/shellcheck.sh" "$g/tools/"
 cp "$repo/tools/lib/jdk25.sh" "$g/tools/lib/"
 cp "$repo/.python-version" "$g/.python-version"
 cp "$work/gradlew" "$g/gradlew"
+add_lint "$g"
 git init -q -b main "$g"
 echo a >"$g/docs/a.md"
 git -C "$g" add -A
@@ -174,8 +252,10 @@ run_range() { # run_range <local sha> <remote sha or $zero>: "<status>:<stub cal
     >"$work/out" 2>&1 || status=$?
   echo "$status:$(wc -l <"$work/calls" | tr -d ' ')"
 }
+rm -f "$work/calls.lints"
 docs=$(commit_with docs/b.md README.md tools/x.py .claude/CLAUDE.md)
 check "docs-only push skips the Gradle steps" "0:5" "$(run_range "$docs" "$base")"
+check "docs-only push still runs the repo lints" "yes" "$(grep -q 'fixture-lint ran' "$work/calls.lints" && echo yes || echo no)"
 check "docs-only push says it skipped them" "yes" "$(grep -q 'no Gradle input changed.*skipping' "$work/out" && echo yes || echo no)"
 check "docs-only push never calls gradlew or the gate checks" "0" "$(grep -cE 'gradlew|gate_checks' "$work/calls" || true)"
 check "docs-only new branch (origin/main is the base) skips them" "0:5" "$(run_range "$docs" "$zero")"
@@ -217,7 +297,7 @@ check "the sacrificial repo has no marker from the test" "none" "$(git --git-dir
 
 # Missing shellcheck: warn, skip it, and let the push through. The PATH holds only the tools the hook needs.
 mkdir -p "$work/nosc"
-for tool in bash env dirname sed tee mktemp grep head rm; do ln -s "$(command -v "$tool")" "$work/nosc/$tool"; done
+for tool in bash env dirname sed awk cat sleep tee mktemp grep head rm; do ln -s "$(command -v "$tool")" "$work/nosc/$tool"; done
 ln -sf /bin/rm "$work/nosc/rm" # the real rm: a sandbox may put a guard wrapper first on PATH
 ln -s "$work/bin/uv" "$work/nosc/uv"
 ln -s "$work/bin/java" "$work/nosc/java"
@@ -234,6 +314,7 @@ mkdir -p "$tr_repo/.githooks" "$tr_repo/tools"
 cp "$repo/.githooks/pre-push" "$tr_repo/.githooks/pre-push"
 cp "$repo/tools/py" "$tr_repo/tools/py"
 cp "$repo/.python-version" "$tr_repo/.python-version"
+add_lint "$tr_repo"
 cat >"$tr_repo/gradlew" <<'S'
 #!/usr/bin/env bash
 echo "gradlew in $PWD" >>"$STUB_LOG"
@@ -315,7 +396,7 @@ else
 fi
 # No flock on PATH: gradle runs, unlocked. A real holder of the lock would block a locking hook, so the run finishing proves it.
 mkdir -p "$work/noflock"
-for tool in bash env dirname sed git cat tee mktemp grep head rm; do ln -sf "$(command -v "$tool")" "$work/noflock/$tool"; done
+for tool in bash env dirname sed awk git cat sleep tee mktemp grep head rm; do ln -sf "$(command -v "$tool")" "$work/noflock/$tool"; done
 ln -sf /bin/rm "$work/noflock/rm"
 ln -sf "$work/bin/uv" "$work/noflock/uv"
 ln -sf "$work/bin/java" "$work/noflock/java"

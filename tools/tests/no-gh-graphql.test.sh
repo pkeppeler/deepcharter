@@ -9,6 +9,7 @@
 # Detection is line-based and errs toward over-flagging.
 # One exemption: in tools/mark-ready.sh only, a line that is just a `gh pr ready` call ending `# mac-only: <reason>` (mac_ready), because GitHub's REST API
 # has no ready or draft call; the tool takes that branch only outside a cloud session and uses the session's REST `ccr/` calls there.
+# repo-lint
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"

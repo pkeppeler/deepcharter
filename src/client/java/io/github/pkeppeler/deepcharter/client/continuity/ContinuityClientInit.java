@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.client.continuity;
 
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.continuity.ContinuityEventPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /**
@@ -20,10 +20,9 @@ public final class ContinuityClientInit {
         ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> client.getSoundManager().addListener(RecentSounds.INSTANCE));
         ClientTickEvents.END_CLIENT_TICK.register(ContinuityClient::tick);
-        // The event can fire on a network thread; the sequence and the ear are the client thread's.
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+        ClientDisconnect.onLeave("continuity event", () -> {
             ContinuityClient.forget();
             RecentSounds.INSTANCE.clear();
-        }));
+        });
     }
 }

@@ -1,8 +1,8 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -65,7 +65,7 @@ public final class PodChase {
 
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(PodChase::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> leave(client));
+        ClientDisconnect.onLeave("pod chase camera", () -> leave(Minecraft.getInstance()));
     }
 
     // test-seam: client tests and recorded scenarios stage a first-person cockpit and keep the camera they set, so each
