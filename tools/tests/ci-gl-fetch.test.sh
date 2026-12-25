@@ -5,6 +5,8 @@
 # fails as curl's speed limit does (28), `bad` serves garbage, `gone` 404s (22), any other host serves the rest.
 # Then it runs the client action's install script on a stale image index (#2157), with stub apt and dpkg.
 # Usage: tools/tests/ci-gl-fetch.test.sh
+# Linux only: its stubs use GNU stat. setsid and numfmt stand for that: macOS ships neither, so the hook skips it there aloud.
+# repo-lint: needs setsid numfmt
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

@@ -10,6 +10,7 @@
 # warm scratch Gradle home (daemons are reused); only the SIGINT case uses --no-daemon, because it needs a plain client process.
 # Usage: tools/tests/client-lock.test.sh
 # Debug knobs: WAIT_SECS=<n> shortens each wait (default 120); KEEP_WORK=1 keeps the scratch dir.
+# repo-lint: not-run it starts real Gradle builds
 set -uo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

@@ -3,6 +3,7 @@
 # and real git over a local bare "origin" (the squash and the conflict handling are git's, so they are not faked).
 # Never talks to GitHub.
 # Usage: tools/tests/merge-batch.test.sh
+# repo-lint: not-run its merge tool cases take about 100 s
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"
@@ -132,6 +133,7 @@ echo "merge-pr $*" >>"$LOG"
 case $1 in
   --preflight)
     if [[ -e $ST/pre_fail.$2 ]]; then echo "REFUSED: PR #$2 lacks the review-passed label"; exit 1; fi
+    [[ ! -e $ST/pre_note.$2 ]] || echo "NOTE: PR #$2 owes no cost pair: a note"
     echo "PREFLIGHT OK: PR #$2 at $(cat "$ST/sha.$2")" ;;
   --ci)
     k=$(($(cat "$ST/ci_calls" 2>/dev/null || echo 0) + 1))
@@ -290,8 +292,10 @@ roadmap_on_main() { git --git-dir="$ORIGIN" show refs/heads/main:docs/ROADMAP.md
 # --- green: three PRs, one CI run, one commit per PR ---
 reset
 mkpr 1; mkpr 2; mkpr 3
+: >"$ST/pre_note.2"
 run_b 1 2 3
 exited "green: exit 0" 0
+printed "green: a preflight's note is printed (#2442)" "NOTE: PR #2 owes no cost pair: a note"
 printed "green: summary lists the PRs as merged" "merged:  #1 #2 #3"
 printed "green: nothing dropped, refused or stopped" "dropped: none"
 if [[ $(main_subjects) == "Title 1 (#1)|Title 2 (#2)|Title 3 (#3)|" ]]; then pass "green: main holds one squash commit per PR, in order"; else fail "green: main subjects: $(main_subjects)"; fi
@@ -845,13 +849,8 @@ printed "solo: the reason is said" "a batch of one (--solo): P0 crash on login"
 printed "solo: merged" "merged:  #1"
 
 # --- #2403: client shards that warned they were near the job deadline are listed in the summary, and hold nothing ---
-# The action's own words: the tool matches the start of this message.
+# The action's own words: the tool matches the start of this message (near-deadline-words.test.sh checks the action has them).
 warning_prefix="Client GameTests passed 80%"
-if grep -qF "::warning::$warning_prefix" "$tools/../.github/actions/client-gametest/action.yml"; then
-  pass "near deadline: the client action still warns with the words the tool looks for"
-else
-  fail "near deadline: the client action no longer warns '$warning_prefix': update note_near_deadline in tools/merge-batch.sh"
-fi
 # shard_runs <id:name:conclusion>...: the batch head's check runs. Names and conclusions hold no character JSON escapes.
 shard_runs() {
   local spec id name conclusion list=

@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 import net.minecraft.core.particles.ParticleOptions;
@@ -11,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
@@ -32,11 +35,53 @@ public final class PodCues {
      */
     private static final Map<PodEntity, Long> TOLD_NO_BRAKE = new WeakHashMap<>();
 
+    /** Tick each pod last dropped an ore in its bin. Ephemeral as {@link #LAST_CUE} is. Server thread only. */
+    private static final Map<PodEntity, Long> LAST_DROP = new WeakHashMap<>();
+    /** The pods whose full hold has said so, until there is room again. Ephemeral as well. Server thread only. */
+    private static final Set<PodEntity> TOLD_FULL = Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** How a hit sounds: a crash louder and lower the more of the hull it took (#1700), a blast always the same. */
+    public enum HitSound {
+        CRASH,
+        BLAST
+    }
+
     private PodCues() {}
 
     public static void init() {
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::overloaded);
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::noBrake);
+        PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::roomAgain);
+        PodEvents.ORE_KEPT.register(PodCues::oreKept);
+    }
+
+    /**
+     * One drop in the bin for a slab whose ore the hold kept (#1700), and none so soon after the last that a fast drill
+     * would rattle.
+     */
+    private static void oreKept(PodEntity pod) {
+        long now = pod.level().getGameTime();
+        Long last = LAST_DROP.get(pod);
+        if (last != null && now - last < PodCuesTuning.DEFAULT.oreGapTicks()) {
+            return;
+        }
+        LAST_DROP.put(pod, now);
+        float spread = PodCuesTuning.DEFAULT.orePitchSpread();
+        float pitch = 1f + spread * (2f * pod.getRandom().nextFloat() - 1f);
+        pod.level().playSound(null, pod, DeepSound.CARGO_COLLECT.event(), SoundSource.NEUTRAL, 1f, pitch);
+    }
+
+    /** The first ore {@code pod}'s full hold loses is heard (#1700), and no other until there was room again. */
+    static void oreLost(PodEntity pod) {
+        if (TOLD_FULL.add(pod)) {
+            pod.level().playSound(null, pod, DeepSound.CARGO_FULL.event(), SoundSource.NEUTRAL, 1f, 1f);
+        }
+    }
+
+    private static void roomAgain(PodEntity pod) {
+        if (TOLD_FULL.contains(pod) && pod.cargoUsed() < PodStats.of(pod).cargoSlots()) {
+            TOLD_FULL.remove(pod);
+        }
     }
 
     /**
@@ -50,7 +95,7 @@ public final class PodCues {
             HullCause cause,
             float damage,
             IntFunction<Component> message,
-            DeepSound sound,
+            HitSound sound,
             ParticleOptions burst,
             int burstCount) {
         if (!(pod.level() instanceof ServerLevel level)) {
@@ -69,7 +114,20 @@ public final class PodCues {
                 player.sendOverlayMessage(line);
             }
         }
-        level.playSound(null, pod, sound.event(), SoundSource.NEUTRAL, 1f, 1f);
+        switch (sound) {
+            case CRASH -> {
+                PodCuesTuning tuning = PodCuesTuning.DEFAULT;
+                float weight = tuning.crashWeight(damage / pod.maxHull());
+                level.playSound(
+                        null,
+                        pod,
+                        DeepSound.POD_CRASH.event(),
+                        SoundSource.NEUTRAL,
+                        Mth.lerp(weight, tuning.crashLightVolume(), 1f),
+                        Mth.lerp(weight, tuning.crashLightPitch(), tuning.crashHeavyPitch()));
+            }
+            case BLAST -> level.playSound(null, pod, DeepSound.POD_EXPLOSION.event(), SoundSource.NEUTRAL, 1f, 1f);
+        }
         Vec3 middle = pod.getBoundingBox().getCenter();
         level.sendParticles(burst, middle.x, middle.y, middle.z, burstCount, 0.5, 0.5, 0.5, 0.02);
     }
@@ -131,7 +189,7 @@ public final class PodCues {
         // action-bar: deepcharter.pod.no_brake
         pilot.sendOverlayMessage(noBrakeLine(load));
         TOLD_NO_BRAKE.put(pod, pod.level().getGameTime());
-        // The overload's chime, lower: a load warning, not the hull alarm (the hull is whole until the drop).
+        // The overload's thud, lower: a load warning, not the hull alarm (the hull is whole until the drop).
         SoundPackets.playTo(pilot, DeepSound.CARGO_FULL, SoundSource.NEUTRAL, PodCuesTuning.DEFAULT.noBrakePitch());
     }
 
