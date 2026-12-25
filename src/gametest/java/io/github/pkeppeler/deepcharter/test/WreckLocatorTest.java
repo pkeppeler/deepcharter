@@ -33,6 +33,7 @@ import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
@@ -592,6 +593,7 @@ public class WreckLocatorTest {
         CompletableFuture<Void> save = new CompletableFuture<>();
         ((ChunkHolderAccess) Objects.requireNonNull(chunks.getUpdatingChunkIfPresent(chunk.pack())))
                 .deepcharter$addSaveDependency(save);
+        TestCleanups.onFinish(helper, () -> save.complete(null));
         boolean[] askedTheDisk = {false};
         boolean[] failed = {false};
         FarChunks.Deadline deadline = FarChunks.deadline();
@@ -618,8 +620,7 @@ public class WreckLocatorTest {
                 letGo.run();
                 return;
             }
-            if (chunks.getUpdatingChunkIfPresent(chunk.pack()) != null
-                    || ((ChunkMapAccess) chunks).deepcharter$pendingUnloads().containsKey(chunk.pack())) {
+            if (isInChunkMap(level, chunk)) {
                 deadline.await(helper, level, false, () -> "the chunk " + chunk + " did not unload");
                 return;
             }
@@ -641,6 +642,13 @@ public class WreckLocatorTest {
         });
     }
 
+    /** Whether the chunk map still has {@code chunk}: in use, or waiting to be saved. */
+    private static boolean isInChunkMap(ServerLevel level, ChunkPos chunk) {
+        ChunkMap chunks = level.getChunkSource().chunkMap;
+        return chunks.getUpdatingChunkIfPresent(chunk.pack()) != null
+                || ((ChunkMapAccess) chunks).deepcharter$pendingUnloads().containsKey(chunk.pack());
+    }
+
     /** A chunk that generates while its saved data is still being read is finished, whatever the read says. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
     public void aChunkThatGeneratesWhileItIsBeingReadIsFinished(GameTestHelper helper) {
@@ -653,7 +661,8 @@ public class WreckLocatorTest {
         level.getChunk(chunk.x(), chunk.z());
         FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
-            if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
+            // Gone from the chunk map, not only unloaded: a chunk still in memory is known without the read.
+            if (isInChunkMap(level, chunk)) {
                 deadline.await(helper, level, false, () -> "the chunk " + chunk + " did not unload");
                 return;
             }
