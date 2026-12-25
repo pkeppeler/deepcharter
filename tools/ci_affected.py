@@ -27,6 +27,10 @@ any `src/` path not understood, or an affected set that outweighs half the suite
 (tools/ci_reach.py: by member name through the reference graph, a test class and a hub passing nothing on, at most one game class between
 the change and the test), and:
 
+  - a changed `X.java` of src/main or src/client, still in the tree and changed beyond comments and layout, always runs `XTest` and
+    `XClientTest` when they exist (#2174): a test may reach its class only through an event (a tick, a listener) and name none of its
+    members. It only adds to what the rest selects;
+
   - init or registration code, which no test reaches, runs what its changed lines register; if that reaches no test, the tests of its
     package; if there are none, its side's suites whole (main: both, client: the client's);
   - a lang key runs the tests that reach the Java members whose literals name it (the key, a dotted prefix or a dotted tail), plus the
@@ -92,6 +96,9 @@ _LANG = re.compile(r"^src/lang/[a-z_]+/[\w-]+\.json$")
 # for itself, which then spends 25 to 106 s of its five minutes recompiling (#1788, ADR 0128).
 _COMPILED_JAVA = re.compile(r"^src/(main|client|gametest)/java/.+\.java$")
 _JAVA = re.compile(r"^src/(main|client|gametest)/java/.*/([A-Za-z0-9_-]+)\.java$")
+# The game's own classes, which a test class of the same name plus one of these suffixes is about.
+_GAME_CLASS = re.compile(r"^src/(main|client)/java/.+\.java$")
+_SAME_NAME_SUFFIXES = ("Test", "ClientTest")
 # The progression model (#2294, ADR 0222) reads values from all over the game, further than the graph follows: any change to the game or to
 # a committed balance file runs the classes that hold the balance, and the survey file runs its measurement too.
 _BALANCE = re.compile(r"^(src/main/(?!resources/assets/)|balance/)")
@@ -140,6 +147,14 @@ def test_entrypoints(root: Path) -> frozenset[str]:
 def needs_gradle(changed: list[str]) -> bool:
     """True when a changed path is one a Gradle task reads: anything off the deny list, or a tool a gate or gate check runs."""
     return any(not _DENY.match(p) or _GRADLE_TOOL.match(p) for p in changed)
+
+
+def same_name_tests(changed: list[str], root: Path, texts: Texts) -> frozenset[str]:
+    """The simple names a test of a changed game class would have (module docstring). A deleted class has none, and neither has a
+    package-info.java or a change of comments and layout alone."""
+    games = (p for p in changed if _GAME_CLASS.match(p) and not _PACKAGE_INFO.search(p) and (root / p).is_file())
+    stems = (Path(p).stem for p in games if not _same_code(*texts(p)))
+    return frozenset(stem + suffix for stem in stems for suffix in _SAME_NAME_SUFFIXES)
 
 
 class BaseUnreadable(Exception):
@@ -349,7 +364,7 @@ def _select_assets(graph: reach.Graph, paths: list[str], texts: Texts, out: Sele
         elif relative.startswith("sounds/") and relative.endswith(".ogg"):
             old, new = texts(path[: path.index("/sounds/")] + "/sounds.json")
             events = reach.sound_events_of(new or old, relative[len("sounds/") : -len(".ogg")])
-            units = {relative: [reach.names_sound_event(e) for e in events]} if events else None
+            units = {relative: [reach.names_sound_event(e) for e in sorted(events)]} if events else None
         else:
             units = {relative: [reach.names_asset(relative)]}
         naming = {label: [graph.files_naming(m) for m in matchers] for label, matchers in (units or {}).items()}
@@ -457,6 +472,7 @@ def plan(
             log(f"{relative}: {reason}")
         via: dict[str, str] = {}
         reached = graph.reach(selection.seeds, via, tests_only=selection.tests_only - selection.seeds_changed) | selection.extra_tests
+        same_name = same_name_tests(changed, root, texts)
         for path in sorted(reached & graph.leaves):
             chain = [path]
             while chain[-1] in via and len(chain) < 8:
@@ -468,7 +484,7 @@ def plan(
             )
             log(" <- ".join(Path(p).stem for p in chain) + why)
     else:
-        reached = set()
+        reached, same_name = set(), frozenset()
     reached_names = {Path(p).stem for p in reached}
     if not everything and any(_BALANCE.match(p) and not _PACKAGE_INFO.search(p) for p in changed):
         reached_names.update(_BALANCE_TESTS)
@@ -500,6 +516,10 @@ def plan(
             if added:
                 log(f"{', '.join(added)} (for a change that reaches no test)")
                 chosen = sorted(chosen + added)
+        # After the fall-back, so that these take no room from it: the selection only grows.
+        if not whole and (twins := sorted(same_name & simple.keys())):
+            log(f"{', '.join(twins)} (same name as a changed class)")
+            chosen = sorted(set(chosen) | set(twins))
         weight = sum(shards.weight_of(simple[n], weights, default) for n in chosen)
         total = sum(shards.weight_of(c, weights, default) for c in classes)
         if whole or weight >= FULL_FRACTION * total:
