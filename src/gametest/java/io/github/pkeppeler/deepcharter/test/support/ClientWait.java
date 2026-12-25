@@ -36,8 +36,8 @@ public final class ClientWait {
     private ClientWait() {}
 
     /**
-     * How long a wait with no time of its own lasts: {@link FarChunks#WAIT_SECONDS}, or less where the environment says so. The
-     * weekly evidence run shortens it (tools/evidence_weekly.py), so a broken scenario names its error inside one CI job.
+     * How long a wait with no time of its own lasts: {@link FarChunks#WAIT_SECONDS}, or what the environment says. The weekly
+     * evidence run shortens it (tools/evidence_weekly.py), so a broken scenario names its error inside one CI job.
      */
     private static final int SECONDS = Integer.parseInt(
             System.getenv().getOrDefault("DEEPCHARTER_CLIENT_WAIT_SECONDS", String.valueOf(FarChunks.WAIT_SECONDS)));
