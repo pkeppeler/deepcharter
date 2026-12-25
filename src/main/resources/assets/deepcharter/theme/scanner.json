@@ -82,5 +82,8 @@
   "mapDeepColor": "#4A6CFF",
   "mapRememberedShadeColor": "#48000000",
   "mapScanColor": "#C07CE0FF",
-  "mapPodAwayColor": "#A838F06E"
+  "mapPodAwayColor": "#A838F06E",
+  "mapCrewColor": "#FFFFA34D",
+  "mapCrewHatchColor": "#70FFA34D",
+  "mapCrewHatchPixels": 8
 }

@@ -598,15 +598,16 @@ public final class PodMenu extends SlottedMenu {
     }
 
     private Optional<Component> fuelRefusal(ItemStack stack) {
+        // A wreck's state is synced, so the client predicts this refusal and its click moves what the server's does.
+        if (pod.map(Wrecks::isWreck).orElse(false)) {
+            return Optional.of(PodFuel.wreckRefusal());
+        }
         if (server.isEmpty()) {
             return Optional.empty();
         }
         PodEntity own = server.get().pod();
         if (own.isRemoved()) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
-        }
-        if (Wrecks.isWreck(own)) {
-            return Optional.of(PodFuel.wreckRefusal());
         }
         if (!PodFuelSlot.isReadable(own)) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.fuel_unreadable"));
@@ -732,7 +733,8 @@ public final class PodMenu extends SlottedMenu {
 
     /**
      * Why hold slot {@code window} of the page takes nothing now: past the bay's size, a full bay, or no hold to put it
-     * in.
+     * in. A hold with more in it than its bay takes (a smaller bay, or a bay whose tier got smaller, #2267) takes
+     * nothing more, not even onto a stack, until it fits.
      */
     private Optional<Component> holdRefusal(int window) {
         if (server.isPresent()) {
@@ -747,7 +749,7 @@ public final class PodMenu extends SlottedMenu {
         if (holdIndex(window) >= capacity()) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.past_the_bay", capacity()));
         }
-        if (hold.getItem(window).isEmpty() && occupied() >= capacity()) {
+        if (occupied() > capacity() || (hold.getItem(window).isEmpty() && occupied() >= capacity())) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.hold_full", capacity()));
         }
         return Optional.empty();
@@ -810,11 +812,6 @@ public final class PodMenu extends SlottedMenu {
         if (isStrongbox(slot)) {
             // The locked slots take only what a click puts in them: a shift-click from the pack never falls through
             // to them when the hold is full.
-            return false;
-        }
-        // Vanilla's merge does not ask a slot whether it takes the stack, so a store that takes nothing now (its part
-        // gone, or full) must not be routed to at all.
-        if (isStore(slot) && (!active(slot) || slot.rule().refusal(stack).isPresent())) {
             return false;
         }
         return super.routes(slot, stack);

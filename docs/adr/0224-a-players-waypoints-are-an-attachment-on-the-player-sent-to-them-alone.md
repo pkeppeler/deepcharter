@@ -20,7 +20,7 @@ status: accepted
 ## Considered options
 
 - **A file for each player, as the explored map has.** Rejected: 32 waypoints are under 2 KB, where the map is megabytes.
-- **A saved record of the world, keyed by player.** It would let the server reach a player who is offline, which #2290 may want for a crew's shared ones. Rejected for a player's own: the attachment comes with sync, death and versioning. A shared waypoint is the crew's, so it belongs in the crew's record anyway.
+- **A saved record of the world, keyed by player.** It would let the server reach a player who is offline, which #2290 may want for a crew's shared ones. Rejected for a player's own: the attachment comes with sync, death and versioning. A shared waypoint is the crew's, so it belongs in the crew's record anyway. (It does since #2290: [ADR 0237](0237-a-crews-maps-are-laid-over-each-other-as-they-are-sent-and-never-stored-together.md).)
 - **Keep them on the client, as JourneyMap does.** Rejected for the reasons in [ADR 0219](0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md): they are lost with the computer, and a client cannot tell one world at an address from the next.
 - **New ones only with a pod that has Map memory, or the part in the charter's hands.** Rejected. A player who has just lost that pod deep down has the most use for a mark. The rule would also have to know every pod of the charter, loaded or not, and a player on foot could not see why it refuses. What a new part buys is the map.
 - **Open them for the whole charter when one pod has the part.** Rejected: a charter's record would then hold a player's right, and leaving the charter would take it.

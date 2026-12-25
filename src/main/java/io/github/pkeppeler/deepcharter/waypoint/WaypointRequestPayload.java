@@ -9,7 +9,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 /**
- * Serverbound: what the sender asks for their own waypoints (#2289). It names no player, so nobody can reach another's.
+ * Serverbound: what the sender asks for their own waypoints (#2289), and for those of their crew (#2290). It names no
+ * player and no charter, so nobody can change another's.
  */
 public record WaypointRequestPayload(Request request) implements CustomPacketPayload {
     public static final Type<WaypointRequestPayload> TYPE =
@@ -58,6 +59,24 @@ public record WaypointRequestPayload(Request request) implements CustomPacketPay
                 StreamCodec.composite(ByteBufCodecs.optional(ByteBufCodecs.VAR_INT), Follow::id, Follow::new);
     }
 
+    /** Share one of the sender's own with their charter, or take it back. */
+    public record Share(int id, boolean shared) implements Request {
+        private static final StreamCodec<ByteBuf, Share> CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, Share::id, ByteBufCodecs.BOOL, Share::shared, Share::new);
+    }
+
+    /** Hide a crewmate's, by its number in the charter, from the sender alone, or show it again. */
+    public record ShowCrews(int number, boolean shown) implements Request {
+        private static final StreamCodec<ByteBuf, ShowCrews> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ShowCrews::number, ByteBufCodecs.BOOL, ShowCrews::shown, ShowCrews::new);
+    }
+
+    /** Put a copy of a crewmate's among the sender's own, and hide the crewmate's from them. */
+    public record Keep(int number) implements Request {
+        private static final StreamCodec<ByteBuf, Keep> CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, Keep::number, Keep::new);
+    }
+
     public static final StreamCodec<ByteBuf, WaypointRequestPayload> CODEC = ByteBufCodecs.BYTE
             .<Request>dispatch(
                     request -> switch (request) {
@@ -66,6 +85,9 @@ public record WaypointRequestPayload(Request request) implements CustomPacketPay
                         case Remove _ -> (byte) 2;
                         case Show _ -> (byte) 3;
                         case Follow _ -> (byte) 4;
+                        case Share _ -> (byte) 5;
+                        case ShowCrews _ -> (byte) 6;
+                        case Keep _ -> (byte) 7;
                     },
                     kind -> switch (kind) {
                         case 0 -> Add.CODEC;
@@ -73,6 +95,9 @@ public record WaypointRequestPayload(Request request) implements CustomPacketPay
                         case 2 -> Remove.CODEC;
                         case 3 -> Show.CODEC;
                         case 4 -> Follow.CODEC;
+                        case 5 -> Share.CODEC;
+                        case 6 -> ShowCrews.CODEC;
+                        case 7 -> Keep.CODEC;
                         default -> throw new IllegalArgumentException("no waypoint request has the kind " + kind);
                     })
             .map(WaypointRequestPayload::new, WaypointRequestPayload::request);

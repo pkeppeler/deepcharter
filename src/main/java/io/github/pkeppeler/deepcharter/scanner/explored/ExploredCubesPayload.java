@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.netty.buffer.ByteBuf;
 import java.util.List;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.core.registries.Registries;
@@ -29,13 +30,7 @@ public record ExploredCubesPayload(ResourceKey<Level> level, List<Reading> readi
             ExploredCubesPayload::level,
             Reading.STREAM.apply(ByteBufCodecs.list()),
             ExploredCubesPayload::readings,
-            StreamCodec.composite(
-                            ByteBufCodecs.LONG,
-                            Cube::section,
-                            ByteBufCodecs.byteArray(MAX_CUBE),
-                            Cube::packed,
-                            Cube::new)
-                    .apply(ByteBufCodecs.list()),
+            Cube.CODEC.apply(ByteBufCodecs.list()),
             ExploredCubesPayload::cubes,
             ByteBufCodecs.BOOL,
             ExploredCubesPayload::more,
@@ -43,7 +38,10 @@ public record ExploredCubesPayload(ResourceKey<Level> level, List<Reading> readi
 
     /** One cube, by {@link net.minecraft.core.SectionPos#asLong}. */
     @SuppressWarnings("ArrayRecordComponent") // never compared, and copied by neither side
-    public record Cube(long section, byte[] packed) {}
+    public record Cube(long section, byte[] packed) {
+        static final StreamCodec<ByteBuf, Cube> CODEC = StreamCodec.composite(
+                ByteBufCodecs.LONG, Cube::section, ByteBufCodecs.byteArray(MAX_CUBE), Cube::packed, Cube::new);
+    }
 
     static void register() {
         PayloadTypeRegistry.clientboundPlay().register(TYPE, CODEC);

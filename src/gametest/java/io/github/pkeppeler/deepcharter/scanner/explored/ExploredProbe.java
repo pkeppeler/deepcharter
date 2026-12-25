@@ -48,6 +48,21 @@ public final class ExploredProbe {
         }
     }
 
+    /** Lava as a scanner that tells it apart shows it. */
+    public static Reading lava() {
+        return Reading.LAVA;
+    }
+
+    /** Puts {@code blocks} in the map of {@code player}, who is in play, as {@code reading}. */
+    public static void shown(ServerPlayer player, Iterable<BlockPos> blocks, Reading reading) {
+        ExploredMap map = ExploredMaps.readable(player.level().getServer(), player.getUUID())
+                .orElseThrow();
+        for (BlockPos pos : blocks) {
+            map.remember(
+                    player.level().dimension(), pos, reading, player.level().getGameTime());
+        }
+    }
+
     /** Reads the map saved at {@code file}. */
     public static ExploredProbe read(ServerLevel level, Path file) throws IOException {
         return new ExploredProbe(

@@ -19,6 +19,8 @@ export ST="$work/st" LOG="$work/calls.log"
 # (true|false), tip (branch tips, popped like heads; no file: the current head), runs.<sha> ("id<TAB>status<TAB>conclusion"
 # CI rows of page 1), runs.<sha>.p2 (page 2; its presence makes page 1 report 100 runs), jobs.<id> ("status<TAB>conclusion"),
 # outcome (one per ready call, popped: live, skipped or none; no line: live), branch (the PR's head ref; default 7-branch).
+# For the gate report: body (default "Closes #7"), files (the PR's file lines as the gate's --jq prints them), report_fails
+# (present: the labels read fails). A PR read with any filter but the tool's own pops no head.
 cat >"$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "gh $*" >>"$LOG"
@@ -50,10 +52,11 @@ if [[ $1 == pr && $2 == ready ]]; then
   exit 0
 fi
 [[ $1 == api ]] || exit 1
-method=GET path=
+method=GET path= jq=
 prev=
 for a in "$@"; do
   [[ $prev == -X ]] && method=$a
+  [[ $prev == --jq ]] && jq=$a
   [[ $a == repos/* ]] && path=$a
   prev=$a
 done
@@ -68,6 +71,9 @@ case $method in
     ;;
 esac
 case $path in
+  */pulls/*/files*) cat "$ST/files" 2>/dev/null || true ;;
+  */issues/*/labels*) ;;
+  */contents/*) echo "gh: Not Found (HTTP 404)"; exit 1 ;;
   */actions/runs\?head_sha=*)
     sha=${path#*head_sha=}
     sha=${sha%%&*}
@@ -93,6 +99,11 @@ case $path in
     if [[ -s $ST/tip ]]; then pop "$ST/tip"; else cat "$ST/cur"; fi
     ;;
   */pulls/*)
+    case $jq in
+      '.labels[].name') [[ ! -e $ST/report_fails ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; exit 0 ;;
+      '.body // ""') cat "$ST/body" 2>/dev/null || echo "Closes #7"; exit 0 ;;
+      .head.ref) cat "$ST/branch" 2>/dev/null || echo 7-branch; exit 0 ;;
+    esac
     pop "$ST/heads" >"$ST/cur"
     printf 'open\t%s\t%s\t%s\n' "$(cat "$ST/draft")" "$(cat "$ST/cur")" "$(cat "$ST/branch" 2>/dev/null || echo 7-branch)"
     ;;
@@ -103,7 +114,13 @@ cat >"$work/bin/sleep" <<'STUB'
 #!/usr/bin/env bash
 echo "sleep $*" >>"$LOG"
 STUB
-chmod +x "$work/bin/gh" "$work/bin/sleep"
+# The gate report's cost check reads git: it finds none here, so it asks for the run.
+cat >"$work/bin/git" <<'STUB'
+#!/usr/bin/env bash
+[[ $* == "rev-parse --is-shallow-repository" && -e $ST/shallow ]] && { echo true; exit 0; }
+exit 1
+STUB
+chmod +x "$work/bin/gh" "$work/bin/sleep" "$work/bin/git"
 
 A=$(printf 'a%.0s' {1..40})
 B=$(printf 'b%.0s' {1..40})
@@ -134,11 +151,11 @@ draft_run() {
   printf '%s\tcompleted\tskipped\n' "$id" >>"$ST/runs.$1"
   printf 'completed\tskipped\n' >"$ST/jobs.$id"
 }
-# run [env...]: the tool on PR 7 in ccr mode with short bounds; sets rc, out (stdout and stderr).
+# run [env...]: the tool on PR $target (default 7) in ccr mode with short bounds; sets rc, out (stdout and stderr).
 run() {
   rc=0
   out=$(env PATH="$work/bin:$PATH" CLAUDE_CODE_REMOTE=true MARK_READY_POLL=1 MARK_READY_REGISTER_MAX=3 \
-    MARK_READY_LIVE_MAX=5 MARK_READY_SKIP_GRACE=1 "$@" bash "$script" 7 2>&1) || rc=$?
+    MARK_READY_LIVE_MAX=5 MARK_READY_SKIP_GRACE=1 "$@" bash "$script" "${target:-7}" 2>&1) || rc=$?
   printf '%s\n' "$out" >"$work/out"
 }
 READY="api -X POST $R/pulls/7/ccr/ready_for_review"
@@ -274,7 +291,7 @@ mv "$ST/runs.$A" "$ST/runs.$A.p2"
 run
 check "page 2: exit 0" 0 "$rc"
 has "page 2: read page 2" "page=2" "$LOG"
-check "page 2: never --paginate" 0 "$(count_of --paginate)"
+check "page 2: the run and job reads never --paginate" 0 "$(grep -F -- --paginate "$LOG" | grep -c actions/ || true)"
 
 # 12. A head that keeps moving fails after the restart bound.
 setup "$A" "$B" "$C" "$D" "$E"
@@ -282,6 +299,64 @@ run MARK_READY_RESTARTS=2
 check "keeps moving: exit 1" 1 "$rc"
 has "keeps moving: says so" "the head moved 3 times" "$work/out"
 check "keeps moving: no ready call" 0 "$(count_of "$READY")"
+
+# 12b. The gate report (#2219): what the merge would refuse is printed before the ready call, as a warning only.
+setup "$A"
+draft_run "$A"
+run
+has "report: a clean PR says so" "body, label and file checks pass on ${A:0:9}" "$work/out"
+check "report: a clean PR has no warning" 0 "$(grep -c WARNING "$work/out" || true)"
+# A PR number above every check's first number, so the cost pair and gate sweep apply.
+setup "$A"
+draft_run "$A"
+printf 'modified\tsrc/main/resources/data/deepcharter/worldgen/noise/x.json\t\nmodified\tgradle/keybind-gate.gradle.kts\t\n' >"$ST/files"
+echo "nothing closes" >"$ST/body"
+target=9000
+run
+target=
+check "report: refusals do not stop the ready call" "0 1" "$rc $(count_of "$R/pulls/9000/ccr/ready_for_review")"
+has "report: the cost pair" "WARNING: the merge will refuse: it changes worldgen" "$work/out"
+has "report: the gate sweep" "WARNING: the merge will refuse: it changes gate code" "$work/out"
+has "report: the demo, after an earlier refusal" "WARNING: the merge will refuse: it changes in-game code" "$work/out"
+has "report: the closing reference" "has no closing reference" "$work/out"
+has "report: says what to do about a cost pair" "start it at the last head that changes worldgen" "$work/out"
+check "report: a full clone says nothing of its history" 0 "$(grep -c shallow\  "$work/out" || true)"
+check "report: printed before the ready call" 1 "$(awk '/WARNING/ { w = 1 } /marking .* ready/ { print w + 0; exit }' "$work/out")"
+setup "$A"
+draft_run "$A"
+: >"$ST/report_fails"
+run
+check "report: an unreadable read does not stop the ready call" "0 1" "$rc $(count_of "$READY")"
+has "report: says the checks could not run" "could not run the merge gate's body checks:" "$work/out"
+has "report: says why" "it has no readable labels" "$work/out"
+check "report: claims no refusal it does not know of" 0 "$(grep -c 'will refuse' "$work/out" || true)"
+# A shallow clone: the wait for its history is announced before the checks.
+setup "$A"
+draft_run "$A"
+: >"$ST/shallow"
+echo "nothing closes" >"$ST/body"
+run
+has "report: a shallow clone says the fetch may take minutes" "this clone is shallow: a worldgen PR's cost check" "$work/out"
+check "report: says it before the checks" 1 "$(awk '/this clone is shallow/ { s = 1 } /WARNING/ { print s + 0; exit }' "$work/out")"
+check "report: no cost pair advice when no cost pair is missing" 0 "$(grep -c 'cost pair takes' "$work/out" || true)"
+# A check that crashes, in a copy of the tool: it is not a pass.
+cp -R "$(dirname "$script")" "$work/tools"
+printf '\ncheck_demo() { exit 127; }\n' >>"$work/tools/lib/pr-body-checks.sh"
+setup "$A"
+draft_run "$A"
+real=$script script=$work/tools/mark-ready.sh
+run
+script=$real
+check "report: a crashed check does not stop the ready call" "0 1" "$rc $(count_of "$READY")"
+has "report: a crashed check is named" "could not check check_demo" "$work/out"
+check "report: a crashed check is no pass" 0 "$(grep -c 'checks pass' "$work/out" || true)"
+# A branch with no issue number asks for no issue's labels.
+setup "$A"
+draft_run "$A"
+echo no-number >"$ST/branch"
+run
+has "report: the branch is refused" "has head branch 'no-number'" "$work/out"
+check "report: no issue's labels are read" 0 "$(count_of "/issues/")"
 
 # 13. Usage.
 rc=0

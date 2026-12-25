@@ -100,6 +100,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private TerminalView view;
     private ComponentTrack selected = ComponentTrack.values()[0];
+    /** Whether a part that is of no use yet was asked for once: a second press buys it. */
+    private boolean confirming;
     /** Whether the last layout shows the fuses in the right column. */
     private boolean showsFuses;
     /** The fuse rows' labels as last laid out, so {@link #tick} rebuilds them when the account or the pack changes. */
@@ -488,6 +490,11 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         }
         switch (shown.state()) {
             case FOR_SALE -> {
+                if (confirming) {
+                    wordings.add(Component.translatable("screen.deepcharter.upgrade.alone", Money.format(price)));
+                    wordings.add(Component.translatable("screen.deepcharter.upgrade.alone_short", Money.format(price)));
+                    tips.add(Component.translatable("screen.deepcharter.upgrade.alone.tip"));
+                }
                 if (held > 0) {
                     long credit = UpgradePrices.tradeIn(offer.track(), held);
                     for (Component note : List.of(
@@ -719,6 +726,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private void select(ComponentTrack track) {
         selected = track;
+        confirming = false;
         fusesAsked = Optional.of(false);
         rebuildWidgets();
     }
@@ -730,7 +738,20 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 .setScreen(new RecipeConsoleScreen(this, PartUnits.unit(track), CatalogueState.Mode.RECIPES));
     }
 
+    /** The crew map shows a pilot who is alone on their charter nothing, so it asks twice of them. */
+    private static boolean isOfNoUseYet(ComponentTrack track) {
+        return track == ComponentTrack.MAP_CREW
+                && ClientCharter.view().filter(charter -> charter.people() <= 1).isPresent();
+    }
+
     private void buy(ComponentTrack track, int tier) {
+        if (!confirming && isOfNoUseYet(track)) {
+            confirming = true;
+            rebuildWidgets();
+            return;
+        }
+        confirming = false;
+
         CompoundTag args = new CompoundTag();
         args.putString(UpgradeTerminal.TRACK_KEY, track.id());
         args.putInt(UpgradeTerminal.TIER_KEY, tier);

@@ -25,6 +25,15 @@ final class ExploredSender {
         open = now.open();
     }
 
+    boolean isOpen() {
+        return open;
+    }
+
+    /** Whether the client has all there was of its player's own map when it asked. */
+    boolean isFilled() {
+        return toldFilled;
+    }
+
     void tick(ServerPlayer player, ExploredMap map) {
         if (open
                 && player.getVehicle() instanceof PodEntity pod

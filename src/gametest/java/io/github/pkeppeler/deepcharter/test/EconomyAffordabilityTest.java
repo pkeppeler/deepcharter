@@ -94,9 +94,10 @@ public class EconomyAffordabilityTest {
             // A layer 3 item (#1194): a minute of suit.
             Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.106, 0.21)),
             // The hand tools below layer 1 (#1647, ADR 0131): very dear, so the Mole stays the way down.
-            // (A) Twice the tier 3 pod drill, whose price #2267 raised, is nearly five dives.
+            // (A) Twice the tier 3 pod drill, whose price #2267 raised, is nearly five dives, and the rock drill at
+            // $16,000 is 9.2.
             Map.entry(Consumable.HAND_DRILL, new Target(true, 1.91, 5)),
-            Map.entry(Consumable.ROCK_DRILL, new Target(true, 9.3, 14.4)));
+            Map.entry(Consumable.ROCK_DRILL, new Target(true, 9, 14.4)));
 
     /** #2195: the handbook says any four ores pay for the first scanner, so four of the cheapest must. */
     @GameTest

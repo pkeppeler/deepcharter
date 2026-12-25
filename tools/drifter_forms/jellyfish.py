@@ -49,7 +49,7 @@ TEAL_ALPHA = 92
 
 
 def ring_apothem(h):
-    return APOTHEM * math.sqrt(max(0.04, 1 - (h / 17.0) ** 2.2))
+    return APOTHEM * math.sqrt(max(0.04, 1 - math.pow(h / 17.0, 2.2)))
 
 
 def lobe_edge(fu):

@@ -123,15 +123,13 @@ public record UpgradeTuning(
     }
 
     /**
-     * Trial values of #2267, not agreed yet: each price and effect is what the balance model needs to keep the hard
-     * ranges of balance/limits.txt. The scanner's and the map parts' prices are the user's (#2264). The notes on single
-     * tracks below still give the reasons of the older prices.
+     * The prices and effects the user agreed to in #2267. Each one is what the balance model needs to keep the hard
+     * ranges of balance/limits.txt: a tier has to pay for itself in haul, reach or survival. The scanner's and the map
+     * parts' prices are the user's own (#2264).
      *
-     * <p>The prices were the original's dollars times 1/4 (SPEC section 4: "scaled to fit"). Every tier is sold, tier 1
-     * at what it cost before it was a crafted unit (#2195). The exception is the scanner's: at $100 it costs less than
-     * the first haul of a stock Mole in layer 1 (about $123, EconomyAffordabilityTest), so the first sale always buys
-     * something. Each tier up costs about the 2.5 to 5 times the one below that the original's ladder has. The tiers
-     * beyond what layers 1 and 2 pay for keep that ladder, and are for the M3 play-test to tune.
+     * <p>Every tier is sold. The scanner's tier 1 costs less than the first haul of a stock Mole in layer 1
+     * (EconomyAffordabilityTest), so the first sale always buys something. The tiers beyond what layers 1 to 3 pay for
+     * climb about 4 times a tier, and are for the M3 play-test to tune.
      */
     private static Map<ComponentTrack, Tiers> defaultTracks() {
         Map<ComponentTrack, Tiers> tracks = new EnumMap<>(ComponentTrack.class);
@@ -164,10 +162,9 @@ public record UpgradeTuning(
                 ComponentTrack.CARGO_BAY,
                 new Tiers(List.of(7f, 10f, 14f, 20f, 28f, 40f), List.of(0L, 200L, 1600L, 3500L, 12000L, 50000L)));
         // Invented: the original has no scanner and no lights. The scanner's tier 1 is the first buy (#2195): $100,
-        // under one first haul. Tier 2, $500, is the thermal tier that marks lava (#300): priced with the other tier 2
-        // parts, it takes two runs in layer 2 at most (EconomyAffordabilityTest), and a Mole can fit it. Lights are
-        // the cheaper part, a quarter of the first guess. The scanner's value is its tier number: what each tier sees
-        // is ScannerTuning's areas (#1507). Tier 5 takes the standard ladder's next price.
+        // under one first haul. Tier 2, $500, is the thermal tier that marks lava (#300): it takes two runs in
+        // layer 2 at most (EconomyAffordabilityTest), and a Mole can fit it. The scanner's value is its tier number:
+        // what each tier sees is ScannerTuning's areas (#1507).
         tracks.put(
                 ComponentTrack.SCANNER,
                 new Tiers(List.of(0f, 1f, 2f, 3f, 4f, 5f), List.of(0L, 100L, 500L, 1250L, 5000L, 25000L)));
@@ -181,28 +178,23 @@ public record UpgradeTuning(
         // PodLinerTuning. Both tiers fit a Mole (cap 2). A layer 2 buy each (EconomyAffordabilityTest).
         tracks.put(ComponentTrack.LINER, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 900L, 2000L)));
         // Invented (#373): the seep sounder has no stock part. Its value is the tier number; what each tier does is in
-        // PodSounderTuning. Both tiers fit a Mole (cap 2). Tier 1 is about a layer 2 run.
+        // PodSounderTuning. Both tiers fit a Mole (cap 2).
         tracks.put(ComponentTrack.SOUNDER, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 800L, 2000L)));
         // Invented (#378): the breach brace has no stock part. One tier, 1 for "fitted"; what it does is in
-        // PodBraceTuning. $200 is two stock layer-1 runs, and the crust it answers ends layer 1.
+        // PodBraceTuning. The crust it answers ends layer 1, so it is a layer 1 buy.
         tracks.put(ComponentTrack.BRACE, new Tiers(List.of(0f, 1f), List.of(0L, 400L)));
         // Invented (#482, #712): the heat shield has no stock part. Its value is the tier number; what each tier does
-        // is in PodHeatShieldTuning. Tier 2, the best a Mole takes, is priced with the other tier 3 parts and tier 3, a
-        // Prospector's, at $2,500: two layer 2 runs of a Prospector with tier 3 parts, about two Prospector
-        // restores (EconomyAffordabilityTest).
+        // is in PodHeatShieldTuning. Tier 2 is the best a Mole takes; tier 3 is a Prospector's.
         tracks.put(ComponentTrack.HEAT_SHIELD, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 1500L, 3000L, 6000L)));
         // Invented (#1666): the coolant system has no stock part. Its value is the tier number; what each tier does is
-        // in PodCoolantTuning, and its canisters are the pump's. Tier 1 is a Deep Claim buy like the sounder; tiers 2
-        // and 3 take the standard ladder's $500 and $1,250 (EconomyAffordabilityTest).
+        // in PodCoolantTuning, and its canisters are the pump's. Tier 1 is a Deep Claim buy like the sounder.
         tracks.put(ComponentTrack.COOLANT, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 800L, 1600L, 3500L)));
         // Invented (#502): every pod ships with the stock console (tier 0). Its value is the share of the signal
         // decay's distance from the floor that is left (SignalDecayTuning): 1 is the stock reach, 0 is none, so the top
-        // tier is immune and a Mole (cap 2) cannot reach it. Tiers 2 ($500) and 3 ($1,250) are priced with the other
-        // parts' tiers 2 and 3.
+        // tier is immune and a Mole (cap 2) cannot reach it.
         tracks.put(ComponentTrack.CONSOLE, new Tiers(List.of(1f, 0.6f, 0.3f, 0f), List.of(0L, 500L, 1200L, 3000L)));
         // Invented (#1676): the wreck locator has no stock part. Its value is the tier number; each tier's reach and
-        // what it finds are in WreckTuning. Tier 2, which finds any charter's wreck, is $750, between the tier 2
-        // scanner ($500) and the sounder's tier 2 ($1,000): one salvaged hold pays it back.
+        // what it finds are in WreckTuning. Tier 2 finds any charter's wreck.
         tracks.put(ComponentTrack.LOCATOR, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 400L, 1500L)));
         // Invented (#1028): the passive listener has no stock part, one tier, 1 for "fitted"; what it hears is in
         // ListeningTuning. It is a layer 3 buy for a Prospector crew, so its price is held by
@@ -214,9 +206,8 @@ public record UpgradeTuning(
         tracks.put(ComponentTrack.STRONGBOX, new Tiers(List.of(0f, 1f), List.of(0L, 0L)));
         tracks.put(ComponentTrack.FOSSIL_SENSOR, new Tiers(List.of(0f, 1f), List.of(0L, 0L)));
         // Invented (#1275): the return gauge has no stock part. Its value is the tier number; what each does is in
-        // ReturnGauge. Tier 1, $500, is priced with the other tier 2 parts, a layer 2 buy, where a climb home first
-        // takes a real share of the tank; tier 2, the chime, takes the standard ladder's next price. Both fit a Mole
-        // (cap 2).
+        // ReturnGauge. Tier 1 is a layer 2 buy, where a climb home first takes a real share of the tank; tier 2 is
+        // the chime. Both fit a Mole (cap 2).
         tracks.put(ComponentTrack.RETURN_GAUGE, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 700L, 1700L)));
         // Invented (#2264, the user's prices of 2026-12-23, first guesses): the map parts have no stock part, one tier
         // each, 1 for "fitted"; what each shows is in MapFeatures. Map memory is a layer 1 buy, and the two over it are
@@ -224,6 +215,9 @@ public record UpgradeTuning(
         tracks.put(ComponentTrack.MAP_MEMORY, new Tiers(List.of(0f, 1f), List.of(0L, 250L)));
         tracks.put(ComponentTrack.MAP_ABOVE, new Tiers(List.of(0f, 1f), List.of(0L, 750L)));
         tracks.put(ComponentTrack.MAP_OUTLINES, new Tiers(List.of(0f, 1f), List.of(0L, 1000L)));
+        // The crew map (#2290, the user's price): one pilot's buy shows them the whole crew's exploring. It
+        // costs what a Prospector's restore does, which a pilot in a Mole buys first.
+        tracks.put(ComponentTrack.MAP_CREW, new Tiers(List.of(0f, 1f), List.of(0L, 2500L)));
         return tracks;
     }
 }
