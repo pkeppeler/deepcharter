@@ -8,7 +8,9 @@
 # other lowercase folder name works too, one level of nesting at most (`looks/dusk-company`).
 #
 # Uses git plumbing only (hash-object, mktree, commit-tree, push). It never checks
-# out pr-media and never touches your working tree or index. The push is a plain
+# out pr-media and never touches your working tree or index. It works in a temporary
+# bare repository that fetches only the tip commit and its trees (#2459): pr-media holds
+# every picture ever published, and your clone gets no shallow boundary or filter. The push is a plain
 # fast-forward, never forced; if another publisher moved the tip first, it rebuilds on
 # the new tip, re-runs every guard and retries a few times with a jittered backoff.
 # Files already under <pr-number>/ are kept unless a new file has the same name; other PRs' folders are kept as they are. It runs
@@ -60,6 +62,28 @@ done
 # by the current directory's prefix, which would hide other entries.
 cd "$(git rev-parse --show-toplevel)"
 
+# The temporary repository lives under this clone's git dir, so an `includeIf "gitdir:..."` in your global config covers it
+# too. It gets this clone's author and committer, and the clone-local settings that reach the remote. A token passed as
+# GIT_CONFIG_* (record-evidence.yml) is inherited.
+author=$(git var GIT_AUTHOR_IDENT)
+committer=$(git var GIT_COMMITTER_IDENT)
+media=$(mktemp -d "$(git rev-parse --absolute-git-dir)/pr-media.XXXXXX")
+trap 'rm -rf "$media"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+git init -q --bare "$media"
+# Exit 1 is "no key matches"; a config that cannot be read has already failed `git var` above.
+git config --local --includes -z --get-regexp '^(credential|url|http)\.|^core\.sshcommand$|^remote\.'"$remote"'\.(url|pushurl|proxy|receivepack|uploadpack)$' \
+  >"$media/carried" || [[ $? -eq 1 ]]
+while IFS= read -r -d '' entry; do
+  git config --file "$media/config" --add "${entry%%$'\n'*}" "${entry#*$'\n'}"
+done <"$media/carried"
+export GIT_AUTHOR_NAME="${author% <*}" GIT_COMMITTER_NAME="${committer% <*}"
+author=${author#*<} committer=${committer#*<}
+export GIT_AUTHOR_EMAIL="${author%>*}" GIT_COMMITTER_EMAIL="${committer%>*}"
+# Every git call from here on works in the temporary repository. The working directory stays, so relative paths hold.
+export GIT_DIR=$media
+
 # The branch must exist; the tip is fetched fresh on every attempt below.
 git ls-remote --exit-code --heads "$remote" "$branch" >/dev/null 2>&1 \
   || { echo "no ${branch} branch on ${remote}: create the orphan branch ${branch} first" >&2; exit 1; }
@@ -68,6 +92,9 @@ git ls-remote --exit-code --heads "$remote" "$branch" >/dev/null 2>&1 \
 typed_entries() {
   git ls-tree "$@" | awk -F'\t' '{ split($1, meta, " "); print meta[2] " " $2 }' | LC_ALL=C sort
 }
+
+# --missing: the old files' blobs were never fetched, and without it mktree asks the remote for each one.
+tree_of() { git mktree --missing; }
 
 # Rebuilds the new tree on the fetched tip and re-runs every guard: sets $commit, or exits on a refusal.
 build_commit() {
@@ -82,11 +109,11 @@ build_commit() {
   fi
   for i in "${!files[@]}"; do
     name=${names[$i]}
-    blob=$(git hash-object -w -- "${files[$i]}")
+    blob=$(git hash-object -w --no-filters -- "${files[$i]}")
     entries=$(printf '%s\n' "$entries" | awk -F'\t' -v n="$name" '$2 != n && NF')
     entries=$(printf '%s\n100644 blob %s\t%s\n' "$entries" "$blob" "$name" | awk 'NF')
   done
-  pr_tree=$(printf '%s\n' "$entries" | git mktree)
+  pr_tree=$(printf '%s\n' "$entries" | tree_of)
 
   # A nested folder (<top>/<leaf>) sits in a <top>/ tree: its existing entries minus <leaf>/, plus the new subtree.
   top=$pr
@@ -100,12 +127,12 @@ build_commit() {
       top_entries=$(git ls-tree "${tip}:${top}" | awk -F'\t' -v n="$leaf" '$2 != n && NF')
       old_top_entries=$(typed_entries "${tip}:${top}")
     fi
-    top_tree=$(printf '%s\n040000 tree %s\t%s\n' "$top_entries" "$pr_tree" "$leaf" | awk 'NF' | git mktree)
+    top_tree=$(printf '%s\n040000 tree %s\t%s\n' "$top_entries" "$pr_tree" "$leaf" | awk 'NF' | tree_of)
   fi
 
   # New root tree: the existing root minus <top>/, plus the new subtree.
   root=$(git ls-tree --full-tree "$tip" | awk -F'\t' -v n="$top" '$2 != n && NF')
-  root_tree=$(printf '%s\n040000 tree %s\t%s\n' "$root" "$top_tree" "$top" | awk 'NF' | git mktree)
+  root_tree=$(printf '%s\n040000 tree %s\t%s\n' "$root" "$top_tree" "$top" | awk 'NF' | tree_of)
 
   # Guard: the new root must hold every top-level entry the old one did, and <pr>/
   # must keep every old file (a replaced file keeps its name, so it is still there).
@@ -131,7 +158,7 @@ lost_race() {
 max_attempts=5
 attempt=1
 while :; do
-  if git fetch -q "$remote" "refs/heads/${branch}"; then
+  if git fetch -q --no-tags --depth=1 --filter=blob:none "$remote" "refs/heads/${branch}"; then
     build_commit
     if push_err=$(git push -q "$remote" "${commit}:refs/heads/${branch}" 2>&1); then
       break

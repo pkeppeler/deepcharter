@@ -38,6 +38,9 @@ make_remote() { # fresh bare repo with main and an orphan pr-media holding 1/old
     "$real_git" commit -q -m "PR media: #1"
   )
   "$real_git" clone -q --bare "$work/seed" "$bare"
+  # As GitHub does: a filtered fetch is honoured, and a single blob can be asked for, so a lazy fetch would succeed.
+  "$real_git" -C "$bare" config uploadpack.allowFilter true
+  "$real_git" -C "$bare" config uploadpack.allowAnySHA1InWant true
   "$real_git" clone -q "$bare" "$work/clone"
 }
 
@@ -246,7 +249,8 @@ if [[ \$1 == push ]]; then
     echo "fatal: Authentication failed" >&2
     exit 128
   fi
-  if [[ \$n -le \${RIVALS:-0} ]]; then
+  if [[ \$n -le \${RIVALS:-0} ]]; then (
+    unset GIT_DIR # the tool's temporary repository; the rival works on the remote
     tip=\$("$real_git" -C "$bare" rev-parse pr-media)
     blob=\$(echo rival | "$real_git" -C "$bare" hash-object -w --stdin)
     sub=\$(printf '100644 blob %s\trival.png\n' "\$blob" | "$real_git" -C "$bare" mktree)
@@ -259,7 +263,7 @@ if [[ \$1 == push ]]; then
     rival=\$("$real_git" -C "$bare" commit-tree "\$tree" -p "\$tip" -m "rival push")
     "$real_git" -C "$bare" update-ref refs/heads/pr-media "\$rival"
     echo "\$rival" >"$work/rival"
-  fi
+  ) fi
 fi
 exec "$real_git" "\$@"
 STUB
@@ -336,7 +340,55 @@ snapshot() { (cd "$work/clone" && "$real_git" status --porcelain && "$real_git" 
 snapshot_before=$(snapshot)
 run 3 "$work/files/a.gif"
 check "publish from a dirty clone succeeds" $?
-check "working tree, index and HEAD are untouched" "$([[ $(snapshot) == "$snapshot_before" ]]; echo $?)"
+check "working tree, index and HEAD are untouched" "$(if [[ $(snapshot) == "$snapshot_before" ]]; then echo 0; else echo 1; fi)"
+
+# --- the light fetch (#2459): the tip and its trees only, and no trace of it in the caller's clone ---
+make_remote
+run 1 "$work/files/b.mp4" # a second commit, so the tip has history a full fetch would bring
+"$real_git" -C "$work/clone" fetch -q origin # the clone already holds pr-media, as on the Mac
+tip_before=$("$real_git" -C "$bare" rev-parse pr-media)
+state() {
+  cat "$work/clone/.git/config"
+  "$real_git" -C "$work/clone" for-each-ref
+  "$real_git" -C "$work/clone" count-objects -v
+  (cd "$work/clone/.git" && ls)
+}
+state_before=$(state)
+rm -f "$work/packets"
+# Folder 1 holds old.png and b.mp4: the new tree lists both, and neither may be fetched.
+(cd "$work/clone" && GIT_TRACE_PACKET=$work/packets "$script" 1 "$work/files/a.gif") >"$work/out" 2>"$work/err"
+check "a traced publish succeeds" $?
+check "the fetch asks for depth 1" "$(grep -q 'fetch> deepen 1$' "$work/packets"; echo $?)"
+check "the fetch asks for no blobs" "$(grep -q 'fetch> filter blob:none' "$work/packets"; echo $?)"
+wants=0
+for old in old mp4-one; do
+  if grep -qF "want $(blob_of "$old")" "$work/packets"; then wants=1; fi
+done
+check "no published file's blob is asked of the remote" "$wants"
+check "the published commit's parent is the old tip" \
+  "$(if [[ $("$real_git" -C "$bare" rev-parse pr-media^) == "$tip_before" ]]; then echo 0; else echo 1; fi)"
+check "the caller's config, refs, objects and git dir are untouched" "$(if [[ $(state) == "$state_before" ]]; then echo 0; else echo 1; fi)"
+check "the remote holds every blob of the new tip" \
+  "$("$real_git" -C "$bare" rev-list --objects pr-media >/dev/null 2>&1; echo $?)"
+
+# A refusal or a failure removes the temporary repository too.
+left() { find "$work/clone/.git" -maxdepth 1 -name 'pr-media.*' | wc -l | tr -d ' '; }
+make_remote
+guarded $'\t1$' 7 "$work/files/a.gif" || true
+check "a refused publish leaves no temporary repository" "$(if [[ $(left) == 0 ]]; then echo 0; else echo 1; fi)"
+
+# The clone's own settings reach the temporary repository: its identity, and a URL rewrite the remote needs.
+make_remote
+"$real_git" -C "$work/clone" config user.name "Local Person"
+"$real_git" -C "$work/clone" config user.email local@example.com
+"$real_git" -C "$work/clone" config remote.origin.url rewritten:bare.git
+"$real_git" -C "$work/clone" config "url.$work/.insteadOf" rewritten:
+(cd "$work/clone" && env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+  "$script" 7 "$work/files/a.gif") >"$work/out" 2>"$work/err"
+check "publish with a clone-local identity and URL rewrite succeeds" $?
+who=$("$real_git" -C "$bare" log -1 --format='%an <%ae> %cn <%ce>' pr-media)
+check "the commit carries the clone's identity" \
+  "$(if [[ $who == "Local Person <local@example.com> Local Person <local@example.com>" ]]; then echo 0; else echo 1; fi)"
 
 if [[ $failures -gt 0 ]]; then
   echo "$failures check(s) failed"
