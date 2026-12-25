@@ -17,6 +17,7 @@ TOOLS = Path(__file__).resolve().parent.parent
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 
+import libm_nudge  # noqa: E402
 import pngio  # noqa: E402
 import terminal_concepts  # noqa: E402
 
@@ -159,6 +160,9 @@ class Panel(unittest.TestCase):
 
     def test_the_generator_has_nothing_to_rewrite(self):
         self.assertEqual([], terminal_concepts.check(), "run `tools/py tools/terminal_concepts.py` to rewrite the panel")
+
+    def test_a_platform_that_rounds_the_last_digit_either_way_makes_the_committed_sprites(self):
+        self.assertEqual([], libm_nudge.failed_checks("terminal_concepts.py"))
 
 
 class Font(unittest.TestCase):

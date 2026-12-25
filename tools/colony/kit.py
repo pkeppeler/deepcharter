@@ -5,6 +5,7 @@ A kit block is one of a few kinds (cube, facing, pillar). Its textures are recip
 drawn by tools/textures/texgen.py into textures/block/colony/. The display-only pieces (the statue, sheave wheels, the trussed
 conveyor) are states of one block, colony_sculpture, which is never placed: block-display entities draw it, scaled and turned.
 """
+import math
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -199,7 +200,7 @@ def brace(texture: str) -> Model:
     """A 45-degree lattice brace rising toward the north: one member along the block's diagonal, so braces set diagonally in a
     line join end to end."""
     t = {"lattice": tex(texture), "end": tex(texture + "_end"), "particle": tex(texture)}
-    half = 8 * 2 ** 0.5
+    half = 8 * math.pow(2, 0.5)
     return Model(t, [
         Box((3, 3, 8 - half), (13, 13, 8 + half), {"*": "#lattice", "north": "#end", "south": "#end"}, rotation=(45, 0, 0)),
     ], ambient_occlusion=False)
