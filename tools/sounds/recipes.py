@@ -1424,11 +1424,11 @@ def signal_crackle():
     out = [0.0] * dsp.seconds(0.3)
     at = 0.0
     while at < 0.14:
-        _place(out, at, _tick(rng, 0.03, rng.uniform(900, 2100), 0.003), rng.uniform(0.4, 1.0))
+        _place(out, at, _tick(rng, 0.03, rng.uniform(800, 1500), 0.005), rng.uniform(0.4, 1.0))
         at += 0.008 + 0.03 * rng.random()
     count = dsp.seconds(0.13)
     _place(out, 0.01, dsp.fade(dsp.filt(dsp.noise(rng, count), "bp", 1300, 1.0), 0.01, 0.06), 0.3)
-    return dsp.normalize(dsp.widen(dsp.fade(out, 0.001, 0.03), 4), 0.45)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 2600, 0.7), 0.001, 0.03), 4), 0.45)
 
 
 def signal_lost():
