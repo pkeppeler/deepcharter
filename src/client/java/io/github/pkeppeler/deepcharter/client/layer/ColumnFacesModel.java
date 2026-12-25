@@ -55,6 +55,9 @@ final class ColumnFacesModel implements BlockStateModel {
 
     private static final float CELL = 16f;
 
+    private static final int SIDEWAYS =
+            bit(Direction.NORTH) | bit(Direction.SOUTH) | bit(Direction.WEST) | bit(Direction.EAST);
+
     private final BlockStateModel plain;
     private final BlockStateModel columns;
     private final Material.Baked body;
@@ -183,7 +186,10 @@ final class ColumnFacesModel implements BlockStateModel {
         }
         if (open != 0) {
             int sides = open;
-            emitter.pushTransform(quad -> facesOpen(quad, sides, light));
+            // The body of a rock open on every side is a post that a look goes round, so it also needs its ledges,
+            // where a drum of the column stands off the one it meets: at a cross-joint and at the block's ends (#2510).
+            boolean pillar = (sides & SIDEWAYS) == SIDEWAYS;
+            emitter.pushTransform(quad -> facesOpen(quad, sides, light, pillar));
             // One look for a whole column of blocks, or each would turn and shift its own piece and a wall seen from
             // above would read as loose shards.
             random.setSeed(state.getSeed(pos.atY(0)));
@@ -264,9 +270,9 @@ final class ColumnFacesModel implements BlockStateModel {
     /**
      * Keeps a column's face that can be seen from an open side, and gives it the light of the side it looks to most:
      * a flank that does not look away from the side, since the columns of a floor show theirs down the grooves, and
-     * an end that looks to it.
+     * an end that looks to it. A pillar also keeps its ledges.
      */
-    private static boolean facesOpen(MutableQuadView quad, int open, int[] light) {
+    private static boolean facesOpen(MutableQuadView quad, int open, int[] light, boolean pillar) {
         Vector3fc normal = quad.faceNormal();
         float most = Math.abs(normal.y()) > TOWARDS ? TOWARDS : -TOWARDS;
         Direction towards = null;
@@ -277,11 +283,19 @@ final class ColumnFacesModel implements BlockStateModel {
                 towards = side;
             }
         }
-        if (towards == null) {
+        int lit;
+        if (towards != null) {
+            lit = light[towards.ordinal()];
+        } else if (pillar && Math.abs(normal.y()) > 1 - TOWARDS) {
+            lit = 0;
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                lit = LightCoordsUtil.max(lit, light[side.ordinal()]);
+            }
+        } else {
             return false;
         }
         // Occlusion is read from the block's own cell, which is rock: it would turn every flank black.
-        quad.ambientOcclusion(TriState.FALSE).minLightmap(light[towards.ordinal()]);
+        quad.ambientOcclusion(TriState.FALSE).minLightmap(lit);
         return true;
     }
 

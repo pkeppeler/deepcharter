@@ -15,6 +15,7 @@ scenes still draw layer 3 on vanilla andesite (rock) and diorite (rubble), which
 """
 import math
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "colony"))
@@ -77,18 +78,28 @@ JOINTS = (None, 9.0, 6.5, 8.0, None, 7.5)
 HEX_ROTATIONS = (0.0, 60.0, 120.0)
 
 
+def cap(box: Box, face: str, y: float) -> Box:
+    """The `face` cap (up or down) of a box as a flat element of its own at height y."""
+    hidden = dict.fromkeys(("north", "south", "east", "west", "up", "down"))
+    return replace(box, lo=(box.lo[0], y, box.lo[2]), hi=(box.hi[0], y, box.hi[2]), textures=hidden | {face: box.textures.get(face, box.textures.get("*"))})
+
+
 def hex_boxes(y0: float, y1: float, shift: tuple[float, float], r: float, textures: dict) -> list[Box]:
     """A hexagonal prism of circumradius r between y0 and y1, the union of three rectangles,
-    each r wide and r * sqrt(3) deep, turned 60 degrees apart (their corners are the hexagon's corners). The tops are a hair apart in
-    height so the overlapping caps do not fight."""
+    each r wide and r * sqrt(3) deep, turned 60 degrees apart (their corners are the hexagon's corners). The three overlapping
+    caps at each end are a hair apart in height so they do not fight. The flanks run from y0 to y1: flanks that stopped with
+    their cap left a slit between two stacked blocks (#2510)."""
     depth = r * math.sqrt(3) / 2
     sx, sz = shift
     boxes = []
     for i, base in enumerate(HEX_ROTATIONS):
-        lift = 0.0 if y1 < 16 else -0.015 * i
-        sink = 0.0 if y0 > 0 else 0.015 * i
-        boxes.append(Box((8 - r / 2 + sx, y0 + sink, 8 - depth + sz), (8 + r / 2 + sx, y1 + lift, 8 + depth + sz), textures,
-                         rotation=(0.0, base, 0.0), pivot=(8.0 + sx, 8.0, 8.0 + sz)))
+        box = Box((8 - r / 2 + sx, y0, 8 - depth + sz), (8 + r / 2 + sx, y1, 8 + depth + sz), textures,
+                  rotation=(0.0, base, 0.0), pivot=(8.0 + sx, 8.0, 8.0 + sz))
+        if i == 0:
+            boxes.append(box)
+            continue
+        boxes.append(replace(box, textures=box.textures | {"up": None, "down": None}))
+        boxes += [cap(box, "up", y1 - 0.015 * i), cap(box, "down", y0 + 0.015 * i)]
     return boxes
 
 

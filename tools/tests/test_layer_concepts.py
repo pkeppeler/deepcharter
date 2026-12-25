@@ -222,6 +222,43 @@ class ModelGuardTest(unittest.TestCase):
         self.assertGreaterEqual(checked, 24, "the 24 models of the mod's rock and rubble")
 
 
+class ColumnTest(unittest.TestCase):
+    """#2510: a column's flanks run the full height of its block, or two stacked blocks leave a slit at the joint; its overlapping end caps
+    are a hair apart in height, or they fight."""
+
+    def columns(self):
+        files, _ = outputs()
+        found = {p.stem: json.loads(b) for p, b in files.items() if re.fullmatch(rf"{make.COLUMNS}_\d", p.stem) and p.parent.name == "block"}
+        self.assertEqual(make.ROCK_VARIANTS[3], len(found))
+        return found
+
+    def test_the_flanks_of_a_column_run_the_full_height_of_the_block(self):
+        for name, model in self.columns().items():
+            spans = {}
+            for element in model["elements"]:
+                if {"north", "south"} & set(element["faces"]):
+                    turn = element.get("rotation", {}).get("y", 0.0)
+                    spans.setdefault(turn, []).append((element["from"][1], element["to"][1]))
+            with self.subTest(model=name):
+                self.assertEqual(set(shapes.HEX_ROTATIONS), set(spans))
+                for turn, drums in spans.items():
+                    drums.sort()
+                    self.assertEqual((0, 16), (drums[0][0], drums[-1][1]), f"the flanks turned {turn} stop short of the block's ends")
+                    for below, above in zip(drums, drums[1:]):
+                        self.assertEqual(below[1], above[0], f"a slit between the drums turned {turn}")
+
+    def test_the_three_caps_at_each_end_of_each_drum_are_at_three_heights(self):
+        for name, model in self.columns().items():
+            drums = sorted({(e["from"][1], e["to"][1]) for e in model["elements"] if "north" in e["faces"]})
+            for face, corner, end in (("up", "to", 1), ("down", "from", 0)):
+                heights = [e[corner][1] for e in model["elements"] if face in e["faces"]]
+                for drum in drums:
+                    near = [y for y in heights if abs(y - drum[end]) < 0.1]
+                    with self.subTest(model=name, cap=face, at=drum[end]):
+                        self.assertEqual(3, len(near))
+                        self.assertEqual(3, len(set(near)), "two caps lie in one plane")
+
+
 class GridTest(unittest.TestCase):
     """The rendered check (grid.py): noise passes, and a line that comes back every block does not, wherever it comes from."""
 

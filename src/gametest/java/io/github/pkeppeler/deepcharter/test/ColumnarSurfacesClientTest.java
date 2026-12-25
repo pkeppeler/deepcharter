@@ -45,7 +45,7 @@ import org.slf4j.LoggerFactory;
  * beside ore and a placed block, and rock behind still and flowing lava and behind glass, dry, flooded, and by
  * ambient light. The wall with a block taken out is the control. A floor, a roof and the core a shaft lays open show
  * columns that run on from block to block, one inside the rock draws nothing, and one beside buried lava draws its
- * cube's face. The core and the generated lining have one colour in each zone (#2485), and beside slabs, stairs and
+ * cube's face. A pillar one block across shows nothing at its joints (#2510). The core and the generated lining have one colour in each zone (#2485), and beside slabs, stairs and
  * other partial blocks the core shows no more of what is behind them than the lining does (#2494).
  */
 public class ColumnarSurfacesClientTest implements FabricClientGameTest {
@@ -63,6 +63,14 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
      * from one still to the next and would tip a pixel at the limit over it in one of them alone.
      */
     private static final int LIT_IN_REFERENCE = 20;
+    /** The same round a pillar, where a dim corner of the backdrop must not read as something in front of it. */
+    private static final int DIM_LIT = 20;
+    /** Blocks from the pillar's middle to its camera, level and then up or down. */
+    private static final double PILLAR_AWAY = 1.4;
+
+    private static final double PILLAR_RISE = 1.1;
+    /** Screen columns to each side that must be closed too: more than one drum of a column stands out past another. */
+    private static final int EDGE = 16;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -93,6 +101,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                 floorsAndRoofsShowColumns(context, server, corner, faults);
                 rockHasItsZonesColour(context, server, corner, faults);
                 closesItsNeighbours(context, corner.offset(4, 3, 3), faults);
+                pillarShowsNoBackdropAtItsJoints(context, server, corner, faults);
                 ClientChecks.require(faults.isEmpty(), "layer 3's rock: " + String.join("; ", faults));
             });
         }
@@ -110,7 +119,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         for (int view = 0; view < VIEWS; view++) {
             stand(context, server, corner, view);
             String name = "columnar-" + wall.name().toLowerCase(Locale.ROOT) + how + "-" + view;
-            int seen = magenta(context.takeScreenshot(name), LIT).cardinality();
+            int seen = magenta(context.takeScreenshot(name), LIT).seen().cardinality();
             LOGGER.info("[columnar] {}: {} pixels of the backdrop", name, seen);
             if (seen > 0) {
                 faults.add(name + " shows " + seen + " pixels of what is behind the wall");
@@ -127,6 +136,80 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         } else {
             ColumnarScene.turn(context, server, eye, target);
         }
+    }
+
+    /**
+     * A pillar one block across has no rock behind the sides of its columns, so a slit at a joint shows what is beyond
+     * it (#2510): a column with a cross-joint and one without, looked at from all round, level, from above and below.
+     */
+    private static void pillarShowsNoBackdropAtItsJoints(
+            ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
+        for (Block rock : List.of(LayerBlocks.BASALT_CORE, LayerBlocks.COLUMNAR_BASALT)) {
+            for (boolean jointed : List.of(true, false)) {
+                String name = (rock == LayerBlocks.BASALT_CORE ? "core" : "lining") + (jointed ? "-jointed" : "");
+                BlockPos foot = context.computeOnClient(client -> ColumnarScene.pillar(client, corner, rock, jointed));
+                server.runOnServer(minecraftServer -> ColumnarScene.pillarRoom(
+                        TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, foot, rock));
+                pillarViews(context, server, Vec3.atBottomCenterOf(foot.above(2)), name, faults);
+            }
+        }
+    }
+
+    private static void pillarViews(
+            ClientGameTestContext context, TestServerContext server, Vec3 joint, String name, List<String> faults) {
+        boolean laid = false;
+        for (int turn = 0; turn < 360; turn += 45) {
+            for (int up = -1; up <= 1; up++) {
+                double angle = Math.toRadians(turn);
+                Vec3 eye = joint.add(PILLAR_AWAY * Math.sin(angle), up * PILLAR_RISE, -PILLAR_AWAY * Math.cos(angle));
+                if (laid) {
+                    ColumnarScene.turn(context, server, eye, joint);
+                } else {
+                    ColumnarScene.look(context, server, eye, joint);
+                    laid = true;
+                }
+                String still = "columnar-pillar-" + name + "-" + turn + (up == 0 ? "" : up > 0 ? "-above" : "-below");
+                int seen = enclosed(magenta(context.takeScreenshot(still), DIM_LIT));
+                if (seen > 0) {
+                    LOGGER.info("[columnar] {}: {} pixels of the backdrop inside the pillar", still, seen);
+                    faults.add(still + " shows " + seen + " pixels of the backdrop through the pillar");
+                }
+            }
+        }
+    }
+
+    /**
+     * The backdrop's pixels with something else both over and under them in their own column of the screen and in the
+     * columns {@link #EDGE} to each side: a hole in a pillar, not the backdrop round it.
+     */
+    private static int enclosed(Screen backdrop) {
+        int[] top = new int[backdrop.width()];
+        int[] bottom = new int[backdrop.width()];
+        for (int x = 0; x < backdrop.width(); x++) {
+            top[x] = backdrop.height();
+            bottom[x] = -1;
+            for (int y = 0; y < backdrop.height(); y++) {
+                if (!backdrop.seen().get(y * backdrop.width() + x)) {
+                    top[x] = Math.min(top[x], y);
+                    bottom[x] = y;
+                }
+            }
+        }
+        return (int) backdrop.seen().stream()
+                .filter(at -> {
+                    int x = at % backdrop.width();
+                    int y = at / backdrop.width();
+                    if (x < EDGE || x >= backdrop.width() - EDGE) {
+                        return false;
+                    }
+                    for (int column = x - EDGE; column <= x + EDGE; column += EDGE) {
+                        if (y <= top[column] || y >= bottom[column]) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .count();
     }
 
     /** The core between two shafts is drawn as columns, and the core inside the rock not at all. */
@@ -296,7 +379,8 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         List<BitSet> seen = new ArrayList<>();
         for (int view = 0; view < VIEWS; view++) {
             stand(context, server, corner, view);
-            seen.add(magenta(context.takeScreenshot("columnar-partials-" + name + "-" + view), least));
+            seen.add(magenta(context.takeScreenshot("columnar-partials-" + name + "-" + view), least)
+                    .seen());
         }
         return seen;
     }
@@ -328,12 +412,16 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
             ColumnarScene.fill(level, corner.offset(4, 3, 7), corner.offset(4, 3, 7), Blocks.AIR);
         });
         ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
-        int seen = magenta(context.takeScreenshot("columnar-control"), LIT).cardinality();
+        int seen =
+                magenta(context.takeScreenshot("columnar-control"), LIT).seen().cardinality();
         ClientChecks.require(seen > 200, "a wall with a hole in it shows only " + seen + " pixels of the backdrop");
     }
 
+    /** A still's pixels of the backdrop's colour, row by row. */
+    private record Screen(BitSet seen, int width, int height) {}
+
     /** The pixels of the backdrop's colour: red and blue well over green, which no rock of the layer is. */
-    private static BitSet magenta(Path screenshot, int least) {
+    private static Screen magenta(Path screenshot, int least) {
         try (InputStream in = Files.newInputStream(screenshot);
                 NativeImage image = NativeImage.read(in)) {
             BitSet seen = new BitSet();
@@ -348,7 +436,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                     }
                 }
             }
-            return seen;
+            return new Screen(seen, image.getWidth(), image.getHeight());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

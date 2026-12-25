@@ -129,6 +129,49 @@ public final class ColumnarScene {
         }
     }
 
+    /**
+     * Makes the whole room the lit backdrop, floor, roof and walls, with a pillar of {@code rock} one block across in
+     * it, both its ends clear.
+     */
+    public static void pillarRoom(ServerLevel level, BlockPos corner, BlockPos foot, Block rock) {
+        fill(level, corner.offset(-1, -1, -1), corner.offset(WIDTH, HEIGHT, LENGTH), Blocks.CONCRETE.magenta());
+        fill(level, corner, corner.offset(WIDTH - 1, HEIGHT - 1, LENGTH - 1), Blocks.AIR);
+        // Lamps close together: a dim corner of the backdrop would read as something in front of it.
+        for (int x = 0; x < WIDTH; x += 2) {
+            for (int y = 0; y < HEIGHT; y += 2) {
+                for (int z = 0; z < LENGTH; z += 2) {
+                    level.setBlock(corner.offset(x, y, z), lamp(), Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+        fill(level, foot, foot.above(HEIGHT - 3), rock);
+    }
+
+    /**
+     * Where the lowest block of a pillar of {@link #pillarRoom} stands whose column of {@code rock} has a cross-joint,
+     * or has none, as asked: the column a block shows goes by where it stands.
+     */
+    public static BlockPos pillar(Minecraft client, BlockPos corner, Block rock, boolean jointed) {
+        BlockState state = rock.defaultBlockState();
+        for (int x = 2; x <= WIDTH - 3; x++) {
+            for (int z = 4; z <= LENGTH - 4; z++) {
+                BlockPos foot = corner.offset(x, 1, z);
+                // With nothing round it a block is a whole column; a joint's flanks start inside the block.
+                List<Boolean> inside = quads(
+                        client,
+                        BlockAndTintGetter.EMPTY,
+                        foot,
+                        state,
+                        any -> false,
+                        quad -> isSlanted(quad) && quad.y(0) > 0.1f && quad.y(0) < 0.9f);
+                if (inside.contains(true) == jointed) {
+                    return foot;
+                }
+            }
+        }
+        throw new AssertionError("no place in the room has a column " + (jointed ? "with" : "without") + " a joint");
+    }
+
     /** Lays one row of {@code rock} on the room's floor and one under its roof; returns the middle block of each. */
     public static List<BlockPos> floorAndRoof(ServerLevel level, BlockPos corner, Block rock) {
         List<BlockPos> middles = List.of(corner.offset(4, 0, 3), corner.offset(4, HEIGHT - 1, 3));
@@ -458,11 +501,14 @@ public final class ColumnarScene {
      */
     public static List<Vec3> flanks(Minecraft client, BlockAndTintGetter around, BlockPos pos) {
         List<Optional<Vec3>> starts = quads(client, around, pos, quad -> {
-            Vector3fc normal = quad.faceNormal();
-            boolean slanted = Math.abs(normal.x()) > SLANTED && Math.abs(normal.z()) > SLANTED;
-            return slanted ? Optional.of(new Vec3(quad.x(0), quad.y(0), quad.z(0))) : Optional.empty();
+            return isSlanted(quad) ? Optional.of(new Vec3(quad.x(0), quad.y(0), quad.z(0))) : Optional.empty();
         });
         return starts.stream().flatMap(Optional::stream).toList();
+    }
+
+    private static boolean isSlanted(QuadView quad) {
+        Vector3fc normal = quad.faceNormal();
+        return Math.abs(normal.x()) > SLANTED && Math.abs(normal.z()) > SLANTED;
     }
 
     /** One block of {@code rock} at {@code at} with {@code beside} at its {@code side}, and air round them. */
