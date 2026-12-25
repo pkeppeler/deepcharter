@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
-import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -141,8 +141,10 @@ public class SalvageTimberScenario extends EvidenceScenario {
                 context,
                 CatalogueScene.slotCell(
                         context, inventory, slot -> slot.getItem().is(item("deepcharter:salvage_timber"))));
+        context.waitTicks(SETTLE_TICKS); // tick-wait: a drawn frame finds the slot under the cursor
         context.getInput().pressKey(CatalogueKeys.SPEC_SHEET);
-        ClientWait.screen(context, SpecSheetScreen.class);
+        CataloguePanel panel = CatalogueScene.panel(context);
+        ClientWait.until(context, "the spec sheet in the catalogue", client -> panel.sheetItem() != null);
         context.waitTicks(SETTLE_TICKS); // tick-wait: the sheet is drawn
         screenshot(context, "spec-sheet");
         context.runOnClient(client -> client.gui.setScreen(null));
