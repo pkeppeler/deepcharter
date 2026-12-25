@@ -146,7 +146,7 @@ public class ScanMarksScenario extends EvidenceScenario {
                     map.zoomTo(OPENING_SCALE);
                 });
                 context.waitTicks(10);
-                screenshot(context, "scan-marks-small");
+                resizedStill(context, "scan-marks-small");
                 close(context);
             } finally {
                 release();
