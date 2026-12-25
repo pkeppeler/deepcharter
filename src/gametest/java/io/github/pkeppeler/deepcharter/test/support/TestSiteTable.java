@@ -779,6 +779,9 @@ final class TestSiteTable {
         claim("WreckLocatorTest", 1, -30000, -29985, -30000, -29985);
         claim("WreckLocatorTest", 1, -31200, -31185, -31200, -31185);
         claim("WreckLocatorTest", 1, -30400, -30385, -30400, -30385);
+        // The chunk asked about while it unloads, and the one at the edge of the loaded ground with its ticket.
+        claim("WreckLocatorTest", 1, -29600, -29585, -29600, -29585);
+        claim("WreckLocatorTest", 1, -29200, -29137, -29200, -29185);
         claim("TransmissionsTest", 1, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28576, 28639, 28576, 28639);
