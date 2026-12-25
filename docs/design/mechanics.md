@@ -4152,7 +4152,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 | Blasting charge | $60 | 16, only where Densestone lies among them | $3.75 |
 | Shaped charge | $175 | up to 48, Densestone only | $3.65 at best |
 
-DRILL_COST Every blast destroys the ore in it, so a shot gathers nothing. What the launcher sells is reach.
+The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger's slab of 16 blocks that takes as long as 30 s costs 2 litres, $2 at the pump and $4 at an outpost, 12 to 25 cents a block. The cheapest shot at plain rock is 30 times that, and the two cheaper ones work only on Densestone, which the drill refuses. (Worked out from `PodTuning.Fuel` and the prices, not measured.)Every blast destroys the ore in it, so a shot gathers nothing. What the launcher sells is reach.
 
 **Under water** a charge slows as a thrown thing does and carries about 9 blocks. The panel's sum counts the water.
 

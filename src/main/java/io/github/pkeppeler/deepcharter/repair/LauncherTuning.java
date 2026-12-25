@@ -1,8 +1,8 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 /**
- * Tunables of the operator's charge launcher (#923), read as {@code LauncherTuning.DEFAULT.thing()}. What a charge costs
- * is {@link Consumable}'s and what its blast does is {@link RepairTuning}'s: the launcher changes neither.
+ * Tunables of the operator's charge launcher (#923), read as {@code LauncherTuning.DEFAULT.thing()}. What a charge
+ * costs is {@link Consumable}'s and what its blast does is {@link RepairTuning}'s: the launcher changes neither.
  *
  * @param speed        blocks a tick a charge leaves the launcher at: 2, against a throw's 1.2, so a level shot carries
  *                     about twice a throw's 11 blocks. Water slows it as it slows a throw

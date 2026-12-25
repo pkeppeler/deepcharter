@@ -38,11 +38,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A thrown flare, decoy or charge (#985), or an explosive dropped from a flying pod, fired by its operator (#923) or set by hand ({@link
- * LooseCharges}), in the air and where it lies. It flies as a snowball does. A flare or a decoy lands on the top face
- * of a block; any other face or a creature turns it back, and it drops to the floor. A charge sticks to any face it
- * reaches but the underside of a block, a wall as well as a floor (#1656), and blasts into that face. What it does then
- * depends on what it is:
+ * A thrown flare, decoy or charge (#985), or an explosive dropped from a flying pod, fired by its operator (#923) or
+ * set by hand ({@link LooseCharges}), in the air and where it lies. It flies as a snowball does. A flare or a decoy
+ * lands on the top face of a block; any other face or a creature turns it back, and it drops to the floor. A charge
+ * sticks to any face it reaches but the underside of a block, a wall as well as a floor (#1656), and blasts into that
+ * face. What it does then depends on what it is:
  *
  * <ul>
  *   <li>a <b>flare</b> stands a {@link FlareLightBlock} where it landed, schedules the block's burn-out and registers
@@ -130,7 +130,9 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         return charge;
     }
 
-    /** A loose charge {@code operator} fires from {@code pod}'s launcher at {@code from}, {@code speed} blocks a tick. */
+    /**
+     * A loose charge {@code operator} fires from {@code pod}'s launcher at {@code from}, {@code speed} blocks a tick.
+     */
     static ThrownKitEntity launched(
             ServerLevel level, PodEntity pod, ServerPlayer operator, Consumable kind, Vec3 from, Vec3 speed) {
         ThrownKitEntity charge = loose(level, operator, kind, RepairTuning.DEFAULT.dropFuseTicks());

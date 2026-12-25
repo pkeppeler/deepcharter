@@ -16,8 +16,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "operator-launcher-outside" (#923): a bystander watches a mock player, alone at the launcher of a Badger at
- * rest, fire dynamite down the hall and a blasting charge into the Densestone at its end.
+ * Evidence scenario "operator-launcher-outside" (#923): a bystander watches a mock player, alone at the launcher of a
+ * Badger at rest, fire dynamite down the hall and a blasting charge into the Densestone at its end.
  */
 public class OperatorLauncherOutsideScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 60;

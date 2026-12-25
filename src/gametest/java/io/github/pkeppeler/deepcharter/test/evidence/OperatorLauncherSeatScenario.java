@@ -25,8 +25,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Evidence scenario "operator-launcher-seat" (#923), all from the operator's seat of a Badger with a mock pilot and a mock
- * navigator aboard, in the shipped chase view: the panel with nothing loaded, with a charge ready and with a shot
+ * Evidence scenario "operator-launcher-seat" (#923), all from the operator's seat of a Badger with a mock pilot and a
+ * mock navigator aboard, in the shipped chase view: the panel with nothing loaded, with a charge ready and with a shot
  * refused, the first two at the narrowest GUI too; then the clip, dynamite fired down the hall while the pilot drives
  * and turns, and a blasting charge into the Densestone at its end.
  */

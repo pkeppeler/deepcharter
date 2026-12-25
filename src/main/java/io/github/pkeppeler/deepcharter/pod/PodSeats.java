@@ -100,10 +100,10 @@ public final class PodSeats {
     }
 
     /**
-     * The riders' UUIDs in seat order, the operator by choice still among them. On a client this is the server's synced assignment, less any listed rider
-     * it saw get off (#1927), then the visible riders it has not reached yet; on the server it is the pod's
-     * passengers, which the assignment is written from, until a rider swaps seats: from then it is the assignment's
-     * order, less who got off and then who boarded since.
+     * The riders' UUIDs in seat order, the operator by choice still among them. On a client this is the server's synced
+     * assignment, less any listed rider it saw get off (#1927), then the visible riders it has not reached yet; on the
+     * server it is the pod's passengers, which the assignment is written from, until a rider swaps seats: from then it
+     * is the assignment's order, less who got off and then who boarded since.
      */
     static List<UUID> order(PodEntity pod) {
         List<UUID> seen = pod.getPassengers().stream().map(Entity::getUUID).toList();

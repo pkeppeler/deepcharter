@@ -40,7 +40,10 @@ import org.jspecify.annotations.Nullable;
  * the pilot's to set. The shot does not carry the pod's own speed, so it goes where the panel says while the pod moves.
  */
 public final class ChargeLauncher {
-    /** A thrown thing's fall and drag each tick, vanilla's ({@code ThrowableProjectile}); {@code ChargeLauncherTest} holds a real flight to them. */
+    /**
+     * A thrown thing's fall and drag each tick, vanilla's ({@code ThrowableProjectile}); {@code ChargeLauncherTest}
+     * holds a real flight to them.
+     */
     private static final double GRAVITY = 0.03;
 
     private static final double AIR_KEEPS = 0.99f;
@@ -101,7 +104,9 @@ public final class ChargeLauncher {
         return player.getVehicle() instanceof PodEntity pod && PodSeat.isOperator(pod, player);
     }
 
-    /** Where {@code charge} would go, fired from {@code pod} along {@code operator}'s look. Both sides; loads no chunk. */
+    /**
+     * Where {@code charge} would go, fired from {@code pod} along {@code operator}'s look. Both sides; loads no chunk.
+     */
     public static Aim aim(PodEntity pod, Player operator, Consumable charge) {
         LauncherTuning tuning = LauncherTuning.DEFAULT;
         Level level = pod.level();
@@ -147,13 +152,8 @@ public final class ChargeLauncher {
                 at,
                 end,
                 new AABB(at, end).inflate(1),
-                entity -> entity.canBeHitByProjectile() && entity.getRootVehicle() != pod && isCreature(entity),
+                entity -> entity.canBeHitByProjectile() && entity.getRootVehicle() != pod && PodCharge.isCreature(entity),
                 STRIKE_MARGIN);
-    }
-
-    /** Whether a charge harms {@code entity} as a creature of the deep: its strike and its blast ({@link PodCharge}). */
-    static boolean isCreature(Entity entity) {
-        return PodCharge.isCreature(entity);
     }
 
     private static Optional<Refusal> refusal(PodEntity pod, Consumable charge, BlockHitResult hit) {

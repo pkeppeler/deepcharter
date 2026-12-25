@@ -15,9 +15,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Where the operator's launcher is tried on a client (#923): a stone hall in the sky with a lamp in each bay, a Badger at
- * rest near its south end facing down it, and a stretch of Densestone in the wall at the far end. Shared by the client
- * test and the evidence scenarios.
+ * Where the operator's launcher is tried on a client (#923): a stone hall in the sky with a lamp in each bay, a Badger
+ * at rest near its south end facing down it, and a stretch of Densestone in the wall at the far end. Shared by the
+ * client test and the evidence scenarios.
  */
 public final class LauncherScene {
     public static final int X = 2600;
@@ -73,7 +73,9 @@ public final class LauncherScene {
         return new Vec3(X + 0.5, FLOOR_Y + 3.5, Z + AHEAD + 1);
     }
 
-    /** A place on the floor {@code ahead} blocks down the hall and {@code side} to the left of the way the pod faces. */
+    /**
+     * A place on the floor {@code ahead} blocks down the hall and {@code side} to the left of the way the pod faces.
+     */
     public static Vec3 floor(double side, double ahead) {
         return new Vec3(X + side, FLOOR_Y, Z + ahead);
     }

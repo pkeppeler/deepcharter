@@ -6,8 +6,9 @@ import net.minecraft.world.entity.Entity;
 /**
  * Where a rider sits in a pod, which is the order they boarded: the first aboard is the pilot, who drives, and the second is the
  * navigator, who sees the scanner and works the sonar ({@link PodSonar}). A Badger's third aboard is the operator
- * (#2164), who fires charges from the pod ({@code ChargeLauncher}, #923). A rider may also take the operator's seat while it
- * is free, and give it up again ({@link PodSeats#swap}). When the pilot gets off, the navigator is the first aboard, and is the pilot, and the operator is the navigator.
+ * (#2164), who fires charges from the pod ({@code ChargeLauncher}, #923). A rider may also take the operator's seat
+ * while it is free, and give it up again ({@link PodSeats#swap}). When the pilot gets off, the navigator is the first
+ * aboard, and is the pilot, and the operator is the navigator.
  */
 public enum PodSeat {
     PILOT,
