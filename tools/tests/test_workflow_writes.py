@@ -12,10 +12,10 @@ from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 # A token scope set to write, in a block or in the inline map, or every scope at once.
-WRITES = re.compile(r"^\s+[\w-]+:\s*write\s*(#.*)?$|^\s*permissions:\s*(write-all\b|\{[^}]*:\s*write\b)", re.M)
+WRITES = re.compile(r"""^\s+[\w-]+:\s*["']?write["']?\s*(#.*)?$|^\s*permissions:\s*(["']?write-all\b|\{[^}]*:\s*["']?write\b)""", re.M)
 _EVENT = r"(schedule|workflow_dispatch)\b"
-# `on:` as a map, a block list, an inline list or one word.
-STARTS = re.compile(rf"""^  (- )?{_EVENT}|^["']?on["']?:\s*(\[[^\]]*\b)?{_EVENT}""", re.M)
+# `on:` as a block or inline map, a block or inline list, or one word.
+STARTS = re.compile(rf"""^  (- )?{_EVENT}|^["']?on["']?:\s*(\[[^\]]*\b|\{{.*\b)?{_EVENT}""", re.M)
 MAIN = "refs/heads/main"
 # The two ways to ask for main: an `if:`, or the shell test a report step makes.
 GUARD = re.compile(r"""^\s+if:.*\bgithub\.ref == 'refs/heads/main'|\[\[ \$GITHUB_REF == refs/heads/main \]\]""", re.M)
@@ -88,6 +88,9 @@ class ScanTest(unittest.TestCase):
     def test_every_form_of_a_write_is_seen(self):
         for permissions in (
             "    permissions: write-all\n",
+            '    permissions: "write-all"\n',
+            '    permissions: {contents: read, issues: "write"}\n',
+            "    permissions:\n      actions: 'write'\n",
             "    permissions: {contents: read, issues: write}\n",
             "    permissions:\n      actions: write\n",
             "    permissions:\n      pages: write # deploys\n",
@@ -104,6 +107,8 @@ class ScanTest(unittest.TestCase):
             "on:\n  - push\n  - schedule\n",
             "on:\n  schedule:\n    - cron: x\n",
             '"on": [schedule]\n',
+            "on: {push: {}, workflow_dispatch: {}}\n",
+            "on: {schedule: [{cron: x}]}\n",
         ):
             self.assertEqual(1, len(unguarded_writes("w.yml", head + self.JOB)), head)
 

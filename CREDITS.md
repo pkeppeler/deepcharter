@@ -14,6 +14,10 @@ First Sounds asks that derivative works be made available to firstsounds.org. Th
 
 The water coming into a pod's cab (`pod/cab_leak`) and the three taps as its air runs low (`pod/air_low`) are original: synthesized by their recipes in [tools/sounds/recipes.py](tools/sounds/recipes.py), with no sample or recording as input, and listed by hash in [tools/sounds/manifest.json](tools/sounds/manifest.json).
 
+## The crashed lander coming down
+
+The crash of the lander in the salvage yard (`surface/lander_fall`) is original: synthesized by its recipe in [tools/sounds/recipes.py](tools/sounds/recipes.py), with no sample or recording as input, and listed by hash in [tools/sounds/manifest.json](tools/sounds/manifest.json).
+
 ## The pod's, the colony's and the suit's cues
 
 The ore dropping into the hold (`cargo/collect_1` to `cargo/collect_4`), the strained load (`cargo/full`), the fuel going in (`fuel/refuel`), the nanobots (`repair/nanobots`), the crash (`pod/crash`), the sonar's ping (`scanner/ping`), the terminals' confirm (`ui/confirm`), the pad's ride (`terminal/pad_ride`), the incoming transmission (`transmission/incoming`), the roof bolt (`layer/roof_bolt`), the suit's warnings (`suit/warning`, `suit/critical`), the hold let go (`cargo/jettison`), the roof and the grained crust (`layer/roof_creak`, `layer/rock_shatter`, `layer/grain_tighten`, `layer/grain_squeeze`, `layer/grain_soak`, `drill/skate`), the tools in the hand (`tool/winch`, `tool/bolt_shot`, `tool/throw`, `tool/decoy`, `light/flare`), a stalk bursting (`surface/stalk_cough`), the pod's hazards (`pod/hull_burning`, `pod/lining_place`, `pod/glaze_burn`, `pod/seep_hiss`, `pod/signal_crackle`, `pod/signal_lost`), the Retained and the depth's alarm (`creature/lampless_hurt`, `creature/lampless_death`, `creature/alarm_drone`) and the transmission from nowhere (`transmission/menace`) are original: synthesized by their recipes in [tools/sounds/recipes.py](tools/sounds/recipes.py), with no sample or recording as input, and listed by hash in [tools/sounds/manifest.json](tools/sounds/manifest.json).

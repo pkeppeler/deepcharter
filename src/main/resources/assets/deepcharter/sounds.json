@@ -54,6 +54,7 @@
 	"cave_in.collapse": { "sounds": [{ "name": "deepcharter:layer/cave_in", "volume": 0.9 }], "subtitle": "subtitles.deepcharter.cave_in.collapse" },
 	"cave_in.creak": { "sounds": [{ "name": "deepcharter:layer/roof_creak" }], "subtitle": "subtitles.deepcharter.cave_in.creak" },
 	"cave_in.shatter": { "sounds": [{ "name": "deepcharter:layer/rock_shatter" }], "subtitle": "subtitles.deepcharter.cave_in.shatter" },
+	"lander.fall": { "sounds": [{ "name": "deepcharter:surface/lander_fall" }], "subtitle": "subtitles.deepcharter.lander.fall" },
 	"cave_in.bolt": { "sounds": [{ "name": "deepcharter:layer/roof_bolt" }], "subtitle": "subtitles.deepcharter.cave_in.bolt" },
 	"grain.tighten": { "sounds": [{ "name": "deepcharter:layer/grain_tighten" }], "subtitle": "subtitles.deepcharter.grain.tighten" },
 	"grain.squeeze": { "sounds": [{ "name": "deepcharter:layer/grain_squeeze" }], "subtitle": "subtitles.deepcharter.grain.squeeze" },

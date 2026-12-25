@@ -25,8 +25,8 @@ This is a static over-approximation of who calls what, by name: a member name tw
 behaviour the game drives through a hub (a tick in PodEntity that calls a changed class): that, and anything else it misses, the batch's
 full suites catch before the change lands (ADR 0116).
 
-Every walk over a set of files is sorted: the file a chain says it was reached from, and the order the seeds are walked in, would otherwise
-vary with Python's hash seed."""
+Every walk whose order reaches the output is sorted: the file a chain says it was reached from, and the order the seeds are walked in, would
+otherwise vary with Python's hash seed."""
 import difflib
 import functools
 import hashlib

@@ -270,6 +270,7 @@ public class SoundEventsTest {
                 || path.equals("fuel.return_chime")
                 || path.equals("pod.cab_leak")
                 || path.equals("pod.air_low")
+                || path.equals("lander.fall")
                 || path.startsWith("continuity.")
                 || path.startsWith("find_set.")
                 || path.startsWith("light.")
