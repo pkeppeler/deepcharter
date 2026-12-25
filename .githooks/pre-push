@@ -18,15 +18,14 @@ fi
 # Run the checks unless every ref is a branch delete or targets pr-media. The Gradle-backed steps (compile, checkstyle, gate fixture
 # checks, minutes on a cold daemon) also run unless every checked ref changes nothing Gradle reads. CI runs everything either way.
 gradle_inputs='^(src/|gradle/|config/|gradlew|gradle\.properties$|[^/]*\.lockfile$|([^/]*/)*[^/]*\.gradle\.kts$|tools/[^/]*\.java$|tools/tests/(gate_checks|gate_batch|[a-z_]*_gate_check)\.py$)'
-touches_gradle_inputs() { # <local sha> <remote sha>; an unknown base counts as a yes
-  local base files
+range_files() { # <local sha> <remote sha>: the paths the pushed range changes; fails when its base is unknown
+  local base
   if [[ $2 =~ ^0+$ ]]; then
-    base=$(git -C "$root" merge-base "$1" origin/main 2>/dev/null) || return 0
+    base=$(git -C "$root" merge-base "$1" origin/main 2>/dev/null) || return 1
   else
     base=$2
   fi
-  files=$(git -C "$root" diff --name-only --no-renames "$base" "$1" 2>/dev/null) || return 0
-  grep -qE "$gradle_inputs" <<<"$files"
+  git -C "$root" diff --name-only --no-renames "$base" "$1" 2>/dev/null
 }
 # Build time budget in seconds, printed once the lock is held (measured on a warm cache, see docs/tooling/pre-push-hook.md).
 budget_warm=120
@@ -37,14 +36,29 @@ gradle_tasks=(compileJava compileClientJava compileGametestJava spotlessCheck ge
   checkColourGate checkConstantParams checkEntityQueryGate checkEnumSwitchGate checkFixedPosGate checkInputLiteralGate
   checkKeepClearGate checkLang checkNullMarkedGate checkOrphanCommentGate checkRecordHolderGate)
 need_checks=0
+gradle_log=
+changed_file=
+cleanup() { # an early exit must not need rm
+  [[ -z $gradle_log$changed_file ]] || rm -f ${gradle_log:+"$gradle_log"} ${changed_file:+"$changed_file"}
+}
+trap cleanup EXIT
 need_gradle=0
 pushed_shas=()
+# For the tool tests that may be left out: every pushed path, unless one range cannot be read.
+changed_paths=
+ranges_known=1
 while read -r _ local_sha remote_ref remote_sha || [[ -n ${local_sha:-} ]]; do
   [[ $local_sha =~ ^0+$ ]] && continue
   [[ $remote_ref == refs/heads/pr-media ]] && continue
   need_checks=1
   pushed_shas+=("$local_sha")
-  if touches_gradle_inputs "$local_sha" "$remote_sha"; then need_gradle=1; fi
+  if files=$(range_files "$local_sha" "$remote_sha"); then
+    if grep -qE "$gradle_inputs" <<<"$files"; then need_gradle=1; fi
+    changed_paths+=$files$'\n'
+  else
+    need_gradle=1
+    ranges_known=0
+  fi
 done
 [[ $need_checks -eq 1 ]] || exit 0
 
@@ -117,7 +131,6 @@ if [[ $need_gradle -eq 1 ]]; then
   echo "pre-push: Gradle checks (compile, spotless, gate tasks); waits if another Gradle build holds the lock. Ctrl-C and push with" \
     "--no-verify to skip." >&2
   gradle_log=$(mktemp)
-  trap 'rm -f "$gradle_log"' EXIT
   rc=0
   # The budget is printed inside the lock, so the lock wait is not part of it.
   with_gradle_lock bash -c 'echo "pre-push: Gradle budget about $1 s warm, up to $2 s on a cold daemon or cache (the lock wait is not counted)" >&2
@@ -135,7 +148,9 @@ else
   echo "pre-push: no Gradle input changed in the pushed range, skipping the Gradle checks and gate checks (CI runs them)" >&2
 fi
 echo "pre-push: tool unit tests" >&2
-tools/py -m unittest discover -s tools/tests -p 'test_*.py' \
+changed_file=$(mktemp)
+[[ $ranges_known -eq 0 ]] || printf '%s' "$changed_paths" >"$changed_file"
+tools/py tools/tool_tests.py --changed "$changed_file" \
   || fail "tool unit tests"
 echo "pre-push: shellcheck" >&2
 if command -v shellcheck >/dev/null 2>&1; then

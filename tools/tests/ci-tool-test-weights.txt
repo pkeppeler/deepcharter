@@ -61,6 +61,8 @@ test_terminal_concepts.py 1
 test_terminal_models.py 1
 test_texgen.py 12
 test_texture_packs.py 1
+test_tool_test_reads.py 6
+test_tool_tests.py 14
 test_texture_sheet_untracked.py 8
 test_translatable_args.py 2
 test_unused_check.py 5
