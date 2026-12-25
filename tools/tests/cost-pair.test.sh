@@ -83,7 +83,8 @@ cat >"$repo/gradlew" <<'S'
 #!/usr/bin/env bash
 echo "build $(cat side) $*" >> "$STUB_LOG"
 S
-# The judge: STUB_FULL is how many full-list runs it wants in full.tsv, one line each (negative: pairs it cannot judge).
+# The judge: STUB_FULL is how many full-list runs it wants in full.tsv, one line each (negative: pairs it cannot judge),
+# and STUB_FULL_MORE how many once it has those.
 cat >"$repo/tools/cost_pair.py" <<'S'
 import os, sys
 PAIRS = 4
@@ -93,7 +94,8 @@ if sys.argv[1:2] == ["--missing"]:
     wanted = int(os.environ.get("STUB_FULL", "0"))
     if wanted < 0:
         sys.exit("cannot be judged")
-    print(max(0, wanted - lines(sys.argv[5])))
+    had = lines(sys.argv[5])
+    print(max(0, (wanted if had < wanted else int(os.environ.get("STUB_FULL_MORE", "0"))) - had))
 elif __name__ == "__main__":
     print("judge", *[p.rsplit("/", 1)[1] for p in sys.argv[1:]], "full", lines(sys.argv[4]))
     sys.exit(int(open(sys.argv[1].rsplit("/", 1)[0] + "/judge-status").read()))
@@ -230,9 +232,14 @@ same "the LOADED one's reading is not kept, and the pairs' pools hold none" \
 if [[ -e $work/pools/full-run.tsv ]]; then check "no half-kept run is left" 1; else check "no half-kept run is left" 0; fi
 has "and the judge reads them" "judge base.tsv branch.tsv reach full.tsv full 3"
 has "to the usual body line" "2 pairs against ${base_sha:0:12}, judged layer_1"
+same "they run in a worktree of the branch sha, built after the pairs" "$(grep -n '^build' "$work/log" | cut -d' ' -f1-2 | tr '\n' '|')" \
+  "1:build base|2:build branch|7:build branch|"
+same "which is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
+STUB_FULL_MORE=5 run 0 --pairs 2
+same "when the judge asks for more after the third, they are taken too" "$(wc -l <"$work/pools/full.tsv" | tr -d ' ')" 5
 STUB_LOADED="5 6 7" run 0 --pairs 2
 same "a full-list run LOADED three times stops the session" "$status" 3
-has "and says so" "full-list run 1 was LOADED three times"
+has "and says so" "a full-list run was LOADED three times"
 STUB_FULL=-1 run 2 --pairs 2
 same "pairs that cannot be judged get no full-list run" "$(runs)" "base branch branch base "
 same "and the judge says why" "$status" 2

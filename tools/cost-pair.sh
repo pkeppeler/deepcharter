@@ -13,8 +13,9 @@
 # cost_pair.PAIRS, the fewest the judge takes, and must be even.
 #
 # The full-list runs (#2516): the ratio to the reference that the absolute ceiling holds depends on which worlds a run
-# starts, and the ceiling was set on runs of every one. So after pairs of a short list come cost_pair.FULL_RUNS (3) runs
-# of the branch alone over every band's window and floor and the reference, about 10 minutes each, into <dir>/full.tsv.
+# starts, and the ceiling was set on runs of every one. So after pairs of a short list come 3 runs of the branch alone
+# over every band's window and floor and the reference, about 10 minutes each, into <dir>/full.tsv, and 7 more when one
+# of the 3 is over a ceiling. They run in a worktree of the branch sha, so a HEAD that moved meanwhile changes nothing.
 # The judge reads from the pools which worlds each run started, judges the ceiling on the runs of every world alone, and
 # says how many are missing (none when the pairs are such runs, or when the pairs cannot be judged anyway). A LOADED one
 # is dropped and taken again like a pair.
@@ -66,8 +67,9 @@
 # bands goes on as it began. A run whose every pair is kept is judged again, by this tool's rules, with nothing built or
 # run: the verdict and its line are of the recorded commits, so the checkout may stand elsewhere (on a later merge of
 # main, or in another worktree that has a newer tool), and only N, R and any worlds given are compared. When its full-list
-# runs are missing, a resume takes them and no pair, in a worktree of the recorded branch sha. Runs of every world that
-# an earlier session took of that sha count too, with as many rounds: put their pool file at <dir>/full.tsv.
+# runs are missing, a resume takes them and no pair. Runs of every world that an earlier session took of the branch sha
+# count too, with as many rounds: put their pool file at <dir>/full.tsv. A pool does not say how loaded the machine was,
+# so only runs whose [cost-run] line says (quiet) may go there, from the same kind of machine, and every one taken.
 # On resume a failed fetch of <ref> is a warning: the local ref still names the base the record is checked against. The PID check covers a lost container, where the whole tree died: a kill of this script alone (the OOM
 # killer) can leave its cost-run.sh and JVM appending to a pool, so stop them before a resume. The judge still sees N
 # whole pairs from one base sha and one branch sha, so the verdict means what it did; only a pair's two runs need be
@@ -370,33 +372,31 @@ for ((pair = done_pairs + 1; pair <= pairs; pair++)); do
 done
 # The full-list runs the ceiling lacks. Pairs that cannot be judged print no number: the judge below says why.
 judge=("$out/base.tsv" "$out/branch.tsv" "$out/reach" "$out/full.tsv")
-missing=$("$here/tools/py" "$here/tools/cost_pair.py" --missing "${judge[@]}") || missing=0
+ask() { missing=$("$here/tools/py" "$here/tools/cost_pair.py" --missing "${judge[@]}") || missing=0; }
+ask
 if ((missing)); then
   every=()
   while IFS=$'\t' read -r world _; do every+=("$world" "${world}_floor"); done <<<"$reach"
   every+=(tall_layer tall_layer_floor)
-  full_dir=$here
-  if [[ -n $finished ]]; then
-    full_dir=$full_tree
-    git worktree add --quiet --detach "$full_tree" "$branch_sha"
-    build "$full_tree"
-  fi
+  git worktree add --quiet --detach "$full_tree" "$branch_sha"
+  build "$full_tree"
 fi
-for ((full = 1; full <= missing; full++)); do
+while ((missing)); do
   for attempt in 1 2 3; do
     rm -f "$out/full-run.tsv"
     loaded=
-    echo "[cost-pair] full-list run $full of $missing for the ceiling, attempt $attempt: branch"
-    run_one branch "$full_dir" "$out/full-run.tsv" "${every[@]}"
+    echo "[cost-pair] full-list run for the ceiling, $missing to go, attempt $attempt: branch"
+    run_one branch "$full_tree" "$out/full-run.tsv" "${every[@]}"
     [[ -n $loaded ]] || break
     if [[ $attempt -eq 3 ]]; then
-      echo "cost-pair.sh: full-list run $full was LOADED three times: the machine is not quiet enough to judge" >&2
+      echo "cost-pair.sh: a full-list run was LOADED three times: the machine is not quiet enough to judge" >&2
       exit 3
     fi
-    echo "[cost-pair] full-list run $full was LOADED: its readings are dropped and it runs again"
+    echo "[cost-pair] the full-list run was LOADED: its readings are dropped and it runs again"
   done
   { [[ ! -e $out/full.tsv ]] || cat "$out/full.tsv"; cat "$out/full-run.tsv"; } | put "$out/full.tsv"
   rm -f "$out/full-run.tsv"
+  ask
 done
 status=0
 "$here/tools/py" "$here/tools/cost_pair.py" "${judge[@]}" || status=$?

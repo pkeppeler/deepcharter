@@ -23,7 +23,7 @@ L2 = "campaign_layer_2"
 REF = "tall_layer"
 
 
-def readings(tree, run_marginals, rounds=2, floor_cpu=5.0, heights=HEIGHTS, start=0):
+def readings(tree, run_marginals, rounds=2, floor_cpu=5.0, heights=HEIGHTS, start=0, columns=289):
     """Readings whose every run of every world reads its band's marginal per row exactly, over a constant floor."""
     out = []
     for index, marginals in enumerate(run_marginals, start):
@@ -32,8 +32,8 @@ def readings(tree, run_marginals, rounds=2, floor_cpu=5.0, heights=HEIGHTS, star
             floor = world + c.FLOOR
             rows = heights[world] - heights[floor]
             for _ in range(rounds):
-                out.append(c.Reading(run, tree, 289, world, heights[world], floor_cpu + marginal * rows))
-                out.append(c.Reading(run, tree, 289, floor, heights[floor], floor_cpu))
+                out.append(c.Reading(run, tree, columns, world, heights[world], floor_cpu + marginal * rows))
+                out.append(c.Reading(run, tree, columns, floor, heights[floor], floor_cpu))
     return out
 
 
@@ -59,11 +59,11 @@ def bands(layer_1, layer_2=0.06, reference=0.05):
 FOUR = dict(HEIGHTS, campaign_layer_3=256, campaign_layer_3_floor=16)
 
 
-def full(*ratios, heights=HEIGHTS, tree="b", rounds=2):
+def full(*ratios, heights=HEIGHTS, tree="b", rounds=2, columns=289):
     """Runs of every world of `heights`, layer 1 at each ratio to the reference."""
     worlds = [w for w in heights if not w.endswith(c.FLOOR) and w not in (L1, REF)]
     runs = [{L1: 0.05 * ratio, REF: 0.05, **{w: 0.06 for w in worlds}} for ratio in ratios]
-    return pool(tree, runs, heights=heights, rounds=rounds, start=100)
+    return pool(tree, runs, heights=heights, rounds=rounds, start=100, columns=columns)
 
 
 # Layer 1 is reached and layer 2 is not, so pairs of layer 1 and the reference are a short list.
@@ -75,7 +75,7 @@ class CostPairTest(unittest.TestCase):
         lines, over = judge(pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 10)))
         self.assertFalse(over)
         self.assertIn("1.000x the base", lines[0])
-        self.assertIn("tall_layer ratio over 10 runs of every world 1.200x pooled, at least 1.200x of the 1.400x ceiling (within)", lines[0])
+        self.assertIn(f"tall_layer ratio over 10 runs of every world 1.200x pooled (runs {' '.join(['1.200'] * 10)}), at least 1.200x of the 1.400x ceiling (within)", lines[0])
 
     def test_the_geometric_mean_of_the_pairs_is_judged(self):
         base = pool("a", layer1(*[0.06] * 10))
@@ -221,10 +221,11 @@ class CostPairTest(unittest.TestCase):
         base, branch = pool("a", layer1(*[0.077] * 10)), pool("b", layer1(*[0.077] * 10))
         lines, over = judge(base, branch, SHORT, full(0.96, 0.97, 0.98))
         self.assertFalse(over)
-        self.assertIn("tall_layer ratio over 3 runs of every world 0.970x pooled, at least 0.959x of the 1.400x", lines[0])
+        self.assertIn("tall_layer ratio over 3 runs of every world 0.970x pooled (runs 0.960 0.970 0.980), each at most"
+                      " 0.980x of the 1.400x ceiling (within)", lines[0])
         # A full list over the ceiling is over, however well the short one reads.
         cheap = pool("b", layer1(*[0.077] * 10, reference=0.08))
-        lines, over = judge(base, cheap, SHORT, full(1.5, 1.5, 1.5))
+        lines, over = judge(base, cheap, SHORT, full(*[1.5] * 10))
         self.assertTrue(over)
         self.assertIn("at least 1.500x of the 1.400x ceiling (over)", lines[0])
 
@@ -247,16 +248,30 @@ class CostPairTest(unittest.TestCase):
         self.assertEqual(c.missing_runs(*every, SHORT, None), 0)
         self.assertFalse(judge(*every, SHORT)[1])
 
-    def test_a_band_truly_over_its_ceiling_is_over_on_three_runs(self):
-        # A band at 1.54x, 10% over the ceiling, whose runs scatter by 4%: two of them would let it through.
+    def test_three_runs_settle_the_ceiling_only_when_each_is_under_it(self):
         short = pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 10))
-        self.assertTrue(judge(*short, SHORT, full(1.48, 1.54, 1.60))[1])
-        self.assertLess(c.lower_bound([1.48, 1.60]), c.CEILING)
+        self.assertFalse(judge(*short, SHORT, full(1.2, 1.3, 1.39))[1])
+        # All over 1.40x, and their lower bound is under it: the ten are taken, the three among them.
+        dear = (1.42, 1.43, 1.58)
+        self.assertLess(c.lower_bound(dear), c.CEILING)
+        for taken, missing in ((dear, 7), ((1.2, 1.2, 1.41), 7), ((1.2,) * 4, 6), ((1.2,) * 9, 1)):
+            with self.subTest(taken=taken):
+                self.assertEqual(c.missing_runs(*short, SHORT, full(*taken)), missing)
+                with self.assertRaisesRegex(c.Unjudged, f"holds {len(taken)} of the 10 runs of every world"):
+                    judge(*short, SHORT, full(*taken))
+        # A band truly 5% over its ceiling, its runs scattering by 5%, is over on the ten, as it was before #2516.
+        lines, over = judge(*short, SHORT, full(*dear, 1.38, 1.52, 1.47, 1.40, 1.55, 1.44, 1.51))
+        self.assertTrue(over)
+        self.assertIn("(runs 1.420 1.430 1.580", lines[0])
+        # One dear run of ten is not.
+        self.assertFalse(judge(*short, SHORT, full(1.41, *[1.2] * 9))[1])
 
     def test_a_new_band_is_held_to_its_bar_on_the_full_list_runs(self):
         base, branch = pool("a", [{REF: 0.05}] * 10), pool("b", layer1(*[0.05] * 10))
         self.assertFalse(judge(base, branch, SHORT, full(1.1, 1.1, 1.1))[1])
-        self.assertTrue(judge(base, branch, SHORT, full(1.2, 1.2, 1.2))[1])
+        self.assertTrue(judge(base, branch, SHORT, full(*[1.2] * 10))[1])
+        # No paired rule stands behind the bar: one run of three over it asks for the ten.
+        self.assertEqual(c.missing_runs(base, branch, SHORT, full(1.1, 1.1, 1.16)), 7)
 
     def test_full_list_runs_that_are_not_what_they_say_are_refused(self):
         short = pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 10))
@@ -264,7 +279,8 @@ class CostPairTest(unittest.TestCase):
             (pool("b", layer1(*[0.06] * 3), start=100), "did not start campaign_layer_2, campaign_layer_2_floor"),
             (full(1.2, 1.2, 1.2, heights=FOUR), "started campaign_layer_3, campaign_layer_3_floor beside"),
             (full(1.2, 1.2, 1.2, tree="x"), "2 trees"),
-            (full(1.2, 1.2, 1.2, rounds=4), "rounds"),
+            (full(1.2, 1.2, 1.2, rounds=4), r"\[4\] rounds of a world"),
+            (full(1.2, 1.2, 1.2, columns=121), r"of \[121\] columns, the pairs' of \[289\]"),
             (full(1.2, 1.2, 1.2, heights=dict(HEIGHTS, campaign_layer_1=208)), "two heights"),
         ):
             with self.subTest(why=why), self.assertRaisesRegex(c.Unjudged, why):

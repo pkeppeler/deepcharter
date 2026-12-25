@@ -24,9 +24,11 @@ The ratio to the reference depends on which worlds a run started: with four worl
 with every one about 0.97x (#2516, ADR 0124). The ceiling and BAR were set on runs of every world, so they are judged on
 such runs alone: the branch's pairs when they are such, and those of <full-pool>, a pool file of the branch's tree that
 tools/cost-pair.sh fills after pairs of a short list. Which worlds a run started is read from its readings. Every world
-is the window and floor of each band <reach> names, and the reference's, no more and no fewer. With fewer than
-FULL_RUNS such runs nothing is judged. A <full-pool> that does not exist holds none. --missing prints how many more
-runs are needed, and judges nothing.
+is the window and floor of each band <reach> names, and the reference's, no more and no fewer. FULL_RUNS (3) such runs
+are enough when each of them is at or under the ceiling (or BAR) in every reached band. Otherwise the lower bound is
+taken over PAIRS (10) of them, the first 3 among them, since over 3 it is too wide to find a band just over. With
+fewer, or 4 to 9, nothing is judged. A <full-pool> that does not exist holds none. --missing prints how many more runs
+are needed, and judges nothing.
 
 <reach> is what tools/cost_reach.py printed for the two trees. Only the bands it calls reached are judged (#2451): the
 others print as `not reached` with why, and with their pairs' mean when the pools hold them. A reached band the pools do
@@ -50,8 +52,7 @@ from pathlib import Path
 LIMIT = 1.05
 # The pairs the gate needs before it judges. Detection odds and the false-fail rate for this count: ADR 0124.
 PAIRS = 10
-# The runs of every world the ceiling needs. With 2 the lower bound's t is 3.078, and a band 10% over its ceiling passes
-# about 4 times in 10 (ADR 0124).
+# The runs of every world that settle the ceiling when each is at or under it; else it takes PAIRS of them (ADR 0124).
 FULL_RUNS = 3
 # Past this many pairs the judge names no number that would settle a band: nobody runs them.
 SETTLE_MOST = 200
@@ -198,7 +199,7 @@ def every_world_pool(branch, full, reach):
         return None
     pool = Pool("full-list", readings)
     if pool.columns != branch.columns:
-        raise Unjudged(f"the {pool.name} runs' rounds are not the pairs' size: {sorted(pool.columns)}")
+        raise Unjudged(f"the {pool.name} runs' rounds are of {sorted(pool.columns)} columns, the pairs' of {sorted(branch.columns)}")
     rounds = {pool.rounds(run, world) for run in pool.runs for world in every}
     if rounds != {branch.rounds(branch.runs[0], REFERENCE)}:
         raise Unjudged(f"the {pool.name} runs have {sorted(rounds)} rounds of a world, which is not the pairs' number")
@@ -250,18 +251,47 @@ def checked(base, branch, reach, full):
     return every_world_pool(branch, full, reach)
 
 
+def is_reached(band, reach):
+    return reach.get(band, (True, ""))[0]
+
+
+def limit_of(band, base):
+    """What a band's ratio to the reference is held to."""
+    return CEILINGS.get(band, CEILING) if band in base.bands() else BAR
+
+
+def reference_ratios(pool, band):
+    """Each run's own ratio to the reference."""
+    return [pool.marginal(run, band) / pool.marginal(run, REFERENCE) for run in pool.runs]
+
+
+def lacking(base, branch, reach, every):
+    """How many more runs of every world settle the ceiling: up to FULL_RUNS, or to PAIRS when one of those is over."""
+    taken = len(every.runs) if every else 0
+    if taken < FULL_RUNS:
+        return FULL_RUNS - taken
+    if taken == FULL_RUNS and all(
+        ratio <= limit_of(band, base)
+        for band in branch.bands() if is_reached(band, reach)
+        for ratio in reference_ratios(every, band)
+    ):
+        return 0
+    return max(0, PAIRS - taken)
+
+
 def missing_runs(base, branch, reach, full):
     """How many more runs of every world the ceiling needs."""
-    pool = checked(base, branch, reach, full)
-    return max(0, FULL_RUNS - (len(pool.runs) if pool else 0))
+    return lacking(base, branch, reach, checked(base, branch, reach, full))
 
 
 def judge(base, branch, reach, full, limit=LIMIT):
     """One line per band and whether any is over; raises Unjudged when the pools cannot be judged."""
     every = checked(base, branch, reach, full)
-    if every is None or len(every.runs) < FULL_RUNS:
-        bands = [band for band in branch.bands() if reach.get(band, (True,))[0]]
-        raise Unjudged(f"the branch holds {len(every.runs) if every else 0} of the {FULL_RUNS} runs of every world that"
+    lacks = lacking(base, branch, reach, every)
+    if every is None or lacks:
+        bands = [band for band in branch.bands() if is_reached(band, reach)]
+        taken = len(every.runs) if every else 0
+        raise Unjudged(f"the branch holds {taken} of the {taken + lacks} runs of every world that"
                        f" the ceiling of {', '.join(bands)} is judged on: tools/cost-pair.sh --resume <its directory>"
                        " takes the missing ones, without new pairs")
     lines = []
@@ -274,16 +304,18 @@ def judge(base, branch, reach, full, limit=LIMIT):
                 read = f" (read {math.exp(statistics.fmean(pair_logs(base, branch, band))):.3f}x, not judged)"
             lines.append(f"{band}: not reached: {why}{read}")
             continue
-        per_run = [every.marginal(run, band) / every.marginal(run, REFERENCE) for run in every.runs]
-        bound = lower_bound(per_run)
-        tracked = (f"{REFERENCE} ratio over {len(every.runs)} runs of every world {reference_ratio(every, band):.3f}x pooled,"
-                   f" at least {bound:.3f}x")
+        per_run = reference_ratios(every, band)
+        # Of FULL_RUNS runs each is at or under the limit here (lacking), so the dearest says more than the bound.
+        few = len(per_run) == FULL_RUNS
+        bound = max(per_run) if few else lower_bound(per_run)
+        ceiling = limit_of(band, base)
+        tracked = (f"{REFERENCE} ratio over {len(every.runs)} runs of every world {reference_ratio(every, band):.3f}x pooled"
+                   f" (runs {' '.join(f'{r:.3f}' for r in per_run)}), {'each at most' if few else 'at least'} {bound:.3f}x")
         if band not in base.bands():
-            band_over = bound > BAR
+            band_over = bound > ceiling
             over |= band_over
-            lines.append(f"{band}: new band, {tracked} of {BAR:.2f}x ({'over' if band_over else 'within'})")
+            lines.append(f"{band}: new band, {tracked} of {ceiling:.2f}x ({'over' if band_over else 'within'})")
             continue
-        ceiling = CEILINGS.get(band, CEILING)
         logs = pair_logs(base, branch, band)
         ratios = [math.exp(log) for log in logs]
         geo = math.exp(statistics.fmean(logs))
