@@ -18,7 +18,7 @@ status: accepted
 - **The door is `ClientDisconnect.onLeave(feature, body)`.** `MinecraftDisconnectMixin` runs the bodies at the head of `Minecraft.disconnect(Screen, boolean, boolean)`. No Fabric event reaches there on the render thread.
 - **Once for each play connection.** `ClientPlayConnectionEvents.INIT` marks that there is something to clean, and the next leave clears the mark. A leave with no play connection behind it runs nothing.
 - **A body that throws is logged with its feature's name**, and the rest run.
-- **`tools/tests/test_client_disconnect_door.py` fails any other use of the event in `src/client/java`.**
+- **`tools/tests/test_client_disconnect_door.py` fails any other use of the event in `src/main/java` and `src/client/java`.**
 
 ## Consequences
 

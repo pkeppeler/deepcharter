@@ -50,6 +50,7 @@ public class ClientDisconnectClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
         context.runOnClient(client -> register());
         ARMED.set(true);
         try {
@@ -96,7 +97,7 @@ public class ClientDisconnectClientTest implements FabricClientGameTest {
 
             int runs = AFTER_THE_THROWER.get();
             int events = EVENT_OFF_THE_RENDER_THREAD.get();
-            LogCapture log = LogCapture.start(THROWER);
+            LogCapture log = LogCapture.start("The clean-up of ");
             server.runOnServer(
                     minecraft -> player(minecraft).connection.disconnect(Component.literal("kicked by the test")));
             ClientWait.until(
@@ -107,7 +108,9 @@ public class ClientDisconnectClientTest implements FabricClientGameTest {
                     EVENT_OFF_THE_RENDER_THREAD.get() == events + 1,
                     "positive control: a kick should fire Fabric's event on the network thread");
             requireRan(runs + 1, "a kick");
-            require(log.errors().size() == 1, "the throwing clean-up should be logged once, got " + log.errors());
+            require(
+                    log.errors().size() == 1 && log.errors().getFirst().contains(THROWER),
+                    "only the throwing clean-up should fail, and be logged once, got " + log.errors());
             require(
                     context.computeOnClient(client -> ClientCharter.view().isEmpty()),
                     "the kicked server's charter should be gone");
