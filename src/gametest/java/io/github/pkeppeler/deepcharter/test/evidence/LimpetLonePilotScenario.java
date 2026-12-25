@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "limpet-lone-pilot" (#921): one player alone in a Prospector with a tier 2 radiator, in the shipped
@@ -108,6 +109,14 @@ public class LimpetLonePilotScenario extends EvidenceScenario {
     }
 
     private void dry(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        // Out from under the ledge the sprint may have ended at.
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod =
+                    TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+            pod.setPos(LimpetScene.X, LimpetScene.FLOOR_Y, LimpetScene.Z);
+            pod.setDeltaMovement(Vec3.ZERO);
+        });
+        context.waitTicks(20); // tick-wait: the camera catches up with the pod
         settle(context, singleplayer, HullSpot.BACK);
         framesWithinTicks(context, 30, 1);
         context.getInput().holdKey(options -> options.keyJump);

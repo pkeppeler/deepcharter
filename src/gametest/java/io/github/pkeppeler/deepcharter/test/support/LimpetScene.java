@@ -65,7 +65,11 @@ public final class LimpetScene {
 
     /** Takes the water out of the cavern but for {@code rows} on its floor. */
     public static void drain(ServerLevel level, int rows) {
-        RoomCarver.carve(level, X - HALF, X + HALF, FLOOR_Y + rows, FLOOR_Y + HEIGHT, Z - BACK, Z + AHEAD, Blocks.AIR);
+        // Not carved: a carved box is sealed, and here that would lay rock on the water.
+        for (BlockPos cell :
+                BlockPos.betweenClosed(X - HALF, FLOOR_Y + rows, Z - BACK, X + HALF, FLOOR_Y + HEIGHT, Z + AHEAD)) {
+            level.setBlock(cell, Blocks.AIR.defaultBlockState(), 2);
+        }
     }
 
     /** A pod of {@code type} at rest in the middle, with {@code parts} on it, {@code riders} aboard in that order. */

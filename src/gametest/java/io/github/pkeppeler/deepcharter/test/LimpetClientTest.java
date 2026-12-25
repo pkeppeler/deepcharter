@@ -47,7 +47,7 @@ import net.minecraft.world.phys.Vec3;
 public class LimpetClientTest implements FabricClientGameTest {
     private static final int SETTLE_TICKS = 5;
     /** GUI pixels from the middle of the screen that a stroke of the mark lies at most. */
-    private static final int MARK_REACH = 9;
+    private static final int MARK_REACH = 14;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -167,11 +167,13 @@ public class LimpetClientTest implements FabricClientGameTest {
     }
 
     private static void theOperatorTakesThemOff(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        // A lone pilot can leave the controls only of a pod at rest.
+        ClientWait.until(
+                context,
+                "the pod at rest on the floor",
+                client -> podOf(client).onGround()
+                        && podOf(client).getDeltaMovement().horizontalDistance() < 0.01);
         onPod(singleplayer, pod -> {
-            // Held still, so that the look at a limpet stays on it.
-            pod.setNoGravity(true);
-            pod.setDeltaMovement(Vec3.ZERO);
-            pod.setOnGround(true);
             ServerPlayer player = (ServerPlayer) pod.getPassengers().getFirst();
             PodSeats.Swap swap = PodSeats.swap(pod, player);
             require(

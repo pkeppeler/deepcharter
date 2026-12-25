@@ -323,7 +323,10 @@ public class LimpetTest {
                     Dive dive = into[0];
                     for (MockPlayer mock : dive.crew) {
                         expectTold(helper, mock, "limpet_comes");
-                        expectTold(helper, mock, "limpet_settles");
+                        expect(
+                                helper,
+                                !told(mock.actionBarMessages(), "limpet_settles"),
+                                "the chat line says it: no second one lies over it");
                         expect(
                                 helper,
                                 told(mock.chatMessages(), "limpet_first"),
@@ -349,6 +352,7 @@ public class LimpetTest {
                     // The next is no longer the first.
                     HullSpot next = PodLimpets.free(dive.pod).getFirst();
                     PodLimpets.settle(dive.pod, next);
+                    dive.crew.forEach(mock -> expectTold(helper, mock, "limpet_settles"));
                     expect(
                             helper,
                             PodLimpets.of(dive.pod).grips().getLast().cracksAt() == TUNING.crackSeconds(),

@@ -154,8 +154,10 @@ public class OperatorArmScenario extends EvidenceScenario {
                 PodLimpets.settle(pod, spot);
             }
         });
-        // Down on the pod from behind, where the back and the right side show.
-        turn(context, 25f, 30f);
+        framesWithinTicks(context, 30, 1);
+        // Down on the pod, turned so that its back and both sides show.
+        turn(context, 140f, 55f);
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(true));
         framesWithinTicks(context, 20, 1);
         screenshot(context, "operator-arm-panel");
         context.getInput().resizeWindow(640, 480);

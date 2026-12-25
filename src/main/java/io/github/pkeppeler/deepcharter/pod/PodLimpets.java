@@ -208,17 +208,25 @@ public final class PodLimpets {
     }
 
     /**
-     * Server only: a limpet seals onto {@code spot}, which must be {@link #free}. Everyone aboard hears it and is
-     * told.
+     * Server only: a limpet seals onto {@code spot}, which must be {@link #free}. Everyone aboard hears it and is told,
+     * in full the first time.
      */
     public static void settle(PodEntity pod, HullSpot spot) {
         if (!free(pod).contains(spot)) {
             throw new IllegalStateException("no limpet can settle on the " + spot + " of pod " + pod.getUUID());
         }
         boolean first = false;
+        Component line = Component.translatable("creature.deepcharter.limpet_settles");
         for (Entity rider : pod.getPassengers()) {
-            if (rider instanceof ServerPlayer player && explain(player)) {
+            if (!(rider instanceof ServerPlayer player)) {
+                continue;
+            }
+            // The chat line of a first one opens with the same words, and the action bar lies over it.
+            if (explain(player)) {
                 first = true;
+            } else {
+                // action-bar: creature.deepcharter.limpet_settles
+                player.sendOverlayMessage(line);
             }
         }
         PodLimpetTuning tuning = PodLimpetTuning.DEFAULT;
@@ -226,7 +234,6 @@ public final class PodLimpets {
         List<Grip> grips = new ArrayList<>(state.grips());
         grips.add(new Grip(spot, 0, first ? tuning.firstCrackSeconds() : tuning.crackSeconds()));
         write(pod, new State(grips, state.heat(), state.dry()));
-        tell(pod, Component.translatable("creature.deepcharter.limpet_settles"));
         knock(pod);
     }
 
@@ -352,7 +359,7 @@ public final class PodLimpets {
     static void tell(PodEntity pod, Component line) {
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer player) {
-                // action-bar: creature.deepcharter.limpet_settles creature.deepcharter.limpet_cracks
+                // action-bar: creature.deepcharter.limpet_cracks
                 // action-bar: creature.deepcharter.limpet_cracks_holds creature.deepcharter.limpets_dry
                 // action-bar: creature.deepcharter.limpets_hot creature.deepcharter.limpets_none
                 // action-bar: creature.deepcharter.limpets_left

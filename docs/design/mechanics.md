@@ -4196,9 +4196,9 @@ The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger
 | When | What happens | What they see and hear |
 |---|---|---|
 | After 8 s of drilling under water in layer 4 | A drill draws one: 1.2 a minute of drilling in the Seep, 1.5 in the Drowned Road, 1.8 in Black Water, 2.2 in the Basin | nothing yet |
-| It stirs, 3 s | A lump of the rock 8 to 20 blocks off lifts and shows a pale rim | stone grinding, and "Stone stirs toward the drill's heat. Stop drilling: it gives up." |
+| It stirs, 3 s | A lump of the rock 8 to 16 blocks off, with a way through the water to the drill, lifts and shows a pale rim | stone grinding, and "Stone stirs toward the drill's heat. Stop drilling: it gives up." |
 | It swims, 3 blocks a second | Its foot comes first. If the drill is quiet for a second it hangs where it is, and after 10 s it gives up | the lit rim in the dark; the navigator's ping reads it as something that moved |
-| It seals on, on the back or a side | No cost | three knocks through the hull for everyone aboard, a line, the readout "LIMPETS 1: SEAL CRACKS IN 30 S" with the way off under it; the first time, all of it in chat |
+| It seals on, on the back or a side | No cost | three knocks through the hull for everyone aboard, a line (the first time all of it in chat instead), the readout "LIMPETS 1: SEAL CRACKS IN 30 S" with the way off under it |
 | 30 s later (60 s for a crew's first) | The seal under it cracks | the knock again, "A limpet has cracked a seal: the cab leaks.", the cab's own leak and air line |
 | 30 s after that | The water presses in: 1.5 hull a second for each | "LIMPETS 1: WATER EATS THE HULL" |
 
@@ -4226,16 +4226,26 @@ Only cracks that leave the seals short cost hull, so a tier 5 hull shrugs off on
 
 **What it is not.** No kill: a hit on its way makes it shut and sink, so it raises no alarm, pays nothing and drops nothing. No blast or launched charge moves one that is sealed on. It never touches the fuel, the cargo or a block. A parked pod with nobody aboard is as its crew left it, for however long, and a wreck has none. Nothing comes on Peaceful or with `spawn_mobs` off.
 
-**What it costs the server.** Each pod and each digger counts its own drilling, and a roll falls once in 5 s of it, so nothing runs for a pod that waits. One place looks at up to 48 cells for a rock face, once, when a roll comes up. One comes to a pod at a time, three fit on a hull, and at most 6 are on their way within 48 blocks, whoever drew them.
+**What it costs the server.** Each pod and each digger counts its own drilling, and a roll falls once in 5 s of it, so nothing runs for a pod that waits. When a roll comes up, the water is followed out from the drill once, each cell of it at most, to 16 blocks: 3 to 5 ms measured in a cavern of 8,000 cells, and at most 17,000 cells in open water. That also keeps one from starting in water behind the rock, from which it could never arrive. One comes to a pod at a time, three fit on a hull, and at most 6 are on their way within 48 blocks, whoever drew them.
 
 **State.** What is on a hull is `PodLimpets`, on the pod: saved, crossing a breach with it, gone with a pod that is given up. What is on a suit is `SuitLimpet`, on the player: saved, not kept across a death. The creature on the hull is only their body, and is made again where it is missing. How the arm swings is not saved.
 
 **The look.** `tools/limpet.py` holds three looks (a ridged cone, a barnacle, a five-armed star) that share every name the code uses, so another is one word in it and a run. The cone ships: it is the one that reads as a lump of the rock until it moves.
 
+**What they cost a dive.** The balance model meets them (`Hazards.limpets`, `BalanceModelTest`). Its best pod drills for about half a minute of a dive in layer 4, so the first numbers, 20 s of grace and one every two minutes, would have let nearly every dive pass with none. With these a dive draws 0.5 of them in the Seep and 0.8 to 0.95 below it. The model takes each as sealed on and shed at its knock, so it costs time and a little fuel, and no hull:
+
+| One player, best main parts | Before | With limpets | Pay a minute |
+|---|---|---|---|
+| No radiator: they climb half a zone out of the water | 167 to 193 s a dive, $10,700 to $18,000 | 3.0 to 4.4 s more, less than $1 | 1.7 to 2.2% less |
+| Radiator tier 2 | 193 to 223 s, $13,900 to $24,700 | 2.4 to 3.6 s more, $1 | 1.2 to 1.6% less |
+| Radiator tier 4 | 217 to 277 s, $16,600 to $36,500 | 1.9 to 3.7 s more, $1 | 0.9 to 1.4% less |
+
+Everything of layer 4 is bought a minute later: 329 minutes for one player, not 328, and 321 for a crew of four with a pod each, not 320. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. Who leaves one on pays more: 100 hull in about a minute, once it presses.
+
 **Decisions (A).**
 - The arm takes the limpet that has been on longest and needs no aim. From the chase view a limpet is behind the pod's own hull as often as not, so an aim would ask for a camera and not a decision. The operator's choice is the seat, the moment and the order against a shot.
 - The panel is the arm's while there is something on the hull, even with a charge in hand. The use button still fires it.
-- They come to drilling alone. Convoy Nine and Hal's Mole are not built yet: whoever builds them keeps limpets from appearing there, in `Limpets.rockFace`, as nothing hunts near them.
+- They come to drilling alone. Convoy Nine and Hal's Mole are not built yet: whoever builds them keeps limpets from appearing there, in `Limpets.rocks`, as nothing hunts near them.
 - A limpet does not raise the Sleeper's alarm. Nothing kills one, and the alarm is for killing.
 
 **Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.
