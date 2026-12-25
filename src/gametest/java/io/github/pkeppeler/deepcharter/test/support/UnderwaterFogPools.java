@@ -75,7 +75,15 @@ public final class UnderwaterFogPools {
      * @param surface whether it is a surface biome, whose pool is open to the night sky
      * @param fog its water fog colour, {@code 0xRRGGBB}
      */
-    public record Pool(String biome, boolean surface, int fog) {}
+    public record Pool(String biome, boolean surface, int fog) {
+        /** The zone the surface opens into, which shares its water. */
+        public static final String TOPSOIL = "topsoil_claims";
+
+        /** Whether the far water may be no brighter than the rock close by. */
+        public boolean ruled() {
+            return surface || biome.equals(TOPSOIL);
+        }
+    }
 
     /** The luminance, 0 to 255, of {@code rgb}, {@code 0xRRGGBB}. */
     public static double luminance(int rgb) {
@@ -209,12 +217,17 @@ public final class UnderwaterFogPools {
                     feet.offset(0, -1, -1),
                     feet.offset(LENGTH, open ? ABOVE : ABOVE - 1, 1),
                     Blocks.WATER.defaultBlockState());
-            BlockState light = Blocks.LIGHT
-                    .defaultBlockState()
-                    .setValue(LightBlock.LEVEL, LAMP)
-                    .setValue(LightBlock.WATERLOGGED, true);
-            level.setBlock(feet.offset(1, 1, 0), lamp ? light : Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+            setLamp(level, feet, lamp);
         });
+    }
+
+    /** Puts a pod's lamp in the water by the camera at {@code feet}, or plain water where it was. */
+    public static void setLamp(ServerLevel level, BlockPos feet, boolean lamp) {
+        BlockState light = Blocks.LIGHT
+                .defaultBlockState()
+                .setValue(LightBlock.LEVEL, LAMP)
+                .setValue(LightBlock.WATERLOGGED, true);
+        level.setBlock(feet.offset(1, 1, 0), lamp ? light : Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
     }
 
     private static void paint(ClientGameTestContext context, TestServerContext server, BlockPos feet, Pool pool) {
@@ -234,11 +247,7 @@ public final class UnderwaterFogPools {
                 client -> client.player != null
                         && client.level != null
                         && client.player.isUnderWater()
-                        && client.level
-                                .getBiome(client.player.blockPosition())
-                                .unwrapKey()
-                                .orElseThrow()
-                                .identifier()
+                        && id(client.level.getBiome(client.player.blockPosition()))
                                 .equals(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, pool.biome())));
     }
 

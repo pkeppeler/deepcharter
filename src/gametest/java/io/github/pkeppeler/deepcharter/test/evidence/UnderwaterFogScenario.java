@@ -22,12 +22,10 @@ import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LightBlock;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * Evidence for #1187 and #2496: the view of {@code UnderwaterFogClientTest} in each layer ({@code UnderwaterFog.tour})
+ * Evidence for #1187 and #2496: the view of {@code UnderwaterFogClientTest} in each layer ({@code UnderwaterFog.tour}),
  * its pool in each surface biome and Topsoil Claims ({@code UnderwaterFogPools.tour}), a pool dug into the surface's
  * own ground, unlit and by a pod's lamp, and a pool with its end wall 25 blocks off in a zone of each layer. Every
  * pool is seen as someone who has just got in sees it.
@@ -80,7 +78,7 @@ public class UnderwaterFogScenario extends EvidenceScenario {
 
     private void pools(ClientGameTestContext context, TestServerContext server) {
         List<UnderwaterFogPools.Pool> pools = UnderwaterFogPools.pools(server).stream()
-                .filter(pool -> pool.surface() || LAMP_BIOMES.contains(pool.biome()))
+                .filter(UnderwaterFogPools.Pool::ruled)
                 .toList();
         List<UnderwaterFogPools.Pool> lit = pools.stream()
                 .filter(pool -> LAMP_BIOMES.contains(pool.biome()))
@@ -122,10 +120,7 @@ public class UnderwaterFogScenario extends EvidenceScenario {
     }
 
     private void shootGroundPool(ClientGameTestContext context, TestServerContext server, BlockPos feet, boolean lamp) {
-        BlockState light =
-                Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 12).setValue(LightBlock.WATERLOGGED, true);
-        server.runOnServer(s -> s.overworld()
-                .setBlock(feet.offset(1, 1, 0), lamp ? light : Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL));
+        server.runOnServer(s -> UnderwaterFogPools.setLamp(s.overworld(), feet, lamp));
         // The water's fog then ends about 24 blocks off, as in the issue's picture.
         UnderwaterFogPools.dive(context, server, feet, -8f);
         // tick-wait: the lightmap and the lamp's light reach the meshes, all still being built 10 ticks in; the fog
@@ -135,7 +130,7 @@ public class UnderwaterFogScenario extends EvidenceScenario {
         frame(context);
     }
 
-    /** Each layer under the water of its second zone, whose colours #2496 left as they were. */
+    /** Each layer under the water of its second zone. */
     private void deepPools(ClientGameTestContext context, TestServerContext server) {
         ClientChecks.withHudHidden(
                 context,

@@ -30,8 +30,6 @@ public class UnderwaterFogClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(UnderwaterFogClientTest.class);
     /** Two renders of one colour may differ by this much in luminance. */
     private static final double ROUNDING = 1;
-    /** The zone the surface opens into, held to the surface's rule. */
-    private static final String TOPSOIL = "topsoil_claims";
 
     /**
      * The luminance, 0 to 255, of each other biome's water fog colour. These are the values on the day of #2496, not a
@@ -79,19 +77,18 @@ public class UnderwaterFogClientTest implements FabricClientGameTest {
 
     private static void farIsNoBrighterThanNear(ClientGameTestContext context, TestServerContext server) {
         List<UnderwaterFogPools.Pool> all = UnderwaterFogPools.pools(server);
-        List<UnderwaterFogPools.Pool> ruled = all.stream()
-                .filter(pool -> pool.surface() || pool.biome().equals(TOPSOIL))
-                .toList();
+        List<UnderwaterFogPools.Pool> ruled =
+                all.stream().filter(UnderwaterFogPools.Pool::ruled).toList();
         ClientChecks.require(
                 ruled.stream().anyMatch(UnderwaterFogPools.Pool::surface)
-                        && ruled.stream().anyMatch(pool -> pool.biome().equals(TOPSOIL)),
-                "found no water fog colour on the surface or none in " + TOPSOIL + ": " + all);
+                        && ruled.stream().anyMatch(pool -> pool.biome().equals(UnderwaterFogPools.Pool.TOPSOIL)),
+                "found no water fog colour on the surface or none in " + UnderwaterFogPools.Pool.TOPSOIL + ": " + all);
         List<String> wrong = new ArrayList<>();
         CEILINGS.keySet().stream()
                 .filter(biome -> all.stream().noneMatch(pool -> pool.biome().equals(biome)))
                 .forEach(biome -> wrong.add(biome + ": a ceiling for no biome with a water fog colour"));
         for (UnderwaterFogPools.Pool pool : all) {
-            if (ruled.contains(pool)) {
+            if (pool.ruled()) {
                 continue;
             }
             Double ceiling = CEILINGS.get(pool.biome());
