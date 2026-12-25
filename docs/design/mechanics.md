@@ -3065,7 +3065,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 |---|---|---|
 | A bore goes unvisited for 5 minutes | The film starts: the cells that touch rock fill first, then the cells that touch the film | Come back before it closes, or line it |
 | A player stands within 32 blocks of the bore | Nothing grows, and the clock starts over | Visiting is the cheapest counterplay |
-| Growth stands against a roof of rock | (A, #1117) Roots knit it: [the cave-in](#the-bolt-driver-and-the-cave-in-987-a) cannot bring it down until the growth is cut, the top row of a bore alone too | Let it hold, or cut it and bolt |
+| Growth stands against a roof of rock | (A, #1117) Roots knit it: [the cave-in](#the-bolt-driver-and-the-cave-in-987-a) cannot bring it down | Let it hold, or cut it and bolt |
 | A pod or a player stands in a cell | That cell is skipped | None needed: it never walls anyone in |
 | A lining block (slag brick) is within 2 blocks of a cell | That cell never grows | Line the shaft |
 | A placed block (a liner, a slag brick, a torch, a floor) is in the way | It is never replaced: growth only fills air | None needed |

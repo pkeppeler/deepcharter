@@ -714,26 +714,18 @@ public class BoltDriverTest {
     private static void raise(Corridor corridor) {
         RoomCarver.carve(
                 corridor.level(),
-                corridor.x(),
-                corridor.x() + corridor.length() - 1,
-                corridor.floor(0).getY() + 2,
-                corridor.floor(0).getY() + 2,
-                corridor.floor(0).getZ(),
-                corridor.floor(0).getZ(),
-                Blocks.AIR);
+                corridor.floor(0).above(2),
+                corridor.floor(corridor.length() - 1).above(2),
+                Blocks.AIR.defaultBlockState());
     }
 
     /** Grows growth over every column a cave-in at {@code along} reads, in rows {@code from} to 2 of a raised bore. */
     private static void grow(Corridor corridor, int along, int from) {
-        for (int at = along - CAVE_IN.stretchRadius(); at <= along + CAVE_IN.stretchRadius(); at++) {
-            for (int up = from; up <= 2; up++) {
-                corridor.level()
-                        .setBlock(
-                                corridor.floor(at).above(up),
-                                LayerBlocks.OVERGROWTH.defaultBlockState(),
-                                Block.UPDATE_ALL);
-            }
-        }
+        BlockPos.betweenClosed(
+                        corridor.floor(along - CAVE_IN.stretchRadius()).above(from),
+                        corridor.floor(along + CAVE_IN.stretchRadius()).above(2))
+                .forEach(cell ->
+                        corridor.level().setBlock(cell, LayerBlocks.OVERGROWTH.defaultBlockState(), Block.UPDATE_ALL));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -753,10 +745,9 @@ public class BoltDriverTest {
                 .thenExecute(() -> {
                     expect(
                             helper,
-                            CaveIns.looseRoof(level, BlockPos.containing(corridor.stand(filled)))
-                                    .isEmpty(),
+                            CaveIns.looseRoof(level, corridor.floor(filled)).isEmpty(),
                             "a bore filled with growth has no loose roof");
-                    CaveIns.shake(level, BlockPos.containing(corridor.stand(filled)));
+                    CaveIns.shake(level, corridor.floor(filled));
                     CaveIns.blasted(level, point(corridor.stand(hung)), Optional.empty());
                     arm(walker.player(), 2);
                     // The click lands on the growth: it hides the rock.
@@ -784,12 +775,11 @@ public class BoltDriverTest {
                     level.destroyBlock(corridor.floor(filled).above(2), false);
                     expect(
                             helper,
-                            CaveIns.looseRoof(level, BlockPos.containing(corridor.stand(hung)))
-                                    .contains(roof),
+                            CaveIns.looseRoof(level, corridor.floor(hung)).contains(roof),
                             "the roof over cut growth is loose");
                     expect(
                             helper,
-                            CaveIns.looseRoof(level, BlockPos.containing(corridor.stand(filled)))
+                            CaveIns.looseRoof(level, corridor.floor(filled))
                                     .contains(corridor.floor(filled).above(3)),
                             "the roof over a cut into a filled bore is loose");
                     setBolt(walker.player(), roof);
@@ -814,7 +804,7 @@ public class BoltDriverTest {
         helper.startSequence()
                 .thenWaitUntil(() -> expect(helper, corridor.ready().isPresent(), "the corridor is not ticking yet"))
                 .thenExecute(() -> {
-                    List<BlockPos> loose = CaveIns.looseRoof(level, BlockPos.containing(corridor.stand(6)));
+                    List<BlockPos> loose = CaveIns.looseRoof(level, corridor.floor(6));
                     expect(
                             helper,
                             !loose.isEmpty() && !loose.contains(roof),
