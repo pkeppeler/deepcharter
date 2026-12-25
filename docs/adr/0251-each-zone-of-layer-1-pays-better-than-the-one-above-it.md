@@ -8,9 +8,9 @@ Issue [#2418](https://github.com/pkeppeler/deepcharter/issues/2418). Builds on [
 
 ## Context
 
-With #2267's parts a minute of digging paid $248 in Topsoil Claims, $176 in Stone Benches and $112 in the Deep Claim, so a player who follows the money stayed at the top. The user agreed (2026-12-24) that deeper should pay better, with #2267's prices as they are.
+With #2267's parts a minute of digging paid $258 in Topsoil Claims, $177 in Stone Benches and $117 in the Deep Claim, so a player who follows the money stayed at the top. The user agreed (2026-12-24) that deeper should pay better, with #2267's prices as they are.
 
-The rock was equally rich in all three zones. The top won by its open caves: a pilot passes about 5.4 ores a row on its walls and 0.5 below. Of the Deep Claim's gap about $49 was danger, $38 the longer way and $32 scarcer ore on walls.
+The rock was equally rich in all three zones. The top won by its open caves: a pilot passes about 5.4 ores a row on its walls and 0.5 below. On the first five starts surveyed the Deep Claim paid $119 less than the top: about $49 was danger, $38 the longer way and $32 scarcer ore on walls.
 
 ## Decision
 
@@ -18,11 +18,12 @@ The rock was equally rich in all three zones. The top won by its open caves: a p
 - **This adds gold and does not only move it.** What the top gives up is too little to outweigh its caves.
 - **The Deep Claim's gold is on its cave walls.** Its rock holds less gold than layer 2's, and rock alone then stops near $230 a minute. It has six more seam tries a chunk (`deep_claim_cave_ores`), most of them gold.
 - **No seam of layer 1 holds Platinium.** One could fill a hold with $6,000, and a Mole's main parts cost about $8,050. Traces stay in the rock.
-- **The model holds the order,** from the top zone to layer 2's first, for the pod a player has by then and for the best main parts (`Questions.steps`). The survey holds that no cave pays for a Mole's main parts in one hold, and that the top zone's caves show silver early.
+- **The model holds the order,** from the top zone to layer 2's first, for the pod a player has by then and for the best main parts (`Questions.steps`). The survey holds that the top zone's caves show silver early.
+- **The model reads 25 starts and not 5.** `balance/cave-ore.txt` holds the five patches that every run walks again and the sum of 20 more, which only `tools/balance.sh --survey` walks. On five starts alone the order hung on cave luck: it held on three of five such sets.
 
 ## Considered options
 
-- **Much more gold in the Deep Claim's rock.** Rejected: 1.2% there against 0.3% in layer 2 reads as if the layer below were poorer.
+- **Much more gold in the Deep Claim's rock.** Rejected: 1.2% there against 0.3% in layer 2 reads as if the layer below were poorer. Its silver does read that way, 3% against 1.66%: that is the price of the cap on gold.
 - **A much poorer top zone.** Rejected: at about $195 a minute the first haul would no longer pay for the scanner, the lights and the first bay.
 - **Fewer caves at the top.** Rejected: that is terrain, and those caves are the zone's character.
 
@@ -30,5 +31,8 @@ The rock was equally rich in all three zones. The top won by its open caves: a p
 
 - It needs a new world. An old one keeps its ore in the chunks it has.
 - For a stock Mole the top zone still pays best.
-- The lower zones hang on cave luck: in two of five surveys of five starts each the order did not hold, in all of them pooled it did. The check guards the average.
-- Emptying a whole Deep Claim cave is worth about $28,500 on the surveyed ground, over a dozen dives or more.
+- With the best main parts a minute now pays $225, $245 and $261, then $434 in layer 2's first zone. For the pod after 40 minutes Stone Benches and the Deep Claim pay the same, $194.
+- **The order is the typical pilot's,** who takes one ore in two. For one who takes one in four it turns round: $239, $217, $213. The top was worth $292 to them before.
+- The check guards the average, not every place: a stretch with few caves pays less.
+- More first hauls hold no silver or gold: about 30 in 100, against 10 before.
+- Emptying a whole Deep Claim cave is worth more than before (about $28,500 on the first five starts, against $11,800), over a dozen dives or more.

@@ -181,8 +181,9 @@ public class BalanceModelTest {
      * Two marks of one session. The first is no proof: {@link Assumption#AIM_SECONDS} was chosen to land near it, and
      * it is here so that the model does not drift away from it. The second was not fitted. Nobody wrote down how many
      * shared the account, so what was played has to lie between a crew of four's time and one player's. The prices are
-     * that day's for the parts and layer 1's ores, and there is no tow job, which came later. Fuel, repairs, charges,
-     * finds and message bonuses are read as they are now.
+     * that day's for the parts and layer 1's ores, and there is no tow job, which came later. Where the ore
+     * lies is today's, and it has moved since (#2418). Fuel, repairs, charges, finds and message bonuses are read as
+     * they are now.
      */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {
@@ -363,8 +364,8 @@ public class BalanceModelTest {
     }
 
     /**
-     * Deeper pays better (#2418), each step broken on purpose. With Silverium and Goldium worth no more than Ironium the
-     * lower zones of layer 1 lose what they have more of, and with Silverium at ten times its price the Deep Claim, which
+     * Deeper pays better (#2418), each step broken on purpose. With Silverium and Goldium worth no more than Ironium
+     * layer 1's lower zones lose what they have more of. With Silverium at ten times its price the Deep Claim, which
      * has the most, passes layer 2.
      */
     @GameTest
