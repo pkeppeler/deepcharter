@@ -183,7 +183,7 @@ public class CrashedLanderTest {
                         fromOrigin);
                 // Every sight line from the road, inside the pad's rows, to the town, inside them too, stays in them.
                 expect(helper, fromTown > half, "seed %s: %s stands between the road and the town", seed, pos);
-                expect(helper, !graded.isInside(pos.atY(0)), "seed %s: %s is on the pad's margin", seed, pos);
+                expect(helper, !inColumns(graded, pos), "seed %s: %s is on the pad's margin", seed, pos);
                 expect(helper, site.covers(pos), "seed %s: %s is outside the ground the site covers", seed, pos);
             }
             int low = Integer.MAX_VALUE;
@@ -201,6 +201,13 @@ public class CrashedLanderTest {
         }
         expect(helper, inSight >= SEEDS * 3 / 4, "only %s of %s seeds show it to a walker", inSight, SEEDS);
         helper.succeed();
+    }
+
+    private static boolean inColumns(BoundingBox box, BlockPos pos) {
+        return pos.getX() >= box.minX()
+                && pos.getX() <= box.maxX()
+                && pos.getZ() >= box.minZ()
+                && pos.getZ() <= box.maxZ();
     }
 
     /**

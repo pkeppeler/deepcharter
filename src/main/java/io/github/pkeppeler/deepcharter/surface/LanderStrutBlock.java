@@ -70,34 +70,22 @@ final class LanderStrutBlock extends LanderBlock {
         private VoxelShape shape(int half) {
             int low = 8 - half;
             int high = 8 + half;
-            int diagonals = Math.abs(step.getX()) + Math.abs(step.getY()) + Math.abs(step.getZ());
-            if (diagonals == 1) {
-                return bar(low, high, 0, 16, step);
-            }
+            boolean straight = Math.abs(step.getX()) + Math.abs(step.getY()) + Math.abs(step.getZ()) == 1;
+            // A straight bar is one box from face to face; a diagonal, one box in each of the two corners it joins.
             VoxelShape both = Shapes.empty();
-            for (int end : new int[] {0, 1}) {
+            for (int end = 0; end < (straight ? 1 : 2); end++) {
                 double[] from = new double[3];
                 double[] to = new double[3];
                 for (Direction.Axis axis : Direction.Axis.values()) {
                     int i = axis.ordinal();
                     int along = step.get(axis);
-                    boolean far = along != 0 && along > 0 == (end == 1);
+                    boolean far = !straight && along != 0 && along > 0 == (end == 1);
                     from[i] = along == 0 ? low : far ? 8 : 0;
-                    to[i] = along == 0 ? high : far ? 16 : 8;
+                    to[i] = along == 0 ? high : far || straight ? 16 : 8;
                 }
                 both = Shapes.or(both, Block.box(from[0], from[1], from[2], to[0], to[1], to[2]));
             }
             return both;
-        }
-
-        private static VoxelShape bar(int low, int high, int start, int end, Vec3i along) {
-            return Block.box(
-                    along.getX() == 0 ? low : start,
-                    along.getY() == 0 ? low : start,
-                    along.getZ() == 0 ? low : start,
-                    along.getX() == 0 ? high : end,
-                    along.getY() == 0 ? high : end,
-                    along.getZ() == 0 ? high : end);
         }
     }
 
