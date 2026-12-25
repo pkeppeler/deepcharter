@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,7 +32,8 @@ import org.slf4j.LoggerFactory;
  * lit magenta, and no pixel of that colour may reach the camera, straight on or along the wall: generated columns one
  * and two blocks thick, the core a drill leaves between two shafts, blocks that meet only along an edge, and columns
  * beside ore and a placed block, dry, flooded, and by ambient light. The wall with a block taken out is the control.
- * The core a shaft lays open shows columns, in its zone's colour, and one inside the rock draws nothing.
+ * The core a shaft lays open shows columns, in its zone's colour, one inside the rock draws nothing, and one beside
+ * buried lava draws its cube's face.
  */
 public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarSurfacesClientTest.class);
@@ -99,17 +101,26 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         BlockPos middle = corner.offset(4, 3, 7);
         server.runOnServer(minecraftServer -> {
             var level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
-            ColumnarScene.fill(level, middle.offset(-1, -1, 0), middle.offset(1, 1, 2), LayerBlocks.BASALT_CORE);
+            ColumnarScene.fill(level, middle.offset(-2, -2, 0), middle.offset(2, 2, 2), LayerBlocks.BASALT_CORE);
+            level.setBlock(middle.offset(1, 0, 1), Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
         });
         ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
         int open = context.computeOnClient(client -> faces(client, middle));
-        int buried = context.computeOnClient(client -> faces(client, middle.offset(0, 0, 1)));
-        LOGGER.info("[columnar] core open to a shaft: {} faces, core inside the rock: {}", open, buried);
+        int buried = context.computeOnClient(client -> faces(client, middle.offset(-1, 0, 1)));
+        int byLava = context.computeOnClient(client -> faces(client, middle.offset(0, 0, 1)));
+        LOGGER.info(
+                "[columnar] core open to a shaft: {} faces, core inside the rock: {}, by buried lava: {}",
+                open,
+                buried,
+                byLava);
         if (open <= CUBE_FACE) {
             faults.add("the core a shaft lays open is drawn as a plain cube (" + open + " face)");
         }
         if (buried != 0) {
             faults.add("a core inside the rock draws " + buried + " faces");
+        }
+        if (byLava != CUBE_FACE) {
+            faults.add("a core beside buried lava draws " + byLava + " faces, not its cube's one");
         }
     }
 

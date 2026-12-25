@@ -25,13 +25,14 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The look of layer 3's rock where it is open (#504, ADR 0259): hexagonal columns on every side that faces air, water
- * or anything else that does not fill its cell, standing in front of a dark body that nothing shows through. A shaft
+ * or anything else but lava that does not fill its cell, standing in front of a dark body that nothing shows through. A shaft
  * shows them as a cavern does, because the rock's sections are drawn again when a block beside it goes: no block of the
  * world changes.
  *
@@ -132,10 +133,20 @@ final class ColumnFacesModel implements BlockStateModel {
         }
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         int open = 0;
+        int lava = 0;
         for (Direction side : SIDES) {
-            if (isOpen(level, at.setWithOffset(pos, side))) {
+            BlockState beside = level.getBlockState(at.setWithOffset(pos, side));
+            if (isLava(beside)) {
+                lava |= bit(side);
+            } else if (isOpen(beside, at)) {
                 open |= bit(side);
             }
+        }
+        if (lava != 0) {
+            int covered = lava;
+            emitter.pushTransform(quad -> quad.cullFace() != null && has(covered, quad.cullFace()));
+            plain.emitQuads(emitter, level, pos, state, random, cullTest);
+            emitter.popTransform();
         }
         if (open == 0) {
             return;
@@ -185,8 +196,16 @@ final class ColumnFacesModel implements BlockStateModel {
 
     /** Whether a rock's side towards {@code pos} can be seen from there. */
     private static boolean isOpen(BlockAndTintGetter level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        return !state.isSolidRender() && !isColumned(state, pos);
+        return isOpen(level.getBlockState(pos), pos);
+    }
+
+    private static boolean isOpen(BlockState state, BlockPos pos) {
+        return !state.isSolidRender() && !isColumned(state, pos) && !isLava(state);
+    }
+
+    /** Lava hides the rock it lies against, and most of the layer's is buried: a rock keeps its cube's face to it. */
+    private static boolean isLava(BlockState state) {
+        return state.is(Blocks.LAVA);
     }
 
     /** Keeps a column's face that looks towards an open side, and gives it the light of the side it looks to most. */

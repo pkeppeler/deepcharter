@@ -19,6 +19,7 @@ The four slanted sides of a column also came out near black, a limit round 2 of 
 
 - **The client draws the columns, by one model type, `deepcharter:column_faces`** (`ColumnFacesModel`), which both basalt blocks name in their blockstates. It reads the block's neighbours when a section is meshed. A face is open where the neighbour does not fill its cell and is not columned rock itself.
 - **Each block has a dark body of its own behind its columns.** The body is flush with every closed face and stands 7 pixels back from every open one (`groove`; at 4 it covered the columns' slanted sides, and 4, 5 and 7 cost the same faces), so rock of any thickness is as closed as a cube. A post closes the corner where two blocks meet only along an edge.
+- **A side against lava keeps its cube's face.** Lava hides the rock it lies against, and it is up to 6% of the layer's rock, buried: columns there would draw about ten faces where nobody can look.
 - **A column's face takes the light of the open cell it looks into**, with no ambient occlusion.
 - **A shaft keeps its zone's colour.** The core's columns are multiplied by its zone's tint over its home tint (`RockTint`), so a shaft in the Spore Fields or the Quiet has the cast its cubes had. The lining is untinted, as before.
 - **The core is columned in layer 3's rows only** (`CampaignBands.LAYER_3`), as `RockTint` colours a rock by its rows.
