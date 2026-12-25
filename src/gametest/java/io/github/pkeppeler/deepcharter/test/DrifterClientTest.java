@@ -165,7 +165,7 @@ public class DrifterClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The noise stops: the light of the swell stops flickering and is softer, before the swell itself has gone back.
+     * The noise stops: the flare of the swell goes out and its light sinks, before the swell itself has gone back.
      * Then it starts again, and so does the flicker.
      */
     private static void aHeldSwellGoesSteady(ClientGameTestContext context, TestServerContext server, UUID id) {
@@ -177,17 +177,17 @@ public class DrifterClientTest implements FabricClientGameTest {
         DrifterNoise.stop();
         ClientWait.until(
                 context, "a steady light", client -> requireDrifter(client, id).steady(1f) == 1f);
-        Set<Float> flares = new TreeSet<>();
         for (int i = 0; i < HELD_LOOKS; i++) {
-            context.waitTick(); // tick-wait: one look a tick at the light, which must not change
+            context.waitTick(); // tick-wait: one look a tick at the light, which must not flicker
             context.runOnClient(client -> {
                 Drifter drifter = requireDrifter(client, id);
                 require(drifter.swellTicks() >= HALF_SWOLLEN, "the swell went back while it was held");
-                flares.add(
-                        ((DrifterRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, 1f)).flare);
+                DrifterRenderState state =
+                        (DrifterRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, 1f);
+                require(state.flare == 0f, "a held swell still flares: " + state.flare);
+                require(state.light < 0.75f, "a held swell is as bright as one at rest: " + state.light);
             });
         }
-        require(flares.size() == 1, "the light of a held swell still flickers: " + flares);
         server.runOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
             DrifterNoise.make(player.level(), player.position());
