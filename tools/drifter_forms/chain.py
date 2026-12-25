@@ -33,10 +33,10 @@ FEELER_WIDTHS = (1.4, 1.05, 0.8)
 # Drawn, the chain runs straight back and a little down from its head.
 TAUT = kit.unit((0.0, -0.3, 1.0))
 # How large a full swell makes the whole chain; and the size each link and each halo in it grows to as the light passes,
-# and the one it keeps.
+# and the one it keeps: a link smaller than at rest, in a chain drawn wider apart, is a light of its own.
 GROWN = 1.2
-LINK = (1.28, 1.06)
-HALO = (1.5, 1.1)
+LINK = (1.28, 0.88)
+HALO = (1.5, 1.0)
 FEELER_TURNS = ((0.85, 0.55, 0.15), (0.55, 0.3, -0.25), (-0.15, -0.8, -0.7))
 
 
@@ -139,9 +139,10 @@ def add_link(model, i):
 
 
 def add_filament(model, i):
-    """From the end of link i to inside the next one, so near its middle that it stays inside however the link turns."""
+    """From inside link i to inside the next one, so near their middles that both ends stay inside however a link turns
+    or shrinks."""
     a, b = centre(i), centre(i + 1)
-    start = kit.add(a, kit.scale(axis(i), length(i) / 2 + 0.4))
+    start = kit.add(a, kit.scale(axis(i), 0.45 * radius(i)))
     end = kit.sub(b, kit.scale(axis(i + 1), 0.45 * radius(i + 1)))
     direction = kit.sub(end, start)
     run = kit.length(direction)

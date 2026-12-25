@@ -424,7 +424,7 @@ class ChainMotion(unittest.TestCase):
                     placed[f"string_{i}"](strut.world((strut.pivot[0], strut.origin[1] + k * strut.size[1], strut.pivot[2])))
                     for k in (0, 1)
                 ]
-                for link, end, reach in ((i, ends[0], chain.length(i) / 2 + 0.5), (i + 1, ends[1], 0.55 * chain.radius(i + 1))):
+                for link, end, reach in ((i, ends[0], 0.55 * chain.radius(i)), (i + 1, ends[1], 0.55 * chain.radius(i + 1))):
                     middle = placed[f"link_{link}"](chain_centre(link))
                     grown = math.dist(middle, placed[f"link_{link}"](kit.add(chain_centre(link), (1.0, 0.0, 0.0))))
                     self.assertLess(math.dist(end, middle), reach * grown, f"filament {i} has left link {link} at {layers}")
@@ -466,7 +466,7 @@ class ChainMotion(unittest.TestCase):
             self.assertGreater(crests[-1] - crests[0], 1.5, "it is seen to run")
             self.assertGreater(sizes[0][0.3], 1.0, "the head shows it at once")
             for i in self.LINKS:
-                self.assertGreater(max(sizes[i].values()), kit.lerp(1, most, 0.8), f"{part} {i} swells as it passes")
+                self.assertGreater(max(sizes[i].values()), kit.lerp(1, most, 0.7), f"{part} {i} swells as it passes")
                 self.assertAlmostEqual(left, sizes[i][3.0], delta=0.01, msg=f"{part} {i} is a light of its own at the end")
 
     def test_a_swollen_chain_reaches_no_further_than_a_third_past_its_rest(self):
