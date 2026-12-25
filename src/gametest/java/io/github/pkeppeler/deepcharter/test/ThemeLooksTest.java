@@ -253,7 +253,10 @@ public class ThemeLooksTest {
                                 0xFF4A6CFF,
                                 0x48000000,
                                 0xC07CE0FF,
-                                0xA838F06E)),
+                                0xA838F06E,
+                                0xFFFFA34D,
+                                0x70FFA34D,
+                                8)),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,

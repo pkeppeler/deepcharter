@@ -16,11 +16,13 @@ import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading.Kind;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.GridBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.netty.buffer.Unpooled;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -44,6 +46,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -220,7 +223,7 @@ public class ExploredMapTest {
     }
 
     /** In the dark a player makes out space from rock close by: an ore there is remembered as rock, until it is lit. */
-    @GameTest
+    @GameTest(maxTicks = 3 * FarChunks.AWAIT_BUDGET_TICKS + 20)
     public void anOreInTheDarkIsRememberedAsRock(GameTestHelper helper) {
         BlockPos middle = new BlockPos(3, 3, 3);
         for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-2, -2, -2), middle.offset(2, 2, 2))) {
@@ -234,35 +237,45 @@ public class ExploredMapTest {
         ServerPlayer player = MockPlayers.join(helper, "DarkLooker").player();
         player.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(middle.below())));
         ExploredProbe map = ExploredProbe.empty(helper.getLevel());
-        helper.startSequence()
-                .thenWaitUntil(() -> expect(
-                        helper,
-                        helper.getLevel().getMaxLocalRawBrightness(helper.absolutePos(middle)) == 0,
-                        "the closed room should be dark"))
-                .thenExecute(() -> {
+        // One wall-clock deadline for each wait on the light engine: dark, lit, dark again.
+        FarChunks.Deadline[] light = {FarChunks.deadline()};
+        int[] waited = {0};
+        TestTicks.each(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            boolean dark = level.getMaxLocalRawBrightness(helper.absolutePos(middle)) == 0;
+            if (waited[0] == 0) {
+                light[0].await(helper, level, dark, () -> "the closed room should be dark");
+                if (dark) {
                     map.look(player, 100);
                     expectKind(helper, map, helper.absolutePos(ore), Kind.ROCK, "ore in the dark");
                     expectKind(helper, map, helper.absolutePos(find), Kind.ROCK, "a find in the dark");
                     expectKind(helper, map, helper.absolutePos(middle.north()), Kind.OPEN, "the dark room");
                     helper.setBlock(middle.south(), Blocks.GLOWSTONE);
-                })
-                .thenWaitUntil(() -> {
-                    map.look(player, 100);
-                    expectKind(helper, map, helper.absolutePos(ore), Kind.ORE, "the ore once lit");
-                })
-                .thenExecute(() -> helper.setBlock(middle.south(), Blocks.AIR))
-                .thenWaitUntil(() -> expect(
-                        helper,
-                        helper.getLevel().getMaxLocalRawBrightness(helper.absolutePos(middle)) == 0,
-                        "the room should be dark again"))
-                .thenExecute(() -> {
+                    waited[0] = 1;
+                    light[0] = FarChunks.deadline();
+                }
+            } else if (waited[0] == 1) {
+                map.look(player, 100);
+                Optional<Kind> read = map.at(helper.absolutePos(ore)).map(Reading::kind);
+                boolean seen = read.equals(Optional.of(Kind.ORE));
+                light[0].await(helper, level, seen, () -> "the ore once lit should be ORE, it is " + read);
+                if (seen) {
+                    helper.setBlock(middle.south(), Blocks.AIR);
+                    waited[0] = 2;
+                    light[0] = FarChunks.deadline();
+                }
+            } else {
+                light[0].await(helper, level, dark, () -> "the room should be dark again");
+                if (dark) {
                     map.look(player, 100);
                     expectKind(helper, map, helper.absolutePos(ore), Kind.ORE, "an ore seen by light, in the dark");
                     helper.setBlock(ore, Blocks.AIR);
                     map.look(player, 100);
                     expectKind(helper, map, helper.absolutePos(ore), Kind.OPEN, "the ore's place, felt to be dug");
-                })
-                .thenSucceed();
+                    helper.succeed();
+                }
+            }
+        });
     }
 
     /** The user's order for what a cut draws (2026-12-23): tunnels on top, then ore and the other marks, then rock. */
@@ -441,7 +454,7 @@ public class ExploredMapTest {
                 if (random.nextBoolean()) {
                     map.stoodIn(pos, 0);
                 } else {
-                    map.sawRock(pos, 0);
+                    map.saw(pos, new Reading(Kind.ROCK, Blocks.STONE.defaultBlockState()), 0);
                 }
             }
         }
@@ -545,30 +558,53 @@ public class ExploredMapTest {
         helper.succeed();
     }
 
-    /** A full map stays under its limit: solid rock goes before anything dug, and the longest unseen goes first. */
+    /**
+     * A full map stays under its limit: solid rock goes first, then a cave the player only saw, and what they dug or
+     * walked last; the longest unseen goes first of each.
+     */
     @GameTest
-    public void aFullMapDropsRockBeforeTunnelsAndTheOldestFirst(GameTestHelper helper) {
-        int limit = 40_000;
-        ExploredProbe map = ExploredProbe.holding(helper.getLevel(), limit);
+    public void aFullMapDropsRockThenCavesThenTunnels(GameTestHelper helper) {
+        int cubes = 100;
+        ExploredProbe all = ExploredProbe.empty(helper.getLevel());
         BlockPos first = helper.absolutePos(BlockPos.ZERO);
-        int cubes = 150;
-        for (int i = 0; i < cubes; i++) {
-            map.stoodIn(first.above(16 * (i % 8)).east(16 * (i / 8)), i);
-        }
-        for (int i = 0; i < cubes; i++) {
-            map.sawRock(first.south(16).above(16 * (i % 8)).east(16 * (i / 8)), cubes + i);
-        }
+        fillThreeKinds(all, first, cubes);
+        all.packAll(10_000);
+        // Room for the tunnels, and some of what comes next to last.
+        int limit = (int) (all.packedBytes() / 2);
+        ExploredProbe map = ExploredProbe.holding(helper.getLevel(), limit);
+        fillThreeKinds(map, first, cubes);
         map.packAll(10_000);
         expect(helper, map.packedBytes() <= limit, "%d bytes are held, the limit is %d", map.packedBytes(), limit);
-        expect(helper, map.at(first).isPresent(), "a tunnel, though the longest unseen, should outlast rock");
         int last = cubes - 1;
         expect(
                 helper,
-                map.at(first.south(16)).isEmpty()
-                        && map.at(first.south(16).above(16 * (last % 8)).east(16 * (last / 8)))
-                                .isPresent(),
-                "of the rock the first seen should be gone and the last kept");
+                map.at(cube(first, 0)).isPresent() && map.at(cube(first, last)).isPresent(),
+                "the tunnels, though the longest unseen, should outlast the rest");
+        expect(
+                helper,
+                map.at(cube(first.south(16), 0)).isEmpty()
+                        && map.at(cube(first.south(16), last)).isPresent(),
+                "of the caves the first seen should be gone and the last kept");
+        expect(helper, map.at(cube(first.south(32), last)).isEmpty(), "the rock should go before any cave");
         helper.succeed();
+    }
+
+    /** The {@code i}-th cube of a wall of them. */
+    private static BlockPos cube(BlockPos first, int i) {
+        return first.above(16 * (i % 8)).east(16 * (i / 8));
+    }
+
+    /** Rock seen last, caves before it and tunnels first of all; a map packs what was written first, so the rock. */
+    private static void fillThreeKinds(ExploredProbe map, BlockPos first, int cubes) {
+        for (int i = 0; i < cubes; i++) {
+            map.saw(cube(first.south(32), i), new Reading(Kind.ROCK, Blocks.STONE.defaultBlockState()), 2 * cubes + i);
+        }
+        for (int i = 0; i < cubes; i++) {
+            map.saw(cube(first.south(16), i), Reading.OPEN, cubes + i);
+        }
+        for (int i = 0; i < cubes; i++) {
+            map.stoodIn(cube(first, i), i);
+        }
     }
 
     /**

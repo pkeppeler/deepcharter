@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -28,35 +29,42 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Client GameTest for #2361: on the pod screen no slot, label, gauge or button lies on another, on a Mole, a
- * Prospector, a Badger and a tug with every part they take, at the default window and at the 320 x 240 GUI. The line
- * between the parts and the labels is checked with each thing it says: the intro, a refusal and what loose ore costs.
+ * Prospector, a Badger and a tug with every part they take, at the default window, at 400 and at the 320 x 240 GUI. The
+ * line between the parts and the labels is checked with each thing it says: the intro, a refusal and what loose ore
+ * costs.
  *
- * <p>Each thing that line can say ends inside the content at the default window, and a hidden intro does not type.
+ * <p>All of it is inside the content, in each view of the narrow layout (#2365), and every slot shows in one of them.
+ * Each thing that line can say is one line at the default window, and wraps clear of the pack in the narrow layout. A
+ * hidden intro does not type.
  *
  * <p>The part slots and rack slots the screen has room for but does not use yet are checked as if they were there, so
  * the room is real; and more part tracks or rack slots than that fail with what to do.
  */
 public class PodScreenLayoutClientTest implements FabricClientGameTest {
-    /** The default window's GUI and the narrowest. */
-    private static final int[] WIDTHS = {427, 320};
+    /** The default window's GUI, one too narrow for the wide layout with the panel on, the narrowest with it off. */
+    private static final int[] WIDTHS = {427, 400, 320};
 
     private static final int HEIGHT = 240;
     private static final int SLOT = PodMenu.SLOT_SIZE;
@@ -119,20 +127,24 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         int id = FittedPods.stage(context, singleplayer, type);
         PodScreen onFoot = FittedPods.openScreen(context, singleplayer, id);
         context.runOnClient(client -> onFoot.typewriter().advance(TYPING_SECONDS));
-        List<String> problems = new ArrayList<>(overlaps(context, onFoot, pod + ", intro", "TERMINAL."));
+        List<String> problems = new ArrayList<>(layoutProblems(context, onFoot, pod + ", intro", "TERMINAL.", true));
         context.runOnClient(client -> onFoot.getMenu().refusedByServer(PodMenu.fittedForGood()));
-        problems.addAll(overlaps(
+        problems.addAll(layoutProblems(
                 context,
                 onFoot,
                 pod + ", refusal",
-                context.computeOnClient(client -> PodMenu.fittedForGood().getString())));
-        problems.addAll(tooWide(context, onFoot, pod));
+                context.computeOnClient(client -> PodMenu.fittedForGood().getString()),
+                false));
+        problems.addAll(refusalProblems(context, onFoot, pod));
         close(context);
 
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
-            require(player.startRiding(pod(player, id), true, false), "the pilot should board the " + pod);
+            // A hold from before #2267 made the bays smaller reaches a second page, which no bay sold today does.
+            PodEntity old = pod(player, id);
+            old.cargo().setAt(old, HoldReason.GEAR, PodMenu.HOLD_WINDOW, new ItemStack(Items.STICK));
+            require(player.startRiding(old, true, false), "the pilot should board the " + pod);
         });
         ClientWait.until(
                 context,
@@ -141,16 +153,19 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                         && ClientSession.player(client).getInventory().countItem(OreRegistry.item(OreType.GOLDIUM))
                                 == 1);
         PodScreen seated = FittedPods.openScreen(context, singleplayer, id);
+        ClientWait.until(
+                context, "the hold's second page", client -> seated.getMenu().pages() > 1);
         context.waitTicks(HIDDEN_TICKS);
         int typed = context.computeOnClient(client -> seated.typewriter().revealed());
         require(
                 typed == 0,
                 "the intro is hidden behind the loose-ore line on the " + pod + ", yet it typed " + typed + " letters");
-        problems.addAll(overlaps(
+        problems.addAll(layoutProblems(
                 context,
                 seated,
                 pod + ", loose ore",
-                context.computeOnClient(client -> looseLine().getString())));
+                context.computeOnClient(client -> looseLine().getString()),
+                false));
         close(context);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -165,35 +180,53 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         return problems;
     }
 
-    private static PodEntity pod(ServerPlayer player, int id) {
+    static PodEntity pod(ServerPlayer player, int id) {
         if (player.level().getEntity(id) instanceof PodEntity pod) {
             return pod;
         }
         throw new AssertionError("no pod " + id + " on the server");
     }
 
-    private static void close(ClientGameTestContext context) {
+    static void close(ClientGameTestContext context) {
         context.runOnClient(client -> ClientSession.player(client).closeContainer());
         ClientWait.until(context, "the pod screen closed", client -> client.gui.screen() == null);
     }
 
-    /** Each pair of things on {@code screen} that overlap, at each width. {@code says} is on the message line. */
-    private static List<String> overlaps(ClientGameTestContext context, PodScreen screen, String state, String says) {
+    /**
+     * Each thing on {@code screen} that lies on another or leaves the content, at each width and in each view, and each
+     * slot no view shows. {@code says} is on the message line, only in the parts' view when it is the {@code intro}.
+     */
+    private static List<String> layoutProblems(
+            ClientGameTestContext context, PodScreen screen, String state, String says, boolean intro) {
         return context.computeOnClient(client -> {
             List<String> found = new ArrayList<>();
             for (int width : WIDTHS) {
                 screen.resize(width, HEIGHT);
-                List<Drawn> all = drawn(screen);
-                if (all.stream()
-                        .noneMatch(
-                                one -> one.what().toUpperCase(Locale.ROOT).contains(says.toUpperCase(Locale.ROOT)))) {
-                    found.add(state + " at " + width + ": the screen does not say '" + says + "'");
+                if (narrow(screen) != width < WIDTHS[0]) {
+                    found.add(state + " at " + width + ": the narrow layout is " + narrow(screen));
                 }
-                for (int i = 0; i < all.size(); i++) {
-                    for (Drawn other : all.subList(i + 1, all.size())) {
-                        if (ClientChecks.overlaps(all.get(i).box(), other.box())) {
-                            found.add(state + " at " + width + ": " + all.get(i) + " overlaps " + other);
-                        }
+                Set<Integer> shown = new HashSet<>();
+                for (PodScreen.View view :
+                        narrow(screen) ? PodScreen.View.values() : new PodScreen.View[] {PodScreen.View.PARTS}) {
+                    screen.show(view);
+                    String where = state + " at " + width + (narrow(screen) ? ", " + view : "");
+                    screen.getMenu().slots.stream()
+                            .filter(slot -> slot.isActive() && screen.shows(slot))
+                            .forEach(slot -> shown.add(slot.index));
+                    List<Drawn> all = drawn(screen);
+                    if (!(intro && view == PodScreen.View.CARGO)
+                            && !said(screen).contains(upper(says))) {
+                        found.add(where + ": the screen does not say '" + says + "'");
+                    }
+                    found.addAll(misplaced(screen, where, all));
+                    if (narrow(screen)) {
+                        found.addAll(wrongForTheView(screen, where, view));
+                    }
+                }
+                screen.show(PodScreen.View.PARTS);
+                for (Slot slot : screen.getMenu().slots) {
+                    if (slot.isActive() && !shown.contains(slot.index)) {
+                        found.add(state + " at " + width + ": no view shows slot " + slot.index);
                     }
                 }
             }
@@ -202,28 +235,96 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         });
     }
 
+    /** What the narrow layout shows in {@code view} that it should not, or does not show and should. */
+    private static List<String> wrongForTheView(PodScreen screen, String where, PodScreen.View view) {
+        boolean cargo = view == PodScreen.View.CARGO;
+        boolean paged = cargo && screen.getMenu().pages() > 1;
+        List<String> buttons = ClientChecks.visibleWidgets(screen).stream()
+                .filter(widget -> widget instanceof Button)
+                .map(widget -> widget.getMessage().getString())
+                .toList();
+        String said = said(screen);
+        List<String> found = new ArrayList<>();
+        if (!buttons.contains("PARTS") || !buttons.contains("CARGO")) {
+            found.add(where + ": both tabs should show, the buttons are " + buttons);
+        }
+        if (buttons.contains("<") != paged || buttons.contains(">") != paged) {
+            found.add(where + ": the page buttons should show " + paged + ", the buttons are " + buttons);
+        }
+        if (said.contains("PAGE ") != paged) {
+            found.add(where + ": the page should be said " + paged);
+        }
+        if (cargo
+                && said.contains(upper(
+                        Component.translatable("screen.deepcharter.pod.intro").getString()))) {
+            found.add(where + ": the intro is about the parts, and shows over the cargo");
+        }
+        return found;
+    }
+
+    /** Each pair of {@code all} that overlap, and each of them that leaves the content. */
+    private static List<String> misplaced(PodScreen screen, String where, List<Drawn> all) {
+        // The content: inside the panel's insets, or the CRT's even margin where the panel does not fit.
+        int left = intField(screen, "leftPos");
+        int top = intField(screen, "topPos");
+        boolean panel = PanelLook.drawn();
+        int right = screen.width - (panel ? PanelLook.current().content().right() : left);
+        int bottom = screen.height - (panel ? PanelLook.current().content().bottom() : top);
+        List<String> found = new ArrayList<>();
+        for (int i = 0; i < all.size(); i++) {
+            Box box = all.get(i).box();
+            if (box.x() < left || box.y() < top || box.right() > right || box.bottom() > bottom) {
+                found.add(where + ": " + all.get(i) + " leaves the content, which ends at " + right + ", " + bottom);
+            }
+            for (Drawn other : all.subList(i + 1, all.size())) {
+                if (ClientChecks.overlaps(box, other.box())) {
+                    found.add(where + ": " + all.get(i) + " overlaps " + other);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** Whether {@code screen} has the narrow layout, which puts the slots of one view or the other out of sight. */
+    static boolean narrow(PodScreen screen) {
+        PodMenu menu = screen.getMenu();
+        return !(screen.shows(menu.fuelSlot()) && screen.shows(menu.holdSlot(0)));
+    }
+
+    /** All the text on {@code screen}, in the order drawn, so a wrapped line reads as one. */
+    static String said(PodScreen screen) {
+        return upper(DrawnText.of(screen).stream().map(DrawnText.Drawn::text).collect(Collectors.joining(" ")));
+    }
+
+    private static String upper(String text) {
+        return text.toUpperCase(Locale.ROOT).replaceAll("\\s+", " ");
+    }
+
     /**
-     * What the message line can say that runs past the content's right edge at the default window: the intro, the
-     * loose-ore line, and each refusal with its widest real arguments.
+     * What the message line can say, the loose-ore line and each refusal with its widest real arguments: one line at
+     * the default window, and in the narrow layout wrapped clear of everything.
      */
-    private static List<String> tooWide(ClientGameTestContext context, PodScreen screen, String pod) {
+    private static List<String> refusalProblems(ClientGameTestContext context, PodScreen screen, String pod) {
         return context.computeOnClient(client -> {
             List<Component> lines = new ArrayList<>(refusals(client));
             lines.add(Component.translatable("screen.deepcharter.pod.intro"));
             lines.add(looseLine());
-            int right = screen.width - PanelLook.current().content().right();
             List<String> found = new ArrayList<>();
             for (Component line : lines) {
                 screen.getMenu().refusedByServer(line);
-                String said = line.getString().toUpperCase(Locale.ROOT);
-                Box box = DrawnText.of(screen).stream()
-                        .filter(text -> text.text().equals(said))
-                        .findFirst()
-                        .orElseThrow(() -> new AssertionError("the screen does not say '" + said + "'"))
-                        .box();
-                if (box.right() > right) {
-                    found.add(pod + ": '" + said + "' ends " + (box.right() - right) + " px past the content");
+                String said = upper(line.getString());
+                if (DrawnText.of(screen).stream()
+                        .noneMatch(text -> upper(text.text()).equals(said))) {
+                    found.add(pod + ": '" + said + "' takes more than one line at the default window");
                 }
+                for (int i = 1; i < WIDTHS.length; i++) {
+                    screen.resize(WIDTHS[i], HEIGHT);
+                    if (!said(screen).contains(said)) {
+                        found.add(pod + ": the screen does not say all of '" + said + "' at " + WIDTHS[i]);
+                    }
+                    found.addAll(misplaced(screen, pod + " at " + WIDTHS[i], drawn(screen)));
+                }
+                screen.resize(WIDTHS[0], HEIGHT);
             }
             return found;
         });
@@ -301,19 +402,21 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         int top = intField(screen, "topPos");
         List<Drawn> all = new ArrayList<>();
         for (Slot slot : menu.slots) {
-            if (slot.isActive()) {
+            if (slot.isActive() && screen.shows(slot)) {
                 all.add(slotAt("slot " + slot.index, left + slot.x, top + slot.y));
             }
         }
         Slot first = menu.partSlot(ComponentTrack.values()[0]);
-        for (int i = ComponentTrack.values().length; i < PodMenu.PART_ROWS * PodMenu.PART_COLUMNS; i++) {
+        for (int i = ComponentTrack.values().length;
+                screen.shows(first) && i < PodMenu.PART_ROWS * PodMenu.PART_COLUMNS;
+                i++) {
             all.add(slotAt(
                     "the room for part " + (i + 1),
                     left + first.x + i % PodMenu.PART_COLUMNS * SLOT,
                     top + first.y + i / PodMenu.PART_COLUMNS * SLOT));
         }
         Slot rack = menu.rackSlot(0);
-        for (int i = PodLining.rackSlots(); i < PodMenu.RACK_ROOM; i++) {
+        for (int i = PodLining.rackSlots(); screen.shows(rack) && i < PodMenu.RACK_ROOM; i++) {
             all.add(slotAt("the room for rack slot " + (i + 1), left + rack.x + i * SLOT, top + rack.y));
         }
         for (DrawnText.Drawn text : DrawnText.of(screen)) {
@@ -322,8 +425,9 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 all.add(new Drawn("the text '" + text.text() + "'", text.box()));
             }
         }
-        ScreenRectangle gauge = screen.gaugeBox();
-        all.add(new Drawn("the fuel gauge", new Box(gauge.left(), gauge.top(), gauge.width(), gauge.height())));
+        screen.gaugeBox()
+                .ifPresent(gauge -> all.add(new Drawn(
+                        "the fuel gauge", new Box(gauge.left(), gauge.top(), gauge.width(), gauge.height()))));
         for (AbstractWidget widget : ClientChecks.visibleWidgets(screen)) {
             all.add(new Drawn(ClientChecks.describe(widget), Box.of(widget)));
         }

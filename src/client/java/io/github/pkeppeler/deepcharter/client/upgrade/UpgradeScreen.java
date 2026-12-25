@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -99,6 +100,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private TerminalView view;
     private ComponentTrack selected = ComponentTrack.values()[0];
+    /** Whether a part that is of no use yet was asked for once: a second press buys it. */
+    private boolean confirming;
     /** Whether the last layout shows the fuses in the right column. */
     private boolean showsFuses;
     /** The fuse rows' labels as last laid out, so {@link #tick} rebuilds them when the account or the pack changes. */
@@ -470,15 +473,28 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
      * A row for sale over a part of the charter's carries the list price, the credit and what is paid in its tooltip,
      * whatever its label had room for. An engine row also says what the part lifts (#1544) at the tier the pod works
      * it at, and when no wording leaves it room the lift goes to the tooltip. A tier the account cannot pay for says
-     * how much it lacks (#2195), and a locked row too narrow to say why gives it in the tooltip.
+     * how much it lacks (#2195), and a locked row too narrow to say why gives it in the tooltip. A scanner tier that
+     * scans more than one slice says so in its tooltip, whatever its state (#2291).
      */
     private Row row(TrackOffer offer, TrackOffer.Row shown, long price, long missing, int tierWidth) {
         int tier = shown.tier();
         int held = offer.held();
         List<Component> wordings = new ArrayList<>();
         List<Component> tips = new ArrayList<>();
+        if (offer.track() == ComponentTrack.SCANNER) {
+            if (ScannerTuning.DEFAULT.scansAllRound(tier)) {
+                tips.add(Component.translatable("screen.deepcharter.upgrade.scan_all_round.tip"));
+            } else if (ScannerTuning.DEFAULT.scansAcross(tier)) {
+                tips.add(Component.translatable("screen.deepcharter.upgrade.scan_across.tip"));
+            }
+        }
         switch (shown.state()) {
             case FOR_SALE -> {
+                if (confirming) {
+                    wordings.add(Component.translatable("screen.deepcharter.upgrade.alone", Money.format(price)));
+                    wordings.add(Component.translatable("screen.deepcharter.upgrade.alone_short", Money.format(price)));
+                    tips.add(Component.translatable("screen.deepcharter.upgrade.alone.tip"));
+                }
                 if (held > 0) {
                     long credit = UpgradePrices.tradeIn(offer.track(), held);
                     for (Component note : List.of(
@@ -710,6 +726,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private void select(ComponentTrack track) {
         selected = track;
+        confirming = false;
         fusesAsked = Optional.of(false);
         rebuildWidgets();
     }
@@ -721,7 +738,20 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 .setScreen(new RecipeConsoleScreen(this, PartUnits.unit(track), CatalogueState.Mode.RECIPES));
     }
 
+    /** The crew map shows a pilot who is alone on their charter nothing, so it asks twice of them. */
+    private static boolean isOfNoUseYet(ComponentTrack track) {
+        return track == ComponentTrack.MAP_CREW
+                && ClientCharter.view().filter(charter -> charter.people() <= 1).isPresent();
+    }
+
     private void buy(ComponentTrack track, int tier) {
+        if (!confirming && isOfNoUseYet(track)) {
+            confirming = true;
+            rebuildWidgets();
+            return;
+        }
+        confirming = false;
+
         CompoundTag args = new CompoundTag();
         args.putString(UpgradeTerminal.TRACK_KEY, track.id());
         args.putInt(UpgradeTerminal.TIER_KEY, tier);

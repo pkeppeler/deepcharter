@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
@@ -75,6 +76,9 @@ public final class ExploredMap {
      * on changing.
      */
     private int owed;
+
+    /** Who hears of each cube that changes or goes: the crew maps that show this one. */
+    private final Set<Consumer<At>> watchers = new HashSet<>();
 
     /** The cube last written, as a scan writes a run of blocks to each. */
     private @Nullable At lastAt;
@@ -159,17 +163,76 @@ public final class ExploredMap {
                         : reading);
     }
 
+    /** In {@link #rememberCube}: the open air over the ground, which says only that a remembered block is gone. */
+    static final short SKY = -1;
+
+    /** The number of {@code reading} in this map, for {@link #rememberCube}. */
+    short number(Reading reading) {
+        return (short) table.number(reading);
+    }
+
+    /**
+     * Remembers a whole cube as a scanner of {@code tier} shows it: for each block its reading's number, {@link #SKY},
+     * or 0 where the scan does not reach. Answers whether there was anything to write: a cube that shows what it
+     * showed the last time costs no more than the comparison. It is left packed, unless the player is in it: a wide
+     * scan passes hundreds of cubes, at 8 KB each unpacked.
+     */
+    boolean rememberCube(ResourceKey<Level> level, SectionPos place, short[] seen, int tier, long gameTime) {
+        At at = new At(level, place.asLong());
+        long mark = ExploredSection.mark(seen);
+        ExploredSection section = sectionsOf(level).get(at.section());
+        if (section != null && section.scanMark() == mark) {
+            section.touch(gameTime);
+            return false;
+        }
+        short[] cells = section == null ? new short[ExploredSection.BLOCKS] : section.cells();
+        boolean writes = false;
+        for (int i = 0; i < cells.length; i++) {
+            int now = seen[i];
+            int before = cells[i];
+            if (now == ReadingTable.UNKNOWN || now == before || (now == SKY && before == ReadingTable.UNKNOWN)) {
+                continue;
+            }
+            Reading shown = now == SKY ? Reading.OPEN : table.reading(now);
+            int after = before == ReadingTable.UNKNOWN
+                    ? now
+                    : table.number(table.reading(before).after(shown, tier, true));
+            writes |= after != before;
+            cells[i] = (short) after;
+        }
+        if (section == null) {
+            if (!writes) {
+                return false;
+            }
+            section = new ExploredSection(ExploredSection.pack(cells), gameTime);
+            sectionsOf(level).put(at.section(), section);
+            packedBytes += SECTION_OVERHEAD + section.packedSize();
+        } else if (writes && !section.isOpen()) {
+            packedBytes += section.repack(cells);
+        }
+        section.touch(gameTime);
+        section.scanMark(mark);
+        if (writes) {
+            wrote(at);
+        }
+        return true;
+    }
+
     /** Writes to the cube that {@link #section} answered last. */
     private void put(ExploredSection section, int index, Reading reading) {
         int number = table.number(reading);
         if (section.get(index) != number) {
             section.set(index, number);
-            At at = Objects.requireNonNull(lastAt, "section() sets it");
-            changed.add(at);
-            if (at.level() == sending) {
-                unsent.add(at);
-            }
+            wrote(Objects.requireNonNull(lastAt, "section() sets it"));
         }
+    }
+
+    private void wrote(At at) {
+        changed.add(at);
+        if (at.level() == sending) {
+            unsent.add(at);
+        }
+        watchers.forEach(watcher -> watcher.accept(at));
     }
 
     /**
@@ -259,22 +322,22 @@ public final class ExploredMap {
 
     /**
      * Drops packed cubes until a sixteenth of the room is free, so it runs seldom: first those with no open space in
-     * them, then any, the longest unseen first of each. What the player dug and walked is the last to go.
+     * them, then those with caves the player only saw, then any, the longest unseen first of each. What the player dug
+     * and walked is the last to go.
      */
     private void dropOldest() {
-        record Old(At at, ExploredSection section, boolean space) {}
+        record Old(At at, ExploredSection section, int worth) {}
         int open = table.number(Reading.OPEN);
         int visited = table.number(Reading.VISITED);
         List<Old> oldest = new ArrayList<>();
         levels.forEach((level, sections) -> sections.long2ObjectEntrySet().forEach(entry -> {
-            if (!entry.getValue().isOpen()) {
-                oldest.add(new Old(
-                        new At(level, entry.getLongKey()),
-                        entry.getValue(),
-                        entry.getValue().packedHolds(open) || entry.getValue().packedHolds(visited)));
+            ExploredSection section = entry.getValue();
+            if (!section.isOpen()) {
+                int worth = section.packedHolds(visited) ? 2 : section.packedHolds(open) ? 1 : 0;
+                oldest.add(new Old(new At(level, entry.getLongKey()), section, worth));
             }
         }));
-        oldest.sort(Comparator.comparing(Old::space)
+        oldest.sort(Comparator.comparingInt(Old::worth)
                 .thenComparingLong(old -> old.section().seenAt()));
         if (!fullLogged) {
             fullLogged = true;
@@ -287,7 +350,32 @@ public final class ExploredMap {
             packedBytes -= SECTION_OVERHEAD + old.section().packedSize();
             sectionsOf(old.at().level()).remove(old.at().section());
             changed.add(old.at());
+            watchers.forEach(watcher -> watcher.accept(old.at()));
         }
+    }
+
+    void watch(Consumer<At> watcher) {
+        watchers.add(watcher);
+    }
+
+    void unwatch(Consumer<At> watcher) {
+        watchers.remove(watcher);
+    }
+
+    /** The places of the cubes that the map holds of {@code level}. */
+    long[] cubes(ResourceKey<Level> level) {
+        return sectionsOf(level).keySet().toLongArray();
+    }
+
+    /** The cube {@code section} of {@code level} as it is now, for another thread, or empty when there is none. */
+    Optional<ExploredSection.Snapshot> snapshot(ResourceKey<Level> level, long section) {
+        return Optional.ofNullable(sectionsOf(level).get(section)).map(ExploredSection::snapshot);
+    }
+
+    /** Whether the cube is unpacked, so that its snapshot is a copy that is still to be packed. */
+    boolean isOpen(ResourceKey<Level> level, long section) {
+        ExploredSection held = sectionsOf(level).get(section);
+        return held != null && held.isOpen();
     }
 
     /**
@@ -295,23 +383,27 @@ public final class ExploredMap {
      * first. The client holds one level at a time, so this is called again when the player changes level.
      */
     void startSending(ResourceKey<Level> level, BlockPos from) {
-        long[] keys = sectionsOf(level).keySet().toLongArray();
-        // The distance in cubes over the place in the list, so one plain sort orders the places by distance.
-        long[] order = new long[keys.length];
-        SectionPos middle = SectionPos.of(from);
-        for (int i = 0; i < keys.length; i++) {
-            long distance = (long) Math.abs(SectionPos.x(keys[i]) - middle.x())
-                    + Math.abs(SectionPos.y(keys[i]) - middle.y())
-                    + Math.abs(SectionPos.z(keys[i]) - middle.z());
-            order[i] = distance << Integer.SIZE | i;
-        }
-        Arrays.sort(order);
+        long[] keys = nearestFirst(cubes(level), from);
         unsent.clear();
-        for (long next : order) {
-            unsent.add(new At(level, keys[(int) next]));
+        for (long key : keys) {
+            unsent.add(new At(level, key));
         }
         sending = level;
         owed = keys.length;
+    }
+
+    /** {@code cubes} in the order of how near {@code from} they lie. */
+    static long[] nearestFirst(long[] cubes, BlockPos from) {
+        // The distance in cubes over the place in the list, so one plain sort orders the places by distance.
+        long[] order = new long[cubes.length];
+        SectionPos middle = SectionPos.of(from);
+        for (int i = 0; i < cubes.length; i++) {
+            long distance = (long) Math.abs(SectionPos.x(cubes[i]) - middle.x())
+                    + Math.abs(SectionPos.y(cubes[i]) - middle.y())
+                    + Math.abs(SectionPos.z(cubes[i]) - middle.z());
+            order[i] = distance << Integer.SIZE | i;
+        }
+        return Arrays.stream(order).sorted().map(next -> cubes[(int) next]).toArray();
     }
 
     /** What one payload carries, and whether the client still lacks some of what was there when it first asked. */

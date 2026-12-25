@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -35,6 +36,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
@@ -66,6 +68,8 @@ public class PodUnderWaterTest {
     /** The column of the room in the Quiet that warns of the flood below, inside layer 3's claim beside the other. */
     private static final int WARN_X = 21720;
 
+    private static final Identifier CAB_LEAK = DeepSound.POD_CAB_LEAK.event().location();
+    private static final Identifier AIR_LOW = DeepSound.POD_AIR_LOW.event().location();
     private static final int FLOOR = TestLayers.worldY(1, 60);
     /** How high over the floor a pod is let go, so its fall reaches a steady sink in water. */
     private static final int DROP = 6;
@@ -326,6 +330,121 @@ public class PodUnderWaterTest {
     }
 
     /**
+     * The cab's two sounds (#2171): a leak's start and the air line turning red each play once to every rider and to no
+     * one else, not again when the pod bobs (dry, then wet again within the quiet time), and again after a longer dry
+     * spell.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theLeakAndTheRedAirLineEachCueTheRidersOnce(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int z = Z + 4 * ROW;
+        Vec3 at = new Vec3(X + 0.5, FLOOR, z + 0.5);
+        MockPlayer pilot = MockPlayers.join(helper, "cue-pilot");
+        MockPlayer crew = MockPlayers.join(helper, "cue-crew");
+        MockPlayer outsider = MockPlayers.join(helper, "cue-outsider");
+        pilot.teleportTo(level, at, 0f, 0f);
+        crew.teleportTo(level, at, 0f, 0f);
+        outsider.teleportTo(level, at.add(3, 0, 0), 0f, 0f);
+        PodEntity[] seated = new PodEntity[1];
+        FarChunks.awaitAllEntityTicking(helper, level, corners(X, z, FLOOR), () -> {
+            room(level, X, z, FLOOR, Blocks.WATER);
+            outsider.player().setGameMode(GameType.CREATIVE);
+            PodEntity pod = seat(helper, level, PodRegistry.PROSPECTOR, at, pilot);
+            crew.player().setGameMode(GameType.SURVIVAL);
+            if (!crew.player().startRiding(pod)) {
+                throw failure(helper, "the crew could not board the pod");
+            }
+            flood(pod);
+            seated[0] = pod;
+        });
+        List<MockPlayer> riders = List.of(pilot, crew);
+        int settle = 10;
+        int rearm = PodWaterTuning.DEFAULT.cueQuietSeconds() * 20 + 10;
+        // The most air at which the line is red: the urgent seconds at the leak's rate.
+        int red = (int) (PodWaterTuning.DEFAULT.urgentAirSeconds() * 20 * PodWaterTuning.DEFAULT.leakAirShare());
+        int[] step = {0};
+        long[] since = {-1};
+        TestTicks.each(helper, () -> {
+            PodEntity pod = seated[0];
+            if (pod == null
+                    || (since[0] < 0
+                            && !riders.stream().allMatch(rider -> rider.player().isUnderWater()))) {
+                return;
+            }
+            if (since[0] < 0) {
+                since[0] = helper.getTick();
+            }
+            if (helper.getTick() - since[0] < (step[0] == 5 ? rearm : settle)) {
+                return;
+            }
+            since[0] = helper.getTick();
+            switch (step[0]++) {
+                case 0 -> {
+                    expectCues(helper, riders, 1, 0, "at the leak's start");
+                    pod.setHull(pod.maxHull());
+                }
+                case 1 -> flood(pod);
+                case 2 -> {
+                    expectCues(helper, riders, 1, 0, "after a bob");
+                    pilot.player().setAirSupply(red);
+                }
+                case 3 -> {
+                    expectCues(helper, List.of(pilot), 1, 1, "once the pilot's air line is red");
+                    expectCues(helper, List.of(crew), 1, 0, "while only the pilot's air line is red");
+                    crew.player().setAirSupply(red);
+                }
+                case 4 -> {
+                    expectCues(helper, riders, 1, 1, "once both air lines are red");
+                    // Sealed: the cab fills the riders' air, and both cues' quiet time runs.
+                    pod.setHull(pod.maxHull());
+                }
+                case 5 -> {
+                    flood(pod);
+                    riders.forEach(rider -> rider.player().setAirSupply(red));
+                }
+                default -> {
+                    expectCues(helper, riders, 2, 2, "after a long dry spell");
+                    expect(
+                            helper,
+                            !outsider.soundsHeard().contains(CAB_LEAK)
+                                    && !outsider.soundsHeard().contains(AIR_LOW)
+                                    && !outsider.soundsInTheWorld().contains(CAB_LEAK)
+                                    && !outsider.soundsInTheWorld().contains(AIR_LOW),
+                            "no one outside the cab is sent its cues, the outsider heard %s and %s in the world",
+                            outsider.soundsHeard(),
+                            outsider.soundsInTheWorld());
+                    riders.forEach(MockPlayer::leave);
+                    outsider.leave();
+                    pod.discard();
+                    helper.succeed();
+                }
+            }
+        });
+    }
+
+    private static void flood(PodEntity pod) {
+        pod.setHull(pod.maxHull() * PodWaterTuning.DEFAULT.leakHullShare() - 1f);
+    }
+
+    private static void expectCues(GameTestHelper helper, List<MockPlayer> riders, int leaks, int lows, String when) {
+        for (MockPlayer rider : riders) {
+            long leakHeard =
+                    rider.soundsHeard().stream().filter(CAB_LEAK::equals).count();
+            long lowHeard = rider.soundsHeard().stream().filter(AIR_LOW::equals).count();
+            expect(
+                    helper,
+                    leakHeard == leaks && lowHeard == lows,
+                    "%s, %s should have heard %s leak and %s air cues, heard %s and %s",
+                    when,
+                    rider.player().getScoreboardName(),
+                    leaks,
+                    lows,
+                    leakHeard,
+                    lowHeard);
+        }
+    }
+
+    /**
      * The unbuilt depth asks the highest pressure, past every hull a shipped chassis can fit: the cab leaks there, the
      * depth named as its cause, and no fix a Prospector fits seals it. Where the depth asks pressure 3, the next a
      * layer asks, the stock hull leaks and tier 3 is the fix; fitted, tier 3 seals that and still leaks here, so the
@@ -506,7 +625,7 @@ public class PodUnderWaterTest {
                 List.of(-1, 2, 2, 3, 3, 4, top));
         for (List<Integer> table : bad) {
             try {
-                new PodWaterTuning(table, 0.25f, 0.5f, 0.6f, 10);
+                new PodWaterTuning(table, 0.25f, 0.5f, 0.6f, 10, 10);
                 throw failure(helper, "the seal table %s should be refused", table);
             } catch (IllegalArgumentException expected) {
                 // Refused, as it should be.

@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashSet;
 import java.util.Objects;
@@ -84,24 +85,28 @@ public class PodComponentsTest {
             install(helper, pod, ComponentTrack.DRILL, 2, charter);
             install(helper, pod, ComponentTrack.FUEL_TANK, 1, charter);
             PodStats stats = PodStats.of(pod);
-            expectEqual(helper, "hull tier 2 maxHull", 300f, stats.maxHull());
-            expectEqual(helper, "bay tier 1 slots", 15f, stats.cargoSlots());
-            expectEqual(helper, "engine tier 2 power", stock.enginePower() * 170f / 150f, stats.enginePower());
-            expectEqual(helper, "engine tier 2 speed", stock.horizontalSpeed() * 170f / 150f, stats.horizontalSpeed());
+            expectEqual(helper, "hull tier 2 maxHull", 350f, stats.maxHull());
+            expectEqual(helper, "bay tier 1 slots", 10f, stats.cargoSlots());
+            expectEqual(helper, "engine tier 2 power", stock.enginePower() * 270f / 150f, stats.enginePower());
+            expectEqual(
+                    helper,
+                    "engine tier 2 speed",
+                    stock.horizontalSpeed() * UpgradeTuning.DEFAULT.engineSpeed(2),
+                    stats.horizontalSpeed());
             expectEqual(
                     helper, "drill tier 2 ticks per hardness", stock.ticksPerHardness() / 2f, stats.ticksPerHardness());
             expectEqual(helper, "tank tier 1 litres", 13f, stats.tankLitres());
 
             // The pod really behaves differently, not only its stats record.
             pod.setHull(1000f);
-            expectEqual(helper, "hull held at the new maximum", 300f, pod.hull());
-            for (int i = 0; i < 15; i++) {
+            expectEqual(helper, "hull held at the new maximum", 350f, pod.hull());
+            for (int i = 0; i < 10; i++) {
                 if (!HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
-                    throw failure(helper, "a 15-slot bay refused ore number %d", i + 1);
+                    throw failure(helper, "a 10-slot bay refused ore number %d", i + 1);
                 }
             }
             if (HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
-                throw failure(helper, "a 15-slot bay took a 16th ore");
+                throw failure(helper, "a 10-slot bay took an 11th ore");
             }
             helper.succeed();
         } finally {
@@ -138,8 +143,8 @@ public class PodComponentsTest {
             // 60% of 10 litres is 6 litres, which is 600/13 % of 13.
             expectEqual(helper, "fuel percent after a bigger tank", 600f / 13f, pod.fuel());
             install(helper, pod, ComponentTrack.HULL, 1, charter);
-            // 30 points were taken off 100, and 30 stay taken off 170.
-            expectEqual(helper, "hull after a bigger hull", 140f, pod.hull());
+            // 30 points were taken off 100, and 30 stay taken off 180.
+            expectEqual(helper, "hull after a bigger hull", 150f, pod.hull());
             Optional<PartLabel> replaced = install(helper, pod, ComponentTrack.FUEL_TANK, 2, charter);
             if (replaced.isEmpty() || replaced.get().tier() != 1) {
                 throw failure(helper, "installing over the tier 1 tank should return it, got %s", replaced);
@@ -196,7 +201,7 @@ public class PodComponentsTest {
                         PodStats.of(within));
             }
             expectEqual(
-                    helper, "tier 4 hull on a Mole", 300f, PodStats.of(capped).maxHull());
+                    helper, "tier 4 hull on a Mole", 350f, PodStats.of(capped).maxHull());
             expectEqual(
                     helper,
                     "tier 4 scanner on a Mole",
@@ -215,7 +220,7 @@ public class PodComponentsTest {
             expectEqual(
                     helper,
                     "a boost on a capped hull",
-                    1300f,
+                    1350f,
                     PodStats.of(capped).maxHull());
             helper.succeed();
         } finally {
@@ -230,7 +235,7 @@ public class PodComponentsTest {
         PodEntity pod = ownedPod(helper, charter);
         try {
             install(helper, pod, ComponentTrack.HULL, Chassis.MOLE.tierCap(), charter);
-            expectEqual(helper, "tier 2 hull", 300f, PodStats.of(pod).maxHull());
+            expectEqual(helper, "tier 2 hull", 350f, PodStats.of(pod).maxHull());
             expectEqual(
                     helper, "tier 2 hull effective tier", 2f, PodComponents.effectiveTier(pod, ComponentTrack.HULL));
             // The cap limits parts above it, not what other features add to a stat that no such part touches.
@@ -238,7 +243,7 @@ public class PodComponentsTest {
             expectEqual(
                     helper,
                     "a boost on a hull within the cap",
-                    1300f,
+                    1350f,
                     PodStats.of(pod).maxHull());
             helper.succeed();
         } finally {
@@ -263,7 +268,7 @@ public class PodComponentsTest {
             }
             // The pod's own charter's part next to it works.
             install(helper, pod, ComponentTrack.CARGO_BAY, 1, owner);
-            expectEqual(helper, "the owner's bay", 15f, PodStats.of(pod).cargoSlots());
+            expectEqual(helper, "the owner's bay", 10f, PodStats.of(pod).cargoSlots());
             helper.succeed();
         } finally {
             pod.discard();
@@ -716,7 +721,7 @@ public class PodComponentsTest {
                     13f,
                     PodStats.of(pod).tankLitres());
             expectEqual(helper, "fuel percent keeps the 6 litres", 600f / 13f, pod.fuel());
-            expectEqual(helper, "hull keeps the 30 points of damage", 140f, pod.hull());
+            expectEqual(helper, "hull keeps the 30 points of damage", 150f, pod.hull());
             helper.succeed();
         } finally {
             pod.discard();
@@ -832,10 +837,10 @@ public class PodComponentsTest {
             long shown = IntStream.range(0, PodMenu.HOLD_WINDOW)
                     .filter(i -> !stock.holdSlot(i).getItem().isEmpty())
                     .count();
-            if (stock.capacity() != 25 || shown != 12) {
+            if (stock.capacity() != 14 || shown != 12) {
                 throw failure(
                         helper,
-                        "a tier 2 bay's hold should have 25 slots and show all 12 ore, has %d slots and shows %d",
+                        "a tier 2 bay's hold should have 14 slots and show all 12 ore, has %d slots and shows %d",
                         stock.capacity(),
                         shown);
             }

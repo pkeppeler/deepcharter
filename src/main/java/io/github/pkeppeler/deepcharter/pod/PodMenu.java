@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import io.netty.buffer.ByteBuf;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -44,6 +46,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The pod screen (ADR 0102): one slot for each part track, the fuel slot, the spoil hopper's and the slag rack's
@@ -262,6 +265,7 @@ public final class PodMenu extends SlottedMenu {
      * a tow cable in either hand the sneak-click is the cable's: it switches the pick between overlapping pods (#1961).
      */
     public static void init() {
+        PodMovedPayload.register();
         UseEntityCallback.EVENT.register((user, level, hand, entity, hit) -> {
             if (!(entity instanceof PodEntity target)
                     || !user.isSecondaryUseActive()
@@ -594,6 +598,10 @@ public final class PodMenu extends SlottedMenu {
     }
 
     private Optional<Component> fuelRefusal(ItemStack stack) {
+        // A wreck's state is synced, so the client predicts this refusal and its click moves what the server's does.
+        if (pod.map(Wrecks::isWreck).orElse(false)) {
+            return Optional.of(PodFuel.wreckRefusal());
+        }
         if (server.isEmpty()) {
             return Optional.empty();
         }
@@ -725,7 +733,8 @@ public final class PodMenu extends SlottedMenu {
 
     /**
      * Why hold slot {@code window} of the page takes nothing now: past the bay's size, a full bay, or no hold to put it
-     * in.
+     * in. A hold with more in it than its bay takes (a smaller bay, or a bay whose tier got smaller, #2267) takes
+     * nothing more, not even onto a stack, until it fits.
      */
     private Optional<Component> holdRefusal(int window) {
         if (server.isPresent()) {
@@ -740,7 +749,7 @@ public final class PodMenu extends SlottedMenu {
         if (holdIndex(window) >= capacity()) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.past_the_bay", capacity()));
         }
-        if (hold.getItem(window).isEmpty() && occupied() >= capacity()) {
+        if (occupied() > capacity() || (hold.getItem(window).isEmpty() && occupied() >= capacity())) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.hold_full", capacity()));
         }
         return Optional.empty();
@@ -803,11 +812,6 @@ public final class PodMenu extends SlottedMenu {
         if (isStrongbox(slot)) {
             // The locked slots take only what a click puts in them: a shift-click from the pack never falls through
             // to them when the hold is full.
-            return false;
-        }
-        // Vanilla's merge does not ask a slot whether it takes the stack, so a store that takes nothing now (its part
-        // gone, or full) must not be routed to at all.
-        if (isStore(slot) && (!active(slot) || slot.rule().refusal(stack).isPresent())) {
             return false;
         }
         return super.routes(slot, stack);
@@ -877,15 +881,68 @@ public final class PodMenu extends SlottedMenu {
                 ? slots.get(index).getItem().copy()
                 : ItemStack.EMPTY;
         int held = countOf(hold, sent);
+        // Every typed slot as it was, so what a shift-click claims below is what a slot gained, whatever it came from.
+        List<ItemStack> before = server.isPresent() && !sent.isEmpty()
+                ? ruleSlots().stream().map(slot -> slot.getItem().copy()).toList()
+                : List.of();
         super.clicked(index, button, input, player);
+        int toHold = countOf(hold, sent) - held;
+        if (server.isPresent() && !before.isEmpty()) {
+            tellMoved(server.get().player(), before);
+        }
         // A shift-click past a store's limit goes on to the hold: say so, on the server, which tells the client.
-        if (server.isEmpty() || countOf(hold, sent) <= held) {
+        if (server.isEmpty() || toHold <= 0) {
             return;
         }
         if (SlagBrick.isWasteRock(sent) && hopperShown() && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()) {
             tell(player, Component.translatable("deepcharter.pod.screen.refusal.overflow"));
         } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= PodLiningTuning.DEFAULT.brickCapacity()) {
             tell(player, Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
+        }
+    }
+
+    /**
+     * Tells the client the first typed slot that gained something since {@code before}, in the order a shift-click
+     * tries them. A click that filled none says nothing.
+     */
+    private void tellMoved(ServerPlayer player, List<ItemStack> before) {
+        for (int i = 0; i < before.size(); i++) {
+            RuleSlot slot = ruleSlots().get(i);
+            ItemStack now = slot.getItem();
+            ItemStack was = before.get(i);
+            boolean same = ItemStack.isSameItemSameComponents(now, was);
+            if (!now.isEmpty() && (!same || now.getCount() > was.getCount())) {
+                movedLine(slot, now).ifPresent(line -> sendMoved(player, slot, line));
+                return;
+            }
+        }
+    }
+
+    /** What to say of a shift-click that put {@code now} in {@code slot}. */
+    private Optional<Component> movedLine(RuleSlot slot, ItemStack now) {
+        if (slot.container == parts) {
+            ComponentTrack track = ComponentTrack.values()[slot.getContainerSlot()];
+            Component name = Component.translatable("item.deepcharter.part_" + track.id());
+            return ComponentItems.labelOf(now)
+                    .map(label ->
+                            Component.translatable("message.deepcharter.upgrade.fitting.fitted", name, label.tier()));
+        }
+        @Nullable String key = null;
+        if (slot == fuelSlot) {
+            key = "screen.deepcharter.pod.to_fuel_slot";
+        } else if (isHopper(slot)) {
+            key = "screen.deepcharter.pod.to_hopper";
+        } else if (isStore(slot)) {
+            key = "screen.deepcharter.pod.to_rack";
+        } else if (isHold(slot)) {
+            key = "screen.deepcharter.pod.to_hold";
+        }
+        return Optional.ofNullable(key).map(Component::translatable);
+    }
+
+    private void sendMoved(ServerPlayer player, Slot to, Component line) {
+        if (ServerPlayNetworking.canSend(player, PodMovedPayload.TYPE)) {
+            ServerPlayNetworking.send(player, new PodMovedPayload(containerId, to.index, line));
         }
     }
 

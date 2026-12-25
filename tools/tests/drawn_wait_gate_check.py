@@ -1,4 +1,5 @@
-"""Tests the drawn-wait gate in gradle/gametest.gradle.kts: a bare hasRenderedAllSections in src/gametest, outside support/ClientWait.java, fails the build.
+"""Tests the drawn-wait gate in gradle/gametest.gradle.kts: a bare hasRenderedAllSections, or Fabric's waitForChunksRender, in src/gametest
+outside support/ClientWait.java fails the build.
 
 Its fixture trees go through the scan of generateGametestModJson in one Gradle run (gate_checks.py, gate_batch.py), so it needs the
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
@@ -20,7 +21,7 @@ public class FixtureTest {
 CLEAN = {
     "DrawnClientTest.java": """
 public class DrawnClientTest implements FabricClientGameTest {
-    // hasRenderedAllSections in a comment is not a call
+    // hasRenderedAllSections and waitForChunksRender in a comment are not calls
     void wait(ClientGameTestContext context) {
         String text = "client.levelRenderer.hasRenderedAllSections()";
         ClientWait.worldDrawn(context);
@@ -50,6 +51,7 @@ public class ClientWait {
 }
 WAIT = 'ClientWait.until(context, "drawn", client -> client.levelRenderer.hasRenderedAllSections());'
 CLIENT_CLASS = "public class BareClientTest implements FabricClientGameTest"
+FABRIC_WAIT = "singleplayer.getConnection().waitForChunksRender();"
 
 # label: (file under the test package, class declaration, statement, line the gate reports)
 BAD = {
@@ -60,6 +62,8 @@ BAD = {
     "support": ("support/BareViews.java", "public class BareViews", WAIT, 4),
     "another ClientWait": ("evidence/ClientWait.java", "public class ClientWait", WAIT, 4),
     "bare marker": ("BareClientTest.java", CLIENT_CLASS, "// drawn-ok:\n        " + WAIT, 5),
+    "Fabric's wait": ("BareClientTest.java", CLIENT_CLASS, FABRIC_WAIT, 4),
+    "Fabric's wait in a scenario": ("evidence/BareScenario.java", "public class BareScenario extends EvidenceScenario", FABRIC_WAIT, 4),
 }
 
 
@@ -93,12 +97,13 @@ class DrawnWaitGateTest(unittest.TestCase):
         self.assertTrue(result.ok, result.message)
 
     def test_a_bare_call_fails_and_names_the_line(self):
-        for label, (name, _, _, line) in BAD.items():
+        for label, (name, _, statement, line) in BAD.items():
             with self.subTest(label):
                 result = outcome(label)
                 self.assertFalse(result.ok, f"the gate should fail the build for {label}")
                 module = name.removesuffix(".java").replace("/", ".")
-                self.assertIn(f"{module}:{line} asks hasRenderedAllSections", result.message)
+                asks = "waits with waitForChunksRender" if "waitForChunksRender" in statement else "asks hasRenderedAllSections"
+                self.assertIn(f"{module}:{line} {asks}", result.message)
                 self.assertIn("ClientWait.worldDrawn", result.message)
                 self.assertNotIn("MarkedClientTest", result.message)
                 self.assertNotIn("DrawnClientTest", result.message)

@@ -440,10 +440,10 @@ public class WreckLocatorTest {
     public void theTiersHaveTheirPrices(GameTestHelper helper) {
         long one = UpgradeTuning.DEFAULT.price(ComponentTrack.LOCATOR, 1);
         long two = UpgradeTuning.DEFAULT.price(ComponentTrack.LOCATOR, 2);
-        if (one != 200 || two != 750 || ComponentTrack.LOCATOR.maxTier() != 2) {
+        if (one != 400 || two != 1500 || ComponentTrack.LOCATOR.maxTier() != 2) {
             throw failure(
                     helper,
-                    "the locator's tier 1 costs $200 and tier 2 costs $750 over 2 tiers, it costs $%s and $%s over %s",
+                    "the locator's tier 1 costs $400 and tier 2 costs $1,500 over 2 tiers, it costs $%s and $%s over %s",
                     one,
                     two,
                     ComponentTrack.LOCATOR.maxTier());

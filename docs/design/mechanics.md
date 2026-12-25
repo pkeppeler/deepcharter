@@ -4,6 +4,33 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 **"Runs" in this log.** Until #2294 prices were counted in "runs": a short bore worth $123 net in layer 1 and $452 in layer 2. A run was never a whole dive. In the model that holds the balance now ([balance.md](balance.md), [ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) a layer 1 run is about a quarter of a dive and a layer 2 run a little under half. The sections below keep the figures of their time, and the tests they name now count in dives or minutes.
 
+**Prices and part sizes in this log are of their time too.** [What upgrades do and cost](#what-upgrades-do-and-cost-2267) has the ones since #2267, and `balance/snapshot.txt` always has today's.
+
+## What upgrades do and cost (#2267)
+
+**Problem.** The balance model found four parts that did nothing and five too weak to feel. Weight was the cause: a stock engine cannot climb with more than about 10 light ores, so a 25-slot bay stayed over half empty, and each engine tier lifted only 7% more. The user agreed to the values below (2026-12-24), from a page of before and after.
+
+| Part | Tier 0 to 4 | Price, tier 1 to 4 |
+|---|---|---|
+| Cargo bay | 7, 10, 14, 20, 28 slots | $200, $1,600, $3,500, $12,000 |
+| Engine, lift against stock | 1, 1.3, 1.8, 2.4, 3.2 | $600, $1,400, $4,500, $15,000 |
+| Drill, speed against stock | 1, 1.4, 2, 2.65, 3.7 | $400, $1,300, $4,000, $13,000 |
+| Fuel tank | 10, 13, 17, 25, 36 L | $500, $1,100, $3,800, $12,000 |
+| Hull | 100, 180, 350, 750, 1,400 | $500, $1,000, $4,200, $14,000 |
+| Radiator | as before | $1,000, $2,500, $6,000, $24,000 |
+
+- **The bay and the engine take turns.** With the engine of its own tier a bay just fills in layers 1 and 2, so each one bought makes the other worth buying. A bay bought before its engine adds almost nothing.
+- **From tier 3 the bay's frame bears part of the ore's weight:** 15% at tier 3, 30% at tier 4. Deep ore weighs three to six times as much as Ironium, so no pod fills a big bay with it, and more slots alone gave nothing. Only what is in the hold counts, not packs, spoil or a towed pod.
+- **An engine's speed has a table of its own,** as before: 7% faster a tier. One table for both would drive a tier 4 pod three times as fast.
+- **The top heat shield soaks half of a gas blast** with the same bricks, since a tier 2 rack already outlasts the lava of a dive in layer 3.
+- **Drills 3 and 4 dig 6% faster** than before (user, 2026-12-24). The stock drill and tiers 1 and 2 are as they were.
+- **Finds follow the dives:** relics $800 and the first colony's payroll $3,400. Fossils stay at $2,300 (A), still two fifths of a dive: they are so common in layer 3's walls that a dearer one lifts the layer's whole income, and giving up a wreck there would get too cheap. The items a dive uses up follow too, held to a share of a dive by `EconomyAffordabilityTest`.
+- **A pod from before keeps all it has.** A hold with more in it than its bay now takes shows all of it, sells it and hands it out, and takes nothing, not even onto a stack, until it fits. Hull points and the fuel gauge stay as saved. No tank or hull got smaller (`PartRetuneTest`).
+
+**Trade-off.** Fuller pods stay down longer, so with only the main parts more deep dives turn back for the hull's sake. That is what radiators, sounders and shields are for, and `balance/snapshot.txt` shows it on each `dive` line.
+
+**Knobs.** `UpgradeTuning` (tiers, `engineSpeeds`, `oreWeightShares`), `PodHeatShieldTuning.Tier.gasShare`, `FindKind`, `FindSetTuning.vaultPayroll`.
+
 ## Cicatrium pacing (issue 209)
 
 **Superseded by [Restore costs](#restore-costs-1609-1679-user-decisions) (#1679).** The Prospector restore cost $1,390 and 3 Cicatrium. Cicatrium sits only in Shift Change (0.02% per block) and Prospector's Run (0.06%), so 3 took about 50 runs of the deepest zone, and the Company advanced each charter the first 3 against its contract: spent once per charter, never put in a pack, shown as one line under the console's restore prices. At the friends playtest the advance was missed and the crew read Cicatrium as an impossible prerequisite. #1679 took Cicatrium and the advance out of the restore. The rejected alternatives still hold for any later catalyst: a rate that pays out in a few runs makes the ore the best sale (3 in 4 runs needed 13 times the deepest zone's rate), and a cheaper restore makes the catalyst a trinket.
@@ -123,7 +150,7 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 | Layer | Kind | Finds | Colony price | Outpost price | Mass |
 |---|---|---|---|---|---|
 | 1 | Claim-era tools | Rig Tripod Legs, Rig Crank Wheel, Rig Drill Rod, Star Drill Bit, Claim Lantern, Claim Stake | $125 | $100 | 3 (Platinium's) |
-| 2 | First-colony relics | Headframe Leg, Headframe Brace, Winding Wheel, Cable Drum, Pit Bell, Colony Nameplate | $560 | $448 | 4 (Einsteinium's) |
+| 2 | First-colony relics | Headframe Leg, Headframe Brace, Winding Wheel, Cable Drum, Pit Bell, Colony Nameplate | $800 | $640 | 4 (Einsteinium's) |
 | 3 | Fossils | Fossil Skull, Neck, Ribcage, Forelimbs, Hind Limbs, Tail | $2,300 | $1,840 | 5 (Mendelevium's) |
 
 **A find is cargo with mass.** It sells at a terminal (the ore processor at the colony, or an outpost's sell terminal at the outpost's share, 80%) for about one run's net income at its layer, priced at the terminal where that layer's runs end (A, #1883 review): layer 1's runs start and sell at the colony, layer 2's and 3's at the outpost on the layer 1 floor. `FindsTest` holds each to a share of a dive now (0.22 to 0.35 of one in layer 1, 0.34 to 0.53 in layer 2, 0.66 to 1.04 in layer 3). That is the old band of 0.8 to 1.25 of the run that prices were set by: a stock Mole in layer 1 from the colony ($123 net; a find $125 there), a Mole with tier 2 parts in layer 2 from the outpost ($452; a relic $448 there), a Prospector with tier 3 parts in layer 3 from the outpost ($1,829; a fossil $1,840 there). The colony pays more, as it does for ore. A detour to one pays like an extra run. It weighs what its layer's dearest ore does, so it costs that much hold space and lift. The processor's SELL ALL POD CARGO and SELL ALL CARRIED CARGO sell finds with the ore, and say how many. Its price list shows ore only: a find's prices are on its tooltip and on the tier 3 scanner. WITHDRAW ORE moves ore only; a find stays in the hold until it is sold, or taken out on the pod screen. A Tally takes ore only, so it leaves finds alone, and a wreck's salvage hands a find over with the rest of the hold.
@@ -2117,14 +2144,31 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 2. **Map memory, $250.** The view shows everything explored, in the side view along the way the pod faces. Turning the pod gives the other side view.
 3. **Map above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
 4. **Map outlines, $1,000, over Map above.** Explored space up to 32 m off a side view's cut, with its distance.
+5. **Crew map, $2,500, over Map outlines.** What the rest of the charter explored, where they are, and the waypoints they share: [the crew map](#the-crew-map-2290-user-decisions-and-a).
 
 Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
+
+**What the best scanners add (#2291).** Tiers 1 to 3 put one sheet in the map, along the way the pod faces. Tier 4 ($5,000) scans a second sheet at right angles, so both side views fill in without turning the pod. Tier 5 ($25,000, no pod takes it yet) scans its whole box, so the view from above and every cut within 72 blocks fill in too. What a pilot sees of it follows the map parts: Map memory alone shows the one side view along the way the pod faces, and it takes Map above to see the other side and the view from above without turning. The tier 4 and 5 rows of the terminal say so in their tooltips. The cockpit window and the `LIVE SCAN` frame show one sheet at every tier, and ranges and prices are as they were.
+
+Ore blocks in reach of a pod that stands still, counted in the campaign sample at one spot in the middle of each layer (measured, one seed; caves of the spot included). A side view shows 9 blocks of the box at a time.
+
+| Tier | What it reads | Layer 1 | Layer 2 | Layer 3 | Layer 4 |
+|---|---|---|---|---|---|
+| 1 | a sheet of 143 blocks | 7 | 5 | 0 | 1 |
+| 2 | a sheet of 2,009 | 97 | 88 | 23 | 14 |
+| 3 | a sheet of 4,453 | 201 | 168 | 39 | 22 |
+| 4 before | a sheet of 8,118 | 380 | 293 | 56 | 47 |
+| 4 now | two sheets, 16,154 | 747 | 655 | 91 | 97 |
+| 5 before | a sheet of 17,545 | 802 | 670 | 135 | 66 |
+| 5 now | a box of 2,544,025 | 117,352 | 106,369 | 8,375 | 11,363 |
+
+So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balance model states what a scanner shows and does not measure it ([balance.md](balance.md)), so its answers do not move.
 
 **What counts as explored.** What the scanner showed, where the player or their pod has been, what they dug, and lit surfaces in their line of sight. In the dark a player makes out rock from space within 8 blocks, and an ore there is remembered as rock. Never a guess: unexplored ground is black, and zones deeper than the player has explored are not named. The storage is in [ADR 0219](../adr/0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md).
 
 **Trade-offs.** The parts cost money that a drill, a hull or a better scanner would also take. They change no scan range, tier or dig speed.
 
-**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 8 in the dark, 192 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `ExploredPictureClientTest` (what a drawing works out on a campaign's map), `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `BalanceModelTest` (the prices, in minutes of play).
+**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 8 in the dark, 192 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). `ScannerTuning.crossTier` and `allRoundTier`, `ExploredRecorder.BOX_BUDGET` (what the scans all round may cost a tick). Guards: `ExploredMapTest`, `WideScanTest` (tiers 4 and 5, and the cost of five pods at once), `ExploredViewClientTest`, `ExploredPictureClientTest` (what a drawing works out on a campaign's map), `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `BalanceModelTest` (the prices, in minutes of play).
 
 **Tunnels on top (user decision, 2026-12-23).** In a cut, open space is drawn over ore, and ore over rock. A few specks of ore go where a tunnel runs in front of them, and moving the cut brings them back.
 
@@ -2143,7 +2187,7 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 **The ladder.**
 1. **By hand.** The player's own wreck, which the game marks for everyone (#2262), and whatever they remember.
 2. **Map memory, $250** (user decision, 2026-12-23: no part of its own). Being aboard a pod that has it once opens waypoints for good ([ADR 0224](../adr/0224-a-players-waypoints-are-an-attachment-on-the-player-sent-to-them-alone.md)).
-3. **Later:** sharing one with the crew, with the crew map (#2290).
+3. **Crew map, $2,500.** The waypoints that crewmates share: [the crew map](#the-crew-map-2290-user-decisions-and-a).
 
 **In the world.**
 - **An icon at the true place,** seen through rock, always 9 pixels. It fades from 64 blocks to 1,000 and never goes under 160 of 255. A wedge over it says that the place lies above the player, one under it below. The followed one does not fade and has brackets round it. An icon that steps aside from the crosshair keeps its shape.
@@ -2159,9 +2203,31 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 
 **The list.** M where no map opens, and a `WAYPOINTS` button on the scan and on the explored map. The wreck is the first row. Each row has SHOW or HIDE and TRACK, which follows it, and an underlined name opens its screen, to rename or remove it. `NEW HERE` marks where the player stands. Where it cannot, the list says why. A quest popup waits until it closes, as it does for the maps.
 
-**Trade-offs.** 32 for each player. The marks are private, so a crew has to say a place aloud until #2290. No teleport and nothing about creatures: pads and the listener do those.
+**Trade-offs.** 32 for each player. A mark is private until its owner shares it. No teleport and nothing about creatures: pads and the listener do those.
 
 **Knobs.** `WaypointState.MOST`, `Waypoint.MAX_NAME`, `theme/waypoint.json` (colours, the column, how near one is named), `theme/marker.json` (size and fade, shared with the wreck). Guards: `WaypointTest`, `WaypointHudClientTest`, `WaypointMapClientTest`, `WreckMarkerClientTest`, `ScreenLayoutClientTest`.
+
+## The crew map (#2290, user decisions and A)
+
+**Problem.** Five players dig one mine and each has a map of their own part of it. A crew cannot see what has been dug already, where a mate is, or the vein a mate told them about.
+
+**The ladder.**
+1. **By hand.** Say a place aloud, or read out its coordinates and level.
+2. **Crew map, $2,500, over Map outlines** (the user's price). One pilot's buy is enough for that pilot to see everything: sharing costs nobody a part, so nobody waits for the others to buy.
+
+**Whose ground is whose (A).** Ground that only the crew explored has slanted lines over it, in every view, and `your crew's` after its name under the pointer. Zoomed out, where a block is under three pixels, it is coloured through and through. The hints under the map name the lines, or the colour, at every window size and zoom. A tunnel off the cut that only the crew knows has a dashed outline in the crew's colour, and its line under the pointer says `your crew's` too. What the player explored too is drawn as theirs. Where a mate dug through rock the player remembers, the mate's tunnel shows. The map does not say whose of the crew a tunnel is.
+
+**Where they are (A).** Each crewmate in play is a small figure with their name over or under them, clear of the tunnel they dig, solid in the cut or level shown, else hollow with how far off: `Riggs, 45 M DOWN`. It moves twice a second. One who is offline has no figure, and their ground stays.
+
+**Shared waypoints (A).** A waypoint is private. SHARE on its own screen shows it to the crew, and SHARED takes it back. Mates with the crew map see it on the map, in the list as `Gold vein, by Riggs`, and in the world. HIDE hides it from the one who presses it. KEEP takes a copy into the player's own list, to track, rename or keep when the original goes. It hides the original from them and reads KEPT after.
+
+**Leaving.** Who leaves the charter or is removed keeps their own map and their own waypoints. The crew loses sight of both within seconds, and they of the crew's. Whoever had looked at that ground is told in chat (`Riggs's ground and waypoints are off your map.`).
+
+**A pilot alone (A).** With nobody else on the charter the part shows nothing new. The terminal still sells it, but the first press only says so, and the second buys.
+
+**Trade-offs.** It costs as much as a passive listener and tells nothing that nobody in the crew has seen: no creatures, no other charters, no teleport, and not a mate's wreck.
+
+**Knobs.** `UpgradeTuning` (the price), `CrewFeed` (what goes out in a tick, how long changes are gathered), `theme/scanner.json` `mapCrew…` (the colour, the lines and their spacing). Storage, traffic and their limits: [ADR 0237](../adr/0237-a-crews-maps-are-laid-over-each-other-as-they-are-sent-and-never-stored-together.md). Guards: `CrewMapTest`, `CrewWaypointTest`, `CrewMapClientTest`.
 
 ## Crafted first-tier parts (#536, A)
 
@@ -3642,7 +3708,7 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 
 **The rules.**
 - **A sealed cab.** While the seals hold, every rider whose head is under water keeps a full breath (the pilot and a crew seat alike; the rule keys on the pod, not the chassis). Seals are passive: a stranded pod or one with no power seals as well.
-- **The leak.** The cab leaks where the depth's pressure is above what the hull's tier seals (a depth with no row, the unbuilt depth, asks the highest level, as the suit reads it), or where the hull is under a quarter of its most. A submerged rider then loses air at half open water's rate, so 30 s of air; once it is spent the cab gives nothing back and the rider drowns at vanilla's pace. A leak that starts on a submerged rider hisses once at the pod (`pod.seep_hiss`, the sounder's seep). The first time a rider's cab leaks for each cause, one chat line says why and what fixes it (one mark per cause).
+- **The leak.** The cab leaks where the depth's pressure is above what the hull's tier seals (a depth with no row, the unbuilt depth, asks the highest level, as the suit reads it), or where the hull is under a quarter of its most. A submerged rider then loses air at half open water's rate, so 30 s of air; once it is spent the cab gives nothing back and the rider drowns at vanilla's pace. A leak that starts on a submerged rider is heard once by the crew (see Cues below). The first time a rider's cab leaks for each cause, one chat line says why and what fixes it (one mark per cause).
 - **The HUD.** While the pod is in water, the readout says WATER DRAG  DRIVE 60%. While a rider's head is under water and the cab leaks, an alert in the hard-landing amber: CAB LEAKING: HULL TIER 3 SEALS HERE (the lowest tier this chassis fits that seals the depth), CAB LEAKING: TOO DEEP FOR THIS POD (when no tier it fits does), or CAB LEAKING: HULL UNDER 25%. Under it, while the pilot's head is under water, AIR 24 S: LEAVE THE WATER (the seconds to drowning at the leak's rate), amber, then red from 10 s, then DROWNING: LEAVE THE WATER, blinking at the suit gauge's blink. The cockpit hides vanilla's air bubbles, so the readout carries the clock. Every line fits the smallest GUI and the cockpit's plate (`PodSealsClientTest`, `CockpitHudClientTest`).
 - **Movement.** In water (`isInWater`, any of the pod's box in water) a pod keeps 60% of its drive, through `PodStats` as the sprint boost does. The fall, the rotor and the drill are unchanged: a fall into water already did no damage on main (vanilla clears the fall). There is no buoyancy.
 - **The lights.** A pod's light takes a still water source cell as well as air. It is placed waterlogged with no neighbour's shape updated, and the water is put back as a still source the same way, so a source beside an air pocket never starts to flow (`PodUnderWaterTest` cuts such pockets beside a moving lit pod).
@@ -3660,13 +3726,14 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 - Water slows only the drive, to 60%. A sink rule would need `PodMovement`, which takes no more changes (m2-rules); a fall into water is already harmless. Nothing shipped is harder: no built layer has water a pod meets on the way down.
 - The lights work under water.
 
-**Knobs.** `PodWaterTuning.DEFAULT` (the seal per hull tier, the leak's hull share and air share, the drive share in water, the urgent air seconds); `RatingTuning.DEFAULT` (the depth rows); `theme/suit.json` `blinkTicks` (the DROWNING blink).
+**Knobs.** `PodWaterTuning.DEFAULT` (the seal per hull tier, the leak's hull share and air share, the drive share in water, the urgent air seconds, the cues' quiet seconds); `RatingTuning.DEFAULT` (the depth rows); `theme/suit.json` `blinkTicks` (the DROWNING blink).
 
 **Open questions.**
 - The readout's OVERLOADED: FALLS LAND HARD line and the SINK gauge's free-fall sums (`HardLanding.freeFallSpeed`) count a fall as in air: in water a fall never lands hard, so they overstate the danger there.
 - Whether a pod should sink slowly in water (a `PodEvents` hook would be needed), and whether it should be buoyant when its bay is empty.
 - Whether a leaking cab should also cost the hull, as CREATURES' limpets do ("leaks first, then pressure damage").
-- The leak's hiss borrows the sounder's seep sound; a sound of its own is a later sound-pass item.
+
+**Cues (#2171).** The leak has a sound of its own, `pod.cab_leak`: water gushing into a small space, so it is never taken for the sounder's seep hiss. As the air line turns red, `pod.air_low` taps three times on a hollow air bottle. Both go to the pod's riders only, at their ears: the water is coming into the cab, and a player outside has nothing to act on. They sit on the UI slider with the pod's other warnings (the hull and fuel alarms), so turning creatures or the engine loops down does not lose them. Each plays again only once its cause has been gone for `cueQuietSeconds` (10 s), so a pod bobbing at the surface cues once.
 
 ## The breach and the cave-in sound like rock, not blasts (#1293, A)
 
@@ -4322,6 +4389,7 @@ A count that began late carries a mark, and the foot of the board says that earl
 **What it does.** The user signed it off on 2026-12-23. Why it is built this way is in [ADR 0226](../adr/0226-the-fuel-can-is-filled-at-the-pump-and-emptied-by-hand-and-no-slot-takes-it.md).
 
 - **The can.** Each new player has one from the hauler; a lost one is $50 at the FUEL PUMP, empty. The pump's CAN button sells one to a player with none and fills the one they carry, at the pump's price a litre. Right-click any pod to pour: it takes what fits, and the rest stays in the can. The tooltip gives the litres and the mass, and a bar under the icon shows a part-used one.
+- **A wreck takes no fuel** (#2372): all fuel goes into a pod through one door, `PodFuel.fillTo`, which refuses a wreck. A click with a can, coal, a Reserve Tank or a Reserve Fuel Tank salvages it and says to restore it at the HANGAR, the fuel slot takes nothing new and burns none of what it holds (which can be taken out), and the pump sells nothing into it. That closed two routes that filled a wreck: the pump, which charged for it, and a fuel tank part. The hauler counts a can saved by another version of the mod as no can, and gives a new one.
 - **Said where it is needed.** A stranded pod's readout says NEEDS FUEL CAN, COAL OR TOW, or how to use the can to a rider who has one. The line its charter gets names a filled Fuel Can and coal before the tow cable. The objective line and the hangar's line for a dry Mole in the bay name the can and the pump.
 
 **Ladder.** By hand: coal, charcoal and biofuel, found or made, sooty. Then the can: clean, ten litres, somebody has to bring it. The Reserve Fuel Tank is the pilot's own way out, from the seat. A tow brings home a pod that no fuel would.

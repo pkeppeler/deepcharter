@@ -66,10 +66,11 @@ final class HaulerLockerBlock extends KitFacingBlock {
         boolean supplies = !data.get().supplied(player.getUUID());
         boolean fuse = !power.powered() && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
         // The way back from a lost can (#2201): without it a nearly dry Mole and no money end the road there.
-        // The can is kept once poured (#2275), so one with room is filled again and only a player with none gets one.
+        // The can is kept once poured (#2275), so one with room is filled again and only a player with none that can be
+        // read gets one (#2372).
         Optional<ItemStack> worn = FuelCan.toFill(player);
         boolean due = !supplies
-                && (worn.isPresent() || !FuelCan.carriesOne(player))
+                && (worn.isPresent() || !FuelCan.carriesReadableOne(player))
                 && SpareFuel.mayReplaceCan(player.level().getServer(), player);
         long wait = due ? SpareFuel.minutesToNextCan(player) : 0;
         boolean replacement = due && wait == 0;

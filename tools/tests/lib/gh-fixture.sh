@@ -6,7 +6,7 @@
 # CI's Ubuntu runners have jq, so CI always runs them.
 # Matching gh's output: raw strings, compact JSON for objects and arrays, and an empty line for null.
 
-gh_fixture_available() { command -v jq >/dev/null; }
+gh_fixture_available() { jq -n . >/dev/null 2>&1; } # a jq that cannot run counts as none
 
 gh_fixture_jq() {
   jq -r -c "($2) | if . == null then \"\" else . end" "$1"

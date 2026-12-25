@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -13,6 +14,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
@@ -279,6 +281,29 @@ public class RoadRulesTest {
         });
     }
 
+    /** #2372: a can whose litres another version saved is no can to live on: the hauler gives a new one. */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void theHaulerGivesACanToOneWhoseOnlyCanCannotBeRead(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer mock = member(helper, "unread-can");
+            openTheToolbox(helper, mock.player());
+            letTheWaitPass(mock.player());
+            ItemStack old = cans(mock.player()).getFirst();
+            old.set(FuelRegistry.FUEL_LITRES, new Versioned.Unreadable<>(UnreadableChecks.futureData()));
+            openTheToolbox(helper, mock.player());
+            List<ItemStack> after = cans(mock.player());
+            expect(helper, after.size() == 2 && FuelCan.carriesFuel(mock.player()), "a new full can: %s", after);
+            expect(
+                    helper,
+                    old.get(FuelRegistry.FUEL_LITRES) instanceof Versioned.Unreadable<?>,
+                    "the other version's can is left as it was");
+            letTheWaitPass(mock.player());
+            openTheToolbox(helper, mock.player());
+            expect(helper, cans(mock.player()).size() == 2, "a can that reads is enough: no third one");
+            return mock::leave;
+        });
+    }
+
     private static List<ItemStack> cans(ServerPlayer player) {
         return player.getInventory().getNonEquipmentItems().stream()
                 .filter(stack -> stack.is(FuelRegistry.FUEL_CAN))
@@ -300,9 +325,15 @@ public class RoadRulesTest {
                     Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)).add(0, 0, 8);
             pod.setPos(pad);
             SpareFuel.hand(server(helper), mock.player());
+            // Falling with no thrust is not landed: getting out there drops the pilot (#2339).
+            pod.setOnGround(false);
+            expectLine(helper, mock.player(), "road.land_to_take");
+            pod.setOnGround(true);
             expectLine(helper, mock.player(), "road.out_to_take");
             mock.player().getInventory().add(new ItemStack(TownFuse.ITEM));
             expectLine(helper, mock.player(), "road.out_to_fit");
+            pod.setOnGround(false);
+            expectLine(helper, mock.player(), "road.land_to_fit");
             // Lit, and the Mole just short of the pad: onto it, not on to the east.
             WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> {
                 pod.setPos(pad.add(-(ColonyTuning.DEFAULT.padSize() / 2.0 + 8), 0, 0));
@@ -414,6 +445,13 @@ public class RoadRulesTest {
             expect(helper, drawn.startsWith("Dig more ore: $120 of $150. Hold "), "the line draws %s", drawn);
             pod.setPos(shaft.add(0, -4, 0));
             expectLine(helper, mock.player(), "road.dig_more");
+            // In debt the sum is more than the bill, and the line says why.
+            CharterId charter = Charters.charterOfOrThrow(
+                            server(helper), mock.player().getUUID())
+                    .orElseThrow()
+                    .id();
+            TestMoney.borrow(server(helper), charter, 2000);
+            expectLine(helper, mock.player(), "road.dig_more_debt");
             mock.player().stopRiding();
             pod.discard();
             return mock::leave;

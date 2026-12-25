@@ -97,27 +97,27 @@ import net.minecraft.world.phys.Vec3;
  * TownPower} for its own duration ({@link #withStation}), and does all its work inside its first tick.
  */
 public class RepairStationTest {
-    /** The prices after issue 210 (see EconomyAffordabilityTest for why), written out so that the code cannot move them. */
+    /** The prices after issue 2267 (see EconomyAffordabilityTest), written out so that the code cannot move them. */
     private static final Map<Consumable, Long> SHOP_PRICES = Map.ofEntries(
             Map.entry(Consumable.RESERVE_FUEL_TANK, 100L),
             Map.entry(Consumable.HULL_NANOBOTS, 345L),
-            Map.entry(Consumable.HULL_NANOBOTS_MK2, 690L),
-            Map.entry(Consumable.HULL_NANOBOTS_MK3, 1_250L),
+            Map.entry(Consumable.HULL_NANOBOTS_MK2, 750L),
+            Map.entry(Consumable.HULL_NANOBOTS_MK3, 1_900L),
             Map.entry(Consumable.DYNAMITE, 120L),
             Map.entry(Consumable.PLASTIC_EXPLOSIVES, 400L),
             Map.entry(Consumable.BLASTING_CHARGE, 60L),
-            Map.entry(Consumable.SHAPED_CHARGE, 160L),
-            Map.entry(Consumable.QUANTUM_TELEPORTER, 690L),
-            Map.entry(Consumable.MATTER_TRANSMITTER, 1_650L),
+            Map.entry(Consumable.SHAPED_CHARGE, 175L),
+            Map.entry(Consumable.QUANTUM_TELEPORTER, 1_100L),
+            Map.entry(Consumable.MATTER_TRANSMITTER, 2_600L),
             Map.entry(Consumable.THROWN_FLARE, 12L),
             Map.entry(Consumable.THROWN_DECOY, 25L),
             Map.entry(Consumable.THROWN_CHARGE, 65L),
             Map.entry(Consumable.TETHER, 90L),
-            Map.entry(Consumable.BOLT_DRIVER, 175L),
+            Map.entry(Consumable.BOLT_DRIVER, 190L),
             Map.entry(Consumable.BOLT, 24L),
-            Map.entry(Consumable.AIR_CANISTER, 150L),
-            Map.entry(Consumable.HAND_DRILL, 2_500L),
-            Map.entry(Consumable.ROCK_DRILL, 12_500L),
+            Map.entry(Consumable.AIR_CANISTER, 190L),
+            Map.entry(Consumable.HAND_DRILL, 8_000L),
+            Map.entry(Consumable.ROCK_DRILL, 16_000L),
             Map.entry(Consumable.TOW_CABLE, 90L),
             Map.entry(Consumable.FUEL_CAN, 50L));
 

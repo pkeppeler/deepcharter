@@ -33,7 +33,7 @@ public class RecordsClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            singleplayer.getConnection().waitForChunksRender();
+            ClientWait.worldDrawn(context);
             int scale =
                     context.computeOnClient(client -> client.options.guiScale().get());
             try {
