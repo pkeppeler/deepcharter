@@ -29,7 +29,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
 - **Each step down from the top of layer 1 pays better,** into layer 2's first zone too ([ADR 0251](../adr/0251-each-zone-of-layer-1-pays-better-than-the-one-above-it.md)): a minute earns about $223, $239, $262 and then $430 with the best main parts, after what the dangers cost. The build fails when a step turns round (the `answer deeper` lines).
   - For a stock Mole the top zone still pays best. Parts are what open the way down.
   - Cave luck moves a lower zone a lot. With 6 caves in five starts Stone Benches paid $101, with 24 it paid $239. The check guards the average, not every place.
-  - Layer 2 below its first zone pays less than the Deep Claim, because most dives there turn back hurt.
+  - For a pod that has only just got there, layer 2 below its first zone pays less than the Deep Claim. With the parts bought by then (about 145 minutes) it pays as much or more.
 - **Prices move the pace almost in proportion.** `BalanceModelTest` logs what dearer layer 1 parts would do.
 
 ## How close it is to real play
