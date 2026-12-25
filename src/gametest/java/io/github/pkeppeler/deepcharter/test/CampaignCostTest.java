@@ -93,7 +93,7 @@ public class CampaignCostTest {
     private static final int FLOOR_ROWS = 16;
 
     /** Every band but unbuilt depth, which is no band of content. */
-    private static final List<Window> WINDOWS = List.of(
+    static final List<Window> WINDOWS = List.of(
             new Window(CampaignBands.SURFACE, "campaign_surface", "campaign_surface_floor"),
             new Window(CampaignBands.LAYER_1, "campaign_layer_1", "campaign_layer_1_floor"),
             new Window(CampaignBands.LAYER_2, "campaign_layer_2", "campaign_layer_2_floor"),
