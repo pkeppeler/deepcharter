@@ -639,7 +639,7 @@ def lander_fall():
         plate(lands + 0.08 + after, rng.uniform(170, 620), rng.uniform(0.03, 0.09), 0.26 * (1 - after / 1.7))
     _stones(rng, mix, [lands + 0.05 + 1.3 * math.pow(rng.random(), 1.5) for _ in range(60)], (250, 1300), 0.025, lambda t: 0.22 * (1 - (t - lands) / 1.6))
     plain = dsp.fade(dsp.reverb(dsp.filt(mix, "lp", 3000, 0.7), 0.7, 0.18), 0.0, 0.7)
-    return dsp.normalize(Clip(plain, list(plain)), 0.85)
+    return dsp.normalize(Clip(plain, list(plain)), 0.67)
 
 
 def needle():
