@@ -166,7 +166,7 @@ public class ColumnarUseScenario extends EvidenceScenario {
         }
     }
 
-    /** The overgrowth's film on the west wall, dug, on the north wall, a cavern's lining, and on the roof, seen flat. */
+    /** The film on the west wall (dug), the north wall (a cavern's lining) and the roof, seen flat. */
     private void film(ClientGameTestContext context, TestServerContext server, BlockPos floor) {
         server.runCommand("tick freeze"); // nothing grows here, so the film would take itself away
         BlockPos west = floor.offset(-ROOM, 0, 0);
