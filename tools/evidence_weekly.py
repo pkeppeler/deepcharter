@@ -21,6 +21,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
@@ -88,10 +89,15 @@ def weights(root: Path = REPO) -> dict[str, int]:
     return ci_shards.parse_weights(root / WEIGHTS)
 
 
+def expected(root: Path = REPO) -> list[str]:
+    """Every scenario the run owes a result."""
+    return sorted(set(scenarios(root)) - set(skipped(root)))
+
+
 def plan(root: Path = REPO) -> list[list[str]]:
     """The names of each shard: the fewest shards that keep every load within evidence-shard-seconds (gradle/ci-budget.txt). A
     scenario over that and within evidence-alone-seconds has a shard to itself."""
-    names = sorted(set(scenarios(root)) - set(skipped(root)))
+    names = expected(root)
     known = weights(root)
     budgets = ci_shards.budgets(root)
     budget, alone = budgets["evidence-shard-seconds"], budgets["evidence-alone-seconds"]
@@ -193,8 +199,8 @@ class Launch:
 
 
 class Watch:
-    """Reads a launch's log as it grows and settles each scenario that started: apart from the process so tests can drive it. `final` is
-    a job given to one scenario: what its deadline cuts has run out of time, where elsewhere it has not run."""
+    """Reads a launch's log as it grows and settles each scenario that started. `final` is a job given to one scenario: what its deadline
+    cuts has run out of time, where elsewhere it has not run."""
 
     def __init__(self, limit: float, deadline: float, final: bool, classes: dict[str, str], on_outcome):
         self.limit = limit
@@ -256,7 +262,7 @@ class Watch:
         self.on_outcome(self.current, "fail", line, seconds)
 
 
-def run(names: list[str], classes: dict[str, str], out: Path, log_dir: Path, deadline: float = float("inf"), limit: float = float("inf"), final: bool = False, launch=Launch) -> dict:
+def run(names: list[str], classes: dict[str, str], out: Path, log_dir: Path, deadline: float = float("inf"), limit: float = float("inf"), final: bool = False) -> dict:
     """Runs `names`, restarting the client after a failure so that the rest still run. A failure after others in one client is marked
     `after_others`: what an earlier one left behind may be the cause, so it is run again alone."""
     results: dict[str, dict] = {}
@@ -287,7 +293,7 @@ def run(names: list[str], classes: dict[str, str], out: Path, log_dir: Path, dea
             write()
 
         log = log_dir / f"client-{number}.log"
-        started, why = launch(list(pending), classes, log).run(limit, deadline, final, settle)
+        started, why = Launch(list(pending), classes, log).run(limit, deadline, final, settle)
         if not started:
             # Nothing started: a second launch would fail the same way.
             if why == NO_BACKEND:
@@ -369,19 +375,19 @@ def gh(args: list[str], body: dict | None = None) -> str:
     return done.stdout
 
 
-def report(text: str, all_passed: bool, repo: str, api=gh) -> None:
+def report(text: str, all_passed: bool, repo: str) -> None:
     """Keeps the one open report issue (TITLE, opened by the workflow's own token): opened on a failure, rewritten on the next, and
     closed by a clean run."""
-    listed = json.loads(api([f"repos/{repo}/issues?state=open&creator={AUTHOR.replace('[', '%5B').replace(']', '%5D')}&per_page=100"]))
+    listed = json.loads(gh([f"repos/{repo}/issues?state=open&creator={quote(AUTHOR)}&per_page=100"]))
     open_issues = [i["number"] for i in listed if i["title"] == TITLE and i["user"]["login"] == AUTHOR and "pull_request" not in i]
     if all_passed:
         for number in open_issues:
-            api([f"repos/{repo}/issues/{number}/comments"], {"body": f"A clean run. {text}"})
-            api(["-X", "PATCH", f"repos/{repo}/issues/{number}"], {"state": "closed"}) # close-ok: a clean run closes the report this workflow opened
+            gh([f"repos/{repo}/issues/{number}/comments"], {"body": f"A clean run. {text}"})
+            gh(["-X", "PATCH", f"repos/{repo}/issues/{number}"], {"state": "closed"}) # close-ok: a clean run closes the report this workflow opened
     elif open_issues:
-        api(["-X", "PATCH", f"repos/{repo}/issues/{open_issues[0]}"], {"body": text})
+        gh(["-X", "PATCH", f"repos/{repo}/issues/{open_issues[0]}"], {"body": text})
     else:
-        api([f"repos/{repo}/issues"], {"title": TITLE, "body": text})
+        gh([f"repos/{repo}/issues"], {"title": TITLE, "body": text})
 
 
 def main() -> None:
@@ -395,7 +401,6 @@ def main() -> None:
     which.add_argument("--shard")
     which.add_argument("--scenarios")
     which.add_argument("--alone")
-    running.add_argument("--out", type=Path, default=REPO / "build/evidence-weekly")
     reporting = commands.add_parser("report")
     reporting.add_argument("--results", type=Path, required=True)
     reporting.add_argument("--run-url", required=True)
@@ -407,35 +412,35 @@ def main() -> None:
         print(f"count={len(parts)}")
         print(f"matrix={json.dumps(list(range(1, len(parts) + 1)))}")
     elif args.command == "leftovers":
-        names = leftovers(sorted(set(scenarios()) - set(skipped())), merged(args.results))
+        names = leftovers(expected(), merged(args.results))
         print(f"count={len(names)}")
         print(f"matrix={json.dumps(names)}")
     elif args.command == "run":
         classes = scenarios()
-        args.out.mkdir(parents=True, exist_ok=True)
+        out = REPO / "build/evidence-weekly"
+        out.mkdir(parents=True, exist_ok=True)
         deadline, limit = float("inf"), float("inf")
         if args.scenarios:
-            names = sorted(set(classes) - set(skipped())) if args.scenarios == "all" else args.scenarios.split(",")
-            result = args.out / "results-0.json"
+            names = expected() if args.scenarios == "all" else args.scenarios.split(",")
+            result = out / "results-0.json"
             # A hand run has no job to end a hung scenario.
             limit = 2 * ci_shards.budgets()["evidence-alone-seconds"]
         else:
             deadline = float(os.environ["JOB_START"]) + ci_shards.budgets()["client-deadline-seconds"]
             if args.alone:
-                names, result = [args.alone], args.out / f"results-again-{args.alone}.json"
+                names, result = [args.alone], out / f"results-again-{args.alone}.json"
             else:
                 index, count = (int(x) for x in args.shard.split("/"))
                 parts = plan()
                 if count != len(parts):
                     raise SystemExit(f"--shard {args.shard}: the plan has {len(parts)} shards")
-                names, result = parts[index - 1], args.out / f"results-{index}.json"
+                names, result = parts[index - 1], out / f"results-{index}.json"
         unknown = sorted(set(names) - set(classes))
         if unknown:
             raise SystemExit(f"no evidence scenario is named {', '.join(unknown)}")
-        run(names, classes, result, args.out / "logs", deadline, limit, final=bool(args.alone))
+        run(names, classes, result, out / "logs", deadline, limit, final=bool(args.alone))
     else:
-        expected = sorted(set(scenarios()) - set(skipped()))
-        text, all_passed = summary(expected, merged(args.results), args.run_url)
+        text, all_passed = summary(expected(), merged(args.results), args.run_url)
         print(text)
         if not args.dry_run:
             report(text, all_passed, os.environ["GITHUB_REPOSITORY"])

@@ -1,6 +1,4 @@
-# Runs every evidence scenario once a week and reports the ones that fail in one open issue (#2394), so that a scenario an unrelated
-# change broke is found before somebody next records it. It publishes nothing to pr-media and blocks no merge: it runs on main only.
-# tools/evidence_weekly.py cuts the scenarios into jobs, runs them and writes the issue.
+# The weekly run of the evidence scenarios (#2394, tools/evidence_weekly.py). It publishes nothing to pr-media and blocks no merge.
 name: Weekly evidence run
 
 on:
@@ -78,7 +76,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: evidence-results-${{ matrix.shard }}
-          # A re-run of the job replaces its results.
           overwrite: true
           path: build/evidence-weekly
           if-no-files-found: ignore

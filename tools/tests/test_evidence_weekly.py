@@ -117,12 +117,21 @@ def passes(name: str) -> str:
     return says(f"EVIDENCE START {name}", f"EVIDENCE PASS {name}")
 
 
+def fails(name: str, detail: str = "boom") -> str:
+    return says(f"EVIDENCE START {name}", f"EVIDENCE FAIL {name} {detail}")
+
+
+def first_client(script: str):
+    """`script` for the client that starts at a; a restarted one passes all it was given."""
+    return lambda names: script if names[0] == "a" else "".join(map(passes, names))
+
+
 class OneFailureHidesNoOtherTest(unittest.TestCase):
     def play(self, script, names=("a", "b", "c"), deadline=float("inf"), limit=float("inf"), final=False):
         launch = type("Play", (Scripted,), {"script": staticmethod(script), "launches": []})
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(weekly, "Launch", launch):
             out = Path(tmp) / "results-1.json"
-            results = weekly.run(list(names), {n: n.upper() for n in names}, out, Path(tmp) / "logs", deadline, limit, final, launch)
+            results = weekly.run(list(names), {n: n.upper() for n in names}, out, Path(tmp) / "logs", deadline, limit, final)
             self.assertEqual(results, json.loads(out.read_text()))
         return results, launch.launches
 
@@ -132,49 +141,29 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
         self.assertEqual([["a", "b", "c"]], launches)
 
     def test_the_scenarios_after_a_failure_run_in_a_new_client(self):
-        def script(names):
-            out = ""
-            for name in names:
-                if name == "a":
-                    return out + says("EVIDENCE START a", "EVIDENCE FAIL a java.lang.AssertionError: no drill") + "exit 1"
-                out += passes(name)
-            return out
-
-        results, launches = self.play(script)
+        results, launches = self.play(first_client(fails("a", "java.lang.AssertionError: no drill") + "exit 1"))
         self.assertEqual("fail", results["a"]["status"])
         self.assertEqual("java.lang.AssertionError: no drill", results["a"]["line"])
         self.assertEqual(["pass", "pass"], [results[n]["status"] for n in "bc"])
         self.assertEqual([["a", "b", "c"], ["b", "c"]], launches)
 
     def test_a_failure_after_others_is_marked_to_run_alone(self):
-        def script(names):
-            out = ""
-            for name in names:
-                if name == "b":
-                    return out + says("EVIDENCE START b", "EVIDENCE FAIL b boom") + "exit 1"
-                out += passes(name)
-            return out
-
-        results, launches = self.play(script)
+        results, launches = self.play(first_client(passes("a") + fails("b") + "exit 1"))
         self.assertTrue(results["b"]["after_others"])
         self.assertEqual([["a", "b", "c"], ["c"]], launches)
         self.assertEqual(["b", "d"], weekly.leftovers(["a", "b", "c", "d"], results))
 
     def test_a_failure_first_in_a_restarted_client_is_marked_too(self):
         def script(names):
-            return says(f"EVIDENCE START {names[0]}", f"EVIDENCE FAIL {names[0]} boom") + "exit 1"
+            return fails(names[0]) + "exit 1"
 
         results, _ = self.play(script, names=("a", "b"))
         self.assertNotIn("after_others", results["a"])
         self.assertTrue(results["b"]["after_others"])
 
     def test_a_check_fabric_makes_after_the_pass_fails_that_scenario(self):
-        def script(names):
-            if names[0] == "a":
-                return passes("a") + "echo 'java.lang.AssertionError: Client gametest A did not finish on the title screen. Screen X'; exit 1"
-            return "".join(map(passes, names))
-
-        results, launches = self.play(script)
+        check = "echo 'java.lang.AssertionError: Client gametest A did not finish on the title screen. Screen X'; exit 1"
+        results, launches = self.play(first_client(passes("a") + check))
         self.assertEqual("fail", results["a"]["status"])
         self.assertIn("did not finish on the title screen", results["a"]["line"])
         self.assertNotIn("after_others", results["a"])
@@ -182,13 +171,8 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
         self.assertEqual([["a", "b", "c"], ["b", "c"]], launches)
 
     def test_a_client_stuck_after_a_failure_is_ended_and_the_rest_run(self):
-        def script(names):
-            if names[0] == "a":
-                return says("EVIDENCE START a", "EVIDENCE FAIL a boom") + "sleep 60"
-            return "".join(map(passes, names))
-
         with mock.patch.object(weekly, "EXIT_GRACE", 1):
-            results, launches = self.play(script)
+            results, launches = self.play(first_client(fails("a") + "sleep 60"))
         self.assertEqual(["fail", "pass", "pass"], [results[n]["status"] for n in "abc"])
         self.assertEqual(2, len(launches))
 
@@ -211,22 +195,13 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
         self.assertEqual(1, len(launches))
 
     def test_a_crash_with_no_fail_line_takes_the_first_error_of_the_log(self):
-        def script(names):
-            if names[0] == "a":
-                return says("EVIDENCE START a") + "echo 'java.lang.IllegalStateException: render thread died'; exit 3"
-            return "".join(map(passes, names))
-
-        results, _ = self.play(script)
+        crash = "echo 'java.lang.IllegalStateException: render thread died'; exit 3"
+        results, _ = self.play(first_client(says("EVIDENCE START a") + crash))
         self.assertEqual("java.lang.IllegalStateException: render thread died", results["a"]["line"])
         self.assertEqual("pass", results["c"]["status"])
 
     def test_a_hang_in_a_hand_run_is_ended_and_the_rest_run(self):
-        def script(names):
-            if names[0] == "a":
-                return says("EVIDENCE START a") + "sleep 60"
-            return "".join(map(passes, names))
-
-        results, _ = self.play(script, limit=1)
+        results, _ = self.play(first_client(says("EVIDENCE START a") + "sleep 60"), limit=1)
         self.assertIn("still running after 1 s", results["a"]["line"])
         self.assertEqual(["pass", "pass"], [results[n]["status"] for n in "bc"])
 
@@ -321,7 +296,8 @@ class ReportTest(unittest.TestCase):
             made.append((args, body))
             return "{}"
 
-        weekly.report("TEXT", all_passed, "o/r", api)
+        with mock.patch.object(weekly, "gh", api):
+            weekly.report("TEXT", all_passed, "o/r")
         return made
 
     def open_issue(self, **other):

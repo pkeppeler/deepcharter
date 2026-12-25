@@ -192,9 +192,6 @@ runs:
       run: |
         mkdir -p build/run/clientGameTest
         printf 'version:4896\npreferredGraphicsBackend:"opengl"\n' > build/run/clientGameTest/options.txt
-    # Minecraft logs "Failed to create backend" and then hangs, so watch the log and
-    # fail at once. The final assertion catches a Minecraft bump that resets options.txt.
-    # -x deleteGameTestRunDir: Loom deletes the run dir first, which would delete options.txt.
     # The weekly run starts the client itself, once and again after each failure, against the same job deadline.
     - name: Weekly evidence scenarios
       if: inputs.weekly-run != ''
@@ -209,6 +206,9 @@ runs:
       # WHICH is word-split on purpose: the option and its value.
       # shellcheck disable=SC2086
       run: tools/py tools/evidence_weekly.py run $WHICH
+    # Minecraft logs "Failed to create backend" and then hangs, so watch the log and
+    # fail at once. The final assertion catches a Minecraft bump that resets options.txt.
+    # -x deleteGameTestRunDir: Loom deletes the run dir first, which would delete options.txt.
     - name: Client GameTests
       if: inputs.weekly-run == ''
       shell: bash
