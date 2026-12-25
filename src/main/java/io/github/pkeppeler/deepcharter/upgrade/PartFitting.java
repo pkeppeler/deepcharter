@@ -55,10 +55,6 @@ public final class PartFitting {
         /** The world's saved serials are of a version this build cannot read, so no part can be numbered. */
         SERIALS_UNREADABLE;
 
-        public Component message(ComponentTrack track) {
-            return message(track, 1);
-        }
-
         /**
          * The line for a unit of {@code tier}: the part, the tier below and the unit's tier, so a refusal of a tiered
          * unit (#1653) names the tier it needs and how to fit it.
@@ -134,24 +130,34 @@ public final class PartFitting {
         if (!registration.get().owner().equals(charter.get().id())) {
             return Optional.of(Refusal.NOT_YOUR_POD);
         }
-        Optional<PartLabel> fitted =
-                PodComponents.partOf(pod, track, charter.get().id());
-        if (tier == 1 && fitted.isPresent()) {
-            return Optional.of(Refusal.ALREADY_FITTED);
-        }
-        if (tier > 1) {
-            if (tier > Math.min(track.maxTier(), pod.chassis().tierCap())) {
-                return Optional.of(Refusal.OVER_CHASSIS_CAP);
-            }
-            if (fitted.map(part -> part.tier() >= tier).orElse(false)) {
-                return Optional.of(Refusal.ALREADY_FITTED);
-            }
-            if (fitted.map(part -> part.tier() != tier - 1).orElse(true)) {
-                return Optional.of(Refusal.NEEDS_TIER_BELOW);
-            }
+        Optional<Refusal> tierRefusal = tierRefusal(
+                pod, track, PodComponents.partOf(pod, track, charter.get().id()), tier);
+        if (tierRefusal.isPresent()) {
+            return tierRefusal;
         }
         if (!Serials.get(server).isReadable()) {
             return Optional.of(Refusal.SERIALS_UNREADABLE);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Why a unit of {@code tier} does not go over {@code fitted}, the pod owner's part of {@code track}: the part of
+     * {@link #check} that reads only what the client has too, so its prediction uses the same rule.
+     */
+    public static Optional<Refusal> tierRefusal(
+            PodEntity pod, ComponentTrack track, Optional<PartLabel> fitted, int tier) {
+        if (tier == 1) {
+            return fitted.map(part -> Refusal.ALREADY_FITTED);
+        }
+        if (tier > Math.min(track.maxTier(), pod.chassis().tierCap())) {
+            return Optional.of(Refusal.OVER_CHASSIS_CAP);
+        }
+        if (fitted.map(part -> part.tier() >= tier).orElse(false)) {
+            return Optional.of(Refusal.ALREADY_FITTED);
+        }
+        if (fitted.map(part -> part.tier() != tier - 1).orElse(true)) {
+            return Optional.of(Refusal.NEEDS_TIER_BELOW);
         }
         return Optional.empty();
     }

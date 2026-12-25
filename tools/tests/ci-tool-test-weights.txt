@@ -21,6 +21,7 @@ test_conflict_markers.py 1
 test_diff_stills.py 1
 test_docs.py 1
 test_drifter.py 24
+test_evidence_weekly.py 40
 test_exec_bits.py 1
 test_feature_map.py 2
 test_first_sounds.py 38
@@ -63,6 +64,7 @@ test_texture_sheet_untracked.py 8
 test_translatable_args.py 2
 test_unused_check.py 5
 test_vorbis_guard.py 1
+test_workflow_writes.py 1
 build-audio-pack.test.sh 3
 branch-sweep.test.sh 3
 ci-client-needed.test.sh 1

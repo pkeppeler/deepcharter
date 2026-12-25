@@ -86,17 +86,11 @@ public class CrashedLanderScenario extends EvidenceScenario {
                     // The server sends as far as the client last told it.
                     client.options.broadcastOptions();
                 });
-                for (int back : new int[] {80, 55, 30, 0}) {
-                    Vec3 from = new Vec3(site.foot().getX() - back, eye, z);
-                    far(context, world, site, from, windows, "from-road-" + back + "-west");
-                    far(
-                            context,
-                            world,
-                            site,
-                            from,
-                            from.add(100, 12, site.mirrored() ? -45 : 45),
-                            "along-road-" + back + "-west");
+                Vec3 near = new Vec3(site.foot().getX(), eye, z);
+                for (int back : new int[] {55, 0}) {
+                    far(context, world, site, near.subtract(back, 0, 0), windows, "from-road-" + back + "-west");
                 }
+                far(context, world, site, near, near.add(100, 12, site.mirrored() ? -45 : 45), "along-road");
             });
         } finally {
             HaulRoadPins.built = false;
