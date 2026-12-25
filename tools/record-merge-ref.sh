@@ -3,18 +3,17 @@
 #
 # Picks the one merge commit a `Record evidence` run shows (#2490). While a PR conflicts with its base, GitHub leaves
 # refs/pull/<n>/merge at the last version that merged, so recording that ref publishes an old version as the PR's evidence.
-# Fetches the ref into FETCH_HEAD and writes `sha`, `head` and `base` (the merge commit and its two parents' roles) to
-# $GITHUB_OUTPUT, or fails with one message. Needs a repository whose `origin` is the PR's, and GH_TOKEN.
+# Fetches the ref into FETCH_HEAD and writes `sha`, `head`, `base` (the merge commit and its two parents' roles) and
+# `behind` to $GITHUB_OUTPUT, or fails with one message. Needs a repository whose `origin` is the PR's, and GH_TOKEN.
 #
-# The ref is current when GitHub calls the PR mergeable, the merge's second parent is the PR's head, and its first parent
-# holds the base GitHub reports. An older first parent passes while the merge commit is under MAX_BASE_AGE old: GitHub
-# rebuilds a test merge on a new head, a moved merge base, or after 12 hours, not on every push to the base
-# (github.blog/changelog/2026-02-19). A ref or a mergeable state that is only late is waited for, TRIES times.
+# The ref is current when GitHub calls the PR mergeable and the merge's second parent is the PR's head. Its first parent
+# may be an older base: GitHub does not rebuild a test merge on every push to the base, and promises no time for it. So
+# the log always says how many commits (`behind`) it is behind the live tip. A ref or a mergeable state that is only late
+# is waited for, TRIES times.
 set -euo pipefail
 
 TRIES=7
 WAIT_SECONDS=10
-MAX_BASE_AGE=$((13 * 3600)) # GitHub's 12 hours and one more
 
 repo=${GITHUB_REPOSITORY:-pkeppeler/deepcharter}
 
@@ -29,13 +28,13 @@ fail() {
   exit 1
 }
 
-# Sets sha, head and base and returns 0 when the ref is current. Returns 1 with `late` saying why it is not yet, and
-# fails at once on what no wait can change.
+# Sets sha, head, base and behind and returns 0 when the ref is current. Returns 1 with `late` saying why it is not yet,
+# and fails at once on what no wait can change.
 check() {
-  local answer state mergeable base_sha base_ref commit first second made status
+  local answer state mergeable base_ref commit second tip
   late="GitHub's API did not answer"
-  answer=$(gh api "repos/${repo}/pulls/${pr}" --jq '"\(.state) \(.mergeable) \(.head.sha) \(.base.sha) \(.base.ref)"') || return 1
-  read -r state mergeable head base_sha base_ref <<<"$answer"
+  answer=$(gh api "repos/${repo}/pulls/${pr}" --jq '"\(.state) \(.mergeable) \(.head.sha) \(.base.ref)"') || return 1
+  read -r state mergeable head base_ref <<<"$answer"
   [[ $state == open ]] || fail "PR #${pr} is not open, so it has no current merge to record."
   if [[ $mergeable == false ]]; then
     fail "PR #${pr} conflicts with ${base_ref}, so its merge ref is an old version. Merge ${base_ref} into the branch, push, and record again."
@@ -47,28 +46,21 @@ check() {
   sha=$(git rev-parse FETCH_HEAD)
   commit=$(git cat-file commit "$sha")
   # The headers end at the first blank line: a message line cannot pass for a parent.
-  read -r first second <<<"$(sed -n '/^$/q; s/^parent //p' <<<"$commit" | tr '\n' ' ')"
-  made=$(sed -n '/^$/q; s/^committer .* \([0-9]*\) [+-][0-9]*$/\1/p' <<<"$commit")
+  read -r base second <<<"$(sed -n '/^$/q; s/^parent //p' <<<"$commit" | tr '\n' ' ')"
   late="the merge ref holds head ${second:0:8}, not ${head:0:8}"
   [[ $second == "$head" ]] || return 1
-  base=$first
-  [[ $first != "$base_sha" ]] || return 0
+  # The live tip: the PR's own `base.sha` stays old until the PR is updated.
   late="GitHub's API did not answer"
-  status=$(gh api "repos/${repo}/compare/${base_sha}...${first}?per_page=1" --jq .status) || return 1
-  [[ $status != identical && $status != ahead ]] || return 0
-  if (($(date +%s) - made <= MAX_BASE_AGE)); then
-    echo "::notice::The merge ref is on ${base_ref} at ${first:0:8}, older than ${base_sha:0:8}; GitHub rebuilds it after 12 hours."
-    return 0
-  fi
-  late="the merge ref is over 12 hours old and on an older ${base_ref} (${first:0:8}, not ${base_sha:0:8})"
-  return 1
+  tip=$(gh api "repos/${repo}/git/ref/heads/${base_ref}" --jq .object.sha) || return 1
+  behind=$(gh api "repos/${repo}/compare/${base}...${tip}?per_page=1" --jq .ahead_by) || return 1
+  echo "The merge ref is on ${base_ref} at ${base:0:8}, ${behind} commits behind the live ${base_ref} (${tip:0:8})."
 }
 
 for ((try = 1; ; try++)); do
   if check; then break; fi
-  ((try < TRIES)) || fail "PR #${pr} has no current merge to record after $(((TRIES - 1) * WAIT_SECONDS)) s: ${late}. Merge the base branch into the branch, push, and record again."
+  ((try < TRIES)) || fail "PR #${pr} has no current merge to record after $(((TRIES - 1) * WAIT_SECONDS)) s: ${late}. Run the workflow again."
   echo "waiting ${WAIT_SECONDS} s: ${late}"
   sleep "$WAIT_SECONDS"
 done
 
-printf 'sha=%s\nhead=%s\nbase=%s\n' "$sha" "$head" "$base" | tee -a "${GITHUB_OUTPUT:-/dev/null}"
+printf 'sha=%s\nhead=%s\nbase=%s\nbehind=%s\n' "$sha" "$head" "$base" "$behind" | tee -a "${GITHUB_OUTPUT:-/dev/null}"

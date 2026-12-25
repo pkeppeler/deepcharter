@@ -48,6 +48,7 @@ jobs:
       sha: ${{ steps.merge.outputs.sha }}
       head: ${{ steps.merge.outputs.head }}
       base: ${{ steps.merge.outputs.base }}
+      behind: ${{ steps.merge.outputs.behind }}
     steps:
       # The workflow's own commit, not the merge ref: while a PR conflicts with main the ref is an old version (#2490), which
       # may predate the script that says so.
@@ -212,6 +213,7 @@ jobs:
           SCENARIO: ${{ needs.capture.outputs.scenario }}
           HEAD_SHA: ${{ needs.compile.outputs.head }}
           BASE_SHA: ${{ needs.compile.outputs.base }}
+          BEHIND: ${{ needs.compile.outputs.behind }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -242,4 +244,4 @@ jobs:
             GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
             tools/pr-media.sh "$PR" "${files[@]}" > snippet.md
-          tools/ci-evidence-comment.sh "$PR" "$SCENARIO" snippet.md "$HEAD_SHA" "$BASE_SHA"
+          tools/ci-evidence-comment.sh "$PR" "$SCENARIO" snippet.md

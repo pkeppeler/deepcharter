@@ -19,11 +19,13 @@ check() { if [[ $2 == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1: expected
 has() { if [[ $out == *"$2"* ]]; then echo "ok   $1"; else echo "FAIL $1 (out: $out)"; failures=$((failures + 1)); fi; }
 
 mkdir -p "$work/bin"
-# The pulls call prints $work/pull, the compare call $work/compare; a missing file is a failed call.
+# The pulls call prints $work/pull, the base ref call $work/tip and the compare call $work/behind; a missing file is a
+# failed call. The compare call's arguments are logged.
 cat >"$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 case $2 in
-  */compare/*) cat "$STATE/compare" ;;
+  */compare/*) echo "$2" >>"$STATE/compared"; cat "$STATE/behind" ;;
+  */git/ref/heads/main) cat "$STATE/tip" ;;
   */pulls/*) cat "$STATE/pull" ;;
   *) exit 1 ;;
 esac
@@ -52,16 +54,18 @@ head=$(commit head "$old_head")
 # merge_ref <first parent> <second parent>: points PR 7's merge ref at a new merge of the two and prints it.
 merge_ref() {
   local sha
-  sha=$(commit merge "$1" "$2")
+  sha=$(commit "${3:-merge}" "$1" "$2")
   git -C "$work/seed" push -q -f "$work/origin.git" "$sha:refs/pull/7/merge"
   echo "$sha"
 }
 export -f commit merge_ref
 export work tree
 
-answer() { echo "${1:-open} ${2:-true} $head $new_main main" >"$work/pull"; } # [state] [mergeable]
+answer() { echo "${1:-open} ${2:-true} $head main" >"$work/pull"; } # [state] [mergeable]
 reset_state() {
-  rm -rf "$work/pr" "$work/sleeps" "$work/on-sleep" "$work/compare" "$work/output"
+  rm -rf "$work/pr" "$work/sleeps" "$work/on-sleep" "$work/compared" "$work/output"
+  echo "$new_main" >"$work/tip"
+  echo 0 >"$work/behind"
   git init -q "$work/pr"
   git -C "$work/pr" remote add origin "file://$work/origin.git"
   : >"$work/output"
@@ -78,9 +82,10 @@ reset_state
 merge=$(merge_ref "$new_main" "$head")
 run
 check "a fresh ref passes" "$rc" 0
-check "it outputs the merge, the head and the base" "$(tr '\n' ' ' <"$work/output")" "sha=$merge head=$head base=$new_main "
+check "it outputs the merge, the head and the base" "$(tr '\n' ' ' <"$work/output")" "sha=$merge head=$head base=$new_main behind=0 "
 check "it leaves the merge in FETCH_HEAD" "$(git -C "$work/pr" rev-parse FETCH_HEAD)" "$merge"
 check "it does not wait" "$(sleeps)" none
+has "a current base is said too" "0 commits behind the live main"
 
 # The case of #2490: the PR conflicts, so the ref still holds an old head on an old main.
 reset_state
@@ -99,7 +104,7 @@ run
 check "a ref that never gets the head fails" "$rc" 1
 check "it waited 60 s" "$(sleeps)" "6 60"
 has "it names both heads" "the merge ref holds head ${old_head:0:8}, not ${head:0:8}"
-has "it says to merge and record again" "Merge the base branch into the branch, push, and record again."
+has "it says to run again" "Run the workflow again."
 
 # A ref that is only late.
 reset_state
@@ -112,7 +117,7 @@ check "it waited once" "$(sleeps)" "1 10"
 reset_state
 merge_ref "$new_main" "$head" >/dev/null
 answer open null
-echo "echo 'open true $head $new_main main' >'$work/pull'" >"$work/on-sleep"
+echo "echo 'open true $head main' >'$work/pull'" >"$work/on-sleep"
 run
 check "an unknown mergeable state is waited for" "$rc $(sleeps)" "0 1 10"
 reset_state
@@ -120,23 +125,22 @@ answer open null
 run
 check "one that stays unknown fails" "$rc" 1
 has "and says so" "GitHub has not said whether it merges with main"
+has "it says to run again, not to merge" "Run the workflow again."
 
-# An older base: the usual lag under 13 hours, stale over it, and fine when it holds the base GitHub names.
+# An older base under a clean PR, however old the merge: allowed, and counted against the live tip.
 reset_state
-merge_ref "$old_main" "$head" >/dev/null
-echo behind >"$work/compare"
+COMMIT_DATE="$(($(date +%s) - 72 * 3600)) +0000" merge_ref "$old_main" "$head" >/dev/null
+echo 26 >"$work/behind"
 run
-check "a young merge on an older main passes" "$rc" 0
-has "it says the main is older" "::notice::The merge ref is on main at ${old_main:0:8}"
+check "an old merge on an older main passes" "$rc" 0
+has "it counts the commits" "on main at ${old_main:0:8}, 26 commits behind the live main (${new_main:0:8})"
+check "it compares with the live tip" "$(cat "$work/compared")" "repos/pkeppeler/deepcharter/compare/$old_main...$new_main?per_page=1"
+check "it outputs the count" "$(grep behind= "$work/output")" "behind=26"
+
 reset_state
-COMMIT_DATE="$(($(date +%s) - 14 * 3600)) +0000" merge_ref "$old_main" "$head" >/dev/null
-echo behind >"$work/compare"
+merge_ref "$new_main" "$head" $'merge\n\nparent 0000000000000000000000000000000000000000' >/dev/null
 run
-check "a merge over 13 hours old on an older main fails" "$rc" 1
-has "it says why" "over 12 hours old and on an older main"
-echo ahead >"$work/compare"
-run
-check "an old merge that holds the reported base passes" "$rc" 0
+check "a message line is not a parent" "$rc" 0
 
 reset_state
 answer closed null
@@ -147,6 +151,7 @@ rm "$work/pull"
 run
 check "an API that never answers fails" "$rc" 1
 has "and says so" "GitHub's API did not answer"
+has "and says to run again" "Run the workflow again."
 
 # The workflow: one job picks the sha, and no job checks out the moving ref.
 workflow=$root/.github/workflows/record-evidence.yml
@@ -155,6 +160,11 @@ check "no job checks out the merge ref by name" "$(grep -c 'ref:.*refs/pull' "$w
 check "compile checks out the picked sha" "$(grep -c 'ref: ${{ steps.merge.outputs.sha }}' "$workflow")" 1
 # shellcheck disable=SC2016
 check "capture and publish check out the same sha" "$(grep -c 'ref: ${{ needs.compile.outputs.sha }}' "$workflow")" 2
+check "publish can read compile's outputs" "$(grep -c 'needs: \[compile, capture\]' "$workflow")" 1
+for pair in HEAD_SHA:head BASE_SHA:base BEHIND:behind; do
+  check "publish gets ${pair%:*}" "$(grep -c "${pair%:*}: \${{ needs.compile.outputs.${pair#*:} }}" "$workflow")" 1
+  check "compile outputs ${pair#*:}" "$(grep -c "      ${pair#*:}: \${{ steps.merge.outputs.${pair#*:} }}" "$workflow")" 1
+done
 
 [[ $failures -eq 0 ]] || { echo "$failures failure(s)"; exit 1; }
 echo "all passed"
