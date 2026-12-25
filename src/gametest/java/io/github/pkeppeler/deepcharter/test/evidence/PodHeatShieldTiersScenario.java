@@ -12,7 +12,6 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
-import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
@@ -28,7 +27,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -83,13 +81,7 @@ public class PodHeatShieldTiersScenario extends EvidenceScenario {
             context.clickScreenButton("HEAT SHIELD  T1");
             hold(context);
             screenshot(context, "heat-shield-prices");
-            String buy = context.computeOnClient(client -> ClientChecks.buttons(screen).stream()
-                    .map(button -> button.getMessage().getString())
-                    .filter(label ->
-                            label.startsWith(Component.translatable("screen.deepcharter.upgrade.buy", 2, "", "")
-                                    .getString()))
-                    .findFirst()
-                    .orElseThrow(() -> new AssertionError("no heat shield tier 2 row for sale")));
+            String buy = context.computeOnClient(client -> UpgradeShown.buyLabel(screen, 2));
             context.clickScreenButton(buy);
             ClientWait.until(
                     context,

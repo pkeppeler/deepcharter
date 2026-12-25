@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -25,7 +26,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -40,10 +40,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  */
 public class CrtTerminalsScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 60;
-    /** How far from the colony's centre a building's terminal can stand. */
-    private static final int REACH = 48;
-
-    private static final int REACH_UP = 8;
     private static final double EYE = 1.62;
     private static final double FRONT_DISTANCE = 2.6;
     private static final double QUARTER_DISTANCE = 3.0;
@@ -97,10 +93,14 @@ public class CrtTerminalsScenario extends EvidenceScenario {
             }
             HangarConsole.find(server).ifPresent(pos -> terminals.put("hangar_console", spot(server, pos)));
             // A building's own terminal stands inside it and has no plinth anchor.
+            Map<String, ColonyLayout.Site> buildings =
+                    ColonyLayout.read(server).power().orElseThrow().buildings();
             for (Building building : Building.values()) {
-                building.terminal()
-                        .ifPresent(type ->
-                                terminals.put(type.id().getPath(), spot(server, standing(server, colony, type))));
+                building.terminal().ifPresent(type -> {
+                    ColonyLayout.Site site = Objects.requireNonNull(buildings.get(building.id()), building.id());
+                    BlockPos pos = colony.center().offset(site.terminal().orElseThrow());
+                    terminals.put(type.id().getPath(), spot(server, pos));
+                });
             }
         });
         Set<String> missing = new TreeSet<>();
@@ -205,20 +205,6 @@ public class CrtTerminalsScenario extends EvidenceScenario {
     }
 
     private record Spot(BlockPos pos, Direction facing) {}
-
-    /** Where the lower half of the colony's {@code type} terminal stands. */
-    private static BlockPos standing(MinecraftServer server, ColonySite.Placed colony, TerminalType type) {
-        BlockPos centre = colony.center();
-        for (BlockPos pos : BlockPos.betweenClosed(
-                centre.offset(-REACH, -REACH_UP, -REACH), centre.offset(REACH, REACH_UP, REACH))) {
-            BlockState state = server.overworld().getBlockState(pos);
-            if (state.is(type.block())
-                    && !server.overworld().getBlockState(pos.below()).is(type.block())) {
-                return pos.immutable();
-            }
-        }
-        throw new AssertionError("no " + type.id() + " terminal stands in the colony");
-    }
 
     private static Spot spot(MinecraftServer server, BlockPos pos) {
         return new Spot(pos, server.overworld().getBlockState(pos).getValue(BlockStateProperties.HORIZONTAL_FACING));

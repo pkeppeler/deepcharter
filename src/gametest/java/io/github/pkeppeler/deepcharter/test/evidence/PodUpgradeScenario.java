@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
-import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -151,10 +150,7 @@ public class PodUpgradeScenario extends EvidenceScenario {
         ClientWait.until(
                 context, "the drill track chosen", client -> UpgradeShown.isChosen(screen, ComponentTrack.DRILL));
         hold(context, singleplayer, scene);
-        String buy = context.computeOnClient(client -> label(
-                screen,
-                Component.translatable("screen.deepcharter.upgrade.buy", tier, "", "")
-                        .getString()));
+        String buy = context.computeOnClient(client -> UpgradeShown.buyLabel(screen, tier));
         screenshot(context, "terminal-buy-drill");
         context.clickScreenButton(buy);
         // The server installs the part and the client's pod is told: the cutter changes with the next frame.
@@ -240,16 +236,5 @@ public class PodUpgradeScenario extends EvidenceScenario {
             }
         }
         return null;
-    }
-
-    /** The label of the button that starts with {@code prefix}. */
-    private static String label(UpgradeScreen screen, String prefix) {
-        return screen.children().stream()
-                .filter(CrtButton.class::isInstance)
-                .map(button -> ((CrtButton) button).getMessage().getString())
-                .map(text -> text.startsWith("> ") ? text.substring(2) : text)
-                .filter(text -> text.startsWith(prefix))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("the upgrade screen has no button starting " + prefix));
     }
 }
