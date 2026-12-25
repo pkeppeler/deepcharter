@@ -351,6 +351,7 @@ state() {
   cat "$work/clone/.git/config"
   "$real_git" -C "$work/clone" for-each-ref
   "$real_git" -C "$work/clone" count-objects -v
+  cat "$work/clone/.git/FETCH_HEAD"
   (cd "$work/clone/.git" && ls)
 }
 state_before=$(state)
@@ -389,6 +390,73 @@ check "publish with a clone-local identity and URL rewrite succeeds" $?
 who=$("$real_git" -C "$bare" log -1 --format='%an <%ae> %cn <%ce>' pr-media)
 check "the commit carries the clone's identity" \
   "$(if [[ $who == "Local Person <local@example.com> Local Person <local@example.com>" ]]; then echo 0; else echo 1; fi)"
+
+# Replacing a name: a thin push would ask the remote for the old file, to delta the new one against it.
+make_remote
+for i in 1 2 3; do seq "$i" 400 >"$work/files/r$i.png"; done
+run 7 "$work/files/r1.png" "$work/files/r2.png" "$work/files/r3.png"
+old_blobs=$("$real_git" -C "$bare" ls-tree -r pr-media 7 | awk '{ print $3 }')
+for i in 1 2 3; do echo changed >>"$work/files/r$i.png"; done
+rm -f "$work/packets"
+(cd "$work/clone" && GIT_TRACE_PACKET=$work/packets "$script" 7 "$work/files/r1.png" "$work/files/r2.png" "$work/files/r3.png") \
+  >"$work/out" 2>"$work/err"
+check "a traced publish that replaces files succeeds" $?
+wants=0
+for old in $old_blobs; do
+  if grep -qF "want $old" "$work/packets"; then wants=1; fi
+done
+check "no replaced file's blob is asked of the remote" "$wants"
+
+# The publisher's global config changes neither the bytes published nor what is fetched.
+make_remote
+"$real_git" -C "$bare" tag -a -m t heavy main
+printf '*.png filter=shout\n' >"$work/attributes"
+printf '[core]\n\tattributesFile = %s\n[filter "shout"]\n\tclean = tr a-z A-Z\n[remote "origin"]\n\ttagOpt = --tags\n' \
+  "$work/attributes" >"$work/global"
+rm -f "$work/packets"
+(cd "$work/clone" && GIT_CONFIG_GLOBAL=$work/global GIT_TRACE_PACKET=$work/packets "$script" 7 "$work/files/s.png") \
+  >"$work/out" 2>"$work/err"
+check "publish under a global filter and tag option succeeds" $?
+check "the file is published byte for byte" \
+  "$(if [[ $("$real_git" -C "$bare" rev-parse pr-media:7/s.png) == "$(blob_of shot-one)" ]]; then echo 0; else echo 1; fi)"
+check "no tag is fetched" \
+  "$(if grep -qF "want $("$real_git" -C "$bare" rev-parse heavy)" "$work/packets"; then echo 1; else echo 0; fi)"
+
+# A setting that reaches the remote from an included file, and one set for this worktree only.
+make_remote
+printf '[url "%s/"]\n\tinsteadOf = rewritten:\n' "$work" >"$work/clone/.git/extra"
+"$real_git" -C "$work/clone" config include.path extra
+"$real_git" -C "$work/clone" config remote.origin.url rewritten:bare.git
+check "publish with a URL rewrite from an included file succeeds" \
+  "$(if run 7 "$work/files/a.gif"; then echo 0; else echo 1; fi)"
+make_remote
+"$real_git" -C "$work/clone" config extensions.worktreeConfig true
+"$real_git" -C "$work/clone" config --unset remote.origin.url
+"$real_git" -C "$work/clone" config --worktree remote.origin.url "$bare"
+check "publish with the remote's URL set for this worktree only succeeds" \
+  "$(if run 7 "$work/files/a.gif"; then echo 0; else echo 1; fi)"
+
+# A key written with no `=` is true. The wrapper keeps the temporary repository's config, which is gone after the run.
+make_remote
+printf '[http]\n\tsslVerify\n' >>"$work/clone/.git/config"
+mkdir -p "$work/keepbin"
+cat >"$work/keepbin/git" <<STUB
+#!/usr/bin/env bash
+[[ \$1 != push ]] || cp "\$GIT_DIR/config" "$work/media.config"
+exec "$real_git" "\$@"
+STUB
+chmod +x "$work/keepbin/git"
+(cd "$work/clone" && PATH="$work/keepbin:$PATH" "$script" 7 "$work/files/a.gif") >"$work/out" 2>"$work/err"
+check "a key with no value is carried as true" \
+  "$(if [[ $("$real_git" config --file "$work/media.config" http.sslverify) == true ]]; then echo 0; else echo 1; fi)"
+
+# A remote that cannot be read is not a missing branch: git's own error reaches the publisher.
+make_remote
+"$real_git" -C "$work/clone" config remote.origin.url "$work/nowhere.git"
+if run 7 "$work/files/a.gif"; then check "an unreadable remote is refused" 1; else check "an unreadable remote is refused" 0; fi
+check "it is not reported as a missing branch" "$(if grep -q 'create the orphan branch' "$work/err"; then echo 1; else echo 0; fi)"
+check "the refusal says the remote cannot be read" "$(if grep -q '^cannot read origin' "$work/err"; then echo 0; else echo 1; fi)"
+check "git's own error is shown" "$(if grep -q 'nowhere.git' "$work/err"; then echo 0; else echo 1; fi)"
 
 if [[ $failures -gt 0 ]]; then
   echo "$failures check(s) failed"
