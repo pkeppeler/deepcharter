@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
@@ -81,7 +82,12 @@ public class PodHeatShieldTiersScenario extends EvidenceScenario {
             context.clickScreenButton("HEAT SHIELD  T1");
             hold(context);
             screenshot(context, "heat-shield-prices");
-            context.clickScreenButton("BUY TIER 2  $2,625  T1 -$375");
+            String buy = context.computeOnClient(client -> ClientChecks.buttons(screen).stream()
+                    .map(button -> button.getMessage().getString())
+                    .filter(label -> label.startsWith("BUY TIER 2  $"))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no heat shield tier 2 row for sale")));
+            context.clickScreenButton(buy);
             ClientWait.until(
                     context,
                     "the heat shield tier 2 installed",

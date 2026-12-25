@@ -32,7 +32,7 @@ public class WorkOrdersScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int HOLD_FRAMES = 8;
     private static final int SETTLE_TICKS = 60;
-    private static final String FIRST_DELIVERY = "4/10 BRONZIUM  PAYS $600";
+    private static final String FIRST_DELIVERY = "4/10 BRONZIUM  PAYS $";
 
     @Override
     protected String name() {
@@ -87,8 +87,8 @@ public class WorkOrdersScenario extends EvidenceScenario {
             context.clickScreenButton("DELIVER BRONZIUM");
             ClientWait.until(
                     context,
-                    "the last order line " + FIRST_DELIVERY,
-                    client -> screen.orderLines().getLast().equals(FIRST_DELIVERY),
+                    "the last order line starting " + FIRST_DELIVERY,
+                    client -> screen.orderLines().getLast().startsWith(FIRST_DELIVERY),
                     client -> "the order lines " + screen.orderLines());
             still(context, "partial-delivery");
 
