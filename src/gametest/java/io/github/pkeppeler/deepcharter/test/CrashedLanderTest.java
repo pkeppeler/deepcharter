@@ -635,7 +635,7 @@ public class CrashedLanderTest {
         aStackOfCrates(helper, site(helper, helper.getLevel().dimension(), 0), true);
     }
 
-    /** Anywhere else they stay as a player stacked them: beside the site, under it, or in the same columns elsewhere. */
+    /** Anywhere else they stay as a player stacked them: beside the site, under it, or in another level. */
     @GameTest
     public void aCrateAloneStaysBesideTheCrashSite(GameTestHelper helper) {
         CrashSite away = site(helper, helper.getLevel().dimension(), 0);
