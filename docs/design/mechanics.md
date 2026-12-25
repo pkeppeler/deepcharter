@@ -4252,7 +4252,7 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 
 **Scaling.** One charge drives it off one person with one pod. Each pod past the first asks half a charge more and each person on foot past the first a quarter, both counted to 8.
 
-**Trade-offs.** The cuts are loud and take 30 seconds alone; decoys cost $25 each and buy about 15 seconds. Leaving is up through the skin, so the tow has to be timed against a recoil or a decoy.
+**Trade-offs.** The cuts are loud and take 30 seconds alone; decoys cost $25 each and buy about 15 seconds. Silence costs air: a stock suit lasts about a minute and a half in the Quiet, and a pod's seat fills it in 12 seconds. Leaving is up through the skin, so the tow has to be timed against a recoil or a decoy.
 
 **Pacing.** *Measured*: `HushSoloTest` plays it with one mock player, a Prospector and store goods alone, every step through the item or the pod's keys: 45 seconds, 3 decoys and 1 charge ($140), nothing lost. That player never misses, never looks for anything and starts beside the wreck. *Modelled*: a person needs two to three times that, near the three minutes and $230 the thrown kit was priced for ([The thrown kit](#the-thrown-kit-985-a)).
 

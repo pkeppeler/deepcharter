@@ -163,7 +163,8 @@ public final class Hush {
         boolean wakes = !before.awake() && wakesFor(person);
         PodGrowth.State after = new PodGrowth.State(before.cutsLeft() - 1, before.awake() || wakes);
         PodGrowth.set(badger, after);
-        HushEar.echo(level, HushEar.top(badger), HushTuning.DEFAULT.noise().cut(), tuning.cutTicks() * 2);
+        // The cutter makes the noise, not the wreck: it is the cutter that the Hush comes down on.
+        HushEar.echo(level, HushEar.top(person), HushTuning.DEFAULT.noise().cut(), tuning.cutTicks() * 2);
         int standing = tuning.standing(after.cutsLeft());
         boolean parts = standing < tuning.standing(before.cutsLeft());
         HushSync.sound(level, DeepSound.CREATURE_HUSH_STRAND, HushEar.top(badger), parts ? 1 : 0.4f, parts ? 1 : 1.7f);

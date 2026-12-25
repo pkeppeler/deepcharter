@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
@@ -14,10 +15,13 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.ThrownKit;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
+import io.github.pkeppeler.deepcharter.suit.SuitReserve;
+import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -45,9 +49,15 @@ public class HushScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 5;
     private static final double EYE = 1.62;
     /** Where the Prospector waits, blocks east of the wreck, under the bore. */
-    private static final int POD_EAST = 9;
+    private static final int POD_EAST = 7;
 
-    private static final int LIGHT_RADIUS = 4;
+    /** Blocks the flat ground before the shrine reaches south, and west of its middle. */
+    private static final int APRON = 10;
+
+    /** A hotbar slot with nothing in it: the first holds the handbook every new player is handed. */
+    private static final int EMPTY_SLOT = 8;
+
+    private static final int LIGHT_RADIUS = 16;
     private static final int LONGEST_TICKS = 1200;
 
     private Vec3 middle = Vec3.ZERO;
@@ -97,9 +107,14 @@ public class HushScenario extends EvidenceScenario {
                     new BlockPos(
                             foot.getX() + 2, Zones.span(band, BadgerShrine.ZONE).high() + 24, foot.getZ() + 2),
                     Blocks.AIR.defaultBlockState());
+            // A flat apron before the shrine, so that a walk of a few steps meets no rock.
+            BlockPos apron = BadgerShrine.at(site, -APRON, floor, 4);
+            RoomCarver.carve(
+                    level, apron.below(), apron.offset(APRON + 6, -1, APRON), Blocks.BASALT.defaultBlockState());
+            RoomCarver.carve(level, apron, apron.offset(APRON + 6, 9, APRON), Blocks.AIR.defaultBlockState());
             return Vec3.atLowerCornerOf(BadgerShrine.at(site, 0, floor, 0));
         });
-        look(game, at(-7, 7), middle.add(2, 14, -2));
+        look(game, at(-5, 11), middle.add(1, 13, -2));
         ClientWait.arrived(context, game.getServer());
         ClientWait.lightSettled(
                 context, game.getServer(), BadgerShrine.LAYER, (int) middle.x + POD_EAST, (int) middle.z, LIGHT_RADIUS);
@@ -126,16 +141,25 @@ public class HushScenario extends EvidenceScenario {
             tower = pod.getUUID();
         });
         context.waitTicks(20); // tick-wait: the pod reaches the client
-        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+        context.runOnClient(client -> {
+            client.gui.hud.getChat().clearMessages(false);
+            // The crew has no charter here, so the objective line would send it to the contract terminal.
+            ObjectiveHud.toggle();
+            Objects.requireNonNull(client.player, "the player is in the world")
+                    .getInventory()
+                    .setSelectedSlot(EMPTY_SLOT);
+        });
+        look(game, at(-5, 11), middle.add(1, 13, -2));
+        context.waitTicks(5); // tick-wait: the view is the one the still is meant to have
     }
 
     private void rest(ClientGameTestContext context, TestSingleplayerContext game) {
         screenshot(context, "hush-1-at-rest-over-the-shrine");
         hold(context, 20);
-        // Steps along the shrine's west side, which the skin over them answers.
+        // Steps along the shrine's south side, which the skin over them answers.
         for (int step = 0; step < 24; step++) {
-            double z = 7 - step * 0.5;
-            look(game, at(-7, z), middle.add(-3, 24, z - 6));
+            double x = -7 + step * 0.4;
+            look(game, at(x, 8), middle.add(x, 26, 1));
             context.waitTicks(2); // tick-wait: a walker's pace
             frame(context);
         }
@@ -144,14 +168,14 @@ public class HushScenario extends EvidenceScenario {
     }
 
     private void wakeAndHold(ClientGameTestContext context, TestSingleplayerContext game) {
-        look(game, at(-4.5, 4.5), middle.add(0, 2, 0));
+        look(game, at(0.5, 4.6), middle.add(0, 2, 0));
         hold(context, 20);
         // It cuts, and goes on cutting under what comes down: the lesson, once.
         until(context, game, "it is over the cutter", (player, wreck) -> player.attack(wreck), wreck -> {
             HushShape.Lobe lobe = Hush.lobe(wreck).orElse(HushShape.Lobe.NONE);
             return lobe.depth() > 14;
         });
-        look(game, at(-4.5, 4.5), middle.add(-1, 13, 1));
+        look(game, at(0.5, 4.6), middle.add(0.5, 14, 2));
         hold(context, 5);
         screenshot(context, "hush-3-it-comes-down-on-the-noise");
         until(
@@ -172,9 +196,9 @@ public class HushScenario extends EvidenceScenario {
     }
 
     private void lureAndCut(ClientGameTestContext context, TestSingleplayerContext game) {
-        look(game, at(-4.5, 4.5), at(-20, 9).add(0, EYE, 0));
+        look(game, at(0.5, 7), at(-20, 7).add(0, EYE, 0));
         toss(game, Consumable.THROWN_DECOY);
-        look(game, at(3.5, 5), at(-12, 7).add(0, 9, 0));
+        look(game, at(2.5, 5), at(-12, 7).add(0, 9, 0));
         until(
                 context,
                 game,
@@ -182,6 +206,7 @@ public class HushScenario extends EvidenceScenario {
                 (player, wreck) -> player.attack(wreck),
                 wreck -> Hush.lobe(wreck).orElse(HushShape.Lobe.NONE).depth() > 18);
         screenshot(context, "hush-5-a-decoy-draws-it-off");
+        breathe(game);
         until(
                 context,
                 game,
@@ -197,9 +222,9 @@ public class HushScenario extends EvidenceScenario {
     }
 
     private void chargeAndTow(ClientGameTestContext context, TestSingleplayerContext game) {
-        look(game, at(3.5, 5), at(-20, 9).add(0, EYE, 0));
+        look(game, at(2.5, 5), at(-20, 7).add(0, EYE, 0));
         toss(game, Consumable.THROWN_DECOY);
-        look(game, at(3.5, 5), at(-9, 7).add(0, 9, 0));
+        look(game, at(2.5, 5), at(-9, 7).add(0, 9, 0));
         until(
                 context,
                 game,
@@ -207,9 +232,9 @@ public class HushScenario extends EvidenceScenario {
                 (player, wreck) -> {},
                 wreck -> Hush.lobe(wreck).orElse(HushShape.Lobe.NONE).depth() > 20);
         hold(context, 40);
-        look(game, at(3.5, 5), at(-20, 9).add(0, EYE, 0));
+        look(game, at(2.5, 5), at(-20, 7).add(0, EYE, 0));
         toss(game, Consumable.THROWN_CHARGE);
-        look(game, at(3.5, 5), at(-9, 7).add(0, 12, 0));
+        look(game, at(2.5, 5), at(-9, 7).add(0, 12, 0));
         hold(context, 95);
         screenshot(context, "hush-7-a-charge-drives-it-up");
         ClientWait.arrived(context, game.getServer());
@@ -233,6 +258,14 @@ public class HushScenario extends EvidenceScenario {
         screenshot(context, "hush-8-out-of-the-quiet");
         context.getInput().releaseKey(options -> options.keyJump);
         hold(context, 10);
+    }
+
+    /** SHORTCUT: the player opens an air canister, which the repair station sells, without holding one. */
+    private static void breathe(TestSingleplayerContext game) {
+        game.getServer().runOnServer(server -> {
+            var _ = SuitReserve.topUp(
+                    server.getPlayerList().getPlayers().getFirst(), SuitTuning.DEFAULT.canisterSeconds());
+        });
     }
 
     private Vec3 at(double east, double south) {

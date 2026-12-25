@@ -55,8 +55,10 @@ final class HushFight {
     private static final double WARN_BLOCKS = 16;
 
     private static final int WARN_AGAIN_TICKS = 300;
-    /** Blocks the tip comes down past the top of what it takes, so that it stays on what it holds. */
-    private static final double BITE = 0.4;
+    /** Blocks the tip stops over the top of what it takes: it closes over a head, it does not swallow it. */
+    private static final double CLEAR = 0.15;
+    /** Blocks between the tip and a top at which it has hold of it. */
+    private static final double TOUCH = 0.4;
     /** Blocks it must hang down to have a body a charge can reach. */
     private static final double BODY = 5;
     /** Ticks it pulls back from a charge that does not drive it off. */
@@ -212,7 +214,7 @@ final class HushFight {
                 return y + 1.0;
             }
         }
-        return noise.y - BITE;
+        return noise.y + CLEAR;
     }
 
     private void move(long now, HushTuning tuning) {
@@ -247,7 +249,7 @@ final class HushFight {
             return;
         }
         boolean on =
-                Math.hypot(lure.x - x, lure.z - z) <= HushTuning.DEFAULT.tipRadius() && rest - depth <= goal + BITE;
+                Math.hypot(lure.x - x, lure.z - z) <= HushTuning.DEFAULT.tipRadius() && rest - depth <= goal + TOUCH;
         if (on && ++smothered >= HushTuning.DEFAULT.smotherTicks()) {
             DrawSources.removeDecoy(level, lure);
             lure = null;
@@ -283,7 +285,7 @@ final class HushFight {
             if (pod && Wrecks.isWreck((PodEntity) body)) {
                 continue;
             }
-            if (depth > 1 && away <= reach && over <= 0 && rest > body.getY()) {
+            if (depth > 1 && away <= reach && over <= TOUCH && rest > body.getY()) {
                 Held before = held.get(body.getUUID());
                 Held after = before == null ? new Held(0, body.position()) : new Held(before.ticks() + 1, before.at());
                 still.put(body.getUUID(), after);
@@ -295,7 +297,7 @@ final class HushFight {
                 }
                 crush(level, body, after.ticks());
             } else if (depth > 1
-                    && over > 0
+                    && over > TOUCH
                     && over < WARN_BLOCKS
                     && away <= reach + HushTuning.DEFAULT.aimBlocks()
                     && now - warned.getOrDefault(player.getUUID(), now - WARN_AGAIN_TICKS) >= WARN_AGAIN_TICKS) {
