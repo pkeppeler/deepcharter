@@ -25,6 +25,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The operator's panel (#2164, #923), at the left of the screen, and the mark where a charge would land, both drawn
@@ -166,12 +167,24 @@ public final class OperatorHud {
                 "hud.deepcharter.operator.loaded." + charge.itemId().getPath(), left);
     }
 
+    /** The reading of the last tick, for whom and which tick: a flight is worked out once a tick, not once a frame. */
+    private record Kept(int player, int tick, Reading reading) {}
+
+    private static @Nullable Kept kept;
+
     /** What the launcher of the local player's pod would do now, or empty in any other seat. */
     public static Optional<Reading> reading(Minecraft client) {
         LocalPlayer player = client.player;
-        return shown(client) && player != null && player.getVehicle() instanceof PodEntity pod
-                ? Optional.of(Reading.of(pod, player))
-                : Optional.empty();
+        if (!shown(client) || player == null || !(player.getVehicle() instanceof PodEntity pod)) {
+            kept = null;
+            return Optional.empty();
+        }
+        Kept last = kept;
+        if (last == null || last.player() != player.getId() || last.tick() != player.tickCount) {
+            last = new Kept(player.getId(), player.tickCount, Reading.of(pod, player));
+            kept = last;
+        }
+        return Optional.of(last.reading());
     }
 
     /** Every line the panel can show, each with its widest figure: its width is the widest of them. */

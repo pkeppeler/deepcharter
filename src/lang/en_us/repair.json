@@ -6,7 +6,7 @@
   "message.deepcharter.repair.spent.charge_opens_lava": "Hit %s, then rock over lava: spent",
   "message.deepcharter.repair.spent.charge_no_company_rock": "Hit %s, then no Densestone: spent",
   "message.deepcharter.repair.spent.charge_no_rock": "Hit %s, then no rock to clear: spent",
-  "message.deepcharter.repair.launch_pilot": "Your operator's charge is in reach: GET CLEAR, blast in %s",
+  "message.deepcharter.repair.launch_get_clear": "The operator's charge is in reach: GET CLEAR, blast in %s",
   "message.deepcharter.repair.launch_in_the_way": "Someone is in the way: aim past them",
   "block.deepcharter.flare_light": "Burning Flare",
   "entity.deepcharter.thrown_kit": "Thrown Kit",

@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -103,6 +102,12 @@ public final class PodCharge {
         AABB volume() {
             return site.volume();
         }
+    }
+
+    /** What a blast costs a pod's hull, of the {@code damage} its distance leaves: none for one it spares. */
+    @FunctionalInterface
+    public interface Toll {
+        float of(PodEntity pod, float damage);
     }
 
     private PodCharge() {}
@@ -291,7 +296,7 @@ public final class PodCharge {
         ServerLevel level = (ServerLevel) pod.level();
         if (fuse.ticksLeft() <= 0) {
             pod.setFuse(null);
-            burn(level, fuse, any -> true);
+            burn(level, fuse, (any, damage) -> damage);
             return;
         }
         if (fuse.ticksLeft() % TICKS_PER_SECOND == 0 && fuse.ticksLeft() < fuse.startTicks()) {
@@ -305,17 +310,17 @@ public final class PodCharge {
             level.sendParticles(
                     ParticleTypes.SMOKE, spark.x + back.x, spark.y + back.y, spark.z + back.z, 2, 0.3, 0.3, 0.3, 0.01);
         }
-        pod.setFuse(burn(level, fuse, any -> true).orElse(null));
+        pod.setFuse(burn(level, fuse, (any, damage) -> damage).orElse(null));
     }
 
     /**
      * One tick of {@code fuse}, whatever holds it (a pod, or a charge dropped or set by hand): the joints of the
-     * Company rock it will clear widen on their ticks, and once it is out it blasts, hurting each pod {@code hurts}
-     * accepts. Returns the fuse a tick on, or empty once it has blown.
+     * Company rock it will clear widen on their ticks, and once it is out it blasts, costing each pod in reach
+     * what {@code toll} makes of it. Returns the fuse a tick on, or empty once it has blown.
      */
-    public static Optional<Fuse> burn(ServerLevel level, Fuse fuse, Predicate<PodEntity> hurts) {
+    public static Optional<Fuse> burn(ServerLevel level, Fuse fuse, Toll toll) {
         if (fuse.ticksLeft() <= 0) {
-            blast(level, fuse, true, hurts);
+            blast(level, fuse, true, toll);
             return Optional.empty();
         }
         widenJoints(level, fuse);
@@ -348,24 +353,19 @@ public final class PodCharge {
     }
 
     /**
-     * A thrown charge's blast (#985), at once: a blasting charge's at {@code site}, hurting each pod within {@code
-     * reach} of it that {@code hurts} accepts by {@code damage} less its distance share, and clearing rock by the pod's
+     * A thrown charge's blast (#985), at once: a blasting charge's at {@code site}, costing each pod within {@code
+     * reach} of it what {@code toll} makes of {@code damage} less its distance share, and clearing rock by the pod's
      * own rule: only where the volume holds Company rock ({@link #hasCompanyRock}), as a pod's charge is not set
      * anywhere else. {@code blaster} is the charter that threw it, whose crew the cave-in reaches when PvP is off
      * ({@link CaveIns#blasted}).
      */
     public static void detonate(
-            ServerLevel level,
-            ChargeSite site,
-            float damage,
-            double reach,
-            Predicate<PodEntity> hurts,
-            Optional<CharterId> blaster) {
+            ServerLevel level, ChargeSite site, float damage, double reach, Toll toll, Optional<CharterId> blaster) {
         blast(
                 level,
                 new Fuse(Kind.BLASTING, site, 0, 0, damage, reach, blaster),
                 hasCompanyRock(level, site.low(), site.high()),
-                hurts);
+                toll);
     }
 
     /** Whether the volume {@code low} to {@code high} holds Company rock in a loaded chunk: the rule that lets a blasting charge be set, or clear anything. */
@@ -390,8 +390,7 @@ public final class PodCharge {
      * the one rule of every charge, whichever way it was set or fired (#923).
      */
     public static void hurtCreatures(ServerLevel level, AABB volume, double reach) {
-        // entity-query: round a charge that a ticking pod or projectile, or a person, set off, so its chunks are
-        // entity-ticking
+        // entity-query: round a charge that a ticking pod or projectile, or a person, set off: its chunks tick
         for (Entity creature : level.getEntities(
                 (Entity) null, volume.inflate(reach), entity -> entity.isAlive() && isCreature(entity))) {
             double share = reachShare(volume, creature.getBoundingBox(), reach);
@@ -403,18 +402,21 @@ public final class PodCharge {
         }
     }
 
-    private static void blast(ServerLevel level, Fuse fuse, boolean clearRock, Predicate<PodEntity> hurts) {
+    private static void blast(ServerLevel level, Fuse fuse, boolean clearRock, Toll toll) {
         AABB volume = fuse.volume();
         Vec3 middle = volume.getCenter();
         // entity-query: the blast reaches chargeReach round a charge that a ticking pod set, so its chunks
         // are entity-ticking
         for (PodEntity pod : level.getEntitiesOfClass(PodEntity.class, volume.inflate(fuse.reach()))) {
-            if (Wrecks.isWreck(pod) || !hurts.test(pod)) {
+            if (Wrecks.isWreck(pod)) {
                 continue;
             }
             double share = reachShare(volume, pod.getBoundingBox(), fuse.reach());
             if (share > 0) {
-                HullLosses.take(pod, HullCause.CHARGE, (float) (fuse.damage() * share));
+                float taken = toll.of(pod, (float) (fuse.damage() * share));
+                if (taken > 0) {
+                    HullLosses.take(pod, HullCause.CHARGE, taken);
+                }
             }
         }
         hurtCreatures(level, volume, fuse.reach());

@@ -168,7 +168,7 @@ message.deepcharter.repair.hull_full
 message.deepcharter.repair.launch_fired  2
 message.deepcharter.repair.launch_in_the_way
 message.deepcharter.repair.launch_no_target  48
-message.deepcharter.repair.launch_pilot  2
+message.deepcharter.repair.launch_get_clear  2
 message.deepcharter.repair.launch_roof
 message.deepcharter.repair.launch_too_close
 message.deepcharter.repair.spent.*  @message.deepcharter.repair.struck.lampless_figure

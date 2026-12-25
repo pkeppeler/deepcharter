@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -71,8 +72,10 @@ import org.jspecify.annotations.Nullable;
 public final class ThrownKitEntity extends ThrowableItemProjectile {
     private static final int SPARK_EVERY_TICKS = 4;
     private static final int TICKS_PER_SECOND = 20;
-    /** Ticks between two warnings to a pilot who is in the blast of their own operator's charge. */
+    /** Ticks between two warnings to a crew in the blast of their own operator's charge. */
     private static final int WARN_EVERY_TICKS = 5;
+    /** The hull a pod keeps through the blast of a charge it fired itself. */
+    private static final float HULL_LEFT = 1f;
     /** How much of its speed a thrown item keeps when it turns back from a wall or a creature. */
     private static final double TURN_BACK_KEEPS = 0.3;
     /** How far off the face it struck a turned back item is put, so that it does not strike it again at once. */
@@ -247,8 +250,13 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                                     LauncherTuning.DEFAULT.strikeDamage())) {
                 struck = nameOf(hit.getEntity());
             }
-            setDeltaMovement(getDeltaMovement().multiply(-TURN_BACK_KEEPS, 0, -TURN_BACK_KEEPS));
+            setDeltaMovement(turnedBack(getDeltaMovement()));
         }
+    }
+
+    /** The speed left of {@code speed} off something it strikes: a little, back the way it came, and it drops. */
+    static Vec3 turnedBack(Vec3 speed) {
+        return speed.multiply(-TURN_BACK_KEEPS, 0, -TURN_BACK_KEEPS);
     }
 
     /** Off a wall or a ceiling, it keeps a little of its speed and falls. */
@@ -335,7 +343,14 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         // action-bar: message.deepcharter.repair.charge_opens_lava_dropped
         // action-bar: message.deepcharter.repair.charge_lost_dropped
         setter.sendOverlayMessage(Component.translatable("message.deepcharter.repair." + reason + "_dropped"));
-        setter.addItem(new ItemStack(RepairRegistry.item(kind)));
+        handBack(setter, new ItemStack(RepairRegistry.item(kind)));
+    }
+
+    /** Into {@code player}'s pack, or at their feet when it is full, so a charge said to be back is. */
+    private static void handBack(ServerPlayer player, ItemStack stack) {
+        if (!player.addItem(stack)) {
+            player.drop(stack, false, Prediction.SERVER_ONLY);
+        }
     }
 
     /** What a line calls {@code creature}: the game never names the drifters or the Retained by their entity. */
@@ -345,34 +360,51 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                 "message.deepcharter.repair.struck." + path, creature.getName().getString());
     }
 
-    /**
-     * Tells the pilot of the pod that fired it, while the pod is in its blast, to get clear: only the operator sees the
-     * count, and the pilot is who can drive onto the charge.
-     */
-    private void warnPilot(ChargeSite burning, int ticksLeft) {
-        if (launcher != null
-                && !launcher.isRemoved()
-                && ticksLeft % WARN_EVERY_TICKS == 0
-                && launcher.getControllingPassenger() instanceof ServerPlayer pilot
-                && ChargeLauncher.reaches(burning, launcher)) {
-            pilot.sendOverlayMessage(
-                    Component.translatable("message.deepcharter.repair.launch_pilot", PodCharge.seconds(ticksLeft)));
-        }
+    /** The pod that fired it, while it is still about in this level. */
+    private Optional<PodEntity> firedFrom() {
+        return Optional.ofNullable(launcher).filter(pod -> !pod.isRemoved() && pod.level() == level());
     }
 
     /**
-     * Tells the setter of a dropped or fired charge that it is down: how far a dropper has still to climb, and an
-     * operator whose pod has moved into the blast since the shot to get clear, for it is hit as by any other charge.
+     * What its blast costs {@code pod}: nothing for another charter's, and never the last of the hull of the pod that
+     * fired it. A set or dropped charge is refused to a pod it could wreck; this one was fired clear of its pod, which
+     * then moved, so the crew keeps a hull of {@link #HULL_LEFT} and is not wrecked by its own shot.
+     */
+    private float toll(PodEntity pod, float damage, Optional<Charter> charter) {
+        if (!PodComponents.mayAccess(pod, charter)) {
+            return 0;
+        }
+        return pod == launcher ? Math.min(damage, Math.max(0, pod.hull() - HULL_LEFT)) : damage;
+    }
+
+    /**
+     * Tells everyone aboard the pod that fired it to get clear, for as long as the pod is in its blast. True while it
+     * is, so that the operator's count does not write over the warning.
+     */
+    private boolean warnCrew(ChargeSite burning, int ticksLeft) {
+        Optional<PodEntity> pod = firedFrom().filter(fired -> ChargeLauncher.reaches(burning, fired));
+        if (pod.isPresent() && ticksLeft % WARN_EVERY_TICKS == 0) {
+            for (Entity rider : pod.get().getPassengers()) {
+                if (rider instanceof ServerPlayer crew) {
+                    crew.sendOverlayMessage(Component.translatable(
+                            "message.deepcharter.repair.launch_get_clear", PodCharge.seconds(ticksLeft)));
+                }
+            }
+        }
+        return pod.isPresent();
+    }
+
+    /**
+     * Tells the setter of a dropped or fired charge that it is down, and how far a dropper has still to climb.
      */
     private void tellLanded(ServerPlayer setter, ChargeSite stuck, double floor) {
         int seconds = PodCharge.seconds(fuseTicks);
         if (launcher != null) {
-            // action-bar: message.deepcharter.repair.thrown_charge_down message.deepcharter.repair.charge_landed_clear
-            setter.sendOverlayMessage(Component.translatable(
-                    ChargeLauncher.reaches(stuck, launcher)
-                            ? "message.deepcharter.repair.thrown_charge_down"
-                            : "message.deepcharter.repair.charge_landed_clear",
-                    seconds));
+            // In reach, the warning to the whole crew speaks instead ({@link #warnCrew}).
+            if (firedFrom().filter(pod -> ChargeLauncher.reaches(stuck, pod)).isEmpty()) {
+                setter.sendOverlayMessage(
+                        Component.translatable("message.deepcharter.repair.charge_landed_clear", seconds));
+            }
             return;
         }
         double left = LooseCharges.clearDistance(kind, RepairTuning.DEFAULT)
@@ -415,7 +447,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         if (!stood && getOwner() instanceof ServerPlayer thrower) {
             level.playSound(null, cell, DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.4f, 1f);
             thrower.sendOverlayMessage(Component.translatable("message.deepcharter.repair.thrown_flare_drowned"));
-            thrower.addItem(new ItemStack(RepairRegistry.item(Consumable.THROWN_FLARE)));
+            handBack(thrower, new ItemStack(RepairRegistry.item(Consumable.THROWN_FLARE)));
         }
         discard();
     }
@@ -448,14 +480,17 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     private void burnLoose(ServerLevel level) {
         PodCharge.Fuse burning = Objects.requireNonNull(fuse, "a loose charge is armed as it lands or is set");
         Optional<Charter> charter = setterCharter(level);
-        Optional<PodCharge.Fuse> next = PodCharge.burn(level, burning, pod -> PodComponents.mayAccess(pod, charter));
+        Optional<PodCharge.Fuse> next = PodCharge.burn(level, burning, (pod, damage) -> toll(pod, damage, charter));
         if (next.isEmpty()) {
             hurtPeople(level, burning.site().volume(), charter);
             discard();
             return;
         }
         int left = burning.ticksLeft();
-        if (left % TICKS_PER_SECOND == 0 && left < burning.startTicks() && getOwner() instanceof ServerPlayer setter) {
+        if (!warnCrew(burning.site(), left)
+                && left % TICKS_PER_SECOND == 0
+                && left < burning.startTicks()
+                && getOwner() instanceof ServerPlayer setter) {
             setter.sendOverlayMessage(
                     Component.translatable("message.deepcharter.repair.charge_count", PodCharge.seconds(left)));
         }
@@ -463,7 +498,6 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
             level.sendParticles(ParticleTypes.FLAME, getX(), getY() + 0.1, getZ(), 2, 0.1, 0.1, 0.1, 0.01);
             level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.3, getZ(), 1, 0.1, 0.1, 0.1, 0.01);
         }
-        warnPilot(burning.site(), left);
         fuse = next.get();
     }
 
@@ -490,7 +524,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                 blasted,
                 repair.chargeDamage(),
                 repair.chargeReach(),
-                pod -> PodComponents.mayAccess(pod, charter),
+                (pod, damage) -> toll(pod, damage, charter),
                 charter.map(Charter::id));
         hurtPeople(level, blasted.volume(), charter);
     }

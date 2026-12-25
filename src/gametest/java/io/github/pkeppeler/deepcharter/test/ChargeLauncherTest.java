@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.ThrowRoom;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -40,8 +41,11 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -464,31 +468,220 @@ public class ChargeLauncherTest {
     }
 
     /**
-     * The aim keeps a shot off the pod as it stands. One that then moves to where the charge lies is told to get clear,
-     * and, staying, is hit as by any other charge: the shot does not come back.
+     * The aim keeps a shot off the pod as it stands. One that then moves to where the charge lies is hit as by any
+     * other charge, and everyone aboard is told to get clear until it blows.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aPodThatMovesIntoTheBlastAfterTheShotIsHit(GameTestHelper helper) {
+        movesIntoTheBlast(helper, 10, 0);
+    }
+
+    /** With hardly any hull left, such a pod keeps the last of it: a crew is not wrecked by its own shot. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCrewIsNeverWreckedByItsOwnShot(GameTestHelper helper) {
+        movesIntoTheBlast(helper, 14, 3);
+    }
+
+    /** The pod moves beside the landing place, on {@code hull} points or, with 0, its whole hull. */
+    private static void movesIntoTheBlast(GameTestHelper helper, int index, float hull) {
         PodEntity[] pod = {null};
-        float[] hull = {0};
-        ThrowRoom.start(helper, room(10), room -> pod[0] = operate(helper, room), room -> {
+        ThrowRoom.start(helper, room(index), room -> pod[0] = operate(helper, room), room -> {
             ServerPlayer operator = room.thrower().player();
             if (room.ticks() == 5) {
-                hull[0] = pod[0].hull();
                 lookAt(operator, Vec3.atBottomCenterOf(room.cell(0, 2, 4)));
                 ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.DYNAMITE);
                 expect(helper, ChargeUse.use(operator, Consumable.DYNAMITE).consumesAction(), "the shot is allowed");
                 // Beside the landing place, within the blast's reach and out of the charge's way.
-                pod[0].setPos(aim.at().add(5, 0, 0));
+                pod[0].setPos(aim.at().add(4, 0, 0));
+                if (hull > 0) {
+                    pod[0].setHull(hull);
+                }
             } else if (room.ticks() == 5 + LAND_BUDGET_TICKS + TUNING.dropFuseTicks()) {
                 expect(helper, room.kits().isEmpty(), "the charge should have blown");
                 expect(helper, held(operator, Consumable.DYNAMITE) == 0, "the charge does not come back");
-                expect(helper, pod[0].hull() < hull[0], "the pod in the blast loses hull: %s", pod[0].hull());
-                expectLine(helper, room.thrower(), repairLine("thrown_charge_down", TUNING.dropFuseTicks() / 20));
+                expect(
+                        helper,
+                        hull > 0 ? pod[0].hull() == 1 && !Wrecks.isWreck(pod[0]) : pod[0].hull() < pod[0].maxHull(),
+                        "the pod in the blast is hit and lives, its hull is %s",
+                        pod[0].hull());
+                for (int seconds = 2; seconds >= 1; seconds--) {
+                    expectLine(helper, room.thrower(), repairLine("launch_get_clear", seconds));
+                }
                 pod[0].discard();
                 helper.succeed();
             }
         });
+    }
+
+    /**
+     * A creature close before the pod: a charge would drop back off it into the pod's reach, so the shot is refused and
+     * kept, whatever the creature is.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aShotAtACreatureBesideThePodIsRefused(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        Drifter[] drifter = {null};
+        ThrowRoom.start(
+                helper,
+                room(15),
+                room -> {
+                    pod[0] = operate(helper, room);
+                    drifter[0] = drifter(room, Vec3.atBottomCenterOf(room.cell(0, 1, POD_Z + 5)));
+                },
+                room -> {
+                    if (room.ticks() == 5) {
+                        Vec3 at = drifter[0].getBoundingBox().getCenter();
+                        refused(helper, room, pod[0], Consumable.DYNAMITE, at, ChargeLauncher.Refusal.TOO_CLOSE);
+                    } else if (room.ticks() == 5 + LAND_BUDGET_TICKS) {
+                        expect(helper, room.kits().isEmpty() && drifter[0].isAlive(), "nothing is fired");
+                        expect(helper, pod[0].hull() == pod[0].maxHull(), "the pod loses no hull");
+                        drifter[0].discard();
+                        pod[0].discard();
+                        helper.succeed();
+                    }
+                });
+    }
+
+    /** A strike is a person's blow to the families that ask: it breaks a Tally and takes its health off a Retained. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aStrikeBreaksATallyAndHurtsARetained(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        Mob[] struck = {null};
+        float[] before = {0};
+        List<EntityType<? extends Mob>> kinds = List.of(CreatureRegistry.TALLY, CreatureRegistry.LAMPLESS_FIGURE);
+        ThrowRoom.start(helper, room(16), room -> pod[0] = operate(helper, room), room -> {
+            ServerPlayer operator = room.thrower().player();
+            int turn = room.ticks() / 100;
+            int tick = room.ticks() % 100;
+            if (turn == kinds.size()) {
+                pod[0].discard();
+                helper.succeed();
+            } else if (tick == 5) {
+                struck[0] = TestEntities.mob(kinds.get(turn), room.level());
+                struck[0].setNoAi(true);
+                struck[0].setPos(Vec3.atBottomCenterOf(room.cell(0, 0, -4)));
+                room.level().addFreshEntity(struck[0]);
+                before[0] = struck[0].getHealth();
+            } else if (tick == 8) {
+                lookAt(operator, struck[0].getBoundingBox().getCenter().add(0, 0.5, 0));
+                ChargeLauncher.Aim aim = ChargeLauncher.aim(pod[0], operator, Consumable.BLASTING_CHARGE);
+                expect(
+                        helper,
+                        aim.strikes() && aim.refusal().isEmpty(),
+                        "it should strike %s: %s",
+                        kinds.get(turn),
+                        aim);
+                expect(
+                        helper,
+                        ChargeUse.use(operator, Consumable.BLASTING_CHARGE).consumesAction(),
+                        "the shot is fired");
+            } else if (tick == 90) {
+                float taken = LauncherTuning.DEFAULT.strikeDamage();
+                expect(
+                        helper,
+                        turn == 0 ? !struck[0].isAlive() : struck[0].getHealth() == before[0] - taken,
+                        "%s had %s health and has %s",
+                        kinds.get(turn),
+                        before[0],
+                        struck[0].getHealth());
+                struck[0].discard();
+            }
+        });
+    }
+
+    /** Under water the drag is another, and a charge still lands where the aim said. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aShotThroughWaterLandsWhereTheAimSaid(GameTestHelper helper) {
+        fire(
+                helper,
+                17,
+                room -> {
+                    // A walled trough before the pod, full to over the line of fire.
+                    for (int dz = POD_Z + 3; dz <= 9; dz++) {
+                        for (int dy = 0; dy <= 4; dy++) {
+                            for (int dx = -3; dx <= 3; dx++) {
+                                boolean wall = Math.abs(dx) == 3 || dz == 9;
+                                set(room, dx, dy, dz, wall ? Blocks.STONE : Blocks.WATER);
+                            }
+                        }
+                    }
+                },
+                Consumable.DYNAMITE,
+                new double[] {0.5, 3, 4.5},
+                (room, pod, struck) -> {
+                    int far = struck.getZ() - ThrowRoom.Z - POD_Z;
+                    expect(
+                            helper,
+                            far > 5 && far < 16,
+                            "water holds the shot short of a dry one's 23, it went %s",
+                            far);
+                });
+    }
+
+    /** What a fired charge was to clear is gone by the time it lands: it comes back, at the feet of a full pack. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aFiredChargeThatFizzlesComesBackEvenToAFullPack(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        ThrowRoom.start(
+                helper,
+                room(18),
+                room -> {
+                    pod[0] = operate(helper, room);
+                    densestoneFloor(room, HazardBlocks.COMPANY_ROCK);
+                },
+                room -> {
+                    ServerPlayer operator = room.thrower().player();
+                    if (room.ticks() == 5) {
+                        lookAt(operator, Vec3.atBottomCenterOf(room.cell(0, 2, 0)));
+                        expect(
+                                helper,
+                                ChargeUse.use(operator, Consumable.BLASTING_CHARGE)
+                                        .consumesAction(),
+                                "the shot is allowed");
+                        densestoneFloor(room, Blocks.STONE);
+                        for (int slot = 0; slot < operator.getInventory().getContainerSize(); slot++) {
+                            operator.getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
+                        }
+                    } else if (room.ticks() == 5 + LAND_BUDGET_TICKS) {
+                        expect(helper, room.kits().isEmpty(), "it fizzled");
+                        expectLine(helper, room.thrower(), repairLine("charge_no_company_rock_dropped"));
+                        List<ItemEntity> back = room.level()
+                                .getEntitiesOfClass(
+                                        ItemEntity.class,
+                                        operator.getBoundingBox().inflate(4),
+                                        item -> item.getItem().is(RepairRegistry.item(Consumable.BLASTING_CHARGE)));
+                        expect(helper, back.size() == 1, "the charge lies at their feet, %s do", back.size());
+                        back.forEach(ItemEntity::discard);
+                        pod[0].discard();
+                        helper.succeed();
+                    }
+                });
+    }
+
+    private static void densestoneFloor(ThrowRoom room, Block block) {
+        for (int dx = -2; dx <= 3; dx++) {
+            for (int dz = -8; dz <= 14; dz++) {
+                set(room, dx, -1, dz, block);
+            }
+        }
+    }
+
+    /** The server fires nothing into a chunk that ticks no entities, where a charge would hang still for good. */
+    @GameTest
+    public void noShotGoesWhereEntitiesDoNotTick(GameTestHelper helper) {
+        Vec3 here = helper.absoluteVec(new Vec3(2, 2, 2));
+        Vec3 far = here.add(200_000, 0, 0);
+        expect(
+                helper,
+                ChargeLauncher.refusal(helper.getLevel(), new ChargeLauncher.Aim(here, false, Optional.empty()))
+                        .isEmpty(),
+                "a shot at a place that ticks is fired");
+        expect(
+                helper,
+                ChargeLauncher.refusal(helper.getLevel(), new ChargeLauncher.Aim(far, false, Optional.empty()))
+                        .equals(Optional.of(ChargeLauncher.Refusal.NO_TARGET)),
+                "a shot at a place that does not is refused");
+        helper.succeed();
     }
 
     private static Drifter drifter(ThrowRoom room, Vec3 at) {
@@ -528,7 +721,7 @@ public class ChargeLauncherTest {
                                         .consumesAction(),
                                 "a shot at a creature is fired whatever lies behind it");
                     } else if (room.ticks() > 6 && room.kits().isEmpty() && goneAt[0]++ == 2) {
-                        expect(helper, drifter[0].isRemoved(), "the drifter should have popped");
+                        expect(helper, !drifter[0].isAlive(), "the drifter should have popped");
                         expect(
                                 helper,
                                 held(operator, Consumable.BLASTING_CHARGE) == 0,
@@ -568,10 +761,10 @@ public class ChargeLauncherTest {
                 },
                 room -> {
                     if (room.ticks() < TUNING.chargeFuseTicks() - SLACK_TICKS) {
-                        expect(helper, !drifters[0].isRemoved(), "the drifter popped before the blast");
+                        expect(helper, drifters[0].isAlive(), "the drifter popped before the blast");
                     } else if (room.ticks() > TUNING.chargeFuseTicks() + SLACK_TICKS) {
-                        expect(helper, drifters[0].isRemoved(), "the drifter over the blast should pop");
-                        expect(helper, !drifters[1].isRemoved(), "the drifter 9 blocks off should not");
+                        expect(helper, !drifters[0].isAlive(), "the drifter over the blast should pop");
+                        expect(helper, drifters[1].isAlive(), "the drifter 9 blocks off should not");
                         drifters[1].discard();
                         helper.succeed();
                     }
@@ -612,7 +805,7 @@ public class ChargeLauncherTest {
             ServerPlayer person = room.thrower().player();
             if (tick == 0 && turn > 0) {
                 Use done = uses.get(turn - 1);
-                expect(helper, drifter[0].isRemoved(), "%s %s left the drifter", done.charge(), done.way());
+                expect(helper, !drifter[0].isAlive(), "%s %s left the drifter", done.charge(), done.way());
                 person.stopRiding();
                 if (pod[0] != null) {
                     pod[0].discard();
@@ -664,7 +857,7 @@ public class ChargeLauncherTest {
                         use.charge(),
                         use.way(),
                         room.thrower().actionBarMessages());
-            } else if (tick > 6 && fired && room.kitLanded() && !drifter[0].isRemoved()) {
+            } else if (tick > 6 && fired && room.kitLanded() && drifter[0].isAlive()) {
                 // Where a shot lands is the arc's: the drifter is put beside it.
                 drifter[0].setPos(room.kits().getFirst().position().add(2.5, 0, 0));
             }
@@ -746,7 +939,7 @@ public class ChargeLauncherTest {
                                 helper,
                                 mate[0].actionBarMessages().stream()
                                         .anyMatch(line -> line.getContents() instanceof TranslatableContents said
-                                                && said.getKey().equals("message.deepcharter.repair.launch_pilot")),
+                                                && said.getKey().equals("message.deepcharter.repair.launch_get_clear")),
                                 "the pilot in the blast is warned, their bar said %s",
                                 mate[0].actionBarMessages());
                         pod[0].ejectPassengers();

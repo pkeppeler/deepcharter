@@ -104,7 +104,8 @@ public final class ChargeLauncher {
      * Where a charge fired now would go.
      *
      * @param at      where it lands, or strikes a creature, or was last seen in reach
-     * @param strikes whether a creature is in its way: it is fired whatever lies behind
+     * @param strikes whether a creature is in its way: it is fired whatever lies behind, unless it would drop back
+     *                into the pod's reach
      * @param refusal why it would not be fired, empty when it would
      */
     public record Aim(Vec3 at, boolean strikes, Optional<Refusal> refusal) {}
@@ -126,6 +127,8 @@ public final class ChargeLauncher {
         Vec3 at = from;
         Vec3 speed = operator.getLookAngle().scale(tuning.speed());
         boolean wet = false;
+        // Where it struck a creature on its way, or null.
+        Vec3 strike = null;
         for (int tick = 0; tick < LOOK_AHEAD_TICKS; tick++) {
             speed = speed.add(0, -GRAVITY, 0).scale(wet ? WATER_KEEPS : AIR_KEEPS);
             Vec3 next = at.add(speed);
@@ -134,20 +137,33 @@ public final class ChargeLauncher {
                 next = at.add(speed.normalize().scale(Math.max(0, tuning.reachBlocks() - at.distanceTo(from))));
             }
             if (!LoadedBlocks.isLoaded(level, BlockPos.containing(next))) {
-                return new Aim(at, false, Optional.of(Refusal.NO_TARGET));
+                break;
             }
             BlockHitResult hit =
                     level.clip(new ClipContext(at, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, operator));
             boolean lands = hit.getType() == HitResult.Type.BLOCK;
             Vec3 end = lands ? hit.getLocation() : next;
-            EntityHitResult struck = struck(level, pod, operator, at, end, margin(tick));
+            EntityHitResult struck = strike == null ? struck(level, pod, operator, at, end, margin(tick)) : null;
             if (struck != null) {
-                boolean creature = PodCharge.isCreature(struck.getEntity());
-                return new Aim(
-                        struck.getLocation(), creature, creature ? Optional.empty() : Optional.of(Refusal.IN_THE_WAY));
+                if (!PodCharge.isCreature(struck.getEntity())) {
+                    return new Aim(struck.getLocation(), false, Optional.of(Refusal.IN_THE_WAY));
+                }
+                // It turns back off the creature and drops: that is where it blasts, so the flight goes on from here.
+                strike = struck.getLocation();
+                at = strike;
+                speed = ThrownKitEntity.turnedBack(speed);
+                continue;
             }
             if (lands) {
-                return new Aim(end, false, refusal(pod, charge, hit));
+                if (strike == null) {
+                    return new Aim(end, false, refusal(pod, charge, hit));
+                }
+                return new Aim(
+                        strike,
+                        true,
+                        hit.getDirection() != Direction.DOWN && reaches(site(charge, hit), pod)
+                                ? Optional.of(Refusal.TOO_CLOSE)
+                                : Optional.empty());
             }
             if (next.distanceTo(from) >= tuning.reachBlocks() - 1e-6) {
                 break;
@@ -155,7 +171,9 @@ public final class ChargeLauncher {
             at = next;
             wet = level.getFluidState(BlockPos.containing(at)).is(FluidTags.WATER);
         }
-        return new Aim(at, false, Optional.of(Refusal.NO_TARGET));
+        return strike != null
+                ? new Aim(strike, true, Optional.empty())
+                : new Aim(at, false, Optional.of(Refusal.NO_TARGET));
     }
 
     /**
@@ -181,11 +199,15 @@ public final class ChargeLauncher {
         return Math.clamp((tick - 2) / MARGIN_TICKS, 0f, STRIKE_MARGIN);
     }
 
+    private static ChargeSite site(Consumable charge, BlockHitResult hit) {
+        return LooseCharges.siteFor(charge, hit.getBlockPos(), hit.getDirection(), ThrownKitTuning.DEFAULT);
+    }
+
     private static Optional<Refusal> refusal(PodEntity pod, Consumable charge, BlockHitResult hit) {
         if (hit.getDirection() == Direction.DOWN) {
             return Optional.of(Refusal.ROOF);
         }
-        ChargeSite site = LooseCharges.siteFor(charge, hit.getBlockPos(), hit.getDirection(), ThrownKitTuning.DEFAULT);
+        ChargeSite site = site(charge, hit);
         if (reaches(site, pod)) {
             return Optional.of(Refusal.TOO_CLOSE);
         }
@@ -213,17 +235,23 @@ public final class ChargeLauncher {
     }
 
     /**
+     * Why the server would not fire at {@code aim}: the aim's own refusal, or a chunk that ticks no entities, where a
+     * charge would hang still and never land.
+     */
+    public static Optional<Refusal> refusal(ServerLevel level, Aim aim) {
+        return aim.refusal()
+                .or(() -> level.isPositionEntityTicking(BlockPos.containing(aim.at()))
+                        ? Optional.empty()
+                        : Optional.of(Refusal.NO_TARGET));
+    }
+
+    /**
      * Server only: fires {@code charge} for {@code operator} of {@code pod}. Empty when it is away (the caller uses it
      * up), or why it was not fired.
      */
     static Optional<Component> fire(PodEntity pod, ServerPlayer operator, Consumable charge) {
         ServerLevel level = operator.level();
-        Aim aim = aim(pod, operator, charge);
-        Optional<Refusal> refusal = aim.refusal()
-                // A charge stands still in a chunk that ticks no entities, and never lands.
-                .or(() -> level.isPositionEntityTicking(BlockPos.containing(aim.at()))
-                        ? Optional.empty()
-                        : Optional.of(Refusal.NO_TARGET));
+        Optional<Refusal> refusal = refusal(level, aim(pod, operator, charge));
         if (refusal.isPresent()) {
             return refusal.get().line();
         }
