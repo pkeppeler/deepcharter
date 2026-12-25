@@ -80,7 +80,10 @@ public final class Limpets {
 
     private Limpets() {}
 
-    /** Makes {@code source}'s rolls and places come from {@code random}, so that a test's one roll does not hang on luck. */
+    /**
+     * Makes {@code source}'s rolls and places come from {@code random}, so that a test's one roll does not hang on
+     * luck.
+     */
     // test-seam: a test of the drilling that brings one seeds the pod it drills with, whose rolls would come up one in
     // twenty-four
     public static void seed(Entity source, RandomSource random) {
@@ -121,7 +124,9 @@ public final class Limpets {
         }
     }
 
-    /** Whether {@code pod}'s drill heats the water: under it, a working pod with a player who can be harmed on watch. */
+    /**
+     * Whether {@code pod}'s drill heats the water: under it, a working pod with a player who can be harmed on watch.
+     */
     private static boolean warms(PodEntity pod) {
         Player minding = PodSeats.onWatch(pod);
         return minding != null

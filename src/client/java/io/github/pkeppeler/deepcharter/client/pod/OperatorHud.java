@@ -313,7 +313,10 @@ public final class OperatorHud {
         }
     }
 
-    /** Four strokes round the landing place, or the limpet the arm takes next, framed so they show on any rock; nothing while it is out of view. */
+    /**
+     * Four strokes round the landing place, or the limpet the arm takes next, framed so they show on any rock; nothing
+     * while it is out of view.
+     */
     private static void mark(GuiGraphicsExtractor graphics, Minecraft client, Vec3 at, int colour) {
         // The camera, not the eye: the chase view's stands blocks behind it, where a near mark lies elsewhere.
         Camera camera = client.gameRenderer.mainCamera();

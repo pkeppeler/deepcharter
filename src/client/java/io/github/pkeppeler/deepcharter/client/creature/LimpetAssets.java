@@ -58,7 +58,10 @@ public final class LimpetAssets {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "textures/" + GLOWMASK + ".png");
     }
 
-    /** Throws, naming the file, when a file or animation is missing: that would otherwise draw a missing-model cube or a frozen bind pose. */
+    /**
+     * Throws, naming the file, when a file or animation is missing: that would otherwise draw a missing-model cube or
+     * a frozen bind pose.
+     */
     public static void check(ResourceManager resources) {
         for (Identifier file : new Identifier[] {modelFile(), texture(), glowmask()}) {
             if (resources.getResource(file).isEmpty()) {

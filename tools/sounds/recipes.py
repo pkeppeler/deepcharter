@@ -814,7 +814,8 @@ def limpet_stir():
         at += rng.uniform(0.07, 0.13)
     for _ in range(6):
         _place(out, rng.uniform(0.5, 1.1), _tick(rng, 0.03, rng.uniform(1200, 2000), 0.004), 0.12)
-    return dsp.normalize(_world(out, 0.4, 0.2), 0.7)
+    # Quieter than the rest: its grit comes out of the encoder well over its peak.
+    return _world(out, 0.4, 0.2, 0.5)
 
 
 def limpet_knock():

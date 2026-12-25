@@ -207,7 +207,10 @@ public final class PodLimpets {
         return free;
     }
 
-    /** Server only: a limpet seals onto {@code spot}, which must be {@link #free}. Everyone aboard hears it and is told. */
+    /**
+     * Server only: a limpet seals onto {@code spot}, which must be {@link #free}. Everyone aboard hears it and is
+     * told.
+     */
     public static void settle(PodEntity pod, HullSpot spot) {
         if (!free(pod).contains(spot)) {
             throw new IllegalStateException("no limpet can settle on the " + spot + " of pod " + pod.getUUID());

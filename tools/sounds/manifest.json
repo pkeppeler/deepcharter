@@ -88,8 +88,8 @@
     "pcm_sha256": "939969b251c5aaf13617c951951b2c6c1fe77c798e3f4fa50bbffc04bf826411"
   },
   "creature/limpet_stir": {
-    "ogg_sha256": "b15a704019e71ca9593e34d16b777047a8b9595e513caf8d563127128199b9b8",
-    "pcm_sha256": "36b79f47a00258e54d76a5072f7f400da886dd1ca8cbd1675ec7d6e6e04021e1"
+    "ogg_sha256": "006e06a5eb75d89ad5dd59f6c6bde537ff0cb17caa5ed6feec862b05cfbfb575",
+    "pcm_sha256": "f79c39bda2489f4e6753d1d3ddb7c184d56cb626e2a730b113180135aeaec2a5"
   },
   "creature/retained_dread_loop": {
     "ogg_sha256": "1853ff14b1c72beb93ce82f12c2f1c4f2f5fffef4a5247b3e36767684846cf4d",
