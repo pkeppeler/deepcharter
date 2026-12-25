@@ -10,10 +10,12 @@ import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,6 +25,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -48,7 +51,12 @@ public class SalvageTimberScenario extends EvidenceScenario {
     private static final int CLEAR_SOUTH = 13;
     private static final int CLEAR_HEIGHT = 6;
     private static final int LAMP = 12;
-    private static final int SETTLE_TICKS = 200;
+    /** Where each wall of the row starts, in blocks east of the row's west end: the kit, stalk, salvage and oak. */
+    private static final int[] WALL_WEST = {0, 7, 12, 17};
+    /** The least block light on the face of a wall in the lamp still: its lamp hangs four blocks of light away. */
+    private static final int LIT = 7;
+
+    private static final int SETTLE_TICKS = 40;
 
     @Override
     protected String name() {
@@ -65,42 +73,52 @@ public class SalvageTimberScenario extends EvidenceScenario {
             context.waitTicks(lighting + SETTLE_TICKS); // tick-wait: the town's lamps come on one after another
             BlockPos town = world.<BlockPos>serverGet(
                     server -> Colony.placed(server).orElseThrow().center().offset(TOWN_OFFSET));
-            world.serverDo(server -> {
-                ServerLevel cave = TestLayers.level(server, 1);
-                TextureTestWorld.loadChunks(cave, CAVE, 2);
-                RoomCarver.carve(
-                        cave,
-                        CAVE.offset(-CLEAR_WEST, 0, -CLEAR_NORTH),
-                        CAVE.offset(CLEAR_EAST, CLEAR_HEIGHT, CLEAR_SOUTH),
-                        Blocks.AIR.defaultBlockState());
-                cave.setBlock(CAVE.offset(4, 3, 4), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
-                cave.setBlock(CAVE.offset(13, 3, 4), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
-            });
-            shootScene(world, "town", 0, town);
-            shootScene(world, "lamp", 1, CAVE);
+            world.serverDo(server -> TextureTestWorld.loadChunks(TestLayers.level(server, 1), CAVE, 2));
+            buildRow(world, 0, town);
+            shoot(world, "town", 0, town);
+            buildRow(world, 1, CAVE);
+            hangLamps(context, world);
+            shoot(world, "lamp", 1, CAVE);
             shootIcons(context, world);
             frame(context);
         });
     }
 
-    private static void shootScene(TextureTestWorld world, String place, int layer, BlockPos origin) {
+    private static void buildRow(TextureTestWorld world, int layer, BlockPos origin) {
         world.serverDo(server -> {
             ServerLevel level = TestLayers.level(server, layer);
             clear(level, origin);
-            kitWall(level, origin);
+            kitWall(level, origin.east(WALL_WEST[0]));
             crates(level, origin.east(5));
-            wall(level, origin.east(7), kit("stalk_planks"));
-            wall(level, origin.east(12), kit("salvage_timber"));
-            wall(level, origin.east(17), Blocks.OAK_PLANKS);
+            wall(level, origin.east(WALL_WEST[1]), kit("stalk_planks"));
+            wall(level, origin.east(WALL_WEST[2]), kit("salvage_timber"));
+            wall(level, origin.east(WALL_WEST[3]), Blocks.OAK_PLANKS);
         });
-        shoot(world, place, layer, origin, 10.5, 10.5);
     }
 
-    /** Looks north at the point {@code east} blocks along the row, from {@code distance} blocks south of it. */
-    private static void shoot(
-            TextureTestWorld world, String still, int layer, BlockPos origin, double east, double distance) {
-        Vec3 row = Vec3.atLowerCornerOf(origin).add(east, 0, 0.5);
-        world.view(layer, row.add(0, 2.4, distance), row.add(0, 1.8, 0), SETTLE_TICKS);
+    /** One lamp out from each wall, hung after the room is cleared, and waits until its light is on the wall. */
+    private static void hangLamps(ClientGameTestContext context, TextureTestWorld world) {
+        world.serverDo(server -> {
+            ServerLevel level = TestLayers.level(server, 1);
+            for (int west : WALL_WEST) {
+                level.setBlock(CAVE.offset(west + 1, 3, 3), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
+            }
+        });
+        ClientWait.until(
+                context,
+                "the lamps' light on every wall of the row",
+                client -> TestLayers.clientIsIn(client, 1) && lit(Objects.requireNonNull(client.level)));
+    }
+
+    private static boolean lit(ClientLevel level) {
+        return Arrays.stream(WALL_WEST)
+                .allMatch(west -> level.getBrightness(LightLayer.BLOCK, CAVE.offset(west + 1, 1, 1)) >= LIT);
+    }
+
+    /** Looks north at the middle of the row from south of it, and shoots the still. */
+    private static void shoot(TextureTestWorld world, String still, int layer, BlockPos origin) {
+        Vec3 row = Vec3.atLowerCornerOf(origin).add(10.5, 0, 0.5);
+        world.view(layer, row.add(0, 2.4, 10.5), row.add(0, 1.8, 0), SETTLE_TICKS);
         world.still(still);
     }
 
