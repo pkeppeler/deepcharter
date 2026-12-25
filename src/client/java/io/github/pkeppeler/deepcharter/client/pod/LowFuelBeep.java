@@ -42,12 +42,9 @@ public final class LowFuelBeep {
         boolean urgent = pod.fuel() <= PodTuning.DEFAULT.fuel().urgentFuelPercent();
         if (++ticksSinceBeep >= (urgent ? FAST_INTERVAL_TICKS : SLOW_INTERVAL_TICKS)) {
             ticksSinceBeep = 0;
-            client.getSoundManager()
-                    .play(
-                            urgent
-                                    ? SimpleSoundInstance.forUI(
-                                            DeepSound.ALARM_FUEL_CRITICAL.event(), 1.0f, URGENT_VOLUME)
-                                    : SimpleSoundInstance.forUI(DeepSound.FUEL_LOW.event(), 1.0f, LOW_VOLUME));
+            DeepSound alarm = urgent ? DeepSound.ALARM_FUEL_CRITICAL : DeepSound.FUEL_LOW;
+            float volume = urgent ? URGENT_VOLUME : LOW_VOLUME;
+            client.getSoundManager().play(SimpleSoundInstance.forUI(alarm.event(), 1.0f, volume));
         }
     }
 }

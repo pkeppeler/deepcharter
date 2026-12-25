@@ -935,7 +935,7 @@ def air_low():
     tap = dsp.times(_brass(ring, 540, bottle), _soft(ring, 0.003))
     for at, level in ((0.0, 1.0), (0.13, 0.8), (0.26, 0.6)):
         _place(out, at, tap, level)
-    return dsp.normalize(dsp.widen(dsp.fade(out, 0.0, 0.1), 4), 0.6)
+    return dsp.normalize(dsp.widen(dsp.fade(out, 0.0, 0.1), 4), 0.63)
 
 
 # The bin's plate: a thin steel tray, its partials far out of tune and gone in a few hundredths of a second.
