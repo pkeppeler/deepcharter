@@ -42,9 +42,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Evidence scenario "hangar-own-bay" for #2439. A Mole stands on a place of the bay more than 8 blocks from the
- * console, and the console and its paint screen are shown. Then the write-off screen for a wreck above ground away from
- * home, one in layer 1, and a deep one under the longest answer, and the cargo bay part's spec sheet. Each screen at the
- * default window and at 320 by 240.
+ * console, and the console and its paint screen are shown. Then the write-off screen for a wreck above ground away
+ * from home, one in layer 1, and a deep one under the longest answer, and the cargo bay part's spec sheet. Each screen
+ * at the default window and at 320 by 240.
  */
 public class HangarOwnBayScenario extends EvidenceScenario {
     private static final int SMALL_WIDTH = 320;
