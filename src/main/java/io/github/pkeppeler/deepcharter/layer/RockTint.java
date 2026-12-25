@@ -154,7 +154,7 @@ public final class RockTint {
             new Profile(
                     CampaignBands.LAYER_3,
                     List.of(LayerBlocks.BASALT_CORE),
-                    List.of(GARDEN, SPORE_FIELDS, QUIET),
+                    new java.util.ArrayList<>(List.of(GARDEN, SPORE_FIELDS, QUIET)),
                     List.of(new Contact(Style.INTERBEDDED, 24, 0), new Contact(Style.LONG_GRADIENT, 64, 0))),
             new Profile(
                     CampaignBands.LAYER_4,
@@ -169,6 +169,13 @@ public final class RockTint {
     private static final int[] COLUMN_CASTS = columnCasts();
 
     private RockTint() {}
+
+    /** TEMPORARY (#2511, leaves before the PR is ready): draws the Quiet in {@code rgb}, for the pictures. */
+    // test-seam: QuietCastScenario shows the user the candidate casts
+    public static void previewQuiet(int rgb) {
+        PROFILES.get(2).colours().set(2, rgb);
+        System.arraycopy(columnCasts(), 0, COLUMN_CASTS, 0, COLUMN_CASTS.length);
+    }
 
     /** The colour of {@code rock} where no depth tells: its own, and {@link #NEUTRAL} for a rock that is not tinted. */
     public static int home(Block rock) {
