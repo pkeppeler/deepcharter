@@ -832,7 +832,7 @@ public class BoltDriverTest {
                 .thenSucceed();
     }
 
-    /** Hangs a film on the underside of {@code roof}. It takes itself away at its next check, so click it in the same tick. */
+    /** Hangs a film under {@code roof}. It takes itself away at its next check, so click it in the same tick. */
     private static BlockPos film(ServerLevel level, BlockPos roof) {
         BlockPos cell = roof.below();
         level.setBlock(

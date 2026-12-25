@@ -253,8 +253,8 @@ public class OvergrowthScenario extends EvidenceScenario {
     }
 
     /**
-     * The two rows a walker needs are cut from the closed bare bore, and the bolt driver is clicked on the row of growth
-     * left on the ceiling, for the line it answers (#1117). The growth is put back for the drill.
+     * The two rows a walker needs are cut from the closed bare bore, and the bolt driver is clicked on the growth
+     * row left on the ceiling, for the line it answers (#1117). The growth is put back for the drill.
      */
     private void boltRefused(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos site) {
         int x = site.getX() - OFFSET;
