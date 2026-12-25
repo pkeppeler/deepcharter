@@ -4,8 +4,8 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.biome.Biome;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,7 +22,8 @@ public abstract class BiomeFreezeMixin {
             method = "shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/LevelReader;getSeaLevel()I"))
     private int deepcharter$coolFromTheGround(int seaLevel, @Local(argsOnly = true) LevelReader reader) {
-        return reader instanceof Level level && LayerChain.isCampaign(level)
+        // A ServerLevel and, at generation, a WorldGenRegion. No client code calls shouldFreeze.
+        return reader instanceof ServerLevelAccessor accessor && LayerChain.isCampaign(accessor.getLevel())
                 ? LayerTuning.DEFAULT.seaLevel()
                 : seaLevel;
     }

@@ -67,7 +67,6 @@ public class CampaignTerrainTest {
     /** Every column of the sample in a grid this many blocks apart. */
     private static final int SAMPLE_STEP = 3;
 
-    /** Far from the sample, so that the water placed there is in no other test's rock. */
     private static final int WATER_CHUNK = 20;
 
     private static final String BREACH_CRUST = "deepcharter:breach_crust";
