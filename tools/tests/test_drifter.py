@@ -13,7 +13,7 @@ import drifter  # noqa: E402
 import drifter_forms.kit as kit  # noqa: E402
 import libm_nudge  # noqa: E402
 import pngio  # noqa: E402
-from drifter_forms import sac  # noqa: E402
+from drifter_forms import chain, sac  # noqa: E402
 
 BLOCK = 16
 FORMS = tuple(drifter.FORMS)
@@ -21,7 +21,7 @@ FORMS = tuple(drifter.FORMS)
 BRIGHT_SHARE = 0.12
 # The most bones, cubes and faces drawn at rest a form may have, about a quarter over what each has, so that it stays cheap
 # to draw: a frame pays for each face.
-BUDGET = {"jellyfish": (52, 198, 585), "sac": (54, 380, 1055), "chain": (20, 80, 315)}
+BUDGET = {"jellyfish": (52, 198, 585), "sac": (54, 380, 1055), "chain": (51, 80, 315)}
 
 
 def bones(ident):
@@ -168,14 +168,14 @@ class Look(unittest.TestCase):
         self.assertEqual(sorted(radii, reverse=True), radii, "the links taper towards the tail")
         self.assertLess(radii[-1], radii[0] / 2.5)
         self.assertEqual(2, sum(1 for name in held if name.startswith("feeler_") and name.endswith("_a")), "two hooked feelers")
-        self.assertTrue(any(cube.faces[0] == "up" and cube.size[1] == 0 for cube in held["bulb_0"]["cubes"]), "a maw on the head")
+        self.assertTrue(any(cube.faces[0] == "up" and cube.size[1] == 0 for cube in held["link_0"]["cubes"]), "a maw on the head")
 
     def test_the_chains_halos_do_not_wash_out_its_links(self):
         glow = form("chain")[2]
         model = form("chain")[0]
         found = False
         for i in range(8):
-            for cube in model.bones[f"bulb_{i}"]["cubes"]:
+            for cube in model.bones[f"halo_{i}"]["cubes"]:
                 if cube.size[2] == 0 and cube.density == 3.0 and cube.paint.__qualname__.startswith("halo_painter"):
                     found = True
                     x, y, w, h = cube.uv[cube.faces[0]]
@@ -273,7 +273,7 @@ class Motion(unittest.TestCase):
                 self.assertEqual(flare, sorted(flare[:top]) + sorted(flare[top:], reverse=True), "one flash at the pop")
 
     def test_the_swell_starts_at_rest_and_only_grows(self):
-        for ident, bone in (("jellyfish", "bell"), ("sac", "body"), ("chain", "root")):
+        for ident, bone in (("jellyfish", "bell"), ("sac", "body"), ("chain", "link_0")):
             with self.subTest(form=ident):
                 swell = animation(ident, "swell")
                 self.assertEqual(3.0, swell["animation_length"], "the three seconds of the tell")
@@ -356,6 +356,155 @@ class Motion(unittest.TestCase):
             want = (0.5 * math.sin(math.radians(heading)), -math.cos(math.radians(30)), 0.5 * math.cos(math.radians(heading)))
             for a, b in zip(want, tip):
                 self.assertAlmostEqual(a, b, places=6)
+
+
+def read(frames, time):
+    """A channel of the file at a moment, on the straight line between two keyframes."""
+    line = sorted((float(at), value) for at, value in frames.items())
+    return [kit.fading([(at, value[i]) for at, value in line], max(time, line[0][0])) for i in range(3)]
+
+
+def drawn_bones(ident, *layers):
+    """How the game places each bone of a form with `layers`, pairs of a motion and a moment of it, laid on one another:
+    a function from a point of the model at rest to where it is drawn. A motion over a loop stills it as `DrifterMotion`
+    does. A bone moves, turns about its pivot and grows, in that order (GeckoLib 5.5.7's `prepMatrixForBone`)."""
+    model, pose = form(ident)[0], {}
+    for name, time in layers:
+        moved = animation(ident, name)["bones"]
+        left = read(moved[kit.LOOPS]["scale"], time)[0] if kit.LOOPS in moved else 1.0
+        for bone, channels in moved.items():
+            was = pose.get(bone, {})
+            turn = [a * left for a in was.get("rotation", (0, 0, 0))]
+            place = [a * left for a in was.get("position", (0, 0, 0))]
+            size = [1 + (a - 1) * left for a in was.get("scale", (1, 1, 1))]
+            pose[bone] = {
+                "rotation": kit.add(turn, read(channels["rotation"], time)) if "rotation" in channels else turn,
+                "position": kit.add(place, read(channels["position"], time)) if "position" in channels else place,
+                "scale": [a * b for a, b in zip(size, read(channels["scale"], time))] if "scale" in channels else size,
+            }
+
+    def placed(name):
+        if name is None:
+            return lambda point: point
+        bone, held, outer = model.bones[name], pose.get(name, {}), placed(model.bones[name]["parent"])
+        matrix = kit.rotation_matrix(*(a * s for a, s in zip(held.get("rotation", (0, 0, 0)), kit.TURN)))
+        size, stands = held.get("scale", (1, 1, 1)), kit.add(bone["pivot"], held.get("position", (0, 0, 0)))
+
+        def place(point):
+            local = tuple((point[i] - bone["pivot"][i]) * size[i] for i in range(3))
+            return outer(kit.add(stands, kit.apply(matrix, local)))
+
+        return place
+
+    return {name: placed(name) for name in model.bones}
+
+
+class ChainMotion(unittest.TestCase):
+    LINKS = range(chain.BULBS)
+
+    def loops(self, name, looks=16):
+        """Moments of a loop, on its keyframes and between them."""
+        length = animation("chain", name)["animation_length"]
+        return [(name, length * k / (2 * looks)) for k in range(2 * looks)]
+
+    def joints(self, *layers):
+        """Where the links are drawn, from the head."""
+        placed = drawn_bones("chain", *layers)
+        return [placed[f"link_{i}"](chain_centre(i)) for i in self.LINKS]
+
+    def test_every_link_stays_on_its_filament_until_the_burst(self):
+        held = bones("chain")
+        poses = [[look] for name in ("idle", "drawn") for look in self.loops(name)]
+        poses += [[loop, ("swell", 0.1 * k)] for name in ("idle", "drawn") for loop in self.loops(name, 2) for k in range(31)]
+        for layers in poses:
+            placed = drawn_bones("chain", *layers)
+            for i in self.LINKS[:-1]:
+                (strut,) = held[f"string_{i}"]["cubes"]
+                ends = [
+                    placed[f"string_{i}"](strut.world((strut.pivot[0], strut.origin[1] + k * strut.size[1], strut.pivot[2])))
+                    for k in (0, 1)
+                ]
+                for link, end, reach in ((i, ends[0], chain.length(i) / 2 + 0.5), (i + 1, ends[1], 0.55 * chain.radius(i + 1))):
+                    middle = placed[f"link_{link}"](chain_centre(link))
+                    grown = math.dist(middle, placed[f"link_{link}"](kit.add(chain_centre(link), (1.0, 0.0, 0.0))))
+                    self.assertLess(math.dist(end, middle), reach * grown, f"filament {i} has left link {link} at {layers}")
+
+    def test_a_wave_travels_down_the_chain(self):
+        rest = [chain_centre(i) for i in self.LINKS]
+        frames = [self.joints(look) for look in self.loops("idle")]
+        crests = []
+        for i in self.LINKS[1:]:
+            lifts = [(at[i][1] - at[i - 1][1]) - (rest[i][1] - rest[i - 1][1]) for at in frames]
+            crests.append(lifts.index(max(lifts)))
+        late = [(b - a) % len(frames) for a, b in zip(crests, crests[1:])]
+        self.assertTrue(all(2 <= lag <= 6 for lag in late), f"each link follows the one before it by an eighth: {crests}")
+
+    def test_the_chain_straightens_when_drawn(self):
+        def taut(at):
+            return math.dist(at[0], at[-1]) / sum(math.dist(a, b) for a, b in zip(at, at[1:]))
+
+        self.assertLess(max(taut(self.joints(look)) for look in self.loops("idle")), 0.93, "at rest it hangs in an S")
+        self.assertGreater(min(taut(self.joints(look)) for look in self.loops("drawn")), 0.93, "drawn, it is all but straight")
+        for look in self.loops("drawn"):
+            at = self.joints(look)
+            self.assertLess(at[0][2], min(place[2] for place in at[1:]), "head first")
+
+    def test_the_middle_of_the_chain_stays_in_its_box(self):
+        box = chain.BOX
+        for layers in [[look] for name in ("idle", "drawn") for look in self.loops(name)] + [[("swell", 0.1 * k)] for k in range(31)]:
+            at = self.joints(*layers)
+            middle = [sum(place[i] for place in at) / len(at) / BLOCK for i in range(3)]
+            self.assertLess(max(abs(middle[0]), abs(middle[2])), box.width / 4, str(layers))
+            self.assertLess(abs(middle[1] - box.hang - box.height / 2), box.height / 4, str(layers))
+
+    def test_the_chain_lights_up_link_by_link_from_the_head(self):
+        halos = [animation("chain", "swell")["bones"][f"halo_{i}"]["scale"] for i in self.LINKS]
+        half = [min(float(t) for t, v in halo.items() if v[0] > (1 + chain.FLARED) / 2) for halo in halos]
+        self.assertEqual(sorted(half), half)
+        self.assertGreater(half[-1] - half[0], 1.2, "it is seen to run down the chain")
+        self.assertGreater(halos[0]["0.300"][0], 1.0, "the head shows it at once")
+        sizes = [v[0] for _, v in sorted(animation("chain", "swell")["bones"]["link_7"]["scale"].items())]
+        self.assertEqual(sorted(sizes), sizes)
+
+    def test_a_swollen_chain_reaches_no_further_than_a_third_past_its_rest(self):
+        held = {name: bone for name, bone in bones("chain").items() if not name.startswith("halo_")}
+
+        def reaches(*layers):
+            placed = drawn_bones("chain", *layers)
+            points = [placed[name](corner) for name, bone in held.items() for cube in bone["cubes"] for corner in corners(cube)]
+            middle = (0, (chain.BOX.hang + chain.BOX.height / 2) * BLOCK, 0)
+            return [sign * (max(sign * p[i] for p in points) - sign * middle[i]) for i in range(3) for sign in (1, -1)]
+
+        rest = [abs(r) for r in reaches()]
+        for k in range(1, 11):
+            for way, (most, now) in enumerate(zip(rest, reaches(("swell", 0.3 * k)))):
+                self.assertLessEqual(abs(now), 1.32 * most, f"at {0.3 * k:.1f} s, along {'xyz'[way // 2]}")
+
+    def test_a_swelling_chain_holds_still_for_its_loops(self):
+        moved = set(animation("chain", "swell")["bones"])
+        for name in ("idle", "drawn"):
+            self.assertLessEqual(set(animation("chain", name)["bones"]), moved, f"what {name} moves is stilled")
+        left = [v[0] for _, v in sorted(animation("chain", "swell")["bones"]["loops"]["scale"].items())]
+        self.assertEqual([1.0, 0.0], left[:2], "within a third of a second")
+
+    def test_the_chain_snaps_scatters_and_pops_from_the_head_down(self):
+        burst = animation("chain", "burst")
+        for i in self.LINKS[:-1]:
+            self.assertEqual([0.0] * 3, burst["bones"][f"string_{i}"]["scale"]["0.050"], "the filaments are gone in a tick")
+        gone = []
+        for i in self.LINKS:
+            gone.append(min(float(t) for t, v in burst["bones"][f"link_{i}"]["scale"].items() if v[0] == 0))
+        for a, b in zip(gone, gone[1:]):
+            self.assertAlmostEqual(0.05, b - a, places=6, msg="a tick apart, from the head")
+        self.assertLessEqual(gone[-1], 0.45, "all within the ten ticks of the husk")
+        swollen, late = self.joints(("swell", 3.0)), self.joints(("swell", 3.0), ("burst", 0.4))
+        ways = [kit.sub(b, a) for a, b in zip(swollen, late)]
+        for a, b in zip(ways, ways[1:]):
+            self.assertGreater(math.dist(a, b), 0.8 * BLOCK, "no two neighbours fly the same way")
+        puffs = sorted((float(t), effect["locator"]) for t, effect in burst["particle_effects"].items())
+        self.assertEqual([f"bulb_{i}" for i in self.LINKS], [bone for _, bone in puffs], "each lets out its puff")
+        for (at, _), end in zip(puffs, gone):
+            self.assertAlmostEqual(end - 0.05, at, places=6, msg="as it pops")
 
 
 class EngineUv(unittest.TestCase):
@@ -443,7 +592,7 @@ class Files(unittest.TestCase):
         order = list(form("jellyfish")[0].bones)
         self.assertLess(order.index("core"), order.index("bell"))
         order = list(form("chain")[0].bones)
-        self.assertLess(order.index("bulb_0"), order.index("veil"))
+        self.assertLess(order.index("link_0"), order.index("veil"))
 
 
 if __name__ == "__main__":
