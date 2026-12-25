@@ -10,6 +10,7 @@ import math
 
 from drifter_forms import kit
 from drifter_forms.kit import Cube
+from stable_floats import stable
 
 IDENT = "chain"
 SEED = 3301
@@ -33,7 +34,7 @@ def centre(i):
 
 
 def radius(i):
-    return HEAD_RADIUS + (TAIL_RADIUS - HEAD_RADIUS) * (i / (BULBS - 1)) ** 0.85
+    return HEAD_RADIUS + (TAIL_RADIUS - HEAD_RADIUS) * math.pow(i / (BULBS - 1), 0.85)
 
 
 def axis(i):
@@ -58,8 +59,9 @@ def paint_link(t):
 def paint_ring(t):
     """A thin ribbed ring: an annulus with a notched outer edge, lit along its edges."""
     x, y = 2 * t.fu - 1, 2 * t.fv - 1
-    d = math.hypot(x, y)
-    spike = 0.84 + 0.16 * (0.5 + 0.5 * math.cos(math.atan2(y, x) * 8))
+    # Stable: a texel of the ring can lie exactly on one of these edges.
+    d = stable(math.hypot(x, y))
+    spike = stable(0.84 + 0.16 * (0.5 + 0.5 * math.cos(math.atan2(y, x) * 8)))
     if d > spike or d < 0.52:
         return (0, 0, 0, 0), None
     rim = d > spike - 0.2 or d < 0.66
@@ -73,7 +75,7 @@ def paint_filament(_t):
 def halo_painter(strength):
     def paint(t):
         d = math.hypot(2 * t.fu - 1, 2 * t.fv - 1)
-        fall = max(0.0, 1 - d) ** 2.4
+        fall = math.pow(max(0.0, 1 - d), 2.4)
         return (*COLD, 0), (*kit.mix(COLD, CORE, fall), strength * fall)
 
     return paint

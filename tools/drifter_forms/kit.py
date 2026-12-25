@@ -12,11 +12,11 @@ depth, so what glows inside a see-through skin is hidden by it. A membrane is th
 skin and carried by the glowmask, which adds light (the forms in the stills of #1204 showed it); only what is meant
 to be opaque, or has nothing glowing behind it, has skin alpha.
 """
-import json
 import math
 from dataclasses import dataclass, field
 
 import pngio
+from stable_floats import dumps, stable
 
 # The signs between this file's rotations and the numbers in the model file.
 EMIT = (-1, 1, 1)
@@ -218,8 +218,12 @@ class Cube:
     engine_uv: bool = False
 
     def __post_init__(self):
+        self.origin, self.size = stable((self.origin, self.size))
+        # atan2 gives -180 or 180 for one and the same turn, by the last digit of its input.
+        self.rotation = tuple(180.0 if angle == -180.0 else angle for angle in stable(self.rotation))
         if self.pivot is None:
             self.pivot = tuple(self.origin[i] + self.size[i] / 2 for i in range(3))
+        self.pivot = stable(self.pivot)
         if self.faces is None:
             flat = [i for i in range(3) if self.size[i] == 0]
             self.faces = (("east", "west"), ("up", "down"), ("north", "south"))[flat[0]] if flat else FACES
@@ -308,7 +312,7 @@ class Canvas:
 
     def set(self, x, y, rgba):
         i = (y * self.size + x) * 4
-        self.pixels[i:i + 4] = bytes(int(round(max(0, min(255, c)))) for c in rgba)
+        self.pixels[i:i + 4] = bytes(int(round(stable(max(0, min(255, c))))) for c in rgba)
 
     def png(self):
         return pngio.encode(pngio.Rgba(self.size, self.size, bytes(self.pixels)))
@@ -373,7 +377,7 @@ class Model:
                             local, normal = cube.face_point(face, fu, fv)
                             place = cube.world(local)
                             look = apply(cube.matrix, normal)
-                            colour, light = cube.paint(Texel(*place, *look, fu, fv))
+                            colour, light = cube.paint(Texel(*stable(place), *stable(look), fu, fv))
                             skin.set(x0 + i, y0 + j, colour)
                             if light is not None:
                                 glow.set(x0 + i, y0 + j, light)
@@ -414,7 +418,7 @@ def loop(period, values, phase=0.0, steps=8):
     frames = {}
     for step in range(steps + 1):
         angle = 2 * math.pi * (step / steps + phase)
-        frames[f"{period * step / steps:.2f}"] = [round(v, 4) for v in values(angle)]
+        frames[f"{period * step / steps:.2f}"] = [round(stable(v), 4) + 0.0 for v in values(angle)]
     return frames
 
 
@@ -427,4 +431,4 @@ def animations_json(ident, idle, drawn):
         "format_version": "1.8.0",
         "animations": {f"animation.drifter_{ident}.idle": idle, f"animation.drifter_{ident}.drawn": drawn},
     }
-    return json.dumps(body, indent="\t") + "\n"
+    return dumps(body, indent="\t")
