@@ -100,6 +100,12 @@ public class CaveOreSurveyTest {
                         BalanceFiles.check(BalanceFiles.CAVE_ORE, lines).ifPresent(problem -> {
                             throw failure(helper, "%s", problem);
                         });
+                        List<String> stale = CaveOre.staleZones(lines, CaveSurvey.GROUNDS.size() - 1);
+                        expect(
+                                helper,
+                                stale.isEmpty(),
+                                "the 'once' lines are not of every ground but the first, run tools/balance.sh --survey: %s",
+                                stale);
                         double shine = again.topCavesThatShine(FIRST_ORES);
                         LOGGER.info(
                                 "[balance] {} of the top zone's caves show Silverium or better in the first {} ores",

@@ -4,7 +4,7 @@ Deep Charter is a co-op Minecraft mod in the spirit of Motherload: drive a pod d
 
 You get two files from the host: `deepcharter-friends-{{VERSION}}.mrpack` (the client) and an address to join. The host also runs `deepcharter-server-{{VERSION}}.zip`.
 
-**Start a new world for this version.** The overworld is one tall campaign world: the surface and layers 1 to 4 are bands of one dimension, and a breach is a dig with no teleport. Layer 1's gold and silver now lie deeper, and only a new world has them there everywhere: see [Old worlds](#old-worlds).
+**Start a new world to get the new ore everywhere.** The overworld is one tall campaign world: the surface and layers 1 to 4 are bands of one dimension, and a breach is a dig with no teleport. Layer 1's gold and silver now lie deeper than before. What becomes of a world you have: see [Old worlds](#old-worlds).
 
 ## Old worlds
 

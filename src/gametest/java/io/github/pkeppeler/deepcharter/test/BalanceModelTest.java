@@ -382,13 +382,15 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** A step that is too small to feel is a miss, below zero too. */
+    /** A step that is too small to feel is a miss, below zero too, and so is one that only the best parts lose by. */
     @GameTest
-    public void aStepThatNobodyFeelsIsFlat(GameTestHelper helper) {
-        expect(helper, Questions.isFlat(100, 102), "2%% more is a step");
-        expect(helper, !Questions.isFlat(100, 104), "4%% more is flat");
-        expect(helper, Questions.isFlat(-57, -60), "a loss that grows is a step");
-        expect(helper, !Questions.isFlat(-57, 10), "a loss that turns to pay is flat");
+    public void aStepThatNobodyFeelsOrTheBestPartsLoseByIsAMiss(GameTestHelper helper) {
+        expect(helper, Questions.turnsRound(100, 102, 200, 250), "2%% more for the pod on its way is a step");
+        expect(helper, !Questions.turnsRound(100, 104, 200, 250), "4%% more is flat");
+        expect(helper, Questions.turnsRound(-57, -60, 200, 250), "a loss that grows is a step");
+        expect(helper, !Questions.turnsRound(-57, 10, 200, 250), "a loss that turns to pay is flat");
+        expect(helper, Questions.turnsRound(100, 120, 250, 249), "a step that the best parts lose by passes");
+        expect(helper, Questions.turnsRound(100, 120, 250, 250), "a step that gives the best parts nothing passes");
         helper.succeed();
     }
 

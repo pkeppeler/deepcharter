@@ -86,6 +86,21 @@ public record CaveOre(long rows, long bored, long caves, long flown, Danger dang
         numbers.merge(line.substring(0, last), Long.parseLong(line.substring(last + 1)), Long::sum);
     }
 
+    /**
+     * The zones whose {@link #ONCE} lines are not of {@code others} grounds: every pilot goes down a whole zone, so its
+     * rows there are that many times its rows on the first ground.
+     */
+    public static List<String> staleZones(List<String> lines, int others) {
+        Map<String, Long> numbers = new HashMap<>();
+        lines.forEach(line -> add(numbers, line));
+        return numbers.keySet().stream()
+                .filter(key -> key.startsWith(AGAIN) && key.endsWith(" rows"))
+                .map(key -> key.substring(AGAIN.length()))
+                .filter(rows -> numbers.getOrDefault(ONCE + rows, 0L) != others * numbers.get(AGAIN + rows))
+                .sorted()
+                .toList();
+    }
+
     /** The survey of {@code zone} over every ground, from the committed file's lines. */
     static CaveOre parse(String zone, List<String> lines) {
         Map<String, Long> numbers = new HashMap<>();

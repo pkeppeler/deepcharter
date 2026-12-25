@@ -297,12 +297,17 @@ public final class Questions {
     }
 
     /** True when a step from a zone that pays {@code before} to one that pays {@code after} is too small to feel. */
-    public static boolean isFlat(double before, double after) {
+    private static boolean isFlat(double before, double after) {
         return after - before < STEP_LEAST * Math.abs(before) || after <= before;
     }
 
+    /** True when a step down is flat for the pod on its way, or pays a Mole with the best main parts no more. */
+    public static boolean turnsRound(double before, double after, double bestBefore, double bestAfter) {
+        return isFlat(before, after) || bestAfter <= bestBefore;
+    }
+
     private static void deeper(Step step, Map<String, Miss> misses) {
-        if (isFlat(step.before(), step.after()) || step.bestAfter() <= step.bestBefore()) {
+        if (turnsRound(step.before(), step.after(), step.bestBefore(), step.bestAfter())) {
             misses.put(
                     "deeper " + step.to(),
                     new Miss(
