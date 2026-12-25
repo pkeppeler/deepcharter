@@ -81,7 +81,7 @@ cd "$(dirname "$0")/.."
 if [[ $mode == batch ]]; then
   if [[ -z $solo ]]; then
     echo "merge-pr: a batch of one needs --solo <reason> (P0 or P0.5, it unblocks other work, or nothing else passes within about" >&2
-    echo "merge-pr: 30 minutes); otherwise hold it and merge 3 to 5 review-passed PRs with tools/merge-batch.sh <n>..." >&2
+    echo "merge-pr: 30 minutes); otherwise hold it for tools/merge-batch.sh <n>..., at most 5 review-passed PRs a batch" >&2
     exit 2
   fi
   exec "${MERGE_BATCH:-tools/merge-batch.sh}" --solo "$solo" "$pr"

@@ -17,7 +17,7 @@ Amended 2026-12-24 (#2374, #2376): two changes a push ran no test for, and the b
 - A test that repeats a lang value word for word names no key. `tools/lang_repeat_gate.py` (pre-push hook and `tool-tests`) fails a branch that changes or removes a value while a string literal of `src/gametest` still holds one of its parts between placeholders, of 15 letters or more, that no value has any more; literals joined by `+` (parentheses and char literals included) or `.concat(` are read as one. The planner also runs any test that repeats a part of a changed value, gone or not, since a value with a sentence added still holds the old one and an equality check on it fails. Neither sees a sentence built another way; the gate's header lists them.
 - An asset whose naming files reach no client test (a GUI sprite named by `PanelLook` and drawn by the hub `CrtDraw`) ran no client test and said nothing. It now takes the fall-back of a silent hub: the client tests of the naming files' packages, under the same caps, with the reason in `why-full`; with no client test in any package above, the client suite runs whole. Each changed event of `sounds.json` is judged on its own; a `.ogg` file is judged once over all the events that play it, so one a client test sees hides the others.
 
-Amended 2026-12-25 (#2174): a changed `X.java` of `src/main` or `src/client` (more than comments and layout) also always runs `XTest` and `XClientTest` when they exist: a test may reach its class only through an event and name none of its members.
+Amended 2026-12-25 (#2174): a changed `X.java` of `src/main` or `src/client`, still in the tree (more than comments and layout) also always runs `XTest` and `XClientTest` when they exist: a test may reach its class only through an event and name none of its members.
 
 Issue #1592, part 2 of #1574. [ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md) cut every suite into shards that fit five minutes: 29 client shards, 16 server shards, 8 tool-test parts, a compile job each for CI and the client suite, and the aggregates, about 50 jobs. Run on every PR push, that is more than the account's concurrent-job cap allows more than one PR at a time, and most pushes change one class.
 
@@ -35,7 +35,7 @@ The user's reading of the rule (#1574): a PR push's CI is green within 5 minutes
 
 What a push runs, and what keeps it short:
 
-- **`build-needed`.** The plan says whether any changed path is one a Gradle task reads: the deny list of `tools/ci-reuse-compiled.sh` (docs, tools, workflows, agent files, root prose) is the list of paths it does not, except the Java gates and gate checks under `tools/`. When none is, `compile`, `build-checks`, the shards and the gate checks are skipped, the `build` aggregate records a `ci-gradle` notice, and the merge gate takes the skipped `build-checks` on the strength of it. A docs or tools push runs only the seven tool-test parts, the plan and the aggregates.
+- **`build-needed`.** The plan says whether any changed path is one a Gradle task reads: the deny list of `tools/ci-reuse-compiled.sh` (docs, tools, workflows, agent files, root prose) is the list of paths it does not, except the Java gates and gate checks under `tools/`. When none is, `compile`, `build-checks`, the shards and the gate checks are skipped, the `build` aggregate records a `ci-gradle` notice, and the merge gate takes the skipped `build-checks` on the strength of it. A docs or tools push runs only the tool-test parts, the plan and the aggregates.
 - **No compile job on the PR tier.** (Amended by [ADR 0176](0176-build-checks-runs-as-two-jobs-and-a-game-java-push-takes-the-compile-jobs-output.md), #2020: a push that changes game Java runs the compile job, and every Gradle job of `ci.yml` takes its output.) `compile` runs only for a full run, whose shards download one compile. A PR-tier `build-checks`, shard or gate job compiles for itself, beside the others, so the critical path is the longest of them and not compile plus that. Each takes the compile of the source sets it did not change from the Gradle build cache (`org.gradle.caching` is on in CI, `tools/ci-gradle-resolve.sh`), which `cache-seed.yml` fills from main on a push that touches `src/` and `build-checks` saves for the PR's later pushes.
 - **A diff against the PR's base branch**, not against main's tip: the same paths for a PR into main, and measurable on a throwaway PR into another branch.
 
@@ -53,7 +53,7 @@ So a docs or tools push is green in about 3 minutes and a source push in about 4
 
 Cold cache: a PR-tier job that compiles for itself from nothing took 260 to 277 s on the first probe push (a client shard was cancelled at the limit), which at best leaves no margin. So the plan looks up a marker that `cache-seed.yml` saves after it has filled main's Gradle cache (a lookup only, nothing downloaded). Without the marker (a repository whose seed has not run, or whose entries GitHub's 10 GB cache evicted) the run takes the compile job's output, like a full run: `compile` runs, and the shards, `build-checks` and the gate checks download it and skip their compile tasks. No job then compiles from nothing, and none has timed out; the push takes the compile job's time before them. With the marker, the run is the warm one measured above. Seeding on every main push that touches `src/` or a Gradle input keeps the marker, and the entries it stands for, fresh.
 
-The tool-test parts always run, on every push: the seven Python and shell parts take 70 to 142 s together in parallel and need no Gradle, so the plan does not choose among them. The plan, the diff base and the labels are read when a run starts: a re-run of a run keeps the labels and base it had, so a `full-ci` label added after a push needs a new push.
+The tool-test parts always run, on every push: the Python and shell parts take 70 to 142 s together in parallel and need no Gradle, so the plan does not choose among them. The plan, the diff base and the labels are read when a run starts: a re-run of a run keeps the labels and base it had, so a `full-ci` label added after a push needs a new push.
 
 A full run (a batch, `full-ci`, or a change to a build file or workflow) takes the merge tier's longer time, as the user accepted.
 
@@ -63,10 +63,10 @@ GitHub's usage-limits table allows 20 concurrent jobs on the Free plan, 40 on Pr
 
 | Run | Jobs | Peak at once |
 | --- | --- | --- |
-| Full `CI` (batch) | plan, compile, 7 tool parts and 3 gate-check jobs, 16 server shards, checks, aggregates | about 10 (shards in waves of 6) |
+| Full `CI` (batch) | plan, compile, 8 tool parts and 3 gate-check jobs, 16 server shards, checks, aggregates | about 10 (shards in waves of 6) |
 | Full `Client tests` (batch) | changes, compile, 36 client shards, aggregate | 10 (waves of 10) |
-| PR tier, one class changed | plan, 7 tool parts, 3 gate-check jobs, `build-checks` and 1 server shard, each compiling for itself (no compile job), aggregates; the client suite's changes job and the shards its classes reach | about 14 |
-| PR tier, docs or tools only | plan and the 7 tool parts, aggregates: no Gradle job | about 8 |
+| PR tier, one class changed | plan, 8 tool parts, 3 gate-check jobs, `build-checks` and 1 server shard, each compiling for itself (no compile job), aggregates; the client suite's changes job and the shards its classes reach | about 14 |
+| PR tier, docs or tools only | plan and the 8 tool parts, aggregates: no Gradle job | about 8 |
 
 A batch holds about 20 of the 40 and a PR run 8 to 14, so a batch leaves room for one to two PR runs, and a batch CI takes about 15 minutes (three waves of five-minute client shards). Were the plan Free (20), one batch fills it and the rest queue.
 

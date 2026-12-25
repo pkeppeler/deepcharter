@@ -1112,7 +1112,7 @@ out=$(PATH="$work/bin:$PATH" bash "$mark" --carry 2>&1) || rc=$?
 exited "mark --carry without a PR is a usage error" 2
 
 # With --solo the PR merges as a batch of one (#1567): the script hands the PR and the reason to the batch tool and touches
-# neither GitHub nor git itself. Without a flag it refuses (#1723: review-passed PRs merge in batches of 3 to 5). MERGE_BATCH
+# neither GitHub nor git itself. Without a flag it refuses (#1723: review-passed PRs merge in batches of at most 5). MERGE_BATCH
 # is the test seam.
 cat >"$work/batch" <<'STUB'
 #!/usr/bin/env bash
@@ -1134,7 +1134,7 @@ reset
 rc=0
 out=$(env MERGE_BATCH="$work/batch" PATH="$work/bin:$PATH" bash "$script" 7 2>&1) || rc=$?
 exited "no flag: refused" 2
-printed "no flag: names the batch rule" "merge 3 to 5 review-passed PRs with tools/merge-batch.sh"
+printed "no flag: names the batch rule" "at most 5 review-passed PRs a batch"
 not_logged "no flag: never reaches the batch tool" "^batch"
 for bad in "" " "; do
   reset
