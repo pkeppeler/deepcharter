@@ -149,7 +149,7 @@ public final class ExploredMaps {
         boolean shows = viewer.sender.isOpen()
                 && player.getVehicle() instanceof PodEntity pod
                 && MapFeatures.of(pod).crew();
-        if ((!shows && viewer.crew.wanted().isEmpty() && !viewer.crew.isTakingBack())
+        if ((!shows && !viewer.crew.hasAny() && !viewer.crew.isTakingBack())
                 || !ServerPlayNetworking.canSend(player, CrewCubesPayload.TYPE)
                 || !ServerPlayNetworking.canSend(player, CrewPlacesPayload.TYPE)) {
             return;
@@ -158,7 +158,7 @@ public final class ExploredMaps {
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
         Set<UUID> mates = charter.map(of -> crewmates(of, player.getUUID())).orElse(Set.of());
         Optional<CharterId> now = charter.map(Charter::id);
-        if (!mates.containsAll(viewer.crew.wanted())) {
+        if (viewer.crew.hasOthersThan(mates)) {
             // Who left the charter takes their map with them at once, whatever the player is doing.
             Set<UUID> gone = viewer.crew.keepOnly(mates);
             release();

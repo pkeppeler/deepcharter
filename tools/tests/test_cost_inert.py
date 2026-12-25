@@ -90,13 +90,19 @@ class Compare(unittest.TestCase):
             self.assertFalse(cost_inert.BIOME.fullmatch(path), path)
 
 
+TAKE_IT_OFF = (
+    "take the key it reads off UNREAD in tools/cost_inert.py if a generating chunk or a spawner can reach this read;"
+    " otherwise leave this file out here, with why neither can"
+)
+
+
 class TheModReadsNoListedKey(unittest.TestCase):
     """The list was proved against the jar alone. A mod class or data file that reads a listed key could read it while a
     chunk generates, and then the key has to come off the list."""
 
     def test_the_list_was_checked_against_this_minecraft(self) -> None:
         catalog = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text(encoding="utf-8"))
-        version = catalog["versions"]["minecraft"]
+        version = catalog.get("versions", {}).get("minecraft")
         self.assertEqual(
             cost_inert.CHECKED_MINECRAFT,
             version,
@@ -112,19 +118,19 @@ class TheModReadsNoListedKey(unittest.TestCase):
             r"|\bget(Water|Foliage|DryFoliage|Grass)Color\b|getSpecialEffects\b"
         )
         found = [
-            str(path.relative_to(ROOT))
+            f"{path.relative_to(ROOT)} reads {match.group(0)}"
             for path in (ROOT / "src/main/java").rglob("*.java")
-            if reads.search(path.read_text(encoding="utf-8"))
+            for match in reads.finditer(path.read_text(encoding="utf-8"))
         ]
-        self.assertEqual(found, [])
+        self.assertEqual(found, [], TAKE_IT_OFF)
 
     def test_no_data_names_an_attribute_to_read(self) -> None:
         found = [
-            str(path.relative_to(ROOT))
+            f"{path.relative_to(ROOT)} has {match.group(0)}"
             for path in (ROOT / "src/main/resources/data").rglob("*.json")
-            if "environment_attribute" in path.read_text(encoding="utf-8")
+            for match in re.finditer(r'"[^"]*environment_attribute[^"]*"', path.read_text(encoding="utf-8"))
         ]
-        self.assertEqual(found, [])
+        self.assertEqual(found, [], TAKE_IT_OFF)
 
 
 if __name__ == "__main__":

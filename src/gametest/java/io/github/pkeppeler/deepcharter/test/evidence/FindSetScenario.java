@@ -59,7 +59,7 @@ import net.minecraft.world.phys.Vec3;
  * and one from where a player stands to place a find), then the last completes the rig and its moment plays, with the
  * members' chat line; the relics and the fossils follow, each with its moment, and a still shows the three whole
  * trophies. Then the vault the relics made, from inside its room, and a Prospector's scanner in layer 2 with the
- * rewards on: the perk's white find mark, the vault's amber mark and a heard Drifter's teal mark and line.
+ * rewards on: the perk's white find mark, the vault's pink mark and a heard Drifter's teal mark and line.
  */
 public class FindSetScenario extends EvidenceScenario {
     /** The plinths' places, in blocks east and south of the pad's centre on the square's floor: clear of the Host. */
@@ -201,7 +201,7 @@ public class FindSetScenario extends EvidenceScenario {
 
     /**
      * The scanner with the rewards on, in layer 2: a Prospector with a tier 3 scanner, the passive listener and the
-     * fossil sensor. The claim tools' perk marks a find beside the pod (white), the vault is an amber mark at the
+     * fossil sensor. The claim tools' perk marks a find beside the pod (white), the vault is a pink mark at the
      * window's edge pointing its way, and a Drifter that moves near is a teal mark with its kind and distance.
      */
     private void scanner(ClientGameTestContext context, TestSingleplayerContext singleplayer) {

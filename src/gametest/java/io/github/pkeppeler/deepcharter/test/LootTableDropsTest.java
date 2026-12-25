@@ -126,6 +126,20 @@ public class LootTableDropsTest {
             new Range("minecraft:redstone", 0, 1),
             new Range("deepcharter:company_ration", 0, 1));
 
+    /**
+     * The crashed lander's blocks (#471): the chance of each bit of salvage a block of it holds, never more than one of
+     * each. Most blocks hold nothing, as there are more than a thousand of them.
+     */
+    private static final Map<String, Map<String, Double>> LANDER = Map.of(
+            "lander_hull",
+            Map.of("deepcharter:scrap_iron", 0.007, "deepcharter:scrap_copper", 0.005, "minecraft:redstone", 0.003),
+            "lander_strut",
+            Map.of("deepcharter:scrap_iron", 0.01),
+            "lander_canopy",
+            Map.of("deepcharter:salvage_cloth", 0.04));
+
+    private static final int LANDER_SEEDS = 20_000;
+
     /** Seeds 1 to this: seed 0 means "no seed" to a loot context, which then rolls from the world's random sequence. */
     private static final int SEEDS = 200;
     /** A blast so far from the block that its survival chance (1 over the radius) is about one in a million. */
@@ -145,6 +159,7 @@ public class LootTableDropsTest {
                 .forEach(id -> shipped.add(id.getPath()));
         Set<String> covered = new TreeSet<>();
         SINGLE_DROP.keySet().forEach(path -> covered.add("blocks/" + path));
+        LANDER.keySet().forEach(path -> covered.add("blocks/" + path));
         covered.add("blocks/salvage_crate");
         covered.add("chests/wreck_locker");
         for (FindKind kind : FindKind.values()) {
@@ -159,6 +174,36 @@ public class LootTableDropsTest {
         if (!shipped.equals(covered)) {
             throw helper.assertionException("the mod ships loot tables %s and this test covers %s", shipped, covered);
         }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aLanderBlockHoldsItsSalvageAtItsChanceAndNothingElse(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        new TreeMap<>(LANDER).forEach((path, chances) -> {
+            Map<String, Integer> found = new TreeMap<>();
+            for (long seed = 1; seed <= LANDER_SEEDS; seed++) {
+                for (ItemStack stack : roll(level, path, seed, null)) {
+                    if (stack.getCount() != 1) {
+                        throw helper.assertionException("%s seed %s drops %s at once", path, seed, stack);
+                    }
+                    found.merge(id(stack), 1, Integer::sum);
+                }
+                if (!roll(level, path, seed, FAR_BLAST).isEmpty()) {
+                    throw helper.assertionException("%s seed %s survives a far blast", path, seed);
+                }
+            }
+            if (!found.keySet().equals(chances.keySet())) {
+                throw helper.assertionException("%s drops %s, expected %s", path, found.keySet(), chances.keySet());
+            }
+            chances.forEach((item, chance) -> {
+                double share = found.getOrDefault(item, 0) / (double) LANDER_SEEDS;
+                if (share < 0.7 * chance || share > 1.3 * chance) {
+                    throw helper.assertionException(
+                            "%s drops %s in %s of seeds, expected %s", path, item, share, chance);
+                }
+            });
+        });
         helper.succeed();
     }
 

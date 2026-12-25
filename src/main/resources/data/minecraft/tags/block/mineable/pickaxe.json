@@ -28,6 +28,8 @@
     "deepcharter:fossils_find",
     "deepcharter:cave_crate",
     "deepcharter:cicatrium_ore",
-    "deepcharter:light_tower"
+    "deepcharter:light_tower",
+    "deepcharter:lander_hull",
+    "deepcharter:lander_strut"
   ]
 }

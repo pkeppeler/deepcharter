@@ -12,10 +12,14 @@
 # and is kept, the worktree is not). Last, tools/cost_pair.py judges the pools (its header says how). N defaults to
 # cost_pair.PAIRS, the fewest the judge takes, and must be even.
 #
-# Worlds: none means every band's window and floor and the reference (tall_layer and its floor), in both trees; a tree
-# runs only the worlds its CampaignCostTest names, so a new band's window runs in the branch alone. The
-# reference feeds the absolute ceiling and a new band's bar, and its ratio is printed for every band. Each band needs
-# its floor.
+# Worlds: none means the window and floor of each band the change can reach, and always the reference (tall_layer and its
+# floor), in both trees; a tree runs only the worlds its CampaignCostTest names, so a new band's window runs in the
+# branch alone. The reference feeds the absolute ceiling and a new band's bar, and its ratio is printed for every band.
+# Each band needs its floor. Worlds given by hand are measured as given, but a reached band left out is not judged (exit 2).
+#
+# The bands (#2451): tools/cost_reach.py works out from both commits' files which bands the change can reach, and its
+# header says how; in doubt, every one. Its answer goes to <dir>/reach, and the judge judges the reached bands and prints
+# the others as not reached. Uncommitted changes are not in a commit, so a dirty tree reaches every band.
 #
 # A disturbed pair is measured again. When cost-run.sh marks either run of a pair LOADED (a foreign process took more
 # than DEEPCHARTER_COST_MAX_LOAD cores), both runs' readings are cut from the pools and the pair runs again, up to
@@ -24,8 +28,9 @@
 # older than ADR 0124 asserts its absolute bar once its pool is full); a branch run that fails stops the session.
 #
 # On a clean branch tree it ends with the line for the PR body, which the merge gate reads for a PR that changes the
-# worldgen paths in tools/cost-paths.txt: `Cost pair (<branch sha>): every band within, N pairs against <base sha>`,
-# or for a branch judged over, the start of a line its author completes with why the cost is accepted.
+# worldgen paths in tools/cost-paths.txt: `Cost pair (<branch sha>): every band within, N pairs against <base sha>, judged
+# <band> ...`, or for a branch judged over, the start of a line its author completes with why the cost is accepted. The
+# merge gate works the reach out again and refuses a line that does not name every band of it (tools/lib/cost-reach.sh).
 #
 # Exit status: cost_pair.py's (0 within, 1 a band over, 2 not judged), 2 for a usage error, 3 for a machine that stayed
 # loaded, and a run's own status when it wrote no readings or a branch run failed.
@@ -50,8 +55,10 @@
 # is the resume's own, or whose process started at another time than the status records, is a dead run (#2184): a new
 # container can hand it out again. A ledger
 # line with no newline is a torn write and is ignored. A mkdir lock, <dir>/.lock, holds from that check to the status
-# write, so two resumes cannot both pass it. A run that already ended resumes too: with every pair kept it is judged
-# again. On resume a failed fetch of <ref> is a warning: the local ref still names the base the record is checked
+# write, so two resumes cannot both pass it. With no worlds given, a resume takes the recorded ones, so a run of all
+# bands goes on as it began. A run whose every pair is kept is judged again, by this tool's rules, with nothing built or
+# run: the verdict and its line are of the recorded commits, so the checkout may stand elsewhere (on a later merge of
+# main, or in another worktree that has a newer tool), and only N, R and any worlds given are compared. On resume a failed fetch of <ref> is a warning: the local ref still names the base the record is checked
 # against. The PID check covers a lost container, where the whole tree died: a kill of this script alone (the OOM
 # killer) can leave its cost-run.sh and JVM appending to a pool, so stop them before a resume. The judge still sees N
 # whole pairs from one base sha and one branch sha, so the verdict means what it did; only a pair's two runs need be
@@ -92,11 +99,6 @@ if ((pairs % 2 || rounds % 2)); then
   exit 2
 fi
 worlds=("$@")
-if [[ ${#worlds[@]} -eq 0 ]]; then
-  worlds=(campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor
-    campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor campaign_layer_4 campaign_layer_4_floor
-    tall_layer tall_layer_floor)
-fi
 cd "$here"
 if [[ $base_ref == origin/* ]] && ! git fetch --quiet origin "${base_ref#origin/}"; then
   [[ -n $resume ]] || { echo "cost-pair.sh: cannot fetch $base_ref" >&2; exit 2; }
@@ -107,6 +109,17 @@ sha=$(git merge-base HEAD "$tip") || { echo "cost-pair.sh: HEAD and $base_ref sh
 branch_sha=$(git rev-parse HEAD)
 clean=1
 [[ -z $(git status --porcelain --untracked-files=no) ]] || clean=0
+# read_reach: sets $reach to tools/cost_reach.py's lines for $sha and $branch_sha, and $reached to the bands' worlds.
+read_reach() {
+  local from=$sha world state
+  [[ $clean == 1 ]] || from=--dirty
+  reach=$("$here/tools/py" "$here/tools/cost_reach.py" "$from" "$branch_sha") \
+    || { echo "cost-pair.sh: cannot work out the bands the change reaches" >&2; exit 2; }
+  reached=()
+  while IFS=$'\t' read -r world state _; do
+    [[ $state != reached ]] || reached+=("$world")
+  done <<<"$reach"
+}
 # What makes a run resumable, one `<key> <value>` line each; a resume compares it line by line.
 record() {
   printf 'base %s\nbranch %s\nclean %s\npairs %s\nrounds %s\nworlds %s\n' \
@@ -136,23 +149,40 @@ cut_to() {
   head -n "$2" "$1" | put "$1"
 }
 done_pairs=0
+finished=
 if [[ -n $resume ]]; then
   [[ -d $resume ]] || { echo "cost-pair.sh: --resume $resume is not a directory" >&2; exit 2; }
   out=$(cd "$resume" && pwd)
   mkdir "$out/.lock" 2>/dev/null || refuse "another resume holds $out/.lock (remove it if none is running)"
   lock=$out/.lock
   trap 'rmdir "$lock"' EXIT
-  for f in run pairs base.tsv branch.tsv status base-tree; do
+  for f in run pairs base.tsv branch.tsv status base-tree reach; do
     [[ ! -L $out/$f ]] || refuse "$f is a symlink"
   done
   [[ -f $out/run ]] || refuse "it holds no run record (run); only a run started by a cost-pair.sh that writes one resumes"
+  had() { sed -n "s/^$1 //p" "$out/run"; }
+  if [[ -e $out/pairs && $(lines "$out/pairs") == "$(had pairs)" ]]; then
+    finished=1
+    clean=$(had clean)
+    sha=$(had base)
+    branch_sha=$(had branch)
+    for commit in "$sha" "$branch_sha"; do
+      if [[ ! $commit =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+        refuse "it measured '$commit', which is no commit of this clone: fetch it"
+      fi
+    done
+  fi
+  if [[ ${#worlds[@]} -eq 0 ]]; then
+    [[ $(had worlds) =~ ^[a-z0-9_]+(\ [a-z0-9_]+)*$ ]] || refuse "its recorded worlds do not read as a list of worlds"
+    read -ra worlds <<<"$(had worlds)"
+  fi
   [[ $clean == 1 ]] || refuse "the branch tree has uncommitted changes, so its runs could not be told from the earlier ones"
   mismatch=
   while read -r key want; do
-    had=$(sed -n "s/^$key //p" "$out/run")
-    [[ $had == "$want" ]] || mismatch+="; $key was '$had', this command's is '$want'"
+    [[ $(had "$key") == "$want" ]] || mismatch+="; $key was '$(had "$key")', this command's is '$want'"
   done < <(record)
   [[ -z $mismatch ]] || refuse "the recorded run differs${mismatch}"
+  read_reach
   read -r word pid _ ticks <"$out/status" 2>/dev/null || word=
   if [[ $word == running && $pid =~ ^[0-9]+$ && $pid != "$$" ]] && kill -0 "$pid" 2>/dev/null &&
     now_ticks=$(started "$pid") && [[ -z $ticks || -z $now_ticks || $ticks == "$now_ticks" ]]; then
@@ -189,12 +219,16 @@ if [[ -n $resume ]]; then
   ((base_had > base_keep || branch_had > branch_keep)) || dropped="no half-finished pair"
   echo "[cost-pair] resuming $out: pairs 1 to $done_pairs kept; $dropped"
 else
+  read_reach
+  if [[ ${#worlds[@]} -eq 0 ]]; then
+    for world in "${reached[@]}" tall_layer; do worlds+=("$world" "${world}_floor"); done
+  fi
   if [[ -z $out ]]; then
     out=$(mktemp -d)
   fi
   mkdir -p "$out"
   out=$(cd "$out" && pwd)
-  for f in base.tsv branch.tsv status run pairs; do
+  for f in base.tsv branch.tsv status run pairs reach; do
     if [[ -e $out/$f || -L $out/$f ]]; then
       echo "cost-pair.sh: $out/$f exists: a pool holds one session's runs, so pick a new --out (or --resume a run that died)" >&2
       exit 2
@@ -231,15 +265,25 @@ if [[ -n $resume ]]; then
 else
   record | put "$out/run"
 fi
-git worktree add --quiet --detach "$tree" "$sha"
-echo "[cost-pair] base: the merge base $sha of HEAD and $base_ref ($tip), in $tree; branch $here; $pairs pairs of $rounds rounds; pools in $out"
-
-# Both trees are built before the first reading, so no compile lands in one.
-for dir in "$tree" "$here"; do
-  cd "$dir"
-  run_child ./gradlew --quiet --no-daemon runGameTest -x runGameTest || { echo "cost-pair.sh: $dir does not build" >&2; exit 1; }
-done
-cd "$here"
+put "$out/reach" <<<"$reach"
+while IFS=$'\t' read -r world state why; do
+  echo "[cost-pair] $world: $state: $why"
+  if [[ $state == reached && " ${worlds[*]} " != *" $world "* ]]; then
+    echo "[cost-pair] $world is reached and not among the worlds measured, so this run will not be judged"
+  fi
+done <<<"$reach"
+if [[ -n $finished ]]; then
+  echo "[cost-pair] every pair is measured: judging the kept pools of $sha and $branch_sha again, building nothing"
+else
+  git worktree add --quiet --detach "$tree" "$sha"
+  echo "[cost-pair] base: the merge base $sha of HEAD and $base_ref ($tip), in $tree; branch $here; $pairs pairs of $rounds rounds; pools in $out"
+  # Both trees are built before the first reading, so no compile lands in one.
+  for dir in "$tree" "$here"; do
+    cd "$dir"
+    run_child ./gradlew --quiet --no-daemon runGameTest -x runGameTest || { echo "cost-pair.sh: $dir does not build" >&2; exit 1; }
+  done
+  cd "$here"
+fi
 
 # tree_worlds <tree dir>: sets $run_worlds to the worlds of this session that the tree's CampaignCostTest declares, as a
 # window (`new Window(<band>, "<world>", "<floor>")`) or a world-name constant (`String <NAME> = "<world>";`), so the
@@ -307,13 +351,14 @@ for ((pair = done_pairs + 1; pair <= pairs; pair++)); do
   done
 done
 status=0
-"$here/tools/py" "$here/tools/cost_pair.py" "$out/base.tsv" "$out/branch.tsv" || status=$?
+"$here/tools/py" "$here/tools/cost_pair.py" "$out/base.tsv" "$out/branch.tsv" "$out/reach" || status=$?
+judged="${reached[*]#campaign_}"
 echo "[cost-pair] pools kept in $out"
 if [[ $clean == 0 ]]; then
   echo "[cost-pair] the branch tree has uncommitted changes, so there is no body line"
 elif [[ $status -eq 0 ]]; then
-  echo "[cost-pair] Body line: Cost pair (${branch_sha:0:12}): every band within, $pairs pairs against ${sha:0:12}"
+  echo "[cost-pair] Body line: Cost pair (${branch_sha:0:12}): every band within, $pairs pairs against ${sha:0:12}, judged $judged"
 elif [[ $status -eq 1 ]]; then
-  echo "[cost-pair] Body line, if the cost is meant: Cost pair (${branch_sha:0:12}): over, accepted: <why, for the reviewer>"
+  echo "[cost-pair] Body line, if the cost is meant: Cost pair (${branch_sha:0:12}): over, judged $judged, accepted: <why, for the reviewer>"
 fi
 exit "$status"

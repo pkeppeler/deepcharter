@@ -81,6 +81,8 @@ LaterStartWreckCrewClientTest 74
 LaterStartWreckSoloClientTest 50
 LayerAtmosphereClientTest 96
 LayerConceptsClientTest 31
+NightVisionFadeClientTest 60
+NightVisionFogClientTest 65
 NoVanillaAdvancementsClientTest 19
 NoVanillaTutorialClientTest 28
 NotesClientTest 19

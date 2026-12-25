@@ -101,6 +101,9 @@
     "deepcharter:fuse_rack",
     "deepcharter:hauler_locker",
     "deepcharter:fuse_box",
-    "deepcharter:lume_band"
+    "deepcharter:lume_band",
+    "deepcharter:lander_hull",
+    "deepcharter:lander_strut",
+    "deepcharter:lander_canopy"
   ]
 }

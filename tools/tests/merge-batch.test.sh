@@ -821,12 +821,12 @@ exited "usage: no PRs" 2
 run_b seven
 exited "usage: non-numeric PR" 2
 
-# --- #1723: one PR needs --solo <reason>; review-passed PRs merge 3 to 5 at a time ---
+# --- #1723: one PR needs --solo <reason>; review-passed PRs merge at most 5 at a time ---
 reset
 mkpr 1
 run_b 1
 exited "solo: one PR without --solo is refused" 2
-printed "solo: the refusal names the rule" "Hold review-passed PRs and merge 3 to 5 together"
+printed "solo: the refusal names the rule" "Hold review-passed PRs and merge them together, at most 5"
 not_logged "solo: refused before the gate" "merge-pr"
 not_logged "solo: refused before any batch PR" "repos/pkeppeler/deepcharter/pulls "
 run_b --solo "" 1

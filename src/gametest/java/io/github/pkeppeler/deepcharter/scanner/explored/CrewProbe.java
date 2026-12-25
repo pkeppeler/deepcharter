@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.IntFunction;
@@ -69,6 +70,11 @@ public final class CrewProbe {
 
     public void leave(UUID id) {
         crew.remove(id);
+    }
+
+    /** Whose ground the client is to be told of as gone, as a server tick asks it. */
+    public Set<UUID> gone() {
+        return feed.keepOnly(crew.keySet());
     }
 
     private ExploredMap map(Optional<UUID> of) {

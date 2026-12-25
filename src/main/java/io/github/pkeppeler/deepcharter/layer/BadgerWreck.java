@@ -13,8 +13,10 @@ import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
@@ -45,7 +47,19 @@ public final class BadgerWreck {
     /** Ines's last note, set among the kneeling shapes in front of the wreck. */
     public static final int LAST_NOTE = 15;
 
+    /** Whether a world's Badger is somewhere else than on its shrine for good, as the feature that moved it says. */
+    private static Predicate<MinecraftServer> handedOut = server -> false;
+
     private BadgerWreck() {}
+
+    /** Sets what says that a world's Badger has been handed out, so that none is to be found at the shrine. */
+    public static void handedOutWhen(Predicate<MinecraftServer> test) {
+        handedOut = test;
+    }
+
+    static boolean isHandedOut(MinecraftServer server) {
+        return handedOut.test(server);
+    }
 
     static void init() {
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, newlyGenerated) -> {

@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointState;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoints;
+import io.github.pkeppeler.deepcharter.wreck.WreckHold;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -256,7 +257,7 @@ public class WreckMarkerTest {
 
                 // Towed with no check since, then the server stops and the pod is gone from memory.
                 mole.setPos(helper.absoluteVec(new Vec3(2.5, 2, 2.5)));
-                WreckMarkers.noteLoaded(server);
+                WreckSightings.noteLoaded(server);
                 expected.add(Optional.of(spotOf(helper, mole)));
                 mole.remove(Entity.RemovalReason.UNLOADED_WITH_PLAYER);
                 WreckMarkers.check(server);
@@ -392,6 +393,27 @@ public class WreckMarkerTest {
         helper.succeed();
     }
 
+    /** The panel shows so many kinds: a longer saved list is cut to them. */
+    @GameTest
+    public void aSavedHoldWithMoreKindsThanThePanelShowsIsCut(GameTestHelper helper) {
+        CompoundTag saved = snbt("""
+                {version: 4, sightings: [{pod: [I; 0, 1, 0, 2], level: "minecraft:overworld", pos: [I; 5, -40, 7],
+                lore: 0b, hold: {known: 1b, more: 0, best: [{item: "minecraft:stone", count: 3},
+                {item: "minecraft:dirt", count: 2}, {item: "minecraft:sand", count: 1}]}}]}""");
+        CompoundTag again = (CompoundTag) WreckSightings.CODEC
+                .encodeStart(
+                        NbtOps.INSTANCE,
+                        WreckSightings.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
+                .getOrThrow();
+        int kinds = again.getListOrEmpty("sightings")
+                .getCompoundOrEmpty(0)
+                .getCompoundOrEmpty("hold")
+                .getListOrEmpty("best")
+                .size();
+        expect(helper, kinds == WreckHold.SHOWN, "the saved hold is cut to %s kinds, got %s", WreckHold.SHOWN, again);
+        helper.succeed();
+    }
+
     /** Without its id a wreck would be a new one after a restart, and take the line from a waypoint again. */
     @GameTest
     public void aWrecksOwnIdSurvivesASave(GameTestHelper helper) {
@@ -403,6 +425,14 @@ public class WreckMarkerTest {
                         NbtOps.INSTANCE,
                         WreckSightings.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
                 .getOrThrow();
+        expect(
+                helper,
+                again.getIntOr("version", 0) == WreckSightings.VERSION
+                        && !again.getListOrEmpty("sightings")
+                                .getCompoundOrEmpty(0)
+                                .contains("hold"),
+                "a version 3 sighting is written as the current version, its hold unknown, got %s",
+                again);
         Optional<UUID> wreck =
                 again.getListOrEmpty("sightings").getCompoundOrEmpty(0).read("wreck", UUIDUtil.CODEC);
         expect(

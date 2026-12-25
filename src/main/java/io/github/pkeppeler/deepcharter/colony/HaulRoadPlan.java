@@ -19,7 +19,7 @@ public record HaulRoadPlan(
 
     /** A box of blocks by two corners, both inside it. */
     public record Box(BlockPos from, BlockPos to) {
-        private static final Codec<Box> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        static final Codec<Box> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         BlockPos.CODEC.fieldOf("from").forGetter(Box::from),
                         BlockPos.CODEC.fieldOf("to").forGetter(Box::to))
                 .apply(instance, Box::new));

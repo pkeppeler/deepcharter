@@ -38,6 +38,7 @@
         "probability": 0.01
       }
     ],
+    "deepcharter:visual/night_vision_fog_lift": 0.0,
     "minecraft:visual/fog_color": "#0a1220",
     "minecraft:visual/fog_end_distance": 40.0,
     "minecraft:visual/fog_start_distance": 2.0,
@@ -54,7 +55,7 @@
   "carvers": [],
   "downfall": 0.0,
   "effects": {
-    "water_color": "#3f76e4"
+    "water_color": "#44607e"
   },
   "features": [
     [],

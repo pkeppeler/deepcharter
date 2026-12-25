@@ -1,5 +1,6 @@
 {
   "attributes": {
+    "minecraft:visual/water_fog_color": "#1d1700",
     "minecraft:audio/ambient_sounds": {
       "loop": "deepcharter:ambient.surface_loop",
       "additions": [
@@ -16,7 +17,7 @@
   "carvers": [],
   "downfall": 0.0,
   "effects": {
-    "water_color": "#3f76e4"
+    "water_color": "#8c6c40"
   },
   "features": [
     [],

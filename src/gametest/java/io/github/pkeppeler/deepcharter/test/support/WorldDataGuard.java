@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.ColonyDisplays;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.CrashSiteData;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.colony.WorldFormat;
@@ -86,6 +87,7 @@ public final class WorldDataGuard implements ModInitializer {
             RampUpData.TYPE,
             PlayLogData.TYPE,
             HaulRoadData.TYPE,
+            CrashSiteData.TYPE,
             RecordsData.TYPE,
             FuseFinds.TYPE);
     private static final Map<SavedDataType<?>, SavedData> SEEN = new HashMap<>();

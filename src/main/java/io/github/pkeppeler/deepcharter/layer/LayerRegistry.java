@@ -40,6 +40,7 @@ public final class LayerRegistry {
     private LayerRegistry() {}
 
     public static void register() {
+        LayerAttributes.register();
         LayerBlocks.register();
         ZoneBiomeSource.register();
         BandBiomeSource.register();

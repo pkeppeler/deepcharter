@@ -213,7 +213,7 @@ A crate is worth opening before any scanner: a slip works at every tier.
 **What each set pays, switched on at once for every member.** Completing a set files its Note in every member's handbook, in the voice of whoever left the finds (Hal Brennan's rig, the banksman of Shaft No. 1, Roz's bones), ending with a line that says what the set now pays, and tells every member online.
 
 - **Layer 1, a perk:** the charter's scanners glint at finds from tier 1, and look for them twice as far (`FindSetTuning.perkRangeFactor`): within twice the slice's reach ahead, behind, above and below, and within the bore's spread of the plane, a find is a white mark on the map, at its edge when it lies beyond what shows (A: the slice is a plane, so "range" is the slice's reach; a find a block beside the plane that the plane would miss is marked too). The perk's window is up to twenty times the plain slice's volume at tier 5, so it reads only the chunk sections whose palettes can hold a find and skips the rest unread (A: a bound on the scan, not on the window, so nothing is missed).
-- **Layer 2, a hidden vault:** the first colony's vault appears 96 to 192 blocks across from the colony, halfway up layer 2, as an amber mark on the charter's scanners wherever it is. It is placed at run time, not by worldgen (no cost path): its place is chosen and saved at completion, in a chunk no other charter's vault holds (a roll that lands in one rolls again); its 5 x 4 x 5 room is sealed and carved when its chunk next loads, or within a second if it is loaded already, inside one chunk, and its light settled before the chunk is sent. A whole set with no vault (its completion could not make one) makes it the next time the pit bell is used or its plinth ticks. Its door opens once, for its own charter: the first colony's unpaid payroll, $2,250 into the account (A: a deposit rather than items to haul; five layer 2 runs of a Mole with tier 2 parts from the outpost, held by `FindSetsTest` to EarlyRunModel), and the colony strongbox, handed to whoever opens it. An opened vault leaves the scanner.
+- **Layer 2, a hidden vault:** the first colony's vault appears 96 to 192 blocks across from the colony, halfway up layer 2, as a pink mark on the charter's scanners wherever it is. It is placed at run time, not by worldgen (no cost path): its place is chosen and saved at completion, in a chunk no other charter's vault holds (a roll that lands in one rolls again); its 5 x 4 x 5 room is sealed and carved when its chunk next loads, or within a second if it is loaded already, inside one chunk, and its light settled before the chunk is sent. A whole set with no vault (its completion could not make one) makes it the next time the pit bell is used or its plinth ticks. Its door opens once, for its own charter: the first colony's unpaid payroll, $2,250 into the account (A: a deposit rather than items to haul; five layer 2 runs of a Mole with tier 2 parts from the outpost, held by `FindSetsTest` to EarlyRunModel), and the colony strongbox, handed to whoever opens it. An opened vault leaves the scanner.
 - **The colony strongbox** is a pod part (a track of its own, so it takes no shop part's place) with four locked slots on the pod screen. A Tally takes from the hold only, so it cannot reach them; a jettison, a terminal sale and a wreck's salvage take from the hold too. Their stacks weigh as cargo. When the pod wrecks, their contents go home to the owner charter instead of staying in the wreck: they wait at the charter's pit bell (the layer 2 plinth; use it with an empty hand to take them), and the members online are told; a written-off wreck sends them home the same way (where it cannot, the log names them). They are cargo to a teleport: a matter transmitter or a quantum teleporter drops them with the hold (SPEC section 11). A wreck scrapped at the hangar hands what its box kept to the scrapper with the hold. The hangar moves the part, not what is in it: the Move Parts line says the contents stay in the old pod. The slots take a stack only by a click (a shift-click from the pack never lands in them), Q dumps from them under the pod as from the hold, the MASS readout counts them, and they stay open while they still hold something after the part is moved or void, so nothing is stuck. The pod drill never bores a plinth that holds a find.
 - **Layer 3, a unique part, the fossil sensor:** the whole set's plinth hands one to each member who uses it with an empty hand and carries none. Fitted beside the passive listener (#1028), on a pod with a navigator seat as the listener needs (a Mole refuses its unit for that cause), the listener hears 20 blocks instead of 12 (`ListeningTuning.sensorRangeBlocks`, A: two thirds of the way to a ping's 24) and the scanner shows what it hears as teal marks, with the nearest one's kind and distance under the map ("DRIFTER 9 M"). Alone it does nothing. The listener stays a normal shop part (CREATURES.md section 8).
 
@@ -1116,7 +1116,7 @@ The no-brace columns were measured again on the merged code and give the sounder
 **Problem.** The hollow pitch gives two rows of warning and no depth: the pilot hears that a drop lands hard, not how hard, and hears nothing further ahead. The crust warning prices the drop only at the crust. Caves (#1300) open anywhere in a layer.
 
 **The rung.** The thermal scanner (tier 2, `ScannerTuning.cavityTier`) reads the column under the pod's footprint, as the hollow pitch does, but as far down as the tier's map draws, less its last row (`VoidBelow.reach`: the area's `down` in `ScannerTuning.DEFAULT` minus 1, so 31 rows at tier 2), so the open rows under the farthest breakthrough it reads are on the map. It finds every gap in that column: after a gap it reads on from the gap's floor, the row the pod would land on and drill next. It shows them two ways:
-- **On the map.** Each gap's open cells, under the pod's column, washed and edged, the floor edged where the map reaches it. A gap whose fall lands hard is in the hard-landing amber (`theme/scanner.json` `cavityTintColor`, `cavityEdgeColor`), one that lands soft in a neutral grey (`cavitySoftTintColor`, `cavitySoftEdgeColor`). The nearest hard fall is named `VOID 11` at the bottom left of the map, where the heard line sits (above it when both show), so the depth reads even when the floor lies below the map. Both the cockpit window and the plain panel draw them.
+- **On the map.** Each gap's open cells, under the pod's column, washed and edged, the floor edged where the map reaches it. A gap whose fall lands hard is in the hard-landing amber (`theme/scanner.json` `cavityTintColor`, `cavityEdgeColor`), one that lands soft in a neutral grey (`cavitySoftTintColor`, `cavitySoftEdgeColor`). The nearest hard fall is named `VOID 11M` at the bottom left of the map, where the heard line sits (above it when both show), so the depth reads even when the floor lies below the map. Both the cockpit window and the plain panel draw them.
 - **On the readout.** `VOID BELOW  11 BLOCKS, -35 HULL: BRAKE`, an alert in the hard-landing colour, for the next landing: the first gap, when it lands hard, while the pod stands on the ground. The fall is what the pod drops after the drill breaks through (the bored row and the open rows), priced by `VoidBelow.dropCost`. A pod too heavy to brake (`PodLoad.cannotBrake`) reads `VOID BELOW  11 BLOCKS, -35 HULL`, beside the overload line that says a fall lands hard and to lighten the pod.
 
 `VoidBelow.sensedGaps` is the one reading and `VoidBelow.sensed` its next landing: the server, the HUD line, the map and the tests share them, and they walk the same footprint and price the same fall as the hollow pitch (`VoidBelow.firstGap`, `fallAfter`).
@@ -1914,7 +1914,7 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 **Open questions.**
 - If every crate of a world is broken, the world has no iron. 160 against 26 is a long way off, and [#470](#renewable-salvage-470-a) answers it: the ore processor presses a pod's spoil into crates.
 - Should a crate be a container that can be opened and left, so that a charter can leave salvage for another? Today it breaks into a loot table and is gone.
-- A wrecked prefab that drops salvage (the issue's other source) is not built; crates in patches stand in for it.
+- The issue's other source, a wrecked prefab that drops salvage, is [the crashed lander](#the-crashed-lander-471-a).
 
 ## Renewable salvage (#470, A)
 
@@ -1994,6 +1994,30 @@ Since #2206 pressing crates and fusing spoil into brick are the Brickworks' serv
 **Knobs.** `SurfaceTuning.lotCrates` (24), `lotPatchCrates` (8), `lotSpread` (4), `lotRerolls` (16), and `yardInner` and `yardOuter`, which a test holds equal to `yard.json`.
 
 **Open questions.** Should the lot's crates be marked as the player's for a while? Today they are shared stock like the rest of the yard, as the co-op rule asks.
+
+## The crashed lander (#471, A)
+
+**Problem.** The yard is crates on bare ground. Nothing in it is worth a look from the road, and the wrecked prefab #245 asked for was never built. The user picked a downed supply lander with a derrick's mast fallen beside it, and asked that each look like what it is ([salvage-prefab-concepts.md](salvage-prefab-concepts.md)).
+
+**What it is.** One a world, in the yard, off to one side of the Haul Road: a pale lander with a red nose, leaning over a snapped leg at the end of the trench it ploughed, one leg in the air. Its skin is torn open beside the hatch and peels outward with the bay's light behind it, and soot runs up from the hatch between clean plates. Its parachute lies beside it, bundled where its lines come down. Its windows, the light on its nose and the bay still burn, over the crates left on the deck. The mast lies along the road beside it, stepping in to its crown wheel. Where it stands and why it is not worldgen: [ADR 0252](../adr/0252-the-crashed-lander-is-set-down-by-the-colonys-build-and-breaks-by-hand.md).
+
+**The ladder** is the crates': by hand only, and no step of the opening asks for it. It breaks with bare hands, faster with a pickaxe. A break takes the panel round it. When nothing joined to a part stands on the ground any more, that part comes down from the top over about a second: one of 60 blocks or more with a crash heard 64 blocks off, a smaller one with the sound of one break. When it is the hull that falls, its salvage lands in three heaps on open ground on the road's side of the foot, and one of its lamps lands lit beside them, so nobody searches a black furrow for black scrap. Any other part drops its salvage where it was. One leg, strut or parachute line holds up all that is joined to it, so to fell the hull a crew cuts every one. Whoever stands on it falls with it, and only the fall hurts them. The readout names the plates and struts and says that they break by hand.
+
+**What it gives**, on average, worked out from the loot tables (`CrashedLanderTest` rolls them and holds the metal between a patch's and a lot's):
+
+| | Scrap iron | Scrap copper | Redstone | Salvage timber | Cloth |
+|---|---|---|---|---|---|
+| A crate patch (8 crates) | 8 | 8 | 4 | 16 | 4 |
+| **The whole wreck** (8 of its blocks are crates) | 18.8 | 13.4 | 7.2 | 16 | 9 |
+| A player's lot (24 crates) | 24 | 24 | 12 | 48 | 12 |
+
+No money, fuel, fuse or pod part. Its crates are the yard's own, so they also hold about 8 sticks between them and may hold a ration or, rarely, a wax cylinder.
+
+**Trade-offs.** It is shared stock, as the crates are: whoever strips it leaves none for the next charter, and it never comes back. It is the most metal in one place in the yard, for some dozens of breaks and a walk off the road.
+
+**Knobs.** `loot_table/blocks/lander_hull.json`, `lander_strut.json` and `lander_canopy.json`; the panel's reach (`LanderFall.PANEL_REACH`), how fast a part comes down (`TICKS_A_ROW`) and how much of it is seen to fall (`FALLS_EVERY`); the weights in `CrashSite`; the shape in `tools/colony/lander.py`.
+
+**Open questions.** Should a second one lie farther out for a crew that finds the first stripped? Nothing in the handbook names it today, on purpose.
 
 ## Metal from the dig (#1959, A)
 
@@ -2124,7 +2148,7 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 
 ### The full view (#1507, user decisions and A)
 
-- **A key opens the scan full screen from any seat** (M by default, Xaero's World Map's; `ScannerViewKeys`). It shows the same slice the cockpit window shows: the same tier range, the same lava and gas rules, nothing beyond range. Past the area's edge the screen is the out-of-range raster.
+- **A key opens the scan full screen from any seat** (M by default, Xaero's World Map's; `ScannerViewKeys`). It shows the same slice the cockpit window shows: the same tier range, the same lava and gas rules, nothing beyond range, and the same marks (`ScanMarks`, #2160): the finds and the vault, what a fossil sensor hears, and the gaps under the pod, with the `HEARD` and `VOID` lines. A mark is at its true place or an arrow toward it, but for the vault. Under the pointer it is named (`Find`, `Vault`, `Heard: DRIFTER`); an arrow past the scan says only that, with no distance or depth. The vault's side is not known: inside the scan it is a hollow diamond that says how far ahead and down, and `side unknown`, never a distance from the pod. A find lies within the bore's spread of the plane, which counts as in it. A heard contact beside the scan's plane has a hollow ring wider than the pod's mark and says how far off (`HEARD 19 M EAST`), off the scan's frame. On the plain view the lines never cover lava, gas or a find; on the map they never cover those of the framed live scan at a pixel a block or closer (farther out a cell is under a pixel). Where they would, they are left out. Under a mark, the pointer reads lava, gas, ore or a find before the mark, but on its own cell only a find's mark gives way, and only to that find or its glint. The `HEARD` and `VOID` lines take their places before any name on the map. A right click marks a heard creature's or an in-scan find's own place; an arrow past the scan and the vault mark nothing. Past the area's edge the screen is the out-of-range raster.
 - **Controls copy the full-screen map mods.** Drag with any button to pan, scroll to zoom round the pointer, C to centre on the pod again, the key or Escape to close. A drag cannot lose the map: some of it always covers the middle of the view.
 - **Zoom is in whole GUI pixels a cell (#1948, A).** The wheel steps a pixel at a time from 1 to full size, the size that draws a block's 16-pixel texture at full size on screen (8 at GUI scale 2, 4 at scale 4; just over full size at an odd scale), then by whole multiples of full size up to 4 times it (32 at scale 2, 16 at scale 4). Past full size the full-size picture, built as it is below full size, is scaled up by a whole factor, nearest neighbour, so it stays crisp. (At GUI scales 1, 2 and 4 a full-size cell is exactly 16 screen pixels, so every texture pixel is as wide as the next; at an odd scale the full-size cell is resampled from 16 to a little more, as before, and the whole factor scales that.) The view opens at the largest of those sizes that shows the whole area, centred on the pod, but never at the closest: a small area that would fit at 4 times opens at 3 times, so the wheel can always zoom in from where it opens. An area that fits only at 1 px (tier 5 on a 320 x 240 GUI) opens there, with no zoom out left.
 - **Hovering a cell names it** under the map, with where it lies from the pod's feet: a rock or ore by the block readout's name (a gas pocket below tier 3 reads as the stone it is drawn as), Lava, Lava beside the bore, Gas pocket, or Open space, then for example "3 M ahead, 4 M down" (metres as M, the cockpit's style). The heading names the tier, the reach each way, up and down, and the zoom in pixels a block.
@@ -2172,9 +2196,9 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 
 **Tunnels on top (user decision, 2026-12-23).** In a cut, open space is drawn over ore, and ore over rock. A few specks of ore go where a tunnel runs in front of them, and moving the cut brings them back.
 
-**Now against remembered (A).** The scan of now is drawn over the map at full brightness, in a thin frame named `LIVE SCAN`, just as the cockpit shows it, a Tally's echo included. What is only remembered is darker. Farther out than a pixel a block the frame is too small to see and has no name. A view the scan does not lie in shows the line where it crosses. Inside the frame every scanned cell stays as it is. Open space the player remembers beside the scan's plane, within the cut, is an edge line over the scan's rock with its distance (`3 M NORTH`). It comes with Map memory and never covers an ore. Space past the cut shows there with Map outlines. While the frame is drawn every distance is from the scan's plane, also when the player has moved the cut.
+**Now against remembered (A).** The scan of now is drawn over the map at full brightness, in a thin frame named `LIVE SCAN`, just as the cockpit shows it, a Tally's echo included. What is only remembered is darker. Farther out than a pixel a block the frame is too small to see and has no name. A view the scan does not lie in shows the line where it crosses. **Its marks (#2160, A).** A find is known only along the scan's plane, so it is in the scan's own view and from above, never in the view across it; the vault, which may lie far beside the plane, only in the scan's own view. Past the frame they are arrows. A heard contact has a real place and is marked there in every view, hollow with how far off where the view is not cut through it. A gap is in the upright views whose cut holds it. Inside the frame every scanned cell stays as it is. Open space the player remembers beside the scan's plane, within the cut, is an edge line over the scan's rock with its distance (`3 M NORTH`). It comes with Map memory and never covers an ore. Space past the cut shows there with Map outlines. While the frame is drawn every distance is from the scan's plane, also when the player has moved the cut.
 
-**Which label goes where (A).** A distance is written only where its own outline is by it and no other's is, the nearest tunnel's first, off the scan's frame where it can be and never over a find, gas or lava the scan shows. One past the frame has a tick from it to its tunnel, broken where it would cross an ore or a warning, so it is not read as the frame's own. A tunnel with no such place, or whose distance is written already, has none. The frame's name is written first, over its top left corner and in the frame's colour, and is always there while the frame is in view.
+**Which label goes where (A).** A distance is written only where its own outline is by it and no other's is, the nearest tunnel's first, off the scan's frame where it can be and never over a find, gas or lava the scan shows. One past the frame has a tick from it to its tunnel, broken where it would cross an ore or a warning, so it is not read as the frame's own. A tunnel with no such place, or whose distance is written already, has none. The frame's name is written first, over its top left corner and in the frame's colour, and is there while the frame is in view at a block a cell; farther out it is left off.
 
 **A pod that is elsewhere (A).** When the pod is not in the level or cut shown, its mark is hollow and dim and says how far off it is: `POD 48 M UP`, `POD 24 M SOUTH`. Outlines are named the same way, by compass.
 
@@ -2215,13 +2239,13 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 1. **By hand.** Say a place aloud, or read out its coordinates and level.
 2. **Crew map, $2,500, over Map outlines** (the user's price). One pilot's buy is enough for that pilot to see everything: sharing costs nobody a part, so nobody waits for the others to buy.
 
-**Whose ground is whose (A).** Ground that only the crew explored has slanted lines over it, in every view, and `your crew's` after its name under the pointer. Zoomed out, where a block is under three pixels, it is coloured through and through. The hints under the map name the lines, or the colour, at every window size and zoom. A tunnel off the cut that only the crew knows has a dashed outline in the crew's colour, and its line under the pointer says `your crew's` too. What the player explored too is drawn as theirs. Where a mate dug through rock the player remembers, the mate's tunnel shows. The map does not say whose of the crew a tunnel is.
+**Whose ground is whose (A).** Ground that only the crew explored has slanted lines over it, in every view, and `your crew's` after its name under the pointer. Zoomed out, where a block is under three pixels, it is coloured through and through. The hints under the map name the lines, or the colour, at every window size and zoom. The hint says `Stripes, dashes: crew's`. A tunnel off the cut that only the crew knows has a dashed outline in the crew's colour, and its line under the pointer says `your crew's` too. What the player explored too is drawn as theirs. Where a mate dug through rock the player remembers, the mate's tunnel shows. The map does not say whose of the crew a tunnel is.
 
-**Where they are (A).** Each crewmate in play is a small figure with their name over or under them, clear of the tunnel they dig, solid in the cut or level shown, else hollow with how far off: `Riggs, 45 M DOWN`. It moves twice a second. One who is offline has no figure, and their ground stays.
+**Where they are (A).** Each crewmate in play is a small figure with their name over or under them, clear of the tunnel they dig, solid in the cut or level shown, else hollow with how far off: `Riggs, 45 M DOWN`. It moves twice a second. One who is offline has no figure, and their ground stays. A right click on a figure marks where they are.
 
-**Shared waypoints (A).** A waypoint is private. SHARE on its own screen shows it to the crew, and SHARED takes it back. Mates with the crew map see it on the map, in the list as `Gold vein, by Riggs`, and in the world. HIDE hides it from the one who presses it. KEEP takes a copy into the player's own list, to track, rename or keep when the original goes. It hides the original from them and reads KEPT after.
+**Shared waypoints (A).** A waypoint is private. SHARE on its own screen shows it to the crew, and SHARED takes it back. Mates with the crew map see it on the map, in the list and in the world as `Gold vein, by Riggs`. The owner's row in the list says `shared`. HIDE hides it from the one who presses it. KEEP takes a copy into the player's own list, to track, rename or keep when the original goes. It hides the original from them and reads KEPT after.
 
-**Leaving.** Who leaves the charter or is removed keeps their own map and their own waypoints. The crew loses sight of both within seconds, and they of the crew's. Whoever had looked at that ground is told in chat (`Riggs's ground and waypoints are off your map.`).
+**Leaving.** Who leaves the charter or is removed keeps their own map and their own waypoints. The crew loses sight of both within seconds, and they of the crew's. Whoever had looked at that ground since logging in is told once in chat, whatever layer they look at then (`Riggs's ground and waypoints are off your map.`).
 
 **A pilot alone (A).** With nobody else on the charter the part shows nothing new. The terminal still sells it, but the first press only says so, and the second buys.
 
@@ -3569,10 +3593,10 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 | Zone | Fog, distances | Ambient light | Water fog | Water fog end | Water tint |
 |---|---|---|---|---|---|
-| the Seep | `#0a0d10`, 3 to 40 | `#08090a` | `#000c0a` | 40 | `#4a4632` |
-| the Drowned Road | `#070c10`, 3 to 36 | `#07080a` | `#00100e` | 36 | `#2e4a48` |
-| Black Water | `#020406`, 2 to 24 | `#040506` | `#000208` | 24 | `#101820` |
-| the Basin | `#050806`, 3 to 32 | `#050605` | `#000a04` | 32 | `#2a3a26` |
+| the Seep | `#0a0d10`, 3 to 40 | `#08090a` | `#000c0a` | 40 | `#7c7450` |
+| the Drowned Road | `#070c10`, 3 to 36 | `#07080a` | `#00100e` | 36 | `#48766e` |
+| Black Water | `#020406`, 2 to 24 | `#040506` | `#000208` | 24 | `#263a4a` |
+| the Basin | `#050806`, 3 to 32 | `#050605` | `#000a04` | 32 | `#4a6840` |
 
 **Steps.** The fill, the seal and the flood stand in decoration steps 1, 2 and 3, which no other band uses, so they reseed nothing above them ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)'s amendment, `CampaignDecorationStepsTest`), and none writes outside its own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)).
 
@@ -4115,7 +4139,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 **Knobs.** `Chassis.BADGER` (seats, cap, size), `BadgerTuning.drillTimeShare`, `HangarTuning.restoreCosts` ("badger"), `BadgerShrine` (`MIN_RADIUS`, `MAX_RADIUS`, the offering), the shrine's layout in `BadgerShrineFeature`, the look in `tools/pod_concepts.py` and `pod/badger.json`.
 
 **Open questions.**
-- The shrine is not on the wreck locator until its chunk has loaded once, like any wreck, and no Note leads to it yet. A lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat.
+- No Note leads to the shrine yet: a lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat. Until then the wreck locator is what finds it ([The wreck locator](#the-wreck-locator-1676-user-decision-and-a)).
 - Until #920 the wreck is reachable with no boss fight.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
@@ -4147,19 +4171,24 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Problem.** A wreck could be found only by searching, by a Note's pencil path (the story Prospector) or by luck. The sonar pings ore, gas, caves and movement, not wrecks. At the friends playtest the operator could not find a Prospector wreck in Prospector's Run, and players lose their own wrecked Moles once the chat line that said where scrolls away.
 
-**The part.** A pod part, the wreck locator, on its own track (`ComponentTrack.LOCATOR`). Its panel sits beside the scanner: in the cockpit, left of the scanner's bezel under the Ribbon; on the plain HUD, left of the scanner's map (top right when the pod has no scanner). Open, it shows a dial whose needle points to the nearest wreck (up is the way the pod faces, marked by a green tick), the compass point and the metres across to it (NE 25 m), and how many metres down or up it lies (DOWN 10 m, one block to one metre per #1604). Folded, it is a title tab. Its key (N by default) folds and opens it, and the title names the key as the player has bound it (`WRECK [N]`). With nothing in reach it says NO WRECK and its reach (IN 128 m). Everyone aboard sees it, as everyone aboard sees the scanner.
+**The part.** A pod part, the wreck locator, on its own track (`ComponentTrack.LOCATOR`). Its panel sits beside the scanner: in the cockpit, left of the scanner's bezel under the Ribbon; on the plain HUD, left of the scanner's map (top right when the pod has no scanner). Open, it shows a dial whose needle points to the nearest wreck (up is the way the pod faces, marked by a green tick), the compass point and the metres across to it (NE 25 m), and how many metres down or up it lies (DOWN 10 m, one block to one metre per #1604). Folded, it is a title tab. Its key (N by default) folds and opens it, and the title names the key as the player has bound it (`WRECK [N]`). With nothing in reach it says NO SIGNAL and its reach (IN 128 m). Everyone aboard sees it, as everyone aboard sees the scanner.
 
-**The ladder (user decision, 2026-11-28).**
-- Tier 1, a crafted unit (iron, copper and redstone, like the bootstrap parts): finds the charter's own wrecks within 128 blocks.
-- Tier 2, $750 at the upgrade terminal: finds any charter's wreck, and the unowned Prospectors of the wreck sites, within 256 blocks.
-- The story Prospector, PROSPECTOR-0002, is never located: the Notes still lead to it, so its finding stays a story and not a straight line.
-- Mastery: none yet. The rescue tug (#1627) is the natural next rung, a pod that tows to what the locator points at.
+**The ladder (user decisions, 2026-11-28 and 2026-12-24).**
+- Tier 1, $400 at the upgrade terminal (sold, not crafted, since #2195): finds the nearest wreck that is the charter's own or nobody's, within 128 blocks. A charter that is gone or dormant owns nothing.
+- Tier 2, $1,500 at the upgrade terminal: finds any wreck within 256 blocks and says what is in its hold.
+- Neither points to PROSPECTOR-0002, which the Notes lead to, nor to the wreck on the pod's own cable.
+- Mastery: none yet. The rescue tug (#1627) is the natural next rung.
 
-**What it reads.** Only wrecks the server already has. Loaded wrecks are read live (a towed wreck is never pointed at where it used to be). A wreck whose chunk is not loaded is read from where it was last seen (`WreckSightings`, saved): noted when it is made and each time it enters a level (a wreck site's Prospector the moment its chunk is drawn), and again when its chunk unloads; forgotten when it is restored or leaves the world for good (scrapped, written off, or moved to another level, where it is noted anew). It never loads a chunk to look. Range is straight-line from the pod's block. A reading is taken once a second and synced with the pod.
+**What it reads.** It never loads a chunk.
+- Loaded wrecks are read live.
+- A wreck that is not loaded is read where it was last seen, with its hold as it was then (`WreckSightings`, saved). A restore, a scrap or a write-off forgets it.
+- A wreck site nobody has generated is placed from the world's seed (`UnvisitedWrecks`). It counts only while the site's chunk has never been finished: a loaded chunk has, and for another the saved chunk's status is read off the server thread, once. So a Prospector that was towed, restored or given up is not found where the seed put it. No new saved state, and it holds for worlds made before. A reading costs up to about 0.2 ms, once a second per locator.
+- The Badger's shrine is placed from the seed too, under the same rule: its column is exact, and its height is read off the generator's noise, a few rows from where the shrine's floor is laid. So a crew with tier 2 can find it before anyone has been there. The panel says NO SIGNAL, never that there is no wreck.
 
 **What it says, and to whom (review, cycle 1).**
-- No power (a stranded pod, out of fuel) reads NO POWER / NO READING, never NO WRECK: an unpowered pod took no reading, which is not "nothing in reach".
-- Tier 1 says NO OWN WRECK when none of the charter's wrecks is in reach, since a stranger's may be.
+- No power (a stranded pod, out of fuel) reads NO POWER / NO READING, never NO SIGNAL: an unpowered pod took no reading, which is not "nothing in reach".
+- A found wreck reads YOURS, UNOWNED or OTHER CREW in words, not only colour, and under it MOLE, PROSPECTOR or BADGER when the kind is known. A wreck whose saved parts cannot be read is OTHER CREW. Of two equally near, the one at the lower block position is pointed to.
+- Tier 2's hold lines name the two best kinds (ore by what it sells for, then anything else by count), then `+N MORE KINDS`, or HOLD EMPTY, or HOLD UNKNOWN for a wreck never seen. The hold is the bay, the hopper and the rack: what a salvage gives anyone, not the crew's packs. A long name wraps.
 - A wreck on this pod's own cable is skipped: it is the one being brought home, so the needle points to the next.
 - A short high ping (the scanner's ping sound at pitch 1.6, above the sonar's) plays at the pod when a reading first finds a wreck, if anyone is aboard. Otherwise the panel is passive.
 - On foot there is no panel: the locator is a pod part, and the suit has no instrument for it.
@@ -4167,13 +4196,12 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Scale.** A reading walks every wreck noted in the pod's level, once a second per locator. That is cheap at tens or hundreds of wrecks; a world with thousands would want the sightings indexed by level and region.
 
-**Trade-offs.** A component slot and the unit's metal at tier 1; $750 at tier 2, between the tier 2 scanner and the sounder's tier 2, since one salvaged hold pays it back. The panel takes a corner of the view, which its key folds away. It points but does not path: the way down to a wreck is still dug.
+**Trade-offs.** A component slot, $400 at tier 1 and $1,500 at tier 2. The panel takes a corner of the view, which its key folds away. It points but does not path: the way down to a wreck is still dug.
 
-**Knobs.** `WreckTuning.locatorRanges` (128, 256), `locatorOwnOnlyTiers` (1: tier 1 finds only the charter's own), `locatorScanTicks` (20); the tier 2 price in `UpgradeTuning`; the panel's look in `theme/scanner.json` (`locator…`).
+**Knobs.** `WreckTuning.locatorRanges` (128, 256), `locatorOwnAndUnownedTiers` (1), `locatorScanTicks` (20); the tier 2 price in `UpgradeTuning`; the panel's look in `theme/scanner.json` (`locator…`).
 
 **Open questions.**
 - Should the hangar console show where a wrecked Mole lies, with no part? The locator answers this for a pilot within 128 m; a charter with no locator still has only the chat line.
-- Tier 2 finds every wreck site's Prospector within 256 m, which makes them salvage targets. If that makes salvage too easy, tier 2 could find only wrecks whose chunks were ever entered.
 
 ## Pod paint (#1601, user decision and A)
 
@@ -4444,3 +4472,26 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 **Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `brickCapacity` and `spoilMass`.
 
 **Open.** The larger rack is #2311. The screen has room for a rack of five stacks (`PodMenu.RACK_ROOM`), which grows to the right from its one slot.
+
+## Night vision, fog and water under the surface (#1201, #1213, A)
+
+**Problem.** Vanilla brightens a fog colour to a full channel under night vision (air) and as the eyes adjust (water), unless one channel is exactly 0. Night vision turned every layer's dark fog into bright haze, snapping to black at the unbuilt depth. Water at the top of layer 1 lifted to lavender and gold where the camera blends in the surface, and water blocks above layer 4 were vanilla's blue.
+
+**Night vision (A).** It helps you see built layers and does nothing for the dark. It lights rock and ore as far as the fog lets you see, and leaves every fog under the surface as it looks without it. The surface keeps vanilla's night vision. No layer looks different without it. The rule and the options weighed: [ADR 0248](../adr/0248-a-biome-says-how-much-of-night-visions-fog-lift-it-keeps.md).
+
+**Water (A).** The surface's water fog is Topsoil Claims' `#1d1700`; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four tints are in the Drowned Deep's table.
+
+| Where | Water tint |
+|---|---|
+| the surface's biomes, Topsoil Claims | `#8c6c40` |
+| Stone Benches | `#7c623c` |
+| Deep Claim | `#6c5434` |
+| Upper Levels | `#5a7c6a` |
+| Shift Change | `#4e6e5e` |
+| Prospectors' Run | `#44605a` |
+| the Quiet | `#3a566a` |
+| the Spore Fields | `#3c746c` |
+| the Garden | `#44607e` |
+| the unbuilt depth | `#101418` |
+
+**Tuning knobs.** Each biome's `effects.water_color`, `water_fog_color` and `night_vision_fog_lift` (1 gives vanilla's haze back).

@@ -38,12 +38,24 @@ make_remote() { # fresh bare repo with main and an orphan pr-media holding 1/old
     "$real_git" commit -q -m "PR media: #1"
   )
   "$real_git" clone -q --bare "$work/seed" "$bare"
+  # As GitHub does: a filtered fetch is honoured, and a single blob can be asked for, so a lazy fetch would succeed.
+  "$real_git" -C "$bare" config uploadpack.allowFilter true
+  "$real_git" -C "$bare" config uploadpack.allowAnySHA1InWant true
   "$real_git" clone -q "$bare" "$work/clone"
 }
 
 tree() { "$real_git" -C "$bare" ls-tree -r pr-media | awk '{print $4 ":" $3}'; }
 blob_of() { echo "$1" | "$real_git" hash-object --stdin; }
 run() { (cd "$work/clone" && "$script" "$@") >"$work/out" 2>"$work/err"; }
+# run, with the packets to and from the remote written to $work/packets
+traced() { rm -f "$work/packets"; GIT_TRACE_PACKET=$work/packets run "$@"; }
+asked() { # asked <sha>...: 0 when the traced run asked the remote for any of these objects
+  local sha
+  for sha in "$@"; do
+    if grep -qF "want $sha" "$work/packets"; then return 0; fi
+  done
+  return 1
+}
 
 mkdir "$work/files"
 echo gif-one >"$work/files/a.gif"
@@ -246,7 +258,8 @@ if [[ \$1 == push ]]; then
     echo "fatal: Authentication failed" >&2
     exit 128
   fi
-  if [[ \$n -le \${RIVALS:-0} ]]; then
+  if [[ \$n -le \${RIVALS:-0} ]]; then (
+    unset GIT_DIR # the tool's temporary repository; the rival works on the remote
     tip=\$("$real_git" -C "$bare" rev-parse pr-media)
     blob=\$(echo rival | "$real_git" -C "$bare" hash-object -w --stdin)
     sub=\$(printf '100644 blob %s\trival.png\n' "\$blob" | "$real_git" -C "$bare" mktree)
@@ -259,7 +272,7 @@ if [[ \$1 == push ]]; then
     rival=\$("$real_git" -C "$bare" commit-tree "\$tree" -p "\$tip" -m "rival push")
     "$real_git" -C "$bare" update-ref refs/heads/pr-media "\$rival"
     echo "\$rival" >"$work/rival"
-  fi
+  ) fi
 fi
 exec "$real_git" "\$@"
 STUB
@@ -336,7 +349,155 @@ snapshot() { (cd "$work/clone" && "$real_git" status --porcelain && "$real_git" 
 snapshot_before=$(snapshot)
 run 3 "$work/files/a.gif"
 check "publish from a dirty clone succeeds" $?
-check "working tree, index and HEAD are untouched" "$([[ $(snapshot) == "$snapshot_before" ]]; echo $?)"
+check "working tree, index and HEAD are untouched" "$(if [[ $(snapshot) == "$snapshot_before" ]]; then echo 0; else echo 1; fi)"
+
+# --- the light fetch (#2459): the tip and its trees only, and no trace of it in the caller's clone ---
+make_remote
+run 1 "$work/files/b.mp4" # a second commit, so the tip has history a full fetch would bring
+"$real_git" -C "$work/clone" fetch -q origin # the clone already holds pr-media, as on the Mac
+tip_before=$("$real_git" -C "$bare" rev-parse pr-media)
+state() {
+  cat "$work/clone/.git/config"
+  "$real_git" -C "$work/clone" for-each-ref
+  "$real_git" -C "$work/clone" count-objects -v
+  cat "$work/clone/.git/FETCH_HEAD"
+  (cd "$work/clone/.git" && ls)
+}
+state_before=$(state)
+# Folder 1 holds old.png and b.mp4: the new tree lists both, and neither may be fetched.
+traced 1 "$work/files/a.gif"
+check "a traced publish succeeds" $?
+check "the fetch asks for depth 1" "$(grep -q 'fetch> deepen 1$' "$work/packets"; echo $?)"
+check "the fetch asks for no blobs" "$(grep -q 'fetch> filter blob:none' "$work/packets"; echo $?)"
+check "no published file's blob is asked of the remote" \
+  "$(if asked "$(blob_of old)" "$(blob_of mp4-one)"; then echo 1; else echo 0; fi)"
+check "the published commit's parent is the old tip" \
+  "$(if [[ $("$real_git" -C "$bare" rev-parse pr-media^) == "$tip_before" ]]; then echo 0; else echo 1; fi)"
+check "the caller's config, refs, objects and git dir are untouched" "$(if [[ $(state) == "$state_before" ]]; then echo 0; else echo 1; fi)"
+check "the remote holds every blob of the new tip" \
+  "$("$real_git" -C "$bare" rev-list --objects pr-media >/dev/null 2>&1; echo $?)"
+
+# A refusal or a failure removes the temporary repository too.
+left() { find "$work/clone/.git" -maxdepth 1 -name 'pr-media.*' | wc -l | tr -d ' '; }
+make_remote
+guarded $'\t1$' 7 "$work/files/a.gif" || true
+check "a refused publish leaves no temporary repository" "$(if [[ $(left) == 0 ]]; then echo 0; else echo 1; fi)"
+
+# The clone's own settings reach the temporary repository: its identity, and a URL rewrite the remote needs.
+make_remote
+"$real_git" -C "$work/clone" config user.name "Local Person"
+"$real_git" -C "$work/clone" config user.email local@example.com
+"$real_git" -C "$work/clone" config remote.origin.url rewritten:bare.git
+"$real_git" -C "$work/clone" config "url.$work/.insteadOf" rewritten:
+(cd "$work/clone" && env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+  "$script" 7 "$work/files/a.gif") >"$work/out" 2>"$work/err"
+check "publish with a clone-local identity and URL rewrite succeeds" $?
+who=$("$real_git" -C "$bare" log -1 --format='%an <%ae> %cn <%ce>' pr-media)
+check "the commit carries the clone's identity" \
+  "$(if [[ $who == "Local Person <local@example.com> Local Person <local@example.com>" ]]; then echo 0; else echo 1; fi)"
+
+# Replacing a name: a thin push would ask the remote for the old file, to delta the new one against it.
+make_remote
+for i in 1 2 3; do seq "$i" 400 >"$work/files/r$i.png"; done
+run 7 "$work/files/r1.png" "$work/files/r2.png" "$work/files/r3.png"
+old_blobs=$("$real_git" -C "$bare" ls-tree -r pr-media 7 | awk '{ print $3 }')
+for i in 1 2 3; do echo changed >>"$work/files/r$i.png"; done
+traced 7 "$work/files/r1.png" "$work/files/r2.png" "$work/files/r3.png"
+check "a traced publish that replaces files succeeds" $?
+# shellcheck disable=SC2086 # one sha a word
+check "no replaced file's blob is asked of the remote" "$(if asked $old_blobs; then echo 1; else echo 0; fi)"
+
+# The publisher's global config changes neither the bytes published nor what is fetched.
+make_remote
+"$real_git" -C "$bare" tag -a -m t heavy main
+printf '*.png filter=shout\n' >"$work/attributes"
+printf '[core]\n\tattributesFile = %s\n[filter "shout"]\n\tclean = tr a-z A-Z\n[remote "origin"]\n\ttagOpt = --tags\n' \
+  "$work/attributes" >"$work/global"
+GIT_CONFIG_GLOBAL=$work/global traced 7 "$work/files/s.png"
+check "publish under a global filter and tag option succeeds" $?
+check "the file is published byte for byte" \
+  "$(if [[ $("$real_git" -C "$bare" rev-parse pr-media:7/s.png) == "$(blob_of shot-one)" ]]; then echo 0; else echo 1; fi)"
+check "no tag is fetched" "$(if asked "$("$real_git" -C "$bare" rev-parse heavy)"; then echo 1; else echo 0; fi)"
+
+# A setting that reaches the remote from an included file, and one set for this worktree only.
+make_remote
+printf '[url "%s/"]\n\tinsteadOf = rewritten:\n' "$work" >"$work/clone/.git/extra"
+"$real_git" -C "$work/clone" config include.path extra
+"$real_git" -C "$work/clone" config remote.origin.url rewritten:bare.git
+check "publish with a URL rewrite from an included file succeeds" \
+  "$(if run 7 "$work/files/a.gif"; then echo 0; else echo 1; fi)"
+make_remote
+"$real_git" -C "$work/clone" config extensions.worktreeConfig true
+"$real_git" -C "$work/clone" config --unset remote.origin.url
+"$real_git" -C "$work/clone" config --worktree remote.origin.url "$bare"
+check "publish with the remote's URL set for this worktree only succeeds" \
+  "$(if run 7 "$work/files/a.gif"; then echo 0; else echo 1; fi)"
+
+# A key written with no `=` is true. The wrapper keeps the temporary repository's config, which is gone after the run.
+make_remote
+printf '[http]\n\tsslVerify\n' >>"$work/clone/.git/config"
+mkdir -p "$work/keepbin"
+cat >"$work/keepbin/git" <<STUB
+#!/usr/bin/env bash
+[[ \$1 != push ]] || cp "\$GIT_DIR/config" "$work/media.config"
+exec "$real_git" "\$@"
+STUB
+chmod +x "$work/keepbin/git"
+(cd "$work/clone" && PATH="$work/keepbin:$PATH" "$script" 7 "$work/files/a.gif") >"$work/out" 2>"$work/err"
+check "a key with no value is carried as true" \
+  "$(if [[ $("$real_git" config --file "$work/media.config" http.sslverify) == true ]]; then echo 0; else echo 1; fi)"
+
+# A token passed to git from outside the clone never reaches a file (#1283). The wrapper keeps every top-level file of the
+# temporary repository as it is at the push.
+make_remote
+marker=TOKENMARKER
+printf '[http "https://example.invalid/"]\n\textraheader = %s-global\n' "$marker" >"$work/global-token"
+mkdir -p "$work/filesbin" "$work/kept"
+cat >"$work/filesbin/git" <<STUB
+#!/usr/bin/env bash
+if [[ \$1 == push ]]; then
+  for f in "\$GIT_DIR"/*; do [[ ! -f \$f ]] || cp "\$f" "$work/kept/"; done
+fi
+exec "$real_git" "\$@"
+STUB
+chmod +x "$work/filesbin/git"
+(cd "$work/clone" && GIT_CONFIG_GLOBAL=$work/global-token GIT_CONFIG_COUNT=1 \
+  GIT_CONFIG_KEY_0=http.https://example.invalid/.extraheader GIT_CONFIG_VALUE_0="$marker-env" \
+  PATH="$work/filesbin:$PATH" "$script" 7 "$work/files/a.gif") >"$work/out" 2>"$work/err"
+check "publish with a token in the config succeeds" $?
+check "the temporary repository's files were seen" "$(if [[ -f $work/kept/config ]]; then echo 0; else echo 1; fi)"
+check "the token is in no file of the temporary repository, nor in the output" \
+  "$(if grep -rqF "$marker" "$work/kept" "$work/out" "$work/err"; then echo 1; else echo 0; fi)"
+
+# A tree that cannot be listed is not a folder that is not there.
+make_remote
+tip_before=$("$real_git" -C "$bare" rev-parse pr-media)
+mkdir -p "$work/blindbin"
+cat >"$work/blindbin/git" <<STUB
+#!/usr/bin/env bash
+if [[ \$1 == ls-tree && " \$* " == *" -- 1 "* ]]; then
+  echo "fatal: unable to read tree" >&2
+  exit 128
+fi
+exec "$real_git" "\$@"
+STUB
+chmod +x "$work/blindbin/git"
+if (cd "$work/clone" && PATH="$work/blindbin:$PATH" "$script" 1 "$work/files/a.gif") >"$work/out" 2>"$work/err"; then
+  check "an unreadable tree is refused" 1
+else
+  check "an unreadable tree is refused" 0
+fi
+check "git's own error is shown for it" "$(if grep -q 'unable to read tree' "$work/err"; then echo 0; else echo 1; fi)"
+check "an unreadable tree leaves pr-media alone" \
+  "$(if [[ $("$real_git" -C "$bare" rev-parse pr-media) == "$tip_before" ]]; then echo 0; else echo 1; fi)"
+
+# A remote that cannot be read is not a missing branch: git's own error reaches the publisher.
+make_remote
+"$real_git" -C "$work/clone" config remote.origin.url "$work/nowhere.git"
+if run 7 "$work/files/a.gif"; then check "an unreadable remote is refused" 1; else check "an unreadable remote is refused" 0; fi
+check "it is not reported as a missing branch" "$(if grep -q 'create the orphan branch' "$work/err"; then echo 1; else echo 0; fi)"
+check "the refusal says the remote cannot be read" "$(if grep -q '^cannot read origin' "$work/err"; then echo 0; else echo 1; fi)"
+check "git's own error is shown" "$(if grep -q 'nowhere.git' "$work/err"; then echo 0; else echo 1; fi)"
 
 if [[ $failures -gt 0 ]]; then
   echo "$failures check(s) failed"

@@ -59,6 +59,12 @@ final class CrewFeed {
     private final Consumer<ExploredMap.At> watcher = this::changed;
 
     /**
+     * Whose ground the client has been given of a level it no longer shows, or shows now; kept until they leave the
+     * crew, so the player is told of it once whichever layer they look at then.
+     */
+    private final Set<UUID> given = new HashSet<>();
+
+    /**
      * The cubes there were when the maps were laid open, the nearest first, and how many of them have been taken. The
      * client's map is whole once they are all sent, however much goes on changing. Put in order on the other thread:
      * four campaigns are over 100,000 cubes, more than one tick has time for.
@@ -98,6 +104,25 @@ final class CrewFeed {
         return wanted;
     }
 
+    /** Whether any of the maps that are asked for, or whose ground the client was given, is not among {@code crew}. */
+    boolean hasOthersThan(Set<UUID> crew) {
+        return !crew.containsAll(wanted) || !crew.containsAll(given);
+    }
+
+    /** Whether the client may hold ground that a later leaver takes back. */
+    boolean hasAny() {
+        return !wanted.isEmpty() || !given.isEmpty();
+    }
+
+    /** Notes whose ground the level shown holds, before it is let go. */
+    private void note() {
+        level.ifPresent(shown -> watched.forEach((id, map) -> {
+            if (map.cubes(shown).length > 0) {
+                given.add(id);
+            }
+        }));
+    }
+
     /** Whether the client is still to be told to forget ground of somebody who is crew no longer. */
     boolean isTakingBack() {
         return !leavers.isEmpty() || batch.filter(Batch::takesBack).isPresent();
@@ -105,6 +130,7 @@ final class CrewFeed {
 
     /** Lets go of everything, as the client does when it disconnects or shows another level. */
     void stop() {
+        note();
         watched.values().forEach(map -> map.unwatch(watcher));
         watched.clear();
         wanted = Set.of();
@@ -121,20 +147,18 @@ final class CrewFeed {
      * client forgets what nobody else knows and is not sent the rest again. Answers whose ground that was.
      */
     Set<UUID> keepOnly(Set<UUID> crew) {
-        Set<UUID> gone = new HashSet<>();
-        if (crew.containsAll(wanted)) {
-            return gone;
+        if (!hasOthersThan(crew)) {
+            return new HashSet<>();
         }
+        note();
+        Set<UUID> gone = given.stream().filter(mate -> !crew.contains(mate)).collect(Collectors.toSet());
+        given.retainAll(crew);
         wanted = wanted.stream().filter(crew::contains).collect(Collectors.toUnmodifiableSet());
         level.ifPresent(shown -> watched.entrySet().removeIf(mate -> {
             boolean left = !crew.contains(mate.getKey());
             if (left) {
                 mate.getValue().unwatch(watcher);
-                long[] theirs = mate.getValue().cubes(shown);
-                leavers.addAll(LongArrayList.wrap(theirs));
-                if (theirs.length > 0) {
-                    gone.add(mate.getKey());
-                }
+                leavers.addAll(LongArrayList.wrap(mate.getValue().cubes(shown)));
             }
             return left;
         }));

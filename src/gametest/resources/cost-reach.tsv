@@ -1,0 +1,206 @@
+# What a change to each generation file reaches (tools/cost_reach.py, #2451), held against the running game by
+# CostReachTest. Generated: tools/py tools/cost_reach.py --table > src/gametest/resources/cost-reach.tsv
+src/gametest/resources/data/deepcharter/dimension_type/campaign_layer_1.json	layer_1
+src/gametest/resources/data/deepcharter/dimension_type/campaign_layer_1_floor.json	layer_1
+src/gametest/resources/data/deepcharter/dimension_type/campaign_layer_2.json	layer_2
+src/gametest/resources/data/deepcharter/dimension_type/campaign_layer_2_floor.json	layer_2
+src/gametest/resources/data/deepcharter/dimension_type/campaign_layer_3.json	layer_3
+src/gametest/resources/data/deepcharter/dimension_type/campaign_layer_3_floor.json	layer_3
+src/gametest/resources/data/deepcharter/dimension_type/campaign_layer_4.json	layer_4
+src/gametest/resources/data/deepcharter/dimension_type/campaign_layer_4_floor.json	layer_4
+src/gametest/resources/data/deepcharter/dimension_type/campaign_surface.json	surface
+src/gametest/resources/data/deepcharter/dimension_type/campaign_surface_floor.json	surface
+src/main/resources/data/c/tags/block/fence_gates/wooden.json	every
+src/main/resources/data/c/tags/block/fences/wooden.json	every
+src/main/resources/data/c/tags/block/ores.json	every
+src/main/resources/data/deepcharter/dimension/layer_1.json	unplaced
+src/main/resources/data/deepcharter/dimension/layer_2.json	unplaced
+src/main/resources/data/deepcharter/dimension_type/layer_1.json	unplaced
+src/main/resources/data/deepcharter/dimension_type/layer_2.json	unplaced
+src/main/resources/data/deepcharter/tags/block/burst_breaks.json	every
+src/main/resources/data/deepcharter/tags/block/deep_rock.json	every
+src/main/resources/data/deepcharter/tags/block/finds.json	every
+src/main/resources/data/deepcharter/tags/block/layer_ground.json	every
+src/main/resources/data/deepcharter/tags/block/lining.json	every
+src/main/resources/data/deepcharter/tags/block/natural_rock.json	every
+src/main/resources/data/deepcharter/tags/block/never_settled.json	every
+src/main/resources/data/deepcharter/tags/block/noise/machine.json	every
+src/main/resources/data/deepcharter/tags/block/noise/pad.json	every
+src/main/resources/data/deepcharter/tags/block/open_to_lining.json	every
+src/main/resources/data/deepcharter/tags/block/pod_drill_only.json	every
+src/main/resources/data/deepcharter/tags/block/pod_passes.json	every
+src/main/resources/data/deepcharter/tags/block/rating/flooding/1.json	every
+src/main/resources/data/deepcharter/tags/block/rating/flooding/2.json	every
+src/main/resources/data/deepcharter/tags/block/rating/flooding/3.json	every
+src/main/resources/data/deepcharter/tags/block/rating/heat/1.json	every
+src/main/resources/data/deepcharter/tags/block/rating/heat/2.json	every
+src/main/resources/data/deepcharter/tags/block/rating/heat/3.json	every
+src/main/resources/data/deepcharter/tags/block/rating/none.json	every
+src/main/resources/data/deepcharter/tags/block/rating/pressure/1.json	every
+src/main/resources/data/deepcharter/tags/block/rating/pressure/2.json	every
+src/main/resources/data/deepcharter/tags/block/rating/pressure/3.json	every
+src/main/resources/data/deepcharter/tags/block/rating/quake/1.json	every
+src/main/resources/data/deepcharter/tags/block/rating/quake/2.json	every
+src/main/resources/data/deepcharter/tags/block/rating/quake/3.json	every
+src/main/resources/data/deepcharter/tags/block/scanner_glints.json	every
+src/main/resources/data/deepcharter/tags/block/terminals.json	every
+src/main/resources/data/deepcharter/tags/block/undiggable.json	every
+src/main/resources/data/deepcharter/tags/block/waste_rock.json	every
+src/main/resources/data/deepcharter/tags/block/wild.json	every
+src/main/resources/data/deepcharter/tags/worldgen/biome/drowned_deep.json	every
+src/main/resources/data/deepcharter/tags/worldgen/biome/fungal_hollows.json	every
+src/main/resources/data/deepcharter/worldgen/biome/basalt_field.json	surface
+src/main/resources/data/deepcharter/worldgen/biome/basin.json	layer_4
+src/main/resources/data/deepcharter/worldgen/biome/black_water.json	layer_4
+src/main/resources/data/deepcharter/worldgen/biome/deep_claim.json	layer_1
+src/main/resources/data/deepcharter/worldgen/biome/drowned_road.json	layer_4
+src/main/resources/data/deepcharter/worldgen/biome/garden.json	layer_3
+src/main/resources/data/deepcharter/worldgen/biome/mesa_country.json	surface
+src/main/resources/data/deepcharter/worldgen/biome/prospectors_run.json	layer_2
+src/main/resources/data/deepcharter/worldgen/biome/quiet.json	layer_3
+src/main/resources/data/deepcharter/worldgen/biome/regolith_plains.json	surface
+src/main/resources/data/deepcharter/worldgen/biome/salvage_yard.json	surface
+src/main/resources/data/deepcharter/worldgen/biome/seep.json	layer_4
+src/main/resources/data/deepcharter/worldgen/biome/shift_change.json	layer_2
+src/main/resources/data/deepcharter/worldgen/biome/spore_fields.json	layer_3
+src/main/resources/data/deepcharter/worldgen/biome/stone_benches.json	layer_1
+src/main/resources/data/deepcharter/worldgen/biome/topsoil_claims.json	layer_1
+src/main/resources/data/deepcharter/worldgen/biome/unbuilt_depth.json	unplaced
+src/main/resources/data/deepcharter/worldgen/biome/upper_levels.json	layer_2
+src/main/resources/data/deepcharter/worldgen/density_function/claim_caves.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/layer_tunnels.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/basalt_noise.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/cell_x.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/cell_z.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/crater_jitter_x.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/crater_jitter_z.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/crater_present.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/crater_radius.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/crater_rr.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/craters.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/density.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/mesa_noise.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/mesas.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/natural_relief.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/origin_distance.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/outcrops.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/pit.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/pit_distance.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/pit_rr.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/ramp.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/relief.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/relief_weight.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/rolling.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/density_function/surface/yard.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/feature/badger_shrine.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/claim_cave_ore.json	layer_1
+src/main/resources/data/deepcharter/worldgen/feature/claim_shaft.json	layer_1
+src/main/resources/data/deepcharter/worldgen/feature/crate_caves.json	layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/feature/fill_basin.json	layer_4
+src/main/resources/data/deepcharter/worldgen/feature/fill_black_water.json	layer_4
+src/main/resources/data/deepcharter/worldgen/feature/fill_deep_claim.json	layer_1
+src/main/resources/data/deepcharter/worldgen/feature/fill_drowned_road.json	layer_4
+src/main/resources/data/deepcharter/worldgen/feature/fill_garden.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/fill_prospectors_run.json	layer_2
+src/main/resources/data/deepcharter/worldgen/feature/fill_quiet.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/fill_seep.json	layer_4
+src/main/resources/data/deepcharter/worldgen/feature/fill_shift_change.json	layer_2
+src/main/resources/data/deepcharter/worldgen/feature/fill_spore_fields.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/fill_stone_benches.json	layer_1
+src/main/resources/data/deepcharter/worldgen/feature/fill_topsoil_claims.json	layer_1
+src/main/resources/data/deepcharter/worldgen/feature/fill_upper_levels.json	layer_2
+src/main/resources/data/deepcharter/worldgen/feature/flood_drowned_deep.json	layer_4
+src/main/resources/data/deepcharter/worldgen/feature/fungal_stalk_cave.json	layer_1
+src/main/resources/data/deepcharter/worldgen/feature/fungal_stalk_column.json	surface
+src/main/resources/data/deepcharter/worldgen/feature/fungal_stalk_hollows.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/giant_fungus_garden.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/giant_fungus_quiet.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/giant_fungus_spore_fields.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/glowcap.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/grained_crust_pass.json	unplaced
+src/main/resources/data/deepcharter/worldgen/feature/line_drowned_deep.json	layer_4
+src/main/resources/data/deepcharter/worldgen/feature/line_hollows.json	layer_3
+src/main/resources/data/deepcharter/worldgen/feature/salvage_cache_crate.json	layer_1
+src/main/resources/data/deepcharter/worldgen/feature/salvage_crate.json	surface layer_1
+src/main/resources/data/deepcharter/worldgen/material_rule/basalt_top_strata.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/material_rule/claim_strata.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/material_rule/layer.json	unplaced
+src/main/resources/data/deepcharter/worldgen/material_rule/silt_top_strata.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/material_rule/surface.json	unplaced
+src/main/resources/data/deepcharter/worldgen/noise/claim_contact.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/drowned_fissures.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/drowned_floor.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/drowned_pillars.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/drowned_road.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/drowned_roof.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/hollows_columns.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/hollows_floor.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/hollows_shelf_lower.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/hollows_shelf_upper.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/surface_basalt.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/surface_crater_cell.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/surface_mesa.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise/surface_rolling.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise_settings/campaign.json	surface layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/noise_settings/layer_1.json	unplaced
+src/main/resources/data/deepcharter/worldgen/noise_settings/layer_2.json	unplaced
+src/main/resources/data/deepcharter/worldgen/noise_settings/surface.json	unplaced
+src/main/resources/data/deepcharter/worldgen/placed_feature/badger_shrine.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/claim_cave_ores.json	layer_1
+src/main/resources/data/deepcharter/worldgen/placed_feature/claim_salvage_caches.json	layer_1
+src/main/resources/data/deepcharter/worldgen/placed_feature/claim_shafts.json	layer_1
+src/main/resources/data/deepcharter/worldgen/placed_feature/crate_caves.json	layer_1 layer_2 layer_3 layer_4
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_basin.json	layer_4
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_black_water.json	layer_4
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_deep_claim.json	layer_1
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_drowned_road.json	layer_4
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_garden.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_prospectors_run.json	layer_2
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_quiet.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_seep.json	layer_4
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_shift_change.json	layer_2
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_spore_fields.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_stone_benches.json	layer_1
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_topsoil_claims.json	layer_1
+src/main/resources/data/deepcharter/worldgen/placed_feature/fill_upper_levels.json	layer_2
+src/main/resources/data/deepcharter/worldgen/placed_feature/flood_drowned_deep.json	layer_4
+src/main/resources/data/deepcharter/worldgen/placed_feature/fungal_stalks.json	surface
+src/main/resources/data/deepcharter/worldgen/placed_feature/fungal_stalks_cave.json	layer_1
+src/main/resources/data/deepcharter/worldgen/placed_feature/fungal_stalks_hollows.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/fungal_stalks_yard.json	surface
+src/main/resources/data/deepcharter/worldgen/placed_feature/giant_fungi_garden.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/giant_fungi_quiet.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/giant_fungi_spore_fields.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/glowcaps_garden.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/glowcaps_quiet.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/glowcaps_spore_fields.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/grained_crust_pass.json	unplaced
+src/main/resources/data/deepcharter/worldgen/placed_feature/line_drowned_deep.json	layer_4
+src/main/resources/data/deepcharter/worldgen/placed_feature/line_hollows.json	layer_3
+src/main/resources/data/deepcharter/worldgen/placed_feature/salvage_litter.json	surface
+src/main/resources/data/minecraft/dimension/overworld.json	every
+src/main/resources/data/minecraft/dimension_type/overworld.json	every
+src/main/resources/data/minecraft/tags/block/blocks_motion_no_leaves.json	every
+src/main/resources/data/minecraft/tags/block/climbable.json	every
+src/main/resources/data/minecraft/tags/block/dragon_immune.json	every
+src/main/resources/data/minecraft/tags/block/fence_gates.json	every
+src/main/resources/data/minecraft/tags/block/logs.json	every
+src/main/resources/data/minecraft/tags/block/logs_that_burn.json	every
+src/main/resources/data/minecraft/tags/block/mineable/axe.json	every
+src/main/resources/data/minecraft/tags/block/mineable/pickaxe.json	every
+src/main/resources/data/minecraft/tags/block/mineable/shovel.json	every
+src/main/resources/data/minecraft/tags/block/planks.json	every
+src/main/resources/data/minecraft/tags/block/standing_signs.json	every
+src/main/resources/data/minecraft/tags/block/wall_signs.json	every
+src/main/resources/data/minecraft/tags/block/wither_immune.json	every
+src/main/resources/data/minecraft/tags/block/wooden_buttons.json	every
+src/main/resources/data/minecraft/tags/block/wooden_doors.json	every
+src/main/resources/data/minecraft/tags/block/wooden_fences.json	every
+src/main/resources/data/minecraft/tags/block/wooden_pressure_plates.json	every
+src/main/resources/data/minecraft/tags/block/wooden_slabs.json	every
+src/main/resources/data/minecraft/tags/block/wooden_stairs.json	every
+src/main/resources/data/minecraft/tags/block/wooden_trapdoors.json	every
+src/main/resources/data/minecraft/tags/worldgen/biome/without_zombie_sieges.json	every
+src/main/resources/data/minecraft/worldgen/structure_set/pillager_outposts.json	every
+src/main/resources/data/minecraft/worldgen/structure_set/strongholds.json	every
+src/main/resources/data/minecraft/worldgen/structure_set/villages.json	every

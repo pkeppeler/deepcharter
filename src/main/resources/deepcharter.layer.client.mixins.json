@@ -11,7 +11,8 @@
     "ClientPacketListenerSeamSwapMixin",
     "MinecraftSeamAccess",
     "HudOverlayAccess",
-    "ClientLevelLightQueueMixin"
+    "ClientLevelLightQueueMixin",
+    "FogRendererNightVisionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

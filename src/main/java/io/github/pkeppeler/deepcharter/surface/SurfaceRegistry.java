@@ -25,6 +25,7 @@ public final class SurfaceRegistry {
      */
     public static void register() {
         SurfaceBlocks.register();
+        LanderBlocks.register();
         GiantFungusBlocks.register();
         SurfaceItems.register();
         Registry.register(

@@ -81,6 +81,9 @@
     "deepcharter:first_colony_vault",
     "deepcharter:light_tower",
     "deepcharter:tower_glow",
-    "deepcharter:fungal_felt"
+    "deepcharter:fungal_felt",
+    "deepcharter:lander_hull",
+    "deepcharter:lander_strut",
+    "deepcharter:lander_canopy"
   ]
 }

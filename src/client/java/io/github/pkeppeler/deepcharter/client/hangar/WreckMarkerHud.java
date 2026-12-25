@@ -64,6 +64,7 @@ public final class WreckMarkerHud {
                 target(client),
                 switchedOn,
                 followed && switchedOn,
+                false,
                 WreckMarkerHud::toggle,
                 follow,
                 Optional.empty(),

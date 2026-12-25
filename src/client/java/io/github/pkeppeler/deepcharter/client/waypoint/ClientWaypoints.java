@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -80,25 +81,28 @@ public final class ClientWaypoints {
                 PlaceMarker.toward(client, name, colour, shape, spot.x(), spot.depth(), spot.z()),
                 waypoint.shown(),
                 followed,
+                ClientCrewWaypoints.isShared(waypoint.id()),
                 () -> toggle(client, waypoint.id()),
                 () -> follow(client, waypoint.id()),
                 Optional.empty(),
                 Optional.of(back -> edit(client, waypoint.id(), back)));
     }
 
-    /** One that a crewmate shares: the list and the map say whose it is, and the world its name alone. */
+    /** One that a crewmate shares: the list, the map and the world say whose it is, unlike the player's own. */
     private static WaypointRow crewRow(Minecraft client, CrewWaypointsPayload.Shared shared, WaypointState state) {
         Waypoint waypoint = shared.waypoint();
         int colour = WaypointLook.current().color(waypoint.mark());
         PlaceMarker.Shape shape = MarkShapes.of(waypoint.mark());
         Waypoint.Spot spot = waypoint.spot();
+        Component name = Component.translatable("screen.deepcharter.waypoints.crews", waypoint.name(), shared.owner());
         return new WaypointRow(
-                Component.translatable("screen.deepcharter.waypoints.crews", waypoint.name(), shared.owner()),
+                name,
                 colour,
                 shape,
                 PlaceMarker.toward(
-                        client, Component.literal(waypoint.name()), colour, shape, spot.x(), spot.depth(), spot.z()),
+                        client, inTheWorld(client, name, shared), colour, shape, spot.x(), spot.depth(), spot.z()),
                 waypoint.shown(),
+                false,
                 false,
                 () -> ask(new ShowCrews(waypoint.id(), !waypoint.shown())),
                 () -> {},
@@ -109,6 +113,22 @@ public final class ClientWaypoints {
                         state.waypoints().stream().anyMatch(waypoint::isLike),
                         () -> ask(new Keep(waypoint.id())))),
                 Optional.empty());
+    }
+
+    /**
+     * A crewmate's waypoint as its marker in the world names it: {@code whole}, or with the waypoint's own name cut
+     * where that is wider than a marker's label finds room for, so that whose it is stays.
+     */
+    private static Component inTheWorld(Minecraft client, Component whole, CrewWaypointsPayload.Shared shared) {
+        Font font = client.font;
+        int widest = WaypointLook.current().crewNameWidth();
+        if (font.width(whole) <= widest) {
+            return whole;
+        }
+        int room =
+                widest - font.width(Component.translatable("screen.deepcharter.waypoints.crews", "..", shared.owner()));
+        String cut = font.plainSubstrByWidth(shared.waypoint().name(), Math.max(0, room)) + "..";
+        return Component.translatable("screen.deepcharter.waypoints.crews", cut, shared.owner());
     }
 
     static void share(int id) {

@@ -211,12 +211,12 @@ public class CrewMapScenario extends EvidenceScenario {
                 for (int tick = 0; tick < HandbookScreenTuning.current().flipTicks(); tick++) {
                     screen.tick();
                 }
-                if (DrawnText.of(screen).stream().anyMatch(drawn -> drawn.text().contains("slanted"))) {
+                if (DrawnText.of(screen).stream().anyMatch(drawn -> drawn.text().contains("stripes"))) {
                     return;
                 }
                 screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
             }
-            throw new AssertionError("the book has no sheet that names the slanted lines");
+            throw new AssertionError("the book has no sheet that names the stripes");
         });
         screen(context, "crew-map-handbook");
         context.setScreen(() -> null);

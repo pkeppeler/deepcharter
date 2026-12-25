@@ -19,6 +19,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
@@ -37,6 +39,7 @@ public record ColonyLayout(
         List<ColonyRoad> roads,
         Optional<Power> power,
         Optional<HaulRoadPlan> haulRoad,
+        Optional<CrashSitePlan> crashSite,
         Optional<DigYard> digYard) {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/layout.json");
     /** The Host's hands, which the first work order places ({@link FounderStatue}). */
@@ -62,13 +65,24 @@ public record ColonyLayout(
          * @throws IllegalStateException when the structure file does not load
          */
         void place(ServerLevel level, BlockPos centre) {
+            place(level, centre, Mirror.NONE);
+        }
+
+        /** Places the piece as a mirror shows it, turned over about {@code centre}. */
+        void place(ServerLevel level, BlockPos centre, Mirror mirror) {
             StructureTemplate template = level.getServer()
                     .getStructureTemplateManager()
                     .get(structure)
                     .orElseThrow(
                             () -> new IllegalStateException("the colony's structure " + structure + " does not load"));
-            BlockPos at = centre.offset(offset);
-            template.placeInWorld(level, at, at, new StructurePlaceSettings(), level.getRandom(), Block.UPDATE_CLIENTS);
+            BlockPos at = centre.offset(StructureTemplate.transform(offset, mirror, Rotation.NONE, BlockPos.ZERO));
+            template.placeInWorld(
+                    level,
+                    at,
+                    at,
+                    new StructurePlaceSettings().setMirror(mirror),
+                    level.getRandom(),
+                    Block.UPDATE_CLIENTS);
         }
     }
 
@@ -185,6 +199,8 @@ public record ColonyLayout(
                     Power.CODEC.optionalFieldOf("power").forGetter(ColonyLayout::power),
                     // Optional, so a data pack's layout from before #2200 still reads: its world gets no Haul Road.
                     HaulRoadPlan.CODEC.optionalFieldOf("haul_road").forGetter(ColonyLayout::haulRoad),
+                    // Optional, so a data pack's layout from before #471 still reads: no lander fell in its world.
+                    CrashSitePlan.CODEC.optionalFieldOf("lander").forGetter(ColonyLayout::crashSite),
                     DigYard.CODEC.optionalFieldOf("dig_yard").forGetter(ColonyLayout::digYard))
             .apply(instance, ColonyLayout::new));
 

@@ -124,7 +124,9 @@ def clean(line: str) -> str:
 
 
 def first_error(lines: list[str]) -> str:
-    for index, line in enumerate(lines):
+    """The first error after the last scenario that passed: what an earlier one logged and lived through is not the cause."""
+    start = max((index + 1 for index, line in enumerate(lines) if "EVIDENCE PASS " in line), default=0)
+    for index, line in enumerate(lines[start:], start):
         found = _ERROR.search(line)
         if found:
             # Gradle prints the cause on the line after its heading.
