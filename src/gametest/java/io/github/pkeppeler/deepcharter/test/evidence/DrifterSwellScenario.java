@@ -40,7 +40,7 @@ import org.slf4j.LoggerFactory;
  * the zone's own haze and dark, with a few glowcaps on the floor. One frame a tick, so 20 frames a second is real time;
  * the log says at which frame each part ends. In order: it hangs in the air; it comes at a person on foot, swells and
  * bursts on them; seen from the side by a person on foot, it comes at a parked pod, swells and bursts; it does the same
- * to a pod that drills, seen from the seat; and the sac and the chain swell and burst with their stand-ins.
+ * to a pod that drills, seen from the seat; near and far from the seat a swell is held as the noise stops; and the sac and the chain swell and burst with their stand-ins.
  */
 public class DrifterSwellScenario extends EvidenceScenario {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrifterSwellScenario.class);
@@ -59,6 +59,12 @@ public class DrifterSwellScenario extends EvidenceScenario {
     private static final int FAR_TICKS = 220;
 
     private static final int NEAR_TICKS = 150;
+    /** How far before the seat a drifter hangs whose swell is held; the haze ends at 20. */
+    private static final List<Double> HELD_BLOCKS = List.of(6.0, 12.0, 20.0);
+    /** Ticks it swells before the noise stops, and ticks shown after: the 40 it is held for, and it sinking back. */
+    private static final int SWELL_TICKS = 55;
+
+    private static final int HELD_TICKS = 90;
 
     private int recorded;
 
@@ -100,7 +106,11 @@ public class DrifterSwellScenario extends EvidenceScenario {
                         fromTheSide(context, server, floor, variant);
                     }
                 });
-                fromTheSeat(context, server, floor);
+                PodEntity pod = seat(context, server, floor);
+                for (double away : HELD_BLOCKS) {
+                    held(context, server, pod, away);
+                }
+                fromTheSeat(context, server, pod);
             } finally {
                 EvidencePins.reset();
                 DrifterNoise.stop();
@@ -143,8 +153,40 @@ public class DrifterSwellScenario extends EvidenceScenario {
     }
 
     /** It comes at a pod that drills, seen by its pilot. */
-    private void fromTheSeat(ClientGameTestContext context, TestServerContext server, int floor) {
-        Vec3 at = new Vec3(X - 12, floor, Z + 0.5);
+    private void fromTheSeat(ClientGameTestContext context, TestServerContext server, PodEntity pod) {
+        Drifter drifter = place(server, DrifterVariant.JELLYFISH, pod.position().add(11, 1.2, 0), false);
+        server.runOnServer(s -> LoudPods.make(pod));
+        life(context, server, drifter, FAR_TICKS, "seat");
+        server.runOnServer(s -> LoudPods.quiet(pod));
+    }
+
+    /**
+     * It swells {@code away} blocks before the seat, at a pod parked beside it, and then the noise stops: its light goes
+     * steady and soft at once, and two seconds later it sinks back.
+     */
+    private void held(ClientGameTestContext context, TestServerContext server, PodEntity pod, double away) {
+        Vec3 at = pod.position().add(away, 1.2, 0);
+        PodEntity parked = server.computeOnServer(
+                s -> addPod(TestLayers.level(s, LAYER), pod.position().add(away, 0, 5)));
+        Drifter drifter = place(server, DrifterVariant.JELLYFISH, at, false);
+        // Beyond the drifter, so that it swells without coming nearer to the seat.
+        noise(server, at.add(4, 0, 0));
+        record(context, SWELL_TICKS);
+        DrifterNoise.stop();
+        record(context, HELD_TICKS);
+        if (server.computeOnServer(s -> drifter.hasBurst() || drifter.swellTicks() > 0)) {
+            throw new AssertionError("the swell did not go back: " + drifter.swellTicks());
+        }
+        server.runOnServer(s -> {
+            drifter.discard();
+            parked.discard();
+        });
+        part("held-" + Math.round(away));
+    }
+
+    /** Seats the player in a pod at the cavern's west end, looking down its length. */
+    private static PodEntity seat(ClientGameTestContext context, TestServerContext server, int floor) {
+        Vec3 at = new Vec3(X - 14, floor, Z + 0.5);
         stand(context, server, at.add(0, EYE_BLOCKS, 0), at.add(10, EYE_BLOCKS, 0));
         PodEntity pod = server.computeOnServer(s -> {
             PodEntity made = addPod(TestLayers.level(s, LAYER), at);
@@ -164,10 +206,7 @@ public class DrifterSwellScenario extends EvidenceScenario {
             }
         });
         context.waitTicks(40); // tick-wait: the camera eases into the seat
-        Drifter drifter = place(server, DrifterVariant.JELLYFISH, at.add(11, 1.2, 0), false);
-        server.runOnServer(s -> LoudPods.make(pod));
-        life(context, server, drifter, FAR_TICKS, "seat");
-        server.runOnServer(s -> LoudPods.quiet(pod));
+        return pod;
     }
 
     /**
