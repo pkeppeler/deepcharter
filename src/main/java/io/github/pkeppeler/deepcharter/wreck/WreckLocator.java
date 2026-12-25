@@ -69,11 +69,21 @@ public final class WreckLocator {
      *     known, which is not the same as nothing in reach
      * @param whose whose wreck it is; {@link Whose#NOBODY} when none is found
      * @param hold what is in it, for a locator that reads holds and a wreck found
+     * @param chassis the id of the chassis the wreck is on, when known
      */
     public record Reading(
-            boolean found, int dx, int dy, int dz, boolean unpowered, Whose whose, Optional<WreckHold> hold) {
-        public static final Reading NONE = new Reading(false, 0, 0, 0, false, Whose.NOBODY, Optional.empty());
-        public static final Reading NO_POWER = new Reading(false, 0, 0, 0, true, Whose.NOBODY, Optional.empty());
+            boolean found,
+            int dx,
+            int dy,
+            int dz,
+            boolean unpowered,
+            Whose whose,
+            Optional<WreckHold> hold,
+            Optional<String> chassis) {
+        public static final Reading NONE =
+                new Reading(false, 0, 0, 0, false, Whose.NOBODY, Optional.empty(), Optional.empty());
+        public static final Reading NO_POWER =
+                new Reading(false, 0, 0, 0, true, Whose.NOBODY, Optional.empty(), Optional.empty());
         public static final StreamCodec<ByteBuf, Reading> STREAM = StreamCodec.composite(
                 ByteBufCodecs.BOOL,
                 Reading::found,
@@ -89,6 +99,8 @@ public final class WreckLocator {
                 Reading::whose,
                 ByteBufCodecs.optional(WreckHold.STREAM),
                 Reading::hold,
+                ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8),
+                Reading::chassis,
                 Reading::new);
 
         /** Metres across the ground to the wreck, one block to one metre (#1604). */
@@ -188,8 +200,14 @@ public final class WreckLocator {
             boolean onOurCable =
                     PodTowing.towerId(wreck).filter(pod.getUUID()::equals).isPresent();
             if (wreck != pod && !onOurCable && !PodComponents.isFamousProspector(wreck)) {
-                Optional<CharterId> owner = PodComponents.registration(wreck).map(PodComponents.Registration::owner);
-                nearest.consider(wreck.blockPosition(), whose(server, own, owner), () -> WreckHold.of(wreck));
+                Whose whose = Versioned.readable(wreck, PodComponents.STATE).isEmpty()
+                        ? Whose.OTHER
+                        : whose(server, own, PodComponents.registration(wreck).map(PodComponents.Registration::owner));
+                nearest.consider(
+                        wreck.blockPosition(),
+                        whose,
+                        Optional.of(wreck.chassis().id()),
+                        () -> WreckHold.of(wreck));
             }
         }
         WreckSightings.readable(server).ifPresent(sightings -> {
@@ -197,12 +215,13 @@ public final class WreckLocator {
                 // entity-query: a loaded wreck is read live above, wherever it was towed since it was noted;
                 // for one not loaded, the note is the reading, so "not loaded" means just that here
                 if (level.getEntity(sighting.pod()) == null && !sighting.lore()) {
-                    nearest.consider(sighting.pos(), whose(server, own, sighting.owner()), sighting::hold);
+                    Whose whose = sighting.unclaimable() ? Whose.OTHER : whose(server, own, sighting.owner());
+                    nearest.consider(sighting.pos(), whose, sighting.chassis(), sighting::hold);
                 }
             }
         });
-        for (BlockPos site : UnvisitedWrecks.within(level, from, range)) {
-            nearest.consider(site, Whose.NOBODY, () -> WreckHold.UNKNOWN);
+        for (UnvisitedWrecks.Site site : UnvisitedWrecks.within(level, from, range)) {
+            nearest.consider(site.at(), Whose.NOBODY, Optional.of(site.chassis().id()), () -> WreckHold.UNKNOWN);
         }
         return nearest.reading();
     }
@@ -217,11 +236,16 @@ public final class WreckLocator {
         return live.equals(own) ? Whose.OWN : Whose.OTHER;
     }
 
-    /** The nearest wreck considered so far within the reach that the tier finds. */
+    /**
+     * The nearest wreck considered so far within the reach that the tier finds. Of wrecks equally far, the one at the
+     * lowest block position ({@link BlockPos#compareTo}: y, then z, then x) wins, whatever order they come in, so the
+     * needle does not jump between them.
+     */
     private static final class Nearest {
         private final BlockPos from;
         private final boolean any;
         private long best;
+        private Optional<BlockPos> at = Optional.empty();
         private Reading reading = Reading.NONE;
 
         Nearest(BlockPos from, long reachSquared, boolean any) {
@@ -231,10 +255,14 @@ public final class WreckLocator {
         }
 
         /** {@code hold} is asked only for a wreck that becomes the nearest of a tier that reads holds. */
-        void consider(BlockPos pos, Whose whose, Supplier<WreckHold> hold) {
+        void consider(BlockPos pos, Whose whose, Optional<String> chassis, Supplier<WreckHold> hold) {
             long d = (long) from.distSqr(pos);
-            if (d <= best && (any || whose != Whose.OTHER)) {
+            boolean tieWon =
+                    d == best && at.map(held -> pos.compareTo(held) < 0).orElse(true);
+            boolean nearer = d < best || tieWon;
+            if (nearer && (any || whose != Whose.OTHER)) {
                 best = d;
+                at = Optional.of(pos.immutable());
                 reading = new Reading(
                         true,
                         pos.getX() - from.getX(),
@@ -242,7 +270,8 @@ public final class WreckLocator {
                         pos.getZ() - from.getZ(),
                         false,
                         whose,
-                        any ? Optional.of(hold.get()) : Optional.empty());
+                        any ? Optional.of(hold.get()) : Optional.empty(),
+                        chassis);
             }
         }
 

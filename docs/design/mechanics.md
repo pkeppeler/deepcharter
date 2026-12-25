@@ -4129,7 +4129,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 **The part.** A pod part, the wreck locator, on its own track (`ComponentTrack.LOCATOR`). Its panel sits beside the scanner: in the cockpit, left of the scanner's bezel under the Ribbon; on the plain HUD, left of the scanner's map (top right when the pod has no scanner). Open, it shows a dial whose needle points to the nearest wreck (up is the way the pod faces, marked by a green tick), the compass point and the metres across to it (NE 25 m), and how many metres down or up it lies (DOWN 10 m, one block to one metre per #1604). Folded, it is a title tab. Its key (N by default) folds and opens it, and the title names the key as the player has bound it (`WRECK [N]`). With nothing in reach it says NO SIGNAL and its reach (IN 128 m). Everyone aboard sees it, as everyone aboard sees the scanner.
 
 **The ladder (user decisions, 2026-11-28 and 2026-12-24).**
-- Tier 1, a crafted unit, $400: finds the nearest wreck that is the charter's own or nobody's, within 128 blocks. A charter that is gone or dormant owns nothing.
+- Tier 1, $400 at the upgrade terminal (sold, not crafted, since #2195): finds the nearest wreck that is the charter's own or nobody's, within 128 blocks. A charter that is gone or dormant owns nothing.
 - Tier 2, $1,500 at the upgrade terminal: finds any wreck within 256 blocks and says what is in its hold.
 - Neither points to PROSPECTOR-0002, which the Notes lead to, nor to the wreck on the pod's own cable.
 - Mastery: none yet. The rescue tug (#1627) is the natural next rung.
@@ -4142,8 +4142,8 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **What it says, and to whom (review, cycle 1).**
 - No power (a stranded pod, out of fuel) reads NO POWER / NO READING, never NO SIGNAL: an unpowered pod took no reading, which is not "nothing in reach".
-- A found wreck reads YOURS, UNOWNED or OTHER CREW in words, not only colour.
-- Tier 2's hold lines name the two best kinds (ore by what it sells for, then anything else by count), then `+N MORE`, or HOLD EMPTY, or HOLD UNKNOWN for a wreck never seen. The hold is the bay, the hopper and the rack: what a salvage gives anyone, not the crew's packs. A long name wraps.
+- A found wreck reads YOURS, UNOWNED or OTHER CREW in words, not only colour, and under it MOLE, PROSPECTOR or BADGER when the kind is known. A wreck whose saved parts cannot be read is OTHER CREW. Of two equally near, the one at the lower block position is pointed to.
+- Tier 2's hold lines name the two best kinds (ore by what it sells for, then anything else by count), then `+N MORE KINDS`, or HOLD EMPTY, or HOLD UNKNOWN for a wreck never seen. The hold is the bay, the hopper and the rack: what a salvage gives anyone, not the crew's packs. A long name wraps.
 - A wreck on this pod's own cable is skipped: it is the one being brought home, so the needle points to the next.
 - A short high ping (the scanner's ping sound at pitch 1.6, above the sonar's) plays at the pod when a reading first finds a wreck, if anyone is aboard. Otherwise the panel is passive.
 - On foot there is no panel: the locator is a pod part, and the suit has no instrument for it.
@@ -4151,7 +4151,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Scale.** A reading walks every wreck noted in the pod's level, once a second per locator. That is cheap at tens or hundreds of wrecks; a world with thousands would want the sightings indexed by level and region.
 
-**Trade-offs.** A component slot and the unit's metal at tier 1; $1,500 at tier 2. The panel takes a corner of the view, which its key folds away. It points but does not path: the way down to a wreck is still dug.
+**Trade-offs.** A component slot, $400 at tier 1 and $1,500 at tier 2. The panel takes a corner of the view, which its key folds away. It points but does not path: the way down to a wreck is still dug.
 
 **Knobs.** `WreckTuning.locatorRanges` (128, 256), `locatorOwnAndUnownedTiers` (1), `locatorScanTicks` (20); the tier 2 price in `UpgradeTuning`; the panel's look in `theme/scanner.json` (`locator…`).
 

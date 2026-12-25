@@ -1,19 +1,26 @@
 package io.github.pkeppeler.deepcharter.layer;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -30,18 +37,23 @@ public final class UnvisitedWrecks {
 
     private static final int FALLBACK_FLOOR = 6;
 
-    /** Columns of the clearing skipped each way: a noise column costs the server thread a few ms. */
-    private static final int FLOOR_SAMPLE_STEP = 2;
+    /** One server's shrine floors: the noise does not change while it runs. A sample that ends late writes into the old one. */
+    private static final class Floors {
+        final Map<ResourceKey<Level>, Integer> found = new HashMap<>();
+        final Set<ResourceKey<Level>> sampling = new HashSet<>();
+    }
 
-    /** The shrine's floor in each level that was asked: the noise does not change while the server runs. */
-    private static final Map<ResourceKey<Level>, Integer> SHRINE_FLOORS = new HashMap<>();
+    private static Floors floors = new Floors();
 
     private UnvisitedWrecks() {}
 
     static void init() {
         SiteChunks.init();
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> SHRINE_FLOORS.clear());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> floors = new Floors());
     }
+
+    /** Where a wreck will lie, and on which chassis. */
+    public record Site(BlockPos at, Chassis chassis) {}
 
     /**
      * The places within {@code range} blocks of {@code from} where a wreck will lie once its site's chunk is first
@@ -49,13 +61,13 @@ public final class UnvisitedWrecks {
      * to know; so is PROSPECTOR-0002's. A site whose chunk has not been read yet is left out too, until it has
      * ({@link SiteChunks}).
      */
-    public static List<BlockPos> within(ServerLevel level, BlockPos from, int range) {
-        List<BlockPos> wrecks = new ArrayList<>(prospectors(level, from, range));
-        shrine(level, from, range).ifPresent(wrecks::add);
+    public static List<Site> within(ServerLevel level, BlockPos from, int range) {
+        List<Site> wrecks = new ArrayList<>(prospectors(level, from, range));
+        shrine(level, from, range).ifPresent(at -> wrecks.add(new Site(at, Chassis.BADGER)));
         return wrecks;
     }
 
-    private static List<BlockPos> prospectors(ServerLevel level, BlockPos from, int range) {
+    private static List<Site> prospectors(ServerLevel level, BlockPos from, int range) {
         StructureKind kind = StructureKind.WRECK;
         Optional<BlockPos> conduit = Colony.plannedAnchor(level.getServer(), ColonyAnchor.CONDUIT);
         Optional<Band> band = bandWithin(level, kind.layer(), from, range);
@@ -64,7 +76,7 @@ public final class UnvisitedWrecks {
         }
         int spacing = LayerTuning.DEFAULT.structureSpacing();
         Optional<StructureSite> famous = LayerStructures.prospector(level);
-        List<BlockPos> wrecks = new ArrayList<>();
+        List<Site> wrecks = new ArrayList<>();
         for (int cellX = Math.floorDiv(from.getX() - range, spacing);
                 cellX <= Math.floorDiv(from.getX() + range, spacing);
                 cellX++) {
@@ -77,7 +89,7 @@ public final class UnvisitedWrecks {
                         && !famous.filter(site::equals).isPresent()
                         && SiteChunks.isFinished(level, ChunkPos.containing(site.origin()))
                                 .equals(Optional.of(false))) {
-                    wrecks.add(site.origin());
+                    wrecks.add(new Site(site.origin(), Chassis.PROSPECTOR));
                 }
             }
         }
@@ -96,37 +108,60 @@ public final class UnvisitedWrecks {
                 || !SiteChunks.isFinished(level, chunk).equals(Optional.of(false))) {
             return Optional.empty();
         }
-        int floor = SHRINE_FLOORS.computeIfAbsent(level.dimension(), key -> floor(level, chunk, band.get()));
-        BlockPos wreck = BadgerShrine.at(chunk, 0, floor, 0);
-        return wreck.distSqr(from) <= (double) range * range ? Optional.of(wreck) : Optional.empty();
+        return shrineFloor(level, chunk, band.get())
+                .map(floor -> BadgerShrine.at(chunk, 0, floor, 0))
+                .filter(wreck -> wreck.distSqr(from) <= (double) range * range);
+    }
+
+    /** The floor of {@code level}'s shrine, sampled once off the server thread; empty until it is. */
+    private static Optional<Integer> shrineFloor(ServerLevel level, ChunkPos chunk, Band band) {
+        Floors now = floors;
+        ResourceKey<Level> dimension = level.dimension();
+        Integer known = now.found.get(dimension);
+        if (known == null && now.sampling.add(dimension)) {
+            ChunkGenerator generator = level.getChunkSource().getGenerator();
+            RandomState random = level.getChunkSource().randomState();
+            LevelHeightAccessor heights = LevelHeightAccessor.create(level.getMinY(), level.getHeight());
+            var _ = CompletableFuture.supplyAsync(
+                            () -> sampleFloor(generator, random, heights, chunk, band), Util.backgroundExecutor())
+                    .whenCompleteAsync(
+                            (floor, error) -> {
+                                if (error != null) {
+                                    DeepCharter.LOGGER.error("Could not sample the shrine's floor at {}", chunk, error);
+                                    return;
+                                }
+                                now.found.put(dimension, floor);
+                            },
+                            level.getServer());
+        }
+        return Optional.ofNullable(known);
     }
 
     /**
      * {@code BadgerShrineFeature}'s floor rule over the noise columns of the clearing: the middle of the rows where
      * they first meet open air over rock. A test holds it to the floor the feature lays.
      */
-    private static int floor(ServerLevel level, ChunkPos chunk, Band band) {
+    private static int sampleFloor(
+            ChunkGenerator generator, RandomState random, LevelHeightAccessor heights, ChunkPos chunk, Band band) {
         Zones.Span quiet = Zones.span(band, BadgerShrine.ZONE);
-        ChunkGenerator generator = level.getChunkSource().getGenerator();
-        RandomState random = level.getChunkSource().randomState();
-        List<Integer> floors = new ArrayList<>();
-        for (int u = -4; u < 4; u += FLOOR_SAMPLE_STEP) {
-            for (int v = -4; v < 4; v += FLOOR_SAMPLE_STEP) {
+        List<Integer> open = new ArrayList<>();
+        for (int u = -4; u < 4; u++) {
+            for (int v = -4; v < 4; v++) {
                 BlockPos at = BadgerShrine.at(chunk, u, 0, v);
-                NoiseColumn column = generator.getBaseColumn(at.getX(), at.getZ(), level, random);
+                NoiseColumn column = generator.getBaseColumn(at.getX(), at.getZ(), heights, random);
                 for (int y = quiet.low() + 1; y <= Math.min(quiet.high(), quiet.low() + FLOOR_SEARCH); y++) {
                     if (column.getBlock(y).isAir() && !column.getBlock(y - 1).isAir()) {
-                        floors.add(y);
+                        open.add(y);
                         break;
                     }
                 }
             }
         }
-        if (floors.isEmpty()) {
+        if (open.isEmpty()) {
             return quiet.low() + FALLBACK_FLOOR;
         }
-        floors.sort(Integer::compare);
-        return floors.get(floors.size() / 2);
+        open.sort(Integer::compare);
+        return open.get(open.size() / 2);
     }
 
     /** The band of {@code layer} in {@code level}, if some of it lies within {@code range} rows of {@code from}. */

@@ -6,8 +6,6 @@ import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorHud;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorKeys;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -80,7 +78,7 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
             context.waitTicks(5);
 
             String open = context.computeOnClient(WreckLocatorClientTest::text);
-            for (String wanted : List.of("NE", "50 m", "12 m")) {
+            for (String wanted : List.of("YOURS", "MOLE", "NE", "50 m", "12 m")) {
                 if (!open.contains(wanted)) {
                     throw new AssertionError("the open panel reads " + wanted + ", it reads: " + open);
                 }
@@ -129,7 +127,7 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
             }
             expectClear(context, true);
 
-            // Tier 2 on nobody's wreck: the longest ore names, and a vanilla item too long for one line.
+            // Tier 2 on nobody's wreck: two names too long for one line at once, and a third kind.
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
@@ -139,7 +137,8 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                 wreck.setNoGravity(true);
                 wreck.setHull(0f);
                 player.level().addFreshEntity(wreck);
-                wreck.cargo().setAt(wreck, HoldReason.BY_HAND, 0, OreRegistry.stack(OreType.MENDELEVIUM));
+                wreck.cargo()
+                        .setAt(wreck, HoldReason.BY_HAND, 0, new ItemStack(Items.LIGHT_WEIGHTED_PRESSURE_PLATE, 64));
                 wreck.cargo()
                         .setAt(wreck, HoldReason.BY_HAND, 1, new ItemStack(Items.HEAVY_WEIGHTED_PRESSURE_PLATE, 64));
                 wreck.cargo().setAt(wreck, HoldReason.BY_HAND, 2, new ItemStack(Items.STICK));
@@ -154,7 +153,8 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                                     .orElse(false));
             context.waitTicks(5);
             String held = context.computeOnClient(WreckLocatorClientTest::text);
-            for (String wanted : List.of("UNOWNED", "HOLD 1 ", "Heavy Weighted", "+1 MORE")) {
+            for (String wanted :
+                    List.of("UNOWNED", "MOLE", "HOLD: 64 ", "HEAVY WEIGHTED", "LIGHT WEIGHTED", "+1 MORE KIND")) {
                 if (!held.contains(wanted)) {
                     throw new AssertionError("the tier 2 panel reads " + wanted + ", it reads: " + held);
                 }

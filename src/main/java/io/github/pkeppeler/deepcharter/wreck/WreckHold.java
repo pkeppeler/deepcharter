@@ -60,7 +60,8 @@ public record WreckHold(boolean known, List<Kind> best, int more) {
             WreckHold::new);
 
     public WreckHold {
-        best = List.copyOf(best);
+        // A saved list longer than the panel shows is cut to it.
+        best = List.copyOf(best.subList(0, Math.min(best.size(), SHOWN)));
     }
 
     /** The hold of {@code wreck} as it is now; {@link #UNKNOWN} when part of it cannot be read. */

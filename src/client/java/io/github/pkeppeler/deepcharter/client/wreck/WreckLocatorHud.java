@@ -22,6 +22,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
@@ -93,10 +94,15 @@ public final class WreckLocatorHud {
                 : reading.metresUp() > 0
                         ? Component.translatable(KEY + "up", reading.metresUp())
                         : Component.translatable(KEY + "level");
-        return List.of(
-                Component.translatable(KEY + "whose." + reading.whose().name().toLowerCase(Locale.ROOT)),
-                Component.translatable(KEY + "across", point, reading.metresAcross()),
-                depth);
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable(KEY + "whose." + reading.whose().name().toLowerCase(Locale.ROOT)));
+        reading.chassis()
+                .map(chassis -> KEY + "kind." + chassis)
+                .filter(Language.getInstance()::has)
+                .ifPresent(kind -> lines.add(Component.translatable(kind)));
+        lines.add(Component.translatable(KEY + "across", point, reading.metresAcross()));
+        lines.add(depth);
+        return lines;
     }
 
     /**
@@ -119,11 +125,14 @@ public final class WreckLocatorHud {
         }
         List<Component> lines = new ArrayList<>();
         for (WreckHold.Kind kind : hold.best()) {
-            Component name = new ItemStack(BuiltInRegistries.ITEM.getValue(kind.item())).getHoverName();
+            String name = new ItemStack(BuiltInRegistries.ITEM.getValue(kind.item()))
+                    .getHoverName()
+                    .getString()
+                    .toUpperCase(Locale.ROOT);
             lines.add(Component.translatable(KEY + (lines.isEmpty() ? "hold" : "hold_also"), kind.count(), name));
         }
         if (hold.more() > 0) {
-            lines.add(Component.translatable(KEY + "hold_more", hold.more()));
+            lines.add(Component.translatable(KEY + (hold.more() == 1 ? "hold_more_one" : "hold_more"), hold.more()));
         }
         return lines;
     }

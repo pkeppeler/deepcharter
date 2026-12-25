@@ -30,18 +30,24 @@ final class SiteChunks {
 
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> answers = new Answers());
-        // A chunk read as unfinished that generates later. A chunk never asked about is read from disk when it is.
-        ServerChunkEvents.CHUNK_LOAD.register(
-                (level, chunk, newlyGenerated) -> answers.finished.replace(key(level, chunk.getPos()), true));
+        // A chunk asked about that loads later, or while its saved data is still being read. A chunk never asked about
+        // is read from disk when it is.
+        ServerChunkEvents.CHUNK_LOAD.register((level, chunk, newlyGenerated) -> {
+            GlobalPos key = key(level, chunk.getPos());
+            if (answers.reading.contains(key)) {
+                answers.finished.put(key, true);
+            }
+        });
     }
 
     /** Whether {@code chunk} is finished; empty while its saved data is still being read. */
     static Optional<Boolean> isFinished(ServerLevel level, ChunkPos chunk) {
-        if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
-            return Optional.of(true);
-        }
         Answers now = answers;
         GlobalPos key = key(level, chunk);
+        if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
+            now.finished.put(key, true);
+            return Optional.of(true);
+        }
         Boolean known = now.finished.get(key);
         if (known != null) {
             return Optional.of(known);

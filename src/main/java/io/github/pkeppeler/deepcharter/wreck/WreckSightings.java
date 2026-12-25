@@ -65,6 +65,8 @@ public final class WreckSightings extends SavedData {
      * @param wreck tells this wreck from another of the same pod: new each time a pod with no sighting is noted, and
      *     a restore forgets the sighting
      * @param hold what was in it when it was last seen
+     * @param chassis the id of the chassis it is on, if it has been seen since that was noted
+     * @param unclaimable whether its saved parts cannot be read, so whose it is is unknown and it is not anyone's
      */
     public record Sighting(
             UUID pod,
@@ -74,7 +76,9 @@ public final class WreckSightings extends SavedData {
             boolean lore,
             boolean hidden,
             UUID wreck,
-            WreckHold hold) {
+            WreckHold hold,
+            Optional<String> chassis,
+            boolean unclaimable) {
         private static final Codec<Sighting> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.CODEC.fieldOf("pod").forGetter(Sighting::pod),
                         Level.RESOURCE_KEY_CODEC.fieldOf("level").forGetter(Sighting::level),
@@ -85,11 +89,13 @@ public final class WreckSightings extends SavedData {
                         UUIDUtil.CODEC.optionalFieldOf("wreck").forGetter(seen -> Optional.of(seen.wreck())),
                         WreckHold.CODEC
                                 .optionalFieldOf("hold", WreckHold.UNKNOWN)
-                                .forGetter(Sighting::hold))
+                                .forGetter(Sighting::hold),
+                        Codec.STRING.optionalFieldOf("chassis").forGetter(Sighting::chassis),
+                        Codec.BOOL.optionalFieldOf("unclaimable", false).forGetter(Sighting::unclaimable))
                 .apply(
                         instance,
-                        (pod, level, pos, owner, lore, hidden, wreck, hold) ->
-                                new Sighting(pod, level, pos, owner, lore, hidden, wreck.orElse(pod), hold)));
+                        (pod, level, pos, owner, lore, hidden, wreck, hold, chassis, unclaimable) -> new Sighting(
+                                pod, level, pos, owner, lore, hidden, wreck.orElse(pod), hold, chassis, unclaimable)));
 
         static Sighting of(PodEntity pod, ServerLevel level, boolean hidden, UUID wreck) {
             return new Sighting(
@@ -100,15 +106,17 @@ public final class WreckSightings extends SavedData {
                     PodComponents.isFamousProspector(pod),
                     hidden,
                     wreck,
-                    WreckHold.of(pod));
+                    WreckHold.of(pod),
+                    Optional.of(pod.chassis().id()),
+                    Versioned.readable(pod, PodComponents.STATE).isEmpty());
         }
 
         private Sighting ownedBy(CharterId charter) {
-            return new Sighting(pod, level, pos, Optional.of(charter), lore, hidden, wreck, hold);
+            return new Sighting(pod, level, pos, Optional.of(charter), lore, hidden, wreck, hold, chassis, unclaimable);
         }
 
         private Sighting withHiddenToggled() {
-            return new Sighting(pod, level, pos, owner, lore, !hidden, wreck, hold);
+            return new Sighting(pod, level, pos, owner, lore, !hidden, wreck, hold, chassis, unclaimable);
         }
     }
 

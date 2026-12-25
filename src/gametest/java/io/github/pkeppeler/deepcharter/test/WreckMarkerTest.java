@@ -403,6 +403,14 @@ public class WreckMarkerTest {
                         NbtOps.INSTANCE,
                         WreckSightings.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
                 .getOrThrow();
+        expect(
+                helper,
+                again.getIntOr("version", 0) == WreckSightings.VERSION
+                        && !again.getListOrEmpty("sightings")
+                                .getCompoundOrEmpty(0)
+                                .contains("hold"),
+                "a version 3 sighting is written as the current version, its hold unknown, got %s",
+                again);
         Optional<UUID> wreck =
                 again.getListOrEmpty("sightings").getCompoundOrEmpty(0).read("wreck", UUIDUtil.CODEC);
         expect(
