@@ -128,7 +128,8 @@ public final class Rules {
 
     private static Optional<Rule> loss(Cost cost) {
         return switch (cost.id().getPath()) {
-            case "hangar/new_mole", "hangar/tug", "hangar/write_off", "restore/mole" -> Optional.of(new Rule.Loss(1));
+            case "hangar/new_mole", "hangar/tug", "hangar/write_off", "hangar/restore", "restore/mole" ->
+                Optional.of(new Rule.Loss(1));
             // A Prospector works from layer 2 on and a Badger from layer 3: the first catalyst lies at each wreck.
             case "restore/prospector_ore", "catalyst/einsteinium" -> Optional.of(new Rule.Loss(2));
             case "restore/badger_ore", "catalyst/fermium" -> Optional.of(new Rule.Loss(3));

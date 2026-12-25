@@ -812,6 +812,72 @@ public class PodDrillTest {
         });
     }
 
+    /**
+     * #2267: a hold from before the bays shrank loses all that is drilled, ore too, and says what the bay takes, what
+     * it holds and how many stacks have to go: freeing one slot, as a full hold's line says, would not help.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aHoldOverItsBaysSizeSaysWhatWasLostAndHowMuchHasToGo(GameTestHelper helper) {
+        int x = 4472;
+        int floor = FLOOR;
+        ServerLevel level = TestLayers.level(helper, 1);
+        room(level, x, floor, 4);
+        // Two ores in the slab: both are lost, and the thud is heard once.
+        for (int dx = -1; dx <= 0; dx++) {
+            level.setBlock(
+                    new BlockPos(x + dx, floor - 1, Z),
+                    OreRegistry.block(OreType.IRONIUM).defaultBlockState(),
+                    3);
+        }
+        int over = 8;
+        Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-over-full", SPRINT, pod -> {
+            // Weightless gear, so the pod still drills.
+            for (int slot = 0; slot < PodStats.of(pod).cargoSlots() + over; slot++) {
+                pod.cargo().setAt(pod, HoldReason.BY_HAND, slot, new ItemStack(Items.TORCH));
+            }
+        });
+        long[] boredAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent()) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            int slots = PodStats.of(pod).cargoSlots();
+            if (boredAt[0] < 0) {
+                if (count(level, x - 1, x, floor - 1, floor - 1, Z - 1, Z, Blocks.AIR) != 4) {
+                    return;
+                }
+                boredAt[0] = helper.getTick();
+                rig.pilot.releaseInput();
+                if (pod.cargo().occupied() != slots + over) {
+                    throw failure(
+                            helper, "the hold took ore: %s stacks", pod.cargo().occupied());
+                }
+            }
+            boolean told = rig.pilot.actionBarMessages().stream()
+                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                            && contents.getKey().equals("deepcharter.ore.lost_hold_over")
+                            && List.of(contents.getArgs())
+                                    .subList(1, 4)
+                                    .equals(List.of(slots, slots + over, over + 1)));
+            if (!told) {
+                if (helper.getTick() - boredAt[0] < TOLD_TICKS) {
+                    return;
+                }
+                throw failure(helper, "the pilot was not told why: %s", rig.pilot.actionBarMessages());
+            }
+            if (helper.getTick() - boredAt[0] < SOUND_READ_TICKS) {
+                return;
+            }
+            long thuds = heard(rig.pilot, pod, DeepSound.CARGO_FULL);
+            if (thuds != 1) {
+                throw failure(helper, "two lost ores should thud once, not %s times", thuds);
+            }
+            pod.discard();
+            helper.succeed();
+        });
+    }
+
     /** Ticks for a mock to read the sounds of the tick a slab gave way on (it reads a tick behind). */
     private static final int SOUND_READ_TICKS = 2;
 

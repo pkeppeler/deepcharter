@@ -68,8 +68,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The colony hangar. When the colony is built it gets a console (the {@link HangarTerminal}) and the derelict founding Mole,
- * a wreck that nobody owns. The first Mole the Company issues ({@link MoleIssue}) is that one, repaired, so it is
+ * The colony hangar. When the colony is built it gets a console (the {@link HangarTerminal}) and the derelict founding
+ * Mole, a wreck that nobody owns. The first Mole the Company issues ({@link MoleIssue}) is that one, repaired, so it is
  * {@code MOLE-0001}.
  *
  * <p>Every method here is safe on a callback path: unreadable hangar data is logged once and skipped.
@@ -162,13 +162,17 @@ public final class Hangar {
         ServerEntityEvents.ENTITY_UNLOAD.register(AFTER_UNLOADS, Hangar::onUnload);
         MoleIssue.register();
         SpareFuel.register();
+        WriteOff.register();
         RoadArrival.register();
     }
 
     /** A wreck was made a working pod again: its place says so. */
     private static void onRestored(PodEntity pod) {
-        HangarTerminal.disarm(pod.getUUID());
+        WriteOff.disarm(pod.getUUID());
         markWrecked(pod, false);
+        if (pod.level() instanceof ServerLevel level) {
+            LostPods.readable(level.getServer()).ifPresent(lost -> lost.forget(pod.getUUID()));
+        }
     }
 
     /**
@@ -181,9 +185,11 @@ public final class Hangar {
         }
         Entity.RemovalReason reason = pod.getRemovalReason();
         if (reason != Entity.RemovalReason.KILLED && reason != Entity.RemovalReason.DISCARDED) {
+            WriteOff.note(pod);
             return;
         }
         HangarData.readable(level.getServer()).ifPresent(data -> {
+            WriteOff.removed(level, pod, data.slotHolding(pod.getUUID()));
             data.release(pod.getUUID());
             data.releaseTug(pod.getUUID());
         });
@@ -245,7 +251,7 @@ public final class Hangar {
                 .tugsOf(player)
                 .forEach(tug -> reassignPod(server, tug.pod(), charter.get().id()));
         data.get().slotOf(player).ifPresent(slot -> {
-            HangarTerminal.disarm(slot.pod());
+            WriteOff.disarm(slot.pod());
             moveMole(server, data.get(), slot, charter.get().id());
             reassignPod(server, slot.pod(), charter.get().id());
         });
@@ -403,15 +409,24 @@ public final class Hangar {
 
     /**
      * Destroys a written-off wreck with its parts and cargo, without a drop, and frees nothing: the caller frees the
-     * place. The packs it holds are handed back first. A wreck that is not loaded is condemned, and finished when it
-     * loads ({@link #finishCondemned}).
+     * place. The packs it holds are handed back first. One that is not loaded is condemned, its chunk asked for ({@link
+     * WriteOff#look}), and finished when it loads ({@link #finishCondemned}). It is off its cable and the map at once
+     * either way. A pod that left no wreck is condemned too: a crash may bring it back.
      *
-     * @param writer who wrote it off, handed a pack whose pilot is away
+     * @param writer the owner of a Mole, handed a pack whose pilot is away; empty for a crew's pod, which waits for
+     * them
      */
-    static void destroyWreck(MinecraftServer server, HangarData data, UUID id, UUID writer) {
+    static void destroyWreck(MinecraftServer server, HangarData data, UUID id, Optional<UUID> writer) {
         Optional<PodEntity> pod = podOf(server, id);
+        Optional<GlobalPos> at = wreckPosition(server, id);
         data.condemn(id, writer);
+        LostPods.readable(server).ifPresent(lost -> at.ifPresent(place -> lost.waitAt(id, place)));
+        pod.filter(PodTowing::isTowed).ifPresent(PodTowing::detach);
         pod.ifPresent(loaded -> finishCondemned(server, data, loaded));
+        WreckSightings.forget(server, id);
+        if (pod.isEmpty()) {
+            at.ifPresent(place -> WriteOff.look(server, place));
+        }
     }
 
     /**
@@ -434,6 +449,7 @@ public final class Hangar {
         // A write-off destroys what the wreck holds, the player's own choice on the second press, so nothing is taken.
         Pods.remove(pod, PodReason.GIVEN_UP);
         data.forgetCondemned(pod.getUUID());
+        LostPods.readable(server).ifPresent(lost -> lost.finished(pod.getUUID()));
     }
 
     /** Tries again to finish the condemned wrecks that are loaded and waiting for a pack's owner. Never throws. */
@@ -756,24 +772,39 @@ public final class Hangar {
                 .findFirst();
     }
 
-    /**
-     * A free place in the bay for a Mole that is due (#2271). A tug can be driven onto a place after its sale, so the
-     * places are kept here too: with none free, the parked tugs on one are moved to free tug places, and one with
-     * nowhere to go is taken back, for its price if its cable is still aboard.
-     */
+    /** A free place in the bay for a Mole that is due (#2271): see {@link #clearedSlot}. */
     static Optional<Vec3> moleSlot(MinecraftServer server, HangarData data, BlockPos anchor) {
+        return clearedSlot(server, data, anchor, Chassis.MOLE, pod -> false, at -> true);
+    }
+
+    /**
+     * A free place in the bay for a pod of {@code chassis} that the hangar owes, among those {@code wanted} accepts. A
+     * tug can be driven onto a place after its sale, so the places are kept here too: with none free, the parked tugs
+     * on one are moved to free tug places, and one with nowhere to go is taken back, for its price if its cable is
+     * still aboard. The pods that {@code gone} accepts count as gone.
+     */
+    private static Optional<Vec3> clearedSlot(
+            MinecraftServer server,
+            HangarData data,
+            BlockPos anchor,
+            Chassis chassis,
+            Predicate<PodEntity> gone,
+            Predicate<Vec3> wanted) {
         ServerLevel level = server.overworld();
-        Optional<Vec3> free = freeSlot(level, anchor, Chassis.MOLE);
+        Optional<Vec3> free =
+                freePlaces(level, anchor, chassis, gone).filter(wanted).findFirst();
         if (free.isPresent()) {
             return free;
         }
-        for (Vec3 place : places(level, anchor, Chassis.MOLE)) {
-            AABB box = boxAt(place, Chassis.MOLE);
-            if (!LoadedBlocks.isLoaded(level, BlockPos.containing(place)) || !level.noCollision(box)) {
+        for (Vec3 place : places(level, anchor, chassis)) {
+            AABB box = boxAt(place, chassis);
+            if (!LoadedBlocks.isLoaded(level, BlockPos.containing(place))
+                    || !level.noCollision(box)
+                    || !wanted.test(place)) {
                 continue;
             }
-            // entity-query: the player the Mole is for is in town, so the bay's chunks are entity-ticking
-            List<PodEntity> onIt = level.getEntitiesOfClass(PodEntity.class, box);
+            // entity-query: the player the pod is for is in town, so the bay's chunks are entity-ticking
+            List<PodEntity> onIt = level.getEntitiesOfClass(PodEntity.class, box, gone.negate());
             if (onIt.isEmpty() || !onIt.stream().allMatch(pod -> clearable(server, pod))) {
                 continue;
             }
@@ -858,21 +889,51 @@ public final class Hangar {
     private static Landing setDown(ServerLevel level, BlockPos anchor, PodEntity towed, PodEntity tug) {
         Chassis chassis = towed.chassis();
         Predicate<PodEntity> gone = pod -> pod == towed || pod == tug;
-        Optional<Vec3> slot = chassis.isTug() ? freeTugSlot(level, anchor, gone) : Optional.empty();
-        slot = slot.or(() -> places(level, anchor, chassis).stream()
-                .filter(at -> fits(level, at, chassis, gone))
-                .findFirst());
-        Landing landing = slot.isPresent() ? Landing.IN_BAY : Landing.BEFORE_BAY;
-        slot = slot.or(() -> freePlaces(level, anchor.offset(BEFORE_BAY, 0, 0), chassis, gone)
-                .filter(at -> !level.noCollision(boxAt(at, chassis).move(0, -0.1, 0)))
-                .findFirst());
-        if (slot.isEmpty()) {
+        Optional<Place> place =
+                chassis.isTug() ? freeTugSlot(level, anchor, gone).map(at -> new Place(at, true)) : Optional.empty();
+        place = place.or(() -> freePlaces(level, anchor, chassis, gone)
+                        .filter(at -> !playerIn(level, at, chassis))
+                        .findFirst()
+                        .map(at -> new Place(at, true)))
+                .or(() -> beforeBay(level, anchor, chassis, gone));
+        if (place.isEmpty()) {
             return Landing.LEFT;
         }
-        towed.setPos(slot.get());
+        towed.setPos(place.get().at());
         towed.setDeltaMovement(Vec3.ZERO);
         towed.resetFallDistance();
-        return landing;
+        return place.get().inBay() ? Landing.IN_BAY : Landing.BEFORE_BAY;
+    }
+
+    /** A free place for a pod, in the bay or on the street before it. */
+    record Place(Vec3 at, boolean inBay) {}
+
+    /**
+     * Where the bare pod for one given up stands: a place of the bay, parked tugs moved off it if need be, or, with
+     * none, one on the ground before the bay. Never where a player stands.
+     */
+    static Optional<Place> barePlace(
+            MinecraftServer server, HangarData data, BlockPos anchor, Chassis chassis, Predicate<PodEntity> gone) {
+        ServerLevel level = server.overworld();
+        return clearedSlot(server, data, anchor, chassis, gone, at -> !playerIn(level, at, chassis))
+                .map(at -> new Place(at, true))
+                .or(() -> beforeBay(level, anchor, chassis, gone));
+    }
+
+    private static Optional<Place> beforeBay(
+            ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<PodEntity> gone) {
+        return freePlaces(level, anchor.offset(BEFORE_BAY, 0, 0), chassis, gone)
+                .filter(at -> !level.noCollision(boxAt(at, chassis).move(0, -0.1, 0)) && !playerIn(level, at, chassis))
+                .findFirst()
+                .map(at -> new Place(at, false));
+    }
+
+    /** Whether a player stands where a pod of {@code chassis} at {@code at} would: nobody gets one built round them. */
+    static boolean playerIn(ServerLevel level, Vec3 at, Chassis chassis) {
+        AABB box = boxAt(at, chassis);
+        return level.players().stream()
+                .anyMatch(player ->
+                        !player.isSpectator() && player.getBoundingBox().intersects(box));
     }
 
     private static AABB boxAt(Vec3 at, Chassis chassis) {
@@ -971,9 +1032,9 @@ public final class Hangar {
     }
 
     /**
-     * Records a pod that is in the world as its owner's the moment it is registered: the price of the next pod counts from saved data, not
-     * from the pods that happen to be loaded. A pod registered before it is added is recorded when it loads ({@link #onLoad}), so a pod
-     * that is never added (a refused purchase) is never counted.
+     * Records a pod that is in the world as its owner's the moment it is registered: the price of the next pod counts
+     * from saved data, not from the pods that happen to be loaded. A pod registered before it is added is recorded when
+     * it loads ({@link #onLoad}), so a pod that is never added (a refused purchase) is never counted.
      */
     private static void onRegistered(PodEntity pod, CharterId owner) {
         // A tug is used up when it docks: it is no pod of the charter's to count (#1627).
@@ -1019,6 +1080,7 @@ public final class Hangar {
                 });
         // A pod registered before the hangar recorded every registration is recorded when it loads.
         PodComponents.registration(pod).ifPresent(registration -> data.get().hold(registration.owner(), pod.getUUID()));
+        WriteOff.loaded(level.getServer(), data.get(), pod);
         if (data.get().state().derelict().equals(Optional.of(pod.getUUID()))) {
             giveLegacyFoundingPlace(level.getServer(), data.get(), pod);
             completeFounding(level.getServer(), data.get());
@@ -1054,8 +1116,8 @@ public final class Hangar {
     }
 
     /**
-     * Gives the founding Mole to the charter that repaired it: registers it (which gives it its serial) and restores it. A Mole that
-     * is not loaded now is finished when it loads. Never throws.
+     * Gives the founding Mole to the charter that repaired it: registers it (which gives it its serial) and restores
+     * it. A Mole that is not loaded now is finished when it loads. Never throws.
      */
     private static void completeFounding(MinecraftServer server, HangarData data) {
         HangarData.State state = data.state();

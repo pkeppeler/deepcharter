@@ -22,6 +22,11 @@ public record Prices(Map<EconomyEntry, Double> changed) {
         return changed.getOrDefault(entry, (double) entry.dollars());
     }
 
+    /** How many times the game's own dollars {@code entry} is here: for a price that grows with depth from it. */
+    double times(EconomyEntry entry) {
+        return of(entry) / entry.dollars();
+    }
+
     /** These with {@code entry} at {@code dollars}. */
     public Prices with(EconomyEntry entry, double dollars) {
         Map<EconomyEntry, Double> more = new HashMap<>(changed);

@@ -9,8 +9,6 @@ import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.economy.Refund;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
-import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
@@ -21,7 +19,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.Pods;
 import io.github.pkeppeler.deepcharter.repair.RepairEvents;
-import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -91,7 +88,6 @@ public final class PlayLog {
                 }));
         dives();
         losses();
-        writeOffs();
     }
 
     /** The server is stopping: writes the line of each session still running. The server does this itself. */
@@ -135,19 +131,17 @@ public final class PlayLog {
                 Losses.scrapped(level.getServer(), pod.getUUID());
             }
         }));
-        HangarEvents.RESTORED.register((server, player, pod) -> guard(
-                "restore",
+        // A pod given up may not be loaded, to be seen go.
+        HangarEvents.LOSS_PAID.register((server, pod, way, dollars) -> guard(
+                "way back",
                 () -> Losses.recovered(
-                        server, pod.getUUID(), PlayLogData.Outcome.RESTORED, HangarPrices.restoring(pod.chassis()))));
-    }
-
-    /** A write-off gives up the wreck, whose chunk may not be loaded to be seen go. */
-    private static void writeOffs() {
-        TerminalEvents.ACTED.register((server, type, player, action) -> guard("write-off", () -> {
-            if (action.equals(HangarTerminal.WRITE_OFF) || action.equals(HangarTerminal.CONFIRM_WRITE_OFF)) {
-                Losses.writtenOff(server, player.getUUID());
-            }
-        }));
+                        server,
+                        pod,
+                        switch (way) {
+                            case RESTORED -> PlayLogData.Outcome.RESTORED;
+                            case GIVEN_UP -> PlayLogData.Outcome.GIVEN_UP;
+                        },
+                        dollars)));
     }
 
     /**

@@ -5,23 +5,33 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCues;
 import io.github.pkeppeler.deepcharter.pod.PodCuesTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,6 +45,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -223,6 +234,108 @@ public class PodHazardCuesTest {
                             || !String.valueOf(lost).equals(String.valueOf(contents.getArgs()[0]))) {
                         throw failure(helper, "the cue should carry the %s hull lost, it is %s", lost, said);
                     }
+                },
+                5);
+    }
+
+    /** Bricks in the rack of a shielded pod: more than a blast burns. */
+    private static final int BRICKS = 40;
+
+    private static void fitShield(Gas gas, ComponentTrack... others) {
+        MinecraftServer server = gas.level().getServer();
+        CharterId charter = CharterId.random();
+        PodComponents.register(gas.pod(), charter);
+        PodComponents.install(gas.pod(), ComponentItems.mint(server, ComponentTrack.HEAT_SHIELD, 3, charter));
+        for (ComponentTrack other : others) {
+            PodComponents.install(gas.pod(), ComponentItems.mint(server, other, 2, charter));
+        }
+        PodLining.modify(gas.pod(), state -> LiningStocks.state(0, BRICKS, 0, false, false));
+    }
+
+    /** The bricks sound at the pod's place, not from the pod. */
+    private static long bricksHeard(MockPlayer pilot) {
+        return pilot.soundsInTheWorld().stream()
+                .filter(id("pod.glaze_burn")::equals)
+                .count();
+    }
+
+    private static float blastAt(Gas gas) {
+        return GasHazard.damage(Depth.of(gas.level(), gas.pocket().getY()), PodComponents.radiatorRatio(gas.pod()));
+    }
+
+    /** The hull that was lost is {@code due}, and the shield burned the bricks for as much again, with one sound. */
+    private static void expectHalfSoaked(GameTestHelper helper, Gas gas, float due) {
+        float lost = gas.startHull() - gas.pod().hull();
+        expect(
+                helper,
+                Math.abs(lost - due) < 0.01f,
+                "the blast should cost %s hull past the shield, not %s",
+                due,
+                lost);
+        int burned = BRICKS - PodLining.of(gas.pod()).bricks();
+        int needed = (int) Math.ceil(due / PodHeatShieldTuning.DEFAULT.tier(3).hullPerBrick());
+        expect(helper, needed > 1, "the blast should burn more than one brick, to show that it sounds once");
+        expect(helper, burned == needed, "the shield should burn %s bricks, not %s", needed, burned);
+        long heard = bricksHeard(gas.pilot());
+        expect(helper, heard == 1, "one blast should sound the burning bricks once, not %s times", heard);
+    }
+
+    /** #2267: a vented pocket reaches the tier 3 heat shield, which soaks half of it. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aTierThreeHeatShieldSoaksHalfOfAVentedBlast(GameTestHelper helper) {
+        gasSite(
+                helper,
+                192,
+                gas -> {
+                    fitShield(gas);
+                    GasHazard.vent(gas.level(), gas.pocket());
+                },
+                gas -> expectHalfSoaked(helper, gas, blastAt(gas) / 2),
+                5);
+    }
+
+    /** #2267: the sounder of the pod that drilled the pocket bleeds it first, and the shield halves what is left. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aDrilledPocketIsBledBeforeTheShieldHalvesIt(GameTestHelper helper) {
+        gasSite(
+                helper,
+                240,
+                gas -> {
+                    fitShield(gas, ComponentTrack.SOUNDER);
+                    GasHazard.vent(gas.level(), gas.pocket(), gas.pod(), 1f);
+                },
+                gas -> {
+                    float blast = blastAt(gas);
+                    float due = PodSounder.drilledBlast(gas.pod(), blast) / 2;
+                    float halvedFirst = PodSounder.drilledBlast(gas.pod(), blast / 2);
+                    expect(
+                            helper,
+                            Math.abs(due - halvedFirst) > 0.5f,
+                            "the order should show: %s bled first, %s halved first",
+                            due,
+                            halvedFirst);
+                    expectHalfSoaked(helper, gas, due);
+                },
+                5);
+    }
+
+    /** #2267: a wreck's heat shield is dead, as in lava: a blast burns none of its bricks and sounds none. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aBlastBurnsNoBrickOfAWreck(GameTestHelper helper) {
+        gasSite(
+                helper,
+                288,
+                gas -> {
+                    fitShield(gas);
+                    gas.pod().damageHull(gas.pod().maxHull());
+                    expect(helper, Wrecks.isWreck(gas.pod()), "a pod with no hull left should be a wreck");
+                    GasHazard.vent(gas.level(), gas.pocket());
+                },
+                gas -> {
+                    int bricks = PodLining.of(gas.pod()).bricks();
+                    expect(helper, bricks == BRICKS, "the wreck should keep its %s bricks, it has %s", BRICKS, bricks);
+                    long heard = bricksHeard(gas.pilot());
+                    expect(helper, heard == 0, "a wreck's bricks sounded %s times", heard);
                 },
                 5);
     }
