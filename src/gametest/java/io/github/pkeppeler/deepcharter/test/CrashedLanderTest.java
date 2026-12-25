@@ -71,7 +71,8 @@ public class CrashedLanderTest {
     private static final int SOUTHERN_Z = 171_032;
     private static final int NORTHERN_Z = 171_096;
     private static final int GROUND = 70;
-    private static final int ROLLS = 400;
+    /** Enough that a mean over the whole hull, of chances under one in a hundred, is within an item or so. */
+    private static final int ROLLS = 20_000;
 
     /** A walker sees it from this far: the night's haze closes at 150 blocks. */
     private static final double SIGHT = 110;
@@ -240,13 +241,13 @@ public class CrashedLanderTest {
     public void aWholeWreckGivesMoreThanAPatchOfCratesAndLessThanALotAndOnlySalvage(GameTestHelper helper) {
         CrashSitePlan plan = plan(helper);
         Map<String, Double> whole = new TreeMap<>();
-        Map<BlockState, Integer> counts = new HashMap<>();
+        Map<Block, Integer> counts = new HashMap<>();
         blocks(helper, plan, CrashSite.at(plan, BlockPos.ZERO, 1)).values().stream()
                 .filter(CrashedLanderTest::ofTheWreck)
-                .forEach(state -> counts.merge(state, 1, Integer::sum));
-        counts.forEach((state, count) ->
-                mean(helper, state).forEach((item, mean) -> whole.merge(item, mean * count, Double::sum)));
-        Map<String, Double> crate = mean(helper, SurfaceBlocks.SALVAGE_CRATE.defaultBlockState());
+                .forEach(state -> counts.merge(state.getBlock(), 1, Integer::sum));
+        counts.forEach((block, count) ->
+                mean(helper, block).forEach((item, mean) -> whole.merge(item, mean * count, Double::sum)));
+        Map<String, Double> crate = mean(helper, SurfaceBlocks.SALVAGE_CRATE);
         LOGGER.info("[crashed-lander] a whole wreck gives {}; a crate gives {}", whole, crate);
         expect(helper, SALVAGE.containsAll(whole.keySet()), "it gives %s, more than salvage", whole.keySet());
         for (String metal : List.of("deepcharter:scrap_iron", "deepcharter:scrap_copper")) {
@@ -261,12 +262,12 @@ public class CrashedLanderTest {
         helper.succeed();
     }
 
-    /** The mean of each item {@code state} drops, by id, from its real loot table. */
-    private static Map<String, Double> mean(GameTestHelper helper, BlockState state) {
+    /** The mean of each item {@code block} drops, by id, from its real loot table; its state changes nothing here. */
+    private static Map<String, Double> mean(GameTestHelper helper, Block block) {
         Map<String, Double> mean = new TreeMap<>();
         BlockPos at = helper.absolutePos(BlockPos.ZERO);
         for (int roll = 0; roll < ROLLS; roll++) {
-            for (ItemStack drop : Block.getDrops(state, helper.getLevel(), at, null)) {
+            for (ItemStack drop : Block.getDrops(block.defaultBlockState(), helper.getLevel(), at, null)) {
                 // A count of 0 rolls an empty stack.
                 if (drop.isEmpty()) {
                     continue;

@@ -2,11 +2,11 @@
 down, in the wreck's own coordinates (X east, Y up, Z south; the lander's foot is at X 0, Z 0, and Y 0 is the ground's top block).
 
 It is seen from the road, which runs east and west to its north, so everything that says what it is lies across that view: the
-lander leans east with its nose in the air and its feet to the west, its parachute's lines run down from the nose to the canopy
+lander leans east with its nose in the air and its feet to the west, its parachute's lines run down from its side to the canopy
 on the ground, and the mast lies along the road on the near side, west of it.
 
-The lander is drawn upright and then turned by three shears (_lean). Each shear only slides rows of blocks along, so the turn
-moves every block to a place of its own: the skin has no hole and no doubled block, and a painted band stays a band.
+The lander is a shape round a leaning axis: each block asks how far up that axis it is and how far off it, so its outline, its
+painted bands and its hatch are straight lines at the lean, stepped as evenly as blocks allow.
 
 Everything of it breaks by hand and gives salvage (surface/LanderBlocks), so it uses no block of the colony kit, which does not
 break, and no display, which nothing can break. Struts at 45 degrees are blocks of their own.
@@ -17,12 +17,18 @@ import random
 from piece import AIR, Piece, State, state
 
 SEED = 471
-LEAN = math.degrees(math.atan(3 / 4))  # the lean whose shears repeat evenly, so the hull's steps do too
+SIN, COS = 0.6, 0.8  # its lean to the east, 37 degrees: the steps of a line at three to four repeat every few blocks
 # How far the lander's foot, the middle of its engine bell, stands above the ground block.
-FOOT = 4
-BODY_RADIUS = 4.6
-STAGE_RADIUS = 5.4
-STAGE_TOP, BODY_TOP, NOSE_TOP = 5, 14, 21
+FOOT = 5
+RADIUS = 4.6
+# Blocks up its axis from its foot: the engine bell hangs below, the hull runs straight from SKIRT to SHOULDER, and the nose comes
+# to a point at TIP, painted from CAP up.
+BELL, SKIRT, SHOULDER, CAP, TIP = -4.0, 0.5, 16.4, 21.4, 25.6
+BANDS = ((0.6, 2.0), (17.4, 18.8))  # painted red round the hull
+WINDOWS = (11.2, 13.7, 16.2)  # one straight line of round windows up each side
+HATCH = (7, 13)  # the rows of the hatch's sill and head
+HATCH_HALF = 3  # its frame stands this far either side of the axis, one block thick
+FACE = 4  # the blocks south and north of the axis that the hull's sides are flat on
 
 
 def hull(look: str) -> State:
@@ -45,13 +51,9 @@ def _round(v: float) -> int:
     return math.floor(v + 0.5)
 
 
-def _lean(u: int, v: int, w: int) -> tuple[int, int, int]:
-    """Where a block of the upright lander (u east, v up its axis, w south) stands once it leans LEAN degrees to the east."""
-    slide, lift = math.tan(math.radians(LEAN) / 2), math.sin(math.radians(LEAN))
-    u += _round(slide * v)
-    v -= _round(lift * u)
-    u += _round(slide * v)
-    return u, v + FOOT, w
+def _lean(u: float, v: float) -> tuple[int, int]:
+    """The X and Y of the block v up the lander's axis and u off it, on the side the nose leans to."""
+    return _round(u * COS + v * SIN), _round(v * COS - u * SIN) + FOOT
 
 
 def lander() -> Piece:
@@ -59,7 +61,7 @@ def lander() -> Piece:
     _furrow(p, rng)
     _hull(p, rng)
     _legs(p)
-    _canopy(p, rng)
+    _canopy(p)
     _spill(p, rng)
     return p
 
@@ -88,75 +90,68 @@ def _furrow(p: Piece, rng: random.Random) -> None:
 
 # -------------------------------------------------------------------------------------------------------------- the lander
 
-def _radius(v: int) -> float:
-    if v < 0:
-        return 2.6
-    if v < 2:
-        return 1.8
-    if v <= STAGE_TOP:
-        return STAGE_RADIUS
-    if v <= BODY_TOP:
-        return BODY_RADIUS
-    return (4.6, 4.2, 3.7, 3.1, 2.3, 1.5, 0.8)[v - BODY_TOP - 1]
+def _radius(v: float) -> float:
+    if v < SKIRT:
+        return 1.7 + 2.1 * ((SKIRT - v) / (SKIRT - BELL)) ** 0.8
+    if v <= SHOULDER:
+        return RADIUS
+    return max(0.0, RADIUS * (1 - ((v - SHOULDER) / (TIP - SHOULDER)) ** 1.15))
 
 
-def _hatch(u: int, v: int, w: int) -> str:
-    """Where a skin block is in the cargo hatch, square in the side toward the road and torn open: its "door", its "rim" or ""."""
-    if w > -3 or abs(u) > 3 or not 6 <= v <= 9:
+def _hatch(x: int, y: int, w: int) -> str:
+    """Whether a block of the hull is in the cargo hatch, in the side toward the road: its "frame", the "way" in or "". Its sill and
+    head are level and its sides step as the hull's do, so it is four straight edges."""
+    sill, head = HATCH
+    aside = abs(x - _round((y - FOOT) * SIN / COS))
+    if w > -3 or aside > HATCH_HALF or not sill <= y <= head:
         return ""
-    return "rim" if abs(u) == 3 or v == 9 else "door"
-
-
-# One row of round windows under the nose, all the way round.
-WINDOWS = {(4, 0), (3, 3), (0, 4), (-3, 3), (-4, 0), (-3, -3), (0, -4), (3, -3)}
-WINDOW_ROW = 12
+    return "frame" if aside == HATCH_HALF or y in HATCH else "way"
 
 
 def _hull(p: Piece, rng: random.Random) -> None:
-    for v in range(-2, NOSE_TOP + 1):
-        r = _radius(v)
-        reach = math.ceil(r)
-        for u in range(-reach, reach + 1):
-            for w in range(-reach, reach + 1):
+    windows = {(*_lean(0, v), side * FACE) for v in WINDOWS for side in (-1, 1)}
+    for x in range(-12, 26):
+        for y in range(-6, 30):
+            v, u = x * SIN + (y - FOOT) * COS, x * COS - (y - FOOT) * SIN
+            if not BELL <= v <= TIP:
+                continue
+            r = _radius(v)
+            for w in range(-5, 6):
                 d = math.hypot(u, w)
-                if v in range(2, STAGE_TOP + 1):
-                    d = max(abs(u), abs(w), (abs(u) + abs(w)) * 0.72)  # the stage under it is eight-sided
                 if d > r:
                     continue
-                at = _lean(u, v, w)
-                skin = d > r - 1.05
-                if v < 2:
+                # A skin two blocks deep where it slopes, so no corner of it opens.
+                skin = d > r - 1.3 or math.hypot(u, w) > _radius(v + 1) - 0.4
+                if v < SKIRT:
                     if skin:
-                        p.set(*at, hull("scorched"))
-                elif skin and _hatch(u, v, w) != "door":
-                    p.set(*at, hull(_look(u, v, w)))
-                elif v in (2, 5, 10, 14) or v > 16:
-                    p.set(*at, hull("frame"))
-                elif 6 <= v <= 9:
-                    _bay(p, rng, at, u, v, w)
-    x, y, z = _lean(0, NOSE_TOP, 0)
-    p.set(x + 1, y + 1, z, strut("up_east", heavy=False))
+                        p.set(x, y, w, hull("pale" if v < BELL + 1.1 else "scorched"))
+                elif skin and _hatch(x, y, w) != "way":
+                    p.set(x, y, w, hull("porthole" if (x, y, w) in windows else _look(x, y, w, v)))
+                elif v < SKIRT + 1.3 or y in HATCH or v > SHOULDER - 1.3:
+                    p.set(x, y, w, hull("frame"))
+                elif HATCH[0] < y < HATCH[1]:
+                    _bay(p, rng, (x, y, w), u)
+    # The light on its nose still burns: without it the red cap is lost in the night, and the hull looks cut off short.
+    x, y = _lean(0, TIP)
+    p.set(x, y, 0, hull("lamp"))
 
 
-def _look(u: int, v: int, w: int) -> str:
-    if v <= STAGE_TOP:
-        return "hazard" if v == STAGE_TOP else "scorched" if v == 2 else "red"
-    if v > BODY_TOP:
-        return "red"
-    if v == WINDOW_ROW and (u, w) in WINDOWS:
-        return "porthole"
-    if _hatch(u, v, w):
+def _look(x: int, y: int, w: int, v: float) -> str:
+    if _hatch(x, y, w):
         return "hazard"
-    return "scorched" if v == STAGE_TOP + 1 and (u * 7 + w * 3) % 4 == 0 else "pale"
+    if v >= CAP or any(low <= v < high for low, high in BANDS):
+        return "red"
+    return "pale"
 
 
-def _bay(p: Piece, rng: random.Random, at, u: int, v: int, w: int) -> None:
-    """The cargo bay, seen through the hatch: crates still racked on the deck, and one lamp still burning at the back."""
-    if (u, v, w) == (-1, 9, 0):
+def _bay(p: Piece, rng: random.Random, at, u: float) -> None:
+    """The cargo bay, seen through the hatch: crates still on the deck, and one lamp still burning over them."""
+    x, y, w = at
+    if y == HATCH[1] - 1 and w == -1 and abs(u) < 0.5:
         p.set(*at, hull("lamp"))
-    elif v == 6 and w == -3 and -3 < u < 1 or (u, v, w) == (-1, 7, -3):
+    elif w == -3 and abs(u) < 1.7 and y == HATCH[0] + 1:
         p.set(*at, crate(rng.choice(("north", "south", "east", "west"))))
-    elif w > 1 or abs(u) > 2:
+    elif w > 1 or abs(u) > 2.8:
         p.set(*at, hull("frame"))
 
 
@@ -164,7 +159,7 @@ def _legs(p: Piece) -> None:
     """Four legs, each an A of two struts on one foot. The west one hangs in the air where the lander tipped off it, the north and
     south ones stand, and the east one has folded under it and sticks out of the dirt."""
     # West: out from the stage's upper side, a knee, and its foot on edge.
-    x, y, _ = _lean(-6, 3, 0)
+    x, y = _lean(-5.2, 2.5)
     for z in (-2, 2):
         for i in range(4):
             p.set(x - i, y, z, strut("x"))
@@ -174,12 +169,13 @@ def _legs(p: Piece) -> None:
     # North and south: down and out to a foot on the ground.
     for side, run in ((-1, "up_south"), (1, "up_north")):
         for u in (-2, 2):
-            x, y, z = _lean(u, 4, 6 * side)
+            x, y = _lean(u, 2.5)
+            z = 5 * side
             while y > 1:
                 if p.get(x, y, z) is None:
                     p.set(x, y, z, strut(run))
                 y, z = y - 1, z + side
-        _foot(p, _lean(0, 4, 0)[0], (_lean(0, 4, 0)[1] + 5) * side)
+        _foot(p, _lean(0, 2.5)[0], (_lean(0, 2.5)[1] + 4) * side)
     # East: snapped, both ends showing.
     for z in (-2, 2):
         for i in range(3):
@@ -198,40 +194,40 @@ def _foot_on_edge(p: Piece, x: int, y: int) -> None:
             p.set(x, y + dy, dz, hull("hazard"))
 
 
-CANOPY = (21, 1)  # its middle
-SLACK = 6
+# The parachute's crown lines meet here, on the ground east of the nose, and its cloth fans out from here toward the road's far end.
+HARNESS = (4.6, 11.0)  # where they leave the hull: blocks off its axis and up it
+CANOPY = (21, 0)
+CANOPY_LENGTH, CANOPY_HALF_ANGLE, CANOPY_TURN = 12.0, 48, -20
+GORES = 7
 
 
-def _canopy(p: Piece, rng: random.Random) -> None:
-    """The parachute, down east of the nose: gores of two colours, half collapsed, and the lines to it from the nose."""
+def _canopy(p: Piece) -> None:
+    """The parachute, flat on the ground: gores of two colours that run to one point, its hem heaped where the wind left it, and the
+    lines from the hull to that point."""
     cx, cz = CANOPY
-    for x in range(cx - 7, cx + 8):
-        for z in range(cz - 7, cz + 8):
-            d = math.hypot(x - cx, (z - cz) * 1.1)
-            if d > 6.6 or p.get(x, 1, z) is not None:
+    reach = math.ceil(CANOPY_LENGTH)
+    for x in range(cx, cx + reach + 1):
+        for z in range(cz - reach, cz + reach + 1):
+            d, turn = math.hypot(x - cx, z - cz), math.degrees(math.atan2(z - cz, x - cx)) - CANOPY_TURN
+            gore = (turn + CANOPY_HALF_ANGLE) / (2 * CANOPY_HALF_ANGLE) * GORES
+            if not 0 <= gore < GORES or p.get(x, 0, z) is not None or p.get(x, 1, z) is not None:
                 continue
-            turn = (math.atan2(z - cz, x - cx) / (2 * math.pi) * 8) % 8
-            colour = "orange" if int(turn) % 2 else "pale"
-            height = max(0, round(3.4 * math.cos(min(1.0, d / 6.6) * math.pi / 2) - 0.6 * rng.random()))
-            for y in range(1, height + 1):
-                if y >= height - 1:
-                    p.set(x, y, z, canopy(colour, True))
-            if height == 0 and rng.random() < 0.9:
-                p.set(x, 1, z, canopy(colour, False))
-    x, y, _ = _lean(0, NOSE_TOP, 0)
+            # Each gore's hem bows out between its seams.
+            hem = CANOPY_LENGTH - 1.6 * abs(gore % 1 - 0.5) * 2
+            if d <= hem:
+                p.set(x, 1, z, canopy("pale" if int(gore) % 2 else "orange", d > hem - 1.5))
+    # Taut from the hull's underside, clear of the nose, so its point stands out against the sky.
     for z in (-1, 1):
-        # Slack: it hangs straight from the nose, then runs out to the cloth.
-        for i in range(1, SLACK + 1):
-            p.set(x + 1, y - i, z, strut("y", heavy=False))
-        i = 1
-        while p.get(x + 1 + i, y - SLACK - i, z) is None and y - SLACK - i > 0:
-            p.set(x + 1 + i, y - SLACK - i, z, strut("up_west", heavy=False))
-            i += 1
+        x, y = _lean(HARNESS[0], HARNESS[1])
+        while y > 0:
+            if p.get(x, y, z) is None:
+                p.set(x, y, z, strut("up_west", heavy=False))
+            x, y = x + 1, y - 1
 
 
 def _spill(p: Piece, rng: random.Random) -> None:
     """Crates that fell from the hatch, on the ground under it."""
-    for x, z in ((5, -8), (4, -11), (8, -9), (1, -12)):
+    for x, z in ((8, -8), (9, -10), (7, -6), (11, -5)):
         if p.get(x, 1, z) is None and p.get(x, 0, z) is None:
             p.set(x, 1, z, crate(rng.choice(("north", "south", "east", "west"))))
     for x, z, look in ((-4, -10, "pale"), (-3, -10, "pale"), (-4, -11, "pale"), (-3, -11, "hazard"), (11, -7, "red"), (12, -7, "red")):
@@ -240,9 +236,9 @@ def _spill(p: Piece, rng: random.Random) -> None:
 
 # ---------------------------------------------------------------------------------------------------------------- the mast
 
-MAST_FOOT, MAST_Z = -40, -12
-# The mast in sections from its foot: how many blocks wide, how many bays of bracing.
-SECTIONS = ((7, 2, "pale"), (5, 2, "red"), (3, 3, "pale"))
+MAST_FOOT, MAST_Z = -46, -12
+# The mast in sections from its foot: how many blocks wide, how many bays of bracing. Pale rails, with a red collar at each bay.
+SECTIONS = ((7, 2), (5, 2), (3, 2))
 
 
 def mast() -> Piece:
@@ -250,57 +246,57 @@ def mast() -> Piece:
     between them but for the bracing, with the crown wheel still on its end and its feet torn off the footing."""
     p = Piece("mast")
     x, wheel_at = MAST_FOOT, 0
-    for wide, bays, paint in SECTIONS:
+    for wide, bays in SECTIONS:
         half, inner = wide // 2, wide - 2
         for bay in range(bays):
-            _collar(p, x, wide, paint)
+            _collar(p, x, wide)
             for i in range(1, inner + 1):
                 for y in (1, wide):
                     for z in (MAST_Z - half, MAST_Z + half):
-                        p.set(x + i, y, z, strut("x", paint))
+                        p.set(x + i, y, z, strut("x", "pale"))
                 # One brace across each side of the bay, the other way in the next.
                 k = i if bay % 2 else inner + 1 - i
                 rise = "up_east" if bay % 2 else "up_west"
                 slant = "south_east" if bay % 2 else "north_east"
                 for z in (MAST_Z - half, MAST_Z + half):
-                    p.set(x + i, 1 + k, z, strut(rise, paint, False))
+                    p.set(x + i, 1 + k, z, strut(rise, "pale", False))
                 for y in (1, wide):
-                    p.set(x + i, y, MAST_Z - half + k, strut(slant, paint, False))
+                    p.set(x + i, y, MAST_Z - half + k, strut(slant, "pale", False))
             x += inner + 1
         wheel_at = x
-    _collar(p, wheel_at, 3, "pale")
+    _collar(p, wheel_at, 3)
     _wheel(p, wheel_at + 1)
     _feet(p)
     return p
 
 
-def _collar(p: Piece, x: int, wide: int, paint: str) -> None:
+def _collar(p: Piece, x: int, wide: int) -> None:
     half = wide // 2
     for k in range(wide):
         for y in (1, wide):
-            p.set(x, y, MAST_Z - half + k, strut("z", paint))
+            p.set(x, y, MAST_Z - half + k, strut("z", "red"))
         for z in (MAST_Z - half, MAST_Z + half):
             if 0 < k < wide - 1:
-                p.set(x, 1 + k, z, strut("y", paint))
+                p.set(x, 1 + k, z, strut("y", "red"))
 
 
 def _wheel(p: Piece, x: int) -> None:
-    """The crown wheel, standing on its rim: a ring round a hub on four spokes."""
-    for dx in range(0, 5):
-        for dy in range(0, 5):
-            d = math.hypot(dx - 2, dy - 2)
-            if 1.9 < d < 2.5:
-                p.set(x + dx, 1 + dy, MAST_Z, hull("frame"))
+    """The crown wheel, standing on its rim: a pale rim round a hub on four spokes."""
+    for dx in range(0, 7):
+        for dy in range(0, 7):
+            d = math.hypot(dx - 3, dy - 3)
+            if 2.5 < d < 3.5:
+                p.set(x + dx, 1 + dy, MAST_Z, hull("pale"))
             elif d < 0.5:
-                p.set(x + dx, 1 + dy, MAST_Z, hull("hazard"))
-            elif d < 1.9 and (dx == 2 or dy == 2):
-                p.set(x + dx, 1 + dy, MAST_Z, strut("x" if dy == 2 else "y", heavy=False))
+                p.set(x + dx, 1 + dy, MAST_Z, hull("red"))
+            elif d <= 2.5 and (dx == 3 or dy == 3):
+                p.set(x + dx, 1 + dy, MAST_Z, strut("x" if dy == 3 else "y", heavy=False))
 
 
 def _feet(p: Piece) -> None:
     """The footing's four stubs west of the mast's foot, bent the way it fell."""
     for z in (MAST_Z - 3, MAST_Z + 3):
-        for x in (MAST_FOOT - 5, MAST_FOOT - 2):
+        for x in (MAST_FOOT - 2,):
             p.set(x, 1, z, hull("hazard"))
             p.set(x, 2, z, strut("y", "red"))
             p.set(x + 1, 3, z, strut("up_east", "red"))
@@ -322,12 +318,15 @@ def _outline(columns: set[tuple[int, int]]) -> list[tuple[int, int]]:
     return half(ordered) + half(ordered[::-1])
 
 
+OPEN = 6  # the ground is levelled and cleared this far past each piece on the road's side, so no stalk stands in the view
+
+
 def layout(placed: list[dict], pieces: list[Piece]) -> dict:
     """The layout file's `lander`, from the lander's foot: the two pieces, the box of columns each is levelled on, and the corners
     of the ground the two take together, which the builder looks for a place for."""
     areas = []
     for piece in pieces:
         xs, zs = [x for x, _, _ in piece.blocks], [z for _, _, z in piece.blocks]
-        areas.append({"from": [min(xs), 0, min(zs)], "to": [max(xs), 0, max(zs)]})
+        areas.append({"from": [min(xs), 0, min(zs) - OPEN], "to": [max(xs), 0, max(zs)]})
     corners = _outline({(x, z) for piece in pieces for x, _, z in piece.blocks})
     return {"pieces": placed, "areas": areas, "outline": [[x, 0, z] for x, z in corners]}

@@ -21,9 +21,21 @@ class LanderTest(unittest.TestCase):
     def setUp(self):
         self.pieces = [lander.lander(), lander.mast()]
 
-    def test_the_lean_moves_every_block_to_a_place_of_its_own(self):
-        upright = [(u, v, w) for u in range(-9, 10) for v in range(-3, 24) for w in range(-2, 3)]
-        self.assertEqual(len({lander._lean(*cell) for cell in upright}), len(upright))
+    def test_the_hull_has_no_hole_but_its_hatch(self):
+        """Air let in from outside, through faces only, does not reach the axis once the hatch is shut."""
+        blocks = lander.lander().blocks
+        solid = {cell for cell, (name, _) in blocks.items() if name == OWN[0]}
+        solid |= {(x, y, w) for x in range(-12, 26) for y in range(-6, 30) for w in (-3, -4) if lander._hatch(x, y, w) == "way"}
+        axis = (*lander._lean(0, 7), 0)
+        self.assertNotIn(axis, solid)
+        seen, queue = {axis}, [axis]
+        while queue:
+            x, y, z = queue.pop()
+            self.assertLess(abs(z), 6, "the bay is open to the outside")
+            for cell in ((x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1)):
+                if cell not in seen and cell not in solid:
+                    seen.add(cell)
+                    queue.append(cell)
 
     def test_it_is_made_of_nothing_a_player_cannot_break(self):
         for piece in self.pieces:

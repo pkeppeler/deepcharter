@@ -61,9 +61,9 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
     private static final double LOOK_REACH = 110;
 
     /** What a walker sees of it first: the lander's windows, this far east of its foot and above it. */
-    private static final int WINDOWS_EAST = 6;
+    private static final int WINDOWS_EAST = 7;
 
-    private static final int WINDOWS_UP = 13;
+    private static final int WINDOWS_UP = 15;
 
     /** A walker's eyes over the road's ground block. */
     private static final double EYES = 2.6;
