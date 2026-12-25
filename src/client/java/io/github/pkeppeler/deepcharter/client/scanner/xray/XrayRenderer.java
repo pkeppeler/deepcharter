@@ -49,8 +49,7 @@ import org.jspecify.annotations.Nullable;
  * Draws the 3D view of the mine (#2292) to a texture that the screen shows, the way the game draws an entity in a
  * screen. The buffers stay on the graphics card, and nothing is drawn again while neither the eye nor the mine moves.
  *
- * <p>Nothing is sorted. What has been dug hides what is behind it; the walls of caves are all but one colour, so
- * their order does not show; the brightest ore shows; and the shell adds light, in any order.
+ * <p>Nothing is sorted: each kind of shape blends so that its order does not show (ADR 0249).
  */
 final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
     private static final float NEAR = 0.5f;
@@ -291,15 +290,9 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
         // pixels never fades.
         GpuBufferSlice shell = transforms(
                 view, new Vector4f(1), new Vector3f(height, (float) look.shellPixels(), look.shellFarPercent() / 100f));
-        GpuBufferSlice marks = transforms(
-                view,
-                new Vector4f((float) look.markGonePixels(), (float) look.markFullPixels(), height, SQUARE),
-                new Vector3f(0, 0, look.markGlowPercent() / 100f));
+        GpuBufferSlice marks = fading(view, look, SQUARE, height);
         GpuBufferSlice trail = lasting(view, look.tunnelPixels(), SQUARE, 100, width, height);
-        GpuBufferSlice gas = transforms(
-                view,
-                new Vector4f((float) look.markGonePixels(), (float) look.markFullPixels(), height, ROUND),
-                new Vector3f(0, 0, look.markGlowPercent() / 100f));
+        GpuBufferSlice gas = fading(view, look, ROUND, height);
         GpuBufferSlice finds = lasting(view, look.findPixels(), DIAMOND, look.markGlowPercent(), width, height);
         List<Step> steps = new ArrayList<>(List.of(
                 new Step(SOLID, plain, List.of(Layer.NEAR_SOLID), List.of(Layer.FAR_SOLID)),
@@ -319,6 +312,14 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
         steps.add(new Step(SIGNS, gas, List.of(Layer.NEAR_GAS), List.of(Layer.FAR_GAS)));
         steps.add(new Step(SIGNS, finds, List.of(Layer.FINDS), List.of(Layer.FINDS)));
         return steps;
+    }
+
+    /** For marks of {@code shape} that fade out with the distance. */
+    private static GpuBufferSlice fading(Matrix4f view, XrayLook look, float shape, int height) {
+        return transforms(
+                view,
+                new Vector4f((float) look.markGonePixels(), (float) look.markFullPixels(), height, shape),
+                new Vector3f(0, 0, look.markGlowPercent() / 100f));
     }
 
     /** For marks of {@code shape} that are never under {@code least} pixels wide and never fade. */
@@ -343,7 +344,7 @@ final class XrayRenderer extends PictureInPictureRenderer<XrayRenderState> {
         float half = XrayRegion.BLOCKS / 2f;
         List<InSight> found = new ArrayList<>();
         model.regions().long2ObjectEntrySet().fastForEach(entry -> {
-            Vec3 middle = XrayModel.middle(entry.getLongKey());
+            Vec3 middle = XrayRegion.middle(entry.getLongKey());
             float x = (float) (middle.x - model.anchor().getX());
             float y = (float) (middle.y - model.anchor().getY());
             float z = (float) (middle.z - model.anchor().getZ());

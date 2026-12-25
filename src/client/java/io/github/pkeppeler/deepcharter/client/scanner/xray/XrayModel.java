@@ -44,7 +44,7 @@ public final class XrayModel implements AutoCloseable {
     private final BlockPos anchor;
     private final XrayLook look;
 
-    /** The shapes of the cubes of each region, and its buffer once it has one. */
+    /** The shapes of the cubes of each region. */
     private final Long2ObjectOpenHashMap<Map<Long, Mesh>> meshes = new Long2ObjectOpenHashMap<>();
 
     private final Long2ObjectOpenHashMap<XrayRegion> regions = new Long2ObjectOpenHashMap<>();
@@ -141,7 +141,8 @@ public final class XrayModel implements AutoCloseable {
         changed.keySet()
                 .longStream()
                 .boxed()
-                .sorted(Comparator.comparingDouble(region -> middle(region).distanceToSqr(middle)))
+                .sorted(Comparator.comparingDouble(
+                        region -> XrayRegion.middle(region).distanceToSqr(middle)))
                 .forEach(region -> waiting.add(region.longValue()));
         work = work.plus(0, 0, System.nanoTime() - start, 0, 0);
     }
@@ -171,10 +172,7 @@ public final class XrayModel implements AutoCloseable {
 
     /** Whether open space lies near {@code pos}, as {@link XrayOre#NEAR} has it. */
     public boolean isNearSpace(BlockPos pos) {
-        XraySpace round = new XraySpace(
-                SectionPos.asLong(pos),
-                section -> space(
-                        Optional.ofNullable(meshes.get(XrayRegion.of(section))).orElse(Map.of()), section));
+        XraySpace round = new XraySpace(SectionPos.asLong(pos), this::spaceNow);
         return round.isNear(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
     }
 
@@ -261,6 +259,11 @@ public final class XrayModel implements AutoCloseable {
         return mesh == null ? 0 : mesh.space();
     }
 
+    /** The {@link XraySpace} bits of the cube {@code section}, as the shapes held now have it. */
+    private long spaceNow(long section) {
+        return space(meshes.getOrDefault(XrayRegion.of(section), Map.of()), section);
+    }
+
     /** The open space of {@code section} has changed: the regions beside it with ore near it are laid out again. */
     private void layOutBeside(long region, long section) {
         around(section, beside -> {
@@ -277,7 +280,7 @@ public final class XrayModel implements AutoCloseable {
     private static void around(long section, LongConsumer each) {
         for (int i = 0; i < 27; i++) {
             if (i != 13) {
-                each.accept(SectionPos.offset(section, i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1));
+                each.accept(XraySpace.neighbour(section, i));
             }
         }
     }
@@ -296,8 +299,7 @@ public final class XrayModel implements AutoCloseable {
                             SectionPos.x(region) * side + x,
                             SectionPos.y(region) * side + y,
                             SectionPos.z(region) * side + z);
-                    long bits = space(
-                            Optional.ofNullable(meshes.get(XrayRegion.of(cube))).orElse(Map.of()), cube);
+                    long bits = spaceNow(cube);
                     if (bits != 0) {
                         space.put(cube, bits);
                     }
@@ -318,7 +320,7 @@ public final class XrayModel implements AutoCloseable {
                 source.cube(beside).ifPresent(cube -> ground.put(beside, cube));
             }
         });
-        Map<Long, Mesh> before = Optional.ofNullable(meshes.get(region)).orElse(Map.of());
+        Map<Long, Mesh> before = meshes.getOrDefault(region, Map.of());
         XrayPalette palette = source.palette();
         Long2LongOpenHashMap beside = spaceBeside(region);
         work = work.plus(cubes.size(), 0, 0, 0, 0);
@@ -361,15 +363,6 @@ public final class XrayModel implements AutoCloseable {
                 palette,
                 look);
         return new Done(after, built, System.nanoTime() - start);
-    }
-
-    /** The middle of the region {@code region}, in world blocks. */
-    static Vec3 middle(long region) {
-        double half = XrayRegion.BLOCKS / 2.0;
-        return new Vec3(
-                SectionPos.x(region) * XrayRegion.BLOCKS + half,
-                SectionPos.y(region) * XrayRegion.BLOCKS + half,
-                SectionPos.z(region) * XrayRegion.BLOCKS + half);
     }
 
     @Override

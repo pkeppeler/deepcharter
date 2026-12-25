@@ -19,8 +19,13 @@ final class XraySpace {
     /** Of the cube {@code section}; {@code spaceOf} gives the bits of a cube, 0 for one not known. */
     XraySpace(long section, LongUnaryOperator spaceOf) {
         for (int i = 0; i < round.length; i++) {
-            round[i] = spaceOf.applyAsLong(SectionPos.offset(section, i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1));
+            round[i] = spaceOf.applyAsLong(neighbour(section, i));
         }
+    }
+
+    /** The {@code i}th of the 27 cubes at and round {@code section}; 13 is the cube itself. */
+    static long neighbour(long section, int i) {
+        return SectionPos.offset(section, i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1);
     }
 
     static int bit(int x, int y, int z) {

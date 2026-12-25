@@ -944,38 +944,45 @@ public final class ExploredViewScreen extends Screen {
             line(graphics, pane, corners.get(i), corners.get((i + 1) % corners.size()), colour);
         }
         Component north = Component.translatable("screen.deepcharter.explored.north");
-        xray.seen(middle3d(), corners.get(0).lerp(corners.get(1), 0.5), pane.height())
+        xray.camera(middle3d())
+                .seen(corners.get(0).lerp(corners.get(1), 0.5), pane.height())
                 .ifPresent(at -> labels.place(
                         north,
                         (int) (pane.middleX() + at.x) - labels.width(north) / 2,
                         (int) (pane.middleY() + at.y) - LETTERS - CLEAR));
     }
 
-    /** The place of the pod, through which the post goes that shows the depth. */
-    private BlockPos post() {
-        return pod().map(PodEntity::blockPosition).orElse(crosshair);
+    /**
+     * The post through the pod that shows the depth: from sea level, or the pod over it, to the lowest that is known.
+     */
+    private record Post(BlockPos pod, int top, int bottom) {
+        Vec3 at(double height) {
+            return new Vec3(pod.getX() + 0.5, height, pod.getZ() + 0.5);
+        }
     }
 
-    /** The post, from sea level, or the pod over it, to the lowest that is known. */
+    private Post post() {
+        BlockPos at = pod().map(PodEntity::blockPosition).orElse(crosshair);
+        return new Post(at, Math.max(Depth.of(level(), 0), at.getY()), Math.min(ClientExplored.lowest(), at.getY()));
+    }
+
     private void post(GuiGraphicsExtractor graphics, Pane pane) {
-        BlockPos at = post();
-        double top = Math.max(Depth.of(level(), 0), at.getY());
-        double bottom = Math.min(ClientExplored.lowest(), at.getY());
+        Post post = post();
         line(
                 graphics,
                 pane,
-                new Vec3(at.getX() + 0.5, top, at.getZ() + 0.5),
-                new Vec3(at.getX() + 0.5, bottom, at.getZ() + 0.5),
+                post.at(post.top()),
+                post.at(post.bottom()),
                 XrayLook.current().postColor());
     }
 
     /** Marks depths on the post, as far apart as there is room for. */
     private void depths(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels) {
-        BlockPos at = post();
+        Post post = post();
         int surface = Depth.of(level(), 0);
-        int lowest = Math.min(ClientExplored.lowest(), at.getY());
-        Vec3 near = new Vec3(at.getX() + 0.5, Math.clamp(y, lowest, Math.max(surface, at.getY())), at.getZ() + 0.5);
-        double perBlock = xray.line(middle3d(), near, near.add(0, 1, 0), pane.height())
+        Vec3 near = post.at(Math.clamp(y, post.bottom(), post.top()));
+        double perBlock = xray.camera(middle3d())
+                .line(near, near.add(0, 1, 0), pane.height())
                 .map(ends -> Math.hypot(ends.getLast().x - ends.getFirst().x, ends.getLast().y - ends.getFirst().y))
                 .orElse(0.0);
         Optional<Integer> step = Arrays.stream(RULER_STEPS)
@@ -985,30 +992,27 @@ public final class ExploredViewScreen extends Screen {
         if (step.isEmpty()) {
             return;
         }
-        int highest = Math.max(surface, at.getY());
         // From the first whole step at or under the top, which is over sea level where the pod is.
-        for (int depth = -Math.floorDiv(highest - surface, step.get()) * step.get();
-                surface - depth >= lowest;
+        for (int depth = -Math.floorDiv(post.top() - surface, step.get()) * step.get();
+                surface - depth >= post.bottom();
                 depth += step.get()) {
             int row = surface - depth;
-            xray.seen(middle3d(), new Vec3(near.x, row + 0.5, near.z), pane.height())
-                    .ifPresent(on -> {
-                        int px = (int) Math.floor(pane.middleX() + on.x);
-                        int py = (int) Math.floor(pane.middleY() + on.y);
-                        graphics.fill(
-                                px - 2, py, px + 3, py + 1, XrayLook.current().postColor());
-                        Component label = depth(row);
-                        int beside = 3 * CLEAR;
-                        if (!labels.place(label, px + beside, py - LETTERS / 2)) {
-                            labels.place(label, px - beside - labels.width(label), py - LETTERS / 2);
-                        }
-                    });
+            seenAt(pane, post.at(row + 0.5)).ifPresent(on -> {
+                int px = on.x();
+                int py = on.y();
+                graphics.fill(px - 2, py, px + 3, py + 1, XrayLook.current().postColor());
+                Component label = depth(row);
+                int beside = 3 * CLEAR;
+                if (!labels.place(label, px + beside, py - LETTERS / 2)) {
+                    labels.place(label, px - beside - labels.width(label), py - LETTERS / 2);
+                }
+            });
         }
     }
 
     /** A line one pixel wide between two places of the mine, over all that is drawn of it. */
     private void line(GuiGraphicsExtractor graphics, Pane pane, Vec3 from, Vec3 to, int colour) {
-        xray.line(middle3d(), from, to, pane.height()).ifPresent(ends -> {
+        xray.camera(middle3d()).line(from, to, pane.height()).ifPresent(ends -> {
             Vec2 first = ends.getFirst();
             Vec2 last = ends.getLast();
             graphics.pose().pushMatrix();
@@ -1323,13 +1327,18 @@ public final class ExploredViewScreen extends Screen {
                 .reversed();
     }
 
+    /** Where {@code place} is seen in the 3D view in {@code pane}, or empty when it is behind the eye. */
+    private Optional<ScreenPosition> seenAt(Pane pane, Vec3 place) {
+        return xray.camera(middle3d())
+                .seen(place, pane.height())
+                .map(at -> new ScreenPosition(
+                        (int) Math.floor(pane.middleX() + at.x), (int) Math.floor(pane.middleY() + at.y)));
+    }
+
     /** The middle of the icon of a waypoint at {@code pos}, or {@link #UNSEEN}. */
     private ScreenPosition iconAt(Pane pane, BlockPos pos) {
         if (is3d(pane)) {
-            return xray.seen(middle3d(), Vec3.atCenterOf(pos), pane.height())
-                    .map(at -> new ScreenPosition(
-                            (int) Math.floor(pane.middleX() + at.x), (int) Math.floor(pane.middleY() + at.y)))
-                    .orElse(UNSEEN);
+            return seenAt(pane, Vec3.atCenterOf(pos)).orElse(UNSEEN);
         }
         return new ScreenPosition(
                 screenX(pane, pane.plane().across(pos) + 0.5),

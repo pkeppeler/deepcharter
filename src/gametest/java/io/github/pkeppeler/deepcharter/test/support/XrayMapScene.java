@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -26,7 +27,7 @@ import net.minecraft.network.chat.Component;
  * @param crews the middle of the mate's, where the mate stands
  */
 public record XrayMapScene(BlockPos ground, BlockPos own, BlockPos crews, MockPlayer mate) {
-    public static final MapFeatures WITHOUT = new MapFeatures(true, true, true, true, false);
+    private static final MapFeatures WITHOUT = new MapFeatures(true, true, true, true, false);
 
     /** Sets the scene but for the x-ray part. */
     // seats-pod: on the platform, with nothing carved before
@@ -114,11 +115,13 @@ public record XrayMapScene(BlockPos ground, BlockPos own, BlockPos crews, MockPl
     }
 
     public static String hover(ClientGameTestContext context, ExploredViewScreen map, BlockPos pos) {
-        return context.computeOnClient(client -> {
-            ScreenRectangle at = map.onScreen(pos);
-            return map.hover(at.left() + 0.5, at.top() + 0.5)
-                    .map(Component::getString)
-                    .orElse("nothing");
-        });
+        return context.computeOnClient(
+                client -> hoverNow(map, pos).map(Component::getString).orElse("nothing"));
+    }
+
+    /** What the map says of {@code pos} with the pointer on it. Client thread. */
+    public static Optional<Component> hoverNow(ExploredViewScreen map, BlockPos pos) {
+        ScreenRectangle at = map.onScreen(pos);
+        return map.hover(at.left() + 0.5, at.top() + 0.5);
     }
 }

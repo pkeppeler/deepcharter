@@ -20,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.phys.Vec3;
 import org.lwjgl.system.MemoryUtil;
 
 /**
@@ -75,6 +76,15 @@ final class XrayRegion {
                 Math.floorDiv(SectionPos.x(section), CUBES),
                 Math.floorDiv(SectionPos.y(section), CUBES),
                 Math.floorDiv(SectionPos.z(section), CUBES));
+    }
+
+    /** The middle of the region {@code region}, in world blocks. */
+    static Vec3 middle(long region) {
+        double half = BLOCKS / 2.0;
+        return new Vec3(
+                SectionPos.x(region) * BLOCKS + half,
+                SectionPos.y(region) * BLOCKS + half,
+                SectionPos.z(region) * BLOCKS + half);
     }
 
     /**

@@ -333,11 +333,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
         ClientWait.screen(context, WaypointScreen.class);
         clickButton(context, "SAVE");
         ClientWait.screen(context, ExploredViewScreen.class);
-        ClientWait.until(
-                context,
-                "the mine in 3D again",
-                client -> ExploredXrayProbe.triangles(map) > 0 && !ExploredXrayProbe.isBuilding(map));
-        context.waitTicks(3);
+        drawn(context, map);
         require(look(context, map)[2] == before[2], "the view should be as it was left");
         String mark = hover(context, map, own);
         require(mark.contains("Waypoint"), "the waypoint under the pointer, got " + mark);
@@ -408,9 +404,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
     private static void aRefusalLeavesTheFlatViews(ClientGameTestContext context, ExploredViewScreen before) {
         ExploredViewScreen map = current(context);
         require(map != before, "the map was opened again");
-        context.runOnClient(client -> {
-            ExploredXrayProbe.refuse(map);
-        });
+        context.runOnClient(client -> ExploredXrayProbe.refuse(map));
         context.waitTicks(3);
         String text = text(context, map);
         require(text.contains(REFUSED), "the map says that there is no 3D, got " + text);

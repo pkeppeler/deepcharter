@@ -332,12 +332,12 @@ final class ExploredPicture implements ClientExplored.Watcher {
     static Optional<Seen> remembered(BlockPos pos) {
         short[] cells = ClientExplored.cells(SectionPos.asLong(pos));
         int number = cells == null ? 0 : cells[ExploredSection.index(pos.getX(), pos.getY(), pos.getZ())];
-        if (number == 0) {
-            return Optional.empty();
-        }
+        return number == 0 ? Optional.empty() : Optional.of(remembered(pos, number));
+    }
+
+    private static Seen remembered(BlockPos pos, int number) {
         Reading reading = ClientExplored.reading(number);
-        return Optional.of(
-                new Seen(pos, ClientExplored.cell(reading), reading.state(), false, ClientExplored.isCrews(number)));
+        return new Seen(pos, ClientExplored.cell(reading), reading.state(), false, ClientExplored.isCrews(number));
     }
 
     /** What is drawn at the place ({@code across}, {@code down}) of the cut, or empty where nothing is known. */
@@ -360,13 +360,7 @@ final class ExploredPicture implements ClientExplored.Watcher {
         if (tile == null || tile.readings()[cell] == 0) {
             return Optional.empty();
         }
-        Reading reading = ClientExplored.reading(tile.readings()[cell]);
-        return Optional.of(new Seen(
-                plane.pos(across, down, tile.depths()[cell]),
-                ClientExplored.cell(reading),
-                reading.state(),
-                false,
-                ClientExplored.isCrews(tile.readings()[cell])));
+        return Optional.of(remembered(plane.pos(across, down, tile.depths()[cell]), tile.readings()[cell]));
     }
 
     /**

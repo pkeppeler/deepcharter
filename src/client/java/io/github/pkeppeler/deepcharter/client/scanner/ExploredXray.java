@@ -22,7 +22,6 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -71,8 +70,11 @@ final class ExploredXray implements ClientExplored.Watcher {
     private XrayStats stats = new XrayStats();
     private Optional<Look> last = Optional.empty();
 
-    /** What was under the pointer, until anything of it changes. */
-    private record Look(XrayCamera camera, double x, double y, int version, XrayOre ore, Optional<BlockPos> found) {}
+    /** All that decides what is under the pointer. */
+    private record Pointing(XrayCamera camera, double x, double y, int version, XrayOre ore) {}
+
+    /** What was under the pointer, until anything of that changes. */
+    private record Look(Pointing pointing, Optional<BlockPos> found) {}
 
     /** The palette, and what it was made from: how many numbers there were, and the theme. */
     private record Colours(int readings, ScannerLook look, XrayPalette palette) {}
@@ -176,9 +178,8 @@ final class ExploredXray implements ClientExplored.Watcher {
     @Override
     public void forget() {
         if (model != null) {
-            boolean refused = model.isRefused();
             model.close();
-            if (!refused) {
+            if (!model.isRefused()) {
                 build(Vec3.atLowerCornerOf(model.anchor()));
             }
         }
@@ -261,14 +262,9 @@ final class ExploredXray implements ClientExplored.Watcher {
         }
         XrayCamera camera = camera(middle);
         XrayOre ore = XrayOreFile.shared().ore();
-        Look now = new Look(camera, x, y, drawn.version(), ore, Optional.empty());
-        if (last.filter(look -> look.camera().equals(camera)
-                        && look.x() == x
-                        && look.y() == y
-                        && look.version() == now.version()
-                        && look.ore() == ore)
-                .isEmpty()) {
-            last = Optional.of(new Look(camera, x, y, now.version(), ore, find(drawn, camera, ore, x, y, height)));
+        Pointing now = new Pointing(camera, x, y, drawn.version(), ore);
+        if (last.filter(look -> look.pointing().equals(now)).isEmpty()) {
+            last = Optional.of(new Look(now, find(drawn, camera, ore, x, y, height)));
         }
         return last.flatMap(Look::found);
     }
@@ -374,8 +370,7 @@ final class ExploredXray implements ClientExplored.Watcher {
 
     private static boolean isShown(XrayModel drawn, XrayOre ore, int code, BlockPos pos, double height, double far) {
         return switch (code) {
-            case XrayPalette.TUNNEL, XrayPalette.CREW, XrayPalette.LAVA -> true;
-            case XrayPalette.FIND -> true;
+            case XrayPalette.TUNNEL, XrayPalette.CREW, XrayPalette.LAVA, XrayPalette.FIND -> true;
             case XrayPalette.GAS -> isWide(height, far);
             case XrayPalette.ORE ->
                 isWide(height, far)
@@ -405,16 +400,6 @@ final class ExploredXray implements ClientExplored.Watcher {
         }
         double into = at - Math.floor(at / side) * side;
         return (way > 0 ? side - into : into) / Math.abs(way);
-    }
-
-    /** Where {@code place} is seen from the view's middle, or empty when it is behind the eye. */
-    Optional<Vec2> seen(Vec3 middle, Vec3 place, double height) {
-        return camera(middle).seen(place, height);
-    }
-
-    /** The ends of what is seen of the line from {@code one} to {@code other}, from the view's middle. */
-    Optional<List<Vec2>> line(Vec3 middle, Vec3 one, Vec3 other, double height) {
-        return camera(middle).line(one, other, height);
     }
 
     /** The compass point the view looks towards, 0 for north and on by eighths of a turn. */

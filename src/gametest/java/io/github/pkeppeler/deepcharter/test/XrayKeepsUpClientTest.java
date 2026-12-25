@@ -84,9 +84,7 @@ public class XrayKeepsUpClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "what was dug at " + middle,
-                client -> map.hover(
-                                map.onScreen(middle).left() + 0.5,
-                                map.onScreen(middle).top() + 0.5)
+                client -> XrayMapScene.hoverNow(map, middle)
                         .filter(line -> line.getString().startsWith("Open"))
                         .isPresent());
         drawn(context, map);
@@ -124,10 +122,7 @@ public class XrayKeepsUpClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the mate's tunnel gone",
-                client -> map.hover(
-                                map.onScreen(crews).left() + 0.5,
-                                map.onScreen(crews).top() + 0.5)
-                        .isEmpty());
+                client -> XrayMapScene.hoverNow(map, crews).isEmpty());
         drawn(context, map);
         int after = context.computeOnClient(client -> ExploredXrayProbe.triangles(map));
         require(after < before, "it should be drawn no more: " + before + " triangles, then " + after);

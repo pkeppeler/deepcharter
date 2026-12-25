@@ -190,16 +190,11 @@ public class XrayViewScenario extends EvidenceScenario {
         context.waitTicks(5);
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.screen(context, ExploredViewScreen.class);
-        ExploredViewScreen map =
-                context.computeOnClient(client -> ClientSession.screen(client, ExploredViewScreen.class));
+        ExploredViewScreen map = XrayMapScene.current(context);
         ClientWait.until(context, "the map whole", client -> !map.loading());
         look(context, map, new BlockPos(X, ground - 90, Z), 4);
         shot(context, "01-the-flat-views");
-        RealInput.key(context, InputConstants.KEY_X, 0);
-        ClientWait.until(
-                context,
-                "the mine in 3D",
-                client -> ExploredXrayProbe.triangles(map) > 0 && !ExploredXrayProbe.isBuilding(map));
+        XrayMapScene.show(context, map);
         shot(context, "02-in-3d");
         look(context, map, new BlockPos(X, ground - 100, Z), 7);
         shot(context, "03-close");
@@ -241,8 +236,7 @@ public class XrayViewScenario extends EvidenceScenario {
         }
         context.runOnClient(client -> ExploredXrayProbe.refuse(map));
         shot(context, "10-cannot-be-drawn");
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
+        XrayMapScene.closeMap(context);
     }
 
     /** Puts {@code middle} in the middle, at a step of the flat views' zoom, and shows 3D again if it was shown. */

@@ -85,7 +85,7 @@ public class XrayModelClientTest implements FabricClientGameTest {
         XrayMineScreen both =
                 shown(context, new XrayBench().tunnel(XrayBench.at(0)).tunnel(XrayBench.at(1)));
         whole(context, both);
-        int expected = XrayBench.walls(both);
+        int expected = both.walls();
         XrayBench bench = new XrayBench().tunnel(XrayBench.at(0)).hold(XrayBench.at(0));
         XrayMineScreen late = shown(context, bench);
         ClientWait.until(
@@ -94,7 +94,7 @@ public class XrayModelClientTest implements FabricClientGameTest {
         context.runOnClient(client -> late.changed(XrayBench.at(1)));
         bench.release();
         whole(context, late);
-        int walls = XrayBench.walls(late);
+        int walls = late.walls();
         require(walls == expected, walls + " walls, and not " + expected);
 
         // The ore is at the east side of the last cube of a region, the tunnel in the first of the next, and the first
@@ -108,7 +108,7 @@ public class XrayModelClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the tunnel's region", client -> split.regions() == 1);
         border.release();
         whole(context, split);
-        int[] ores = XrayBench.ores(split);
+        int[] ores = split.ores();
         require(ores[0] == 1 && ores[1] == 0, "ore beside a tunnel is " + ores[0] + " near and " + ores[1] + " deep");
     }
 

@@ -62,8 +62,17 @@ public final class XrayMineScreen extends Screen {
         return model.isRefused();
     }
 
-    /** The shapes of {@code layer} on the graphics card. */
-    int quads(XrayRegion.Layer layer) {
+    /** The walls of tunnels and lava on the graphics card. */
+    public int walls() {
+        return quads(XrayRegion.Layer.NEAR_SOLID);
+    }
+
+    /** The marks of ore near open space, and of the rest. */
+    public int[] ores() {
+        return new int[] {quads(XrayRegion.Layer.NEAR_ORE), quads(XrayRegion.Layer.NEAR_DEEP_ORE)};
+    }
+
+    private int quads(XrayRegion.Layer layer) {
         return model.regions().values().stream()
                 .mapToInt(region -> region.quads(layer))
                 .sum();

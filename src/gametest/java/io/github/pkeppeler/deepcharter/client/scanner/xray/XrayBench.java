@@ -77,14 +77,4 @@ public final class XrayBench {
         return new XrayMineScreen(
                 section -> Optional.ofNullable(cubes.get(section)), new LongArrayList(cubes.keySet()));
     }
-
-    /** The walls of tunnels, lava and caves that {@code screen} holds. */
-    public static int walls(XrayMineScreen screen) {
-        return screen.quads(XrayRegion.Layer.NEAR_SOLID);
-    }
-
-    /** The marks of ore near open space, and of the rest. */
-    public static int[] ores(XrayMineScreen screen) {
-        return new int[] {screen.quads(XrayRegion.Layer.NEAR_ORE), screen.quads(XrayRegion.Layer.NEAR_DEEP_ORE)};
-    }
 }
