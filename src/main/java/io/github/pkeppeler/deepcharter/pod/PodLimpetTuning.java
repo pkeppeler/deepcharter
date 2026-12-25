@@ -30,10 +30,10 @@ public record PodLimpetTuning(
         int armTicks,
         int armReloadTicks) {
     /**
-     * (A) 48 rows are 7 s of a stock engine's climb. Half a minute from the knock to the leak and half a minute more to the first hull lost, so a pilot who reads
-     * the first line and goes about it at once pays nothing. 1.5 hull a second for each is half a drifter's cloud, for
-     * as long as it is left: three on a tier 3 hull take 750 points in under three minutes, and one on a stock Mole
-     * takes its 100 in about one.
+     * (A) 48 rows are 7 s of a stock engine's climb. Half a minute from the knock to the leak and half a minute more to
+     * the first hull lost, so a pilot who reads the first line and goes about it at once pays nothing. 1.5 hull a
+     * second for each is half a drifter's cloud, for as long as it is left: three on a tier 3 hull take 750 points in
+     * under three minutes, and one on a stock Mole takes its 100 in about one.
      */
     public static final PodLimpetTuning DEFAULT =
             new PodLimpetTuning(30, 60, 30, 1.5f, 3, 48, List.of(0, 8, 6, 5, 4, 3), 20, 40);
