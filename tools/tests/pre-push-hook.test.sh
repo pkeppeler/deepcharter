@@ -127,6 +127,34 @@ done
 check "the lints run in parallel" "0:7" "$(run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
 rm "$work/tools/tests/a.test.sh" "$work/tools/tests/b.test.sh"
 
+check "two markers in one test block and name it" "1:3:yes" \
+  "$(with_other $'# repo-lint: not-run it starts Gradle\n# repo-lint'):$(out_has 'other.test.sh: more than one')"
+rm "$other"
+rm -f "$work/calls.lints"
+run_hook "refs/heads/b $sha refs/heads/b $zero$nl" >/dev/null
+check "each lint is named as it is waited on" "yes" "$(out_has 'repo lint tools/tests/fixture-lint.test.sh')"
+
+# A lint that hangs: stopped at the limit with what it started, or when the run is stopped.
+printf '#!/usr/bin/env bash\n# repo-lint\nsleep 30 &\necho $! >"%s/sleeper"\nwait\n' "$work" >"$other"
+# A killed child nobody has reaped yet (state Z) is gone.
+alive() { case $(ps -o stat= -p "$(cat "$work/sleeper")" 2>/dev/null) in '' | Z*) echo gone ;; *) echo alive ;; esac; }
+check "a lint past the limit blocks, names itself and takes its children with it" "1:yes:gone" \
+  "$(DEEPCHARTER_REPO_LINT_SECONDS=1 run_hook "refs/heads/b $sha refs/heads/b $zero$nl" | cut -d: -f1):$(out_has 'other.test.sh: still running after 1 s'):$(alive)"
+for signal in INT TERM; do
+  rm -f "$work/sleeper"
+  # -m gives the runner a group of its own and leaves its INT handler in place, as a Ctrl-C at a terminal finds it.
+  set -m
+  STUB_LOG="$work/calls" bash "$work/tools/repo-lints.sh" >"$work/out" 2>&1 &
+  runner=$!
+  set +m
+  for _ in {1..100}; do [[ -s $work/sleeper ]] && break; sleep 0.1; done
+  kill -"$signal" "$runner"
+  wait "$runner" || true
+  sleep 0.2
+  check "$signal to the runner stops the running lints" "gone" "$(alive)"
+done
+rm "$other"
+
 check "conflict-marker failure blocks, gradle not reached" "1:1" "$(STUB_FAIL=conflict run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
 check "conflict-marker failure message names the reason" "yes" "$(grep -q 'conflict markers failed' "$work/out" && echo yes || echo no)"
 check "comment-length gate failure blocks, gradle not reached" "1:2" "$(STUB_FAIL=comment run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
@@ -273,7 +301,7 @@ check "the sacrificial repo has no marker from the test" "none" "$(git --git-dir
 
 # Missing shellcheck: warn, skip it, and let the push through. The PATH holds only the tools the hook needs.
 mkdir -p "$work/nosc"
-for tool in bash env dirname sed awk cat tee mktemp grep head rm; do ln -s "$(command -v "$tool")" "$work/nosc/$tool"; done
+for tool in bash env dirname sed awk cat sleep tee mktemp grep head rm; do ln -s "$(command -v "$tool")" "$work/nosc/$tool"; done
 ln -sf /bin/rm "$work/nosc/rm" # the real rm: a sandbox may put a guard wrapper first on PATH
 ln -s "$work/bin/uv" "$work/nosc/uv"
 ln -s "$work/bin/java" "$work/nosc/java"
@@ -372,7 +400,7 @@ else
 fi
 # No flock on PATH: gradle runs, unlocked. A real holder of the lock would block a locking hook, so the run finishing proves it.
 mkdir -p "$work/noflock"
-for tool in bash env dirname sed awk git cat tee mktemp grep head rm; do ln -sf "$(command -v "$tool")" "$work/noflock/$tool"; done
+for tool in bash env dirname sed awk git cat sleep tee mktemp grep head rm; do ln -sf "$(command -v "$tool")" "$work/noflock/$tool"; done
 ln -sf /bin/rm "$work/noflock/rm"
 ln -sf "$work/bin/uv" "$work/noflock/uv"
 ln -sf "$work/bin/java" "$work/noflock/java"

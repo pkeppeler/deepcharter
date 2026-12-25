@@ -10,13 +10,13 @@ A test says what it is in its header comment; `tools/repo-lints.sh --list` print
 
 - `# repo-lint`: the hook runs it.
 - `# repo-lint: needs <command>...`: the hook runs it, and skips it with a warning where a command is missing.
-- `# repo-lint: not-run <reason>`: it reads repo files, but the hook does not run it (real Gradle builds, too slow, Linux only). CI does.
+- `# repo-lint: not-run <reason>`: it reads repo files, but the hook does not run it (real Gradle builds, too slow). CI does.
 
 `tools/tests/test_repo_lints.py` fails a shell test that reads the repo's own files and has no marker. Its docstring says how it judges that and what it cannot see.
 
 Like the unit tests and shellcheck, the lints read the working tree, not the pushed commits: an uncommitted fix passes a push that does not hold it, and an uncommitted break refuses one. CI reads the commits.
 
-Time: 6 s together (measured on a 4-core Linux box). The longest one sets it.
+Each is named as it is waited on, one still running after 120 s is stopped and fails, and Ctrl-C stops them all. Time: about 10 s together on a 4-core Linux box. The longest one sets it.
 
 ## Gradle step
 

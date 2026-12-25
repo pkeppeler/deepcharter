@@ -2,8 +2,8 @@
 
 A source change can turn such a test red, and CI skips drafts, so it would first fail in a merge batch. "Reads the repo's own
 files" is judged from the test's text: it names a path under the repo root outside tools/, or runs find, grep -r or a
-`for` glob over the root or tools/. A path that only names the tool under test (a script in tools/, a hook, .python-version) does not count. Not seen:
-a relative path after `cd`, `git ls-files` or `git grep`, a root held in a variable set any other way than the ones below, and
+`for` glob over the root or tools/, or changes into the root. A path that only names the tool under test (a script in tools/, a hook, .python-version) does not count. Not seen:
+a relative path after a `cd` it cannot tie to the root, `git ls-files` or `git grep`, a root held in a variable set any other way than the ones below, and
 a check done by a tool the test calls with the root as its argument.
 """
 import re
@@ -41,6 +41,10 @@ def reads_repo(text: str) -> bool:
 
 
 def uses_path(line: str, roots: set[str], tools: set[str]) -> bool:
+    # What a test reads after `cd`ing to the root is a relative path, so the cd itself counts. Deriving another root does not.
+    for name in roots:
+        if re.search(rf'\bcd "?\$\{{?{name}\}}?"?(?=\s|[;&|)]|$)', line):
+            return True
     for name in roots | tools:
         for found in re.finditer(rf'\$\{{?{name}\b\}}?"?(/[^\s"\';|&)]*(?:"/[^\s"\';|&)]*)?)?', line):
             path = (found[1] or "").replace('"', "").lstrip("/")
@@ -90,6 +94,8 @@ class RepoLintMarkers(unittest.TestCase):
             'find "$root/tools" -name "*.sh"',
             'for hook in "$root"/.githooks/*; do :; done',
             'grep -rn x "${tools}"',
+            'ids=$(cd "$root" && list_ids)',
+            'real=$(cd "$tools/.." && pwd)\ncd "$real"',
             'for f in "$tools"/*.sh; do :; done',
             'cat "$tools/../docs/a.md"',
             'docs=$(cd "$tools/.." && pwd)\ncat "$docs/README.md"',
@@ -106,6 +112,8 @@ class RepoLintMarkers(unittest.TestCase):
             'cp "$tools"/lib/*.sh "$work/"',
             '# find "$root/src"',
             'repo=$work/repo\ncat "$repo/docs/a.md"',
+            'repo=$work/repo\ncd "$repo"',
+            'cd "$root/tools"',
         ]
         for line in ignores:
             with self.subTest(line):

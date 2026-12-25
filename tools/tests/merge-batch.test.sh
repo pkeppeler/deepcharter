@@ -846,13 +846,8 @@ printed "solo: the reason is said" "a batch of one (--solo): P0 crash on login"
 printed "solo: merged" "merged:  #1"
 
 # --- #2403: client shards that warned they were near the job deadline are listed in the summary, and hold nothing ---
-# The action's own words: the tool matches the start of this message.
+# The action's own words: the tool matches the start of this message (near-deadline-words.test.sh checks the action has them).
 warning_prefix="Client GameTests passed 80%"
-if grep -qF "::warning::$warning_prefix" "$tools/../.github/actions/client-gametest/action.yml"; then
-  pass "near deadline: the client action still warns with the words the tool looks for"
-else
-  fail "near deadline: the client action no longer warns '$warning_prefix': update note_near_deadline in tools/merge-batch.sh"
-fi
 # shard_runs <id:name:conclusion>...: the batch head's check runs. Names and conclusions hold no character JSON escapes.
 shard_runs() {
   local spec id name conclusion list=

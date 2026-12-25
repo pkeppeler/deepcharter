@@ -6,6 +6,8 @@
 #   mkfile              BSD only
 #   shasum              perl script, absent on minimal Linux; needs a sha<N>sum fallback on
 #                       the same line or the next
+#   grep '\|' or '\b'    in a basic (no -E, -P or -F) grep, checked only in the tests the pre-push hook runs ('# repo-lint'),
+#                       which a Mac must pass
 # A line may opt out with a trailing: # portable: <reason>   (reason required)
 # Detection is line-based and errs toward over-flagging. Full-line comments are skipped.
 # repo-lint
@@ -20,6 +22,7 @@ scan() {
     awk '
       function check(text, nexttext) {
         if (text ~ /# portable: [^ ]/) return 0
+        if (marked && text ~ /(^|[^[:alnum:]_.-])grep[ \t]/ && text !~ /grep([ \t]+-[A-Za-z-]+)*[ \t]+-[A-Za-z]*[EPF]/ && text ~ /\\[|b]/) return 1
         if (text ~ /(^|[^[:alnum:]_.-])stat[ \t]+-f/) return 1
         if (text ~ /(^|[^[:alnum:]_.-])sed[ \t]+(-[A-Za-z]+[ \t]+)*(-[A-Za-z]*i[ \t]*|--in-place=)(\047\047|"")/) return 1
         if (text ~ /(^|[^[:alnum:]_.-])date[ \t]+-[jv]/) return 1
@@ -31,6 +34,7 @@ scan() {
         return 0
       }
       { lines[FNR] = $0 }
+      /^# repo-lint(:|$)/ && !/not-run/ { marked = 1 }
       END {
         for (i = 1; i <= FNR; i++) {
           if (lines[i] ~ /^[ \t]*#/) continue
@@ -101,6 +105,20 @@ check "fallback: sha<N>sum on the same or next line passes; comment line does no
   echo "$st -f %z f # portable"
 } >"$tmp/annotated.sh"
 check "annotated: reason required, reasoned line passes" "$(printf '%s\n' "$tmp/annotated.sh:"{2,3,4})" "$(scan "$tmp/annotated.sh")"
+
+gp="grep"
+# shellcheck disable=SC2028 # the backslashes are the fixture
+{
+  echo "# repo-lint"
+  echo "$gp -q 'a\\|b' f"
+  echo "if $gp -q \"x\\b\" f; then :; fi"
+  echo "$gp -qE 'a|b' f"
+  echo "$gp -rnE '\\bx' d"
+  echo "$gp -q ab f"
+} >"$tmp/marked.sh"
+check "marked test: a basic grep with an alternation or a word boundary is caught" "$(printf '%s\n' "$tmp/marked.sh:"{2,3})" "$(scan "$tmp/marked.sh")"
+sed 's/^# repo-lint$/# repo-lint: not-run it is not run by the hook/' "$tmp/marked.sh" >"$tmp/unrun.sh"
+check "a test the hook does not run may use them" "" "$(scan "$tmp/unrun.sh")"
 
 # --- the repo ---
 files=()

@@ -172,7 +172,7 @@ done
 if [[ -z $unseen ]]; then pass "no check task is registered under a name the mapping cannot read"; else fail "check tasks registered by a non-literal name (list them with 'tasks' in tools/gate-map.txt):$unseen"; fi
 # The gametest entry points the map names exist.
 for task in scanGametestSources generateGametestModJson checkGametestFixtures; do
-  if grep -q "\"$task\"\|val $task\b" "$repo/gradle/gametest.gradle.kts"; then pass "gametest.gradle.kts defines $task"; else fail "gametest.gradle.kts defines $task"; fi
+  if grep -qE "\"$task\"|val $task([^[:alnum:]_]|$)" "$repo/gradle/gametest.gradle.kts"; then pass "gametest.gradle.kts defines $task"; else fail "gametest.gradle.kts defines $task"; fi
 done
 
 # End to end (#2079): a check task that refuses to run without its -P arguments fails on the base too, so it is a SWEEP ERROR,
@@ -183,6 +183,8 @@ origin_dir=$e2e/github.com/pkeppeler/deepcharter.git
 c=$e2e/clone
 git init -q --bare "$origin_dir"
 git init -q -b main "$c"
+# The pushing user's global config must not reach these commits: a signer that is locked would refuse the push.
+git -C "$c" config commit.gpgsign false
 mkdir -p "$c/tools/lib" "$c/gradle" "$e2e/bin"
 cp "$sweep" "$c/tools/"
 cp "$tools/lib/gate-paths.sh" "$tools/lib/gradle-failure.sh" "$tools/lib/gh-rest.sh" "$c/tools/lib/"
