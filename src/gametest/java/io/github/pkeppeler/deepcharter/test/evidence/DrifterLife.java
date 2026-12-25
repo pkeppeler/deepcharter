@@ -176,8 +176,8 @@ final class DrifterLife {
             PodEntity parked = server.computeOnServer(
                     s -> addPod(TestLayers.level(s, LAYER), pod.position().add(away, 0, 5)));
             Drifter drifter = place(variant, at, false);
-            // Beyond the drifter, so that it swells without coming nearer to the seat.
-            noise(at.add(4, 0, 0));
+            // Beyond the drifter, so that it swells without coming nearer to the seat, and over the pod's nose.
+            noise(at.add(4, 1.6, 0));
             record(SWELL_TICKS);
             DrifterNoise.stop();
             record(HELD_TICKS);
