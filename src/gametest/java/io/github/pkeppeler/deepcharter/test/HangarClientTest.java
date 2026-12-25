@@ -422,8 +422,8 @@ public class HangarClientTest implements FabricClientGameTest {
 
     /**
      * The scrap question names the pod, what drops, where the hold goes, what restoring costs instead, and what ends:
-     * for a Mole the next one's price, for a bigger chassis that it is gone for good. All of it, with every part fitted,
-     * is whole at both sizes, with the console's longest answer over it and while the second press may come (#2499).
+     * the next Mole's price, or that a bigger chassis is gone for good. All of it, with every part fitted, is whole at
+     * both sizes, with the console's longest answer over it and while the second press may come (#2499).
      */
     private static void theScrapQuestionSaysWhatEndsWithThePod(ClientGameTestContext context) {
         List<HangarView.Part> drill = List.of(new HangarView.Part(ComponentTrack.DRILL, 2));
