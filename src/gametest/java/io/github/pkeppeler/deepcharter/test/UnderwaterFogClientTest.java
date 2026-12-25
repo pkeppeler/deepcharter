@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.server.level.ParticleStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,17 +61,24 @@ public class UnderwaterFogClientTest implements FabricClientGameTest {
                         && pools.stream().anyMatch(pool -> !pool.surface()),
                 "found no water fog colour on the surface or none under it: " + pools);
         List<String> wrong = new ArrayList<>();
-        UnderwaterFogPools.tour(context, server, pools, false, pool -> {
-            Path shot = ClientChecks.skyShot(context, "underwater-pool-" + pool.biome());
-            UnderwaterFogPools.Sample sample = UnderwaterFogPools.Sample.read(shot);
-            LOGGER.info("[underwater-fog] {}: {}", pool.biome(), sample);
-            if (!sample.showsFog(pool.fog())) {
-                wrong.add(
-                        "%s: the middle of the picture is not its water fog, read %s".formatted(pool.biome(), sample));
-            } else if (sample.farOverNear() > ROUNDING) {
-                wrong.add("%s: the water far off is brighter than the unlit rock beside the camera, %s"
-                        .formatted(pool.biome(), sample));
-            }
+        // One switch of the HUD and the particles for every pool: skyShot's own wait is 40 ticks a picture.
+        ClientChecks.withHudHidden(context, ParticleStatus.MINIMAL, () -> {
+            // tick-wait: particles spawned before the switch to minimal live on until they expire
+            context.waitTicks(40);
+            UnderwaterFogPools.tour(context, server, pools, false, pool -> {
+                // tick-wait: the fog and the lightmap take the painted biome's values on the next tick
+                context.waitTicks(5);
+                Path shot = context.takeScreenshot("underwater-pool-" + pool.biome());
+                UnderwaterFogPools.Sample sample = UnderwaterFogPools.Sample.read(shot);
+                LOGGER.info("[underwater-fog] {}: {}", pool.biome(), sample);
+                if (!sample.showsFog(pool.fog())) {
+                    wrong.add("%s: the middle of the picture is not its water fog, read %s"
+                            .formatted(pool.biome(), sample));
+                } else if (sample.farOverNear() > ROUNDING) {
+                    wrong.add("%s: the water far off is brighter than the unlit rock beside the camera, %s"
+                            .formatted(pool.biome(), sample));
+                }
+            });
         });
         ClientChecks.require(wrong.isEmpty(), String.join("; ", wrong));
     }

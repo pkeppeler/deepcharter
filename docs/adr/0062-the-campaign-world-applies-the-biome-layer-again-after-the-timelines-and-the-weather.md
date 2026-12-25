@@ -52,3 +52,7 @@ Under water the client lifts the water's fog colour as the eyes adjust (26.3 `Fo
 ## Note, 2026-12-24 (#1201, #1213)
 
 The surface biomes now set a water fog too, Topsoil Claims' silty brown with blue at 0, so the blend into the water at the top of layer 1 is no longer lifted; `CampaignAtmosphereTest.everyBiomeSetsADarkWaterFogTheEyesCannotLift` replaces the underground-only test the note above names. Night vision no longer lifts any air fog under the surface, so the snap the note of #1192 describes is gone ([ADR 0248](0248-a-biome-says-how-much-of-night-visions-fog-lift-it-keeps.md)).
+
+## Note, 2026-12-25 (#2496)
+
+The water fog is one flat colour: 26.3's `WaterFogEnvironment` reads the biome's attribute, with no sky or light input. A colour brighter than the unlit rock beside the player therefore made a far wall read as a lit screen, at the surface (`#1d1700`, luminance 23, against rock of 8 to 16) and in every zone. Every biome's `water_fog_color` keeps its hue and its zero channel and is now darker than that rock. `UnderwaterFogClientTest` holds the rule on real frames for each biome that states one, so a new biome picks its colour by it. The surface case holds for rock under open sky a few blocks deep; rock in shadow can still draw darker than the fog, and rock with no sky light draws black. A fog that took the camera's light into account would keep brighter colours by lamp light, but needs a client mixin, and was not built.
