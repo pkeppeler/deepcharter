@@ -19,9 +19,9 @@ public final class LayerClientRegistry {
         BlockReadoutHud.init();
         BreachVoidCover.init();
         SeamClient.init();
+        WaterMotes.init();
         HandBreakClient.init();
         LayerSky.init();
         RockTints.init();
-        WaterMotes.init();
     }
 }
