@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.impl.networking.RegistrationPayload;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -24,6 +25,7 @@ import net.minecraft.network.protocol.game.ClientboundChunkBatchFinishedPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundRecipeBookAddPacket;
 import net.minecraft.network.protocol.game.ClientboundRecipeBookRemovePacket;
@@ -74,6 +76,7 @@ public final class MockPlayer {
     private final List<Identifier> soundsStopped = new ArrayList<>();
     private final Map<Integer, List<EntitySound>> soundsByEntity = new HashMap<>();
     private final List<Long> soundTicks = new ArrayList<>();
+    private final Map<ParticleType<?>, Long> particles = new HashMap<>();
     private final List<Identifier> soundsInTheWorld = new ArrayList<>();
     private final List<CustomPacketPayload> payloads = new ArrayList<>();
     private final List<Packet<?>> packets = new ArrayList<>();
@@ -130,8 +133,8 @@ public final class MockPlayer {
         return List.copyOf(sounds);
     }
 
-    /** A sound the server played at a place in the world. */
-    public record PlacedSound(Identifier id, Vec3 at) {}
+    /** A sound the server played at a place in the world, as loud and as high as it was sent. */
+    public record PlacedSound(Identifier id, Vec3 at, float volume, float pitch) {}
 
     /**
      * Every sound the server has played to this player at a place in the world (a sound packet) so far, oldest first. Read on the mock's tick,
@@ -173,6 +176,11 @@ public final class MockPlayer {
      */
     public List<Long> soundTicks() {
         return List.copyOf(soundTicks);
+    }
+
+    /** The kinds of particle the server has sent this player, wherever they were, by the game time of the first. */
+    public Map<ParticleType<?>, Long> particlesSeen() {
+        return Map.copyOf(particles);
     }
 
     /**
@@ -493,6 +501,10 @@ public final class MockPlayer {
                                     packet.getSound().value().location(), packet.getVolume(), packet.getPitch()));
                     soundTicks.add(player.level().getGameTime());
                 }
+                if (outbound instanceof ClientboundLevelParticlesPacket packet) {
+                    particles.putIfAbsent(
+                            packet.particle().getType(), player.level().getGameTime());
+                }
                 if (outbound instanceof ClientboundSoundPacket packet) {
                     soundsInTheWorld.add(packet.getSound().value().location());
                 }
@@ -512,7 +524,9 @@ public final class MockPlayer {
                 if (outbound instanceof ClientboundSoundPacket packet) {
                     soundsAtPlaces.add(new PlacedSound(
                             packet.getSound().value().location(),
-                            new Vec3(packet.getX(), packet.getY(), packet.getZ())));
+                            new Vec3(packet.getX(), packet.getY(), packet.getZ()),
+                            packet.getVolume(),
+                            packet.getPitch()));
                 }
                 if (outbound instanceof ClientboundStopSoundPacket packet) {
                     soundsStopped.add(packet.getName());

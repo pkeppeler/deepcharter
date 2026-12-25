@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
+import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import io.github.pkeppeler.deepcharter.creature.Drifters;
 import io.github.pkeppeler.deepcharter.creature.SporeClouds;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
@@ -93,7 +94,8 @@ public class DrifterOutpostTest {
     /** Ticks a redstone lamp takes to go out once its power is gone (4), with margin. */
     private static final int LAMP_OFF_TICKS = 8;
 
-    private static final double RADIUS = DrifterTuning.DEFAULT.cloud().radius();
+    private static final double RADIUS =
+            DrifterTuning.DEFAULT.body(DrifterVariant.JELLYFISH).gasRadius();
 
     private static Block planks() {
         return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "stalk_planks"));
@@ -182,7 +184,7 @@ public class DrifterOutpostTest {
                 }
                 return;
             }
-            if (drifter[0].isRemoved()) {
+            if (drifter[0].hasBurst()) {
                 expect(helper, heardMachine[0], "the drifter that burst heard the machine, not something else");
                 expect(
                         helper,
@@ -282,6 +284,30 @@ public class DrifterOutpostTest {
     }
 
     /**
+     * What a burst breaks follows the gas of its form: a sac's reaches a plank that a chain's, let out there, does not.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aBurstBreaksAsFarAsTheGasOfItsForm(GameTestHelper helper) {
+        Room room = SettlingRooms.stageSealed(helper, 76, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        Vec3 centre = Vec3.atCenterOf(room.floor().offset(-2, 2, 0));
+        BlockPos plank = room.floor().offset(3, 1, 0);
+        double away = centre.distanceTo(Vec3.atCenterOf(plank));
+        double chain = DrifterTuning.DEFAULT.body(DrifterVariant.CHAIN).gasRadius();
+        double sac = DrifterTuning.DEFAULT.body(DrifterVariant.SAC).gasRadius();
+        whenLoaded(helper, room, () -> {
+            expect(helper, away > RADIUS && away < sac, "the plank is %s blocks off: only a sac reaches it", away);
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(plank, planks().defaultBlockState(), 3);
+            SporeClouds.release(level, centre, chain);
+            expect(helper, level.getBlockState(plank).is(planks()), "a chain's gas ate a plank %s blocks off", away);
+            SporeClouds.release(level, centre, sac);
+            expect(helper, level.getBlockState(plank).isAir(), "a sac's gas did not eat a plank %s blocks off", away);
+            helper.succeed();
+        });
+    }
+
+    /**
      * A burst reaching a chest spills it into a heap that keeps what it held; the release of a cloud alone does it,
      * as a drifter's burst beside a lined bore does: the stalk-plank lining it reaches goes too.
      */
@@ -298,7 +324,7 @@ public class DrifterOutpostTest {
             SettlingRooms.containerAt(level, barrel)
                     .setItem(0, Items.COAL.getDefaultInstance().copyWithCount(12));
             level.setBlock(lining, planks().defaultBlockState(), 3);
-            SporeClouds.release(level, Vec3.atCenterOf(floor.offset(0, 2, 0)));
+            SporeClouds.release(level, Vec3.atCenterOf(floor.offset(0, 2, 0)), RADIUS);
             expect(
                     helper,
                     level.getBlockState(barrel).is(WreckRegistry.HEAP),
@@ -860,7 +886,7 @@ public class DrifterOutpostTest {
             player[0] = MockPlayers.join(helper, "burst-listener", id);
             player[0].teleportTo(level, stand, 0f, 0f);
             level.setBlock(plank, planks().defaultBlockState(), 3);
-            SporeClouds.release(level, centre);
+            SporeClouds.release(level, centre, RADIUS);
         };
         OutpostNoiseTest.whenLoaded(helper, room)
                 .thenExecute(() -> {
