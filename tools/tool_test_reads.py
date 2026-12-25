@@ -17,12 +17,14 @@ it names. It runs when that code:
     is neither Python's own nor under tools/;
   - or cannot be parsed.
 
-Not seen: a path put together from pieces none of which holds the directory, name or suffix ("do" + "cs"), a path read from a
-file this did not scan (outside tools/, or named by a computed name), what `python -c` code does beyond the paths it spells, a
-test that only asks whether a file exists by such a path, and a way of reading files that none of the lists above knows. CI runs
-every test, so such a miss is a red merge batch and not a hidden fault. A change of anything but prose runs every test: a
-generator's inputs are too many to tell."""
+Not seen: a path put together from pieces none of which holds the directory, name or suffix ("do" + "cs"), a path read
+from a file this did not scan (outside tools/, or named by a computed name), a path inside a string with a blank in it
+("README.md docs".split()), what `python -c` code does beyond the paths it spells, a test that only asks whether a file
+exists by such a path, and a way of reading files that none of the lists above knows. CI runs every test, so such a miss
+is a red merge batch and not a hidden fault. A change of anything but prose runs every test: a generator's inputs are too
+many to tell."""
 import ast
+import os
 import re
 import sys
 from pathlib import Path
@@ -333,6 +335,7 @@ def _names(word: str, change: Change, root: Path) -> str | None:
     """What of the change a string without spaces names: a top directory or file name as a segment, or a suffix as a bare
     suffix or pattern. A string that is itself a file of the repo names only that file."""
     if "/" in word and (root / word).is_file():
+        word = os.path.normpath(word)  # "./docs/a.md" and "docs//a.md" are that file; a leading ".." stays, so none moves in
         return word if word in change.paths else None
     if hit := next((segment for segment in word.split("/") if segment in change.names), None):
         return hit
