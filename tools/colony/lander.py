@@ -13,8 +13,13 @@ break, and no display, which nothing can break. Struts at 45 degrees are blocks 
 """
 import math
 import random
+import sys
+from pathlib import Path
 
-from piece import AIR, Piece, State, state
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from piece import AIR, Piece, State, state  # noqa: E402
+from stable_floats import stable  # noqa: E402
 
 SEED = 471
 SIN, COS = 0.6, 0.8  # its lean to the east, 37 degrees: the steps of a line at three to four repeat every few blocks
@@ -94,10 +99,10 @@ def _furrow(p: Piece, rng: random.Random) -> None:
 
 def _radius(v: float) -> float:
     if v < SKIRT:
-        return 1.7 + 2.1 * ((SKIRT - v) / (SKIRT - BELL)) ** 0.8
+        return 1.7 + 2.1 * stable(math.pow((SKIRT - v) / (SKIRT - BELL), 0.8))
     if v <= SHOULDER:
         return RADIUS
-    return max(0.0, RADIUS * (1 - ((v - SHOULDER) / (TIP - SHOULDER)) ** 1.15))
+    return max(0.0, RADIUS * (1 - stable(math.pow((v - SHOULDER) / (TIP - SHOULDER), 1.15))))
 
 
 def _hatch(x: int, y: int, w: int) -> str:
@@ -130,11 +135,11 @@ def _hull(p: Piece, rng: random.Random) -> None:
                 continue
             r = _radius(v)
             for w in range(-5, 6):
-                d = math.hypot(u, w)
+                d = stable(math.hypot(u, w))
                 if d > r:
                     continue
                 # A skin two blocks deep where it slopes, so no corner of it opens.
-                skin = d > r - 1.3 or math.hypot(u, w) > _radius(v + 1) - 0.4
+                skin = d > r - 1.3 or d > _radius(v + 1) - 0.4
                 if v < SKIRT:
                     if skin:
                         p.set(x, y, w, hull("pale" if v < BELL + 1.1 else "scorched"))
@@ -234,7 +239,7 @@ def _canopy(p: Piece) -> None:
     reach = math.ceil(CANOPY_LENGTH)
     for x in range(cx, cx + reach + 1):
         for z in range(cz - reach, cz + reach + 1):
-            d, turn = math.hypot(x - cx, z - cz), math.degrees(math.atan2(z - cz, x - cx)) - CANOPY_TURN
+            d, turn = stable(math.hypot(x - cx, z - cz)), stable(math.degrees(math.atan2(z - cz, x - cx))) - CANOPY_TURN
             gore = (turn + CANOPY_HALF_ANGLE) / (2 * CANOPY_HALF_ANGLE) * GORES
             if not 0 <= gore < GORES or p.get(x, 0, z) is not None or p.get(x, 1, z) is not None:
                 continue
@@ -310,7 +315,7 @@ def _wheel(p: Piece, x: int) -> None:
     """The crown wheel, standing on its rim: a pale rim round a hub on four spokes."""
     for dx in range(0, 7):
         for dy in range(0, 7):
-            d = math.hypot(dx - 3, dy - 3)
+            d = stable(math.hypot(dx - 3, dy - 3))
             if 2.5 < d < 3.5:
                 p.set(x + dx, 1 + dy, MAST_Z, hull("pale"))
             elif d < 0.5:

@@ -1,6 +1,8 @@
 """The blockstates and models of the crashed lander's own blocks (surface/LanderBlocks, #471): the hull, by look; the strut, by the
 way it runs; and the canopy cloth. build.py writes them with the rest of tools/colony's files. Their textures are the block/lander
 recipes in tools/textures/recipes/salvage.json. None has an item: a wreck breaks into salvage, not into its own plates."""
+import math
+
 from models import Box, Model, cube_all
 
 TEX = "deepcharter:block/lander/"
@@ -16,7 +18,7 @@ RUNS = {
     "south_east": ("flat", {}), "north_east": ("flat", {"y": 90}),
 }
 # Half a diagonal in model units.
-HALF_DIAGONAL = 8 * 2 ** 0.5
+HALF_DIAGONAL = 8 * math.sqrt(2)
 
 
 def _model(name: str) -> str:
