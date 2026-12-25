@@ -421,7 +421,8 @@ class OwnCuesTest(unittest.TestCase):
         "tool.throw": (1.0, 1.0),
         "tool.decoy": (1.0, 1.0),
         "light.flare": (1.0, 1.0),
-        "stalk.collapse": (1.0, 0.7),
+        # A great stalk plays at 0.5 to 0.7 and is loudest about here; a small one, at volume 0.8 and pitch 0.8 to 1, is 2 LU quieter.
+        "stalk.collapse": (1.2, 0.55),
         "pod.hull_burning": (1.0, 1.0),
         "pod.lining_place": (1.0, 1.0),
         "pod.glaze_burn": (1.0, 1.0),

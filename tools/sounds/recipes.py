@@ -1425,7 +1425,7 @@ def lining_place():
 
 
 def glaze_burn():
-    """The heat shield spending a brick (#2448), up to twice a second and more: slag glaze crazing in a run of glassy cracks. Bright and brief
+    """The heat shield spending a brick (#2448), in lava one every 0.4 s at tier 1 and every 0.8 s at tier 3: slag glaze crazing in a run of glassy cracks. Bright and brief
     over `hull_burning`'s boil, so a pilot hears what still stands between."""
     rng = random.Random(2472)
     out = [0.0] * dsp.seconds(0.4)
