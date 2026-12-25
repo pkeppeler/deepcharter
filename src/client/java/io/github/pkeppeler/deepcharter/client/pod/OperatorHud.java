@@ -29,7 +29,7 @@ import net.minecraft.world.item.ItemStack;
  * The operator's panel (#2164, #923), at the left of the screen, and the mark where a charge would land, both drawn
  * only for the player in a Badger's operator seat. The panel says which charge the launcher holds and how many are left
  * in the pack, whether it is ready, reloading or would refuse the shot and why ({@link ChargeLauncher#aim}, the sum the
- * server makes), and which button fires. The mark stands at the landing place, since the chase view has no crosshair
+ * server makes), and what to press or where to aim instead. The mark stands at the landing place, since the chase view has no crosshair
  * and a charge falls as it flies. The panel stands where the navigator's sonar scope does, a seat the same rider cannot
  * hold at once, and wears the scope's look ({@link SonarLook}). It is as wide as the widest line it can show, so it
  * never changes size as the aim moves.
@@ -102,7 +102,11 @@ public final class OperatorHud {
                         line("empty_fix"),
                         Component.translatable("hud.deepcharter.operator.seat", INVENTORY));
             }
-            return List.of(loaded(charge.get(), left), status(pod, aim.get()), Component.translatable(FIRE, USE));
+            Component next = aim.get()
+                    .refusal()
+                    .map(refusal -> line(refusal.key() + CURE))
+                    .orElseGet(() -> Component.translatable(FIRE, USE));
+            return List.of(loaded(charge.get(), left), status(pod, aim.get()), next);
         }
 
         private Component status(PodEntity pod, ChargeLauncher.Aim aimed) {
@@ -116,6 +120,9 @@ public final class OperatorHud {
             return Component.translatable(aimed.strikes() ? STRIKES : LANDS, metres);
         }
     }
+
+    /** What a refusal's cure adds to its key. */
+    private static final String CURE = "_fix";
 
     private static final String LANDS = "hud.deepcharter.operator.lands";
     private static final String STRIKES = "hud.deepcharter.operator.strikes";
@@ -152,6 +159,7 @@ public final class OperatorHud {
                 Component.translatable(FIRE, USE)));
         for (ChargeLauncher.Refusal refusal : ChargeLauncher.Refusal.values()) {
             lines.add(line(refusal.key()));
+            lines.add(line(refusal.key() + CURE));
         }
         for (Consumable charge : Consumable.values()) {
             if (LooseCharges.isLoose(charge)) {

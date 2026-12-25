@@ -4126,7 +4126,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **The aim.** The panel names the charge in hand and how many are in the pack, and says READY with the distance, RELOADING, or why the shot would be refused. A mark stands in the view where the charge would land. The server makes the same sum when the button is pressed, so what the panel says is what happens, and a refused shot keeps the charge:
 
-| The panel says | When | The cure in the bar |
+| The panel says | When | The cure, on the panel and in the bar |
 |---|---|---|
 | TOO CLOSE TO THE POD | the blast would reach the pod | aim farther off |
 | WON'T STICK TO A ROOF | it would hit the underside of a block | a wall or a floor |

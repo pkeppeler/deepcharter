@@ -254,9 +254,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         tipped = null;
         seat = addRenderableWidget(new CrtButton(
                 narrow ? leftPos + NARROW_SIDE_X : right - SEAT_WIDTH,
-                narrow ? topPos + SEAT_Y : topPos - 2,
+                narrow ? topPos + SEAT_Y : topPos,
                 SEAT_WIDTH,
-                PAGE_BUTTON,
+                PAGE_BUTTON - 2,
                 Component.empty(),
                 button -> turn(PodMenu.SWAP_SEAT)));
         showButtons();

@@ -151,6 +151,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                 refusal.equals(Optional.of(ChargeLauncher.Refusal.TOO_CLOSE)),
                 "a shot at the pod's own feet is too close, it is " + refusal);
         require(says(context, "TOO CLOSE TO THE POD"), "the panel says why: " + panel(context));
+        require(says(context, "Aim farther off"), "the panel says what to do: " + panel(context));
         context.takeScreenshot("operator-launcher-too-close");
         context.getInput().pressKey(options -> options.keyUse);
         context.waitTicks(SETTLE_TICKS); // tick-wait: a refusal changes nothing to wait on
