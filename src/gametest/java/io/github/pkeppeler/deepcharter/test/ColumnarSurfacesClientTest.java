@@ -32,7 +32,8 @@ import org.slf4j.LoggerFactory;
  * lit magenta, and no pixel of that colour may reach the camera, straight on or along the wall: generated columns one
  * and two blocks thick, the core a drill leaves between two shafts, blocks that meet only along an edge, and columns
  * beside ore and a placed block, dry, flooded, and by ambient light. The wall with a block taken out is the control.
- * The core a shaft lays open shows columns, in its zone's colour, one inside the rock draws nothing, and one beside
+ * The core a shaft lays open shows columns that run on
+ * from block to block, in its zone's colour, one inside the rock draws nothing, and one beside
  * buried lava draws its cube's face.
  */
 public class ColumnarSurfacesClientTest implements FabricClientGameTest {
@@ -113,6 +114,14 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                 open,
                 buried,
                 byLava);
+        for (int up = -1; up <= 1; up += 2) {
+            int row = up;
+            boolean inLine =
+                    context.computeOnClient(client -> starts(client, middle).equals(starts(client, middle.above(row))));
+            if (!inLine) {
+                faults.add("the column does not run on into the block " + (row > 0 ? "over" : "under") + " it");
+            }
+        }
         if (open <= CUBE_FACE) {
             faults.add("the core a shaft lays open is drawn as a plain cube (" + open + " face)");
         }
@@ -160,6 +169,13 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static List<Integer> colours(Minecraft client, BlockPos pos) {
         var level = ClientLight.clientLevel(client);
         return ColumnarScene.colours(client, level, pos, level.getBlockState(pos));
+    }
+
+    private static List<String> starts(Minecraft client, BlockPos pos) {
+        var level = ClientLight.clientLevel(client);
+        return ColumnarScene.starts(client, level, pos, level.getBlockState(pos)).stream()
+                .map(at -> at.x + " " + at.y)
+                .toList();
     }
 
     private static int faces(Minecraft client, BlockPos pos) {

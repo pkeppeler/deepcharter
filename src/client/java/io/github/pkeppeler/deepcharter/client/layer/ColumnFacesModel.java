@@ -164,6 +164,9 @@ final class ColumnFacesModel implements BlockStateModel {
             return true;
         });
         emitter.pushTransform(quad -> facesOpen(quad, sides, light));
+        // One look for a whole column of blocks, or each would turn and shift its own piece and a wall seen from above
+        // would read as loose shards.
+        random.setSeed(state.getSeed(pos.atY(0)));
         columns.emitQuads(emitter, level, pos, state, random, cullTest);
         emitter.popTransform();
         body(emitter, level, pos, state, open, light);

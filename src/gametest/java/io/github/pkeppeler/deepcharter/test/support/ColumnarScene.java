@@ -8,11 +8,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -27,6 +29,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -231,16 +234,26 @@ public final class ColumnarScene {
 
     /** The colour each face of one block is multiplied by where it stands, one entry a face drawn. */
     public static List<Integer> colours(Minecraft client, ClientLevel level, BlockPos pos, BlockState state) {
+        return quads(client, level, pos, state, quad -> quad.color(0));
+    }
+
+    /** Where each face of one block starts, across and along, one entry a face drawn. */
+    public static List<Vec2> starts(Minecraft client, ClientLevel level, BlockPos pos, BlockState state) {
+        return quads(client, level, pos, state, quad -> new Vec2(quad.x(0), quad.z(0)));
+    }
+
+    private static <T> List<T> quads(
+            Minecraft client, ClientLevel level, BlockPos pos, BlockState state, Function<QuadView, T> read) {
         BlockStateModel model = client.getModelManager().getBlockStateModelSet().get(state);
         Predicate<@Nullable Direction> culled =
                 side -> side != null && !Block.shouldRenderFace(state, level.getBlockState(pos.relative(side)), side);
-        List<Integer> colours = new ArrayList<>();
+        List<T> quads = new ArrayList<>();
         QuadEmitter emitter = Renderer.get().quadEmitter(quad -> {
             if (!culled.test(quad.cullFace())) {
-                colours.add(quad.color(0));
+                quads.add(read.apply(quad));
             }
         });
         model.emitQuads(emitter, level, pos, state, RandomSource.create(state.getSeed(pos)), culled);
-        return colours;
+        return quads;
     }
 }
