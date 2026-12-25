@@ -364,7 +364,7 @@ def _select_assets(graph: reach.Graph, paths: list[str], texts: Texts, out: Sele
         elif relative.startswith("sounds/") and relative.endswith(".ogg"):
             old, new = texts(path[: path.index("/sounds/")] + "/sounds.json")
             events = reach.sound_events_of(new or old, relative[len("sounds/") : -len(".ogg")])
-            units = {relative: [reach.names_sound_event(e) for e in events]} if events else None
+            units = {relative: [reach.names_sound_event(e) for e in sorted(events)]} if events else None
         else:
             units = {relative: [reach.names_asset(relative)]}
         naming = {label: [graph.files_naming(m) for m in matchers] for label, matchers in (units or {}).items()}

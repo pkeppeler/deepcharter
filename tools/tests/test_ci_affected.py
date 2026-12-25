@@ -243,11 +243,28 @@ class SameNameTest(unittest.TestCase):
         users = [f"User{i}" for i in range(8)]
         files = {f"{MAIN}/{u}.java": f"public class {u} {{ int u() {{ return Core.speed() + Gone.x(); }} }}\n" for u in users}
         files[f"{PKG}/ManyTest.java"] = f"public class ManyTest {{ {GAME_TEST} {{ {' '.join(f'new {u}().u();' for u in users)} }} }}\n"
+        # One sound file that several events play, each named by a class of its own.
+        events = [f"e{i}" for i in range(6)]
+        assets = "src/main/resources/assets/deepcharter"
+        files[f"{assets}/sounds.json"] = json.dumps({e: {"sounds": ["deepcharter:x/y"]} for e in events})
+        files.update({f"{MAIN}/Ev{e}.java": f'public class Ev{e} {{ String id() {{ return "{e}"; }} }}\n' for e in events})
+        files[f"{PKG}/RingTest.java"] = f"public class RingTest {{ {GAME_TEST} {{ {' '.join(f'new Ev{e}().id();' for e in events)} }} }}\n"
+        # One key several tests name, and one file that names several others.
+        keys = [f"K{i}Test" for i in range(8)]
+        files[f"{MAIN}/Keys.java"] = 'public class Keys { String k() { return "deepcharter.many.key"; } }\n'
+        files.update({f"{PKG}/{k}.java": f'public class {k} {{ {GAME_TEST} {{ String k = "deepcharter.many.key"; }} }}\n' for k in keys})
+        files[f"{MAIN}/Wire.java"] = f"public class Wire {{ void w() {{ {' '.join(f'new {u}();' for u in users)} }} }}\n"
         script = (
             "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import ci_affected as a\n"
-            "for changed in (['{m}/Core.java'], ['{m}/Gone.java']):\n"
+            "for changed in (['{m}/Core.java'], ['{m}/Gone.java'], ['{s}/x/y.ogg']):\n"
             "    print(a.plan(changed, '1-x', set(), 16, 34, Path(sys.argv[2]), log=print))\n"
-        ).format(m=MAIN)
+            # The order in which the walk offers a key's tests, and the order of the files changed lines name.
+            "g = a.reach.graph(Path(sys.argv[2]), frozenset('{p}/' + k + '.java' for k in {k}))\n"
+            "via = {{}}\n"
+            "g.reach({{'{m}/Keys.java': frozenset(['k'])}}, via)\n"
+            "print(list(via))\n"
+            "print(list(g.changed_line_targets('{m}/Wire.java', None, (Path(sys.argv[2]) / '{m}/Wire.java').read_text())))\n"
+        ).format(m=MAIN, s=f"{assets}/sounds", p=PKG, k=keys)
         with tempfile.TemporaryDirectory() as tmp:
             for name, text in {**FILES, **files}.items():
                 (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
@@ -421,11 +438,12 @@ class SilentChangeTest(unittest.TestCase):
         files = self.files(41)
         files[f"{PKG}/BigTest.java"] = f"public class BigTest {{ {GAME_TEST} {{ Core.speed(); }} }}\n"
         files[f"{PKG}/BbbTest.java"] = f"public class BbbTest {{ {GAME_TEST} {{ Block.size(); Block.size(); }} }}\n"
-        files["gradle/server-test-weights.txt"] = FILES["gradle/server-test-weights.txt"] + "BigTest 100\nBbbTest 40\nBlockTest 40\nLangTest 900\n"
+        files[f"{PKG}/CccTest.java"] = f"public class CccTest {{ {GAME_TEST} {{ Block.size(); }} }}\n"
+        files["gradle/server-test-weights.txt"] = FILES["gradle/server-test-weights.txt"] + "BigTest 100\nBbbTest 30\nBlockTest 30\nCccTest 30\nLangTest 900\n"
         changed = [self.BLOCK, f"{PKG}/BigTest.java"]
         old = {self.BLOCK: self.TEXT.replace("return 2", "return 3")}
         result = plan(changed, files=files, old=old)
-        self.assertEqual(["BbbTest", "BigTest", "BlockTest"], names(result, "server"), "BigTest fills a shard; the fall-back has its own")
+        self.assertEqual(["BbbTest", "BigTest", "BlockTest", "CccTest"], names(result, "server"), "BigTest fills a shard; the fall-back has its own")
         files["gradle/ci-budget.txt"] = FILES["gradle/ci-budget.txt"].replace("server-wave-shards 16", "server-wave-shards 1")
         self.assertEqual(["BbbTest", "BigTest", "BlockTest"], names(plan(changed, files=files, old=old), "server"), "no room in the wave: the best one only, and BlockTest by its name")
 
