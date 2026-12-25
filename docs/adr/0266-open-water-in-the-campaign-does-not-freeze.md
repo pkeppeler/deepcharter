@@ -20,5 +20,6 @@ status: accepted
 
 ## Consequences
 
+- World generation calls `shouldFreeze` with a `WorldGenRegion`, which the mixin passes through. No biome of ours has a feature that freezes (`freeze_top_layer` or a lake), so nothing freezes at generation. A biome that adds one needs the fix extended.
 - Ice already in a world stays until it is broken or lit.
 - Vanilla's other height cooling reads the same sea level. It matters only for snow and rain, and no biome of ours has precipitation.
