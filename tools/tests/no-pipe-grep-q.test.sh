@@ -4,6 +4,7 @@
 # Capture the output first (out=$(cmd)), then `grep -q PAT <<<"$out"`.
 # A hit is allowed when its statement carries: # pipe-grep-q: fail-closed — <reason>
 # Detection is line-based and errs toward over-flagging.
+# repo-lint
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

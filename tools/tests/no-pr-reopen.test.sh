@@ -8,6 +8,7 @@
 # PATCH, a `pulls/` or `issues/` path and `state` together. Line-based, errs toward over-flagging.
 # One exemption: in tools/merge-batch.sh only, a line that sets `state=closed` (never `state=open`) and ends with
 # `# close-ok: <reason>`, because that tool closes a superseded batch PR and each original PR it merged.
+# repo-lint
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"

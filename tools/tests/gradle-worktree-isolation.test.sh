@@ -6,6 +6,7 @@
 # Two scratch projects with identical scripts and a copy of this repo's gradlew stand in for two worktrees, under a scratch
 # GRADLE_USER_HOME so `--stop` only reaches the daemons the test started. Needs the Gradle distribution in the real Gradle home.
 # Usage: tools/tests/gradle-worktree-isolation.test.sh      Debug knob: KEEP_WORK=1.
+# repo-lint: not-run it starts real Gradle daemons
 set -uo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

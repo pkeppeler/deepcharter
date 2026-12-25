@@ -6,6 +6,7 @@
 # worktree-agent-* branch line, the one-line warning for a handoff that breaks the rules, the new-playtest-issues line,
 # and the stalled-work lines (orphaned branches, stale drafts, a stale handoff; #1852) inside the hook's time budget.
 # Usage: tools/tests/session-start.test.sh
+# repo-lint: not-run its hook cases take about 55 s
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"

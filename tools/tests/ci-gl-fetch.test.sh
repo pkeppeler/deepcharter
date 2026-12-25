@@ -5,6 +5,7 @@
 # fails as curl's speed limit does (28), `bad` serves garbage, `gone` 404s (22), any other host serves the rest.
 # Then it runs the client action's install script on a stale image index (#2157), with stub apt and dpkg.
 # Usage: tools/tests/ci-gl-fetch.test.sh
+# repo-lint: not-run its stubs need GNU stat and Linux setsid, so it fails on a Mac
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

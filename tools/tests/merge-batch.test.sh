@@ -3,6 +3,7 @@
 # and real git over a local bare "origin" (the squash and the conflict handling are git's, so they are not faked).
 # Never talks to GitHub.
 # Usage: tools/tests/merge-batch.test.sh
+# repo-lint: not-run its merge tool cases take about 100 s
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"

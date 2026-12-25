@@ -3,6 +3,7 @@
 # tasks or tools each one runs, through `gate-sweep.sh --map`, which reads only the tree it is given; and one sweep end to end
 # over a local origin, a stub gh and a fake gradlew. No network, no Gradle.
 # Usage: tools/tests/gate-sweep.test.sh
+# repo-lint
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"

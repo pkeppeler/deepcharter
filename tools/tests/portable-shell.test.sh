@@ -8,6 +8,7 @@
 #                       the same line or the next
 # A line may opt out with a trailing: # portable: <reason>   (reason required)
 # Detection is line-based and errs toward over-flagging. Full-line comments are skipped.
+# repo-lint
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
