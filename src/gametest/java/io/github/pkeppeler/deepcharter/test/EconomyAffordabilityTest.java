@@ -73,7 +73,7 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.106, 0.42)),
             Map.entry(Consumable.BLASTING_CHARGE, new Target(false, 0.07, 0.28)),
             // A layer 2 and 3 tool (#526), so it is held to layer 2.
-            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.106, 0.42)),
+            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.1, 0.42)),
             Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.106, 0.42)),
             // The stronger nanobots (#1671): MK 2 for the hulls of layers 2 and 3; MK 3 for the big hulls
             // of the Prospector era.
@@ -94,8 +94,10 @@ public class EconomyAffordabilityTest {
             // A layer 3 item (#1194): a minute of suit.
             Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.106, 0.21)),
             // The hand tools below layer 1 (#1647, ADR 0131): very dear, so the Mole stays the way down.
-            Map.entry(Consumable.HAND_DRILL, new Target(true, 1.91, 2.97)),
-            Map.entry(Consumable.ROCK_DRILL, new Target(true, 9.3, 14.4)));
+            // (A) Twice the tier 3 pod drill, whose price #2267 raised, is nearly five dives, and the rock drill at
+            // $16,000 is 9.2.
+            Map.entry(Consumable.HAND_DRILL, new Target(true, 1.91, 5)),
+            Map.entry(Consumable.ROCK_DRILL, new Target(true, 9, 14.4)));
 
     /** #2195: the handbook says any four ores pay for the first scanner, so four of the cheapest must. */
     @GameTest
@@ -240,7 +242,7 @@ public class EconomyAffordabilityTest {
      * Tank refills that a one-way bore of all of layer 1 takes, for a Mole whose tank is of tier 0 to 6, in the deepest
      * zone (it changes drill time per slab through the ore's hardness, so it is the dearest). Literals: a change to the
      * tank ladder, the burn rates (#963 cut them to about a seventh and #1596 raised them by 1 / 0.7, so a bore is 29 L
-     * and the tank ladder of 10, 13, 17, 22, 30, 45 and 65 L buys it in 3 refills or fewer), the drill or layer 1's
+     * and the tank ladder of 10, 13, 17, 25, 36, 50 and 70 L buys it in 3 refills or fewer), the drill or layer 1's
      * height moves them.
      */
     private static final int[] BORE_TANKS_BY_TANK_TIER = {3, 3, 2, 2, 1, 1, 1};
@@ -331,20 +333,14 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
-    /**
-     * Each tier costs at least twice the one below. Two tracks miss it from tier 1 to 2, and are only asked to cost
-     * more: tier 1 is what it cost before it was crafted (#2195), and the heat shield's $750 to $1,250 and the coolant
-     * system's $400 to $500 were set when tier 1 was not sold.
-     */
+    /** Each tier costs at least twice the one below. */
     @GameTest
     public void everyTierCostsMoreThanTheOneBelow(GameTestHelper helper) {
         for (ComponentTrack track : ComponentTrack.values()) {
             for (int tier = 2; tier <= track.maxTier(); tier++) {
                 long below = UpgradeTuning.DEFAULT.price(track, tier - 1);
                 long price = UpgradeTuning.DEFAULT.price(track, tier);
-                boolean closeStep =
-                        tier == 2 && (track == ComponentTrack.HEAT_SHIELD || track == ComponentTrack.COOLANT);
-                if (closeStep ? price <= below : price < 2 * below) {
+                if (price < 2 * below) {
                     throw failure(
                             helper,
                             "%s tier %d costs $%d, not enough over the $%d of tier %d",

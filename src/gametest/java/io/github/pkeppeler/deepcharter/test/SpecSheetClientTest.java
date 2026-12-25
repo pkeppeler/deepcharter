@@ -277,8 +277,8 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         }
         // The figures themselves, written out, so a tuning that moves must move this too.
         require(
-                drill.contains("SPEED x2") && drill.contains("T2 $500") && drill.contains("SPEED x6"),
-                "the drill part reads tier 2 as SPEED x2 at $500 and tier 6 as SPEED x6, it draws " + drill);
+                drill.contains("SPEED x2") && drill.contains("T2 $1,300") && drill.contains("SPEED x6.3"),
+                "the drill part reads tier 2 as SPEED x2 at $1,300 and tier 6 as SPEED x6.3, it draws " + drill);
         // The scanner's figures are the area gameplay scans (ScannerTuning.area, #1507), not the tuning's raw value.
         List<String> scanner = textsOf(item("part_scanner"));
         for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
@@ -292,7 +292,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                 textsOf(item("scanner_unit")).contains(tierOne),
                 "the scanner unit fits as tier 1, " + tierOne + ", it draws " + textsOf(item("scanner_unit")));
         require(
-                textsOf(item("part_hull")).containsAll(List.of("100 HP", "300 HP")),
+                textsOf(item("part_hull")).containsAll(List.of("100 HP", "350 HP")),
                 "a stock hull is 100 HP and tier 2 is 300, it draws " + textsOf(item("part_hull")));
         require(textsOf(item("part_radiator")).contains("HEAT 75%"), "the radiator's tier 2 lowers the heat to 75%");
         require(

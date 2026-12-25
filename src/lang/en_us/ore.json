@@ -29,6 +29,7 @@
   "deepcharter.ore.tooltip.pod_mass": "Mass %s aboard a pod",
   "deepcharter.ore.first_pickup": "Ore is heavy. It slows you down and won't stack. Haul it in your pod's cargo bay. Hover Ore/Fuel in your inventory to see how much it slows you.",
   "deepcharter.ore.gas_blast": "Gas blast: the hull took %s",
+  "deepcharter.ore.lost_hold_over": "%s lost: bay takes %s, holds %s. Unload %s",
   "deepcharter.ore.scrap_lost_hold_full": "Hold full: %s lost. Free a slot to keep scrap",
   "deepcharter.ore.tooltip.haul": "Won't stack. Haul it in your pod's cargo bay.",
   "deepcharter.ore.tooltip.heavy": "Heavy: a load of it slows you.",

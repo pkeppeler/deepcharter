@@ -159,7 +159,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "company_property.title", "Recovering Company Property");
         CANON.put(
                 base + "company_property.text.1",
-                "Restoring the Prospector costs $%s and one Einsteinium, from the locker in her bay: take it first.");
+                "Restoring the Prospector the first time costs $%s and one Einsteinium, from the locker in her bay: take it first.");
         CANON.put(
                 base + "company_property.text.2",
                 "MOVE PARTS at the HANGAR swaps the better parts over. The Badger waits in the Fungal Hollows.");

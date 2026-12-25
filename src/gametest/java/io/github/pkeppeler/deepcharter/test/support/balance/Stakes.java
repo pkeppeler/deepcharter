@@ -9,22 +9,43 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.IntToDoubleFunction;
 
 /**
  * What a mistake costs, in minutes of digging in the layer where it happens, with the layer's own pod and its best main
  * parts (#2316). It counts dollars only: the time a tow takes is not in it.
  */
 public final class Stakes {
+    /** Zones of a layer, the fewest any has: the middle of the top one and of the bottom one are asked. */
+    private static final int ZONES = 3;
+
     private Stakes() {}
 
     /**
      * One kind of loss.
      *
      * @param what    in words, as the report has it
-     * @param minutes of digging to earn it back
+     * @param minutes of digging to earn it back, in the middle of the layer
+     * @param least   the same where in the layer it costs the least: no loss differs but one that grows with depth
+     * @param most    where it costs the most
      * @param range   the name of its range in {@code balance/limits.txt}; empty for one that is only reported
      */
-    record Loss(String what, double minutes, String range) {}
+    record Loss(String what, double minutes, double least, double most, String range) {
+        Loss(String what, double minutes, String range) {
+            this(what, minutes, minutes, minutes, range);
+        }
+    }
+
+    /** A loss that grows with depth, asked in the middle of each zone. */
+    private static Loss byDepth(String what, IntToDoubleFunction minutes, CampaignBands.Band band, String range) {
+        int top = LayerTuning.DEFAULT.seaLevel() - band.topExclusive();
+        return new Loss(
+                what,
+                minutes.applyAsDouble(top + band.height() / 2),
+                minutes.applyAsDouble(top + band.height() / ZONES / 2),
+                minutes.applyAsDouble(top + band.height() - band.height() / ZONES / 2),
+                range);
+    }
 
     /** Every loss that can happen in {@code ground}. A new kind is a new line here. */
     static List<Loss> in(Digging.Ground ground, WhatIf whatIf) {
@@ -37,9 +58,9 @@ public final class Stakes {
         double point = prices.of(Entries.of("repair/hull_point"));
         double inLava = ground.pilot().get(Assumption.LAVA_SECONDS);
         List<Loss> losses = new ArrayList<>();
-        losses.add(new Loss("a wreck towed home", Dive.towedHome(pod.chassis(), prices) / minute, "towed_home"));
+        losses.add(byDepth("a wreck towed home", depth -> Dive.towedHome(depth, prices) / minute, band, "towed_home"));
         if (whatIf.comesBackOnDebt(pod.chassis())) {
-            losses.add(new Loss("a wreck given up", prices.of(Entries.of("hangar/write_off")) / minute, "given_up"));
+            losses.add(byDepth("a wreck given up", depth -> Dive.givenUp(depth, prices) / minute, band, "given_up"));
             losses.add(new Loss("its main parts bought again", mainParts(pod, prices) / minute, ""));
         }
         // A reserve tank brought down to the pod.
