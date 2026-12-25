@@ -23,5 +23,6 @@ public final class LayerClientRegistry {
         HandBreakClient.init();
         LayerSky.init();
         RockTints.init();
+        ColumnFacesModel.init();
     }
 }

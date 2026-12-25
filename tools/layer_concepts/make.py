@@ -30,6 +30,7 @@ import argparse
 import json
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -96,8 +97,10 @@ LAYER_3_STEMS = ("lc_rock_3", "lc_rubble_3")
 # Layer 3's own blocks (#972): the columns that line its caverns, and the dark core between them (#504).
 COLUMNS = "columnar_basalt"
 CORE = "basalt_core"
-# The texture of the core inside a column, the core block's first look in basalt's own ramp (#1551 made the core block's textures grey).
+# The texture of the dark body behind the columns (column_faces), the core block's first look in basalt's own ramp (#1551 made the core block's textures grey).
 COLUMN_CORE = "columnar_basalt_core"
+# How many pixels behind an open side the dark body of layer 3's rock stands (ColumnFacesModel): past every column's flat side.
+GROOVE = 7.0
 # The seed of the core of the Grain pack (lc_core_3), the first of the shipped core's.
 CORE_SEED = 309
 
@@ -266,9 +269,18 @@ def column_models() -> dict[str, dict]:
     out = {}
     for i in range(ROCK_VARIANTS[3]):
         m = shapes.prism(i)
-        m.textures = shapes.rock_textures(f"{COLUMNS}_{i}", f"{COLUMNS}_end_{i % END_VARIANTS}", COLUMN_CORE)
+        # The body behind the columns (column_faces) stands in for the pack's core box, the first. Each other box is one of the three
+        # rectangles of a hexagon, whose east and west sides lie inside the other two, where nothing sees them.
+        m.boxes = [replace(box, textures=box.textures | {"east": None, "west": None}) for box in m.boxes[1:]]
+        m.textures = {name: at for name, at in shapes.rock_textures(f"{COLUMNS}_{i}", f"{COLUMNS}_end_{i % END_VARIANTS}", COLUMN_CORE).items()
+                      if name != "core"}
         out[f"{COLUMNS}_{i}"] = m.json(f"layer 3 {COLUMNS} {i}")
     return out | {f"{CORE}_{i}": shapes.cube(f"{CORE}_{i}", f"{CORE}_end_{i % END_VARIANTS}", tinted=True) for i in range(ROCK_VARIANTS[1])}
+
+
+def column_faces(plain: list[dict], columns: list[dict]) -> dict:
+    """A blockstate variant drawn by the client's ColumnFacesModel (#504, ADR 0259): columns on the open sides, before a body nothing shows through."""
+    return {"fabric:type": "deepcharter:column_faces", "plain": plain, "columns": columns, "body": shapes.tex(COLUMN_CORE), "groove": GROOVE}
 
 
 def grain_models() -> dict[str, dict]:
@@ -370,9 +382,10 @@ def shipped_files() -> dict[Path, bytes]:
     for name, body in models.items():
         files[MOD_ASSETS / f"deepcharter/models/block/{name}.json"] = _json(body)
     columns = [n for n in models if n.startswith(f"{COLUMNS}_")]
-    files[MOD_ASSETS / f"deepcharter/blockstates/{COLUMNS}.json"] = _json({"variants": {"": shapes.variants(columns, shapes.HEX_Y_TURNS)}})
     cores = [n for n in models if n.startswith(f"{CORE}_")]
-    files[MOD_ASSETS / f"deepcharter/blockstates/{CORE}.json"] = _json({"variants": {"": shapes.variants(cores, (0,))}})
+    turned = shapes.variants(columns, shapes.HEX_Y_TURNS)
+    for block, plain in ((COLUMNS, turned), (CORE, shapes.variants(cores, (0,)))):
+        files[MOD_ASSETS / f"deepcharter/blockstates/{block}.json"] = _json({"variants": {"": column_faces(plain, turned)}})
     for block, model in ((COLUMNS, columns[0]), (CORE, cores[0])):
         files[MOD_ASSETS / f"deepcharter/items/{block}.json"] = _json({"model": item_model(block, model)})
     return files
