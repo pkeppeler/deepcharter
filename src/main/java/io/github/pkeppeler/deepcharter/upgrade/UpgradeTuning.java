@@ -123,13 +123,15 @@ public record UpgradeTuning(
     }
 
     /**
-     * The prices and effects the user agreed to in #2267. Each one is what the balance model needs to keep the hard
-     * ranges of balance/limits.txt: a tier has to pay for itself in haul, reach or survival. The scanner's and the map
-     * parts' prices are the user's own (#2264).
+     * The prices and effects of the tiers a built chassis works, 1 to 4, are the ones the user agreed to in #2267. Each
+     * one is what the balance model needs to keep the hard ranges of balance/limits.txt: a tier has to pay for itself in
+     * haul, reach or survival. The scanner's and the map parts' prices are the user's own (#2264).
+     *
+     * <p>(A) The tiers above 4 were not on the page the user agreed to, and no built chassis works them: they climb
+     * about 4 times a tier, and are for the M3 play-test to tune.
      *
      * <p>Every tier is sold. The scanner's tier 1 costs less than the first haul of a stock Mole in layer 1
-     * (EconomyAffordabilityTest), so the first sale always buys something. The tiers beyond what layers 1 to 3 pay for
-     * climb about 4 times a tier, and are for the M3 play-test to tune.
+     * (EconomyAffordabilityTest), so the first sale always buys something.
      */
     private static Map<ComponentTrack, Tiers> defaultTracks() {
         Map<ComponentTrack, Tiers> tracks = new EnumMap<>(ComponentTrack.class);
