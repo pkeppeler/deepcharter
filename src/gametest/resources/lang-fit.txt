@@ -24,6 +24,8 @@
 # no-panel <screen class>  <reason>
 #   a screen with no panel: what keeps its text from being cut. "320 pass" is ScreenLayoutClientTest, which lays
 #   every screen it opens out again at 320 x 240 with the widest contents its fixture can give.
+#   A `no-panel` line names the test that draws each state; a fixture pod that is not in the level draws none of
+#   the pod's lines.
 
 contents_row    deepcharter.handbook.chapter.*.*.title
 note_row        deepcharter.handbook.note.*.title
@@ -90,7 +92,7 @@ tooltip         deepcharter.handbook.quest.item_closed deepcharter.handbook.ques
 no-panel CrtScreen              the base of the terminal screens, which draws no line of its own
 no-panel CrtMenuScreen          the base of the pod screen, whose lines wrap
 no-panel TerminalScreen         a greeting that wraps and an account line, held by the 320 pass
-no-panel OreProcessorScreen     its columns follow its contents: the 320 pass opens all four sheets at their widest
+no-panel OreProcessorScreen     the 320 pass opens all four sheets; DebtMoneyClientTest holds the sell buttons' split lines
 no-panel RepairStationScreen    the 320 pass opens both tabs
 no-panel RecordsScreen          the 320 pass fills it with the longest names and figures
 no-panel TransmissionLogScreen  the 320 pass opens every transmission, whose text wraps
@@ -103,7 +105,7 @@ no-panel PodScreen              a slot grid whose tooltips wrap, held by the 320
 no-panel RecipeConsoleScreen    its names are catalogue_name's, and the 320 pass opens it
 no-panel ScannerViewScreen      ScannerViewClientTest holds every line it writes at 320 x 240
 no-panel ExploredViewScreen     ExploredViewClientTest holds every line round its views at 320 x 240
-no-panel FuelPumpScreen         the 320 pass, with three pods, the longest risk line, debt and no parked pod
+no-panel FuelPumpScreen         FuelPumpClientTest holds the pod's lines and the can buttons; the 320 pass the rest
 no-panel HangarScreen           the 320 pass opens each state of the Mole and the first tow, with the dearest wreck
 no-panel HangarPaintScreen      the 320 pass opens every paint offer
-no-panel HangarWriteOffScreen   the 320 pass opens it with nothing lost, several pods and one asked
+no-panel HangarWriteOffScreen   HangarClientTest holds each term at 320 x 240; the 320 pass the list and the press

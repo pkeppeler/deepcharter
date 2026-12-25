@@ -281,6 +281,10 @@ public class HangarClientTest implements FabricClientGameTest {
             context.setScreen(() -> new HangarWriteOffScreen(view(HangarViews.losing(List.of(pod), Optional.empty()))));
             HangarWriteOffScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
+            context.runOnClient(client -> screen.resize(320, 240));
+            ClientChecks.requireNone(
+                    "a pod lost above ground, gone " + gone + ", at 320 by 240",
+                    context.computeOnClient(client -> termsProblem(screen, List.of("LOST ABOVE GROUND"))));
             String terms = context.computeOnClient(client -> String.join(
                     " ",
                     DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList()));

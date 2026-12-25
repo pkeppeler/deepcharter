@@ -21,11 +21,13 @@ import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContractShown;
 import io.github.pkeppeler.deepcharter.test.support.DrawnSprites;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.ArrayList;
@@ -230,6 +232,9 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     CrtText.width(client.font, line) <= GUI_WIDTH - 2 * MARGIN,
                     "the cut line fits the content width, '" + line + "' is " + CrtText.width(client.font, line));
             require(screen.statusLine().getString().equals(line), "the second read of the line is the same");
+            require(
+                    tooltipsOverLine(screen, line).equals(List.of(List.of(name))),
+                    "the cut line's tooltip is the whole name, it reads " + tooltipsOverLine(screen, line));
             screen.show(new ContractState(
                     Role.CREW,
                     "ACME",
@@ -743,6 +748,16 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         context.clickScreenButton("LEAVE CHARTER");
         awaitState(context, ContractShown::hasNoCharter);
         theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(context, two);
+    }
+
+    /** The tooltips {@code screen} sets with the cursor on the start of the line it draws as {@code line}. Client thread. */
+    private static List<List<String>> tooltipsOverLine(ContractScreen screen, String line) {
+        Box box = DrawnText.of(screen).stream()
+                .filter(drawn -> drawn.text().equals(line))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the screen does not draw '" + line + "'"))
+                .box();
+        return DrawnSprites.of(screen, box.x() + 1, box.y() + 1).tooltips();
     }
 
     /**

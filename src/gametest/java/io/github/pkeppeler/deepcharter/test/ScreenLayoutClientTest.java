@@ -1471,6 +1471,11 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             states.put(
                     "job " + state + ", mole wrecked",
                     HangarViews.of(HangarView.MoleState.WRECKED, HangarView.PaintOffer.REPAINT, job));
+            // A free tug and a fuse still to come have a button and a line of their own.
+            HangarView.Job waiting = new HangarView.Job(state, HangarViews.DEEP, true, false);
+            states.put(
+                    "job " + state + ", free tug, no fuse",
+                    dearest(HangarViews.of(HangarView.MoleState.WORKING, HangarView.PaintOffer.REPAINT, waiting)));
         }
         states.forEach((state, shown) -> cases.add(new Case(
                 "hangar console, " + state,
