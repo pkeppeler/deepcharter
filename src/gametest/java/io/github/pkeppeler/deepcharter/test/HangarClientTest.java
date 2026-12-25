@@ -293,6 +293,7 @@ public class HangarClientTest implements FabricClientGameTest {
             HangarPods.fill(world, true);
             return pod.getUUID();
         });
+        context.setScreen(() -> null);
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
         ClientWait.screen(context, HangarScreen.class);
         HangarScreen hangar = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
@@ -324,7 +325,13 @@ public class HangarClientTest implements FabricClientGameTest {
 
     private static void press(ClientGameTestContext context, Screen screen, String label) {
         ClientWait.until(
-                context, "the button " + label, client -> button(screen, label).isPresent());
+                context,
+                "the button " + label,
+                client -> button(screen, label).isPresent(),
+                client -> ClientChecks.buttons(screen).stream()
+                        .map(button -> button.getMessage().getString())
+                        .toList()
+                        .toString());
         String whole = context.computeOnClient(
                 client -> button(screen, label).orElseThrow().getMessage().getString());
         context.clickScreenButton(whole);
