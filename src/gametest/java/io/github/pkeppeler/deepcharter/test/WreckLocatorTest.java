@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -14,6 +15,7 @@ import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.TestSiteChunks;
 import io.github.pkeppeler.deepcharter.layer.UnvisitedWrecks;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
@@ -42,7 +44,10 @@ import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -62,6 +67,9 @@ public class WreckLocatorTest {
     private static final int FEET = TestLayers.worldY(1, 40);
     /** Ticks the locator gets to take its first reading through its own tick. */
     private static final int READ_TICKS = 60;
+
+    /** Rows the generator's noise may put the shrine's floor from where the features leave it. */
+    private static final int SHRINE_ESTIMATE_SLACK = 8;
 
     private static MockPlayer owner(GameTestHelper helper) {
         MockPlayer owner = MockPlayers.join(helper, "Locator owner " + OWNERS.incrementAndGet());
@@ -403,6 +411,75 @@ public class WreckLocatorTest {
             placed.getFirst().discard();
             if (WreckLocator.locate(level, pod).found()) {
                 throw failure(helper, "a wreck that is gone is not found where the seed put it");
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The Badger's shrine nobody has been to is found from the world's seed without generating it, its column exact and
+     * its height near the floor the shrine is then laid on; once its chunk is drawn only the pod the server has counts,
+     * so a Badger towed out of reach is not found at the shrine. In {@code campaign_full}, where no other test goes to
+     * the shrine.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS * 2 + 40)
+    public void theBadgersShrineNobodyHasVisitedIsFoundAndForgottenOnceTheBadgerIsTowed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel()
+                .getServer()
+                .getLevel(ResourceKey.create(
+                        Registries.DIMENSION, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "campaign_full")));
+        if (level == null) {
+            throw failure(helper, "the test world has no campaign_full");
+        }
+        Zones.Span quiet = Zones.span(TestLayers.band(level, BadgerShrine.LAYER), BadgerShrine.ZONE);
+        ChunkPos chunk = BadgerShrine.chunk(level.getSeed());
+        BlockPos from = BadgerShrine.at(chunk, -100, quiet.low() + 20, 0);
+        MockPlayer owner = owner(helper);
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        pod.setPos(from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
+        ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod, ComponentTrack.LOCATOR, 1);
+        int[] estimate = {Integer.MIN_VALUE};
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        TestTicks.each(helper, () -> {
+            if (estimate[0] == Integer.MIN_VALUE) {
+                long start = System.nanoTime();
+                WreckLocator.Reading reading = WreckLocator.locate(level, pod);
+                long nanos = System.nanoTime() - start;
+                if (!reading.found()) {
+                    deadline.await(helper, level, false, () -> "the shrine at " + chunk + " was not found");
+                    return;
+                }
+                if (reading.dx() != 100 || reading.dz() != 0 || reading.whose() != WreckLocator.Whose.NOBODY) {
+                    throw failure(helper, "the Badger lies 100 blocks east and is nobody's, it reads %s", reading);
+                }
+                if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
+                    throw failure(helper, "the shrine's chunk is left ungenerated");
+                }
+                estimate[0] = from.getY() + reading.dy();
+                DeepCharter.LOGGER.info("The first reading of the shrine takes {} ms", nanos / 1_000_000.0);
+                FarChunks.force(helper, level, chunk.x(), chunk.z());
+                return;
+            }
+            List<PodEntity> placed = level.getEntitiesOfClass(
+                    PodEntity.class,
+                    new AABB(BadgerShrine.at(chunk, 0, quiet.low(), 0)).inflate(4, quiet.size(), 4),
+                    Wrecks::isWreck);
+            if (placed.isEmpty()) {
+                deadline.await(helper, level, false, () -> "the Badger was not set on its shrine");
+                return;
+            }
+            PodEntity badger = placed.getFirst();
+            int floor = badger.getBlockY();
+            DeepCharter.LOGGER.info("The shrine's floor was estimated at {} and laid at {}", estimate[0], floor);
+            if (Math.abs(floor - estimate[0]) > SHRINE_ESTIMATE_SLACK) {
+                throw failure(helper, "the floor was estimated at %s and laid at %s", estimate[0], floor);
+            }
+            expectFound(helper, WreckLocator.locate(level, pod), new BlockPos(100, floor - from.getY(), 0));
+            // Towed away: the note of where it went is all that is left.
+            badger.setPos(badger.getX() + 1000, badger.getY(), badger.getZ());
+            badger.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            if (WreckLocator.locate(level, pod).found()) {
+                throw failure(helper, "a Badger that was towed away is not found at its shrine");
             }
             helper.succeed();
         });

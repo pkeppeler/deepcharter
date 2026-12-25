@@ -4094,7 +4094,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 **Knobs.** `Chassis.BADGER` (seats, cap, size), `BadgerTuning.drillTimeShare`, `HangarTuning.restoreCosts` ("badger"), `BadgerShrine` (`MIN_RADIUS`, `MAX_RADIUS`, the offering), the shrine's layout in `BadgerShrineFeature`, the look in `tools/pod_concepts.py` and `pod/badger.json`.
 
 **Open questions.**
-- The shrine is not on the wreck locator until its chunk has loaded once, unlike a Prospector site, and no Note leads to it yet. A lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat.
+- No Note leads to the shrine yet: a lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat. Until then the wreck locator is what finds it ([The wreck locator](#the-wreck-locator-1676-user-decision-and-a)).
 - Until #920 the wreck is reachable with no boss fight.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
@@ -4138,7 +4138,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 - Loaded wrecks are read live.
 - A wreck that is not loaded is read where it was last seen, with its hold as it was then (`WreckSightings`, saved). A restore, a scrap or a write-off forgets it.
 - A wreck site nobody has generated is placed from the world's seed (`UnvisitedWrecks`). It counts only while the site's chunk has never been finished: a loaded chunk has, and for another the saved chunk's status is read off the server thread, once. So a Prospector that was towed, restored or given up is not found where the seed put it. No new saved state, and it holds for worlds made before. A reading costs about 0.05 to 0.1 ms, once a second per locator.
-- The Badger's shrine is not placed from the seed: no Note leads to it, and a lead is a later story beat ([The Badger](#the-badger-2164-a)). It is found once someone has been there. So the panel says NO SIGNAL, never that there is no wreck.
+- The Badger's shrine is placed from the seed too, under the same rule: its column is exact, and its height is read off the generator's noise, a few rows from where the shrine's floor is laid. So a crew with tier 2 can find it before anyone has been there. The panel says NO SIGNAL, never that there is no wreck.
 
 **What it says, and to whom (review, cycle 1).**
 - No power (a stranded pod, out of fuel) reads NO POWER / NO READING, never NO SIGNAL: an unpowered pod took no reading, which is not "nothing in reach".
