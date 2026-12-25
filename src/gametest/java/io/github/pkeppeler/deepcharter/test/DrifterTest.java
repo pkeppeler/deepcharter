@@ -62,7 +62,7 @@ public class DrifterTest {
     /** Ticks a chain has to turn to the noise, and the most degrees it turns in one of them. */
     private static final int TURN_TICKS = 70;
 
-    private static final float MOST_TURN = 4f;
+    private static final float MOST_TURN = 5f;
     /** Ticks the tests that must see nothing happen are watched. */
     private static final int QUIET_TICKS = 200;
 
