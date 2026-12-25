@@ -51,6 +51,7 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +64,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
@@ -80,6 +82,8 @@ import net.minecraft.world.phys.Vec3;
 public class WriteOffTest {
     private static final long DEEPEST_DEBT = 1_000_000_000L;
     private static final int LAYER_THREE = 700;
+    /** Blocks east of the bay's middle where a pod stands that the bay has no room for: the game's own number. */
+    private static final int BEFORE_BAY = 13;
 
     /** One test's console, its director and the pods it makes. */
     private record Scene(GameTestHelper helper, MockPlayer director, BlockPos console) {
@@ -532,6 +536,79 @@ public class WriteOffTest {
             List<HangarView.Lost> lost = scene.view(scene.director()).lost();
             expect(helper, lost.size() == 1 && lost.getFirst().depth() == 600, "lost again, it is theirs: %s", lost);
         });
+    }
+
+    /** With the bay full the bare pod stands before its door; with no room there either, the press costs nothing. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aFullBayPutsTheBarePodBeforeTheDoorAndNoRoomAtAllCostsNothing(GameTestHelper helper) {
+        scene(helper, "Crowded Writer", scene -> {
+            BlockPos bay = hangarAnchor(helper);
+            List<PodEntity> parked = new ArrayList<>();
+            try {
+                fill(helper, bay, parked);
+                PodEntity first = scene.pod(Chassis.PROSPECTOR, true);
+                scene.lose(first, 300);
+                Set<UUID> before = scene.held();
+                scene.giveUp(scene.director(), first.getUUID());
+                long owed = LossTuning.DEFAULT.givenUpAt(300);
+                List<PodEntity> bare = scene.bare(before);
+                expect(
+                        helper,
+                        bare.size() == 1
+                                && !Hangar.inBay(server(helper), bare.getFirst())
+                                && bare.getFirst().getX() > bay.getX()
+                                && scene.debt() == owed,
+                        "one bare pod east of the full bay for $%s, got %s, owed %s",
+                        owed,
+                        bare,
+                        scene.debt());
+
+                fill(helper, bay.east(BEFORE_BAY), parked);
+                PodEntity second = scene.pod(Chassis.PROSPECTOR, true);
+                scene.lose(second, 300);
+                Set<UUID> now = scene.held();
+                UUID id = second.getUUID();
+                expectDone(
+                        helper,
+                        press(scene.director(), scene.console(), HangarTerminal.WRITE_OFF, id),
+                        "the first press");
+                WriteOff.ageArming(scene.director().player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                expectRefused(
+                        helper,
+                        press(scene.director(), scene.console(), HangarTerminal.CONFIRM_WRITE_OFF, id),
+                        "a write-off with nowhere to put the pod");
+                expect(
+                        helper,
+                        scene.debt() == owed
+                                && !second.isRemoved()
+                                && scene.held().equals(now)
+                                && scene.view(scene.director()).lost().size() == 1,
+                        "the refusal costs nothing and the wreck is still theirs, owed %s",
+                        scene.debt());
+
+                parked.removeLast().discard();
+                expectDone(
+                        helper,
+                        press(scene.director(), scene.console(), HangarTerminal.CONFIRM_WRITE_OFF, id),
+                        "the same press once a pod has left");
+                expect(helper, second.isRemoved() && scene.debt() == 2 * owed, "then it goes, owed %s", scene.debt());
+            } finally {
+                parked.forEach(PodEntity::discard);
+            }
+        });
+    }
+
+    /** Parks a Prospector of nobody's on every free place round {@code middle}. */
+    private static void fill(GameTestHelper helper, BlockPos middle, List<PodEntity> parked) {
+        ServerLevel level = server(helper).overworld();
+        for (Optional<Vec3> free = Hangar.freeSlot(level, middle, Chassis.PROSPECTOR);
+                free.isPresent();
+                free = Hangar.freeSlot(level, middle, Chassis.PROSPECTOR)) {
+            PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, level, EntitySpawnReason.TRIGGERED);
+            pod.setPos(free.get());
+            level.addFreshEntity(pod);
+            parked.add(pod);
+        }
     }
 
     /** A pod that the void or a command took leaves no wreck, and is still given up for one of its kind. */
