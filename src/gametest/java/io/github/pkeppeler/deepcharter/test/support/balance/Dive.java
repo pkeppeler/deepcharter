@@ -142,10 +142,11 @@ public record Dive(
         PodStats stats = fit.stats();
         double shaft = rowsAbove(layer) + rowsBefore;
         double sale = outpost(layer) > 0 ? OutpostTuning.DEFAULT.sellPercent() / 100.0 : 1;
+        double oreWeight = PodCargo.oreWeightShare(fit.pod());
         Aboard picked = Aboard.of(zone.picked(pilot.get(Assumption.SEEN_PER_TAKEN)), 1, layer, sale, prices)
-                .lighter(PodCargo.oreWeightShare(fit.pod()));
+                .lighter(oreWeight);
         double yield = pilot.get(Assumption.BORE_YIELD) * zone.rockShare() * chassis.slabCells();
-        Aboard bored = Aboard.of(zone.inRock(), yield, layer, sale, prices).lighter(PodCargo.oreWeightShare(fit.pod()));
+        Aboard bored = Aboard.of(zone.inRock(), yield, layer, sale, prices).lighter(oreWeight);
         double work = 0;
         double rows = 0;
         double ores = 0;
@@ -188,7 +189,7 @@ public record Dive(
                     more = new Aboard(1, picked.value(), picked.mass());
                 } else {
                     Ware next = luck.next(zone, prices);
-                    more = new Aboard(1, price(next, layer, sale, prices), next.mass());
+                    more = new Aboard(1, price(next, layer, sale, prices), next.mass()).lighter(oreWeight);
                 }
             } else if (rows >= rowsLeft) {
                 end = End.ZONE_DONE;

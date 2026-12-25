@@ -58,6 +58,7 @@ deepcharter.find.lost_hold_full  @item.deepcharter.fossil_hind_limb
 deepcharter.ore.company_rock_cutter_hot
 deepcharter.ore.company_rock_refused
 deepcharter.ore.gas_blast  180
+deepcharter.ore.lost_hold_over  @item.deepcharter.fossil_hind_limb | 28 | 70 | 43
 deepcharter.ore.scrap_lost_hold_full  @item.deepcharter.scrap_copper
 deepcharter.pod.collision  78 | 14 | 225
 deepcharter.pod.hard_landing  180 | Left Control
@@ -81,6 +82,7 @@ deepcharter.pod.overloaded_load
 deepcharter.pod.overloaded_loose  @key.keyboard.right.control
 deepcharter.pod.no_brake  188 | 118
 deepcharter.pod.screen.refusal.gone
+deepcharter.pod.screen.refusal.hold_over  28 | 70 | 43
 deepcharter.pod.screen.refusal.not_yours
 deepcharter.pod.tug.no_drill
 deepcharter.pod.sonar.cooling_down

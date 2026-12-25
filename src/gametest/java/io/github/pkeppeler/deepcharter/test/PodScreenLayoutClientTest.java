@@ -78,8 +78,12 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
 
     private static final String REFUSALS = "deepcharter.pod.screen.refusal.";
     /** The refusals that name a number; any other argument is a part or its unit. */
-    private static final Set<String> NUMBERED =
-            Set.of(REFUSALS + "hold_full", REFUSALS + "hopper_full", REFUSALS + "rack_full", REFUSALS + "past_the_bay");
+    private static final Set<String> NUMBERED = Set.of(
+            REFUSALS + "hold_over",
+            REFUSALS + "hold_full",
+            REFUSALS + "hopper_full",
+            REFUSALS + "rack_full",
+            REFUSALS + "past_the_bay");
 
     /** Something the screen draws, and where. */
     private record Drawn(String what, Box box) {}
@@ -340,8 +344,10 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         List<Component> lines = new ArrayList<>();
         for (String key : langKeys(client)) {
             if (key.startsWith(REFUSALS)) {
-                lines.add(Component.translatable(
-                        key, NUMBERED.contains(key) ? WIDEST_NUMBER : widest(client, nameKeys(key))));
+                lines.add(
+                        NUMBERED.contains(key)
+                                ? Component.translatable(key, WIDEST_NUMBER, WIDEST_NUMBER, WIDEST_NUMBER)
+                                : Component.translatable(key, widest(client, nameKeys(key))));
             }
         }
         require(!lines.isEmpty(), "the lang file has no line under " + REFUSALS);

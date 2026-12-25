@@ -25,7 +25,7 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 - **The top heat shield soaks half of a gas blast** with the same bricks, since a tier 2 rack already outlasts the lava of a dive in layer 3.
 - **Drills 3 and 4 dig 6% faster** than before (user, 2026-12-24). The stock drill and tiers 1 and 2 are as they were.
 - **Finds follow the dives:** relics $800 and the first colony's payroll $3,400. Fossils stay at $2,300 (A), still two fifths of a dive: they are so common in layer 3's walls that a dearer one lifts the layer's whole income, and giving up a wreck there would get too cheap. The items a dive uses up follow too, held to a share of a dive by `EconomyAffordabilityTest`.
-- **A pod from before keeps all it has.** A hold with more in it than its bay now takes shows all of it, sells it and hands it out, and takes nothing, not even onto a stack, until it fits. Hull points and the fuel gauge stay as saved. No tank or hull got smaller (`PartRetuneTest`).
+- **A pod from before keeps all it has.** A hold with more in it than its bay now takes shows all of it, sells it and hands it out, and takes nothing, not even onto a stack, until it fits. The pod screen, the objective line, a line on boarding and one for each thing the drill loses say what the bay takes, what it holds and how many stacks have to go (`PodCargo.overLine`). Hull points and the fuel gauge stay as saved. No tank or hull got smaller (`PartRetuneTest`).
 
 **Trade-off.** Fuller pods stay down longer, so with only the main parts more deep dives turn back for the hull's sake. That is what radiators, sounders and shields are for, and `balance/snapshot.txt` shows it on each `dive` line.
 

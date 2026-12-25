@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
+import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
@@ -59,6 +60,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -475,6 +477,18 @@ public class SpecSheetsTest {
                         && argsOf(hull.ratings().get(2).value()).equals(List.of("350")),
                 "a stock hull is 100 HP and tier 2 is three and a half times that (35 over the stock 10), got %s",
                 hull.ratings());
+        SpecSheet bay = SpecSheets.of(ComponentItems.item(ComponentTrack.CARGO_BAY));
+        SpecSheet shield = SpecSheets.of(ComponentItems.item(ComponentTrack.HEAT_SHIELD));
+        expect(
+                helper,
+                argsOf(bay.ratings().get(2).value()).equals(List.of("14"))
+                        && argsOf(bay.ratings().get(3).value()).equals(List.of("20", "85"))
+                        && argsOf(bay.ratings().get(4).value()).equals(List.of("28", "70"))
+                        && argsOf(shield.ratings().get(1).value()).size() == 1
+                        && argsOf(shield.ratings().get(2).value()).equals(List.of("8", "50")),
+                "bays from tier 3 say what their ore weighs (85%% and 70%%) and shield 3 the gas it soaks, got %s and %s",
+                bay.ratings(),
+                shield.ratings());
         SpecSheet liner = SpecSheets.of(ComponentItems.item(ComponentTrack.LINER));
         expect(
                 helper,
@@ -730,7 +744,11 @@ public class SpecSheetsTest {
                         List.of(OreEncumbrance.shown(
                                 OreEncumbrance.tenths(PodLoad.of(pod, now).climbLimit())));
                     case FUEL_TANK -> List.of(figure(now.tankLitres()));
-                    case CARGO_BAY -> List.of(Integer.toString(now.cargoSlots()));
+                    case CARGO_BAY ->
+                        PodCargo.oreWeightShare(pod) < 1f
+                                ? List.of(
+                                        Integer.toString(now.cargoSlots()), figure(PodCargo.oreWeightShare(pod) * 100f))
+                                : List.of(Integer.toString(now.cargoSlots()));
                     case RADIATOR -> List.of(figure(PodComponents.radiatorRatio(pod) * 100f));
                     case SCANNER ->
                         List.of(Integer.toString(
@@ -746,7 +764,12 @@ public class SpecSheetsTest {
                                 PodSounderTuning.DEFAULT.tier(fitted).slabsBelow()));
                     case BRACE -> List.of(figure(PodBraceTuning.DEFAULT.hullPerOre()));
                     case HEAT_SHIELD ->
-                        List.of(figure(PodHeatShieldTuning.DEFAULT.tier(fitted).hullPerBrick()));
+                        Stream.of(
+                                        PodHeatShieldTuning.DEFAULT.tier(fitted).hullPerBrick(),
+                                        PodHeatShieldTuning.DEFAULT.tier(fitted).gasShare() * 100f)
+                                .filter(figure -> figure > 0f)
+                                .map(SpecSheetsTest::figure)
+                                .toList();
                     case COOLANT ->
                         List.of(Integer.toString(
                                 PodCoolant.capacity(pod) / PodCoolantTuning.DEFAULT.quenchesPerCanister()));
