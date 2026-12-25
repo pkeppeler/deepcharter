@@ -81,6 +81,7 @@ WIDE = {
 WINDOW = re.compile(r'^\s*(?:private static final .*)?new Window\([^,"]+,\s*"([a-z0-9_]+)",\s*"([a-z0-9_]+)"\)', re.M)
 PREFIX = "campaign_"
 EVERY = "every"
+UNPLACED = "the walk finds it in no window's world"
 
 
 class Unreadable(Exception):
@@ -317,7 +318,7 @@ def places(path, walks, globs):
     if namespace not in OWN:
         return EVERY, "a vanilla file, which the walk does not read, may name it"
     held = {window for walk in walks for window, seen in walk.parents.items() if path in seen}
-    return (held, None) if held else (EVERY, "the walk finds it in no window's world")
+    return (held, None) if held else (EVERY, UNPLACED)
 
 
 def chain(path, window, walks):
@@ -383,7 +384,8 @@ def reach(base, branch):
 
 
 def table(tree):
-    """What each file reaches alone, for src/gametest/resources/cost-reach.tsv."""
+    """What each file reaches alone, for src/gametest/resources/cost-reach.tsv. A file in no window's world reaches every
+    band too, but says `unplaced`: one that the game does read there is a reference the walk lost, and fails."""
     walk = Walk(tree)
     globs = cost_globs()
     lines = [
@@ -395,7 +397,10 @@ def table(tree):
         found = places(path, [walk], globs) if match and match[3].startswith(GENERATION) else None
         if found is None or (found[0] == EVERY and match[1] == "gametest"):
             continue
-        bands = EVERY if found[0] == EVERY else " ".join(w.removeprefix(PREFIX) for w in walk.windows if w in found[0])
+        if found[0] == EVERY:
+            bands = "unplaced" if found[1] == UNPLACED else EVERY
+        else:
+            bands = " ".join(w.removeprefix(PREFIX) for w in walk.windows if w in found[0])
         lines.append(f"{path}\t{bands}")
     return "\n".join(lines) + "\n"
 

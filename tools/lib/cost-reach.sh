@@ -11,9 +11,9 @@ cost_line_covers() {
   local verdict=$1 measured=$2 tools had bands base missing status=0
   tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
   if [[ ! $verdict =~ ^(every\ band\ within,\ [0-9]+\ pairs\ against\ [0-9a-f]+|over),\ judged((\ [a-z0-9_]+)+) ]]; then
-    had=$(git ls-tree --name-only "$measured" -- tools/cost_reach.py 2>/dev/null) \
+    had=$(git ls-tree --full-tree --name-only "$measured" -- tools/cost_reach.py 2>/dev/null) \
       || { cost_doubt="git could not read the measured commit $measured, to tell whether its tool names the bands"; return 1; }
-    [[ -z $had ]] || { cost_doubt="it names no bands, and that commit's tools/cost-pair.sh prints them: paste its line whole"; return 1; }
+    [[ $had != tools/cost_reach.py ]] || { cost_doubt="it names no bands, and that commit's tools/cost-pair.sh prints them: paste its line whole"; return 1; }
     return 0
   fi
   bands=${BASH_REMATCH[2]# }

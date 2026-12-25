@@ -163,6 +163,63 @@ class CostPairTest(unittest.TestCase):
         self.assertAlmostEqual(c.lower_bound([1.0, 1.2]), 1.1 - c.T90[0] * math.sqrt(0.02) / math.sqrt(2))
         self.assertEqual(c.lower_bound([1.3]), 1.3)
 
+    def test_a_band_not_reached_is_printed_and_not_judged(self):
+        def runs(layer_2):
+            return [{L1: 0.06, "campaign_layer_2": layer_2, REF: 0.05}] * 10
+
+        base, branch = pool("a", runs(0.06)), pool("b", runs(0.0672))
+        self.assertTrue(c.judge(base, branch)[1])
+        reach = {L1: (True, "its ore"), "campaign_layer_2": (False, "none of it"), "campaign_layer_3": (False, "nor it")}
+        lines, over = c.judge(base, branch, reach=reach)
+        self.assertFalse(over)
+        self.assertEqual(lines[1], "campaign_layer_2: not reached: none of it (read 1.120x, not judged)")
+        self.assertEqual(lines[2], "campaign_layer_3: not reached: nor it")
+        lines, over = c.judge(base, branch, reach={L1: (False, "no"), "campaign_layer_2": (True, "yes")})
+        self.assertTrue(over)
+
+    def test_a_reached_band_the_pools_lack_is_not_judged(self):
+        with self.assertRaisesRegex(c.Unjudged, "reaches campaign_layer_2, which the pools do not hold"):
+            c.judge(
+                pool("a", layer1(*[0.06] * 10)),
+                pool("b", layer1(*[0.06] * 10)),
+                reach={L1: (True, ""), "campaign_layer_2": (True, "")},
+            )
+
+    def test_a_measured_band_the_reach_does_not_name_is_judged(self):
+        base, branch = pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.066] * 10))
+        _, over = c.judge(base, branch, reach={"campaign_layer_2": (False, "no")})
+        self.assertTrue(over)
+
+    def test_a_mean_near_the_limit_says_so_and_what_would_settle_it(self):
+        base = pool("a", layer1(*[0.06] * 10))
+
+        def judged(low, high):
+            return c.judge(base, pool("b", layer1(*[0.06 * low, 0.06 * high] * 5)))
+
+        # Pairs of 0.95 and 1.13: mean 1.036x, sd 0.0914, standard error 0.0289, and 1.05x is 0.0133 off.
+        (line,), over = judged(0.95, 1.13)
+        self.assertFalse(over)
+        self.assertIn("sd of log 0.091, standard error 0.029; 1.05x is within one standard error of the mean", line)
+        self.assertIn("about 48 pairs would settle it at this scatter", line)
+        # The verdict does not ease on the far side of the limit.
+        (line,), over = judged(0.97, 1.15)
+        self.assertTrue(over)
+        self.assertIn("within one standard error", line)
+        (line,), _ = judged(0.95, 1.1604)
+        self.assertIn("over 200 pairs to settle it", line)
+        (line,), _ = judged(0.99, 1.01)
+        self.assertNotIn("within one standard error", line)
+
+    def test_a_reach_file_that_does_not_read_is_not_judged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "reach"
+            path.write_text("campaign_layer_1\treached\tits ore\n", encoding="utf-8")
+            self.assertEqual(c.read_reach(path), {L1: (True, "its ore")})
+            for bad in ("campaign_layer_1\tmaybe\twhy\n", "campaign_layer_1\n", "campaign_layer_1\tnot reached\tno\n", ""):
+                path.write_text(bad, encoding="utf-8")
+                with self.assertRaises(c.Unjudged):
+                    c.read_reach(path)
+
     def test_main_prints_every_band_and_exits_by_the_verdict(self):
         with tempfile.TemporaryDirectory() as tmp:
             files = []
@@ -178,6 +235,10 @@ class CostPairTest(unittest.TestCase):
                 self.assertEqual(c.main(["cost_pair.py", *files]), 1)
                 self.assertEqual(c.main(["cost_pair.py", files[0], files[0]]), 0)
                 self.assertEqual(c.main(["cost_pair.py", files[0], str(Path(tmp) / "missing.tsv")]), 2)
+                reach = Path(tmp) / "reach"
+                reach.write_text("campaign_layer_1\treached\tits ore\ncampaign_layer_2\tnot reached\tnone\n", encoding="utf-8")
+                self.assertEqual(c.main(["cost_pair.py", *files, str(reach)]), 1)
+            self.assertIn("[cost-pair] campaign_layer_2: not reached: none", out.getvalue())
             self.assertIn("[cost-pair] judged: over", out.getvalue())
             self.assertIn("[cost-pair] not judged:", out.getvalue())
 
