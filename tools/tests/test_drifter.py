@@ -2,6 +2,7 @@
 glow is sparse, and the animations are the ones the renderer asks for and move bones the model has."""
 import json
 import math
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -30,24 +31,30 @@ def form(ident):
     return drifter.form(ident)
 
 
+def bell_cubes(held):
+    """The bell's crown and its eight petals."""
+    return [cube for name, bone in held.items() if name == "bell" or name.startswith("petal_") for cube in bone["cubes"]]
+
+
 def bell_panels(held):
     """The membranes of the dome: its planes, not the lobes of its rim, which are drawn finer."""
-    return [cube for cube in held["bell"]["cubes"] if cube.size[2] == 0 and cube.density == 3.0]
+    return [cube for cube in bell_cubes(held) if cube.size[2] == 0 and cube.density == 3.0]
+
+
+def animation(ident, name):
+    return json.loads(form(ident)[3])["animations"][f"animation.drifter_{ident}.{name}"]
+
+
+def corners(cube):
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                yield cube.world(tuple(cube.origin[i] + d * cube.size[i] for i, d in enumerate((dx, dy, dz))))
 
 
 def reach(cubes, axis):
     """How far the cubes reach along an axis, from the lowest to the highest corner, once turned."""
-    values = []
-    for cube in cubes:
-        for dx in (0, 1):
-            for dy in (0, 1):
-                for dz in (0, 1):
-                    corner = (
-                        cube.origin[0] + dx * cube.size[0],
-                        cube.origin[1] + dy * cube.size[1],
-                        cube.origin[2] + dz * cube.size[2],
-                    )
-                    values.append(cube.world(corner)[axis])
+    values = [corner[axis] for cube in cubes for corner in corners(cube)]
     return max(values) - min(values)
 
 
@@ -73,7 +80,7 @@ class CommittedFiles(unittest.TestCase):
 class Look(unittest.TestCase):
     def test_the_jellyfish_is_what_the_brief_names(self):
         held = bones("jellyfish")
-        bell = held["bell"]["cubes"]
+        bell = bell_cubes(held)
         panels = bell_panels(held)
         self.assertAlmostEqual(1.6 * BLOCK, reach(panels, 0), delta=2.0, msg="the bell is about 1.6 blocks across")
         self.assertLess(reach(bell, 0), 1.9 * BLOCK, "with the lobes flared at its rim")
@@ -208,11 +215,102 @@ class Budget(unittest.TestCase):
                 self.assertLessEqual(len(model.cubes()), most_cubes)
 
 
+class Body(unittest.TestCase):
+    TUNING = drifter.ROOT / "src/main/java/io/github/pkeppeler/deepcharter/creature/DrifterTuning.java"
+
+    def test_the_game_hits_the_box_the_generator_builds_round_each_body(self):
+        found = re.findall(r"new Body\(([\d.]+), ([\d.]+), ([\d.]+), [\d.]+\)", self.TUNING.read_text())
+        self.assertEqual(
+            [f.BOX for f in drifter.FORMS.values()], [kit.Box(*map(float, body)) for body in found]
+        )
+
+    def test_the_box_stands_round_the_drawn_body(self):
+        bodies = {
+            "jellyfish": lambda held: bell_cubes(held),
+            "sac": lambda held: held["body"]["cubes"] + held["gills"]["cubes"],
+        }
+        for ident, cubes in bodies.items():
+            with self.subTest(form=ident):
+                box = drifter.FORMS[ident].BOX
+                heights = [corner[1] / BLOCK - box.hang for cube in cubes(bones(ident)) for corner in corners(cube)]
+                self.assertAlmostEqual(0, min(heights), delta=0.1, msg="its lowest is the bottom of the box")
+                self.assertAlmostEqual(box.height, max(heights), delta=0.12, msg="and its highest the top")
+
+    def test_the_file_stands_the_body_on_the_floor_of_its_box(self):
+        for ident in FORMS:
+            with self.subTest(form=ident):
+                model = form(ident)[0]
+                written = {bone["name"]: bone for bone in model.geo()["minecraft:geometry"][0]["bones"]}
+                for name, bone in model.bones.items():
+                    self.assertAlmostEqual(bone["pivot"][1] - drifter.FORMS[ident].BOX.hang * BLOCK, written[name]["pivot"][1], places=5)
+
+
+class Motion(unittest.TestCase):
+    def test_no_more_than_three_flashes_in_any_second(self):
+        # A flash is a rise of the light and its fall. The flicker loops, so a second may span its seam; the burst is one.
+        for ident in FORMS:
+            with self.subTest(form=ident):
+                flicker = animation(ident, "flicker")
+                length = flicker["animation_length"]
+                beats = sorted((float(t), v[1]) for t, v in flicker["bones"]["glow"]["scale"].items())
+                self.assertEqual(beats[0][1], beats[-1][1], "it loops without a jump")
+                values = [v for _, v in beats[:-1]]
+                peaks = [beats[i][0] for i in range(len(values)) if values[i - 1] < values[i] > values[(i + 1) % len(values)]]
+                self.assertTrue(peaks, "it flickers")
+                peaks += [p + length for p in peaks]
+                for start in peaks:
+                    self.assertLessEqual(sum(1 for p in peaks if start <= p < start + 1), 3)
+                flare = [v[1] for _, v in sorted(animation(ident, "burst")["bones"]["glow"]["scale"].items())]
+                top = flare.index(max(flare))
+                self.assertEqual(flare, sorted(flare[:top]) + sorted(flare[top:], reverse=True), "one flash at the pop")
+
+    def test_the_swell_starts_at_rest_and_only_grows(self):
+        for ident, bone in (("jellyfish", "bell"), ("sac", "body"), ("chain", "root")):
+            with self.subTest(form=ident):
+                swell = animation(ident, "swell")
+                self.assertEqual(3.0, swell["animation_length"], "the three seconds of the tell")
+                for name, channels in swell["bones"].items():
+                    for channel, frames in channels.items():
+                        rest = [1.0, 0.0, 1.0] if name == "glow" else [1.0] * 3 if channel == "scale" else [0.0] * 3
+                        self.assertEqual(rest, frames["0.000"], f"{name} {channel}: no snap from the loops")
+                wide = [frame[0] for _, frame in sorted(swell["bones"][bone]["scale"].items())]
+                self.assertEqual(sorted(wide), wide)
+                self.assertGreaterEqual(wide[-1], 1.2, "it is seen to grow")
+
+    def test_the_burst_ends_with_nothing_left_to_see(self):
+        for ident in FORMS:
+            burst = animation(ident, "burst")
+            self.assertEqual(0.5, burst["animation_length"], "the ten ticks of the husk")
+            self.assertEqual([0.0, 0.0, 0.0], burst["bones"]["glow"]["scale"]["0.500"])
+
+    def test_the_jellyfish_tears_into_its_eight_petals(self):
+        self.assertEqual(8, sum(1 for name in bones("jellyfish") if name.startswith("petal_")))
+        burst = animation("jellyfish", "burst")["bones"]
+        ends = {tuple(burst[f"petal_{i}"]["position"]["0.500"]) for i in range(8)}
+        self.assertEqual(8, len(ends), "no two the same way")
+
+    def test_the_tendrils_trail_the_bell_joint_by_joint(self):
+        for name in ("idle", "drawn"):
+            held = animation("jellyfish", name)["bones"]
+            tightest = min(held["bell"]["scale"].items(), key=lambda frame: frame[1][0])
+            self.assertLess(tightest[1][0], 1.0, "the bell draws in")
+            self.assertNotEqual(held["tendril_0_a"]["rotation"], held["tendril_0_e"]["rotation"])
+
+    def test_outward_swings_a_hanging_bone_towards_its_heading(self):
+        for heading in (0.0, 45.0, 200.0):
+            turn = kit.outward(heading, 30.0)
+            matrix = kit.rotation_matrix(*(turn[i] * kit.EMIT[i] for i in range(3)))
+            tip = kit.apply(matrix, (0.0, -1.0, 0.0))
+            want = (0.5 * math.sin(math.radians(heading)), -math.cos(math.radians(30)), 0.5 * math.cos(math.radians(heading)))
+            for a, b in zip(want, tip):
+                self.assertAlmostEqual(a, b, places=6)
+
+
 class EngineUv(unittest.TestCase):
     def test_every_face_lies_where_geckolib_puts_it(self):
         # Expected values come from GeckoLib 5.5.7's VertexSet and GeometryQuadUvs, the loader they were checked
         # against.
-        cube = kit.Cube((0, 0, 0), (2, 4, 6), None, engine_uv=True)
+        cube = kit.Cube((0, 0, 0), (2, 4, 6), None)
         expected = {
             "north": ((0.5, 3, 0), (0, 0, -1)),
             "south": ((1.5, 3, 6), (0, 0, 1)),
@@ -224,11 +322,6 @@ class EngineUv(unittest.TestCase):
         for face, want in expected.items():
             with self.subTest(face=face):
                 self.assertEqual(want, cube.face_point(face, 0.25, 0.25))
-
-    def test_only_the_sac_lays_its_faces_out_as_the_engine_does(self):
-        for ident in FORMS:
-            with self.subTest(form=ident):
-                self.assertEqual({ident == "sac"}, {cube.engine_uv for cube in form(ident)[0].cubes()})
 
 
 class Files(unittest.TestCase):
@@ -252,9 +345,10 @@ class Files(unittest.TestCase):
             with self.subTest(form=ident):
                 model = form(ident)[0]
                 held = json.loads(form(ident)[3])["animations"]
-                self.assertEqual({f"animation.drifter_{ident}.idle", f"animation.drifter_{ident}.drawn"}, set(held))
+                self.assertEqual({f"animation.drifter_{ident}.{name}" for name in ("idle", "drawn", "swell", "burst", "flicker")}, set(held))
                 for name, animation in held.items():
-                    self.assertTrue(animation["loop"])
+                    once = name.endswith((".swell", ".burst"))
+                    self.assertEqual("hold_on_last_frame" if once else True, animation["loop"], name)
                     missing = set(animation["bones"]) - set(model.bones)
                     self.assertFalse(missing, f"{name} moves bones the model lacks: {missing}")
 

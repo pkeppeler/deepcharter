@@ -11,6 +11,17 @@ public class DrifterRenderState extends EntityRenderState {
     /** The form it is drawn as: its model, texture, glowmask and animations. */
     public DrifterVariant variant = DrifterVariant.JELLYFISH;
 
+    /** How far it has swelled before its burst, from 0 to 1. */
+    public float swell;
+    /** Ticks since it burst; 0 for one that has not. */
+    public float burst;
+    /** How strongly its glowmask is drawn, from 0 to 1, and again on top as the flare of its swell or its burst. */
+    public float light = 1f;
+
+    public float flare;
+    /** How solid its skin is, from 0 to 1. */
+    public float solid = 1f;
+
     /** The form of the drifter a GeckoLib state was made for; GeckoLib hands its callbacks the base type. */
     static DrifterVariant variantOf(GeoRenderState state) {
         return state instanceof DrifterRenderState drifter ? drifter.variant : DrifterVariant.JELLYFISH;

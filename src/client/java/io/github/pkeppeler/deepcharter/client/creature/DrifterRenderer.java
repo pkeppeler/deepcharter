@@ -1,13 +1,23 @@
 package io.github.pkeppeler.deepcharter.client.creature;
 
+import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.GeoReplacedEntityRenderer;
+import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.renderer.base.RenderPassInfo;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
+import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
+import java.util.Map;
+import java.util.Objects;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.AABB;
+import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /** Draws a drifter as its form's model, translucent with a glow of its own. */
@@ -15,15 +25,13 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
     /** Blocks the tendrils of a jellyfish hang below, and a chain trails, past the hitbox. */
     private static final double CULL_MARGIN_BLOCKS = 3.0;
 
+    private final Map<DrifterVariant, DrifterAssets.Motions> motions;
+
     public DrifterRenderer(EntityRendererProvider.Context context) {
-        super(context, checkedModel(context), new DrifterAnimatable());
+        super(context, new DrifterModel(), new DrifterAnimatable());
+        motions = DrifterAssets.read(context.getResourceManager());
         shadowRadius = 0f;
         withRenderLayer(new DrifterGlowLayer(this));
-    }
-
-    private static DrifterModel checkedModel(EntityRendererProvider.Context context) {
-        DrifterAssets.check(context.getResourceManager());
-        return new DrifterModel();
     }
 
     @Override
@@ -35,7 +43,50 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
     public void extractRenderState(Drifter drifter, DrifterRenderState state, float partialTick) {
         state.drawn = drifter.isDrawn();
         state.variant = drifter.variant();
+        state.swell = drifter.swell(partialTick);
+        state.burst = drifter.burstAge(partialTick);
         super.extractRenderState(drifter, state, partialTick);
+        light(state);
+    }
+
+    /**
+     * The light of this frame. The flare grows with the swell and flickers on the clock of the loops, so its beat never
+     * quickens with the swell or as that sinks back.
+     */
+    private void light(DrifterRenderState state) {
+        DrifterAssets.Motions motion = motionsOf(state);
+        float clock = (float) (((GeoRenderState) state).getAnimatableAge()
+                / SharedConstants.TICKS_PER_SECOND
+                % motion.flicker().length());
+        float swell = state.swell * motion.swell().length();
+        state.light = 1f;
+        state.flare =
+                motion.swell().light(swell).y() * motion.flicker().light(clock).y();
+        state.solid = 1f;
+        if (state.burst > 0f) {
+            Vector3fc burst = motion.burst().light(state.burst / SharedConstants.TICKS_PER_SECOND);
+            state.light = burst.x();
+            state.flare = state.flare * burst.x() + burst.y();
+            state.solid = burst.z();
+        }
+        state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.white(state.solid));
+    }
+
+    private DrifterAssets.Motions motionsOf(DrifterRenderState state) {
+        return Objects.requireNonNull(motions.get(state.variant), "read for each form");
+    }
+
+    /** Lays the swell and the burst over the pose of the loops. */
+    @Override
+    public void adjustModelBonesForRender(RenderPassInfo<DrifterRenderState> pass, BoneSnapshots snapshots) {
+        DrifterRenderState state = pass.renderState();
+        DrifterAssets.Motions motion = motionsOf(state);
+        if (state.swell > 0f) {
+            motion.swell().lay(state.swell * motion.swell().length(), snapshots);
+        }
+        if (state.burst > 0f) {
+            motion.burst().lay(state.burst / SharedConstants.TICKS_PER_SECOND, snapshots);
+        }
     }
 
     @Override

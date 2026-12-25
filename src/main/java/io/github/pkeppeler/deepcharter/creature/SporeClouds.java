@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The spore gas a Drifter leaves when it bursts (#973). A cloud hangs where the bladder was for {@link DrifterTuning.Cloud#ticks()}, a
- * ball of {@link DrifterTuning.Cloud#radius()} blocks. A pod with a person aboard whose hull is in it loses hull for every tick, for each
+ * ball as wide as its form's ({@link DrifterTuning.Body#gasRadius}). A pod with a person aboard whose hull is in it loses hull for every tick, for each
  * cloud it is in (the pilot is shielded by the hull, as from lava and gas pockets); a person on foot in it is poisoned and blinded. A wreck
  * and an empty pod take nothing. Clouds are held in memory and never saved: one that a restart ends was only seconds long.
  */
@@ -39,10 +39,11 @@ public final class SporeClouds {
      *
      * @param dimension the level it hangs in
      * @param center    its middle
+     * @param radius    blocks it reaches from there
      * @param born      the game time it burst
      * @param warned    the pods whose pilot has been told, so the line comes once for each pod and cloud
      */
-    private record Cloud(ResourceKey<Level> dimension, Vec3 center, long born, Set<UUID> warned) {}
+    private record Cloud(ResourceKey<Level> dimension, Vec3 center, double radius, long born, Set<UUID> warned) {}
 
     /** The gas's colour: the cold green of the drifter's own light. */
     private static final int GREEN = 0x7CE0A0;
@@ -50,10 +51,12 @@ public final class SporeClouds {
     private static final DustParticleOptions GAS = new DustParticleOptions(GREEN, 2.0f);
 
     private static final DustParticleOptions BURST = new DustParticleOptions(GREEN, 3.5f);
-    /** Ticks between two puffs of the gas, motes in each, and the bound on what a cloud sends: 20 a tick at most, for 8 seconds. */
+    /** Ticks between two puffs of the gas, motes in each, and the bound on what a cloud sends: 30 a tick at most, for 8 seconds. */
     private static final int PUFF_EVERY_TICKS = 2;
 
-    private static final int PUFF_PARTICLES = 40;
+    /** Motes in a puff for each square block of the gas's cross-section, so that a wide cloud is as thick to look at as a small one. */
+    private static final double PUFF_PER_BLOCK = 40 / (4.5 * 4.5);
+
     private static final int SPORES = 8;
     private static final int BURST_PARTICLES = 90;
 
@@ -65,15 +68,15 @@ public final class SporeClouds {
      * thread. The outpost feature breaks what the burst reaches (ADR 0179).
      */
     public static final Event<Released> RELEASED =
-            EventFactory.createArrayBacked(Released.class, listeners -> (level, center) -> {
+            EventFactory.createArrayBacked(Released.class, listeners -> (level, center, radius) -> {
                 for (Released listener : listeners) {
-                    listener.onReleased(level, center);
+                    listener.onReleased(level, center, radius);
                 }
             });
 
     @FunctionalInterface
     public interface Released {
-        void onReleased(ServerLevel level, Vec3 center);
+        void onReleased(ServerLevel level, Vec3 center, double radius);
     }
 
     private SporeClouds() {}
@@ -84,13 +87,12 @@ public final class SporeClouds {
         ServerTickEvents.END_LEVEL_TICK.register(SporeClouds::tick);
     }
 
-    /** Lets a cloud out at {@code center}. */
-    public static void release(ServerLevel level, Vec3 center) {
-        CLOUDS.add(new Cloud(level.dimension(), center, level.getGameTime(), new HashSet<>()));
-        double radius = DrifterTuning.DEFAULT.cloud().radius();
+    /** Lets a cloud out at {@code center} that reaches {@code radius} blocks. */
+    public static void release(ServerLevel level, Vec3 center, double radius) {
+        CLOUDS.add(new Cloud(level.dimension(), center, radius, level.getGameTime(), new HashSet<>()));
         level.sendParticles(
                 BURST, center.x, center.y, center.z, BURST_PARTICLES, radius / 4, radius / 4, radius / 4, 0.12);
-        RELEASED.invoker().onReleased(level, center);
+        RELEASED.invoker().onReleased(level, center, radius);
     }
 
     private static void tick(ServerLevel level) {
@@ -115,10 +117,10 @@ public final class SporeClouds {
                         cloud.center().x,
                         cloud.center().y,
                         cloud.center().z,
-                        PUFF_PARTICLES,
-                        tuning.radius() / 3,
-                        tuning.radius() / 3,
-                        tuning.radius() / 3,
+                        (int) Math.round(PUFF_PER_BLOCK * cloud.radius() * cloud.radius()),
+                        cloud.radius() / 3,
+                        cloud.radius() / 3,
+                        cloud.radius() / 3,
                         0.0);
             }
             if (age % 6 == 0) {
@@ -128,12 +130,12 @@ public final class SporeClouds {
                         cloud.center().y,
                         cloud.center().z,
                         SPORES,
-                        tuning.radius() / 3,
-                        tuning.radius() / 3,
-                        tuning.radius() / 3,
+                        cloud.radius() / 3,
+                        cloud.radius() / 3,
+                        cloud.radius() / 3,
                         0.01);
             }
-            eatHulls(level, cloud, tuning);
+            eatHulls(level, cloud);
             if (age % tuning.lookTicks() == 0) {
                 choke(level, cloud, tuning);
             }
@@ -141,8 +143,8 @@ public final class SporeClouds {
     }
 
     /** Every pod with a person aboard whose box is in the gas loses hull. */
-    private static void eatHulls(ServerLevel level, Cloud cloud, DrifterTuning.Cloud tuning) {
-        double radius = tuning.radius();
+    private static void eatHulls(ServerLevel level, Cloud cloud) {
+        double radius = cloud.radius();
         AABB reach = new AABB(cloud.center(), cloud.center()).inflate(radius);
         // entity-query: a cloud hangs where a ticking drifter burst, and it harms only a pod with a person aboard,
         // who keeps the chunk loaded; a pod the query does not see is not near anyone
@@ -165,7 +167,7 @@ public final class SporeClouds {
             if (player.isSpectator()
                     || player.isCreative()
                     || player.getVehicle() instanceof PodEntity
-                    || player.getBoundingBox().distanceToSqr(cloud.center()) > tuning.radius() * tuning.radius()) {
+                    || player.getBoundingBox().distanceToSqr(cloud.center()) > cloud.radius() * cloud.radius()) {
                 continue;
             }
             player.addEffect(new MobEffectInstance(MobEffects.POISON, tuning.poisonTicks(), 0));

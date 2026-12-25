@@ -32,7 +32,8 @@ public final class CreatureRegistry {
      * A Drifter (#973): a pod-sized spore bladder. The game's spawner never makes one: {@link Drifters} places them, in
      * the biomes of the {@link Drifters#FUNGAL_HOLLOWS} tag. Not saved, so there is nothing to version. The sonar's
      * cave tag ({@code SonarTags.CAVE_ECHOING}) names it: a ping reads it as empty cave, and the passive listener hears
-     * it move (#1028).
+     * it move (#1028). The size here is the room a placement needs, whatever the form; the box a drifter has is its
+     * form's ({@link DrifterTuning.Body}).
      */
     public static final EntityType<Drifter> DRIFTER = Registry.register(
             BuiltInRegistries.ENTITY_TYPE,

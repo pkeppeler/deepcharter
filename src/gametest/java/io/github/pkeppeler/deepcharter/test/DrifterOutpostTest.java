@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
+import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import io.github.pkeppeler.deepcharter.creature.Drifters;
 import io.github.pkeppeler.deepcharter.creature.SporeClouds;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
@@ -93,7 +94,8 @@ public class DrifterOutpostTest {
     /** Ticks a redstone lamp takes to go out once its power is gone (4), with margin. */
     private static final int LAMP_OFF_TICKS = 8;
 
-    private static final double RADIUS = DrifterTuning.DEFAULT.cloud().radius();
+    private static final double RADIUS =
+            DrifterTuning.DEFAULT.body(DrifterVariant.JELLYFISH).gasRadius();
 
     private static Block planks() {
         return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "stalk_planks"));
@@ -182,7 +184,7 @@ public class DrifterOutpostTest {
                 }
                 return;
             }
-            if (drifter[0].isRemoved()) {
+            if (drifter[0].hasBurst()) {
                 expect(helper, heardMachine[0], "the drifter that burst heard the machine, not something else");
                 expect(
                         helper,
@@ -298,7 +300,7 @@ public class DrifterOutpostTest {
             SettlingRooms.containerAt(level, barrel)
                     .setItem(0, Items.COAL.getDefaultInstance().copyWithCount(12));
             level.setBlock(lining, planks().defaultBlockState(), 3);
-            SporeClouds.release(level, Vec3.atCenterOf(floor.offset(0, 2, 0)));
+            SporeClouds.release(level, Vec3.atCenterOf(floor.offset(0, 2, 0)), RADIUS);
             expect(
                     helper,
                     level.getBlockState(barrel).is(WreckRegistry.HEAP),
@@ -860,7 +862,7 @@ public class DrifterOutpostTest {
             player[0] = MockPlayers.join(helper, "burst-listener", id);
             player[0].teleportTo(level, stand, 0f, 0f);
             level.setBlock(plank, planks().defaultBlockState(), 3);
-            SporeClouds.release(level, centre);
+            SporeClouds.release(level, centre, RADIUS);
         };
         OutpostNoiseTest.whenLoaded(helper, room)
                 .thenExecute(() -> {

@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.util.EnumMap;
+import java.util.Map;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -60,14 +62,37 @@ public final class DrifterAssets {
         return "animation." + stem(variant) + ".drawn";
     }
 
-    /** Throws, naming it, when a file or animation is missing: that would draw a magenta cube or a frozen bind pose. */
-    public static void check(ResourceManager resources) {
-        for (DrifterVariant variant : DrifterVariant.values()) {
-            check(resources, variant);
-        }
+    /** Before the burst, from rest to its fullest. */
+    public static String swell(DrifterVariant variant) {
+        return "animation." + stem(variant) + ".swell";
     }
 
-    private static void check(ResourceManager resources, DrifterVariant variant) {
+    /** The torn body, from the pop to nothing. */
+    public static String burst(DrifterVariant variant) {
+        return "animation." + stem(variant) + ".burst";
+    }
+
+    /** The flicker of a swelling form's flare. */
+    public static String flicker(DrifterVariant variant) {
+        return "animation." + stem(variant) + ".flicker";
+    }
+
+    /** The motions of a form that follow its state, not a clock. */
+    record Motions(DrifterMotion swell, DrifterMotion burst, DrifterMotion flicker) {}
+
+    /**
+     * The motions of each form. Throws, naming it, when a file or an animation is missing: that would draw a magenta
+     * cube, a frozen bind pose or a drifter with no tell.
+     */
+    static Map<DrifterVariant, Motions> read(ResourceManager resources) {
+        Map<DrifterVariant, Motions> motions = new EnumMap<>(DrifterVariant.class);
+        for (DrifterVariant variant : DrifterVariant.values()) {
+            motions.put(variant, read(resources, variant));
+        }
+        return motions;
+    }
+
+    private static Motions read(ResourceManager resources, DrifterVariant variant) {
         Identifier animationFile = animationFile(variant);
         for (Identifier file : new Identifier[] {modelFile(variant), texture(variant), glowmask(variant)}) {
             if (resources.getResource(file).isEmpty()) {
@@ -86,11 +111,16 @@ public final class DrifterAssets {
         } catch (JsonParseException | IllegalStateException | ClassCastException e) {
             throw new IllegalStateException(animationFile + " is not an animation file: " + e.getMessage(), e);
         }
-        for (String name : new String[] {idle(variant), drawn(variant)}) {
+        for (String name :
+                new String[] {idle(variant), drawn(variant), swell(variant), burst(variant), flicker(variant)}) {
             if (held == null || !held.has(name)) {
                 throw new IllegalStateException(
                         "The " + variant.id() + " drifter has no animation " + name + " in " + animationFile);
             }
         }
+        return new Motions(
+                new DrifterMotion(held.getAsJsonObject(swell(variant))),
+                new DrifterMotion(held.getAsJsonObject(burst(variant))),
+                new DrifterMotion(held.getAsJsonObject(flicker(variant))));
     }
 }

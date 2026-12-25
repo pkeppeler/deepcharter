@@ -156,6 +156,18 @@ final class TestSiteTable {
         claim("DrifterSpawnTest", 2, 25488, 25503, 25488, 25503);
         claim("DrifterSpawnTest", 2, 25692, 25711, 25692, 25711);
 
+        // The Drifter arenas from slot 24 (DrifterArenas.slot).
+        claim("DrifterSwellTest", 0, 9216, 9232, 10752, 10768);
+        claim("DrifterSwellTest", 0, 9216, 9232, 10816, 10832);
+        claim("DrifterSwellTest", 0, 9216, 9232, 10880, 10896);
+        claim("DrifterSwellTest", 0, 9216, 9232, 10944, 10960);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11008, 11024);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11072, 11088);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11136, 11152);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11200, 11216);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11264, 11280);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11328, 11344);
+
         claim("DrifterTest", 0, 9216, 9232, 9216, 9232);
         claim("DrifterTest", 0, 9216, 9232, 9280, 9296);
         claim("DrifterTest", 0, 9216, 9232, 9344, 9360);

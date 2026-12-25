@@ -10,9 +10,11 @@ import io.github.pkeppeler.deepcharter.client.creature.DrifterRenderState;
 import io.github.pkeppeler.deepcharter.client.creature.DrifterRenderer;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
+import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrifterNoise;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.ArrayList;
@@ -20,7 +22,11 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -30,21 +36,28 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Client GameTest for #1204: every form of a Drifter is drawn by {@link DrifterRenderer} from the files of its own,
- * GeckoLib bakes every bone and both animations of each, each form is drawn with the translucent type and the glow
- * layer, and the form the server gives a drifter is the one its client copy draws, also when the server changes it.
+ * GeckoLib bakes every bone and every animation of each, each form is drawn with the translucent type and the glow
+ * layer, and the form the server gives a drifter is the one its client copy draws, also when the server changes it. And
+ * for #1212: the client shows the server's swell and burst, from the stage it comes into view at to the end.
  */
 public class DrifterClientTest implements FabricClientGameTest {
     private static final double SPREAD_BLOCKS = 4;
     private static final double AHEAD_BLOCKS = 6;
     private static final double UP_BLOCKS = 2;
+    /** Ticks into the swell. */
+    private static final int HALF_SWOLLEN = 30;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -110,7 +123,101 @@ public class DrifterClientTest implements FabricClientGameTest {
                                     DrifterVariant.CHAIN)
                             .isEmpty(),
                     "a changed drifter is drawn wrong"));
+            server.runOnServer(minecraftServer -> made.values()
+                    .forEach(id ->
+                            TestEntities.require(level(minecraftServer), id).discard()));
+            try {
+                swellsAndBurstsOnTheClient(context, server);
+            } finally {
+                DrifterNoise.stop();
+            }
         }
+    }
+
+    private static ServerLevel level(MinecraftServer server) {
+        return server.getPlayerList().getPlayers().getFirst().level();
+    }
+
+    /** What the server sends of a drifter when it comes into a player's view, and how far that one had swelled. */
+    private record Sent(int swell, List<SynchedEntityData.DataValue<?>> values) {}
+
+    /**
+     * One who comes near a drifter that is half swollen sees it at that stage from the first frame, before the client
+     * has ticked it: nothing starts over for them.
+     */
+    private static void comesIntoViewAtItsStage(ClientGameTestContext context, Sent sent) {
+        context.runOnClient(client -> {
+            Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, ClientLight.clientLevel(client));
+            drifter.getEntityData().assignValues(sent.values());
+            float swell = drifter.swell(0f) * DrifterTuning.DEFAULT.armTicks();
+            require(
+                    Math.abs(swell - sent.swell()) < 1.0e-3,
+                    "a drifter " + sent.swell() + " ticks swollen comes into view at " + swell);
+        });
+    }
+
+    private static Sent halfSwollen(ClientGameTestContext context, TestServerContext server, UUID id) {
+        AtomicReference<Sent> sent = new AtomicReference<>();
+        ClientWait.until(
+                context,
+                "the drifter half swollen",
+                () -> server.computeOnServer(minecraftServer -> {
+                    Drifter drifter = TestEntities.require(level(minecraftServer), id, Drifter.class);
+                    if (drifter.swellTicks() < HALF_SWOLLEN) {
+                        return false;
+                    }
+                    sent.set(new Sent(
+                            drifter.swellTicks(),
+                            Objects.requireNonNull(drifter.getEntityData().getNonDefaultValues(), "it is swollen")));
+                    return true;
+                }),
+                () -> "a drifter still at rest");
+        return sent.get();
+    }
+
+    /**
+     * A drifter that comes at the player swells on the client as on the server, a tick at a time and never back, is
+     * drawn larger and brighter as it does, then plays its burst and is gone from the client too.
+     */
+    private static void swellsAndBurstsOnTheClient(ClientGameTestContext context, TestServerContext server) {
+        UUID id = server.computeOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            // The gas leaves a creative player alone, and the drifter does not.
+            player.setGameMode(GameType.CREATIVE);
+            Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, player.level());
+            drifter.setPos(player.position().add(0, UP_BLOCKS, AHEAD_BLOCKS));
+            player.level().addFreshEntity(drifter);
+            DrifterNoise.make(player.level(), player.position());
+            return drifter.getUUID();
+        });
+        ClientWait.until(context, "the drifter on the client", client -> clientDrifter(client, id) != null);
+        comesIntoViewAtItsStage(context, halfSwollen(context, server, id));
+        AtomicInteger last = new AtomicInteger();
+        AtomicInteger flares = new AtomicInteger();
+        Set<Integer> burst = new TreeSet<>();
+        ClientWait.until(context, "the drifter swollen, burst and gone", client -> {
+            Drifter drifter = clientDrifter(client, id);
+            if (drifter == null) {
+                return true;
+            }
+            int swell = drifter.swellTicks();
+            require(swell >= last.get(), "the swell went from " + last.get() + " back to " + swell);
+            last.set(swell);
+            DrifterRenderState state =
+                    (DrifterRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, 1f);
+            if (drifter.hasBurst()) {
+                burst.add(Math.round(state.burst));
+            } else if (swell > HALF_SWOLLEN && state.flare > 0f) {
+                flares.incrementAndGet();
+            }
+            return false;
+        });
+        int full = DrifterTuning.DEFAULT.armTicks();
+        require(last.get() == full, "the client saw a swell of " + last.get() + ", not " + full);
+        require(flares.get() > 0, "a swollen drifter was never drawn with its flare");
+        require(
+                burst.size() >= DrifterTuning.DEFAULT.huskTicks() / 2,
+                "the client saw only " + burst + " of the burst");
     }
 
     private static @Nullable Drifter clientDrifter(Minecraft client, UUID id) {
@@ -166,6 +273,7 @@ public class DrifterClientTest implements FabricClientGameTest {
             case JELLYFISH ->
                 Stream.of(
                                 Stream.of("root", "body", "bell", "core"),
+                                IntStream.range(0, 8).mapToObj(i -> "petal_" + i),
                                 IntStream.range(0, 4).mapToObj(i -> "arm_" + i),
                                 IntStream.range(0, 6)
                                         .boxed()
@@ -189,7 +297,7 @@ public class DrifterClientTest implements FabricClientGameTest {
         };
     }
 
-    /** GeckoLib baked each model with every bone its file names, and loaded its idle and drawn animations. */
+    /** GeckoLib baked each model with every bone its file names, and loaded each of its animations. */
     private static void bakedBonesAndAnimations(Minecraft client) {
         for (DrifterVariant variant : DrifterVariant.values()) {
             BakedGeoModel baked = GeckoLibResources.getBakedModels().getModel(DrifterAssets.resource(variant));
@@ -201,7 +309,12 @@ public class DrifterClientTest implements FabricClientGameTest {
                     .toList();
             require(missing.isEmpty(), "GeckoLib's " + DrifterAssets.resource(variant) + " lacks the bones " + missing);
             Identifier resource = DrifterAssets.resource(variant);
-            for (String animation : List.of(DrifterAssets.idle(variant), DrifterAssets.drawn(variant))) {
+            for (String animation : List.of(
+                    DrifterAssets.idle(variant),
+                    DrifterAssets.drawn(variant),
+                    DrifterAssets.swell(variant),
+                    DrifterAssets.burst(variant),
+                    DrifterAssets.flicker(variant))) {
                 var held = GeckoLibResources.getBakedAnimations().cache().get(resource);
                 require(
                         held != null && held.animations().containsKey(animation),
