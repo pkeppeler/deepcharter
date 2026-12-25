@@ -519,12 +519,18 @@ public class PadTest {
                 stage,
                 () -> {
                     setPlate(helper, stage);
-                    seat(helper, stage, stage.level(), plate);
+                    PodEntity pod = seat(helper, stage, stage.level(), plate);
                     Optional<Component> said = home(stage);
                     if (said.isPresent()) {
                         throw failure(helper, "the trip home should go, it said %s", key(said));
                     }
-                    count(stage, stage.player());
+                    // Up to the third beat, then called off: an arrival would stand a pod on the apron the tests share.
+                    for (int tick = 0; tick <= PadTuning.DEFAULT.countTicks() * 2 / 3; tick++) {
+                        PadCountdown.step(stage.server(), stage.player().getUUID());
+                    }
+                    pod.damageHull(1f);
+                    PadCountdown.step(stage.server(), stage.player().getUUID());
+                    pod.discard();
                 },
                 () -> {
                     List<Float> pitches = stage.mock().soundsHeardAtPlaces().stream()

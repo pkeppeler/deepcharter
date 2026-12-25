@@ -212,8 +212,8 @@
     "pcm_sha256": "416f6125b5f1cfa8ed4bfcc42f5d98006faca3de52938cc4f774d31d5afa2feb"
   },
   "light/tower_low": {
-    "ogg_sha256": "fe4d81c94e002c17fe85dcafada5e26593f0d9cdba8af5977f6e6bdc6c02b8e7",
-    "pcm_sha256": "d03568c8b6a9facb5290c0754167ef0f0415eb1345b57f2afdefb46d781293bc"
+    "ogg_sha256": "517c8be6127b79fe53bb273c1a208885c7f292b46094f1e7c8e1f7bfd5e56c0b",
+    "pcm_sha256": "f00a589a8038313b6aa03aa0a386213efcf043c792d6a87f2ba7fa2fb8822cd4"
   },
   "music/rest": {
     "ogg_sha256": "aeea2bea583744c49e952da6e6658417b7eb2bc903abd7cc622f1e6766b288cb",

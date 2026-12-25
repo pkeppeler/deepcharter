@@ -983,6 +983,37 @@ class SurfaceWindTest(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class TowerWarningTest(unittest.TestCase):
+    """#2512: a light tower running low is a machine on a mast, heard from where it stands. A mono file fades to nothing over
+    max(call volume x entry volume, 1) x attenuation_distance, in a straight line; the server sends it within 16 x the call volume."""
+
+    EVENT = "light.low"
+    PILOT_ALARMS = ("alarm.hull_critical", "alarm.fuel_critical", "fuel.low", "fuel.return_chime", "pod.air_low")
+
+    def fade(self):
+        [entry] = OwnCuesTest.entries(self.EVENT)
+        return max(called(self.EVENT)[0] * entry.get("volume", 1.0), 1) * entry.get("attenuation_distance", 16)
+
+    def heard_at(self, blocks):
+        return OwnCuesTest.loudest(self.EVENT, *called(self.EVENT)) + 20 * math.log10(1 - blocks / self.fade())
+
+    def test_at_the_lamps_foot_it_is_under_every_pod_alarm(self):
+        for alarm in self.PILOT_ALARMS:
+            with self.subTest(alarm=alarm):
+                self.assertLess(self.heard_at(1), OwnCuesTest.as_called(alarm) - 2)
+
+    def test_at_the_edge_of_the_light_it_is_sent_and_heard_over_the_layers_drone(self):
+        radius = tuned("outpost/tower/LightTowerTuning.java", "LightTowerTuning", "radius")
+        self.assertGreater(16 * max(called(self.EVENT)[0], 1), radius)
+        for layer in LayerDroneTest.LAYERS:
+            with self.subTest(layer=layer):
+                self.assertGreater(self.heard_at(radius), OwnCuesTest.loudest(f"ambient.layer_{layer}_loop") + 2)
+
+    def test_it_is_silent_well_before_a_hundred_blocks(self):
+        self.assertLessEqual(self.fade(), 64)
+        self.assertLessEqual(16 * max(called(self.EVENT)[0], 1), 64)
+
+
 class PadCountTest(unittest.TestCase):
     """#2512: a pad counts a launch down from a loudspeaker on the pad, not with the cab's return chime."""
 

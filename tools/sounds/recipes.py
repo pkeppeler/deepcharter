@@ -751,11 +751,11 @@ def tower_low():
     rng = random.Random(2512)
     out = [0.0] * dsp.seconds(1.5)
     for at, level in ((0.0, 1.0), (0.07, 0.5), (0.19, 0.8)):
-        _place(out, at, _tick(rng, 0.05, 1900, 0.005), level)
-    for at, freq, level in ((0.32, 294.0, 0.6), (0.82, 220.0, 0.45)):
+        _place(out, at, _tick(rng, 0.05, 1900, 0.005), 1.5 * level)
+    for at, freq, level in ((0.32, 294.0, 0.7), (0.82, 220.0, 0.4)):
         note = dsp.filt([math.tanh(3 * v) for v in dsp.sine(dsp.seconds(0.38), freq)], "lp", 1600, 0.7)
         _place(out, at, dsp.fade(note, 0.03, 0.1), level)
-    return _world(out, 0.3, 0.2, 0.16)
+    return _world(out, 0.3, 0.2, 0.17)
 
 
 def pad_count():

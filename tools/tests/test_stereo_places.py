@@ -35,7 +35,7 @@ PLACE_CALL = re.compile(
     r"|new\s+(?:SimpleSoundInstance|EntityBoundSoundInstance|ClientboundSoundPacket|ClientboundSoundEntityPacket|SoundType))\s*\("
 )
 METHOD_REFERENCE = re.compile(r"::\s*(playSound|playSeededSound|playLocalSound|playPlayerSound|makeSound)\b")
-MARKER = re.compile(r"//\s*sound-(events|at-ears|vanilla):[ \t]*(.*)")
+MARKER = re.compile(r"//\s*(sound-events|sound-at-ears|sound-vanilla):[ \t]*(.*)")
 SOURCE_ARGUMENT = re.compile(r"SoundSource\.\w+|source|[\w.]*[sS]oundSource\(\)")
 DECLARATION = re.compile(
     r"(?m)^[ \t]*((?:(?:@[\w.]+|public|private|protected|static|final|abstract|synchronized|default)\s+)*)"
@@ -161,9 +161,9 @@ class Scan:
                 return
             number, kind, said = marker
             self.used_markers.add((source.name, number))
-            if kind != "events":
+            if kind != "sound-events":
                 if len(said.split()) < 3:
-                    self.fail(source, position, f"sound-{kind} needs a reason of three words or more")
+                    self.fail(source, position, f"{kind} needs a reason of three words or more")
                 return
             found = set()
             for pattern in said.split():
