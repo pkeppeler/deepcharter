@@ -11,6 +11,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import git_env
+
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT / "tools" / "tests"
 
@@ -56,7 +58,8 @@ def uses_path(line: str, roots: set[str], tools: set[str]) -> bool:
 
 def marked() -> dict[str, str]:
     """Test file name to the text of its marker, from the one reader of the markers."""
-    out = subprocess.run([str(ROOT / "tools" / "repo-lints.sh"), "--list"], capture_output=True, text=True, check=True).stdout
+    lister = [str(ROOT / "tools" / "repo-lints.sh"), "--list"]
+    out = subprocess.run(lister, capture_output=True, text=True, check=True, env=git_env.clean_env(ROOT)).stdout
     return {Path(name).name: how for name, how in (line.split("\t", 1) for line in out.splitlines())}
 
 
