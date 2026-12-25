@@ -71,7 +71,9 @@ public final class ColumnarScene {
         /** Columns, core, ore and a placed block side by side, one thick. */
         MIXED,
         /** Columns and core behind lava, still and flowing, with air over each: one looks over it at the rock. */
-        BEHIND_LAVA
+        BEHIND_LAVA,
+        /** Columns and core behind glass. */
+        BEHIND_GLASS
     }
 
     private ColumnarScene() {}
@@ -142,6 +144,7 @@ public final class ColumnarScene {
                 }
                 yield y % 2 == 1 ? air : x % 2 == 0 ? Blocks.LAVA.defaultBlockState() : flowing;
             }
+            case BEHIND_GLASS -> row == 0 ? Blocks.GLASS.defaultBlockState() : (x + y) % 2 == 0 ? columns : core;
             case COLUMNS_ONE_DEEP -> row == 0 ? columns : air;
             case COLUMNS_TWO_DEEP -> columns;
             case CORE_ONE_DEEP -> row == 0 ? core : air;

@@ -222,9 +222,9 @@ final class ColumnFacesModel implements BlockStateModel {
     }
 
     /**
-     * Keeps a column's face that can be seen from an open side, and gives it the light of the side it looks to most: a
-     * flank that does not look away from the side, since the columns of a floor show theirs down the grooves, and an end
-     * that looks to it.
+     * Keeps a column's face that can be seen from an open side, and gives it the light of the side it looks to most:
+     * a flank that does not look away from the side, since the columns of a floor show theirs down the grooves, and
+     * an end that looks to it.
      */
     private static boolean facesOpen(MutableQuadView quad, int open, int[] light) {
         Vector3fc normal = quad.faceNormal();
