@@ -102,7 +102,7 @@ no-panel WaypointScreen         the 320 pass opens it with the longest name
 no-panel ContinuityScreen       the 320 pass shows its largest numbers
 no-panel SpecSheetScreen        one console as tall as its text; SpecSheetClientTest holds each sheet whole at 320 x 240
 no-panel PodScreen              a slot grid whose tooltips wrap, held by the 320 pass
-no-panel RecipeConsoleScreen    the names it titles are catalogue_name's (LangFitClientTest), and the 320 pass opens it
+no-panel RecipeConsoleScreen    its title wraps; catalogue_name measures the same names in the strip, and the 320 pass opens it
 no-panel ScannerViewScreen      ScannerViewClientTest holds every line it writes at 320 x 240
 no-panel ExploredViewScreen     ExploredViewClientTest holds every line round its views at 320 x 240
 no-panel FuelPumpScreen         FuelPumpClientTest holds the pod's lines and the can buttons; the 320 pass the rest
