@@ -1,12 +1,12 @@
 package io.github.pkeppeler.deepcharter.client.hangar;
 
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.theme.WreckMarkerLook;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
 import io.github.pkeppeler.deepcharter.hangar.WreckMarkerPayload;
 import io.github.pkeppeler.deepcharter.hangar.WreckMarkerTogglePayload;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -33,7 +33,7 @@ public final class WreckMarkerHud {
             spot = payload.spot();
             switchedOn = payload.shown();
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientDisconnect.onLeave("wreck marker", () -> {
             spot = Optional.empty();
             switchedOn = true;
         });

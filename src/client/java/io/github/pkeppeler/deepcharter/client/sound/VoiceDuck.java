@@ -1,10 +1,10 @@
 package io.github.pkeppeler.deepcharter.client.sound;
 
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.sound.DroneShare;
 import io.github.pkeppeler.deepcharter.sound.SoundTuning;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -29,7 +29,7 @@ public final class VoiceDuck {
 
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(VoiceDuck::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientDisconnect.onLeave("voice duck", () -> {
             forget(null);
             level = 0f;
         });

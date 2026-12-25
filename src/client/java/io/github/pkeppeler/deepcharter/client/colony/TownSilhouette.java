@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.colony.TownSightPayload;
 import java.io.IOException;
@@ -14,7 +15,6 @@ import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -82,7 +82,7 @@ final class TownSilhouette {
     static void init() {
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(FILE, new Loader());
         ClientPlayNetworking.registerGlobalReceiver(TownSightPayload.TYPE, (payload, context) -> town = payload);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> town = null);
+        ClientDisconnect.onLeave("town silhouette", () -> town = null);
         LevelRenderEvents.COLLECT_SUBMITS.register(TownSilhouette::submit);
     }
 

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.layer;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -10,7 +11,6 @@ import io.github.pkeppeler.deepcharter.layer.BlockReadouts.Readout;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
@@ -39,7 +39,7 @@ public final class BlockReadoutHud {
         // hud-top-ok: the lines sit above the hotbar
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, ID, BlockReadoutHud::extract);
         ClientTickEvents.END_CLIENT_TICK.register(BlockReadoutHud::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FADE.reset());
+        ClientDisconnect.onLeave("block readout", () -> FADE.reset());
         HudKeepClear.register(BlockReadoutHud::keepClear);
     }
 
