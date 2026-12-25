@@ -74,6 +74,11 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
     /** The road's levelled ground either side of its middle, from which its banks rise a block a column. */
     private static final int ROAD_HALF = 5;
 
+    /** The heaps of a fallen hull's salvage: this far east of its foot, and this far toward the road. */
+    private static final List<Integer> HEAPS_EAST = List.of(-3, 0, 3);
+
+    private static final int HEAPS_OUT = 15;
+
     public CrashSite {
         areas = List.copyOf(areas);
     }
@@ -86,6 +91,29 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
     /** Whether the column of {@code pos} is ground the wreck stands on. */
     public boolean covers(BlockPos pos) {
         return areas.stream().anyMatch(area -> area.intersects(pos.getX(), pos.getZ(), pos.getX(), pos.getZ()));
+    }
+
+    /**
+     * Where the salvage of a falling hull lands: open ground this side of the lander's foot from the road, clear of the
+     * furrow and of everything that lies round it.
+     */
+    public List<BlockPos> heaps() {
+        return HEAPS_EAST.stream().map(east -> beside(east, HEAPS_OUT)).toList();
+    }
+
+    /** Where one of its lamps lands: behind them, seen from the road, so it lights them and hides none. */
+    public BlockPos light() {
+        return beside(HEAPS_EAST.get(1), HEAPS_OUT - 1);
+    }
+
+    /** Whether {@code pos} is over the ground the lander stands on, and not the mast's. */
+    public boolean atTheLander(BlockPos pos) {
+        BoundingBox area = areas.getFirst();
+        return area.intersects(pos.getX(), pos.getZ(), pos.getX(), pos.getZ());
+    }
+
+    private BlockPos beside(int east, int out) {
+        return foot.offset(east, 1, mirrored ? out : -out);
     }
 
     Mirror mirror() {

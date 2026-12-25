@@ -1,14 +1,17 @@
 package io.github.pkeppeler.deepcharter.surface;
 
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.storage.loot.LootParams;
 
 /**
  * A Company salvage crate (art direction section 11). It breaks by hand into {@code loot_table/blocks/salvage_crate.json}. Its model is
@@ -38,5 +41,11 @@ final class SalvageCrateBlock extends HorizontalDirectionalBlock {
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         LanderFall.comeDown(level, pos, state);
+    }
+
+    /** Nothing from a block that is coming down: {@link LanderFall} has dropped it. */
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        return LanderFall.paidOut(state, params) ? List.of() : super.getDrops(state, params);
     }
 }

@@ -2,6 +2,7 @@
   "parent": "minecraft:block/block",
   "textures": {
     "cloth": "deepcharter:block/lander/canopy_pale",
+    "hem": "deepcharter:block/lander/canopy_pale_hem",
     "particle": "deepcharter:block/lander/canopy_pale"
   },
   "elements": [
@@ -24,7 +25,7 @@
             16.0,
             16.0
           ],
-          "texture": "#cloth",
+          "texture": "#hem",
           "cullface": "north"
         },
         "south": {
@@ -34,7 +35,7 @@
             16.0,
             16.0
           ],
-          "texture": "#cloth",
+          "texture": "#hem",
           "cullface": "south"
         },
         "east": {
@@ -44,7 +45,7 @@
             16.0,
             16.0
           ],
-          "texture": "#cloth",
+          "texture": "#hem",
           "cullface": "east"
         },
         "west": {
@@ -54,7 +55,7 @@
             16.0,
             16.0
           ],
-          "texture": "#cloth",
+          "texture": "#hem",
           "cullface": "west"
         },
         "up": {

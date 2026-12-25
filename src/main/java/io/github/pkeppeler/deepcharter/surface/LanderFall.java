@@ -1,14 +1,17 @@
 package io.github.pkeppeler.deepcharter.surface;
 
+import io.github.pkeppeler.deepcharter.colony.CrashSite;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -20,20 +23,27 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * How the crashed lander and the mast come apart (#471). A player who breaks one block takes the panel round it, so a
  * hull of hundreds of blocks is some dozens of breaks. At the end of the tick, what is then joined to no block that
  * stands on the ground comes down, from the top over about a second, the crates of the cargo bay with it. Each block
- * that a hand takes or that comes down rolls its own loot table once.
+ * that a hand takes or that comes down rolls its own loot table once. A falling hull's salvage lands in heaps beside its
+ * foot, by a lamp of its own.
  *
  * <p>Every block that comes down has a scheduled tick of its own, set all at once. The chunk saves those, so a stop or
  * an unload half way finishes the fall when the chunk next ticks; and a block that is gone by then, by a hand or a
@@ -49,7 +59,7 @@ final class LanderFall {
     /** Ticks each row of blocks goes after the one over it: the lander's 28 rows take a little over a second. */
     private static final double TICKS_A_ROW = 0.8;
 
-    /** A part of at least this many blocks comes down with a crash; a rail or a plate only breaks. */
+    /** A part of at least this many blocks comes down with a crash; a smaller one, with the sound of one break. */
     private static final int CRASH_BLOCKS = 60;
 
     /** One in this many blocks that come down throws debris, and one in {@link #HEARD_EVERY} sounds its break. */
@@ -68,6 +78,9 @@ final class LanderFall {
 
     /** The crash carries over the yard: {@code 16 x} this many blocks. */
     private static final float CRASH_VOLUME = 4;
+
+    /** How wide a heap of salvage lies, in blocks. */
+    private static final double HEAP_WIDTH = 1.6;
 
     /** Where a block went this tick, by level. */
     private static final Map<ResourceKey<Level>, Set<BlockPos>> DISTURBED = new HashMap<>();
@@ -106,7 +119,7 @@ final class LanderFall {
         take(level, panel, drops);
     }
 
-    private static void settle(MinecraftServer server) {
+    static void settle(MinecraftServer server) {
         if (DISTURBED.isEmpty()) {
             return;
         }
@@ -167,31 +180,94 @@ final class LanderFall {
     }
 
     /**
-     * Schedules every block of {@code part} to come down, the highest first. A block that is coming down already keeps
-     * its time, so a second break into a part that is falling neither holds it up nor drops anything twice.
+     * Has every block of {@code part} come down, the highest first, and pays out its salvage now: a block with a tick
+     * scheduled is paid for ({@link #paidOut}), which the chunk saves with it. So nothing drops twice, whatever takes the
+     * block in the meantime, and nothing is lost if the server stops. A block that is coming down already keeps its time.
      */
     private static void letGo(ServerLevel level, List<BlockPos> part) {
+        List<BlockPos> fresh = part.stream()
+                .filter(pos -> !level.getBlockTicks()
+                        .hasScheduledTick(pos, level.getBlockState(pos).getBlock()))
+                .toList();
+        if (fresh.isEmpty()) {
+            return;
+        }
+        BlockPos first = fresh.getFirst();
+        Optional<CrashSite> hull = Optional.empty();
+        if (fresh.size() >= CRASH_BLOCKS) {
+            level.playSound(null, middle(fresh), DeepSound.LANDER_FALL.event(), SoundSource.BLOCKS, CRASH_VOLUME, 1);
+            hull = CrashSite.of(level.getServer()).filter(site -> site.atTheLander(middle(fresh)));
+        } else {
+            SoundEvent breaks = level.getBlockState(first).getSoundType().getBreakSound();
+            level.playSound(null, first, breaks, SoundSource.BLOCKS, 1, 1);
+        }
+        Optional<BlockPos> light = hull.flatMap(site -> dropLamp(level, fresh, site.light()));
+        List<BlockPos> heaps = hull.map(CrashSite::heaps).orElse(List.of());
         int top = part.stream().mapToInt(BlockPos::getY).max().orElseThrow();
-        boolean falling = false;
-        for (BlockPos pos : part) {
-            Block block = level.getBlockState(pos).getBlock();
-            falling |= level.getBlockTicks().hasScheduledTick(pos, block);
-            level.scheduleTick(pos, block, 1 + (int) ((top - pos.getY()) * TICKS_A_ROW));
+        int dropped = 0;
+        for (BlockPos pos : fresh) {
+            if (light.filter(pos::equals).isPresent()) {
+                continue;
+            }
+            BlockState state = level.getBlockState(pos);
+            for (ItemStack drop : Block.getDrops(state, level, pos, null)) {
+                if (heaps.isEmpty()) {
+                    Block.popResource(level, pos, drop);
+                } else {
+                    pour(level, heaps.get(dropped++ % heaps.size()).atY(pos.getY()), drop);
+                }
+            }
+            level.scheduleTick(pos, state.getBlock(), 1 + (int) ((top - pos.getY()) * TICKS_A_ROW));
             // A scheduled tick alone does not have its chunk saved.
             level.getChunkAt(pos).markUnsaved();
         }
-        if (part.size() >= CRASH_BLOCKS && !falling) {
-            BlockPos middle = part.get(part.size() / 2);
-            level.playSound(null, middle, DeepSound.LANDER_FALL.event(), SoundSource.BLOCKS, CRASH_VOLUME, 1);
-        }
+    }
+
+    /** Lets {@code drop} fall straight down on to its heap. */
+    private static void pour(ServerLevel level, BlockPos over, ItemStack drop) {
+        RandomSource random = level.getRandom();
+        double x = over.getX() + 0.5 + (random.nextDouble() - 0.5) * HEAP_WIDTH;
+        double z = over.getZ() + 0.5 + (random.nextDouble() - 0.5) * HEAP_WIDTH;
+        ItemEntity item = new ItemEntity(level, x, over.getY(), z, drop, 0, 0, 0);
+        item.setDefaultPickUpDelay();
+        level.addFreshEntity(item);
+    }
+
+    /** The middle of a part: the mean place of its blocks. */
+    private static BlockPos middle(List<BlockPos> part) {
+        double x = part.stream().mapToInt(BlockPos::getX).average().orElseThrow();
+        double y = part.stream().mapToInt(BlockPos::getY).average().orElseThrow();
+        double z = part.stream().mapToInt(BlockPos::getZ).average().orElseThrow();
+        return BlockPos.containing(x, y, z);
     }
 
     /**
-     * The scheduled tick of a block that comes down: its salvage drops from where it was, and it is gone, thrown as
-     * debris or seen to fall. What falls lands as nothing: it sets no block, drops no item and hurts no one.
+     * Drops the lowest lamp of {@code part} over {@code place}, where it lands whole and still lit, and keeps its own
+     * salvage until someone breaks it. Returns where it was.
+     */
+    private static Optional<BlockPos> dropLamp(ServerLevel level, List<BlockPos> part, BlockPos place) {
+        Optional<BlockPos> lamp = part.stream()
+                .filter(pos -> LanderBlocks.isLamp(level.getBlockState(pos)))
+                .min(Comparator.comparingInt(BlockPos::getY));
+        lamp.ifPresent(pos -> {
+            FallingBlockEntity falling = FallingBlockEntity.fall(level, pos, level.getBlockState(pos));
+            falling.setPos(place.getX() + 0.5, pos.getY(), place.getZ() + 0.5);
+        });
+        return lamp;
+    }
+
+    /** Whether a block of the wreck is coming down, and so has given its salvage already. */
+    static boolean paidOut(BlockState state, LootParams.Builder params) {
+        Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
+        return origin != null
+                && params.getLevel().getBlockTicks().hasScheduledTick(BlockPos.containing(origin), state.getBlock());
+    }
+
+    /**
+     * The scheduled tick of a block that comes down: it is gone, thrown as debris or seen to fall. What falls lands as
+     * nothing: it sets no block, drops no item and hurts no one.
      */
     static void comeDown(ServerLevel level, BlockPos pos, BlockState state) {
-        Block.dropResources(state, level, pos);
         RandomSource random = level.getRandom();
         if (random.nextInt(FALLS_EVERY) == 0) {
             FallingBlockEntity falling = FallingBlockEntity.fall(level, pos, state);

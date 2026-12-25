@@ -8,6 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -73,6 +74,16 @@ public final class LanderBlocks {
     /** Whether {@code state} is a block of the lander or the mast. */
     public static boolean is(BlockState state) {
         return state.getBlock() instanceof LanderBlock;
+    }
+
+    static boolean isLamp(BlockState state) {
+        return state.is(HULL) && state.getValue(LanderBlock.Hull.LOOK) == Look.LAMP;
+    }
+
+    /** Has what lost its hold this tick come down now, and not at the tick's end. */
+    // test-seam: CrashedLanderTest puts a crash site in the world's data for one tick, and a fall reads it at the end
+    public static void settle(MinecraftServer server) {
+        LanderFall.settle(server);
     }
 
     private static Block register(

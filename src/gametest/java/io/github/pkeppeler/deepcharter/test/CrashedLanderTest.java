@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyEdge;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.CrashSite;
+import io.github.pkeppeler.deepcharter.colony.CrashSiteData;
 import io.github.pkeppeler.deepcharter.colony.CrashSitePlan;
 import io.github.pkeppeler.deepcharter.surface.LanderBlocks;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
@@ -15,6 +16,7 @@ import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -90,7 +92,10 @@ public class CrashedLanderTest {
     private static final int ROLLS = 20_000;
 
     /** Within this many ticks of its last support going, all of it is down. */
-    private static final int FALL_TICKS = 30;
+    private static final int FALL_TICKS = 40;
+
+    /** The mast lies farther west of the lander's foot than this, and its salvage where it was. */
+    private static final int LANDER_WEST = 14;
 
     /** A walker sees it from this far: the night's haze closes at 150 blocks. */
     private static final double SIGHT = 110;
@@ -415,16 +420,25 @@ public class CrashedLanderTest {
                             new BlockPos(box.minX(), GROUND - 8, box.minZ()),
                             new BlockPos(box.maxX(), GROUND + 40, box.maxZ()))
                     .inflate(4);
+            Set<ItemEntity> byHand = new HashSet<>();
             mock.player().setGameMode(GameType.SURVIVAL);
             mock.teleportTo(level, Vec3.atBottomCenterOf(site.foot().above(30)), 0, 0);
-            // Everything that stands on the ground goes, by hand, the panels round it with it.
-            for (BlockPos pos : wreck) {
-                if (standing(level, pos)) {
-                    mock.player().gameMode.destroyBlock(pos);
+            CrashSiteData chosen = CrashSiteData.TYPE.constructor().get();
+            chosen.choose(site);
+            // The site is the world's for this tick only, so what the cuts let go of is settled in it.
+            WorldData.with(level.getServer(), CrashSiteData.TYPE, chosen, () -> {
+                // Everything that stands on the ground goes, by hand, the panels round it with it.
+                for (BlockPos pos : wreck) {
+                    if (standing(level, pos)) {
+                        mock.player().gameMode.destroyBlock(pos);
+                    }
                 }
-            }
+                // What the hand took lies where it was: only what falls from here on is asked where it landed.
+                byHand.addAll(level.getEntitiesOfClass(ItemEntity.class, around));
+                LanderBlocks.settle(level.getServer());
+            });
             int[] staged = {0};
-            helper.runAfterDelay(FALL_TICKS / 3, () -> {
+            helper.runAfterDelay(FALL_TICKS / 4, () -> {
                 List<BlockPos> left = wreck.stream()
                         .filter(pos -> ofTheWreck(level.getBlockState(pos)))
                         .toList();
@@ -445,10 +459,22 @@ public class CrashedLanderTest {
                         .filter(id -> !SALVAGE.contains(id))
                         .forEach(odd::add);
                 int dropped = drops.size();
+                List<BlockPos> astray = drops.stream()
+                        .filter(drop -> !byHand.contains(drop))
+                        .map(ItemEntity::blockPosition)
+                        .filter(at -> at.getX() > site.foot().getX() - LANDER_WEST)
+                        .filter(at -> site.heaps().stream()
+                                .noneMatch(heap -> Math.abs(heap.getX() - at.getX()) <= 1
+                                        && Math.abs(heap.getZ() - at.getZ()) <= 1))
+                        .toList();
+                BlockState light = level.getBlockState(site.light());
+                level.setBlockAndUpdate(site.light(), Blocks.AIR.defaultBlockState());
                 drops.forEach(ItemEntity::discard);
                 expect(helper, hanging.isEmpty(), "%s blocks were left hanging, such as %s", hanging.size(), hanging);
                 expect(helper, dropped > 0, "the wreck dropped nothing");
                 expect(helper, odd.isEmpty(), "the wreck dropped %s", odd);
+                expect(helper, astray.isEmpty(), "salvage of the hull lies off its heaps, at %s", astray);
+                expect(helper, light.getLightEmission() > 10, "no lamp burns by the heaps, but %s", light);
                 helper.succeed();
             });
         });
@@ -538,6 +564,11 @@ public class CrashedLanderTest {
         helper.runAfterDelay(2, () -> {
             expect(helper, helper.getBlockState(new BlockPos(2, 4, 2)).is(SurfaceBlocks.SALVAGE_CRATE), "all down");
             expect(helper, helper.getBlockState(new BlockPos(2, 7, 2)).isAir(), "none down");
+            // A standing crate gives a plank at least.
+            BlockPos falling = helper.absolutePos(new BlockPos(2, 4, 2));
+            List<ItemStack> again =
+                    Block.getDrops(helper.getLevel().getBlockState(falling), helper.getLevel(), falling, null);
+            expect(helper, again.isEmpty(), "a falling crate would give %s again", again);
             mock.player().gameMode.destroyBlock(helper.absolutePos(new BlockPos(3, 4, 3)));
             mock.player().gameMode.destroyBlock(helper.absolutePos(new BlockPos(2, 4, 2)));
         });
@@ -554,6 +585,12 @@ public class CrashedLanderTest {
                     .filter(drop -> id(drop.getItem()).equals("minecraft:oak_planks"))
                     .mapToInt(drop -> drop.getItem().getCount())
                     .sum();
+            expect(
+                    helper,
+                    mock.soundsInTheWorld().stream()
+                            .anyMatch(sound -> sound.getPath().endsWith(".break")),
+                    "it came down without a sound: %s",
+                    mock.soundsInTheWorld());
             expect(helper, planks >= round && planks <= 3 * round, "%s crates gave %s planks", round, planks);
             helper.succeed();
         });

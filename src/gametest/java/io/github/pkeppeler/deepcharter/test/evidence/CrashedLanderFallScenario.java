@@ -64,7 +64,7 @@ public class CrashedLanderFallScenario extends EvidenceScenario {
                 }
                 context.waitTicks(SETTLED);
                 // Not a settled still: that clears the items away.
-                views.look(4, 0, 0, -9, 6, SETTLED);
+                views.look(0, 1, -15, -12, 2.62, SETTLED);
                 screenshot(context, "salvage");
                 boolean down = world.serverGet(server -> server.overworld()
                         .getBlockState(site.foot().above(12).east(8))

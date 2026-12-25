@@ -10,6 +10,7 @@ HULL_LOOKS = ("pale", "red", "sooty", "scorched", "hazard", "frame", "porthole",
 GLOWING = ("porthole", "lamp")
 PAINTS = ("steel", "red", "pale")
 COLOURS = ("orange", "pale")
+LIES = ("flat", "heap", "pile")
 # A strut's run: whether it is drawn along the block or along its diagonal, and the turn that points it. A diagonal is drawn rising
 # to the north; the flat one from the north-west corner to the south-east.
 RUNS = {
@@ -45,9 +46,15 @@ def _strut(shape: str, paint: str, heavy: bool) -> Model:
     return Model(textures, [Box((lo, lo, 8 - long), (hi, hi, 8 + long), {"*": "#side"}, rotation=turn)], ambient_occlusion=False)
 
 
-def _canopy(colour: str, heap: bool) -> Model:
-    textures = {"cloth": TEX + "canopy_" + colour, "particle": TEX + "canopy_" + colour}
-    return Model(textures, [Box((0, 0, 0), (16, 16 if heap else 1, 16), {"*": "#cloth"}, cull=True)])
+def _canopy(colour: str, lie: str) -> Model:
+    """Cloth lying flat; in a low heap, one fold slumped over another; or in a pile that a heap lies on."""
+    textures = {"cloth": f"{TEX}canopy_{colour}", "hem": f"{TEX}canopy_{colour}_hem", "particle": f"{TEX}canopy_{colour}"}
+    faces = {"up": "#cloth", "down": "#cloth", "*": "#hem"}
+    if lie == "flat":
+        return Model(textures, [Box((0, 0, 0), (16, 1, 16), faces, cull=True)])
+    if lie == "pile":
+        return Model(textures, [Box((0, 0, 0), (16, 9, 16), faces), Box((1, 9, 2), (15, 16, 15), faces)])
+    return Model(textures, [Box((0, 0, 0), (16, 4, 16), faces), Box((1, 4, 3), (15, 7, 16), faces), Box((3, 7, 5), (12, 10, 13), faces)])
 
 
 def files() -> tuple[dict[str, dict], dict[str, dict]]:
@@ -65,10 +72,11 @@ def files() -> tuple[dict[str, dict], dict[str, dict]]:
     states["lander_strut"] = struts
     cloth = {}
     for colour in COLOURS:
-        for heap in (True, False):
-            name = f"lander_canopy_{colour}{'' if heap else '_flat'}"
-            models[name] = _canopy(colour, heap)
-            cloth[f"colour={colour},heap={str(heap).lower()}"] = {"model": _model(name)}
+        for lie in LIES:
+            name = f"lander_canopy_{colour}_{lie}"
+            models[name] = _canopy(colour, lie)
+            # Turned at random, so the folds of one block do not run on into the next as a board's grain does.
+            cloth[f"colour={colour},lie={lie}"] = [{"model": _model(name), **({"y": turn} if turn else {})} for turn in (0, 90, 180, 270)]
     states["lander_canopy"] = cloth
     return ({name: {"variants": variants} for name, variants in states.items()},
             {name: model.json(f"{name} model") for name, model in models.items()})

@@ -1,0 +1,146 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "cloth": "deepcharter:block/lander/canopy_orange",
+    "hem": "deepcharter:block/lander/canopy_orange_hem",
+    "particle": "deepcharter:block/lander/canopy_orange"
+  },
+  "elements": [
+    {
+      "from": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "to": [
+        16,
+        9,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            7.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#hem"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            7.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#hem"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            7.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#hem"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            7.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#hem"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#cloth"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#cloth"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        9,
+        2
+      ],
+      "to": [
+        15,
+        16,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1.0,
+            0.0,
+            15.0,
+            7.0
+          ],
+          "texture": "#hem"
+        },
+        "south": {
+          "uv": [
+            1.0,
+            0.0,
+            15.0,
+            7.0
+          ],
+          "texture": "#hem"
+        },
+        "east": {
+          "uv": [
+            1.0,
+            0.0,
+            14.0,
+            7.0
+          ],
+          "texture": "#hem"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            0.0,
+            15.0,
+            7.0
+          ],
+          "texture": "#hem"
+        },
+        "up": {
+          "uv": [
+            1.0,
+            2.0,
+            15.0,
+            15.0
+          ],
+          "texture": "#cloth"
+        },
+        "down": {
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            14.0
+          ],
+          "texture": "#cloth"
+        }
+      }
+    }
+  ]
+}

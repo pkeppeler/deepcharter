@@ -48,8 +48,8 @@ def strut(run: str, paint: str = "steel", heavy: bool = True) -> State:
     return state("deepcharter:lander_strut", run=run, paint=paint, heavy=str(heavy).lower())
 
 
-def canopy(colour: str, heap: bool) -> State:
-    return state("deepcharter:lander_canopy", colour=colour, heap=str(heap).lower())
+def canopy(colour: str, lie: str) -> State:
+    return state("deepcharter:lander_canopy", colour=colour, lie=lie)
 
 
 def crate(facing: str) -> State:
@@ -276,14 +276,14 @@ def _canopy(p: Piece) -> None:
             # Each gore's hem bows out between its seams.
             hem = CANOPY_LENGTH - 1.6 * abs(gore % 1 - 0.5) * 2
             if d <= hem:
-                p.set(x, 1, z, canopy("pale" if int(gore) % 2 else "orange", d > hem - 1.5))
+                p.set(x, 1, z, canopy("pale" if int(gore) % 2 else "orange", "heap" if d > hem - 1.5 else "flat"))
     # Bundled up where the lines come down, so they read as its lines and not as stays.
     for x in range(cx - 3, cx + 4):
         for z in range(cz - 3, cz + 4):
             d = stable(math.hypot(x - cx, z - cz))
             for y in (1, 2):
                 if d < 4.2 - 1.4 * y and p.get(x, 0, z) is None:
-                    p.set(x, y, z, canopy("pale" if (x + z) % 4 == 0 else "orange", True))
+                    p.set(x, y, z, canopy("pale" if (x + z) % 4 == 0 else "orange", "heap" if y == 2 or d >= 1.4 else "pile"))
     # Taut from the hull's underside, clear of the nose, so its point stands out against the sky.
     for z in (-1, 1):
         x, y = _lean(HARNESS[0], HARNESS[1])
