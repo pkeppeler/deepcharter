@@ -173,6 +173,15 @@ public final class DrawSources {
         }
     }
 
+    /** The places of the decoys that sound in {@code level} now. */
+    public static List<Vec3> sounding(ServerLevel level) {
+        long now = level.getGameTime();
+        return DECOYS.getOrDefault(level.dimension(), List.of()).stream()
+                .filter(decoy -> decoy.until() > now)
+                .map(Decoy::pos)
+                .toList();
+    }
+
     /**
      * Where a creature drawn to the drill, now at {@code from}, heads: the nearest decoy that still sounds and whose pull reaches it, or
      * {@code drillAt}, the noise of the drill it was drawn to, when there is none.

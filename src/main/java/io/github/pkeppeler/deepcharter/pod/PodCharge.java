@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -97,6 +99,22 @@ public final class PodCharge {
         AABB volume() {
             return site.volume();
         }
+    }
+
+    /**
+     * A charge of any kind has gone off, a pod's, a thrown, a dropped or a set one. Fires on the server thread after
+     * the blast has cleared rock and hurt pods, with the volume it blew in.
+     */
+    public static final Event<Blasted> BLASTED =
+            EventFactory.createArrayBacked(Blasted.class, listeners -> (level, volume) -> {
+                for (Blasted listener : listeners) {
+                    listener.onBlasted(level, volume);
+                }
+            });
+
+    @FunctionalInterface
+    public interface Blasted {
+        void onBlasted(ServerLevel level, AABB volume);
     }
 
     private PodCharge() {}
@@ -398,6 +416,7 @@ public final class PodCharge {
         // shakes from its volume.
         CaveIns.blasted(
                 level, BoundingBox.encapsulatingPositions(cells).map(AABB::of).orElse(volume), fuse.blaster());
+        BLASTED.invoker().onBlasted(level, volume);
     }
 
     /**

@@ -1,0 +1,210 @@
+package io.github.pkeppeler.deepcharter.creature.hush;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodGrowth;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * The Hush (#920, CREATURES.md section 6): the membrane over the Quiet, which guards the Badger grown into its shrine.
+ * It hears ({@link HushEar}); woken, it lowers toward the loudest thing round the Badger, holds what it reaches and
+ * crushes it slowly, and lets go when it hears nothing ({@link HushFight}).
+ *
+ * <p>A fight is the Badger's: whether the Hush is awake over it and how much growth still holds it are saved on it
+ * ({@link PodGrowth}), and its own tick drives the fight. So a crew that dies or leaves, or a server that stops, finds
+ * the same wreck, as cut as it was, and a Badger that left the Quiet has no fight. The first cut wakes the Hush, for a
+ * charter that has not beaten it ({@link HushData}); the Badger leaving the Quiet ends it.
+ */
+public final class Hush {
+    /** The fights whose Badger is loaded, by the Badger. Server thread only. */
+    private static final Map<UUID, HushFight> FIGHTS = new HashMap<>();
+
+    /** The game time of each person's last cut. */
+    private static final Map<UUID, Long> LAST_CUT = new HashMap<>();
+
+    private Hush() {}
+
+    public static void init() {
+        HushSync.init();
+        HushEar.init();
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            FIGHTS.clear();
+            LAST_CUT.clear();
+        });
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof PodEntity pod) {
+                growIn(pod, level);
+            }
+        });
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            HushFight fight = FIGHTS.remove(entity.getUUID());
+            if (fight != null) {
+                fight.vanish(level);
+            }
+        });
+        PodEvents.AFTER_TICK.register(Hush::tick);
+        PodCharge.BLASTED.register(Hush::blasted);
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> strike(player, entity));
+        OreEncumbrance.EXTRA_MASS.register(
+                person -> isHeld(person) ? HushTuning.DEFAULT.hold().loadMass() : 0f);
+    }
+
+    /**
+     * Grows in the wreck on its shrine: as the world sets it there, and, in a world from before this, as it loads where
+     * it always lay. One that a crew has moved or registered is left alone.
+     */
+    private static void growIn(PodEntity pod, ServerLevel level) {
+        if (pod.chassis().equals(Chassis.BADGER)
+                && pod.hull() <= 0
+                && !PodGrowth.isRecorded(pod)
+                && !PodTowing.isTowed(pod)
+                && PodComponents.registration(pod).isEmpty()
+                && LayerChain.isCampaign(level)
+                && BadgerShrine.isSite(level.getSeed(), pod.chunkPosition())
+                && HushShape.inQuiet(level, pod.getBlockY())) {
+            PodGrowth.set(pod, new PodGrowth.State(HushTuning.DEFAULT.growth().cuts(), false));
+        }
+    }
+
+    private static void tick(PodEntity pod) {
+        if (!(pod.level() instanceof ServerLevel level)) {
+            return;
+        }
+        for (HushFight fight : FIGHTS.values()) {
+            fight.pin(pod);
+        }
+        PodGrowth.State growth = PodGrowth.of(pod);
+        if (!growth.awake()) {
+            return;
+        }
+        if (!HushShape.inQuiet(level, pod.getBlockY())) {
+            end(pod, level);
+            return;
+        }
+        FIGHTS.computeIfAbsent(pod.getUUID(), id -> new HushFight(pod)).tick(level, pod);
+    }
+
+    /** The Badger is out of the Quiet: every charter with someone there, and whoever tows it, is done with the Hush. */
+    private static void end(PodEntity badger, ServerLevel level) {
+        MinecraftServer server = level.getServer();
+        PodGrowth.set(badger, PodGrowth.State.NONE);
+        HushFight fight = FIGHTS.remove(badger.getUUID());
+        if (fight != null) {
+            fight.vanish(level);
+        }
+        Set<CharterId> beaten = new HashSet<>();
+        PodTowing.tower(badger)
+                .flatMap(PodComponents::ownerCharter)
+                .map(Charter::id)
+                .ifPresent(beaten::add);
+        for (ServerPlayer player : HushFight.crowd(level, badger)) {
+            Charters.readableCharterOf(server, player.getUUID())
+                    .map(Charter::id)
+                    .ifPresent(beaten::add);
+            player.sendSystemMessage(Component.translatable("creature.deepcharter.hush_over"));
+        }
+        beaten.forEach(charter -> HushData.beat(server, charter));
+        DeepCharter.LOGGER.info("The Badger {} left the Quiet; the Hush is done with {}", badger.getUUID(), beaten);
+    }
+
+    /** A blow on a grown-in wreck cuts at its growth, at most one each {@link HushTuning.Growth#cutTicks} a person. */
+    private static InteractionResult strike(Player player, Entity entity) {
+        if (!(entity instanceof PodEntity pod) || !PodGrowth.holds(pod) || player.isSpectator()) {
+            return InteractionResult.PASS;
+        }
+        if (player instanceof ServerPlayer person && !person.isPassenger()) {
+            long now = person.level().getGameTime();
+            Long last = LAST_CUT.get(person.getUUID());
+            if (last == null || now - last >= HushTuning.DEFAULT.growth().cutTicks() || now < last) {
+                LAST_CUT.put(person.getUUID(), now);
+                cut(person, pod);
+            }
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    private static void cut(ServerPlayer person, PodEntity badger) {
+        HushTuning.Growth tuning = HushTuning.DEFAULT.growth();
+        ServerLevel level = person.level();
+        PodGrowth.State before = PodGrowth.of(badger);
+        boolean wakes = !before.awake() && wakesFor(person);
+        PodGrowth.State after = new PodGrowth.State(before.cutsLeft() - 1, before.awake() || wakes);
+        PodGrowth.set(badger, after);
+        HushEar.echo(level, HushEar.top(badger), HushTuning.DEFAULT.noise().cut(), tuning.cutTicks() * 2);
+        int standing = tuning.standing(after.cutsLeft());
+        if (standing < tuning.standing(before.cutsLeft())) {
+            person.sendOverlayMessage(
+                    standing > 0
+                            ? Component.translatable("creature.deepcharter.hush_strand", standing)
+                            : Component.translatable("creature.deepcharter.hush_free"));
+        }
+        if (wakes) {
+            for (ServerPlayer player : HushFight.crowd(level, badger)) {
+                player.sendSystemMessage(Component.translatable("creature.deepcharter.hush_wakes"));
+            }
+        }
+    }
+
+    /** Whether the Hush wakes for {@code person}: not for the crew of a charter that is done with it. */
+    private static boolean wakesFor(ServerPlayer person) {
+        MinecraftServer server = person.level().getServer();
+        return Charters.readableCharterOf(server, person.getUUID())
+                .filter(charter -> HushData.hasBeaten(server, charter.id()))
+                .isEmpty();
+    }
+
+    /** A charge has gone off: it hurts a lowered Hush it is near to, and calls one it is not. */
+    private static void blasted(ServerLevel level, AABB volume) {
+        if (!HushShape.inQuiet(level, (int) Math.floor(volume.getCenter().y))) {
+            return;
+        }
+        boolean struck = false;
+        for (HushFight fight : List.copyOf(FIGHTS.values())) {
+            struck |= fight.struckBy(level, volume);
+        }
+        if (!struck) {
+            HushTuning.Noise noise = HushTuning.DEFAULT.noise();
+            HushEar.echo(level, volume.getCenter(), noise.blast(), noise.blastTicks());
+        }
+    }
+
+    /** Whether the Hush holds {@code person} or the pod they ride. */
+    public static boolean isHeld(Entity person) {
+        UUID id = person.getRootVehicle().getUUID();
+        return FIGHTS.values().stream().anyMatch(fight -> fight.holds(id));
+    }
+
+    /** The lobe over {@code badger} while its fight is loaded. */
+    // test-seam: the tests of the fight read where the skin is, as a player sees it
+    public static Optional<HushShape.Lobe> lobe(PodEntity badger) {
+        return Optional.ofNullable(FIGHTS.get(badger.getUUID())).map(HushFight::lobe);
+    }
+}

@@ -1,0 +1,154 @@
+package io.github.pkeppeler.deepcharter.creature.hush;
+
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What the Hush hears in the Quiet (#920): every {@link HushTuning#lookTicks} ticks it takes the noises that people and
+ * their pods make there, and shows each as a ripple across the skin, whether or not the Hush is awake, so that what
+ * ripples is known before anything comes down. Held in memory only: a noise is over in seconds.
+ */
+final class HushEar {
+    /**
+     * @param pos  where it is made: the top of what makes it
+     * @param loud how loud, as {@link HushTuning.Noise}
+     */
+    record Noise(Vec3 pos, double loud) {}
+
+    /** A noise that is over, which it goes on looking for until game time {@code until}. */
+    private record Echo(Noise noise, long until) {}
+
+    /** Where a person on foot stood at the last look, and at which game time. */
+    private record Step(Vec3 at, long when) {}
+
+    /** The looks between two ripples of a noise that goes on. */
+    private static final long RIPPLE_LOOKS = 4;
+
+    private static final Map<ResourceKey<Level>, List<Noise>> LIVE = new HashMap<>();
+    private static final Map<ResourceKey<Level>, List<Echo>> ECHOES = new HashMap<>();
+    private static final Map<UUID, Step> STEPS = new HashMap<>();
+
+    private HushEar() {}
+
+    static void init() {
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            LIVE.clear();
+            ECHOES.clear();
+            STEPS.clear();
+        });
+        ServerTickEvents.END_LEVEL_TICK.register(HushEar::tick);
+    }
+
+    /** What sounds in {@code level} now, blasts and cuts still echoing among them. Decoys are not: {@link DrawSources}. */
+    static List<Noise> heard(ServerLevel level) {
+        List<Noise> all = new ArrayList<>(LIVE.getOrDefault(level.dimension(), List.of()));
+        ECHOES.getOrDefault(level.dimension(), List.of()).forEach(echo -> all.add(echo.noise()));
+        return all;
+    }
+
+    /** A noise that is over at once and echoes for {@code ticks}. */
+    static void echo(ServerLevel level, Vec3 pos, double loud, int ticks) {
+        Noise noise = new Noise(pos, loud);
+        ECHOES.computeIfAbsent(level.dimension(), key -> new ArrayList<>())
+                .add(new Echo(noise, level.getGameTime() + ticks));
+        HushSync.ripple(level, noise);
+    }
+
+    private static void tick(ServerLevel level) {
+        long now = level.getGameTime();
+        if (now % HushTuning.DEFAULT.lookTicks() != 0) {
+            return;
+        }
+        List<Echo> echoes = ECHOES.get(level.dimension());
+        if (echoes != null) {
+            echoes.removeIf(echo -> echo.until() <= now);
+        }
+        List<Noise> noises = new ArrayList<>();
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator() || !HushShape.inQuiet(level, player.getBlockY())) {
+                continue;
+            }
+            Noise made = player.getVehicle() instanceof PodEntity pod ? ofPod(pod, player) : ofSteps(player, now);
+            if (made != null) {
+                noises.add(made);
+            }
+        }
+        Iterator<Map.Entry<UUID, Step>> steps = STEPS.entrySet().iterator();
+        while (steps.hasNext()) {
+            if (now - steps.next().getValue().when() > HushTuning.DEFAULT.patienceTicks()) {
+                steps.remove();
+            }
+        }
+        if (noises.isEmpty()) {
+            LIVE.remove(level.dimension());
+        } else {
+            LIVE.put(level.dimension(), noises);
+        }
+        if (now % (RIPPLE_LOOKS * HushTuning.DEFAULT.lookTicks()) == 0
+                && !level.players().isEmpty()) {
+            noises.forEach(noise -> HushSync.ripple(level, noise));
+            for (Vec3 decoy : DrawSources.sounding(level)) {
+                if (HushShape.inQuiet(level, (int) Math.floor(decoy.y))) {
+                    HushSync.ripple(
+                            level, new Noise(decoy, HushTuning.DEFAULT.noise().decoy()));
+                }
+            }
+        }
+    }
+
+    /** A pod is as loud as what its pilot does with it: the keys are what counts, so a held pod that strains is heard. */
+    private static @Nullable Noise ofPod(PodEntity pod, ServerPlayer rider) {
+        if (pod.getControllingPassenger() != rider || Wrecks.isWreck(pod)) {
+            return null;
+        }
+        HushTuning.Noise loud = HushTuning.DEFAULT.noise();
+        Input input = rider.getLastClientInput();
+        boolean keys =
+                input.forward() || input.backward() || input.left() || input.right() || input.jump() || input.sprint();
+        double made = 0;
+        if (pod.drilling()) {
+            made = loud.drill();
+        } else if (keys) {
+            made = PodTowing.towed(pod).isEmpty() ? loud.pod() : loud.tow();
+        }
+        return made > 0 ? new Noise(top(pod), made) : null;
+    }
+
+    private static @Nullable Noise ofSteps(ServerPlayer person, long now) {
+        Step before = STEPS.put(person.getUUID(), new Step(person.position(), now));
+        if (before == null || before.when() >= now || person.isShiftKeyDown() || person.isCreative()) {
+            return null;
+        }
+        // The pace that counts as a step, and the leap that counts as a teleport, are the drifters'.
+        DrifterTuning.Noise pace = DrifterTuning.DEFAULT.noise();
+        double moved = Math.hypot(person.getX() - before.at().x, person.getZ() - before.at().z) / (now - before.when());
+        if (moved < pace.footstepMin() || moved > pace.footstepMax()) {
+            return null;
+        }
+        HushTuning.Noise loud = HushTuning.DEFAULT.noise();
+        return new Noise(top(person), person.isSprinting() ? loud.sprint() : loud.walk());
+    }
+
+    static Vec3 top(Entity of) {
+        return of.position().add(0, of.getBbHeight(), 0);
+    }
+}
