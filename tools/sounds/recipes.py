@@ -1393,17 +1393,17 @@ def glaze_burn():
     """The heat shield spending a brick (#2448), up to twice a second and more: slag glaze crazing in a run of glassy cracks. Bright and brief
     over `hull_burning`'s boil, so a pilot hears what still stands between."""
     rng = random.Random(2472)
-    out = [0.0] * dsp.seconds(0.3)
+    out = [0.0] * dsp.seconds(0.4)
     at = 0.0
-    for n in range(9):
-        level = 0.9 - 0.08 * n
+    for n in range(14):
+        level = 0.9 - 0.045 * n
         shard = dsp.seconds(0.05)
         glass = _brass(shard, rng.uniform(1900, 3100), ((1.0, 1.0, 0.01), (1.62, 0.6, 0.007)))
         _place(out, at, dsp.times(glass, _soft(shard, 0.0005)), 0.4 * level)
         _place(out, at, _tick(rng, 0.03, 2600, 0.004), level)
         at += 0.012 + 0.025 * rng.random()
     _place(out, 0.0, _stone(rng, 330, 0.02), 0.5)
-    return _cue(out, 0.1, 0.1, level=0.5)
+    return _cue(dsp.shape(out, 2.0), 0.1, 0.1, level=0.4)
 
 
 def seep_hiss():
@@ -1442,7 +1442,7 @@ def signal_lost():
     _place(out, 0.0, dsp.fade(dsp.plus(dsp.scale(tone, 0.5), dsp.scale(hiss, 0.35)), 0.01, 0.12), 1.0)
     _place(out, 0.96, _thump(rng, dsp.seconds(0.4), 85, 0.09), 1.0)
     _place(out, 0.96, _tick(rng, 0.04, 1300, 0.007), 0.7)
-    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 3000, 0.7), 0.002, 0.1), 5), 0.41)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 3000, 0.7), 0.002, 0.1), 5), 0.46)
 
 
 def lampless_hurt():

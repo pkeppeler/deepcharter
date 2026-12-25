@@ -236,7 +236,7 @@ A crate is worth opening before any scanner: a slip works at every tier.
 - When the hull reaches 0 the pod is a wreck and its crew die with it (`CrewFate`), as for any other hull loss. The pilot's death is now the hull's, a few seconds after the first warning.
 - The pod is fire-immune (its entity type is `fireImmune`), so it shows no flames and cannot light its rider. A dedicated, skinnable "hot hull" visual (a glow or heat shimmer) belongs to the lighting art issue (#248).
 - A wreck in lava makes no burning flag and no sound.
-- The cue. The pod flags `hullBurning` (synced) while lava touches it. The status HUD shows a line, "HULL BURNING", in the `podBurningColor` of `theme/hud.json`, and the pod hisses (`pod.hull_burning`, default asset `entity.generic.burn`, every `lavaCueTicks` = 15 ticks). A pilot sees the hull number fall and has a few seconds to turn the pod out of the lava.
+- The cue. The pod flags `hullBurning` (synced) while lava touches it. The status HUD shows a line, "HULL BURNING", in the `podBurningColor` of `theme/hud.json`, and the pod hisses (`pod.hull_burning`, our own, every `lavaCueTicks` = 15 ticks). A pilot sees the hull number fall and has a few seconds to turn the pod out of the lava.
 
 **The ladder (#232).** By hand: lining blocks placed from the seat. Then a liner upgrade that lines a ring every few slabs. Then a heat-shield hull track: it cuts the hull damage, and now it matters, because the hull is what lava takes. See the lava example in the `designing-mechanics` skill. Rung 3 is [the heat shield](#the-heat-shield-482-a). Rung 4, a warning when lava reaches the shaft behind the pod, is [the lava watch](#the-lava-watch-454-a).
 
@@ -2417,7 +2417,7 @@ The price was not run at $60: counted from the zone tables, 5.4 charges at $60 a
 **What never fails (the fair channels).** A pilot who dies in the dark must see why.
 - **The hull lamp and the burning lamp** always show the pod's real state. They are what is killing the pilot now. The decay never faults them.
 - **The tag.** A dark plate is not blank: it is a one-line tag, so the pilot knows the instruments are being taken and not that the game broke.
-- **The hull alarm.** `alarm.hull_critical` sounds whenever the hull is at or under the low fraction, in the decay or not (#1664, `HullAlarm`); the decay never silences it.
+- **The hull alarm.** `alarm.hull_critical` sounds whenever the hull is at or under the low fraction, in the decay or not (#1664, `HullAlarm`); the decay never silences it. It plays over the drill and over every other warning (#2448).
 - **Lore, in the handbook** ("Staying Safe", page 3) says what the pilot will see and what stays true.
 - The bezel of the scanner and the band of the ribbon are the cab's, not the signal's: they are drawn through every fault.
 
@@ -3370,7 +3370,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 | Item | Lands, then | Reads as | Costs |
 |---|---|---|---|
 | Flare | stands a burning light block for 90 s | real block light, so every rule that reads block light sees it (the natural spawn, the Retained on foot at block light under 3); and a pod or a person on foot within 10 blocks counts as lit from the tick the flare lands, while the block stands, so neither draws a Retained: the light engine publishes the block's light a tick or more later, and the person is not left open till then (#1073). A flare that finds no footing (water, a solid cell) goes out and comes back to the thrower | $12 |
-| Decoy | rings a bell every second for 45 s | a noise source: `DrawSources.noiseTarget` hands a creature within 40 blocks the decoy instead of the drill. Drifters (#918) steer at it, and it is on sale | $25 |
+| Decoy | rings a tin gong every second for 45 s | a noise source: `DrawSources.noiseTarget` hands a creature within 40 blocks the decoy instead of the drill. Drifters (#918) steer at it, and it is on sale | $25 |
 | Charge | burns a 3 second fuse, then blasts | the pod's blasting charge, through `PodCharge.detonate`: the 3 x 3 column under it, 1 row deep (2 before [#1458](#explosive-tiers-1458-a), when it shared the seated charge's depth), clears Densestone and natural rock only where the column holds Densestone, spares what is built, bedrock and fluids, hurts a pod in reach by distance | $65 ($55 before #1458) |
 
 **Ladder.** By hand: the kit is the hand stage of the operator's flare rounds, decoy rounds and charge launcher (layer 4 and the Badger), which fire the same three from a seat at range. A crew with the operator throws less; a solo player on foot throws more.

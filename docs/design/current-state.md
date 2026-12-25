@@ -613,7 +613,7 @@ Only names and uses are given here. No audio is copied, played into a recording,
   notes (`hymn.chapter`, about four seconds) play to each online member when a handbook chapter's last directive is done (`handbook/HandbookEvents.CHAPTER_COMPLETED`, fired by
   `HandbookProgress.sweep`, never for progress already held on joining). The phrase is queued: it plays on the next tick at the earliest, not
   while a repaired machine's chord rings, and not at all if that player's hymn is still playing then (#1267).
-- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and heartbeat `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
+- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and the line running down `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
   plastic), cargo (collect, jettison, full), fuel (low, refuel), repair (nanobots), breach (rumble), the roof bolt, scanner (ping), UI (typewriter, hover, select, confirm,
   purchase, sale, error, refused), terminal (power on, online chord, teleport; a repair that brings a terminal online plays the power-on and the chord in the world where the repairer stands, `main/sound/TerminalSounds.java`, #1267), transmission (incoming, menace), alarms (fuel critical, hull critical), the suit (warning).
 - Music: `deepcharter:music.layer_1` plays in layer 1 and `music.layer_2` in layer 2, each every 600 to 1800 ticks, set in the dimension types; the shipped sound is three seconds of
@@ -694,7 +694,7 @@ Every look that is fixed in Java and cannot be replaced by swapping a resource-p
 - **Unchanged:** the surface's sky, sun, moon, clouds, weather and night monsters (its terrain, biomes and blocks are ours since #240), the font, the hotbar and inventory screens, health and hunger bars,
   the crosshair, chat, the particle used for the tow cable, the light block, every block in the colony and the structures except the terminals, the Conduit and the Notes.
 - **Reused as the look of a mod thing:** Mole (raw copper block), Prospector (iron block), wrecks (coal block), the Gas Pocket's
-  texture (stone), every sound (vanilla sounds as placeholders), the layer rock (stone).
+  texture (stone), the drifter's hiss and burst (vanilla sounds as placeholders), the layer rock (stone).
 
 ---
 

@@ -331,7 +331,7 @@
   "deepcharter.spec.item.part_locator": "A wreck locator part. Points to the nearest wreck, and how deep.",
   "deepcharter.spec.item.part_radiator": "A radiator part. Cuts heat damage; lower is better.",
   "deepcharter.spec.item.part_scanner": "A scanner part. Shows what the rock is hiding.",
-  "deepcharter.spec.item.part_sounder": "A seep sounder part. Hisses louder as a gas pocket nears.",
+  "deepcharter.spec.item.part_sounder": "A seep sounder part. Hisses faster as a gas pocket nears.",
   "deepcharter.spec.item.part_spoil_hopper": "Keeps drilled stone for MAKE SLAG BRICK at the ore processor.",
   "deepcharter.spec.item.part_strongbox": "Four locked slots no Tally can reach. A wreck sends them home.",
   "deepcharter.spec.item.hoist_house": "The Hoist House desk: pad plates, and the pads out from town.",

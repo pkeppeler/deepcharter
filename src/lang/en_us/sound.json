@@ -1,7 +1,7 @@
 {
   "subtitles.deepcharter.transmission.menace": "A transmission from nowhere",
-  "subtitles.deepcharter.creature.alarm_drone": "The depth is roused",
-  "subtitles.deepcharter.creature.death": "Something lets go its breath",
+  "subtitles.deepcharter.creature.alarm_drone": "Alarm: the hollows are awake",
+  "subtitles.deepcharter.creature.death": "Something dies",
   "subtitles.deepcharter.creature.hurt": "Something is hurt",
   "subtitles.deepcharter.pod.signal_lost": "The signal is lost",
   "subtitles.deepcharter.pod.signal_crackle": "The signal crackles",
@@ -21,7 +21,7 @@
   "subtitles.deepcharter.grain.squeeze": "The crust squeezes",
   "subtitles.deepcharter.grain.tighten": "The crust tightens",
   "subtitles.deepcharter.cave_in.shatter": "Rock shatters",
-  "subtitles.deepcharter.cave_in.creak": "The roof creaks",
+  "subtitles.deepcharter.cave_in.creak": "The roof is giving",
   "subtitles.deepcharter.cargo.jettison": "The load tumbles out",
   "subtitles.deepcharter.alarm.fuel_critical": "Fuel alarm",
   "subtitles.deepcharter.alarm.hull_critical": "Hull alarm",

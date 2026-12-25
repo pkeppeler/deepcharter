@@ -240,8 +240,8 @@
     "pcm_sha256": "e97c158612affe3cccf46538a242c15bebaa6c272e5768d561d2d48455bf7f38"
   },
   "pod/glaze_burn": {
-    "ogg_sha256": "0949113a7607d68d169f06f21d61e4afb6b8805fe17e2b8e19328c614510eaf8",
-    "pcm_sha256": "9c3d422e0ff34b8680a9048c821b3d74c5f53230dc111d9b2ad45bdfe37649a5"
+    "ogg_sha256": "9fa5b49b8c558a7608bf4801fb472bba2c62e0db75ec37085e1d75049f54b56b",
+    "pcm_sha256": "63f279f8cf983a4854d9d04d9d47f725f25831653183db236569eab087078411"
   },
   "pod/hull_burning": {
     "ogg_sha256": "fe61c14e91a9e2f067a1ca86abab16fabe71a188ccab3b0a8a432450ca8a7faf",
@@ -264,8 +264,8 @@
     "pcm_sha256": "a87fd1793fce7dcb219c2a66f839e85cd544d0b32180e1197d79edc997359ebf"
   },
   "pod/signal_lost": {
-    "ogg_sha256": "3ea9cb6aa54cca4a89428956f86614a7fbb64d86db1bd8d8ee23b1a5fab397d6",
-    "pcm_sha256": "1b5fd12216c1e3596353d76c2fdeea03939928a7279ffeeb1ad4682805019278"
+    "ogg_sha256": "5a5f2d50ef0e09636d5f90843a27bee868e6ba6afb917370ab75a0568cffb87c",
+    "pcm_sha256": "20e4303bdb5df3284ac97f1b3ec3717115a2e52dbe2e78cb0a34aa8cbf424956"
   },
   "radio/hal": {
     "ogg_sha256": "37b1726ebf75dd4e662828b8671e8f9ebbdffeccd7c53e6abfd96e273e3e277d",

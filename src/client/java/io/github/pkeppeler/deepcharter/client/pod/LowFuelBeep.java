@@ -17,6 +17,11 @@ public final class LowFuelBeep {
     private static final int SLOW_INTERVAL_TICKS = 30;
     private static final int FAST_INTERVAL_TICKS = 10;
 
+    /** Both heard over the drill, and under the hull alarm ({@link HullAlarmCue}). */
+    private static final float LOW_VOLUME = 0.58f;
+
+    private static final float URGENT_VOLUME = 0.4f;
+
     private static int ticksSinceBeep;
 
     private LowFuelBeep() {}
@@ -37,8 +42,12 @@ public final class LowFuelBeep {
         boolean urgent = pod.fuel() <= PodTuning.DEFAULT.fuel().urgentFuelPercent();
         if (++ticksSinceBeep >= (urgent ? FAST_INTERVAL_TICKS : SLOW_INTERVAL_TICKS)) {
             ticksSinceBeep = 0;
-            DeepSound alarm = urgent ? DeepSound.ALARM_FUEL_CRITICAL : DeepSound.FUEL_LOW;
-            client.getSoundManager().play(SimpleSoundInstance.forUI(alarm.event(), 1.0f));
+            client.getSoundManager()
+                    .play(
+                            urgent
+                                    ? SimpleSoundInstance.forUI(
+                                            DeepSound.ALARM_FUEL_CRITICAL.event(), 1.0f, URGENT_VOLUME)
+                                    : SimpleSoundInstance.forUI(DeepSound.FUEL_LOW.event(), 1.0f, LOW_VOLUME));
         }
     }
 }
