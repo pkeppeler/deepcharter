@@ -107,7 +107,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         }
     }
 
-    /** Puts the camera at a wall's still {@code view}; at the first, waits for the wall just laid to reach the client. */
+    /** Puts the camera at a wall's still {@code view}; the first waits for the wall just laid to reach the client. */
     private static void stand(ClientGameTestContext context, TestServerContext server, BlockPos corner, int view) {
         Vec3 eye = ColumnarScene.eye(corner, view);
         Vec3 target = ColumnarScene.target(corner, view);
