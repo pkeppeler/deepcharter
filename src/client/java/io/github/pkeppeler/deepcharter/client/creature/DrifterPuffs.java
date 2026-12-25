@@ -21,8 +21,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The spores a sac breathes out of its gills (#1205), at the moments its loops name, so that a puff leaves with the
  * breath it is drawn with. It harms nothing: it is bone-white and gone within a block, where gas is violet at its edge
- * and hangs. A sac that swells holds its breath, and lets none out. A chain that bursts lets out one from each link as it
- * pops (#1206).
+ * and hangs. A sac that swells holds its breath, and lets none out. A chain that bursts lets out one from each link as
+ * it pops (#1206).
  */
 public final class DrifterPuffs {
     /** Specks in one puff at rest, of the three to a breath, and in the one of a pant, which must be seen from afar. */
@@ -94,8 +94,8 @@ public final class DrifterPuffs {
     }
 
     /**
-     * The puffs of {@code motion}, a burst, since the last frame of this drifter, each from where its bone is drawn. One
-     * that comes into view late in its burst does not let out what it missed.
+     * The puffs of {@code motion}, a burst, since the last frame of this drifter, each from where its bone is drawn.
+     * One that comes into view late in its burst does not let out what it missed.
      */
     static void burst(RenderPassInfo<DrifterRenderState> pass, DrifterMotion motion) {
         AnimatableManager<?> own = pass.getGeckolibData(DataTickets.ANIMATABLE_MANAGER);

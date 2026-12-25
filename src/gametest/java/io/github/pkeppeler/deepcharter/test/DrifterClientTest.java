@@ -4,6 +4,8 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.constant.DataTickets;
+import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.layer.builtin.AutoGlowingGeoLayer;
 import io.github.pkeppeler.deepcharter.client.creature.DrifterAssets;
 import io.github.pkeppeler.deepcharter.client.creature.DrifterRenderState;
@@ -12,6 +14,7 @@ import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
+import io.github.pkeppeler.deepcharter.test.support.ChainProbe;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrifterFrames;
@@ -44,6 +47,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -57,7 +61,8 @@ import org.slf4j.LoggerFactory;
  * layer, and the form the server gives a drifter is the one its client copy draws, also when the server changes it. And
  * for #1212: the client shows the server's swell and burst, from the stage it comes into view at to the end. And for
  * #1205: a spore sac breathes out spores at rest, none for what it missed out of view, holds still as it swells, and
- * shows its torn skin only as it bursts.
+ * shows its torn skin only as it bursts. And for #1206: a chain is drawn with its head to the noise it is drawn to, the
+ * other forms as they were, and lets out one puff from each link as it bursts, from the head down.
  */
 public class DrifterClientTest implements FabricClientGameTest {
     private static final double SPREAD_BLOCKS = 4;
@@ -76,6 +81,11 @@ public class DrifterClientTest implements FabricClientGameTest {
     private static final int TWO_PANTS = 42;
     /** Looks at a held swell: with the ticks its light takes to go steady, well within the 40 it is held for. */
     private static final int HELD_LOOKS = 10;
+    /** Degrees off the noise at which a chain has turned to it, and blocks from its box within which its links pop. */
+    private static final float TURNED = 15f;
+
+    private static final double SCATTER_BLOCKS = 4;
+    private static final int LINKS = 8;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -147,11 +157,59 @@ public class DrifterClientTest implements FabricClientGameTest {
                     .forEach(id ->
                             TestEntities.require(level(minecraftServer), id).discard()));
             try {
+                aChainTurnsAndPopsLinkByLink(context, server);
                 swellsAndBurstsOnTheClient(context, server);
             } finally {
                 DrifterNoise.stop();
             }
         }
+    }
+
+    /** The way the client draws {@code drifter} facing. */
+    private static float drawnYaw(Minecraft client, Drifter drifter) {
+        GeoRenderState state =
+                (GeoRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, 1f);
+        return Objects.requireNonNull(state.getGeckolibData(DataTickets.ENTITY_BODY_YAW), "every form has a yaw");
+    }
+
+    /**
+     * A chain south of the player, drawn to them, comes round to face north; then it is shot, and each of its links pops
+     * once, the head, which is nearest, first.
+     */
+    private static void aChainTurnsAndPopsLinkByLink(ClientGameTestContext context, TestServerContext server) {
+        UUID id = server.computeOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            player.setGameMode(GameType.CREATIVE);
+            Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, player.level());
+            drifter.setVariant(DrifterVariant.CHAIN);
+            drifter.setPos(player.position().add(0, UP_BLOCKS, 2 * AHEAD_BLOCKS));
+            player.level().addFreshEntity(drifter);
+            DrifterNoise.make(player.level(), player.position());
+            return drifter.getUUID();
+        });
+        ClientWait.until(context, "the chain on the client", client -> clientDrifter(client, id) != null);
+        ClientWait.until(
+                context,
+                "the chain drawn with its head to the noise",
+                client -> Math.abs(Mth.degreesDifference(180f, drawnYaw(client, requireDrifter(client, id)))) < TURNED);
+        require(context.computeOnClient(client -> ChainProbe.pops()).isEmpty(), "a link popped before the burst");
+        Vec3 box = server.computeOnServer(minecraftServer -> {
+            Drifter drifter = TestEntities.require(level(minecraftServer), id, Drifter.class);
+            drifter.hurtServer(
+                    level(minecraftServer), level(minecraftServer).damageSources().explosion(null, null), 100f);
+            require(drifter.hasBurst(), "the chain did not burst when it was shot");
+            return drifter.position();
+        });
+        DrifterNoise.stop();
+        ClientWait.until(context, "the chain gone", client -> clientDrifter(client, id) == null);
+        List<Vec3> pops = context.computeOnClient(client -> ChainProbe.pops());
+        require(pops.size() == LINKS, pops.size() + " puffs for the " + LINKS + " links of a chain");
+        require(pops.getFirst().z < pops.getLast().z, "the head does not pop first: " + pops);
+        require(
+                pops.stream().allMatch(at -> at.distanceTo(box) < SCATTER_BLOCKS),
+                "links popped away from the chain at " + box + ": " + pops);
+        // The next part must find no gas before the player.
+        context.waitTicks(DrifterTuning.DEFAULT.cloud().ticks()); // tick-wait: the gas thins out
     }
 
     private static ServerLevel level(MinecraftServer server) {
@@ -312,6 +370,7 @@ public class DrifterClientTest implements FabricClientGameTest {
             int swell = drifter.swellTicks();
             require(swell >= last.get(), "the swell went from " + last.get() + " back to " + swell);
             last.set(swell);
+            require(drawnYaw(client, drifter) == 0f, "a spore sac drawn to a noise turned");
             DrifterRenderState state =
                     (DrifterRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, 1f);
             if (drifter.hasBurst()) {
@@ -439,7 +498,13 @@ public class DrifterClientTest implements FabricClientGameTest {
                         .flatMap(stream -> stream)
                         .toList();
             case CHAIN ->
-                Stream.of(Stream.of("root", "veil"), IntStream.range(0, 8).mapToObj(i -> "bulb_" + i))
+                Stream.of(
+                                Stream.of("root", "veil"),
+                                IntStream.range(0, LINKS)
+                                        .boxed()
+                                        .flatMap(i -> Stream.of("bulb_", "link_", "halo_")
+                                                .map(part -> part + i)),
+                                IntStream.range(0, LINKS - 1).mapToObj(i -> "string_" + i))
                         .flatMap(stream -> stream)
                         .toList();
         };

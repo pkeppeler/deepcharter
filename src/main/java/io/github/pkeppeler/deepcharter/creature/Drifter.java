@@ -71,8 +71,8 @@ public final class Drifter extends Mob {
     /** How much of the gap between its drift and the one it wants it closes each tick: it eases into a turn, it does not snap. */
     private static final double EASE = 0.1;
     /**
-     * How a form with a front turns to a noise: the share of the angle left that it wants to turn in a tick, and how much
-     * of the gap to that its turning closes each tick. It starts and ends softly, and does not swing past.
+     * How a form with a front turns to a noise: the share of the angle left that it wants to turn in a tick, and how
+     * much of the gap to that its turning closes each tick. It starts and ends softly, and does not swing past.
      */
     private static final float TURN = 0.06f;
 
