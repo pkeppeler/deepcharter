@@ -2,15 +2,15 @@ package io.github.pkeppeler.deepcharter.scanner.explored;
 
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSets;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
-import io.github.pkeppeler.deepcharter.scanner.ScanArea;
-import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.SurveyMarks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -21,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
@@ -36,7 +37,7 @@ import net.minecraft.world.phys.AABB;
  */
 final class ExploredRecorder {
     /** A pod is scanned again at least this often, for what changed round it. */
-    private static final int RESCAN_TICKS = 20;
+    static final int RESCAN_TICKS = 20;
 
     /**
      * A pod that has moved this share of its scan's width is scanned at once. A wide scan costs the most and a few
@@ -44,11 +45,15 @@ final class ExploredRecorder {
      */
     private static final int MOVED_SHARE = 8;
 
+    /** A pod that scans all round and has not moved since is scanned again this often. */
+    private static final int BOX_RESCAN_TICKS = 100;
+
     /**
-     * The cells of a scan read in one tick, about 0.4 ms of work: tiers 1 and 2 in one or two ticks, tier 4 in 7 and
-     * tier 5 in 17, inside {@link #RESCAN_TICKS}.
+     * What all the scans all round the pods together may spend in one tick, in the units of {@link BoxScan#READ_COST},
+     * about 1 ms. One pod's box, 800 to 900 cubes, takes 7 seconds the first time and 1.5 once it is known. Five pods
+     * at once cost the server the same, and each waits five times as long.
      */
-    private static final int CELLS_A_TICK = 1200;
+    private static final int BOX_BUDGET = 30;
 
     /** Kept off the faces of a body, so it stands in no block it only touches. */
     private static final double SKIN = 1.0e-3;
@@ -59,7 +64,24 @@ final class ExploredRecorder {
     /** Where each player was when their map was last written; weak, so a player who left is dropped. */
     private static final Map<ServerPlayer, Last> LAST = new WeakHashMap<>();
 
+    /** What this tick's scans have cost so far. */
+    private static Work work = new Work(0, 0);
+
+    /** What the last tick's scans all round spent over the budget. */
+    private static int boxDebt;
+
+    private static long boxTurns;
+
     private ExploredRecorder() {}
+
+    /** The {@code cells} of sheets read in one tick, and what the scans all round spent of {@link #BOX_BUDGET}. */
+    record Work(int cells, int boxes) {}
+
+    /** What the last tick's scans cost. */
+    // test-seam: the test of five pods with the best scanner holds each tick to its limits
+    static Work work() {
+        return work;
+    }
 
     /** The blocks a body stands in, corner to corner. */
     private record Body(ResourceKey<Level> level, BlockPos min, BlockPos max) {
@@ -75,15 +97,19 @@ final class ExploredRecorder {
         }
     }
 
-    /** Where a pod was scanned. */
-    private record Pose(ResourceKey<Level> level, BlockPos origin, Direction.Axis along, int pod) {
+    /** Where a pod was scanned, and by which scanner. */
+    private record Pose(ResourceKey<Level> level, BlockPos origin, Direction.Axis along, int pod, int tier) {
         /** Whether a scan here shows the same plane as one at {@code other}. */
         boolean samePlane(Pose other) {
             Direction.Axis across = along == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
-            return level == other.level
+            return sameScanner(other.level, other.pod, other.tier)
                     && along == other.along
-                    && pod == other.pod
                     && origin.get(across) == other.origin.get(across);
+        }
+
+        /** Whether this scan was by the scanner of {@code tier} in the pod {@code pod} in {@code level}. */
+        boolean sameScanner(ResourceKey<Level> level, int pod, int tier) {
+            return this.level == level && this.pod == pod && this.tier == tier;
         }
     }
 
@@ -93,21 +119,17 @@ final class ExploredRecorder {
         private long scannedAt;
         private Optional<Scan> scan = Optional.empty();
 
-        /** The first column of the scan that is not in the map yet, as its place ahead of the pod. */
-        private int nextColumn;
+        /** When their scan all round was last read, as a count of all such turns. */
+        private long boxTurn;
 
         private final ExploredSight sight = new ExploredSight();
     }
 
-    /** A scan on its way into the map, a part each tick, from where the pod was when it began. */
-    private record Scan(
-            Pose pose,
-            Direction facing,
-            int tier,
-            Chassis chassis,
-            Set<Long> marked,
-            boolean findPerk,
-            Set<BlockPos> echoes) {}
+    // test-seam: the test of a pilot who gets out asks whether their scan went on
+    static boolean isScanning(ServerPlayer player) {
+        Last last = LAST.get(player);
+        return last != null && last.scan.isPresent();
+    }
 
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(ExploredRecorder::tick);
@@ -119,21 +141,24 @@ final class ExploredRecorder {
         });
     }
 
-    private static boolean counts(ServerPlayer player) {
+    /** Whether {@code player} is where the map goes, and not a spectator. */
+    static boolean counts(ServerPlayer player) {
         return !player.isSpectator()
                 && (LayerChain.isCampaign(player.level())
                         || LayerChain.bandAt(player.level(), player.getBlockY()).isPresent());
     }
 
     private static void tick(MinecraftServer server) {
+        work = new Work(0, 0);
+        scanBoxes(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ExploredMaps.readable(server, player.getUUID()).ifPresent(map -> {
                 long now = player.level().getGameTime();
                 if (counts(player)) {
                     Last last = LAST.computeIfAbsent(player, any -> new Last());
                     body(map, player, last, now);
+                    scanSheets(map, player, last, now);
                     startScan(player, last, now);
-                    goOnScanning(map, player, last, now);
                     last.sight.look(map, player, now);
                 }
                 map.tick(now);
@@ -189,56 +214,120 @@ final class ExploredRecorder {
                 player.level().dimension(),
                 pod.blockPosition(),
                 pod.getDirection().getAxis(),
-                pod.getId());
-        ScanArea area = ScannerTuning.DEFAULT.area(tier);
-        boolean covered = last.pose
-                .filter(pose::samePlane)
-                .filter(before -> before.origin().distManhattan(pose.origin()) * MOVED_SHARE < area.columns())
-                .isPresent();
-        if (covered && since < RESCAN_TICKS) {
+                pod.getId(),
+                tier);
+        if (!isDue(pose, last, since)) {
             return;
         }
         last.pose = Optional.of(pose);
         last.scannedAt = now;
-        last.nextColumn = -area.halfWidth();
-        last.scan = Optional.of(new Scan(
-                pose,
-                pod.getDirection(),
-                tier,
-                pod.chassis(),
-                SurveyMarks.of(player),
-                FindSets.hasFindPerk(player.level().getServer(), player.getUUID()),
-                EchoedBlocks.tallyCells(player.level(), pod)));
+        last.scan = Optional.of(
+                ScannerTuning.DEFAULT.scansAllRound(tier)
+                        ? new BoxScan(pose.level(), pose.origin(), tier)
+                        : new SheetScan(
+                                pose.origin(),
+                                pod.getDirection(),
+                                tier,
+                                pod.chassis(),
+                                SurveyMarks.of(player),
+                                FindSets.hasFindPerk(player.level().getServer(), player.getUUID()),
+                                EchoedBlocks.tallyCells(player.level(), pod)));
     }
 
-    /** Reads the next columns of the scan under way into the map, no more than {@link #CELLS_A_TICK} cells of them. */
-    private static void goOnScanning(ExploredMap map, ServerPlayer player, Last last, long now) {
+    /** Whether a pod at {@code pose} is to be scanned, {@code since} ticks after its last scan began. */
+    private static boolean isDue(Pose pose, Last last, long since) {
+        if (ScannerTuning.DEFAULT.scansAllRound(pose.tier())) {
+            // Which way the pod faces is nothing to it.
+            boolean stood = last.pose
+                    .filter(before -> before.sameScanner(pose.level(), pose.pod(), pose.tier())
+                            && before.origin().equals(pose.origin()))
+                    .isPresent();
+            return since >= (stood ? BOX_RESCAN_TICKS : RESCAN_TICKS);
+        }
+        boolean covered = last.pose
+                .filter(pose::samePlane)
+                .filter(before -> before.origin().distManhattan(pose.origin()) * MOVED_SHARE
+                        < ScannerTuning.DEFAULT.area(pose.tier()).columns())
+                .isPresent();
+        return !covered || since >= RESCAN_TICKS;
+    }
+
+    /**
+     * The scan on its way into the map of {@code player}, or empty. One is dropped when they no longer ride the pod it
+     * was begun in, with the scanner it was begun with: what changes round that pod is no longer theirs to see.
+     */
+    private static Optional<Scan> underWay(ServerPlayer player, Last last) {
         if (last.scan.isEmpty()) {
-            return;
+            return last.scan;
         }
-        Scan scan = last.scan.get();
-        if (scan.pose().level() != player.level().dimension()) {
+        boolean aboard = player.getVehicle() instanceof PodEntity pod
+                && last.pose
+                        .filter(pose -> pose.sameScanner(
+                                player.level().dimension(),
+                                pod.getId(),
+                                PodComponents.effectiveTier(pod, ComponentTrack.SCANNER)))
+                        .isPresent();
+        if (!aboard) {
             last.scan = Optional.empty();
-            return;
+            last.pose = Optional.empty();
         }
-        ScanArea area = ScannerTuning.DEFAULT.area(scan.tier());
-        int half = Math.clamp((CELLS_A_TICK / area.rows() - 1) / 2, 0, area.halfWidth());
-        // The last part ends on the last column, over some of the part before it.
-        int middle = Math.min(last.nextColumn + half, area.halfWidth() - half);
-        LoadedChunks blocks = new LoadedChunks(player.level());
-        ScanSlice part = ScanSlice.part(
-                blocks,
-                scan.pose().origin().relative(scan.facing(), middle),
-                scan.facing(),
-                scan.tier(),
-                scan.chassis(),
-                scan.marked(),
-                scan.findPerk(),
-                new ScanArea(half, area.up(), area.down()));
-        map.remember(blocks, part, scan.echoes(), scan.findPerk(), blocks::isSky, now);
-        last.nextColumn = middle + half + 1;
-        if (last.nextColumn > area.halfWidth()) {
-            last.scan = Optional.empty();
+        return last.scan;
+    }
+
+    /** Reads the next columns of the sheets under way into the map. */
+    private static void scanSheets(ExploredMap map, ServerPlayer player, Last last, long now) {
+        if (underWay(player, last).orElse(null) instanceof SheetScan sheets) {
+            work = new Work(work.cells() + sheets.goOn(map, new LoadedChunks(player.level()), now), work.boxes());
+            if (sheets.done()) {
+                last.scan = Optional.empty();
+            }
         }
+    }
+
+    /** A player whose pod scans all round, and what it needs. */
+    private record Turn(ServerPlayer player, PodEntity pod, ExploredMap map, Last last, BoxScan box) {}
+
+    /**
+     * Reads the next cubes of every scan all round under way, no more than {@link #BOX_BUDGET} for all of them. Those
+     * read the longest ago go first, so with more of them than the budget reaches each still gets its turn. The last
+     * may spend a little over, to finish a cube, and the next tick has that much less.
+     */
+    private static void scanBoxes(MinecraftServer server) {
+        List<Turn> turns = new ArrayList<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Last last = LAST.get(player);
+            if (last != null
+                    && counts(player)
+                    && underWay(player, last).orElse(null) instanceof BoxScan box
+                    && player.getVehicle() instanceof PodEntity pod) {
+                ExploredMaps.readable(server, player.getUUID())
+                        .ifPresent(map -> turns.add(new Turn(player, pod, map, last, box)));
+            }
+        }
+        turns.sort(Comparator.comparingLong(turn -> turn.last().boxTurn));
+        int left = BOX_BUDGET - boxDebt;
+        int share = Math.max(1, BOX_BUDGET / Math.max(1, turns.size()));
+        int spent = 0;
+        for (Turn turn : turns) {
+            if (spent >= left) {
+                break;
+            }
+            ServerLevel level = turn.player().level();
+            // A box takes seconds, in which a Tally walks on.
+            Set<BlockPos> echoes = EchoedBlocks.tallyCells(level, turn.pod());
+            spent += turn.box()
+                    .goOn(
+                            turn.map(),
+                            new LoadedChunks(level),
+                            echoes,
+                            Math.min(share, left - spent),
+                            level.getGameTime());
+            turn.last().boxTurn = ++boxTurns;
+            if (turn.box().done()) {
+                turn.last().scan = Optional.empty();
+            }
+        }
+        boxDebt = Math.max(0, spent - left);
+        work = new Work(work.cells(), spent);
     }
 }

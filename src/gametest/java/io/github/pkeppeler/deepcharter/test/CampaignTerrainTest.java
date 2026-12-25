@@ -520,7 +520,7 @@ public class CampaignTerrainTest {
                 density.toString().contains("\"deepcharter:surface/density\""),
                 "the density must use the shipped surface density");
 
-        // The material rule's Y conditions, outside the shipped surface rule that it embeds.
+        // The material rule's spans and Y conditions, outside the shipped surface rule that it embeds.
         JsonElement shippedSurface = read(helper, "/data/deepcharter/worldgen/material_rule/surface.json");
         expect(
                 helper,
@@ -744,7 +744,10 @@ public class CampaignTerrainTest {
         }
     }
 
-    /** The absolute anchors of the {@code y_above} conditions of a rule, leaving out the embedded {@code skip} rule. */
+    /**
+     * The floors of a rule's spans and the absolute anchors of its {@code y_above} conditions, leaving out the embedded
+     * {@code skip} rule.
+     */
     private static void collectAnchors(JsonElement node, JsonElement skip, Set<Integer> out, GameTestHelper helper) {
         if (node.equals(skip)) {
             return;
@@ -757,6 +760,11 @@ public class CampaignTerrainTest {
                     throw failure(helper, "a band rule must use absolute Ys, not %s", anchor);
                 }
                 out.add(anchor.get("absolute").getAsInt());
+            }
+            if (object.has("type") && object.get("type").getAsString().equals("deepcharter:spans")) {
+                object.getAsJsonArray("spans")
+                        .forEach(span ->
+                                out.add(span.getAsJsonObject().get("min_y").getAsInt()));
             }
             object.entrySet().forEach(entry -> collectAnchors(entry.getValue(), skip, out, helper));
         } else if (node.isJsonArray()) {

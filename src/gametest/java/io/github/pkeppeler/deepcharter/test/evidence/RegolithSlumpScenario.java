@@ -56,7 +56,7 @@ public class RegolithSlumpScenario extends EvidenceScenario {
             // The software renderer can take a while to draw the room: the "before" still must show the skin standing.
             ClientWait.chunksAround(context, X, Z, 5);
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, 5);
-            singleplayer.getConnection().waitForChunksRender();
+            ClientWait.worldDrawn(context);
             context.waitTicks(40);
             screenshot(context, "regolith-slump-before");
             frame(context);

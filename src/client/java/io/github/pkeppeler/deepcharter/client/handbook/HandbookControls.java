@@ -139,7 +139,8 @@ public final class HandbookControls {
                             new Row("map"),
                             new Row("views"),
                             new Row("levels"),
-                            new Row("waypoints"))),
+                            new Row("waypoints"),
+                            new Row("crew"))),
             new Sheet(
                     "tow",
                     step("met/recovery"),

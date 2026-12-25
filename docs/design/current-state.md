@@ -509,7 +509,9 @@ Swap **(c)**.
 Opened by sneaking and using a pod, or with the inventory key from a seat (#1270, #1537), as on a horse: `PodEntity` is a `HasCustomInventoryScreen`. Source `client/pod/PodScreen.java`, on the CRT menu screen
 (`client/ui/CrtMenuScreen.java`) the terminals' slot screens use: the part slots, the fuel slot and its gauge, and a page of the hold beside the inventory. Vanilla: **no**.
 
-It has room for four rows of seven parts and five rack slots (#2361); one line under the parts says a refusal, what loose ore costs, or the intro. `PodScreenLayoutClientTest` fails when a part track or a rack slot has no room left, or when any two things on the screen overlap.
+It has room for four rows of seven parts and five rack slots (#2361); one line under the parts says a refusal, what loose ore costs, or the intro. `PodScreenLayoutClientTest` fails when a part track or a rack slot has no room left, or when any two things on the screen overlap or leave the content.
+
+A window with less content than that (a 320 x 240 GUI) gets a narrow layout (#2365): the pack stays at the bottom, and the tabs beside it turn what is over it between PARTS (parts, fuel, readouts, rack) and CARGO (the same hold page, hopper, strongbox). The hold count moves to the title's line. It moves only the client's slots (`client/pod/mixin/SlotPositionAccess`), so the menu, its page and every click are the same in both. A shift-click that the server took into a slot of the view not shown is said on the message line (`PodMovedPayload`). `PodScreenNarrowClientTest` holds that.
 
 Swap **(a)** the CRT theme, as for the terminals, **(c)** the layout, `pod/PodMenu.java` and `client/pod/PodScreen.java`.
 
@@ -609,7 +611,7 @@ Only names and uses are given here. No audio is copied, played into a recording,
   notes (`hymn.chapter`, about four seconds) play to each online member when a handbook chapter's last directive is done (`handbook/HandbookEvents.CHAPTER_COMPLETED`, fired by
   `HandbookProgress.sweep`, never for progress already held on joining). The phrase is queued: it plays on the next tick at the earliest, not
   while a repaired machine's chord rings, and not at all if that player's hymn is still playing then (#1267).
-- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, transform land and launch, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and heartbeat `pod.signal_lost`, #502), drill (dig, blocked, lava, dynamite,
+- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, transform land and launch, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and heartbeat `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, lava, dynamite,
   plastic), cargo (collect, jettison, full), fuel (low, refuel), repair (nanobots), breach (rumble, cross), scanner (ping, sweep), UI (typewriter, hover, select, confirm,
   purchase, sale, error, refused), terminal (power on, online chord, teleport; a repair that brings a terminal online plays the power-on and the chord in the world where the repairer stands, `main/sound/TerminalSounds.java`, #1267), transmission (incoming, menace), mothership (arrive, idle, leave), alarms (fuel critical, hull critical).
 - Music: `deepcharter:music.layer_1` plays in layer 1 and `music.layer_2` in layer 2, each every 600 to 1800 ticks, set in the dimension types; the shipped sound is three seconds of

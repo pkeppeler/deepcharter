@@ -14,7 +14,6 @@ is. The files are seeded and the same on every run.
 Model space is Bedrock's: pixels, y up, the floor at y 0, 16 pixels to a block.
 """
 import argparse
-import json
 import sys
 from functools import cache
 from pathlib import Path
@@ -23,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pngio  # noqa: E402
 from drifter_forms import chain, jellyfish, sac  # noqa: E402
+from stable_floats import dumps  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/deepcharter"
@@ -51,7 +51,7 @@ def build():
     for ident in FORMS:
         model, skin, glow, animation = form(ident)
         where = paths(ident)
-        files[where["model"]] = (json.dumps(model.geo(), indent="\t") + "\n").encode()
+        files[where["model"]] = dumps(model.geo(), indent="\t").encode()
         files[where["animation"]] = animation.encode()
         files[where["texture"]] = skin.png()
         files[where["glowmask"]] = glow.png()

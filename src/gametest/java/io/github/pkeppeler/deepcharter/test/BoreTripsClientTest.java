@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -18,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.TwoSeatPods;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -69,7 +71,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
     private static final int TRIPS = 6;
     /**
      * The longest the last trip's settle waits. A settle takes about 4 s (the first, while the area generates, up to
-     * 20 s, and keeps the default wait); the last starts some 120 s into the class's 180 s ({@code ClientTestWatchdog}),
+     * 10 s, and keeps the default wait); the last starts some 70 s into the class's 180 s ({@code ClientTestWatchdog}),
      * so the default wait would end in the watchdog's dump instead of naming the chunk.
      */
     private static final int LAST_SETTLE_SECONDS = 30;
@@ -78,6 +80,9 @@ public class BoreTripsClientTest implements FabricClientGameTest {
     private static final int CONTROL_BLOCK_HEIGHT = 3;
     /** How far above the control's block the client is dropped. */
     private static final int CONTROL_DROP = 2;
+
+    /** The server's view and simulation distance: one chunk past the arrival area's radius. */
+    private static final int VIEW_DISTANCE = LayerTuning.DEFAULT.seamRadius() + 1;
 
     private static final double X = 15000.5;
     private static final double Z = 3000.5;
@@ -119,6 +124,14 @@ public class BoreTripsClientTest implements FabricClientGameTest {
             Map<String, Integer> layerTickets,
             long heapMb) {}
 
+    /** A short view: the leak check needs no chunks generated past the arrival area (#2324). */
+    private static Properties server() {
+        Properties properties = new Properties();
+        properties.setProperty("view-distance", Integer.toString(VIEW_DISTANCE));
+        properties.setProperty("simulation-distance", Integer.toString(VIEW_DISTANCE));
+        return properties;
+    }
+
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
@@ -128,7 +141,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
         TwoSeatPods.armClient(true);
         ForceSendProbe.watch(true);
         List<Tripped> trips = new ArrayList<>();
-        try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
+        try (TwoPlayerServer two = TwoPlayerServer.start(context, server())) {
             UUID clientId = two.server()
                     .computeOnServer(server -> server.getPlayerList().getPlayers().stream()
                             .filter(player -> player != two.mock().player())
@@ -249,7 +262,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
 
     private static void trip(ClientGameTestContext context, TwoPlayerServer two, UUID clientId, Site site) {
         PodEntity pod = SeamPodScene.seat(context, two, clientId, site, true);
-        SeamPodScene.holdArea(context, two, clientId, site, pod);
+        SeamPodScene.awaitHeldArea(context, two, clientId, site, pod);
         SeamPodScene.drop(two, site, pod);
         ClientWait.until(
                 context,
@@ -387,8 +400,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
      * on queued light tasks for, or whose send to a player is queued, each tagged with why. Not the outermost loaded
      * ring past it: a chunk there never ticks, so a watch on it lasts until the chunk unloads, and a settle that took
      * in the ring waited out its whole wait on a handful of them (#1394 drops such watches; once it lands, the ring can join the
-     * settle). The last ticking ring is one past the simulation distance, which TwoPlayerServer leaves at the view
-     * distance's default.
+     * settle). The last ticking ring is one past the simulation distance.
      */
     private static List<String> unsettled(MinecraftServer server, Site site) {
         List<String> unsettled = new ArrayList<>();

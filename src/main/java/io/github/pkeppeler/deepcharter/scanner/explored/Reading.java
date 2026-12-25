@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
@@ -61,6 +62,17 @@ public record Reading(Kind kind, BlockState state) {
     }
 
     /**
+     * What a scanner that reads all round the pod shows of a block, being one that tells everything apart. Lava is
+     * shown where it is, so nothing is marked as beside it.
+     */
+    static Reading allRound(BlockState state) {
+        if (state.is(HazardBlocks.GAS_POCKET)) {
+            return new Reading(Kind.GAS, AIR);
+        }
+        return state.is(ScanSlice.GLINTS) ? new Reading(Kind.FIND, state) : byEye(state);
+    }
+
+    /**
      * What a player makes out of a block at arm's length in the dark: space or plain rock, as they could not see an ore
      * or a find there.
      */
@@ -74,6 +86,40 @@ public record Reading(Kind kind, BlockState state) {
                                 : Blocks.STONE.defaultBlockState());
             case OPEN, ROCK, LAVA, LAVA_NEAR, GAS, FIND_GLINT, CAVE_GLINT, VISITED -> seen;
         };
+    }
+
+    /**
+     * How much this says of a block against what another player's memory says of it: the most is believed, so it does
+     * not matter whose is asked first. A sharper scanner's word stands over a duller one's, and space somebody has made
+     * or found over the ground that was there. Lava stands over all, as it is what must not be missed.
+     */
+    private int weight() {
+        return switch (kind) {
+            case ROCK -> 0;
+            case LAVA_NEAR -> state.isAir() ? 7 : 1;
+            case FIND_GLINT -> 2;
+            case GAS -> 3;
+            case ORE -> 4;
+            // One in rock leaves space when it is dug out; one in a cave is what a duller scanner reads as space.
+            case FIND -> state.getBlock() instanceof OreBlock ? 5 : 9;
+            case OPEN -> 6;
+            case CAVE_GLINT -> 8;
+            case VISITED -> 10;
+            case LAVA -> 11;
+        };
+    }
+
+    /** What two players' memories of one block say together. */
+    Reading with(Reading other) {
+        return other.weight() > weight() ? other : this;
+    }
+
+    /**
+     * Whether this, a crewmate's memory, is shown over the player's own memory {@code own} of the block. That the mate
+     * has been in space the player knows is not: it stays the player's.
+     */
+    public boolean addsTo(Reading own) {
+        return weight() > own.weight() && !(kind == Kind.VISITED && own.kind == Kind.OPEN);
     }
 
     /** Whether a body cannot pass here. */

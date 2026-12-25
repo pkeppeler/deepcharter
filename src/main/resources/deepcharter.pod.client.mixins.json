@@ -5,7 +5,8 @@
   "client": [
     "ChaseRoomMixin",
     "ChatComponentAccess",
-    "ChatWidthMixin"
+    "ChatWidthMixin",
+    "SlotPositionAccess"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -99,8 +100,7 @@ final class Consumables {
             return refusal("tank_full");
         }
         float percent = tuning.reserveLitres() / PodStats.of(pod).tankLitres() * full;
-        pod.setFuel(Math.min(full, pod.fuel() + percent));
-        pod.setStranded(false);
+        PodFuel.fillTo(pod, pod.fuel() + percent);
         play(pod, DeepSound.FUEL_REFUEL);
         return Optional.empty();
     }

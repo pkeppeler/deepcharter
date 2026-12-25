@@ -377,8 +377,8 @@ jobs:
           echo "::notice title=ci-tier::$([ "$FULL" = true ] && echo full || echo pr)"
           [ "$NEEDED" = true ] || echo "::notice title=ci-gradle::skipped"
 
-  # The tool tests run as parallel jobs: the Python unit tests in three parts, the shell tests in four, and the gate checks
-  # on fixtures (Gradle, tool-gates below) in one. tools/ci_tool_parts.py picks each part's files by weight (tools/tests/ci-tool-test-weights.txt).
+  # The tool tests run as parallel jobs: the Python unit tests in four parts, the shell tests in four, and the gate checks
+  # on fixtures (Gradle, tool-gates below) in three. tools/ci_tool_parts.py picks each part's files by weight (tools/tests/ci-tool-test-weights.txt).
   # The matrix and the aggregate's part count must agree: tools/tests/test_tool_test_parts.py checks it. `tool-tests` below is their aggregate.
   tool-part:
     name: tool-tests-part ${{ matrix.part }}
@@ -390,13 +390,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: 1, kind: python, slice: 1/3 }
-          - { part: 2, kind: python, slice: 2/3 }
-          - { part: 3, kind: python, slice: 3/3 }
-          - { part: 4, kind: shell, slice: 1/4 }
-          - { part: 5, kind: shell, slice: 2/4 }
-          - { part: 6, kind: shell, slice: 3/4 }
-          - { part: 7, kind: shell, slice: 4/4 }
+          - { part: 1, kind: python, slice: 1/4 }
+          - { part: 2, kind: python, slice: 2/4 }
+          - { part: 3, kind: python, slice: 3/4 }
+          - { part: 4, kind: python, slice: 4/4 }
+          - { part: 5, kind: shell, slice: 1/4 }
+          - { part: 6, kind: shell, slice: 2/4 }
+          - { part: 7, kind: shell, slice: 3/4 }
+          - { part: 8, kind: shell, slice: 4/4 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -428,6 +429,9 @@ jobs:
       - name: comment lines added over 120 columns
         if: matrix.part == 1
         run: tools/py tools/comment_length_gate.py --head HEAD
+      - name: tests that repeat reworded lang lines
+        if: matrix.part == 1
+        run: tools/py tools/lang_repeat_gate.py --head HEAD
       - name: shellcheck (pinned in tools/shellcheck.sh)
         if: matrix.part == 1
         run: |
@@ -437,7 +441,7 @@ jobs:
           tools/shellcheck.sh
 
   # The gate checks on fixtures (gate_checks.py): hundreds of fixture trees through one Gradle run, which needs the compiled build like
-  # the shards do. Three jobs, the parts 8 to 10 of the tool tests (artifacts tool-main-8 to -10): the two checks that scan the real tree
+  # the shards do. Three jobs, the parts 9 to 11 of the tool tests (artifacts tool-main-9 to -11): the two checks that scan the real tree
   # for each shard count, one job each (4:30 together), and every other check (1:30). `tool-tests` below waits for them with the others.
   tool-gates:
     name: tool-tests-gates ${{ matrix.part }}
@@ -450,9 +454,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: 8, checks: "server_shard" }
-          - { part: 9, checks: "client_filter" }
-          - { part: 10, checks: "--except server_shard client_filter" }
+          - { part: 9, checks: "server_shard" }
+          - { part: 10, checks: "client_filter" }
+          - { part: 11, checks: "--except server_shard client_filter" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -522,6 +526,6 @@ jobs:
           path: ${{ runner.temp }}/shard-main
       - run: .ci-main/tools/ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$PARTS"
         env:
-          # Seven parts, and the three gate-check jobs when the plan ran them.
-          PARTS: ${{ needs.plan.outputs.build-needed == 'true' && '10' || '7' }}
+          # Eight parts, and the three gate-check jobs when the plan ran them.
+          PARTS: ${{ needs.plan.outputs.build-needed == 'true' && '11' || '8' }}
           SHARD_KIND: tool
