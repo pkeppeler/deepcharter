@@ -44,7 +44,7 @@ DebtMoneyClientTest 38
 DedicatedServerReleaseClientTest 19
 DeepCharterClientGameTest 20
 DreadBedClientTest 37
-DrifterClientTest 27
+DrifterClientTest 60
 DroneDuckClientTest 43
 ExploredPictureClientTest 25
 ExploredViewClientTest 50

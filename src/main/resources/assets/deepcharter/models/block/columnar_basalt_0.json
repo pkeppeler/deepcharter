@@ -3,78 +3,9 @@
   "textures": {
     "side": "deepcharter:block/columnar_basalt_0",
     "end": "deepcharter:block/columnar_basalt_end_0",
-    "core": "deepcharter:block/columnar_basalt_core",
     "particle": "deepcharter:block/columnar_basalt_0"
   },
   "elements": [
-    {
-      "from": [
-        4,
-        0.1,
-        4
-      ],
-      "to": [
-        12,
-        15.9,
-        12
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            4.0,
-            0.1,
-            12.0,
-            15.9
-          ],
-          "texture": "#core"
-        },
-        "south": {
-          "uv": [
-            4.0,
-            0.1,
-            12.0,
-            15.9
-          ],
-          "texture": "#core"
-        },
-        "east": {
-          "uv": [
-            4.0,
-            0.1,
-            12.0,
-            15.9
-          ],
-          "texture": "#core"
-        },
-        "west": {
-          "uv": [
-            4.0,
-            0.1,
-            12.0,
-            15.9
-          ],
-          "texture": "#core"
-        },
-        "up": {
-          "uv": [
-            4.0,
-            4.0,
-            12.0,
-            12.0
-          ],
-          "texture": "#core"
-        },
-        "down": {
-          "uv": [
-            4.0,
-            4.0,
-            12.0,
-            12.0
-          ],
-          "texture": "#core"
-        }
-      }
-    },
     {
       "from": [
         4.5,
@@ -101,24 +32,6 @@
             4.5,
             0.0,
             11.5,
-            16.0
-          ],
-          "texture": "#side"
-        },
-        "east": {
-          "uv": [
-            1.9378,
-            0.0,
-            14.0622,
-            16.0
-          ],
-          "texture": "#side"
-        },
-        "west": {
-          "uv": [
-            1.9378,
-            0.0,
-            14.0622,
             16.0
           ],
           "texture": "#side"
@@ -169,24 +82,6 @@
             4.5,
             0.015,
             11.5,
-            15.985
-          ],
-          "texture": "#side"
-        },
-        "east": {
-          "uv": [
-            1.9378,
-            0.015,
-            14.0622,
-            15.985
-          ],
-          "texture": "#side"
-        },
-        "west": {
-          "uv": [
-            1.9378,
-            0.015,
-            14.0622,
             15.985
           ],
           "texture": "#side"
@@ -247,24 +142,6 @@
             4.5,
             0.03,
             11.5,
-            15.97
-          ],
-          "texture": "#side"
-        },
-        "east": {
-          "uv": [
-            1.9378,
-            0.03,
-            14.0622,
-            15.97
-          ],
-          "texture": "#side"
-        },
-        "west": {
-          "uv": [
-            1.9378,
-            0.03,
-            14.0622,
             15.97
           ],
           "texture": "#side"

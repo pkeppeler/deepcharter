@@ -13,6 +13,8 @@ from drifter_forms import kit
 from drifter_forms.kit import Cube
 
 IDENT = "jellyfish"
+# The box of the bell and its lobes in blocks, and what of the model hangs below it (`DrifterTuning.Body`).
+BOX = kit.Box(1.6, 1.4, 0.97)
 SIZE = 512
 SEED = 1204
 RIM = 22.0
@@ -172,8 +174,9 @@ def paint_ribbon(t):
 
 
 def build():
-    model = kit.Model(IDENT, SIZE, (4, 5, 0.3))
+    model = kit.Model(IDENT, SIZE, (4, 5, 0.3), BOX.hang * 16)
     model.bone("root", None, (0, 0, 0))
+    model.bone(kit.GLOW, "root", (0, 0, 0))
     model.bone("body", "root", (0, RIM, 0))
     model.bone("core", "body", (0, ORGAN_CENTRE, 0))
     add_organ(model)
@@ -205,6 +208,9 @@ def add_organ(model):
 
 
 def add_bell(model):
+    # The bell is eight petals that meet at its top, each a side of the dome with its lobes: it tears along them.
+    for i in range(PANELS):
+        model.bone(f"petal_{i}", "bell", (0, RIM + HEIGHT, 0))
     for k in range(len(RING_HEIGHTS) - 1):
         h0, h1 = RING_HEIGHTS[k], RING_HEIGHTS[k + 1]
         r0, r1 = ring_apothem(h0), ring_apothem(h1)
@@ -217,7 +223,7 @@ def add_bell(model):
             heading = math.radians(yaw)
             normal = (math.cos(tilt) * math.sin(heading), math.sin(tilt), math.cos(tilt) * math.cos(heading))
             centre = (mid * math.sin(heading), RIM + (h0 + h1) / 2, mid * math.cos(heading))
-            model.add("bell", Cube.plane(centre, width, slant * 1.02, kit.face_on(normal), paint_bell, density=3.0))
+            model.add(f"petal_{i}", Cube.plane(centre, width, slant * 1.02, kit.face_on(normal), paint_bell, density=3.0))
     top = ring_apothem(RING_HEIGHTS[-1]) * 2
     for turn in (0.0, 45.0):
         model.add("bell", Cube.flat((0, RIM + HEIGHT, 0), top, top, (0.0, turn, 0.0), paint_cap))
@@ -233,7 +239,7 @@ def add_bell(model):
             centre = (reach * math.sin(heading), RIM + 0.4 - tall / 2 * math.cos(lean), reach * math.cos(heading))
             normal = (math.cos(lean) * math.sin(heading), math.sin(lean), math.cos(lean) * math.cos(heading))
             model.add(
-                "bell",
+                f"petal_{i}",
                 Cube.plane(centre, LOBE_WIDTH, tall, kit.face_on(normal), lobe_painter(k, ring == 0), density=4.0),
             )
 
@@ -284,47 +290,104 @@ def add_tendril(model, i):
         parent, start = name, end
 
 
-def swaying(period, bone_amounts, phase):
-    """Rotation keyframes: each bone leans about x and z by its amount, a little later than the one it hangs from."""
-    return {
-        bone: {
-            "rotation": kit.loop(
-                period,
-                lambda a, m=m: (m[0] * math.sin(a) + 0.35 * m[0] * math.sin(2 * a + 0.6), 0, m[1] * math.sin(a + 1.3)),
-                phase - lag,
-                steps=12,
-            )
-        }
-        for bone, m, lag in bone_amounts
-    }
+def squeeze(u):
+    """How far the bell is drawn in at u of a turn: it closes in a quarter of the beat and opens slowly over the rest."""
+    u %= 1.0
+    return kit.smooth(u / 0.26) if u < 0.26 else 1 - kit.smooth((u - 0.26) / 0.74)
 
 
-def animations(period, breath, bob, sway):
-    bones = {
-        "body": {"position": kit.loop(period, lambda a: (0, bob * math.sin(a), 0), steps=12)},
-        "bell": {
-            "scale": kit.loop(
-                period, lambda a: (1 + breath * math.sin(a), 1 - 1.5 * breath * math.sin(a), 1 + breath * math.sin(a)), steps=12
-            )
-        },
-        "core": {"scale": kit.loop(period, lambda a: (1 + 1.8 * breath * math.sin(a + 0.8),) * 3, steps=12)},
-    }
+def turns(u):
+    return u / (2 * math.pi)
+
+
+def trailing():
+    """The bones that trail the bell: (name, heading, how many joints down it is)."""
     for i in range(ARMS):
-        for k in range(2):
-            name = f"arm_{i}" if k == 0 else f"arm_{i}_b"
-            bones.update(swaying(period, [(name, (sway * (1 + k), sway * 0.9 * (1 + k)), 0.11 * k)], i * 0.25 + 0.18))
+        for k in range(len(ARM_SEGMENTS)):
+            yield f"arm_{i}" if k == 0 else f"arm_{i}_b", 45.0 + 90.0 * i, k
     for i in range(TENDRILS):
-        # The tendrils trail the bell: each segment is later than the one above it, and swings wider.
-        chain = [
-            (f"tendril_{i}_{'abcde'[k]}", (sway * (0.4 + 0.35 * k), sway * (0.5 + 0.35 * k)), 0.08 * k + 0.12)
-            for k in range(len(SEGMENT_SHARE))
-        ]
-        bones.update(swaying(period, chain, i / TENDRILS))
+        for k in range(len(SEGMENT_SHARE)):
+            yield f"tendril_{i}_{'abcde'[k]}", 30.0 + 60.0 * i, k
+
+
+def animations(period, draw, rise, trail, sway):
+    """The swimming beat: the bell draws in by `draw` and throws the body up by `rise` pixels a moment later; then it
+    opens and the body sinks. What trails streams in behind the stroke and spreads as the body sinks, each joint later
+    than the one above it, by `trail` degrees, over a slow sway of its own."""
+    steps = 16
+
+    def beat(values, lag=0.0):
+        return kit.loop(period, lambda a: values(squeeze(turns(a) - lag)), steps=steps)
+
+    bones = {
+        "body": {"position": beat(lambda c: (0, rise * (c - 0.45), 0), 0.14)},
+        "bell": {"scale": beat(lambda c: (1 + draw * (0.35 - c), 1 - 0.9 * draw * (0.35 - c), 1 + draw * (0.35 - c)))},
+        "core": {
+            "position": beat(lambda c: (0, -0.4 * rise * (c - 0.45), 0), 0.05),
+            "scale": beat(lambda c: (1 + 0.8 * draw * (c - 0.45),) * 3, 0.1),
+        },
+    }
+    for i in range(PANELS):
+        # The rim closes last: the stroke runs down the bell.
+        bones[f"petal_{i}"] = {"rotation": beat(lambda c, i=i: kit.outward(45.0 * i, -40 * draw * c), 0.08)}
+    for name, heading, k in trailing():
+
+        def swing(a, heading=heading, k=k):
+            stroke = -trail * (0.5 + 0.3 * k) * (squeeze(turns(a) - 0.12 - 0.08 * k) - 0.4)
+            lean = kit.outward(heading, stroke)
+            wide = sway * (0.4 + 0.35 * k)
+            phase = a - 2 * math.pi * 0.08 * k + math.radians(heading)
+            return (lean[0] + wide * math.sin(phase), lean[1], lean[2] + wide * math.sin(phase + 1.3))
+
+        bones[name] = {"rotation": kit.loop(period, swing, steps=steps)}
     return kit.animation(period, bones)
 
 
+def swell():
+    """The bell blows up taut and its petals begin to part at the rim, the organ swells inside it, and arms and tendrils
+    spread and curl up like claws."""
+    grown = kit.swelling
+    seconds = kit.SWELL_SECONDS
+    bones = {
+        "bell": {"scale": kit.keys(seconds, lambda t: (1 + 0.4 * grown(t), 1 + 0.26 * grown(t), 1 + 0.4 * grown(t)))},
+        "core": {"scale": kit.keys(seconds, lambda t: (1 + 1.1 * grown(t),) * 3)},
+    }
+    for i in range(PANELS):
+        bones[f"petal_{i}"] = {
+            "rotation": kit.keys(seconds, lambda t, i=i: kit.outward(45.0 * i, 15 * kit.smooth((t - 0.5) / 0.5)))
+        }
+    for name, heading, k in trailing():
+        spread = (16 if k == 0 else 10) if name.startswith("tendril") else 14
+        bones[name] = {"rotation": kit.keys(seconds, lambda t, h=heading, s=spread: kit.outward(h, s * grown(t)))}
+    return kit.swell(bones)
+
+
+def burst():
+    """The bell tears along its lobes: the petals are thrown open and out, no two alike, the organ flares and is gone,
+    and what trailed falls away."""
+    seconds = kit.BURST_SECONDS
+    bones = {
+        "core": {"scale": kit.keys(seconds, lambda t: (kit.fading(((0, 1), (0.1, 1.5), (0.4, 0), (1, 0)), t),) * 3)},
+    }
+    for i in range(PANELS):
+        heading = 45.0 * i
+        wide = 74 + 22 * (kit.noise(i * 1.7, 3, 0, SEED + 71) - 0.5)
+        throw = 11 + 8 * (kit.noise(i * 2.9, 5, 0, SEED + 72) - 0.5)
+        x, z = math.sin(math.radians(heading)), math.cos(math.radians(heading))
+        bones[f"petal_{i}"] = {
+            "rotation": kit.keys(seconds, lambda t, h=heading, w=wide: kit.outward(h, w * kit.smooth(0.25 + 1.1 * t) - w * kit.smooth(0.25))),
+            "position": kit.keys(seconds, lambda t, x=x, z=z, d=throw: (x * d * t, 5 * t - 9 * t * t, z * d * t)),
+            "scale": kit.keys(seconds, lambda t: (1 - 0.35 * t,) * 3),
+        }
+    for name, heading, k in trailing():
+        held = {"rotation": kit.keys(seconds, lambda t, h=heading, k=k: kit.outward(h, (34 if k == 0 else -12) * kit.smooth(t)))}
+        if k == 0:
+            held["position"] = kit.keys(seconds, lambda t: (0, -11 * t * t, 0))
+        bones[name] = held
+    return kit.burst(bones)
+
+
 def files():
-    model = build()
-    idle = animations(3.2, 0.035, 0.9, 3.2)
-    drawn = animations(1.4, 0.08, 1.6, 5.6)
-    return model, kit.animations_json(IDENT, idle, drawn)
+    idle = animations(3.2, 0.09, 1.8, 7.0, 1.8)
+    drawn = animations(1.6, 0.16, 3.0, 11.0, 2.6)
+    return build(), kit.animations_json(IDENT, idle, drawn, swell(), burst())

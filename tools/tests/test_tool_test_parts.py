@@ -64,7 +64,7 @@ class ToolTestPartsTest(unittest.TestCase):
     def test_the_aggregate_waits_for_every_part_and_the_gate_checks(self):
         gate_jobs = len(re.findall(r"- \{ part: \d+, checks:", WORKFLOW))
         self.assertIn('ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$PARTS"', WORKFLOW)
-        # Eight parts always, and the gate-check jobs when the plan ran them (nothing Gradle reads changed: they are skipped).
+        # Nine parts always, and the gate-check jobs when the plan ran them (nothing Gradle reads changed: they are skipped).
         self.assertIn(f"build-needed == 'true' && '{len(matrix()) + gate_jobs}' || '{len(matrix())}'", WORKFLOW)
         self.assertIn("needs: [plan, tool-part, tool-gates]", WORKFLOW)
         self.assertIn("needs.tool-gates.result", WORKFLOW)

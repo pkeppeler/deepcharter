@@ -23,6 +23,10 @@ creature.deepcharter.tower_release
 creature.deepcharter.foot_grab
 creature.deepcharter.grab
 creature.deepcharter.spores
+creature.deepcharter.spores_foot
+creature.deepcharter.swell_foot
+creature.deepcharter.swell_outpost
+creature.deepcharter.swell_pod
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten
 creature.deepcharter.tally_broken

@@ -88,7 +88,9 @@ final class SonarEchoes {
                 .getEntities(
                         ping.pod(),
                         AABB.ofSize(ping.origin(), 2 * range, 2 * range, 2 * range),
-                        e -> SonarTags.of(e).isPresent() && !ping.pod().hasPassenger(e))) {
+                        e -> e.isAlive()
+                                && SonarTags.of(e).isPresent()
+                                && !ping.pod().hasPassenger(e))) {
             if (creature.position().distanceToSqr(ping.origin()) <= range * range) {
                 SonarTags.of(creature)
                         .flatMap(signature -> signature.kind(speedSquared(creature) >= movingSquared))
