@@ -328,7 +328,7 @@
   "deepcharter.spec.item.part_hull": "A hull part. More hull to lose, and seals for deeper water.",
   "deepcharter.spec.item.part_lights": "A lights part. Because it is dark down there.",
   "deepcharter.spec.item.part_liner": "A liner part. Lines the bore against lava, ring by ring.",
-  "deepcharter.spec.item.part_locator": "A wreck locator part. Tier 2 finds any wreck and shows what it carries.",
+  "deepcharter.spec.item.part_locator": "A wreck locator part. Tier 2 finds any wreck and shows what it holds.",
   "deepcharter.spec.item.part_radiator": "A radiator part. Cuts heat damage; lower is better.",
   "deepcharter.spec.item.part_scanner": "A scanner part. Shows what the rock is hiding.",
   "deepcharter.spec.item.part_sounder": "A seep sounder part. Hisses louder as a gas pocket nears.",
