@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.Set;
 import java.util.UUID;
@@ -159,6 +160,8 @@ public class BadgerChassisScenario extends EvidenceScenario {
                                 .orElseThrow()
                                 .id(),
                         PRICE);
+                // SHORTCUT: the console is dead until the gate fuse is in.
+                TownPowers.switchOn(server);
                 return HangarConsole.find(server).orElseThrow(() -> new AssertionError("no hangar"));
             });
             Vec3 wreckAt = Vec3.atLowerCornerOf(console.west(7));
@@ -182,7 +185,12 @@ public class BadgerChassisScenario extends EvidenceScenario {
             frame(context);
 
             openConsole(context, console);
-            hover(context, "RESTORE: $");
+            hover(
+                    context,
+                    "RESTORE: $"
+                            + Money.format(HangarTuning.DEFAULT
+                                    .restoreCost(Chassis.BADGER)
+                                    .money()));
             context.waitTicks(SETTLE_TICKS); // tick-wait: the tooltip shows after the cursor rests
             screenshot(context, "badger-restore-tooltip");
             frame(context);

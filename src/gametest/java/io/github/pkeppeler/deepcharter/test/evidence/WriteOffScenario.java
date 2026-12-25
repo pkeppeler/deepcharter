@@ -73,11 +73,7 @@ public class WriteOffScenario extends EvidenceScenario {
                 player.getInventory().clearContent();
                 ServerLevel level = TestLayers.level(server, ROOM_LAYER);
                 stoneChamber(
-                        level,
-                        floor.getX(),
-                        floor.getZ(),
-                        floor.getY(),
-                        floor.offset(-2, 5, 3), floor.offset(3, 5, 2));
+                        level, floor.getX(), floor.getZ(), floor.getY(), floor.offset(-2, 5, 3), floor.offset(3, 5, 2));
                 return HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar"));
             });
             // In town first, where the Company issues the pilot's own Mole.

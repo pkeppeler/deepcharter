@@ -340,10 +340,9 @@ public class WriteOffTest {
                     WreckSightings.find(server(helper), id).isEmpty()
                             && scene.view(scene.director()).lost().isEmpty(),
                     "loaded again, it is still on no map and no list");
-            expectRefused(
-                    helper,
-                    act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK),
-                    "restoring what was given up");
+            // Not whether it is refused: a neighbour test's ownerless wreck may lie in the console's reach.
+            act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK);
+            expect(helper, Wrecks.isWreck(back), "what was given up is not restored");
 
             MockPlayer again = MockPlayers.join(helper, "Away Pilot", pilotId);
             again.player().setGameMode(GameType.SURVIVAL);
@@ -514,7 +513,10 @@ public class WriteOffTest {
             expect(
                     helper,
                     scene.view(scene.director()).lost().isEmpty()
-                            && !scene.view(scene.director()).restore().orElseThrow().own(),
+                            && !scene.view(scene.director())
+                                    .restore()
+                                    .orElseThrow()
+                                    .own(),
                     "it is a find, not the crew's");
             HangarTuning.RestoreCost price = HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR);
             deposit(helper, scene.director(), price.money());
