@@ -18,8 +18,8 @@ AmbienceSchedulerTest 5
 ArrivalTest 1
 AssetCompletenessTest 1
 AwaySettlingPacingTest 1
-BalanceModelTest 30
 BadgerChassisTest 5
+BalanceModelTest 30
 BandBiomeSourceTest 1
 BandCostTest 6
 BandFiguresTest 9

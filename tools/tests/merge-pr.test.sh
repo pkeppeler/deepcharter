@@ -181,6 +181,7 @@ case "$1" in
   fetch) [[ ${STUB_FETCH_FAIL-0} == 1 ]] && exit 1 ;;
   rev-parse)
     [[ ${STUB_REVPARSE_FAIL-0} == 1 ]] && exit 1
+    [[ $* != *--is-shallow-repository* ]] || { echo "${STUB_SHALLOW-false}"; exit 0; }
     # The pass carry reads the fetched head and a commit's tree (#1568).
     [[ $* != *FETCH_HEAD* ]] || { echo "${STUB_FETCH_HEAD-}"; exit 0; }
     [[ $* != *'^{tree}'* ]] || { echo "${STUB_TREE-}"; exit 0; }
@@ -1189,6 +1190,9 @@ check_args "trailing newline" $'7\n'
 # merge-pr.sh --check <n>: the gate's verdict, read-only.
 run_check
 exited "check passes a PR the gate would merge" 0
+if [[ $out != *"this clone is shallow"* ]]; then pass "check says nothing of a full clone's history"; else fail "check says nothing of a full clone's history (out: $out)"; fi
+run_check STUB_SHALLOW=true
+printed "check says a shallow clone's cost check may fetch the history" "this clone is shallow"
 printed "check prints a required check's state" "check build: pass"
 printed "check prints the main a run merged" "merged main build (run 2): $MAIN_SHA"
 printed "check says the gate passes" "GATE OK: PR #7 at abc123 passes the merge gate"
@@ -1244,6 +1248,8 @@ out=$(PATH="$work/bin:$PATH" bash "$script" --verify 7 2>&1) || rc=$?
 exited "unknown flag is a usage error" 2
 
 # mark-review-passed.sh
+SCRIPT=$mark run_script STUB_SHA=def456 STUB_SHALLOW=true
+printed "mark says a shallow clone's cost check may fetch the history" "this clone is shallow"
 SCRIPT=$mark run_script STUB_SHA=def456
 exited "mark-review-passed exits 0" 0
 logged "mark reads head sha and branch in one call" "gh api repos/pkeppeler/deepcharter/pulls/7 --jq .head.sha + \" \" + .head.ref"

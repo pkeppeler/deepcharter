@@ -168,6 +168,9 @@ fi
 check_px_review
 check_signoff
 
+note=$(shallow_cost_note)
+[[ -z $note ]] || echo "$note" >&2
+
 if [[ $mode == preflight ]]; then
   # The batch build finds a conflict itself, so mergeability is not read here.
   load_pr_files
