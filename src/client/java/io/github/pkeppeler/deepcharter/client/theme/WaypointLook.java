@@ -18,6 +18,7 @@ import java.util.Objects;
  * @param lookPixels a waypoint this near the crosshair is the one looked at, and says its name
  * @param labelBlocks a waypoint this near the player says its name too
  * @param mostLabels at most this many do, besides the followed one and the one looked at
+ * @param crewNameWidth the widest a marker names a crewmate's waypoint, the owner included, before its name is cut
  */
 public record WaypointLook(
         Map<WaypointMark, Integer> colors,
@@ -27,7 +28,8 @@ public record WaypointLook(
         int columnFarBlocks,
         int lookPixels,
         int labelBlocks,
-        int mostLabels) {
+        int mostLabels,
+        int crewNameWidth) {
     public WaypointLook {
         colors = Map.copyOf(colors);
     }
@@ -57,7 +59,8 @@ public record WaypointLook(
                 far,
                 d.integer("lookPixels", 0, 200),
                 d.integer("labelBlocks", 0),
-                d.integer("mostLabels", 0, 10));
+                d.integer("mostLabels", 0, 10),
+                d.integer("crewNameWidth", 40, 400));
     }
 
     public int color(WaypointMark mark) {

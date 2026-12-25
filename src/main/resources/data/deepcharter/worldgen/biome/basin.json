@@ -31,6 +31,7 @@
     },
     "minecraft:visual/ambient_light_color": "#050605",
     "minecraft:visual/ambient_particles": [],
+    "deepcharter:visual/night_vision_fog_lift": 0.0,
     "minecraft:visual/fog_color": "#050806",
     "minecraft:visual/fog_end_distance": 32.0,
     "minecraft:visual/fog_start_distance": 3.0,
@@ -47,7 +48,7 @@
   "carvers": [],
   "downfall": 0.0,
   "effects": {
-    "water_color": "#2a3a26"
+    "water_color": "#4a6840"
   },
   "features": [
     [],

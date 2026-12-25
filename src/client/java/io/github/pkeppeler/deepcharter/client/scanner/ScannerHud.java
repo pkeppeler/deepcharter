@@ -10,31 +10,28 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.pod.HeardContact;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
-import io.github.pkeppeler.deepcharter.pod.VoidBelowTuning;
 import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.SurveyMarks;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Function;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -189,13 +186,18 @@ public final class ScannerHud {
                 cell,
                 left,
                 top,
-                new HudKeepClear.Rect("scanner cells", left, top, area.columns() * cell, area.rows() * cell));
+                new ScreenRectangle(left, top, area.columns() * cell, area.rows() * cell));
         graphics.pose().popMatrix();
     }
 
     /** The ridden pod's scan, which the full view (#1507) shows too; null while there is no map. */
     static @Nullable ScanSlice slice() {
         return slice;
+    }
+
+    /** The gaps under the ridden pod at the last scan, nearest first. */
+    static List<VoidBelow.Cavity> gaps() {
+        return gaps;
     }
 
     /** Whether the ridden pod has a working scanner, so there is a map to show; the cockpit draws its scanner bezel only then. */
@@ -245,7 +247,7 @@ public final class ScannerHud {
                     windowCellSize(window, area),
                     windowCellLeft(graphics.guiWidth(), window, area, -area.halfWidth()),
                     windowCellTop(graphics.guiHeight(), window, area, area.up()),
-                    new HudKeepClear.Rect("scanner window", windowLeft, windowTop, window.width(), window.height()));
+                    new ScreenRectangle(windowLeft, windowTop, window.width(), window.height()));
         } finally {
             graphics.disableScissor();
         }
@@ -346,11 +348,8 @@ public final class ScannerHud {
     }
 
     /**
-     * What the scanner points at (#1878), over its cells: first the gaps under the pod (#1392), then the perk's finds
-     * and the first colony's vault ({@link ScanSlice#marks}), and on a pod with a fossil sensor what the passive
-     * listener hears, with the nearest one's kind and distance named at the bottom of {@code shown}. Above that line,
-     * or in its place, {@code VOID <blocks>} names the nearest fall that lands hard. A mark beyond what shows is drawn
-     * at the edge of {@code shown}, so it points the way.
+     * The {@link ScanMarks} over the cells, first the gaps, then the marks, then their lines at the bottom of
+     * {@code shown}.
      */
     private static void drawMarks(
             GuiGraphicsExtractor graphics,
@@ -359,119 +358,67 @@ public final class ScannerHud {
             int cell,
             int left,
             int top,
-            HudKeepClear.Rect shown) {
-        for (VoidBelow.Cavity gap : gaps) {
-            drawGap(graphics, scanned, gap, cell, left, top);
-        }
-        ScannerLook.Finds look = ScannerLook.current().finds();
-        for (ScanSlice.Mark mark : scanned.marks()) {
-            int colour = switch (mark.kind()) {
-                case FIND -> look.glintColor();
-                case VAULT -> look.vaultMarkColor();
-            };
-            mark(graphics, scanned, cell, left, top, shown, mark.ahead(), mark.up(), colour);
-        }
-        int lines = 0;
-        if (client.player != null && client.player.getVehicle() instanceof PodEntity pod && PodListening.sensed(pod)) {
-            List<HeardContact> heard = PodListening.heard(pod);
-            Direction facing = scanned.facing();
-            for (HeardContact contact : heard) {
-                BlockPos d = contact.pos().subtract(scanned.origin());
-                int ahead = d.getX() * facing.getStepX() + d.getZ() * facing.getStepZ();
-                mark(graphics, scanned, cell, left, top, shown, ahead, d.getY(), look.heardMarkColor());
-            }
-            if (!heard.isEmpty()) {
-                HeardContact nearest = heard.getFirst();
-                Component line = Component.translatable(
-                        "deepcharter.scanner.heard", heardKind(nearest), Math.round(nearest.distanceBlocks()));
-                bottomLine(graphics, client, shown, lines++, line, look.heardTextColor());
-            }
-        }
-        // The nearest fall that lands hard is named at the bottom too, never beside the fall: a label there would hide
-        // the cells round the pod's lane, ore included.
-        for (VoidBelow.Cavity gap : gaps) {
-            if (gap.landsHard()) {
-                Component line = Component.translatable("deepcharter.scanner.void", gap.fall());
-                bottomLine(
+            ScreenRectangle shown) {
+        ScanMarks marks = ScanMarks.of(client, scanned, gaps);
+        Function<BlockPos, ScreenRectangle> cellOf = cells(scanned, cell, left, top);
+        marks.gaps().forEach(gap -> FlatScanMarks.draw(graphics, gap, cellOf));
+        List<FlatScanMarks.Drawn> drawn = new ArrayList<>();
+        marks.points()
+                .forEach(point -> FlatScanMarks.draw(
                         graphics,
-                        client,
+                        point,
+                        cellOf.apply(point.pos()),
                         shown,
-                        lines,
-                        line,
-                        ScannerLook.current().cavity().textColor());
-                break;
-            }
+                        shown,
+                        besideScan(scanned, point.pos()).isPresent(),
+                        drawn));
+        // The first line is the bottom one.
+        for (int i = 0; i < marks.lines().size(); i++) {
+            int y = shown.bottom() - (i + 1) * (client.font.lineHeight + 1);
+            backedLine(graphics, client, shown.left() + 2, y, marks.lines().get(i));
         }
     }
 
+    /** How far {@code pos} lies beside the plane of {@code scanned}, as words; empty where the map's cut holds it. */
+    static Optional<Component> besideScan(ScanSlice scanned, BlockPos pos) {
+        MapPlane own = MapPlane.along(scanned.facing());
+        int depth = own.depth(pos);
+        int cut = own.depth(scanned.origin());
+        return ExploredPicture.inCut(depth, cut) ? Optional.empty() : Optional.of(own.offset(depth - cut));
+    }
+
+    /** Blocks {@code pos} lies ahead of the pod of {@code scanned}, along its facing. */
+    static int ahead(ScanSlice scanned, BlockPos pos) {
+        BlockPos d = pos.subtract(scanned.origin());
+        return d.getX() * scanned.facing().getStepX()
+                + d.getZ() * scanned.facing().getStepZ();
+    }
+
     /**
-     * A line of text at the bottom left of {@code shown}, {@code index} lines up from the bottom, on a backing of the
-     * frame's colour, so the map's cells behind it never blur it. The deepest rows of the map are the ones it covers,
-     * the farthest from the pod.
+     * Where a map of {@code scanned} draws each block of the world, the area's top left cell at ({@code left},
+     * {@code top}), {@code cell} pixels each. A block beside the scan's plane is drawn where it projects onto it.
      */
-    private static void bottomLine(
-            GuiGraphicsExtractor graphics,
-            Minecraft client,
-            HudKeepClear.Rect shown,
-            int index,
-            Component line,
-            int colour) {
-        int x = shown.x() + 2;
-        int y = shown.y() + shown.height() - (index + 1) * (client.font.lineHeight + 1);
+    static Function<BlockPos, ScreenRectangle> cells(ScanSlice scanned, int cell, int left, int top) {
+        ScanArea area = scanned.area();
+        return pos -> new ScreenRectangle(
+                left + (ahead(scanned, pos) + area.halfWidth()) * cell,
+                top + (area.up() - (pos.getY() - scanned.origin().getY())) * cell,
+                cell,
+                cell);
+    }
+
+    /**
+     * A line of text at ({@code x}, {@code y}), on a backing of the frame's colour, so the map's cells behind it never
+     * blur it. At the bottom of the map the rows it covers are the deepest, the farthest from the pod.
+     */
+    static void backedLine(GuiGraphicsExtractor graphics, Minecraft client, int x, int y, ScanMarks.Line line) {
         graphics.fill(
                 x - 1,
                 y - 1,
-                x + client.font.width(line) + 1,
+                x + client.font.width(line.text()) + 1,
                 y + client.font.lineHeight,
                 ScannerLook.current().frameColor());
-        graphics.text(client.font, line, x, y, colour);
-    }
-
-    /**
-     * A gap under the pod (#1392): the open cells it would fall through, under its column, washed and edged down both
-     * sides, the floor edged where the area reaches it. A gap that lands hard is in the cavity's warning colours, one
-     * that lands soft in the neutral colours. The nearest hard fall's depth is named at the bottom of the map ({@link
-     * #drawMarks}).
-     */
-    private static void drawGap(
-            GuiGraphicsExtractor graphics, ScanSlice scanned, VoidBelow.Cavity gap, int cell, int left, int top) {
-        ScannerLook.Cavity look = ScannerLook.current().cavity();
-        ScanArea area = scanned.area();
-        int tint = gap.landsHard() ? look.tintColor() : look.softTintColor();
-        int edge = gap.landsHard() ? look.edgeColor() : look.softEdgeColor();
-        // The open rows: under the row the drill breaks through on, down to the row over the floor. The reach keeps
-        // the top one on the map (VoidBelow.reach).
-        int roofUp = -gap.rowsDown() - 1;
-        int floorUp = -gap.rowsDown() - gap.fall();
-        int lowestUp = Math.max(-area.down(), floorUp + 1);
-        int x = left + area.halfWidth() * cell;
-        int y0 = top + (area.up() - roofUp) * cell;
-        int y1 = top + (area.up() - lowestUp + 1) * cell;
-        graphics.fill(x, y0, x + cell, y1, tint);
-        graphics.fill(x - 1, y0, x, y1, edge);
-        graphics.fill(x + cell, y0, x + cell + 1, y1, edge);
-        // A fall the probe stops reading at has no floor it found to draw.
-        if (floorUp >= -area.down() && gap.fall() < VoidBelowTuning.DEFAULT.scanBlocks()) {
-            graphics.fill(x - 1, y1, x + cell + 1, y1 + 1, edge);
-        }
-    }
-
-    /** A mark of {@code colour} at the cell ({@code ahead}, {@code up}), kept inside {@code shown}. */
-    private static void mark(
-            GuiGraphicsExtractor graphics,
-            ScanSlice scanned,
-            int cell,
-            int left,
-            int top,
-            HudKeepClear.Rect shown,
-            int ahead,
-            int up,
-            int colour) {
-        ScanArea area = scanned.area();
-        int x = Math.clamp(left + (ahead + area.halfWidth()) * cell + cell / 2, shown.x() + 2, shown.right() - 3);
-        int y = Math.clamp(top + (area.up() - up) * cell + cell / 2, shown.y() + 2, shown.bottom() - 3);
-        graphics.fill(x - 1, y - 2, x + 2, y + 3, colour);
-        graphics.fill(x - 2, y - 1, x + 3, y + 2, colour);
+        graphics.text(client.font, line.text(), x, y, line.colour());
     }
 
     private static void fillCell(
@@ -479,17 +426,5 @@ public final class ScannerHud {
         int x = left + area.halfWidth() * cell;
         int y = top + (area.up() - up) * cell;
         graphics.fill(x, y, x + cell, y + cell, colour);
-    }
-
-    /**
-     * The kind the line names: ours by a short scanner word ("DRIFTER"), which their entity types have no name for,
-     * and anything else by its own name in capitals, so the line never shows a raw key.
-     */
-    static Component heardKind(HeardContact contact) {
-        Identifier id = EntityType.getKey(contact.type());
-        String fallback = contact.type().getDescription().getString().toUpperCase(Locale.ROOT);
-        return id.getNamespace().equals(DeepCharter.MOD_ID)
-                ? Component.translatableWithFallback("deepcharter.scanner.heard_kind." + id.getPath(), fallback)
-                : Component.literal(fallback);
     }
 }
