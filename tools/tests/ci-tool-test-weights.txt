@@ -109,6 +109,7 @@ pre-push-hook.test.sh 34
 py.test.sh 1
 readme-tour.test.sh 1
 record-evidence.test.sh 2
+record-merge-ref.test.sh 2
 server-test-lock.test.sh 31
 session-start.test.sh 40
 sound-evidence.test.sh 3
