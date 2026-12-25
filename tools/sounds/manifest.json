@@ -260,8 +260,8 @@
     "pcm_sha256": "84691cfe3d7317c79a5648fcdc418f9421231cfcc2ec796620ca5a54aef5db6c"
   },
   "pod/signal_crackle": {
-    "ogg_sha256": "8d1cd3796ccb93a8f7242a2f5329ec09b6c21d36a4ae12aead957aafb30fdcda",
-    "pcm_sha256": "58041c6f39fbfeaa1f1d9c00750d88cfad27b7eb2221d60a20f019f4f6a105c0"
+    "ogg_sha256": "877fe9a7184b8c956934fdce5f7f44818f9c3a89d3394b11a2a10411af4fd7db",
+    "pcm_sha256": "19a4ea91fdb7b0b6d2609aef9f0ebfd1d942f7d6d3c84e866874e8a721260e70"
   },
   "pod/signal_lost": {
     "ogg_sha256": "3ea9cb6aa54cca4a89428956f86614a7fbb64d86db1bd8d8ee23b1a5fab397d6",

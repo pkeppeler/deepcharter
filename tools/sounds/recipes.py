@@ -1421,7 +1421,7 @@ def seep_hiss():
 def signal_crackle():
     """The pod's signal breaking up (#2448): a loose contact on the line, a few dry snaps and a scrap of hiss."""
     rng = random.Random(2474)
-    out = [0.0] * dsp.seconds(0.2)
+    out = [0.0] * dsp.seconds(0.3)
     at = 0.0
     while at < 0.14:
         _place(out, at, _tick(rng, 0.03, rng.uniform(900, 2100), 0.003), rng.uniform(0.4, 1.0))
