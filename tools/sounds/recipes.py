@@ -882,6 +882,16 @@ def hush_hold():
     return _world(out, 0.3, 0.15)
 
 
+def hush_let_go():
+    """The Hush lets go of what it held (#920): the skin peels off with a soft kiss, and the air comes back."""
+    rng = random.Random(932)
+    out = [0.0] * dsp.seconds(1.2)
+    _place(out, 0.0, _skin(933, 0.5, 118, 150, 0.09), 0.7)
+    breath = dsp.seconds(1.0)
+    _place(out, 0.08, dsp.times(dsp.filt(dsp.noise(rng, breath), "bp", 620, 0.8), dsp.swell(breath, 1.6)), 0.5)
+    return _world(out, 0.3, 0.2, 0.5)
+
+
 def hush_recoil():
     """A charge drives the Hush up (#920): a shudder through the whole skin, and a groan that flees upward."""
     length = 3.0
@@ -1329,6 +1339,7 @@ RECIPES = {
     "creature/hush_ripple": hush_ripple,
     "creature/hush_lower": hush_lower,
     "creature/hush_hold": hush_hold,
+    "creature/hush_let_go": hush_let_go,
     "creature/hush_recoil": hush_recoil,
     "creature/hush_strand": hush_strand,
     "find_set/place": find_set_place,
@@ -1367,6 +1378,7 @@ MONO = frozenset(
         "creature/hush_ripple",
         "creature/hush_lower",
         "creature/hush_hold",
+        "creature/hush_let_go",
         "creature/hush_recoil",
         "creature/hush_strand",
         "find_set/place",

@@ -29,6 +29,7 @@ import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -86,34 +87,7 @@ public class HushScenario extends EvidenceScenario {
      * it has no charter, whose transmissions would cover the view.
      */
     private void stage(ClientGameTestContext context, TestSingleplayerContext game) {
-        middle = game.getServer().computeOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            player.getInventory().clearContent();
-            ServerLevel level = TestLayers.level(server, BadgerShrine.LAYER);
-            ChunkPos site = BadgerShrine.chunk(level.getSeed());
-            for (int dx = -4; dx <= 4; dx++) {
-                for (int dz = -4; dz <= 4; dz++) {
-                    level.getChunk(site.x() + dx, site.z() + dz, ChunkStatus.FULL);
-                }
-            }
-            LayerChain.Band band = TestLayers.band(level, BadgerShrine.LAYER);
-            int floor = BadgerWreck.floor(level.getChunk(site.x(), site.z()), band)
-                    .orElseThrow(() -> new AssertionError("the shrine's chunk holds no offering"));
-            BlockPos foot = BadgerShrine.at(site, POD_EAST, floor, 0);
-            RoomCarver.carve(level, foot.offset(-3, -1, -2), foot.offset(2, -1, 2), Blocks.BASALT.defaultBlockState());
-            RoomCarver.carve(
-                    level,
-                    foot.offset(-3, 0, -2),
-                    new BlockPos(
-                            foot.getX() + 2, Zones.span(band, BadgerShrine.ZONE).high() + 24, foot.getZ() + 2),
-                    Blocks.AIR.defaultBlockState());
-            // A flat apron before the shrine, so that a walk of a few steps meets no rock.
-            BlockPos apron = BadgerShrine.at(site, -APRON, floor, 4);
-            RoomCarver.carve(
-                    level, apron.below(), apron.offset(APRON + 6, -1, APRON), Blocks.BASALT.defaultBlockState());
-            RoomCarver.carve(level, apron, apron.offset(APRON + 6, 9, APRON), Blocks.AIR.defaultBlockState());
-            return Vec3.atLowerCornerOf(BadgerShrine.at(site, 0, floor, 0));
-        });
+        middle = game.getServer().computeOnServer(HushScenario::shrine);
         look(game, at(-5, 11), middle.add(1, 13, -2));
         ClientWait.arrived(context, game.getServer());
         ClientWait.lightSettled(
@@ -151,6 +125,35 @@ public class HushScenario extends EvidenceScenario {
         });
         look(game, at(-5, 11), middle.add(1, 13, -2));
         context.waitTicks(80); // tick-wait: the line that says the objective is hidden fades
+    }
+
+    /** Generates the shrine, clears the apron before it and the bore beside it, and says where its middle stands. */
+    static Vec3 shrine(MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        player.getInventory().clearContent();
+        ServerLevel level = TestLayers.level(server, BadgerShrine.LAYER);
+        ChunkPos site = BadgerShrine.chunk(level.getSeed());
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                level.getChunk(site.x() + dx, site.z() + dz, ChunkStatus.FULL);
+            }
+        }
+        LayerChain.Band band = TestLayers.band(level, BadgerShrine.LAYER);
+        int floor = BadgerWreck.floor(level.getChunk(site.x(), site.z()), band)
+                .orElseThrow(() -> new AssertionError("the shrine's chunk holds no offering"));
+        BlockPos foot = BadgerShrine.at(site, POD_EAST, floor, 0);
+        RoomCarver.carve(level, foot.offset(-3, -1, -2), foot.offset(2, -1, 2), Blocks.BASALT.defaultBlockState());
+        RoomCarver.carve(
+                level,
+                foot.offset(-3, 0, -2),
+                new BlockPos(
+                        foot.getX() + 2, Zones.span(band, BadgerShrine.ZONE).high() + 24, foot.getZ() + 2),
+                Blocks.AIR.defaultBlockState());
+        // A flat apron before the shrine, so that a walk of a few steps meets no rock.
+        BlockPos apron = BadgerShrine.at(site, -APRON, floor, 4);
+        RoomCarver.carve(level, apron.below(), apron.offset(APRON + 6, -1, APRON), Blocks.BASALT.defaultBlockState());
+        RoomCarver.carve(level, apron, apron.offset(APRON + 6, 9, APRON), Blocks.AIR.defaultBlockState());
+        return Vec3.atLowerCornerOf(BadgerShrine.at(site, 0, floor, 0));
     }
 
     private void rest(ClientGameTestContext context, TestSingleplayerContext game) {
@@ -268,7 +271,7 @@ public class HushScenario extends EvidenceScenario {
         return middle.add(east, 0, south);
     }
 
-    private static void look(TestSingleplayerContext game, Vec3 feet, Vec3 target) {
+    static void look(TestSingleplayerContext game, Vec3 feet, Vec3 target) {
         Vec3 d = target.subtract(feet.add(0, EYE, 0));
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));

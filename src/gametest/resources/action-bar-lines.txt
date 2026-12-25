@@ -24,8 +24,12 @@ creature.deepcharter.foot_grab
 creature.deepcharter.grab
 creature.deepcharter.hush_flinches  8
 creature.deepcharter.hush_free
+creature.deepcharter.hush_get_out
 creature.deepcharter.hush_holds
 creature.deepcharter.hush_holds_pod
+creature.deepcharter.hush_lets_go
+creature.deepcharter.hush_lets_go_pod
+creature.deepcharter.hush_over_pod
 creature.deepcharter.hush_over_you
 creature.deepcharter.hush_recoils  20
 creature.deepcharter.hush_smothers

@@ -48,11 +48,14 @@ final class HushFight {
 
     private static final int TICKS_PER_SECOND = 20;
     /** Ticks between two tellings of what lets go of the held. */
-    private static final int TELL_AGAIN_TICKS = 60;
+    private static final int TELL_AGAIN_TICKS = 200;
     /** Share of the way down it comes while its tip is still off to the side of the noise. */
     private static final double STALKING = 0.55;
     /** Blocks over a head at which the person under the tip is told, and ticks before they are told again. */
     private static final double WARN_BLOCKS = 16;
+
+    /** Ticks its groan has to itself, however many it comes down on: the length of its file (test_hush.py). */
+    private static final int GROAN_TICKS = 100;
 
     private static final int WARN_AGAIN_TICKS = 300;
     /** Blocks the tip stops over the top of what it takes: it closes over a head, it does not swallow it. */
@@ -84,6 +87,10 @@ final class HushFight {
 
     private int smothered;
 
+    /** Until when it listens to nothing: it has let go of someone who was silent, and they are to get away. */
+    private long reprieveUntil;
+
+    private long groanedAt = Long.MIN_VALUE / 2;
     private long deafUntil;
     private double nerve;
     private long lastStruck = Long.MIN_VALUE / 2;
@@ -138,7 +145,7 @@ final class HushFight {
         long now = level.getGameTime();
         badgerAt = badger.position();
         rest = rest(level);
-        if (now % tuning.lookTicks() == 0) {
+        if (now % tuning.lookTicks() == 0 && now >= reprieveUntil) {
             listen(level, now);
         }
         HushShape.Lobe before = lobe();
@@ -147,8 +154,6 @@ final class HushFight {
         smother(level, now);
         if (now >= deafUntil) {
             grip(level, now);
-        } else {
-            held = new HashMap<>();
         }
         if (now % HushSync.EVERY_TICKS == 0 && (!lobe().equals(sent) || now % TICKS_PER_SECOND == 0)) {
             sent = lobe();
@@ -159,6 +164,7 @@ final class HushFight {
     /** The fight is over or unloads: whoever watched sees the skin at rest. */
     void vanish(ServerLevel level) {
         HushSync.lobe(level, badgerId, new HushShape.Lobe(x, z, 0));
+        held.keySet().forEach(id -> release(level, id, true));
         held = new HashMap<>();
     }
 
@@ -302,11 +308,38 @@ final class HushFight {
                     && away <= reach + HushTuning.DEFAULT.aimBlocks()
                     && now - warned.getOrDefault(player.getUUID(), now - WARN_AGAIN_TICKS) >= WARN_AGAIN_TICKS) {
                 warned.put(player.getUUID(), now);
-                tell(body, "hush_over_you");
-                HushSync.sound(level, DeepSound.CREATURE_HUSH_LOWER, new Vec3(x, tip, z), HushSync.OVERHEAD, 1);
+                tell(body, pod ? "hush_over_pod" : "hush_over_you");
+                if (now - groanedAt >= GROAN_TICKS) {
+                    groanedAt = now;
+                    HushSync.sound(level, DeepSound.CREATURE_HUSH_LOWER, new Vec3(x, tip, z), HushSync.OVERHEAD, 1);
+                }
+            }
+        }
+        for (UUID id : held.keySet()) {
+            if (!still.containsKey(id)) {
+                release(level, id, true);
+                if (wanted == null) {
+                    reprieveUntil = now + HushTuning.DEFAULT.hold().reprieveTicks();
+                }
             }
         }
         held = still;
+    }
+
+    /** What it held is free: a pod is set down, and, unless something else is being said, everyone in it is told. */
+    private static void release(ServerLevel level, UUID id, boolean tells) {
+        // entity-query: by the id of a body that was held in this level a tick ago; one that has left it needs no word
+        Entity body = level.getEntity(id);
+        if (body == null || !body.isAlive()) {
+            return;
+        }
+        if (body instanceof PodEntity pod) {
+            Hush.letDown(pod);
+        }
+        if (tells) {
+            tell(body, body instanceof PodEntity ? "hush_lets_go_pod" : "hush_lets_go");
+            HushSync.sound(level, DeepSound.CREATURE_HUSH_LET_GO, body.position(), 1, 1);
+        }
     }
 
     private void crush(ServerLevel level, Entity body, int ticks) {
@@ -367,6 +400,7 @@ final class HushFight {
             lastStruck = Long.MIN_VALUE / 2;
         }
         wanted = null;
+        held.keySet().forEach(id -> release(level, id, false));
         held = new HashMap<>();
         HushSync.sound(
                 level,
@@ -390,11 +424,13 @@ final class HushFight {
         Component line = Component.translatable("creature.deepcharter." + key);
         if (body instanceof ServerPlayer person) {
             // action-bar: creature.deepcharter.hush_holds creature.deepcharter.hush_over_you
+            // action-bar: creature.deepcharter.hush_lets_go
             person.sendOverlayMessage(line);
         }
         for (Entity rider : body.getPassengers()) {
             if (rider instanceof ServerPlayer crew) {
-                // action-bar: creature.deepcharter.hush_holds_pod creature.deepcharter.hush_over_you
+                // action-bar: creature.deepcharter.hush_holds_pod creature.deepcharter.hush_over_pod
+                // action-bar: creature.deepcharter.hush_lets_go_pod
                 crew.sendOverlayMessage(line);
             }
         }

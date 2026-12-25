@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.LEFT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.RIGHT;
 
@@ -14,6 +15,10 @@ import io.github.pkeppeler.deepcharter.creature.hush.HushData;
 import io.github.pkeppeler.deepcharter.creature.hush.HushRipplePayload;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HardLanding;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
@@ -50,6 +55,9 @@ public class HushTest {
     private static final HushTuning TUNING = HushTuning.DEFAULT;
     /** Ticks the skin may take to come down on a noise and more. */
     private static final int DOWN_TICKS = 900;
+
+    /** How high the pod of the set-down test flies: about where a tow passes under the skin. */
+    private static final double FLYING_BLOCKS = 20;
 
     private static final int COST_HALL = 10;
     private static final int COST_ROUNDS = 2000;
@@ -468,6 +476,100 @@ public class HushTest {
             PodEvents.AFTER_TICK.invoker().afterTick(arena.badger());
         }
         return (System.nanoTime() - start) / 1000.0 / COST_ROUNDS;
+    }
+
+    /**
+     * A pod taken in the air, with a full hold and a wreck on the cable, is set down when its pilot does as they are
+     * told: hands off costs what the grip took and nothing for the way down.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodTakenInTheAirIsSetDownWhenItsPilotLetsGo(GameTestHelper helper) {
+        MockPlayer[] pilot = {null};
+        PodEntity[] pod = {null};
+        PodEntity[] wreck = {null};
+        int[] heldAt = {-1};
+        int[] freedAt = {-1};
+        float[] hull = {0};
+        double[] height = {0};
+        HushArena.start(
+                helper,
+                16,
+                arena -> {
+                    pod[0] = arena.pod(PodRegistry.PROSPECTOR, 8, 0);
+                    pod[0].setPos(arena.at(8, 0).add(0, FLYING_BLOCKS, 0));
+                    for (int slot = 0; slot < pod[0].cargo().reach(); slot++) {
+                        pod[0].cargo().setAt(pod[0], HoldReason.BY_HAND, slot, OreRegistry.stack(OreType.IRONIUM));
+                    }
+                    wreck[0] = arena.pod(PodRegistry.POD, 8, 0);
+                    wreck[0].setPos(arena.at(8, 0).add(0, FLYING_BLOCKS - 5, 0));
+                    wreck[0].setHull(0f);
+                    PodTowing.attach(pod[0], wreck[0]);
+                    pilot[0] = arena.person("HushFlyer", 8, 4);
+                    expect(helper, pilot[0].player().startRiding(pod[0]), "the pilot boards");
+                    arena.wake();
+                },
+                arena -> {
+                    if (heldAt[0] < 0) {
+                        // Hovering: the test sets it back each tick, whatever its load does to its climb.
+                        pilot[0].setInput(JUMP);
+                        pod[0].setPos(arena.at(8, 0).add(0, FLYING_BLOCKS, 0));
+                        pod[0].setDeltaMovement(Vec3.ZERO);
+                        if (Hush.isHeld(pod[0])) {
+                            heldAt[0] = arena.ticks();
+                            pilot[0].releaseInput();
+                        }
+                        expect(helper, arena.ticks() < DOWN_TICKS, "it should take the pod, it is at %s", arena.lobe());
+                    } else if (freedAt[0] < 0) {
+                        if (!Hush.isHeld(pod[0])) {
+                            freedAt[0] = arena.ticks();
+                            hull[0] = pod[0].hull();
+                            height[0] = pod[0].getY() - arena.at(0, 0).y;
+                            expect(helper, height[0] > FLYING_BLOCKS - 1, "it was held up there, at %s", height[0]);
+                        }
+                        expect(helper, arena.ticks() - heldAt[0] < 200, "a silent pod should be let go");
+                    } else if (pod[0].onGround()) {
+                        LOGGER.info(
+                                "[hush] a full pod with a wreck was set down from {} blocks in {} ticks: hull {} to {};"
+                                        + " a free fall would have cost {}",
+                                String.format("%.1f", height[0]),
+                                arena.ticks() - freedAt[0],
+                                hull[0],
+                                pod[0].hull(),
+                                HardLanding.freeFallDamage(pod[0], height[0]));
+                        expect(helper, pod[0].hull() == hull[0], "the way down cost hull: %s", pod[0].hull());
+                        expect(helper, told(pilot[0], "hush_lets_go_pod"), "the pilot is told that it lets go");
+                        arena.succeed();
+                    }
+                    expect(helper, freedAt[0] < 0 || arena.ticks() - freedAt[0] < 400, "it should be down by now");
+                });
+    }
+
+    /** One it has let go of has three seconds to walk off before it hears again. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void oneItLetsGoOfHasTimeToGetAway(GameTestHelper helper) {
+        int[] freedAt = {-1};
+        double[] tip = {0};
+        whenHeld(helper, 17, "HushFreed", (arena, walker, since) -> {
+            if (freedAt[0] < 0) {
+                if (!Hush.isHeld(walker.player())) {
+                    freedAt[0] = since;
+                    tip[0] = arena.tipOverFloor();
+                }
+                return;
+            }
+            arena.pace(walker.player(), 8, 0);
+            expect(helper, !Hush.isHeld(walker.player()), "it took them again at once");
+            if (since - freedAt[0] == TUNING.hold().reprieveTicks()) {
+                expect(
+                        helper,
+                        arena.tipOverFloor() > tip[0] + 4,
+                        "it goes on up, from %s to %s",
+                        tip[0],
+                        arena.tipOverFloor());
+                expect(helper, told(walker, "hush_lets_go"), "the held are told when it lets go");
+                arena.succeed();
+            }
+        });
     }
 
     /** Runs a hall where it holds a walker, and then {@code held} on each tick after, with the ticks since. */

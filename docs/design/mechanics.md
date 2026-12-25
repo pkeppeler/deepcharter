@@ -4251,7 +4251,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 Each block across the floor from the tip takes 0.4 off. It goes to the loudest that is left, faster the louder it is: at a decoy's loudness 5.6 blocks a second across and 3.4 down, at a step's about 40% of that. Rock over a noise stops it: it comes down onto the rock.
 
-**What it does.** Its tip holds what it reaches. A person is slowed as a Retained's grip slows them, and after a second and a half loses 1.5 health a second; a pod is pinned, and loses 3% of its hull a second. It lets go when it has heard nothing for 2.5 seconds: stand still, or take your hands off the controls. Nothing is lost before it has said "It is over you", with its sound, and closed.
+**What it does.** Its tip holds what it reaches. A person is slowed to a crawl, and after a second and a half loses 1.5 health a second; a pod is pinned, and loses 3% of its hull a second. It lets go when it has heard nothing for 2.5 seconds: stand still, or take your hands off the controls. It says so, and hears nothing for three seconds more, so that the freed can get away. A pod it let go of, or was driven off, in the air is set down slowly until it lands or climbs, so hands off never costs a fall. Nothing is lost before it has said "It is over you", with its sound, and closed.
 
 **The ladder.**
 1. By hand: silence. Sneak, stand still, let go of the keys.

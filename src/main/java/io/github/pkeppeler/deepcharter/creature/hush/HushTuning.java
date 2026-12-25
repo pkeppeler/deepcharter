@@ -39,7 +39,7 @@ public record HushTuning(
             160,
             new Speed(0.28, 0.17, 0.1, 0.9, 0.35),
             new Noise(6, 18, 30, 26, 44, 50, 60, 100, 160, 0.4),
-            new Hold(30, 20, 1.5f, 0.03f, 120f),
+            new Hold(30, 20, 1.5f, 0.03f, 120f, 60),
             new Nerve(5, 0.5, 0.25, 8, 400, 600),
             new Growth(8, 5, 15));
 
@@ -92,9 +92,12 @@ public record HushTuning(
      * @param crushTicks   ticks between two crushes
      * @param personDamage health a crush takes from a person
      * @param hullShare    share of its whole hull that a crush takes from a pod
+     * @param reprieveTicks ticks it hears nothing after silence has freed someone
      * @param loadMass     how heavy its hold weighs on a person, as ore does
+     * @param reprieveTicks ticks it hears nothing after silence has freed someone, for them to get away
      */
-    public record Hold(int graceTicks, int crushTicks, float personDamage, float hullShare, float loadMass) {}
+    public record Hold(
+            int graceTicks, int crushTicks, float personDamage, float hullShare, float loadMass, int reprieveTicks) {}
 
     /**
      * What a charge into the lowered body does. One charge takes 1 of its nerve; it has 1 for one pod with one person

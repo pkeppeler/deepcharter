@@ -28,6 +28,7 @@
 	"creature.hush_ripple": { "sounds": [{ "name": "deepcharter:creature/hush_ripple", "volume": 0.55 }], "subtitle": "subtitles.deepcharter.creature.hush_ripple" },
 	"creature.hush_lower": { "sounds": [{ "name": "deepcharter:creature/hush_lower", "volume": 0.9 }], "subtitle": "subtitles.deepcharter.creature.hush_lower" },
 	"creature.hush_hold": { "sounds": [{ "name": "deepcharter:creature/hush_hold" }], "subtitle": "subtitles.deepcharter.creature.hush_hold" },
+	"creature.hush_let_go": { "sounds": [{ "name": "deepcharter:creature/hush_let_go" }], "subtitle": "subtitles.deepcharter.creature.hush_let_go" },
 	"creature.hush_recoil": { "sounds": [{ "name": "deepcharter:creature/hush_recoil" }], "subtitle": "subtitles.deepcharter.creature.hush_recoil" },
 	"creature.hush_strand": { "sounds": [{ "name": "deepcharter:creature/hush_strand", "volume": 0.8 }], "subtitle": "subtitles.deepcharter.creature.hush_strand" },
 	"find_set.place": { "sounds": [{ "name": "deepcharter:find_set/place" }], "subtitle": "subtitles.deepcharter.find_set.place" },

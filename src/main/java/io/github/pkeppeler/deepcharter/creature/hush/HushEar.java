@@ -46,8 +46,10 @@ final class HushEar {
     /** The looks between two ripples of a noise that goes on. */
     private static final long RIPPLE_LOOKS = 4;
 
-    /** The looks between two beats of the skin that are heard. */
-    private static final long BEAT_LOOKS = 12;
+    /** Ticks a beat of the skin has to itself: its file at its lowest pitch (test_hush.py). */
+    private static final int BEAT_TICKS = 70;
+
+    private static final Map<ResourceKey<Level>, Long> LAST_BEAT = new HashMap<>();
 
     private static final Map<ResourceKey<Level>, List<Noise>> LIVE = new HashMap<>();
     private static final Map<ResourceKey<Level>, List<Echo>> ECHOES = new HashMap<>();
@@ -58,6 +60,7 @@ final class HushEar {
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             LIVE.clear();
+            LAST_BEAT.clear();
             ECHOES.clear();
             STEPS.clear();
         });
@@ -80,8 +83,17 @@ final class HushEar {
         beat(level, noise);
     }
 
-    /** The skin over {@code noise} beats once: the louder the noise, the lower. */
+    /**
+     * The skin over {@code noise} beats once: the louder the noise, the lower. One beat sounds at a time in a level, so
+     * that a crew at work is no drum and what comes down is heard over it.
+     */
     private static void beat(ServerLevel level, Noise noise) {
+        long now = level.getGameTime();
+        Long last = LAST_BEAT.get(level.dimension());
+        if (last != null && now >= last && now - last < BEAT_TICKS) {
+            return;
+        }
+        LAST_BEAT.put(level.dimension(), now);
         LayerChain.layerAt(level, (int) Math.floor(noise.pos().y)).ifPresent(band -> {
             double y = HushShape.restHeight(band) + HushShape.sag(noise.pos().x, noise.pos().z);
             float pitch = (float) (1.35
@@ -126,10 +138,7 @@ final class HushEar {
         if (now % (RIPPLE_LOOKS * HushTuning.DEFAULT.lookTicks()) == 0
                 && !level.players().isEmpty()) {
             noises.forEach(noise -> HushSync.ripple(level, noise));
-            // One beat for the loudest, and not at every ripple: a tell, not a drum.
-            if (now % (BEAT_LOOKS * HushTuning.DEFAULT.lookTicks()) == 0) {
-                noises.stream().max(Comparator.comparingDouble(Noise::loud)).ifPresent(noise -> beat(level, noise));
-            }
+            noises.stream().max(Comparator.comparingDouble(Noise::loud)).ifPresent(noise -> beat(level, noise));
             for (Vec3 decoy : DrawSources.sounding(level)) {
                 if (HushShape.inQuiet(level, (int) Math.floor(decoy.y))) {
                     HushSync.ripple(

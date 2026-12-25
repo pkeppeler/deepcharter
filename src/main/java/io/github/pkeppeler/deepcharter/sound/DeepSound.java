@@ -74,6 +74,7 @@ public enum DeepSound {
     CREATURE_HUSH_RIPPLE("creature.hush_ripple"),
     CREATURE_HUSH_LOWER("creature.hush_lower"),
     CREATURE_HUSH_HOLD("creature.hush_hold"),
+    CREATURE_HUSH_LET_GO("creature.hush_let_go"),
     CREATURE_HUSH_RECOIL("creature.hush_recoil"),
     /** A cut at the growth that holds the Badger. */
     CREATURE_HUSH_STRAND("creature.hush_strand"),

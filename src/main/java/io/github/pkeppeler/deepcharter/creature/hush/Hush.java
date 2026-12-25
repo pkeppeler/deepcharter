@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -26,14 +27,17 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The Hush (#920, CREATURES.md section 6): the membrane over the Quiet, which guards the Badger grown into its shrine.
@@ -52,13 +56,48 @@ public final class Hush {
     /** The game time of each person's last cut. */
     private static final Map<UUID, Long> LAST_CUT = new HashMap<>();
 
+    /** The pods being set down, each with the game time at which it is let fall whatever it does. */
+    private static final Map<UUID, Long> LET_DOWN = new HashMap<>();
+
+    /** The pitch of a blow that parts no strand: the file is over before the same person's next (test_hush.py). */
+    private static final float BLOW_PITCH = 1.9f;
+
+    private static final DustParticleOptions FLECK = new DustParticleOptions(0xD9DEDC, 1.2f);
+    private static final int BLOW_FLECKS = 10;
+    /** Blocks a tick a pod is set down at, well under what lands hard. */
+    private static final double DOWN_SPEED = 0.18;
+    /** The longest a pod is set down for: from the skin to the floor and more. */
+    private static final int DOWN_TICKS = 400;
+
     private Hush() {}
+
+    /**
+     * Sets {@code pod} down, now that nothing holds it: a pilot who took their hands off, as they were told, must not
+     * pay for it with the fall. It sinks slowly until it lands or climbs.
+     */
+    static void letDown(PodEntity pod) {
+        LET_DOWN.put(pod.getUUID(), pod.level().getGameTime() + DOWN_TICKS);
+    }
+
+    private static void sink(PodEntity pod) {
+        Long until = LET_DOWN.get(pod.getUUID());
+        if (until == null) {
+            return;
+        }
+        Vec3 motion = pod.getDeltaMovement();
+        if (pod.onGround() || motion.y > 0 || pod.level().getGameTime() > until || Wrecks.isWreck(pod)) {
+            LET_DOWN.remove(pod.getUUID());
+        } else if (motion.y < -DOWN_SPEED) {
+            pod.setDeltaMovement(motion.x, -DOWN_SPEED, motion.z);
+        }
+    }
 
     public static void init() {
         HushSync.init();
         HushEar.init();
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             FIGHTS.clear();
+            LET_DOWN.clear();
             LAST_CUT.clear();
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
@@ -106,6 +145,7 @@ public final class Hush {
         for (HushFight fight : FIGHTS.values()) {
             fight.pin(pod);
         }
+        sink(pod);
         PodGrowth.State growth = PodGrowth.of(pod);
         if (!growth.awake()) {
             return;
@@ -145,7 +185,9 @@ public final class Hush {
         if (!(entity instanceof PodEntity pod) || !PodGrowth.holds(pod) || player.isSpectator()) {
             return InteractionResult.PASS;
         }
-        if (player instanceof ServerPlayer person && !person.isPassenger()) {
+        if (player instanceof ServerPlayer person && person.isPassenger()) {
+            person.sendOverlayMessage(Component.translatable("creature.deepcharter.hush_get_out"));
+        } else if (player instanceof ServerPlayer person) {
             long now = person.level().getGameTime();
             Long last = LAST_CUT.get(person.getUUID());
             if (last == null || now - last >= HushTuning.DEFAULT.growth().cutTicks() || now < last) {
@@ -167,18 +209,39 @@ public final class Hush {
         HushEar.echo(level, HushEar.top(person), HushTuning.DEFAULT.noise().cut(), tuning.cutTicks() * 2);
         int standing = tuning.standing(after.cutsLeft());
         boolean parts = standing < tuning.standing(before.cutsLeft());
-        HushSync.sound(level, DeepSound.CREATURE_HUSH_STRAND, HushEar.top(badger), parts ? 1 : 0.4f, parts ? 1 : 1.7f);
+        HushSync.sound(
+                level, DeepSound.CREATURE_HUSH_STRAND, HushEar.top(badger), parts ? 1 : 0.4f, parts ? 1 : BLOW_PITCH);
+        flecks(level, person, badger);
         if (parts) {
-            person.sendOverlayMessage(
-                    standing > 0
-                            ? Component.translatable("creature.deepcharter.hush_strand", standing)
-                            : Component.translatable("creature.deepcharter.hush_free"));
+            Component line = standing > 0
+                    ? Component.translatable("creature.deepcharter.hush_strand", standing)
+                    : Component.translatable("creature.deepcharter.hush_free");
+            for (ServerPlayer player : HushFight.crowd(level, badger)) {
+                // action-bar: creature.deepcharter.hush_strand creature.deepcharter.hush_free
+                player.sendOverlayMessage(line);
+            }
         }
         if (wakes) {
             for (ServerPlayer player : HushFight.crowd(level, badger)) {
                 player.sendSystemMessage(Component.translatable("creature.deepcharter.hush_wakes"));
             }
         }
+    }
+
+    /** A counted blow shakes pale flecks off the wreck on the side it landed. */
+    private static void flecks(ServerLevel level, ServerPlayer person, PodEntity badger) {
+        Vec3 eye = person.getEyePosition();
+        AABB hull = badger.getBoundingBox();
+        level.sendParticles(
+                FLECK,
+                Mth.clamp(eye.x, hull.minX, hull.maxX),
+                Mth.clamp(eye.y - 0.3, hull.minY, hull.maxY),
+                Mth.clamp(eye.z, hull.minZ, hull.maxZ),
+                BLOW_FLECKS,
+                0.25,
+                0.25,
+                0.25,
+                0.02);
     }
 
     /** Whether the Hush wakes for {@code person}: not for the crew of a charter that is done with it. */
