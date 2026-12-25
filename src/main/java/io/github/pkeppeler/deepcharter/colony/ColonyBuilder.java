@@ -171,7 +171,7 @@ public final class ColonyBuilder {
         long played = overworld.getGameTime();
         if (played > ColonyTuning.DEFAULT.freshWorldTicks()) {
             DeepCharter.LOGGER.warn(
-                    "Building the colony in a world that has run for {} ticks: it replaces everything in the {} x {} x {} blocks at {} {}, and levels the ground for the Haul Road far to its west",
+                    "Building the colony in a world that has run for {} ticks: it replaces everything in the {} x {} x {} blocks at {} {}, and levels the ground for the Haul Road far to its west and for the crashed lander in the salvage yard",
                     played,
                     ColonyTuning.DEFAULT.padSize(),
                     ColonyTuning.DEFAULT.padSize(),
@@ -350,7 +350,12 @@ public final class ColonyBuilder {
                         .map(line -> (line.low() + line.high()) / 2)
                         .orElse(0);
         BoundingBox graded = new BoundingBox(minX, 0, minZ, minX + margins.sizeX() - 1, 0, minZ + margins.sizeZ() - 1);
-        Optional<CrashSite> chosen = CrashSite.choose(plan, centre, graded, road, this::generatedGround);
+        Optional<CrashSite> chosen = CrashSite.choose(
+                plan,
+                centre,
+                graded,
+                road,
+                (x, z) -> graded.intersects(x, z, x, z) ? groundAt(x, z) : generatedGround(x, z));
         if (chosen.isEmpty()) {
             DeepCharter.LOGGER.error("No place in the salvage yard for the crashed lander: the pad is at {}", centre);
         }
@@ -484,7 +489,7 @@ public final class ColonyBuilder {
     }
 
     /** How many blocks the column at {@code x}, {@code z} is from the nearest area, along the longer side: 0 in one. */
-    private static int apart(List<BoundingBox> areas, int x, int z) {
+    static int apart(List<BoundingBox> areas, int x, int z) {
         int least = Integer.MAX_VALUE;
         for (BoundingBox area : areas) {
             int across = Math.max(Math.max(area.minX() - x, x - area.maxX()), 0);

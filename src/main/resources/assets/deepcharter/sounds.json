@@ -53,6 +53,7 @@
 	"breach.cross": { "sounds": [{ "name": "minecraft:block.portal.travel", "type": "event", "volume": 0.3 }] },
 
 	"cave_in.collapse": { "sounds": [{ "name": "deepcharter:layer/cave_in", "volume": 0.9 }], "subtitle": "subtitles.deepcharter.cave_in.collapse" },
+	"lander.fall": { "sounds": [{ "name": "deepcharter:surface/lander_fall" }], "subtitle": "subtitles.deepcharter.lander.fall" },
 
 	"scanner.ping": { "sounds": [{ "name": "minecraft:block.note_block.chime", "type": "event" }] },
 	"scanner.sweep": { "sounds": [{ "name": "minecraft:block.sculk_sensor.clicking", "type": "event" }] },

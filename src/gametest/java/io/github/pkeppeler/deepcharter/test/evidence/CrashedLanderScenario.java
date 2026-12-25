@@ -1,10 +1,12 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.layer.BlockReadoutHud;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.CrashSite;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
@@ -55,6 +57,13 @@ public class CrashedLanderScenario extends EvidenceScenario {
                 views.shoot("lander-aerial", 2, 8, 0, -38, 24);
                 views.shoot("lander-range", 2, 8, 0, -40, EYE);
                 views.shoot("lander-behind", 4, 8, 0, 24, EYE);
+                views.shoot("tear", 8, 9, -4, -13, 5);
+                views.shoot("hatch", 3, 9, -4, -14, EYE);
+                views.shoot("soot", 1, 12, -4, -15, 6);
+                views.shoot("canopy", 22, 2, 0, -12, 4);
+                named(context, views, "name-hull", 0, 1, -9, -4);
+                named(context, views, "name-strut", -43, 1.5, -15, -3);
+                named(context, views, "name-wheel", -18, 1.6, -12, -4);
                 views.shoot("mast-near", -28, 4, -12, -13, EYE);
                 views.shoot("mast-mid", -28, 4, -12, -22, 3);
                 views.shoot("mast-aerial", -28, 1, -12, -20, 17);
@@ -113,11 +122,24 @@ public class CrashedLanderScenario extends EvidenceScenario {
         screenshot(context, still);
     }
 
+    /** A still with the HUD on, its readout naming what the crosshair rests on. */
+    private void named(
+            ClientGameTestContext context, Views views, String still, double x, double y, double z, double fromZ) {
+        views.look(x, y, z, fromZ, y + 0.5, SETTLE_TICKS);
+        ClientChecks.withHudShown(context, () -> {
+            context.waitTicks(SETTLE_TICKS);
+            ClientWait.until(
+                    context, "a readout", client -> BlockReadoutHud.shown().isPresent());
+            context.waitTicks(SETTLE_TICKS);
+            screenshot(context, still);
+        });
+    }
+
     /**
      * Cameras placed from the lander's foot, as the site lies south of the road; mirrored with it when it lies
      * north.
      */
-    private record Views(TextureTestWorld world, CrashSite site) {
+    record Views(TextureTestWorld world, CrashSite site) {
         void shoot(String still, double x, double y, double z, double fromZ, double up) {
             look(x, y, z, fromZ, up, SETTLE_TICKS);
             world.still(still);

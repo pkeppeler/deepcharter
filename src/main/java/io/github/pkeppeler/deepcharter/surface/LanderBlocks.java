@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.PushReaction;
 
 /**
  * The blocks of the crashed supply lander and the derrick mast beside it (#471), which tools/colony/lander.py builds in
@@ -84,6 +85,8 @@ public final class LanderBlocks {
                 factory.apply(BlockBehaviour.Properties.of()
                         .setId(key)
                         .strength(strength)
+                        // A piston would leave a lamp or a window in the air.
+                        .pushReaction(PushReaction.IMMOVEABLE)
                         .sound(sound)));
     }
 }

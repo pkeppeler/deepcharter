@@ -13,5 +13,6 @@ public final class SurfaceInit {
         SurfaceWrites.init();
         SalvageLots.init();
         LanderFall.init();
+        LanderReadout.init();
     }
 }

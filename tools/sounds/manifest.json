@@ -171,6 +171,10 @@
     "ogg_sha256": "37b1726ebf75dd4e662828b8671e8f9ebbdffeccd7c53e6abfd96e273e3e277d",
     "pcm_sha256": "24050eda14cd28c1fe5d9e2bdb59877223ccb047ada164296b766c5df50c00cf"
   },
+  "surface/lander_fall": {
+    "ogg_sha256": "25142bac5763f8435c19c84798972ba1d1b6d21dd2f361deb96533ed00efb420",
+    "pcm_sha256": "e4c4c9f894c88a0a95534549e8d61f788f0bfef46f94d467b48cda503d55fcf6"
+  },
   "terminal/hum_loop": {
     "ogg_sha256": "d0f96a28d0b20ec393b378376a90eea81c0693f9b0d61f08562536095c29da2c",
     "pcm_sha256": "bfb4d524803b3219a103f5cfc11ed787a1b1a04869fe326e218470a9f3fcab4a"

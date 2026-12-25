@@ -252,7 +252,6 @@ RockTintTest 3
 RoomCarverSendTest 4
 SalvageBootstrapTest 14
 SalvageLotsTest 6
-SalvagePrefabConceptsTest 1
 SalvageRenewalTest 1
 ScanSliceTest 2
 ScannerFittingTest 2

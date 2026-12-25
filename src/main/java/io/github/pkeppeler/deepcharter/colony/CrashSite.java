@@ -31,9 +31,12 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
             .apply(instance, CrashSite::new));
 
     /**
-     * Places for the lander's foot are looked at this many blocks apart, and the ground under each read this many
-     * blocks apart.
+     * Places for the lander's foot are looked at this many blocks apart: close enough to find the few that see the road
+     * past a pad whose graded land is wide.
      */
+    private static final int FOOT_STEP = 3;
+
+    /** The natural ground is read this many blocks apart. */
     private static final int STEP = 6;
 
     /**
@@ -95,14 +98,14 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
 
     /**
      * The place for {@code plan} by the pad centred at {@code centre}: the whole of it in the yard's ring, west of the
-     * town, past the pad's graded margin, and no nearer the road's line than the pad's own half width, so it never
-     * stands between a walker on the road and the town. Of all such places it takes a trade of the flattest ground, the
+     * town, on ground whose levelling changes no column of the pad's graded margin, and more than half the pad's width
+     * from the pad's middle row, so it never stands between a walker on the road and the town. Of all such places it takes a trade of the flattest ground, the
      * most of the road that has it in sight, and the nearest to the road. Empty when there is none, which a pad far
      * from the world's origin, where the ring is, can bring about.
      *
      * @param graded the pad and the land graded round it
      * @param road   the Z of the road's middle
-     * @param ground the height of the natural ground at a column
+     * @param ground the height of the ground at a column: as graded in {@code graded}, natural past it
      */
     public static Optional<CrashSite> choose(
             CrashSitePlan plan, BlockPos centre, BoundingBox graded, int road, IntBinaryOperator ground) {
@@ -114,19 +117,22 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
         int reach = SurfaceTuning.DEFAULT.yardOuter();
         for (int side : new int[] {1, -1}) {
             List<double[]> edge = edge(plan.outline(), side);
-            for (int dx = -reach / STEP * STEP; dx <= 0; dx += STEP) {
-                for (int dz = 0; dz <= reach; dz += STEP) {
+            for (int dx = -reach / FOOT_STEP * FOOT_STEP; dx <= 0; dx += FOOT_STEP) {
+                for (int dz = 0; dz <= reach; dz += FOOT_STEP) {
                     BlockPos foot = centre.offset(dx, 0, dz * side);
-                    if (!fits(edge, foot, centre, graded)) {
+                    List<BoundingBox> areas = at(plan, foot, side).areas();
+                    if (!fits(edge, foot, centre) || areas.stream().anyMatch(graded::intersects)) {
                         continue;
                     }
-                    int[] under = under(at(plan, foot, side).areas(), read);
+                    int[] under = under(areas, read);
                     BlockPos standing = foot.atY(under[under.length / 2]);
-                    double cost = under[under.length - 1]
-                            - under[0]
-                            + NEARNESS * dz
-                            + IN_SIGHT * (1 - inSight(standing, centre, road, read));
-                    if (cost < best) {
+                    double cost = under[under.length - 1] - under[0] + NEARNESS * dz;
+                    // What it is in sight of only adds to the cost, and takes the longest to read.
+                    if (cost >= best) {
+                        continue;
+                    }
+                    cost += IN_SIGHT * (1 - inSight(standing, centre, road, read));
+                    if (cost < best && leaves(graded, areas, standing.getY(), read)) {
                         best = cost;
                         chosen = Optional.of(at(plan, standing, side));
                     }
@@ -187,7 +193,7 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
                         .toList());
     }
 
-    private static boolean fits(List<double[]> edge, BlockPos foot, BlockPos centre, BoundingBox graded) {
+    private static boolean fits(List<double[]> edge, BlockPos foot, BlockPos centre) {
         int half = ColonyTuning.DEFAULT.padSize() / 2;
         SurfaceTuning yard = SurfaceTuning.DEFAULT;
         for (double[] point : edge) {
@@ -196,9 +202,30 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
             double fromOrigin = Math.hypot(x, z);
             if (fromOrigin < yard.yardInner()
                     || fromOrigin >= yard.yardOuter()
-                    || Math.abs(z - centre.getZ()) <= half
-                    || (x >= graded.minX() && z >= graded.minZ() && z <= graded.maxZ())) {
+                    || Math.abs(z - centre.getZ()) <= half) {
                 return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether levelling {@code areas} to {@code y} leaves every column of {@code graded} as it is: a bank reaches some
+     * of them where the site is near, and changes those that stand higher or lower than it slopes.
+     */
+    private static boolean leaves(BoundingBox graded, List<BoundingBox> areas, int y, IntBinaryOperator ground) {
+        int bank = ColonyTuning.DEFAULT.haulRoadBank();
+        for (BoundingBox area : areas) {
+            for (int x = Math.max(area.minX() - bank, graded.minX());
+                    x <= Math.min(area.maxX() + bank, graded.maxX());
+                    x++) {
+                for (int z = Math.max(area.minZ() - bank, graded.minZ());
+                        z <= Math.min(area.maxZ() + bank, graded.maxZ());
+                        z++) {
+                    if (Math.abs(ground.applyAsInt(x, z) - y) > ColonyBuilder.apart(areas, x, z)) {
+                        return false;
+                    }
+                }
             }
         }
         return true;

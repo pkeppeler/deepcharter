@@ -14,6 +14,10 @@ First Sounds asks that derivative works be made available to firstsounds.org. Th
 
 The water coming into a pod's cab (`pod/cab_leak`) and the three taps as its air runs low (`pod/air_low`) are original: synthesized by their recipes in [tools/sounds/recipes.py](tools/sounds/recipes.py), with no sample or recording as input, and listed by hash in [tools/sounds/manifest.json](tools/sounds/manifest.json).
 
+## The crashed lander coming down
+
+The crash of the lander in the salvage yard (`surface/lander_fall`) is original: synthesized by its recipe in [tools/sounds/recipes.py](tools/sounds/recipes.py), with no sample or recording as input, and listed by hash in [tools/sounds/manifest.json](tools/sounds/manifest.json).
+
 ## Ambience: First Sounds
 
 Faint fragments of the same recordings (and of four more) are heard in the dark of the layers: a syllable, a breath of a scale, half a word, a tuning fork surfacing from noise. [tools/sounds/ambience.py](tools/sounds/ambience.py) cuts and wears them for the depth they are heard at, and [tools/sounds/ambience.json](tools/sounds/ambience.json) records each source's hash and every cut. The Gamme de la Voix and Othello credits above cover their fragments; the others are credited here.

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.surface.LanderBlocks.Look;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -40,6 +41,12 @@ abstract class LanderBlock extends Block {
             BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
         LanderFall.disturbed(level, pos);
+    }
+
+    /** Only {@link LanderFall} schedules one: the block comes down. */
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        LanderFall.comeDown(level, pos, state);
     }
 
     /** Hull plate, by what it shows. */

@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the drone beds, {@code ambient.*}
  *   <li>the Lamp Hymn, {@code hymn.*} (#249)
  *   <li>the cave-in, {@code cave_in.*} (#1293)
+ *   <li>the crashed lander coming down, {@code lander.fall} (#471)
  *   <li>the chord of a machine coming online, {@code terminal.online} (#1267)
  *   <li>the gate breaker and the lamps coming on, {@code town.*} (#2198)
  *   <li>Hal keying his radio, {@code radio.hal} (#2203)
@@ -83,6 +84,7 @@ public enum DeepSound {
     BREACH_RUMBLE("breach.rumble"),
     BREACH_CROSS("breach.cross"),
     CAVE_IN_COLLAPSE("cave_in.collapse"),
+    LANDER_FALL("lander.fall"),
     SCANNER_PING("scanner.ping"),
     SCANNER_SWEEP("scanner.sweep"),
     UI_TYPEWRITER("ui.typewriter"),

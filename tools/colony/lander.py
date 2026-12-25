@@ -32,8 +32,10 @@ BELL, SKIRT, SHOULDER, CAP, TIP = -4.0, 0.5, 16.4, 21.4, 25.6
 BANDS = ((0.6, 2.0), (17.4, 18.8))  # painted red round the hull
 WINDOWS = (11.2, 13.7, 16.2)  # one straight line of round windows up each side
 HATCH = (7, 13)  # the rows of the hatch's sill and head
+PLUME = (15.5, -2.1, 1.25)  # how far up the axis the soot over the hatch reaches, how far aside of it, and its half width
 # The skin is ripped open on these rows, from this far aside of the axis to its edge: from under the hatch up into the pale hull.
-TEAR = {4: 4, 5: 3, 6: 3, 7: 4, 8: 4, 9: 4, 10: 4, 11: 4, 12: 4, 13: 4, 14: 3, 15: 3, 16: 4}
+TEAR = {4: 4, 5: 3, 6: 3, 7: 4, 8: 4, 9: 4, 10: 4, 11: 4, 12: 4, 13: 4, 14: 2, 15: 2, 16: 2, 17: 3, 18: 4}
+GLOW = (6, 9, 12, 15)  # the rows of the tear that the bay's light shows through, between its ribs
 HATCH_HALF = 3  # its frame stands this far either side of the axis, one block thick
 FACE = 4  # the blocks south and north of the axis that the hull's sides are flat on
 
@@ -120,9 +122,13 @@ def _torn(x: int, y: int, w: int) -> bool:
     return y in TEAR and w <= -2 and x - _round((y - FOOT) * SIN / COS) >= TEAR[y]
 
 
-def _soot(rng: random.Random, u: float, v: float) -> str:
-    """How burnt a pale plate is: black at the skirt and up the underside, grey past that, and clean well short of the windows."""
+def _soot(rng: random.Random, u: float, v: float, w: int) -> str:
+    """How burnt a pale plate is: black at the skirt and up the underside, grey past that, and black again over the hatch."""
     burn = (6.5 - v) / 6 + 0.55 * max(0.0, u / RADIUS) * (1 - v / 10) + rng.uniform(-0.18, 0.18)
+    # The bay burnt: a tongue of black up the hull from the hatch's head, clear of the windows, with clean plate either side.
+    top, middle, half = PLUME
+    if w < 0 and 6 < v < top and abs(u - middle) < half * (top + 2 - v) / (top - 6):
+        burn = 1.0 if abs(u - middle) < half * 0.6 else 0.5
     return "scorched" if burn > 0.72 else "sooty" if burn > 0.3 else "pale"
 
 
@@ -149,14 +155,35 @@ def _hull(p: Piece, rng: random.Random) -> None:
                         p.set(x, y, w, hull("frame"))
                 elif skin and _hatch(x, y, w) != "way":
                     look = "porthole" if (x, y, w) in windows else _look(x, y, w, v)
-                    p.set(x, y, w, hull(_soot(rng, u, v) if look == "pale" else look))
+                    p.set(x, y, w, hull(_soot(rng, u, v, w) if look == "pale" else look))
                 elif v < SKIRT + 1.3 or y in HATCH or v > SHOULDER - 1.3:
                     p.set(x, y, w, hull("frame"))
                 elif HATCH[0] < y < HATCH[1]:
                     _bay(p, rng, (x, y, w), u)
+    _lips(p)
     # The light on its nose still burns: without it the red cap is lost in the night, and the hull looks cut off short.
     x, y = _lean(0, TIP)
     p.set(x, y, 0, hull("lamp"))
+
+
+def _lips(p: Piece) -> None:
+    """The torn skin, peeled outward along the near edge of the tear: pale plates that catch the light, with the band's red among
+    them. The rows in GLOW show the bay's light behind the ribs."""
+    for y, aside in TEAR.items():
+        x = _round((y - FOOT) * SIN / COS) + aside
+        if HATCH[0] <= y <= HATCH[1]:
+            # Beside the hatch the strips curl off the ribs, so its frame stays whole.
+            if y % 2 and y < HATCH[1]:
+                p.set(x + 1, y, -FACE, hull("pale"))
+                p.set(x + 1, y, -FACE - 1, hull("pale"))
+        elif p.get(x - 1, y, -FACE) is not None:
+            p.set(x - 1, y, -FACE - 1, hull("red" if y < 6 else "pale"))
+            if y in (5, 14):
+                p.set(x, y, -FACE - 2, hull("red" if y < 6 else "pale"))
+        if y in GLOW:
+            behind = next((z for z in range(-FACE, 1) if p.get(x, y, z) is not None), None)
+            if behind is not None:
+                p.set(x, y, behind, hull("lamp"))
 
 
 def _look(x: int, y: int, w: int, v: float) -> str:
@@ -168,11 +195,14 @@ def _look(x: int, y: int, w: int, v: float) -> str:
 
 
 def _bay(p: Piece, rng: random.Random, at, u: float) -> None:
-    """The cargo bay, seen through the hatch: crates still on the deck, and one lamp still burning over them."""
+    """The cargo bay, seen through the hatch: crates still on the deck, high enough to show over the sill from the ground, and one lamp
+    still burning over them."""
     x, y, w = at
-    if y == HATCH[1] - 1 and w == -1 and abs(u) < 0.5:
+    if y == HATCH[1] - 1 and w == -2 and abs(u) < 0.5:
         p.set(*at, hull("lamp"))
-    elif w == -3 and abs(u) < 1.7 and y == HATCH[0] + 1:
+    elif w in (-3, -2) and y == HATCH[0] + 1:
+        p.set(*at, hull("frame"))
+    elif w == -3 and -2.0 < u < 1.3 and y == HATCH[0] + 2:
         p.set(*at, crate(rng.choice(("north", "south", "east", "west"))))
     elif w > 1 or abs(u) > 2.8:
         p.set(*at, hull("frame"))
@@ -247,6 +277,13 @@ def _canopy(p: Piece) -> None:
             hem = CANOPY_LENGTH - 1.6 * abs(gore % 1 - 0.5) * 2
             if d <= hem:
                 p.set(x, 1, z, canopy("pale" if int(gore) % 2 else "orange", d > hem - 1.5))
+    # Bundled up where the lines come down, so they read as its lines and not as stays.
+    for x in range(cx - 3, cx + 4):
+        for z in range(cz - 3, cz + 4):
+            d = stable(math.hypot(x - cx, z - cz))
+            for y in (1, 2):
+                if d < 4.2 - 1.4 * y and p.get(x, 0, z) is None:
+                    p.set(x, y, z, canopy("pale" if (x + z) % 4 == 0 else "orange", True))
     # Taut from the hull's underside, clear of the nose, so its point stands out against the sky.
     for z in (-1, 1):
         x, y = _lean(HARNESS[0], HARNESS[1])

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
+import io.github.pkeppeler.deepcharter.colony.ColonyEdge;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.CrashSite;
@@ -16,8 +17,10 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -29,13 +32,18 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -43,6 +51,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -62,8 +71,8 @@ public class CrashedLanderTest {
     /** The Haul Road's middle row, from the pad's centre (tools/colony/road.py). */
     private static final int ROAD = -6;
 
-    /** The most the ground under it may rise and fall: past this its banks would read as a quarry. */
-    private static final int MOST_RELIEF = 14;
+    /** The least of the road that has it in sight in any world: a few seconds' walk. */
+    private static final int LEAST_SEEN = 15;
 
     /** Where the test builds them, in the sample world: the foot of each, with room for either way round. */
     private static final int SITE_X = 171_056;
@@ -71,11 +80,23 @@ public class CrashedLanderTest {
     private static final int SOUTHERN_Z = 171_032;
     private static final int NORTHERN_Z = 171_096;
     private static final int GROUND = 70;
+
+    /** The stair's post, between the two, a chunk's edge under the stair's middle. */
+    private static final int STAIR_X = 171_044;
+
+    private static final int STAIR_Z = 171_070;
+
     /** Enough that a mean over the whole hull, of chances under one in a hundred, is within an item or so. */
     private static final int ROLLS = 20_000;
 
+    /** Within this many ticks of its last support going, all of it is down. */
+    private static final int FALL_TICKS = 30;
+
     /** A walker sees it from this far: the night's haze closes at 150 blocks. */
     private static final double SIGHT = 110;
+
+    /** The most the ground under it may lie off its level: a bank covers 12, and past a step or two more reads as a pit. */
+    private static final int MOST_OFF = 14;
 
     /** In sight for this many blocks of the road, about ten seconds' walk, counts as seen. */
     private static final int SEEN_FOR = 40;
@@ -91,12 +112,12 @@ public class CrashedLanderTest {
             "deepcharter:company_ration",
             "deepcharter:wax_cylinder");
 
-    private static CrashSitePlan plan(GameTestHelper helper) {
+    static CrashSitePlan plan(GameTestHelper helper) {
         return ColonyLayout.read(helper.getLevel().getServer()).crashSite().orElseThrow();
     }
 
     /** Every block of the wreck where {@code site} puts it, its cut ground and air too, worked out from the files. */
-    private static Map<BlockPos, BlockState> blocks(GameTestHelper helper, CrashSitePlan plan, CrashSite site) {
+    static Map<BlockPos, BlockState> blocks(GameTestHelper helper, CrashSitePlan plan, CrashSite site) {
         Map<BlockPos, BlockState> blocks = new HashMap<>();
         int side = site.mirrored() ? -1 : 1;
         for (ColonyLayout.Piece piece : plan.pieces()) {
@@ -118,95 +139,167 @@ public class CrashedLanderTest {
         return blocks;
     }
 
-    private static boolean ofTheWreck(BlockState state) {
+    static boolean ofTheWreck(BlockState state) {
         return LanderBlocks.is(state) || state.is(SurfaceBlocks.SALVAGE_CRATE);
     }
 
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE)
     public void everySeedHasAPlaceInTheYardClearOfTheRoadThePadAndTheTown(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        CrashSitePlan plan = plan(helper);
-        NoiseBasedChunkGenerator generator =
-                (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
-        int half = ColonyTuning.DEFAULT.padSize() / 2;
-        int margin = ColonyTuning.DEFAULT.edgeMargin();
-        int inSight = 0;
+        int seenWell = 0;
         for (int seed = 0; seed < SEEDS; seed++) {
+            Land land = Land.of(helper.getLevel(), seed, Optional.empty());
+            CrashSite site = placedClear(helper, land, seed);
+            int stretch = seenFrom(site, land.centre(), land.ground());
+            LOGGER.info(
+                    "[crashed-lander] seed {}: {} from the pad, {} blocks of road have it in sight, off a margin of {}",
+                    seed,
+                    site.foot().subtract(land.centre()),
+                    stretch,
+                    land.graded());
+            expect(helper, stretch >= LEAST_SEEN, "seed %s: only %s blocks of road have it in sight", seed, stretch);
+            seenWell += stretch >= SEEN_FOR ? 1 : 0;
+        }
+        expect(helper, seenWell >= SEEDS / 2, "only %s of %s seeds show it to a walker for long", seenWell, SEEDS);
+        helper.succeed();
+    }
+
+    /** The widest margin a pad is graded, on every side at once, still leaves it a place, in sight or not. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE)
+    public void theWidestMarginStillLeavesItAPlaceClearOfTheMargin(GameTestHelper helper) {
+        ColonyEdge.Side side =
+                new ColonyEdge.Side(ColonyTuning.DEFAULT.edgeMarginCap(), ColonyTuning.DEFAULT.edgeWobble());
+        for (int seed = 0; seed < SEEDS / 2; seed++) {
+            placedClear(
+                    helper,
+                    Land.of(helper.getLevel(), seed, Optional.of(new ColonyEdge.Margins(side, side, side, side))),
+                    seed);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A seed's land with its pad's margins graded, as the builder leaves it.
+     *
+     * @param graded the pad and its margins
+     * @param ground the height of the ground at a column
+     */
+    private record Land(BlockPos centre, BoundingBox graded, IntBinaryOperator ground) {
+        /** The generator is read this many blocks apart where it is graded, which takes a height for every column. */
+        private static final int COARSE = 6;
+
+        /** @param wanted the margins, or empty for those the pad would get there */
+        static Land of(ServerLevel level, int seed, Optional<ColonyEdge.Margins> wanted) {
+            NoiseBasedChunkGenerator generator =
+                    (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
             RandomState random = RandomState.create(
                     level.registryAccess().lookupOrThrow(Registries.NOISE),
                     seed * 7919L,
                     generator.generatorSettings().value());
+            Map<Long, Integer> read = new HashMap<>();
+            IntBinaryOperator natural = (x, z) -> read.computeIfAbsent(
+                    BlockPos.asLong(x, 0, z),
+                    key -> generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random) - 1);
             // The pad is a few chunks off the origin when the spawn is.
             BlockPos flat = new BlockPos(seed % 3 * 16 - 16, 0, seed % 4 * 16 - 24);
-            BlockPos centre = flat.atY(ground(generator, level, random, flat.getX(), flat.getZ()));
-            BoundingBox graded = new BoundingBox(
-                    centre.getX() - half - margin,
-                    0,
-                    centre.getZ() - half - margin,
-                    centre.getX() + half + margin,
-                    0,
-                    centre.getZ() + half + margin);
-            Map<Long, Integer> read = new HashMap<>();
-            Optional<CrashSite> chosen = CrashSite.choose(
-                    plan,
+            BlockPos centre = flat.atY(natural.applyAsInt(flat.getX(), flat.getZ()));
+            int pad = ColonyTuning.DEFAULT.padSize();
+            int minX = centre.getX() - pad / 2;
+            int minZ = centre.getZ() - pad / 2;
+            IntBinaryOperator coarse = (x, z) -> between(natural, x, z);
+            ColonyEdge.Margins margins = wanted.orElseGet(
+                    () -> ColonyEdge.margins(centre.getY(), minX, minZ, minX + pad - 1, minZ + pad - 1, coarse));
+            int west = minX - margins.west().width();
+            int north = minZ - margins.north().width();
+            int[][] before = new int[margins.sizeX()][margins.sizeZ()];
+            for (int i = 0; i < margins.sizeX(); i++) {
+                for (int j = 0; j < margins.sizeZ(); j++) {
+                    before[i][j] = coarse.applyAsInt(west + i, north + j);
+                }
+            }
+            int[][] slope = ColonyEdge.heights(before, margins, west, north, centre.getY());
+            BoundingBox graded =
+                    new BoundingBox(west, 0, north, west + margins.sizeX() - 1, 0, north + margins.sizeZ() - 1);
+            return new Land(
                     centre,
                     graded,
-                    centre.getZ() + ROAD,
-                    (x, z) -> read.computeIfAbsent(
-                            BlockPos.asLong(x, 0, z), key -> ground(generator, level, random, x, z)));
-            expect(helper, chosen.isPresent(), "seed %s has no place for the lander", seed);
-            CrashSite site = chosen.orElseThrow();
-            int stretch = seenFrom(
-                    site,
-                    centre,
-                    (x, z) -> read.computeIfAbsent(
-                            BlockPos.asLong(x, 0, z), key -> ground(generator, level, random, x, z)));
-            LOGGER.info(
-                    "[crashed-lander] seed {}: {} from the pad, {} blocks of road have it in sight",
+                    (x, z) -> graded.intersects(x, z, x, z) ? slope[x - west][z - north] : natural.applyAsInt(x, z));
+        }
+
+        /** The height at a column, evenly between the four round it that are read. */
+        private static int between(IntBinaryOperator natural, int x, int z) {
+            int west = Math.floorDiv(x, COARSE) * COARSE;
+            int north = Math.floorDiv(z, COARSE) * COARSE;
+            double east = (x - west) / (double) COARSE;
+            double south = (z - north) / (double) COARSE;
+            double near =
+                    natural.applyAsInt(west, north) * (1 - east) + natural.applyAsInt(west + COARSE, north) * east;
+            double far = natural.applyAsInt(west, north + COARSE) * (1 - east)
+                    + natural.applyAsInt(west + COARSE, north + COARSE) * east;
+            return (int) Math.round(near * (1 - south) + far * south);
+        }
+    }
+
+    /** The place chosen on {@code land}, which has to be in the yard, clear of the town's view, and off the margin. */
+    private static CrashSite placedClear(GameTestHelper helper, Land land, int seed) {
+        CrashSitePlan plan = plan(helper);
+        BlockPos centre = land.centre();
+        Optional<CrashSite> chosen = CrashSite.choose(plan, centre, land.graded(), centre.getZ() + ROAD, land.ground());
+        expect(helper, chosen.isPresent(), "seed %s has no place for the lander", seed);
+        CrashSite site = chosen.orElseThrow();
+        int half = ColonyTuning.DEFAULT.padSize() / 2;
+        for (BlockPos pos : blocks(helper, plan, site).keySet()) {
+            double fromOrigin = Math.hypot(pos.getX(), pos.getZ());
+            int fromTown = Math.abs(pos.getZ() - centre.getZ());
+            expect(
+                    helper,
+                    fromOrigin >= SurfaceTuning.DEFAULT.yardInner() - 1
+                            && fromOrigin <= SurfaceTuning.DEFAULT.yardOuter() + 1,
+                    "seed %s: %s is %.1f blocks out, off the yard's ring",
                     seed,
-                    site.foot().subtract(centre),
-                    stretch);
-            if (stretch >= SEEN_FOR) {
-                inSight++;
-            }
-            for (BlockPos pos : blocks(helper, plan, site).keySet()) {
-                double fromOrigin = Math.hypot(pos.getX(), pos.getZ());
-                int fromTown = Math.abs(pos.getZ() - centre.getZ());
-                expect(
-                        helper,
-                        fromOrigin >= SurfaceTuning.DEFAULT.yardInner() - 1
-                                && fromOrigin <= SurfaceTuning.DEFAULT.yardOuter() + 1,
-                        "seed %s: %s is %.1f blocks out, off the yard's ring",
-                        seed,
-                        pos,
-                        fromOrigin);
-                // Every sight line from the road, inside the pad's rows, to the town, inside them too, stays in them.
-                expect(helper, fromTown > half, "seed %s: %s stands between the road and the town", seed, pos);
-                expect(helper, !inColumns(graded, pos), "seed %s: %s is on the pad's margin", seed, pos);
-                expect(helper, site.covers(pos), "seed %s: %s is outside the ground the site covers", seed, pos);
-            }
-            int low = Integer.MAX_VALUE;
-            int high = Integer.MIN_VALUE;
-            for (BoundingBox area : site.areas()) {
-                for (int x = area.minX(); x <= area.maxX(); x += 5) {
-                    for (int z = area.minZ(); z <= area.maxZ(); z += 5) {
-                        int y = ground(generator, level, random, x, z);
-                        low = Math.min(low, y);
-                        high = Math.max(high, y);
+                    pos,
+                    fromOrigin);
+            // Every sight line from the road, inside the pad's rows, to the town, inside them too, stays in them.
+            expect(helper, fromTown > half, "seed %s: %s stands between the road and the town", seed, pos);
+            expect(helper, site.covers(pos), "seed %s: %s is outside the ground the site covers", seed, pos);
+        }
+        int y = site.foot().getY();
+        int bank = ColonyTuning.DEFAULT.haulRoadBank();
+        for (BoundingBox area : site.areas()) {
+            for (int x = area.minX() - bank; x <= area.maxX() + bank; x++) {
+                for (int z = area.minZ() - bank; z <= area.maxZ() + bank; z++) {
+                    if (land.graded().intersects(x, z, x, z)) {
+                        int apart = apart(site.areas(), x, z);
+                        int off = Math.abs(land.ground().applyAsInt(x, z) - y);
+                        expect(helper, apart > 0, "seed %s: it levels the margin at %s, %s", seed, x, z);
+                        expect(helper, off <= apart, "seed %s: its bank cuts the margin at %s, %s", seed, x, z);
                     }
                 }
             }
-            expect(helper, high - low <= MOST_RELIEF, "seed %s: its ground spans %s to %s", seed, low, high);
+            for (int x = area.minX(); x <= area.maxX(); x += 5) {
+                for (int z = area.minZ(); z <= area.maxZ(); z += 5) {
+                    int off = Math.abs(land.ground().applyAsInt(x, z) - y);
+                    expect(
+                            helper,
+                            off <= MOST_OFF,
+                            "seed %s: its ground is %s off its level at %s, %s",
+                            seed,
+                            off,
+                            x,
+                            z);
+                }
+            }
         }
-        expect(helper, inSight >= SEEDS * 3 / 4, "only %s of %s seeds show it to a walker", inSight, SEEDS);
-        helper.succeed();
+        return site;
     }
 
-    private static boolean inColumns(BoundingBox box, BlockPos pos) {
-        return pos.getX() >= box.minX()
-                && pos.getX() <= box.maxX()
-                && pos.getZ() >= box.minZ()
-                && pos.getZ() <= box.maxZ();
+    /** How many columns off the nearest of {@code areas} a column is, along the longer side: 0 in one. */
+    private static int apart(List<BoundingBox> areas, int x, int z) {
+        return areas.stream()
+                .mapToInt(area -> Math.max(
+                        Math.max(area.minX() - x, x - area.maxX()), Math.max(area.minZ() - z, z - area.maxZ())))
+                .map(apart -> Math.max(apart, 0))
+                .min()
+                .orElseThrow();
     }
 
     /**
@@ -231,10 +324,6 @@ public class CrashedLanderTest {
             seen += clear ? 5 : 0;
         }
         return seen;
-    }
-
-    private static int ground(NoiseBasedChunkGenerator generator, ServerLevel level, RandomState random, int x, int z) {
-        return generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random) - 1;
     }
 
     @GameTest
@@ -282,12 +371,12 @@ public class CrashedLanderTest {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 250)
     public void southOfTheRoadItStandsWholeAndNothingIsLeftHangingWhenItsFootingGoes(GameTestHelper helper) {
         standsAndFalls(helper, SOUTHERN_Z, 1);
     }
 
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 250)
     public void northOfTheRoadItStandsWholeAndNothingIsLeftHangingWhenItsFootingGoes(GameTestHelper helper) {
         standsAndFalls(helper, NORTHERN_Z, -1);
     }
@@ -329,7 +418,18 @@ public class CrashedLanderTest {
                     mock.player().gameMode.destroyBlock(pos);
                 }
             }
-            helper.runAfterDelay(2, () -> {
+            int[] staged = {0};
+            helper.runAfterDelay(FALL_TICKS / 3, () -> {
+                List<BlockPos> left = wreck.stream()
+                        .filter(pos -> ofTheWreck(level.getBlockState(pos)))
+                        .toList();
+                int highest = left.stream().mapToInt(BlockPos::getY).max().orElse(0);
+                staged[0] = left.size();
+                expect(helper, highest > GROUND + 10, "a third of the way down, its top is at %s", highest);
+                expect(helper, highest < GROUND + 24, "a third of the way down, its top still stands at %s", highest);
+            });
+            helper.runAfterDelay(FALL_TICKS, () -> {
+                expect(helper, staged[0] > 0, "it was gone at once");
                 List<BlockPos> hanging = wreck.stream()
                         .filter(pos -> ofTheWreck(level.getBlockState(pos)))
                         .toList();
@@ -356,6 +456,104 @@ public class CrashedLanderTest {
                 && under.isFaceSturdy(level, pos.below(), Direction.UP);
     }
 
+    /**
+     * What is coming down is saved with its chunk, so a stop or an unload half way leaves nothing hanging: a stair of
+     * struts down from a post, its far end in another chunk, which nothing but the fall has touched.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aFallHalfWayIsSavedWithItsChunk(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos post = new BlockPos(STAIR_X, GROUND + 30, STAIR_Z);
+        List<BlockPos> stair = new ArrayList<>();
+        for (int i = 0; i < 24; i++) {
+            stair.add(post.offset(i, 1 - i, 0));
+        }
+        BlockPos end = stair.getLast();
+        MockPlayer mock = MockPlayers.join(helper, "stopper");
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(post, end), () -> {
+            level.setBlockAndUpdate(post, SurfaceBlocks.REGOLITH_ROCK.defaultBlockState());
+            stair.forEach(pos -> level.setBlockAndUpdate(pos, LanderBlocks.HULL.defaultBlockState()));
+            LevelChunk far = level.getChunkAt(end); // sync-load: awaited above
+            expect(
+                    helper,
+                    !far.getPos().equals(level.getChunkAt(post).getPos()),
+                    "the stair is in one chunk"); // sync-load: awaited above
+            far.tryMarkSaved();
+            mock.player().setGameMode(GameType.SURVIVAL);
+            mock.player().gameMode.destroyBlock(stair.getFirst());
+            helper.runAfterDelay(2, () -> {
+                List<BlockPos> left = stair.stream()
+                        .filter(pos -> far.getPos().equals(ChunkPos.containing(pos)))
+                        .filter(pos -> LanderBlocks.is(level.getBlockState(pos)))
+                        .toList();
+                expect(helper, left.contains(end), "the far end is down already");
+                expect(helper, far.isUnsaved(), "a stop now would not save that the far end is falling");
+                CompoundTag saved = SerializableChunkData.copyOf(level, far).write();
+                Set<BlockPos> falling = new HashSet<>();
+                Objects.requireNonNull(SerializableChunkData.parse(level, level.palettedContainerFactory(), saved))
+                        .packedTicks()
+                        .blocks()
+                        .forEach(tick -> falling.add(tick.pos()));
+                expect(helper, falling.containsAll(left), "of %s only %s would go on falling", left, falling);
+            });
+            helper.runAfterDelay(FALL_TICKS, () -> {
+                List<BlockPos> hanging = stair.stream()
+                        .filter(pos -> LanderBlocks.is(level.getBlockState(pos)))
+                        .toList();
+                expect(helper, hanging.isEmpty(), "left hanging: %s", hanging);
+                level.getEntitiesOfClass(ItemEntity.class, new AABB(post).inflate(30))
+                        .forEach(ItemEntity::discard);
+                level.setBlockAndUpdate(post, Blocks.AIR.defaultBlockState());
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * A second cut into what is coming down drops nothing twice and holds nothing up: 32 crates round a post, which
+     * give a plank to three each.
+     */
+    @GameTest(maxTicks = 60)
+    public void aSecondCutHalfWayDownDropsNothingTwice(GameTestHelper helper) {
+        int crates = 0;
+        helper.setBlock(new BlockPos(3, 0, 3), SurfaceBlocks.REGOLITH_ROCK);
+        for (int y = 1; y < 8; y++) {
+            helper.setBlock(new BlockPos(3, y, 3), LanderBlocks.STRUT);
+            for (BlockPos pos : BlockPos.betweenClosed(2, y, 2, 4, y, 4)) {
+                if (y > 3 && (pos.getX() != 3 || pos.getZ() != 3)) {
+                    helper.setBlock(pos, SurfaceBlocks.SALVAGE_CRATE);
+                    crates++;
+                }
+            }
+        }
+        int round = crates;
+        MockPlayer mock = MockPlayers.join(helper, "second-cut");
+        mock.player().setGameMode(GameType.SURVIVAL);
+        mock.player().gameMode.destroyBlock(helper.absolutePos(new BlockPos(3, 1, 3)));
+        helper.runAfterDelay(2, () -> {
+            expect(helper, helper.getBlockState(new BlockPos(2, 4, 2)).is(SurfaceBlocks.SALVAGE_CRATE), "all down");
+            expect(helper, helper.getBlockState(new BlockPos(2, 7, 2)).isAir(), "none down");
+            mock.player().gameMode.destroyBlock(helper.absolutePos(new BlockPos(3, 4, 3)));
+            mock.player().gameMode.destroyBlock(helper.absolutePos(new BlockPos(2, 4, 2)));
+        });
+        helper.runAfterDelay(FALL_TICKS, () -> {
+            for (int y = 1; y < 8; y++) {
+                for (BlockPos pos : BlockPos.betweenClosed(2, y, 2, 4, y, 4)) {
+                    expect(helper, helper.getBlockState(pos).isAir(), "%s hangs", pos);
+                }
+            }
+            int planks = helper
+                    .getLevel()
+                    .getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(3))
+                    .stream()
+                    .filter(drop -> id(drop.getItem()).equals("minecraft:oak_planks"))
+                    .mapToInt(drop -> drop.getItem().getCount())
+                    .sum();
+            expect(helper, planks >= round && planks <= 3 * round, "%s crates gave %s planks", round, planks);
+            helper.succeed();
+        });
+    }
+
     /** One break takes the panel round it and no more, and the rest, which still stands, stays. */
     @GameTest
     public void aBreakTakesThePanelRoundItAndTheRestStands(GameTestHelper helper) {
@@ -378,6 +576,16 @@ public class CrashedLanderTest {
             }
             helper.succeed();
         });
+    }
+
+    /** A piston would leave a lamp or a window hanging. */
+    @GameTest
+    public void aPistonMovesNoneOfIt(GameTestHelper helper) {
+        for (Block block : List.of(LanderBlocks.HULL, LanderBlocks.STRUT, LanderBlocks.CANOPY)) {
+            PushReaction reaction = block.defaultBlockState().getPistonPushReaction();
+            expect(helper, reaction == PushReaction.IMMOVEABLE, "%s is %s to a piston", block, reaction);
+        }
+        helper.succeed();
     }
 
     /** A strut turned over in the mirror runs the other way, so the northern wreck's legs and braces join up. */

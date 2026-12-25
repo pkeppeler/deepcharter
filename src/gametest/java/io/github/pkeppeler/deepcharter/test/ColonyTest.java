@@ -17,6 +17,9 @@ import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.colony.CrashSite;
+import io.github.pkeppeler.deepcharter.colony.CrashSiteData;
+import io.github.pkeppeler.deepcharter.colony.CrashSitePlan;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
@@ -24,6 +27,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlockEntity;
@@ -87,6 +91,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.AABB;
@@ -1017,6 +1022,95 @@ public class ColonyTest {
                         LevelData.RespawnData.of(spawn.dimension(), spawn.pos(), spawn.yaw(), spawn.pitch()));
             }
         });
+    }
+
+    /**
+     * The build itself chooses the crashed lander's place and sets it down (#471), once: a build run again leaves the
+     * same wreck in the same place, and one that stopped after the place was saved and before anything was set down
+     * finishes there.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    public void aBuildInAYardSetsTheCrashedLanderDownOnceAndAStoppedOneFinishesIt(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        ServerLevel level = server.overworld();
+        ColonySite.Placed colony = placed(helper);
+        CrashSitePlan plan = CrashedLanderTest.plan(helper);
+        whenThePadTicks(helper, colony, () -> {
+            AbsoluteWrites.restoreOnFinish(helper);
+            var spawn = server.getRespawnData();
+            WorldData.with(
+                    server, CrashSiteData.TYPE, CrashSiteData.TYPE.constructor().get(), () -> {
+                        try {
+                            rebuildInAYard(helper, server, false);
+                            CrashSite site = CrashSite.of(server)
+                                    .orElseThrow(
+                                            () -> failure(helper, "a build in a yard chose no place for the lander"));
+                            expectOneLander(helper, level, plan, site);
+
+                            rebuildInAYard(helper, server, true);
+                            if (!CrashSite.of(server).equals(Optional.of(site))) {
+                                throw failure(helper, "a build run again moved the lander: %s", CrashSite.of(server));
+                            }
+                            expectOneLander(helper, level, plan, site);
+
+                            // Across the road from where the first build chose, so only the saved place can put it
+                            // there.
+                            BlockPos centre = colony.center();
+                            CrashSite across = CrashSite.at(
+                                    plan,
+                                    site.foot()
+                                            .atY(site.foot().getY())
+                                            .offset(
+                                                    0,
+                                                    0,
+                                                    2
+                                                            * (centre.getZ()
+                                                                    - site.foot()
+                                                                            .getZ())),
+                                    site.mirrored() ? 1 : -1);
+                            CrashSiteData stopped =
+                                    CrashSiteData.TYPE.constructor().get();
+                            stopped.choose(across);
+                            WorldData.replace(server, CrashSiteData.TYPE, stopped);
+                            rebuildInAYard(helper, server, true);
+                            expectOneLander(helper, level, plan, across);
+                        } finally {
+                            server.setRespawnData(LevelData.RespawnData.of(
+                                    spawn.dimension(), spawn.pos(), spawn.yaw(), spawn.pitch()));
+                        }
+                    });
+        });
+    }
+
+    private static void rebuildInAYard(GameTestHelper helper, MinecraftServer server, boolean edgeGraded) {
+        WorldData.with(
+                server,
+                ColonySite.TYPE,
+                unfinishedCopy(server, edgeGraded),
+                () -> SalvageLots.inAYard(() -> {
+                    if (!ColonyBuilder.buildIfNeeded(server)) {
+                        throw failure(helper, "an unfinished colony should be built again");
+                    }
+                }));
+    }
+
+    /** Every block of the wreck where {@code site} puts it, and no other block of one over its ground. */
+    private static void expectOneLander(GameTestHelper helper, ServerLevel level, CrashSitePlan plan, CrashSite site) {
+        Map<BlockPos, BlockState> wanted = CrashedLanderTest.blocks(helper, plan, site);
+        wanted.forEach((pos, state) -> {
+            if (!level.getBlockState(pos).equals(state)) {
+                throw failure(helper, "at %s there is %s, not %s", pos, level.getBlockState(pos), state);
+            }
+        });
+        int y = site.foot().getY();
+        for (BoundingBox area : site.areas()) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(area.minX(), y - 4, area.minZ(), area.maxX(), y + 32, area.maxZ())) {
+                if (CrashedLanderTest.ofTheWreck(level.getBlockState(pos)) && !wanted.containsKey(pos)) {
+                    throw failure(helper, "a second wreck's block stands at %s", pos);
+                }
+            }
+        }
     }
 
     /**

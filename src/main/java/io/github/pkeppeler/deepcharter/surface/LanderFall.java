@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.surface;
 
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -13,9 +14,15 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -23,9 +30,13 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * How the crashed lander and the mast come apart (#471). A player who breaks one block takes the panel round it, so a
- * hull of hundreds of blocks is some dozens of breaks. What then joins nothing that stands on the ground falls at the
- * end of the tick, the crates of the cargo bay with it, so no piece is left in the air. Each block that goes, by hand
- * or by falling, rolls its own loot table once, so no way of taking the wreck apart gives more than another.
+ * hull of hundreds of blocks is some dozens of breaks. At the end of the tick, what is then joined to no block that
+ * stands on the ground comes down, from the top over about a second, the crates of the cargo bay with it. Each block
+ * that a hand takes or that comes down rolls its own loot table once.
+ *
+ * <p>Every block that comes down has a scheduled tick of its own, set all at once. The chunk saves those, so a stop or
+ * an unload half way finishes the fall when the chunk next ticks; and a block that is gone by then, by a hand or a
+ * blast, has nothing left to tick.
  */
 final class LanderFall {
     /** A panel is the blocks of the same kind joined to the one broken, this many blocks from it each way. */
@@ -34,8 +45,28 @@ final class LanderFall {
     /** More than the lander and the mast hold together: a search that reaches it stops and lets everything stand. */
     private static final int MOST_BLOCKS = 4096;
 
-    /** One in this many of the blocks that fall shows and sounds its break: all of them would be a wall of noise. */
-    private static final int SHOWN_EVERY = 8;
+    /** Ticks each row of blocks goes after the one over it: the lander's 28 rows take a little over a second. */
+    private static final double TICKS_A_ROW = 0.8;
+
+    /** A part of at least this many blocks comes down with a crash; a rail or a plate only breaks. */
+    private static final int CRASH_BLOCKS = 60;
+
+    /** One in this many of the blocks that come down throws debris, and one in {@link #HEARD_EVERY} sounds its break. */
+    private static final int SHOWN_EVERY = 3;
+
+    private static final int HEARD_EVERY = 48;
+
+    /** One in this many is seen to fall: all of them would be a thousand entities at once. */
+    private static final int FALLS_EVERY = 5;
+
+    /** A block this near the ground throws up dust as it goes. */
+    private static final int DUST_REACH = 4;
+
+    /** One in this many of the blocks a panel takes shows and sounds its break. */
+    private static final int PANEL_SHOWN_EVERY = 8;
+
+    /** The crash carries over the yard: {@code 16 x} this many blocks. */
+    private static final float CRASH_VOLUME = 4;
 
     /** Where a block went this tick, by level. */
     private static final Map<ResourceKey<Level>, Set<BlockPos>> DISTURBED = new HashMap<>();
@@ -44,7 +75,9 @@ final class LanderFall {
 
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(LanderFall::settle);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> DISTURBED.clear());
+        // A break can land between the last tick and the stop. What it lets go of is scheduled, and saved with the
+        // world.
+        ServerLifecycleEvents.SERVER_STOPPING.register(LanderFall::settle);
     }
 
     /** A block of the wreck went from {@code pos}: what it held up is looked at when the tick ends. */
@@ -63,7 +96,6 @@ final class LanderFall {
         while (!queue.isEmpty()) {
             for (BlockPos next : around(queue.poll())) {
                 if (pos.distChessboard(next) <= PANEL_REACH
-                        && level.isLoaded(next)
                         && level.getBlockState(next).is(state.getBlock())
                         && panel.add(next)) {
                     queue.add(next);
@@ -86,19 +118,16 @@ final class LanderFall {
                 fall(level, gone);
             }
         });
-        // What fell held up nothing more: a whole joined part falls at once.
-        DISTURBED.clear();
     }
 
     private static void fall(ServerLevel level, Set<BlockPos> gone) {
         Set<BlockPos> seen = new HashSet<>();
         for (BlockPos from : gone) {
             for (BlockPos next : around(from)) {
-                if (level.isLoaded(next) && LanderBlocks.is(level.getBlockState(next)) && !seen.contains(next)) {
+                if (LanderBlocks.is(level.getBlockState(next)) && !seen.contains(next)) {
                     List<BlockPos> part = joined(level, next, seen);
-                    if (part.size() < MOST_BLOCKS
-                            && part.stream().noneMatch(pos -> !level.isLoaded(pos) || stands(level, pos))) {
-                        take(level, part, true);
+                    if (part.size() < MOST_BLOCKS && part.stream().noneMatch(pos -> stands(level, pos))) {
+                        letGo(level, part);
                     }
                 }
             }
@@ -107,7 +136,7 @@ final class LanderFall {
 
     /**
      * Every block of the wreck joined to {@code start} by a face, an edge or a corner, with the crates among them. A
-     * cell in a chunk that is not loaded is joined too, which keeps the part standing.
+     * chunk of it that is not loaded is loaded: what is cut from the ground at one end comes down whole.
      */
     private static List<BlockPos> joined(ServerLevel level, BlockPos start, Set<BlockPos> seen) {
         List<BlockPos> part = new ArrayList<>();
@@ -117,11 +146,8 @@ final class LanderFall {
         while (!queue.isEmpty() && part.size() < MOST_BLOCKS) {
             BlockPos pos = queue.poll();
             part.add(pos);
-            if (!level.isLoaded(pos)) {
-                continue;
-            }
             for (BlockPos next : around(pos)) {
-                if ((!level.isLoaded(next) || partOfTheWreck(level.getBlockState(next))) && seen.add(next)) {
+                if (partOfTheWreck(level.getBlockState(next)) && seen.add(next)) {
                     queue.add(next);
                 }
             }
@@ -140,15 +166,79 @@ final class LanderFall {
         return !partOfTheWreck(under) && under.isFaceSturdy(level, below, Direction.UP);
     }
 
-    private static void take(ServerLevel level, Iterable<BlockPos> cells, boolean drops) {
+    /**
+     * Schedules every block of {@code part} to come down, the highest first. A block that is coming down already keeps
+     * its time, so a second break into a part that is falling neither holds it up nor drops anything twice.
+     */
+    private static void letGo(ServerLevel level, List<BlockPos> part) {
+        int top = part.stream().mapToInt(BlockPos::getY).max().orElseThrow();
+        boolean falling = false;
+        for (BlockPos pos : part) {
+            Block block = level.getBlockState(pos).getBlock();
+            falling |= level.getBlockTicks().hasScheduledTick(pos, block);
+            level.scheduleTick(pos, block, 1 + (int) ((top - pos.getY()) * TICKS_A_ROW));
+            // A scheduled tick alone does not have its chunk saved.
+            level.getChunkAt(pos).markUnsaved();
+        }
+        if (part.size() >= CRASH_BLOCKS && !falling) {
+            BlockPos middle = part.get(part.size() / 2);
+            level.playSound(null, middle, DeepSound.LANDER_FALL.event(), SoundSource.BLOCKS, CRASH_VOLUME, 1);
+        }
+    }
+
+    /**
+     * The scheduled tick of a block that comes down: its salvage drops from where it was, and it is gone, thrown as
+     * debris or seen to fall. What falls lands as nothing: it sets no block, drops no item and hurts no one.
+     */
+    static void comeDown(ServerLevel level, BlockPos pos, BlockState state) {
+        Block.dropResources(state, level, pos);
+        RandomSource random = level.getRandom();
+        if (random.nextInt(FALLS_EVERY) == 0) {
+            FallingBlockEntity falling = FallingBlockEntity.fall(level, pos, state);
+            falling.disableDrop();
+            falling.dropItem = false;
+        } else {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            if (random.nextInt(HEARD_EVERY) == 0) {
+                level.levelEvent(BREAK_EVENT, pos, Block.getId(state));
+            } else if (random.nextInt(SHOWN_EVERY) == 0) {
+                scatter(level, new BlockParticleOption(ParticleTypes.BLOCK, state), pos, 8);
+            }
+        }
+        raiseDust(level, pos);
+    }
+
+    /** Dust off the ground under {@code pos}, if it is near and nothing of the wreck is between. */
+    private static void raiseDust(ServerLevel level, BlockPos pos) {
+        BlockPos.MutableBlockPos under = pos.mutable();
+        for (int down = 0; down < DUST_REACH; down++) {
+            BlockState ground = level.getBlockState(under.move(Direction.DOWN));
+            if (ground.isAir()) {
+                continue;
+            }
+            if (!partOfTheWreck(ground)) {
+                scatter(level, new BlockParticleOption(ParticleTypes.DUST_PILLAR, ground), under.above(), 6);
+                scatter(level, ParticleTypes.CLOUD, under.above(), 3);
+            }
+            return;
+        }
+    }
+
+    private static void scatter(ServerLevel level, ParticleOptions debris, BlockPos pos, int count) {
+        level.sendParticles(
+                debris, true, false, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, count, 0.4, 0.4, 0.4, 0.1);
+    }
+
+    /** Breaks the blocks of a panel at once, the first of them with the sound and debris of a break. */
+    private static void take(ServerLevel level, Set<BlockPos> panel, boolean drops) {
         int shown = 0;
-        for (BlockPos pos : cells) {
+        for (BlockPos pos : panel) {
             BlockState state = level.getBlockState(pos);
             if (drops) {
                 Block.dropResources(state, level, pos);
             }
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-            if (shown++ % SHOWN_EVERY == 0) {
+            if (shown++ % PANEL_SHOWN_EVERY == 0) {
                 level.levelEvent(BREAK_EVENT, pos, Block.getId(state));
             }
         }
