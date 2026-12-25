@@ -811,8 +811,8 @@ public class PodDrillTest {
     }
 
     /**
-     * #2267: a hold from before the bays shrank loses all that is drilled, ore too, and says what the bay takes, what it
-     * holds and how many stacks have to go: freeing one slot, as a full hold's line says, would not help.
+     * #2267: a hold from before the bays shrank loses all that is drilled, ore too, and says what the bay takes, what
+     * it holds and how many stacks have to go: freeing one slot, as a full hold's line says, would not help.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aHoldOverItsBaysSizeSaysWhatWasLostAndHowMuchHasToGo(GameTestHelper helper) {

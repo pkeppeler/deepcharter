@@ -32,8 +32,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "part-effects" (#2267): the upgrade terminal says what the next cargo bay, engine and heat shield
  * do for a Prospector with tier 2 parts, the share of its weight that a tier 3 bay leaves on the rotor and the gas that
- * a tier 3 shield soaks among them. Then the pod screen of the same pod, with more in its hold than the bay takes, as in
- * a world from before the bays got smaller, says why a stack does not go in.
+ * a tier 3 shield soaks among them. Then the pod screen of the same pod, with more in its hold than the bay takes, as
+ * in a world from before the bays got smaller, says why a stack does not go in.
  */
 public class PartEffectsScenario extends EvidenceScenario {
     private static final List<ComponentTrack> TRACKS =

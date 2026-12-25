@@ -124,8 +124,8 @@ public final class SpecSheets {
 
     /**
      * The figure a track is rated for at {@code tier}: its first {@link UpgradeStat}, the one model of per-tier figures
-     * the upgrade terminal reads too, so the sheet and the terminal cannot disagree, with the {@link UpgradeStat#extra} of a
-     * tier that has one. The spoil hopper has no figure.
+     * the upgrade terminal reads too, so the sheet and the terminal cannot disagree, with the
+     * {@link UpgradeStat#extra} of a tier that has one. The spoil hopper has no figure.
      */
     private static Component tierFigure(ComponentTrack track, int tier) {
         String key = KEY + "value." + track.id();
