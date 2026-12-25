@@ -33,9 +33,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Evidence scenario "columnar-use" (#504): what a player does at a wall of layer 3's columns. A room in solid basalt,
- * one wall of it the generated lining: the block outline and half-way cracks on a column and on the groove beside it,
- * what hangs on the wall and the roof, and the overgrowth's film on both, seen flat. Then the recording:
+ * Evidence scenario "columnar-use" (#504): what a player does at a wall of layer 3's columns. A room in solid
+ * basalt, one wall of it the generated lining: the block outline and half-way cracks on a column and on the groove
+ * beside it, what hangs on the wall and the roof, and the overgrowth's film on both, seen flat. Then the recording:
  * down a dug shaft, looking down it and then across it, and once more from a pilot's seat.
  */
 public class ColumnarUseScenario extends EvidenceScenario {

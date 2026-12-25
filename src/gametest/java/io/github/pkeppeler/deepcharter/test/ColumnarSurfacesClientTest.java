@@ -28,13 +28,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client GameTest for #504: nothing shows through layer 3's rock. A wall of it stands across a room whose far side is
- * lit magenta, and no pixel of that colour may reach the camera, straight on or along the wall: generated columns one
- * and two blocks thick, the core a drill leaves between two shafts, blocks that meet only along an edge, and columns
- * beside ore and a placed block, dry, flooded, and by ambient light. The wall with a block taken out is the control.
- * The core a shaft lays open shows columns that run on
- * from block to block, in its zone's colour, one inside the rock draws nothing, and one beside
- * buried lava draws its cube's face.
+ * Client GameTest for #504: nothing shows through layer 3's rock. A wall of it stands across a room whose far side
+ * is lit magenta, and no pixel of that colour may reach the camera, straight on or along the wall: generated columns
+ * one and two blocks thick, the core a drill leaves between two shafts, blocks that meet only along an edge, and
+ * columns beside ore and a placed block, dry, flooded, and by ambient light. The wall with a block taken out is the
+ * control. The core a shaft lays open shows columns that run on from block to block, in its zone's colour, one
+ * inside the rock draws nothing, and one beside buried lava draws its cube's face.
  */
 public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarSurfacesClientTest.class);
