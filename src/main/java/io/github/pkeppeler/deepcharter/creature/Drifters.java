@@ -24,6 +24,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -317,10 +318,11 @@ public final class Drifters {
                 tuning.perSource() + (alarm ? DrifterTuning.DEFAULT.alarm().extraEach() : 0);
         int room = Math.min(tuning.zoneCap().get(zone.get().index()), perSource * sourcesInZone);
         // entity-query: a drifter is not saved (CreatureRegistry noSave), so it lives exactly while its chunk is loaded
-        // and the query sees every one; the count is of drifters that act
+        // and the query sees every one; the count is of drifters that act, not of the torn body of one that has burst
         List<? extends Drifter> alive = level.getEntities(
                 CreatureRegistry.DRIFTER,
-                drifter -> DrifterAlarm.Zone.at(level, drifter.getBlockY()).equals(zone));
+                drifter -> drifter.isAlive()
+                        && DrifterAlarm.Zone.at(level, drifter.getBlockY()).equals(zone));
         if (alive.size() >= room) {
             return;
         }
@@ -368,7 +370,10 @@ public final class Drifters {
         return Optional.empty();
     }
 
-    /** Whether a bladder's box, with its feet at {@code pos}, is all open air or gas. */
+    /**
+     * Whether the entity type's box, with its feet at {@code pos}, is all open air or gas: room for any form and what
+     * hangs below it, so that where one appears does not depend on its form.
+     */
     private static boolean room(ServerLevel level, BlockPos pos) {
         AABB box = CreatureRegistry.DRIFTER.getDimensions().makeBoundingBox(Vec3.atBottomCenterOf(pos));
         LoadedBlocks blocks = new LoadedBlocks(level);
@@ -379,22 +384,23 @@ public final class Drifters {
         });
     }
 
-    /** Whether a person's or a pod's box touches the drifter's, for the burst: a query round a drifter that ticks. */
-    static boolean touched(ServerLevel level, Drifter drifter) {
+    /**
+     * The people and the pods within {@code margin} blocks of setting the drifter off: 0 for the burst, more for the
+     * swell before it. A query round a drifter that ticks.
+     */
+    static List<Entity> within(ServerLevel level, Drifter drifter, double margin) {
         DrifterTuning tuning = DrifterTuning.DEFAULT;
-        AABB skin = drifter.getBoundingBox().inflate(tuning.touchBlocks());
-        AABB beside = drifter.getBoundingBox().inflate(tuning.drilledBeside());
+        AABB skin = drifter.getBoundingBox().inflate(tuning.touchBlocks() + margin);
+        AABB beside = drifter.getBoundingBox().inflate(tuning.drilledBeside() + margin);
         // entity-query: round a drifter that ticks, so its chunk is loaded; a pod or person it does not see is not
         // near it
-        boolean pod = !level.getEntitiesOfClass(
-                        PodEntity.class,
-                        beside,
-                        near -> !Wrecks.isWreck(near)
-                                && (near.drilling() || near.getBoundingBox().intersects(skin)))
-                .isEmpty();
+        List<Entity> found = new ArrayList<>(level.getEntitiesOfClass(
+                PodEntity.class,
+                beside,
+                near -> !Wrecks.isWreck(near)
+                        && (near.drilling() || near.getBoundingBox().intersects(skin))));
         // entity-query: as above
-        return pod
-                || !level.getEntitiesOfClass(Player.class, skin, person -> !person.isSpectator())
-                        .isEmpty();
+        found.addAll(level.getEntitiesOfClass(Player.class, skin, person -> !person.isSpectator()));
+        return found;
     }
 }

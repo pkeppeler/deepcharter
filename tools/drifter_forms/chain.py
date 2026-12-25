@@ -13,6 +13,8 @@ from drifter_forms.kit import Cube
 from stable_floats import stable
 
 IDENT = "chain"
+# The box round the middle of the string in blocks, and what of the model hangs below it (`DrifterTuning.Body`).
+BOX = kit.Box(1.2, 1.2, 1.03)
 SEED = 3301
 SIZE = 512
 BULBS = 8
@@ -178,8 +180,10 @@ def add_head(model):
 
 
 def build():
-    model = kit.Model(IDENT, SIZE, (3, 4, 1.4))
-    model.bone("root", None, (0, 0, 0))
+    model = kit.Model(IDENT, SIZE, (3, 4, 1.4), BOX.hang * 16)
+    # The root turns and grows about the middle of the string.
+    model.bone("root", None, (0, 26.0, 0))
+    model.bone(kit.GLOW, "root", (0, 0, 0))
     for i in range(BULBS):
         add_link(model, i)
     for i in range(BULBS - 1):
@@ -217,4 +221,6 @@ def animations(period, bob, sway, flap):
 
 
 def files():
-    return build(), kit.animations_json(IDENT, animations(3.6, 0.9, 2.6, 6.0), animations(1.6, 1.6, 4.4, 12.0))
+    return build(), kit.animations_json(
+        IDENT, animations(3.6, 0.9, 2.6, 6.0), animations(1.6, 1.6, 4.4, 12.0), kit.plain_swell("root"), kit.plain_burst("root")
+    )

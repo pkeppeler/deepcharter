@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
+import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import io.github.pkeppeler.deepcharter.creature.Drifters;
 import io.github.pkeppeler.deepcharter.creature.SporeClouds;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
@@ -46,6 +47,8 @@ public class DrifterTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrifterTest.class);
     private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final DrifterTuning TUNING = DrifterTuning.DEFAULT;
+    private static final double GAS_RADIUS =
+            TUNING.body(DrifterVariant.JELLYFISH).gasRadius();
     /** Ticks a test waits for the noise to be heard, a look every {@link DrifterTuning.Noise#lookTicks}, and a margin for a loaded runner. */
     private static final int HEAR_TICKS = 30;
     /** Ticks a walker walks the Basin, each look of which runs a spawn check on what it heard. */
@@ -317,7 +320,7 @@ public class DrifterTest {
             if (arena == null) {
                 return;
             }
-            expect(helper, !drifter[0].isRemoved(), "a drifter burst in a quiet room");
+            expect(helper, !drifter[0].hasBurst(), "a drifter burst in a quiet room");
             expect(helper, !drifter[0].isDrawn(), "a drifter heard something in a quiet room");
             if (helper.getTick() - since[0] >= QUIET_TICKS) {
                 double drifted = drifter[0].position().distanceTo(start[0]);
@@ -375,7 +378,7 @@ public class DrifterTest {
                 }
                 return;
             }
-            expect(helper, !drifter[0].isRemoved(), "the drifter burst after the pod stopped drilling");
+            expect(helper, !drifter[0].hasBurst(), "the drifter burst after the pod stopped drilling");
             long quiet = helper.getTick() - stoppedAt[0];
             if (quiet == TUNING.calmTicks() + 10) {
                 expect(
@@ -424,7 +427,7 @@ public class DrifterTest {
             }
             long since = helper.getTick() - drawnAt[0];
             if (burstAt[0] < 0) {
-                if (drifter[0].isRemoved()) {
+                if (drifter[0].hasBurst()) {
                     burstAt[0] = helper.getTick();
                     LOGGER.info(
                             "[drifter] a pod drilling beside one bursts it {} ticks after the first tell ({} seconds)",
@@ -489,7 +492,7 @@ public class DrifterTest {
                 case 0 -> {
                     if (!released[0]) {
                         released[0] = true;
-                        SporeClouds.release(level, arena.at(-6, 1, 0));
+                        SporeClouds.release(level, arena.at(-6, 1, 0), GAS_RADIUS);
                     }
                     if (tick == TUNING.cloud().ticks() + 10) {
                         expect(
@@ -507,7 +510,7 @@ public class DrifterTest {
                 case 1 -> {
                     if (!released[0]) {
                         released[0] = true;
-                        SporeClouds.release(level, pod.position().add(0, 1, 0));
+                        SporeClouds.release(level, pod.position().add(0, 1, 0), GAS_RADIUS);
                     }
                     if (tick == TUNING.cloud().ticks() + 10) {
                         expect(
@@ -523,7 +526,7 @@ public class DrifterTest {
                 default -> {
                     if (!released[0]) {
                         released[0] = true;
-                        SporeClouds.release(level, pod.position().add(0, 1, 0));
+                        SporeClouds.release(level, pod.position().add(0, 1, 0), GAS_RADIUS);
                     }
                     if (tick == TUNING.cloud().ticks() + 10) {
                         float lost = pod.maxHull() - pod.hull();
@@ -607,7 +610,7 @@ public class DrifterTest {
             outside[0] = MockPlayers.join(helper, "drifter-outside");
             outside[0].player().setGameMode(GameType.SURVIVAL);
             outside[0].teleportTo(level, made[0].at(-4, 0, 5.5), 0f, 0f);
-            SporeClouds.release(level, made[0].at(-4, 1, -3));
+            SporeClouds.release(level, made[0].at(-4, 1, -3), GAS_RADIUS);
             since[0] = helper.getTick();
         });
     }
@@ -666,7 +669,7 @@ public class DrifterTest {
             boolean hurt = drifter[0].hurtServer(
                     level, level.damageSources().playerAttack(striker[0].player()), TUNING.maxHealth());
             expect(helper, hurt, "a blow of %s did not hurt the drifter", TUNING.maxHealth());
-            expect(helper, drifter[0].isRemoved(), "a blow that kills a drifter did not burst it");
+            expect(helper, drifter[0].hasBurst(), "a blow that kills a drifter did not burst it");
             since[0] = helper.getTick();
         });
     }
