@@ -829,6 +829,7 @@ public class OreProcessorTest {
                 64,
                 0,
                 24,
+                24,
                 8,
                 "fusing a full bay into an empty rack",
                 "a full bay makes 32 bricks, 24 for the rack and 8 for the pack");
@@ -844,6 +845,7 @@ public class OreProcessorTest {
                 64,
                 10,
                 42,
+                48,
                 0,
                 "fusing a full bay into a larger rack",
                 "a rack of 48 with 10 bricks takes all 32");
@@ -859,6 +861,7 @@ public class OreProcessorTest {
                 20,
                 30,
                 30,
+                24,
                 10,
                 "fusing into a rack over its capacity",
                 "the rack of 30 keeps its 30 and the 10 new bricks go to the pack");
@@ -888,7 +891,7 @@ public class OreProcessorTest {
                         .orElseThrow();
                 if (PodLining.of(larger).bricks() != 48
                         || PodLining.of(stock).bricks() != 24
-                        || !shown.equals(new ProcessorView.Bricks(72, 72, 32))) {
+                        || !shown.equals(new ProcessorView.Bricks(72, 72, false, 32))) {
                     throw failure(
                             helper,
                             "racks of 48 and 24 fill and 32 bricks go to the pack: %s and %s, the screen shows %s",
@@ -904,9 +907,9 @@ public class OreProcessorTest {
         helper.succeed();
     }
 
-    /** #2311: 48 bricks in a stock rack beside an empty larger one: the row shows room for the 48 that still fit. */
+    /** #2311: 48 bricks in a stock rack beside an empty larger one: the row says that one is over its size. */
     @GameTest
-    public void aRackOverItsSizeTakesNoRoomFromTheOneBesideIt(GameTestHelper helper) {
+    public void aRackOverItsSizeIsMarkedBesideAnotherOne(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         withProcessorOnline(server, () -> {
             MockPlayer mock = player(helper, "Room beside", true);
@@ -921,8 +924,9 @@ public class OreProcessorTest {
                                 server, player, Charters.readableCharterOf(server, player.getUUID()), processor)
                         .bricks()
                         .orElseThrow();
-                if (!shown.equals(new ProcessorView.Bricks(48, 96, 0))) {
-                    throw failure(helper, "48 of 96 leaves the larger rack's room of 48, the screen shows %s", shown);
+                if (!shown.equals(new ProcessorView.Bricks(48, 72, true, 0))) {
+                    throw failure(
+                            helper, "48 bricks and racks of 24 and 48, one of them over, the screen shows %s", shown);
                 }
             } finally {
                 larger.discard();
@@ -940,6 +944,7 @@ public class OreProcessorTest {
             int spoil,
             int rack,
             int expectedRack,
+            int expectedSize,
             int expectedCarried,
             String what,
             String message) {
@@ -979,7 +984,7 @@ public class OreProcessorTest {
                         .bricks()
                         .orElseThrow();
                 ProcessorView.Bricks expected = new ProcessorView.Bricks(
-                        expectedRack, Math.max(PodLining.rackSize(tier), expectedRack), expectedCarried);
+                        expectedRack, expectedSize, expectedRack > expectedSize, expectedCarried);
                 if (!shown.equals(expected)) {
                     throw failure(
                             helper, "%s: the screen should show %s after the fuse, shows %s", what, expected, shown);

@@ -1155,7 +1155,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 bricks,
                 contentRight(MARGIN) - CrtText.width(font, bricks),
                 contentTop(MARGIN),
-                tuning.phosphorColor());
+                // Amber, as on the pod screen, while a rack holds more than it takes.
+                bricks().filter(ProcessorView.Bricks::over).isPresent()
+                        ? tuning.refusalColor()
+                        : tuning.phosphorColor());
         drawTypewriter(graphics, typewriter, contentLeft(MARGIN), underHeader() + noticeHeight(), contentWidth(MARGIN));
         int top = accountTop();
         CrtDraw.glowText(graphics, font, accountLine(), contentLeft(MARGIN), top, tuning.phosphorColor());

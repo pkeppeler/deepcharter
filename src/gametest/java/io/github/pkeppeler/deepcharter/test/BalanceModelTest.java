@@ -429,13 +429,15 @@ public class BalanceModelTest {
         for (int tier = 1; tier <= ComponentTrack.BRICK_RACK.maxTier(); tier++) {
             double survive = questions.rackBricksSurvive(tier);
             LOGGER.info(
-                    "a rack of tier {} takes {}% more harm than one as heavy with fewer bricks", tier, survive * 100);
+                    "with a rack of tier {} a hull lasts through {}% more harm than on a pod as heavy with the tier below",
+                    tier, survive * 100);
             expect(
                     helper,
                     !Questions.isMiss(survive, 0.05),
-                    "a rack of tier %s lets a hull take %s more harm than the tier below on a pod as heavy: under 5%%",
+                    "with a rack of tier %s a hull lasts through %.1f%% more harm than on a pod as heavy with the tier"
+                            + " below: 5%% at least",
                     tier,
-                    survive);
+                    survive * 100);
         }
         helper.succeed();
     }

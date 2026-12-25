@@ -63,7 +63,7 @@ import net.minecraft.world.item.ItemStack;
 public class OreProcessorClientTest implements FabricClientGameTest {
     private static final String CHARTER = "Processor Test Charter";
     /** The widest brick line likely: two parked pods' full racks and a pack full of brick. */
-    private static final ProcessorView.Bricks WIDEST_BRICKS = new ProcessorView.Bricks(48, 48, 36 * 64);
+    private static final ProcessorView.Bricks WIDEST_BRICKS = new ProcessorView.Bricks(48, 48, false, 36 * 64);
 
     @Override
     public void runTest(ClientGameTestContext context) {

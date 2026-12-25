@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -101,6 +102,7 @@ public class PodScreenClientTest implements FabricClientGameTest {
             movesDirtThroughTheHold(context, singleplayer, screen, pod);
             feedsCoal(context, screen);
             showsTheRack(context, screen);
+            marksARackOverItsSize(context, singleplayer, screen);
             weighsTheStrongbox(context, singleplayer, screen);
             movesThroughTheOffhand(context, singleplayer, screen);
             movesDirtThroughTheHopper(context, singleplayer, screen);
@@ -349,6 +351,30 @@ public class PodScreenClientTest implements FabricClientGameTest {
                 "the rack line '" + rack + "' and the hopper line",
                 client -> screen.readouts().contains(rack) && screen.readouts().contains("NO HOPPER"),
                 client -> "readouts " + screen.readouts());
+    }
+
+    /** #2311: a rack that holds more than it takes has its line in the refusals' colour, and one that fits has not. */
+    private static void marksARackOverItsSize(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen) {
+        int over = PodLining.rackSize(0) + 1;
+        for (int bricks : new int[] {over, RACKED}) {
+            singleplayer
+                    .getServer()
+                    .runOnServer(
+                            server -> PodLining.modify(pod(server), state -> PodLining.State.EMPTY.racking(bricks)));
+            String line = "SLAG RACK " + bricks + "/" + PodLining.rackSize(0);
+            ClientWait.until(
+                    context,
+                    "the line '" + line + "'",
+                    client -> screen.readouts().contains(line),
+                    client -> "readouts " + screen.readouts());
+            context.runOnClient(client -> {
+                int refusal = CrtTuning.current().refusalColor();
+                boolean marked = DrawnText.of(screen).stream()
+                        .anyMatch(text -> text.text().equals(line) && text.color() == refusal);
+                require(marked == (bricks == over), "'" + line + "' in the refusals' colour: " + marked);
+            });
+        }
     }
 
     /**

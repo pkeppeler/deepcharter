@@ -281,15 +281,17 @@ public final class OreProcessor {
     private static ProcessorView.Bricks bricks(ServerPlayer player, List<PodEntity> parked) {
         int racked = 0;
         int rackSize = 0;
+        boolean over = false;
         for (PodEntity pod : parked) {
             Optional<PodLining.State> state = PodLining.readable(pod);
             if (state.isPresent()) {
                 racked += state.get().bricks();
-                // What it holds full: a rack over its size has no room, and takes none from the rack beside it.
-                rackSize += Math.max(PodLining.rackSize(pod), state.get().bricks());
+                rackSize += PodLining.rackSize(pod);
+                over |= PodLining.isRackOver(state.get().bricks(), PodLining.rackSize(pod));
             }
         }
-        return new ProcessorView.Bricks(racked, rackSize, player.getInventory().countItem(SlagBrick.item()));
+        return new ProcessorView.Bricks(
+                racked, rackSize, over, player.getInventory().countItem(SlagBrick.item()));
     }
 
     /** What the fuse does for one pod: the bricks it can make from the pod's spoil, and where each goes. */

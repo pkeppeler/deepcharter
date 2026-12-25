@@ -48,16 +48,18 @@ public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Br
      * The slag brick the parked pods whose lining can be read hold in their racks, and the brick in the pack.
      *
      * @param racked   the bricks in their racks
-     * @param rackSize what their racks hold when full, so the room left is this less {@code racked}: a rack that holds
-     *                 more than its size counts as full; 0 when no such pod is parked
+     * @param rackSize what their racks take; 0 when no such pod is parked
+     * @param over     whether one of them holds more than it takes, which the pod's own screen marks too
      * @param carried  the slag brick in the player's pack
      */
-    public record Bricks(int racked, int rackSize, int carried) {
+    public record Bricks(int racked, int rackSize, boolean over, int carried) {
         public static final StreamCodec<ByteBuf, Bricks> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT,
                 Bricks::racked,
                 ByteBufCodecs.VAR_INT,
                 Bricks::rackSize,
+                ByteBufCodecs.BOOL,
+                Bricks::over,
                 ByteBufCodecs.VAR_INT,
                 Bricks::carried,
                 Bricks::new);

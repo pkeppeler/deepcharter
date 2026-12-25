@@ -292,6 +292,24 @@ public class PodStoresTest {
         helper.succeed();
     }
 
+    /** #2311: bricks leave a rack from its last slot, so what is left stays in the slots a stock rack has. */
+    @GameTest
+    public void bricksLeaveTheRackFromItsLastSlot(GameTestHelper helper) {
+        List<Integer> left = PodLining.State.EMPTY.racking(48).takingBricks(10).rack().stream()
+                .map(ItemStack::getCount)
+                .toList();
+        List<Integer> fewer = PodLining.State.EMPTY.racking(48).takingBricks(30).rack().stream()
+                .map(ItemStack::getCount)
+                .toList();
+        expect(
+                helper,
+                left.equals(List.of(24, 14)) && fewer.equals(List.of(18, 0)),
+                "48 less 10 leaves 24 and 14, and less 30 leaves 18 and none: %s and %s",
+                left,
+                fewer);
+        helper.succeed();
+    }
+
     /** #2311: what ends a pod hands on every brick, those over the rack's size too. */
     @GameTest
     public void aPodThatIsTakenApartHandsOnTheBricksOverItsRacksSize(GameTestHelper helper) {
