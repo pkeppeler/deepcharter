@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * Open water in the campaign world does not freeze (#2481, ADR 0264). Vanilla cools a biome by its height over the
  * level's sea level, and the campaign's sea level is its {@code min_y} (ADR 0029), about 2,000 blocks under the surface.
- * Target: the {@code getSeaLevel()} call in {@code Biome.shouldFreeze(LevelReader, BlockPos, boolean)}, which no Fabric
- * event reaches.
+ * Target: the {@code getSeaLevel()} call in {@code Biome.shouldFreeze(LevelReader, BlockPos, boolean)}, which no
+ * Fabric event reaches.
  */
 @Mixin(Biome.class)
 public abstract class BiomeFreezeMixin {

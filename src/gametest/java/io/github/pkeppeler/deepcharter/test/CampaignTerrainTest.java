@@ -793,7 +793,7 @@ public class CampaignTerrainTest {
                 SAMPLE_CHUNK_Z + SAMPLE_CHUNKS - 1);
     }
 
-    /** #2481: vanilla cools a biome by its height over sea level, which in the campaign is {@code min_y}, so open water froze. */
+    /** #2481: vanilla cools a biome by its height over sea level, {@code min_y} here, so open water froze. */
     @GameTest(
             environment = CampaignEnvironments.D,
             dimension = FULL,
