@@ -22,9 +22,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * Evidence for #1187 and #2496: the view of {@code UnderwaterFogClientTest} in each layer ({@code UnderwaterFog.tour}),
- * its pool in each biome ({@code UnderwaterFogPools.tour}), unlit and by a pod's lamp, and a pool dug into the surface's
- * own ground, seen as a player in it sees it.
+ * Evidence for #1187 and #2496: the view of {@code UnderwaterFogClientTest} in each layer ({@code UnderwaterFog.tour})
+ * and its pool in each biome ({@code UnderwaterFogPools.tour}), unlit and by a pod's lamp, then a pool dug into the
+ * surface's own ground, seen as a player in it sees it.
  */
 public class UnderwaterFogScenario extends EvidenceScenario {
     /** Far from the colony and from the pools of {@code UnderwaterFogPools}. */
