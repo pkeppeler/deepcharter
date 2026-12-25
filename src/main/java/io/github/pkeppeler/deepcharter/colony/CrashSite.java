@@ -85,11 +85,7 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
 
     /** Whether the column of {@code pos} is ground the wreck stands on. */
     public boolean covers(BlockPos pos) {
-        return areas.stream()
-                .anyMatch(area -> pos.getX() >= area.minX()
-                        && pos.getX() <= area.maxX()
-                        && pos.getZ() >= area.minZ()
-                        && pos.getZ() <= area.maxZ());
+        return areas.stream().anyMatch(area -> area.intersects(pos.getX(), pos.getZ(), pos.getX(), pos.getZ()));
     }
 
     Mirror mirror() {

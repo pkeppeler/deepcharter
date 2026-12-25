@@ -4,7 +4,7 @@ Issue [#1214](https://github.com/pkeppeler/deepcharter/issues/1214), PR [#1215](
 
 **Picked:** A, with B's mast: the downed lander, with the derrick's fallen lattice mast lying nearby. The user's feedback, verbatim: "they need to look more like the thing they are supposed to look like. I think they're 70% of the way there." That was the bar for the #471 build: the lander must read unmistakably as a crashed lander, and the mast as a derrick mast.
 
-**Built** in #471, drawn anew for the night sky: [the crashed lander](mechanics.md#the-crashed-lander-471-a). This page is the record of the round.
+**Built** in #471, drawn anew for the night sky: [the crashed lander](mechanics.md#the-crashed-lander-471-a).
 
 ## What the round is
 
@@ -85,4 +85,4 @@ A long train along a curve of buckled track, about 50 blocks from the last car t
 
 ## Where it came from
 
-A seeded generator made the three pieces for the gametest pack, and a scenario, `salvage-prefab-concepts`, shot them at the pinned dusk of the time. #471 took both out with the build that replaced them; PR #1215 holds them.
+A seeded generator made the three pieces for the gametest pack, and a scenario, `salvage-prefab-concepts`, shot them; PR #1215 holds both.

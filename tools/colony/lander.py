@@ -313,7 +313,7 @@ def mast() -> Piece:
     """The survey derrick's mast, whole but down: four corner rails that step in twice toward the crown, painted by section, open
     between them but for the bracing, with the crown wheel still on its end and its feet torn off the footing."""
     p = Piece("mast")
-    x, wheel_at = MAST_FOOT, 0
+    x = MAST_FOOT
     for wide, bays in SECTIONS:
         half, inner = wide // 2, wide - 2
         for bay in range(bays):
@@ -331,9 +331,8 @@ def mast() -> Piece:
                 for y in (1, wide):
                     p.set(x + i, y, MAST_Z - half + k, strut(slant, "pale", False))
             x += inner + 1
-        wheel_at = x
-    _collar(p, wheel_at, 3)
-    _wheel(p, wheel_at + 1)
+    _collar(p, x, 3)
+    _wheel(p, x + 1)
     _feet(p)
     return p
 
@@ -363,11 +362,11 @@ def _wheel(p: Piece, x: int) -> None:
 
 def _feet(p: Piece) -> None:
     """The footing's four stubs west of the mast's foot, bent the way it fell."""
+    x = MAST_FOOT - 2
     for z in (MAST_Z - 3, MAST_Z + 3):
-        for x in (MAST_FOOT - 2,):
-            p.set(x, 1, z, hull("hazard"))
-            p.set(x, 2, z, strut("y", "red"))
-            p.set(x + 1, 3, z, strut("up_east", "red"))
+        p.set(x, 1, z, hull("hazard"))
+        p.set(x, 2, z, strut("y", "red"))
+        p.set(x + 1, 3, z, strut("up_east", "red"))
 
 
 # ---------------------------------------------------------------------------------------------------------------- the layout

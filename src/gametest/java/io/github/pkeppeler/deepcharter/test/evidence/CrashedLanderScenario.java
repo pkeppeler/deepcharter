@@ -16,8 +16,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -150,13 +148,11 @@ public class CrashedLanderScenario extends EvidenceScenario {
 
     private static boolean holds(Minecraft client, CrashSite site) {
         return site.areas().stream()
-                .flatMap(area -> ChunkPos.rangeClosed(
-                        new ChunkPos(area.minX() >> 4, area.minZ() >> 4),
-                        new ChunkPos(area.maxX() >> 4, area.maxZ() >> 4)))
-                .allMatch(chunk -> ClientLight.clientLevel(client)
-                                .getChunkSource()
-                                .getChunk(chunk.x(), chunk.z(), ChunkStatus.FULL, false)
-                        != null);
+                .allMatch(area -> ClientLight.chunksPresent(
+                        ClientLight.clientLevel(client),
+                        new ClientLight.Box(
+                                new BlockPos(area.minX(), area.minY(), area.minZ()),
+                                new BlockPos(area.maxX(), area.maxY(), area.maxZ()))));
     }
 
     /** A Mole and a player in front of the lander, for its size. */

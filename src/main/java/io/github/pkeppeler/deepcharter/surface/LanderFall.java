@@ -26,6 +26,7 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -199,7 +200,7 @@ final class LanderFall {
         } else {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             if (random.nextInt(HEARD_EVERY) == 0) {
-                level.levelEvent(BREAK_EVENT, pos, Block.getId(state));
+                level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
             } else if (random.nextInt(SHOWN_EVERY) == 0) {
                 scatter(level, new BlockParticleOption(ParticleTypes.BLOCK, state), pos, 8);
             }
@@ -238,13 +239,10 @@ final class LanderFall {
             }
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             if (shown++ % PANEL_SHOWN_EVERY == 0) {
-                level.levelEvent(BREAK_EVENT, pos, Block.getId(state));
+                level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
             }
         }
     }
-
-    /** The level event of a block breaking: its particles and its sound. */
-    private static final int BREAK_EVENT = 2001;
 
     /** The 26 cells round {@code pos}: a strut joins the next at a corner. */
     private static List<BlockPos> around(BlockPos pos) {

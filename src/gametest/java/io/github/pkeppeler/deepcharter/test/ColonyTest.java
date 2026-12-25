@@ -1058,7 +1058,6 @@ public class ColonyTest {
                             CrashSite across = CrashSite.at(
                                     plan,
                                     site.foot()
-                                            .atY(site.foot().getY())
                                             .offset(
                                                     0,
                                                     0,
