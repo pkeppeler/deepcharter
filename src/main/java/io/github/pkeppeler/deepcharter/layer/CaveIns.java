@@ -326,13 +326,12 @@ public final class CaveIns {
     /**
      * Why a roof bolt cannot hang under {@code roof}, as a lang key suffix under {@code message.deepcharter.repair.}:
      * the roof must be bare natural rock with an empty cell under it and no other bolt within {@code spacing}. Empty
-     * when it can. Overgrowth in either place is its own reason: growth hides the rock, so a player's click lands on
-     * the growth.
+     * when it can. Overgrowth as the clicked block is its own reason: growth hides the rock, so a player's click lands
+     * on the growth.
      */
     public static Optional<String> boltRefusal(ServerLevel level, BlockPos roof, double spacing) {
         BlockPos cell = roof.below();
-        if (level.getBlockState(roof).is(LayerBlocks.OVERGROWTH)
-                || level.getBlockState(cell).is(LayerBlocks.OVERGROWTH)) {
+        if (level.getBlockState(roof).is(LayerBlocks.OVERGROWTH)) {
             return Optional.of("bolt_growth");
         }
         if (!level.getBlockState(roof).is(HazardBlocks.NATURAL_ROCK)) {

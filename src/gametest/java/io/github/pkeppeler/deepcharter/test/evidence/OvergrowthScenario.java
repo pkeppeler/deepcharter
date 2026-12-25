@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -30,13 +32,16 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -145,6 +150,7 @@ public class OvergrowthScenario extends EvidenceScenario {
 
             timeLapse(context, singleplayer, site);
             closeUps(context, singleplayer, site);
+            boltRefused(context, singleplayer, site);
             drillThrough(context, singleplayer, scene);
             realHollows(context, singleplayer, scene.site());
         }
@@ -244,6 +250,55 @@ public class OvergrowthScenario extends EvidenceScenario {
                 new Vec3(site.getX() + 0.5, FLOOR_Y + 2, site.getZ() - 6.5),
                 new Vec3(site.getX() + 0.5, FLOOR_Y + 2.5, site.getZ()));
         context.waitTicks(40);
+    }
+
+    /**
+     * The two rows a walker needs are cut from the closed bare bore, and the bolt driver is clicked on the row of growth
+     * left on the ceiling, for the line it answers (#1117). The growth is put back for the drill.
+     */
+    private void boltRefused(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos site) {
+        int x = site.getX() - OFFSET;
+        BlockPos ceiling = new BlockPos(x, FLOOR_Y + BORE_HEIGHT - 1, site.getZ() + 2);
+        BlockPos low = new BlockPos(x - BORE_WIDTH / 2, FLOOR_Y, site.getZ());
+        BlockPos high = new BlockPos(x + BORE_WIDTH / 2, FLOOR_Y + 1, site.getZ() + 4);
+        singleplayer.getServer().runOnServer(server -> fill(TestLayers.level(server, 1), low, high, Blocks.AIR));
+        lookFrom(singleplayer, new Vec3(x + 0.5, FLOOR_Y + EYE_HEIGHT, site.getZ() - 0.5), Vec3.atCenterOf(ceiling));
+        boolean refused = singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            // A spectator uses nothing.
+            player.setGameMode(GameType.CREATIVE);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(RepairRegistry.item(Consumable.BOLT_DRIVER)));
+            player.getInventory().add(new ItemStack(RepairRegistry.item(Consumable.BOLT), 8));
+            return !player.gameMode
+                    .useItemOn(
+                            player,
+                            player.level(),
+                            player.getMainHandItem(),
+                            InteractionHand.MAIN_HAND,
+                            new BlockHitResult(
+                                    Vec3.atCenterOf(ceiling).add(0, -0.5, 0), Direction.DOWN, ceiling, false))
+                    .consumesAction();
+        });
+        if (!refused) {
+            throw new AssertionError("the driver should refuse a bolt under growth");
+        }
+        context.waitTicks(20);
+        frames(context, 2);
+        screenshot(context, "overgrowth-bolt-refused");
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.getInventory().clearContent();
+            player.setGameMode(GameType.SPECTATOR);
+            fill(TestLayers.level(server, 1), low, high, LayerBlocks.OVERGROWTH);
+        });
+        context.waitTicks(20);
+    }
+
+    private static void fill(ServerLevel level, BlockPos low, BlockPos high, Block block) {
+        BlockPos.betweenClosed(low, high)
+                .forEach(cell -> level.setBlock(cell, block.defaultBlockState(), Block.UPDATE_ALL));
     }
 
     /** The grown-over mouth of the bare bore, face on, and then its top corner where the moss meets the rock. */

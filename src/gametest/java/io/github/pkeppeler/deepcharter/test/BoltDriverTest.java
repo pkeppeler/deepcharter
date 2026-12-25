@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -59,6 +60,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
@@ -827,6 +829,57 @@ public class BoltDriverTest {
                         helper,
                         !level.getBlockState(roof).is(Blocks.STONE),
                         "rock that a cut exposed during the creak falls with it"))
+                .thenSucceed();
+    }
+
+    /** Hangs a film on the underside of {@code roof}. It takes itself away at its next check, so click it in the same tick. */
+    private static BlockPos film(ServerLevel level, BlockPos roof) {
+        BlockPos cell = roof.below();
+        level.setBlock(
+                cell,
+                LayerBlocks.OVERGROWTH_VENEER
+                        .defaultBlockState()
+                        .setValue(MultifaceBlock.getFaceProperty(Direction.UP), true),
+                Block.UPDATE_ALL);
+        return cell;
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aClickOnAFilmBoltsTheRockBehindIt(GameTestHelper helper) {
+        Corridor corridor = corridor(helper, LENGTH, 38);
+        ServerLevel level = corridor.level();
+        MockPlayer walker = walker(helper, corridor, "bolt-film", 6, EAST);
+        BlockPos rock = corridor.roof(3);
+        BlockPos built = corridor.roof(10);
+        level.setBlock(built, Blocks.GLASS.defaultBlockState(), Block.UPDATE_ALL);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, corridor.ready().isPresent(), "the corridor is not ticking yet"))
+                .thenExecute(() -> {
+                    arm(walker.player(), 2);
+                    BlockPos onRock = film(level, rock);
+                    setBolt(walker.player(), onRock);
+                    expect(
+                            helper,
+                            level.getBlockState(onRock).is(LayerBlocks.ROOF_BOLT) && bolts(walker.player()) == 1,
+                            "a film under rock takes a bolt in its cell and spends one, it holds %s with %s bolts",
+                            level.getBlockState(onRock),
+                            bolts(walker.player()));
+                    BlockPos onGlass = film(level, built);
+                    setBolt(walker.player(), onGlass);
+                    expect(
+                            helper,
+                            level.getBlockState(onGlass).is(LayerBlocks.OVERGROWTH_VENEER)
+                                    && bolts(walker.player()) == 1,
+                            "a film under a built block takes no bolt and spends none, it holds %s with %s bolts",
+                            level.getBlockState(onGlass),
+                            bolts(walker.player()));
+                })
+                .thenIdle(MESSAGE_TICKS)
+                .thenExecute(() -> expect(
+                        helper,
+                        told(walker, "message.deepcharter.repair.bolt_not_rock"),
+                        "a film under a built block reads as not rock, the driver said %s",
+                        walker.actionBarMessages()))
                 .thenSucceed();
     }
 

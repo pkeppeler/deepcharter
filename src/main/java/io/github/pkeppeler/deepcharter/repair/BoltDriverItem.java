@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -49,7 +50,9 @@ public final class BoltDriverItem extends Item {
                 || !(context.getLevel() instanceof ServerLevel level)) {
             return InteractionResult.SUCCESS;
         }
-        BlockPos roof = context.getClickedPos();
+        // A moss film is no roof (#974): a click on it goes through to the block behind, and the bolt takes its cell.
+        BlockPos clicked = context.getClickedPos();
+        BlockPos roof = level.getBlockState(clicked).is(LayerBlocks.OVERGROWTH_VENEER) ? clicked.above() : clicked;
         Optional<String> refusal = ready(player);
         if (refusal.isEmpty() && !mayHang(level, player, roof, context.getItemInHand())) {
             refusal = Optional.of("bolt_forbidden");
