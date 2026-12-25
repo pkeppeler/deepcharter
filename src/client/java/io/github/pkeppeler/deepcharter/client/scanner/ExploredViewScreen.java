@@ -475,7 +475,7 @@ public final class ExploredViewScreen extends Screen {
         if (mate.isPresent()) {
             return mate.map(found -> line(Component.literal(found.name()), placeOf(found)));
         }
-        Optional<FlatScanMarks.Drawn> marked = scanMarkAt(mouseX, mouseY);
+        Optional<FlatScanMarks.Drawn> marked = markOver(mouseX, mouseY);
         if (marked.isPresent()) {
             return marked.map(this::reads);
         }
@@ -532,7 +532,7 @@ public final class ExploredViewScreen extends Screen {
     // test-seam: the client test reads the line without reading pixels
     public Optional<Component> worth(double mouseX, double mouseY) {
         return seen(mouseX, mouseY)
-                .filter(_ -> scanMarkAt(mouseX, mouseY).isEmpty())
+                .filter(_ -> markOver(mouseX, mouseY).isEmpty())
                 .flatMap(seen -> ScannerViewScreen.worth(seen.cell())
                         // Where the smallest GUI has no room for both, what it pays: the lines over it say whose it is.
                         .map(worth -> Optional.of(crews(worth, seen.crews()))
@@ -659,7 +659,6 @@ public final class ExploredViewScreen extends Screen {
             frame(pane).ifPresent(frame -> nameFrame(pane, frame, labels, look));
         }
         notice(pane, labels, look);
-        live.ifPresent(marks -> liveLines(pane, labels, marks));
         waypoints(graphics, pane, labels, look);
         crewmates(graphics, pane, labels, look);
         podMark(graphics, pane, labels, look);
@@ -673,6 +672,11 @@ public final class ExploredViewScreen extends Screen {
         } else {
             compass(graphics, pane, labels, look);
         }
+        // Written after the kept distances, so that these keep off them and not the other way.
+        live.ifPresent(marks -> {
+            nameHeard(pane, labels);
+            liveLines(pane, labels, marks);
+        });
         if (features.fromAbove()) {
             crosshair(graphics, pane, look);
         }
@@ -774,7 +778,7 @@ public final class ExploredViewScreen extends Screen {
             ScreenRectangle cell = cellOf(pane, point.pos());
             if (point.kind() == ScanMarks.Kind.HEARD) {
                 if (view.containsPoint(cell.left() + cell.width() / 2, cell.top() + cell.height() / 2)) {
-                    boolean hollow = heardOff(plane, point.pos()).isPresent();
+                    boolean hollow = heardOff(pane, point.pos()).isPresent();
                     FlatScanMarks.draw(graphics, point, cell, view, view, hollow, drawn);
                 }
             } else if (extent.isPresent() && holdsFind(pane, own, point)) {
@@ -783,14 +787,25 @@ public final class ExploredViewScreen extends Screen {
             }
         }
         drawnMarks.put(plane, drawn);
-        drawn.forEach(mark -> labels.keepClearMoving(mark.box()));
-        if (plane == large) {
-            drawn.stream()
-                    .filter(mark -> mark.point().kind() == ScanMarks.Kind.HEARD)
-                    .forEach(mark -> heardOff(plane, mark.point().pos())
-                            .ifPresent(
-                                    off -> nameOff(labels, mark, ScannerViewScreen.heardOffLabel(off), frame(pane))));
+        // A heard one walks: it moves no kept distance (MapLabels.givingWay).
+        drawn.forEach(mark -> {
+            if (mark.point().kind() == ScanMarks.Kind.HEARD) {
+                labels.keepClearMoving(mark.box());
+            } else {
+                labels.keepClear(mark.box());
+            }
+        });
+    }
+
+    /** By each heard mark of the large view that is off what the view shows, how far off it is. */
+    private void nameHeard(Pane pane, MapLabels labels) {
+        if (pane.plane() != large) {
+            return;
         }
+        drawnMarks.getOrDefault(pane.plane(), List.of()).stream()
+                .filter(mark -> mark.point().kind() == ScanMarks.Kind.HEARD)
+                .forEach(mark -> heardOff(pane, mark.point().pos())
+                        .ifPresent(off -> nameOff(labels, mark, ScannerViewScreen.heardOffLabel(off), frame(pane))));
     }
 
     /** Whether {@code pane} has a place for the find or vault {@code point}; {@code own} is the scan's own view. */
@@ -801,14 +816,23 @@ public final class ExploredViewScreen extends Screen {
                         && offCut(pane.plane(), point.pos()) == 0);
     }
 
-    /** How far off {@code plane} a heard contact at {@code pos} lies, as words; empty where the view holds it. */
-    private Optional<Component> heardOff(MapPlane plane, BlockPos pos) {
+    /**
+     * How far off a heard contact at {@code pos} lies from what {@code pane} shows, as words; empty where the view holds
+     * it. Where the pane frames the scan, it is how far beside the scan's plane, as the plain view says it, however the
+     * cut has moved.
+     */
+    private Optional<Component> heardOff(Pane pane, BlockPos pos) {
+        MapPlane plane = pane.plane();
+        Optional<Component> beside = scan().flatMap(slice -> ScannerHud.besideScan(slice, pos));
+        if (frame(pane).isPresent()) {
+            return beside;
+        }
         int off = offCut(plane, pos);
         if (off != 0) {
             return Optional.of(plane.offset(off));
         }
         // From above at all depths nothing is off the cut, so it says how far beside the scan's plane it is.
-        return scan().filter(_ -> !plane.isUpright()).flatMap(slice -> ScannerHud.besideScan(slice, pos));
+        return plane.isUpright() ? Optional.empty() : beside;
     }
 
     /**
@@ -838,8 +862,7 @@ public final class ExploredViewScreen extends Screen {
         int colour = ScanMarks.colour(mark.point().kind());
         for (ScreenPosition spot : spots) {
             ScreenRectangle box = new ScreenRectangle(spot.x() - 1, spot.y() - 1, width + 2, LETTERS + 2);
-            if (frame.map(edge -> isOff(box, edge)).orElse(true)
-                    && labels.placeMoving(off, spot.x(), spot.y(), colour)) {
+            if (frame.map(edge -> isOff(box, edge)).orElse(true) && labels.place(off, spot.x(), spot.y(), colour)) {
                 return;
             }
         }
@@ -884,16 +907,34 @@ public final class ExploredViewScreen extends Screen {
             Optional<ScreenPosition> spot = rows.stream()
                     .filter(y -> y < under)
                     .flatMap(y -> Stream.of(new ScreenPosition(first, y), new ScreenPosition(last, y)))
-                    .filter(at -> labels.placeMoving(line.text(), at.x(), at.y(), line.colour()))
+                    .filter(at -> labels.place(line.text(), at.x(), at.y(), line.colour()))
                     .findFirst();
             below = spot.map(ScreenPosition::y).orElse(below);
         }
     }
 
-    /** The mark drawn under the pointer. */
-    private Optional<FlatScanMarks.Drawn> scanMarkAt(double mouseX, double mouseY) {
-        return paneAt(mouseX, mouseY)
-                .flatMap(pane -> FlatScanMarks.at(drawnMarks.getOrDefault(pane.plane(), List.of()), mouseX, mouseY));
+    /** The mark the pointer reads, unless the cell under it is read instead ({@link FlatScanMarks#yields}). */
+    private Optional<FlatScanMarks.Drawn> markOver(double mouseX, double mouseY) {
+        Optional<Pane> pane = paneAt(mouseX, mouseY);
+        if (pane.isEmpty()) {
+            return Optional.empty();
+        }
+        MapPlane plane = pane.get().plane();
+        // From above at all depths the pointer reads the open space, not a cell of the cut.
+        boolean cells = plane.isUpright() || !allDepths;
+        return FlatScanMarks.at(drawnMarks.getOrDefault(plane, List.of()), mouseX, mouseY)
+                .filter(mark -> !cells
+                        || seen(mouseX, mouseY)
+                                .filter(seen -> FlatScanMarks.yields(
+                                        mark,
+                                        seen.cell(),
+                                        plane.across(seen.pos())
+                                                        == plane.across(
+                                                                mark.point().pos())
+                                                && plane.down(seen.pos())
+                                                        == plane.down(
+                                                                mark.point().pos())))
+                                .isEmpty());
     }
 
     /** What a mark reads as under the pointer. */
@@ -1278,6 +1319,13 @@ public final class ExploredViewScreen extends Screen {
         if (mate.isPresent()) {
             return mate.map(ExploredViewScreen::placeOf);
         }
+        // A mark's place, where it has one: an arrow past the scan and a side not known have none.
+        Optional<FlatScanMarks.Drawn> marked = markOver(mouseX, mouseY);
+        if (marked.isPresent()) {
+            return marked.map(FlatScanMarks.Drawn::point)
+                    .filter(point -> !point.pastScan() && !point.sideUnknown())
+                    .map(ScanMarks.Point::pos);
+        }
         Optional<Pane> pane = paneAt(mouseX, mouseY);
         Optional<BlockPos> at = blockAt(mouseX, mouseY);
         return pane.isPresent() && pane.get().plane() == MapPlane.ABOVE && allDepths
@@ -1460,16 +1508,21 @@ public final class ExploredViewScreen extends Screen {
         }
         Scene scene = new Scene(picture.drawings(), pane, frame(pane), labels.taken());
         Kept before = kept.get(pane.plane());
-        List<Placed> placed;
-        if (before != null && before.scene().equals(scene)) {
-            placed = before.placed();
-            placed.forEach(distance -> labels.write(distance.text(), distance.at()));
-        } else {
-            placed = place(pane, picture, labels, scene.frame());
-            kept.put(pane.plane(), new Kept(scene, placed));
-        }
-        List<ScreenRectangle> pieces =
-                placed.stream().flatMap(distance -> distance.tick().stream()).toList();
+        // The distances keep their places under what moves, and are not drawn while it is there.
+        List<Placed> placed = labels.givingWay(() -> {
+            if (before != null && before.scene().equals(scene)) {
+                before.placed().forEach(distance -> labels.write(distance.text(), distance.at()));
+                return before.placed();
+            }
+            List<Placed> found = place(pane, picture, labels, scene.frame());
+            kept.put(pane.plane(), new Kept(scene, found));
+            return found;
+        });
+        List<ScreenRectangle> pieces = placed.stream()
+                .filter(distance -> !labels.isUnderMoving(distance.text(), distance.at()))
+                .flatMap(distance -> distance.tick().stream())
+                .filter(piece -> !labels.isUnderMoving(piece))
+                .toList();
         for (ScreenRectangle piece : pieces) {
             graphics.fill(piece.left(), piece.top(), piece.right(), piece.bottom(), look.rulerLabelColor());
         }

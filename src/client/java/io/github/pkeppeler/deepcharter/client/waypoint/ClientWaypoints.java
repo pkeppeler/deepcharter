@@ -34,9 +34,6 @@ import net.minecraft.network.chat.Component;
 
 /** The player's waypoints as the client has them (#2289), and what it asks the server for. */
 public final class ClientWaypoints {
-    /** The widest a marker in the world names a crewmate's waypoint, in GUI pixels. */
-    private static final int WORLD_NAME_WIDTH = 170;
-
     private ClientWaypoints() {}
 
     static void ask(Request request) {
@@ -124,11 +121,12 @@ public final class ClientWaypoints {
      */
     private static Component inTheWorld(Minecraft client, Component whole, CrewWaypointsPayload.Shared shared) {
         Font font = client.font;
-        if (font.width(whole) <= WORLD_NAME_WIDTH) {
+        int widest = WaypointLook.current().crewNameWidth();
+        if (font.width(whole) <= widest) {
             return whole;
         }
-        int room = WORLD_NAME_WIDTH
-                - font.width(Component.translatable("screen.deepcharter.waypoints.crews", "..", shared.owner()));
+        int room =
+                widest - font.width(Component.translatable("screen.deepcharter.waypoints.crews", "..", shared.owner()));
         String cut = font.plainSubstrByWidth(shared.waypoint().name(), Math.max(0, room)) + "..";
         return Component.translatable("screen.deepcharter.waypoints.crews", cut, shared.owner());
     }

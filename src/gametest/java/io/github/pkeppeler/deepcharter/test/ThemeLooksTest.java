@@ -428,7 +428,8 @@ public class ThemeLooksTest {
                         160,
                         40,
                         24,
-                        3),
+                        3,
+                        170),
                 WaypointLook.of(area("waypoint", null)));
         expect(helper, "wreck_marker", new WreckMarkerLook(0xFFFF7A2A), WreckMarkerLook.of(area("wreck_marker", null)));
         helper.succeed();

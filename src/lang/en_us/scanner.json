@@ -15,7 +15,7 @@
   "deepcharter.scanner.mark.vault": "Vault",
   "deepcharter.scanner.mark.heard": "Heard: %s",
   "deepcharter.scanner.mark.heard_off": "HEARD %s",
-  "screen.deepcharter.scanner.side_unknown": "%s · %s · side unknown",
+  "screen.deepcharter.scanner.side_unknown": "%s · %s · side? turn the pod",
   "screen.deepcharter.scanner.mark_past": "%s · past the scan",
   "item.deepcharter.scanner_unit": "Scanner Unit",
   "item.deepcharter.survey_slip": "Survey Slip",

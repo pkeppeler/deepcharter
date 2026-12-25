@@ -182,7 +182,7 @@ public final class ScannerViewScreen extends Screen {
         ScanSlice scanned = ScannerHud.slice();
         Optional<int[]> cell = cellAt(x, y);
         if (scanned != null) {
-            Optional<FlatScanMarks.Drawn> mark = FlatScanMarks.at(drawnMarks, x, y);
+            Optional<FlatScanMarks.Drawn> mark = markOver(scanned, x, y);
             if (mark.isPresent()) {
                 return mark.map(found -> reads(scanned, found));
             }
@@ -427,6 +427,22 @@ public final class ScannerViewScreen extends Screen {
         return Component.translatable("deepcharter.scanner.mark.heard_off", off);
     }
 
+    /** The mark the pointer at ({@code x}, {@code y}) reads, unless the cell under it is read instead. */
+    private Optional<FlatScanMarks.Drawn> markOver(ScanSlice scanned, double x, double y) {
+        return FlatScanMarks.at(drawnMarks, x, y)
+                .filter(mark -> cellAt(x, y)
+                        .filter(cell -> FlatScanMarks.yields(
+                                mark,
+                                scanned.cell(cell[0], cell[1]),
+                                cell[0]
+                                                == ScannerHud.ahead(
+                                                        scanned, mark.point().pos())
+                                        && cell[1]
+                                                == mark.point().pos().getY()
+                                                        - scanned.origin().getY()))
+                        .isEmpty());
+    }
+
     /** What a mark reads as under the pointer. */
     private Component reads(ScanSlice scanned, FlatScanMarks.Drawn mark) {
         BlockPos pos = mark.point().pos();
@@ -484,7 +500,7 @@ public final class ScannerViewScreen extends Screen {
         Optional<int[]> cell = cellAt(mouseX, mouseY);
         if (scanned == null
                 || cell.isEmpty()
-                || FlatScanMarks.at(drawnMarks, mouseX, mouseY).isPresent()) {
+                || markOver(scanned, mouseX, mouseY).isPresent()) {
             return hint();
         }
         return worth(scanned.cell(cell.get()[0], cell.get()[1])).orElseGet(ScannerViewScreen::hint);

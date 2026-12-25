@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -69,18 +70,34 @@ final class MapLabels {
         taken.add(mark);
     }
 
+    /** Set while {@link #givingWay} places. */
+    private boolean givesWay;
+
+    /**
+     * Runs {@code placing} as if nothing moved, so that what it places stays put; what of it meets something that moves
+     * is not drawn.
+     */
+    <T> T givingWay(Supplier<T> placing) {
+        givesWay = true;
+        try {
+            return placing.get();
+        } finally {
+            givesWay = false;
+        }
+    }
+
+    boolean isUnderMoving(ScreenRectangle box) {
+        return moving.stream().anyMatch(box::overlaps);
+    }
+
+    /** Whether {@code text} written at {@code spot} would meet something that moves. */
+    boolean isUnderMoving(Component text, ScreenPosition spot) {
+        return isUnderMoving(box(text, spot.x(), spot.y()));
+    }
+
     /** As {@link #keepClear}, for a mark that moves ({@link #taken}). */
     void keepClearMoving(ScreenRectangle mark) {
         moving.add(mark);
-    }
-
-    /** As {@link #place(Component, int, int, int)}, for a label that moves ({@link #taken}). */
-    boolean placeMoving(Component text, int left, int top, int colour) {
-        if (!place(text, left, top, colour)) {
-            return false;
-        }
-        moving.add(taken.removeLast());
-        return true;
     }
 
     /**
@@ -145,7 +162,7 @@ final class MapLabels {
     }
 
     boolean isFree(ScreenRectangle box) {
-        return Stream.concat(taken.stream(), moving.stream()).noneMatch(other -> other.overlaps(box));
+        return kept().noneMatch(other -> other.overlaps(box));
     }
 
     /** Keeps later labels off where {@code text} would be at {@code spot}: they would be read as its line's. */
@@ -156,6 +173,11 @@ final class MapLabels {
     /** The labels written, with where. */
     Map<ScreenRectangle, Written> written() {
         return written;
+    }
+
+    /** What a label keeps off now. */
+    private Stream<ScreenRectangle> kept() {
+        return givesWay ? taken.stream() : Stream.concat(taken.stream(), moving.stream());
     }
 
     /** What later labels keep off so far, what moves aside. */
@@ -171,7 +193,7 @@ final class MapLabels {
                 && box.right() <= view.right()
                 && box.top() >= view.top()
                 && box.bottom() <= view.bottom()
-                && Stream.concat(taken.stream(), moving.stream()).noneMatch(other -> other.overlaps(room));
+                && kept().noneMatch(other -> other.overlaps(room));
     }
 
     /** Writes {@code text} as near ({@code left}, {@code top}) as it is whole, whatever it lies on. */
@@ -194,6 +216,9 @@ final class MapLabels {
 
     private void write(Component text, ScreenRectangle box, int colour) {
         taken.add(box);
+        if (givesWay && isUnderMoving(box)) {
+            return;
+        }
         written.put(box, new Written(text.getString(), colour));
         graphics.fill(box.left(), box.top(), box.right(), box.bottom(), look.rulerLabelBackColor());
         graphics.text(font, type(text), box.left() + 1, box.top() + 1, colour, false);

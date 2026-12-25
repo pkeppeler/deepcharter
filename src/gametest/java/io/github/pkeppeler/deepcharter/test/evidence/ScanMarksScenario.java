@@ -70,6 +70,16 @@ public class ScanMarksScenario extends EvidenceScenario {
     /** A place for the vault inside the scan's cells, still 10 blocks beside its plane. */
     public static final BlockPos VAULT_INSIDE = new BlockPos(10, FEET_Y - 4, 20);
 
+    /** Where the creature behind the pod is held: in the scan's plane, unless a test walks it elsewhere. */
+    private static final BlockPos BEHIND = new BlockPos(0, FEET_Y, -6);
+
+    private static final AtomicReference<BlockPos> WALKER = new AtomicReference<>(BEHIND);
+
+    /** Walks the first creature to {@code at}, until {@link #release}. */
+    public static void walkTo(BlockPos at) {
+        WALKER.set(at);
+    }
+
     /** The creatures the server keeps moving, as the listener hears only what moves: behind, then beside. */
     private static final AtomicReference<List<Entity>> MOVERS = new AtomicReference<>(List.of());
 
@@ -79,7 +89,7 @@ public class ScanMarksScenario extends EvidenceScenario {
             for (int i = 0; i < movers.size(); i++) {
                 Entity mover = movers.get(i);
                 if (!mover.isRemoved()) {
-                    mover.setPos(Vec3.atBottomCenterOf(i == 0 ? new BlockPos(0, FEET_Y, -6) : BESIDE));
+                    mover.setPos(Vec3.atBottomCenterOf(i == 0 ? WALKER.get() : BESIDE));
                     mover.setDeltaMovement(1, 0, 0);
                 }
             }
@@ -89,6 +99,7 @@ public class ScanMarksScenario extends EvidenceScenario {
     /** Stops the creatures. */
     public static void release() {
         MOVERS.set(List.of());
+        WALKER.set(BEHIND);
     }
 
     @Override

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -16,17 +17,21 @@ import net.minecraft.util.Mth;
 /** Draws {@link ScanMarks} in a flat view of the scan, and finds the one under the pointer. */
 final class FlatScanMarks {
     /**
-     * A mark as a view drew it, for the pointer: where, and whether it is an arrow to a place past the scan.
+     * A mark as a view drew it, for the pointer: where, and whether as an arrow.
      *
      * @param arrow the way it points where it is an arrow, as a unit step, else (0, 0)
      */
-    record Drawn(ScreenRectangle box, ScanMarks.Point point, boolean pastScan, ScreenPosition arrow) {
+    record Drawn(ScreenRectangle box, ScanMarks.Point point, ScreenPosition arrow) {
+        boolean isArrow() {
+            return arrow.x() != 0 || arrow.y() != 0;
+        }
+
         /**
          * What it reads as under the pointer: {@code there}, or past the scan no distance, or with its side unknown how
          * far ahead and down it is in {@code scanned} and no distance from the pod.
          */
         Component reads(ScanSlice scanned, Supplier<Component> there) {
-            if (pastScan) {
+            if (point.pastScan()) {
                 return Component.translatable("screen.deepcharter.scanner.mark_past", point.name());
             }
             if (point.sideUnknown()) {
@@ -48,6 +53,21 @@ final class FlatScanMarks {
     private static final int WIDE = 4;
 
     private FlatScanMarks() {}
+
+    /**
+     * Whether the pointer reads {@code cell} under {@code mark} and not the mark: lava, gas, ore, a find or its glint,
+     * which a mark never hides. On the mark's own cell only a find's mark gives way, as the cell names that find and
+     * what it pays (#1659). An arrow stands for no cell and keeps the pointer.
+     *
+     * @param own whether {@code cell} is the one the mark is on
+     */
+    static boolean yields(Drawn mark, Cell cell, boolean own) {
+        boolean tells = switch (cell) {
+            case Cell.Lava _, Cell.LavaNear _, Cell.Gas _, Cell.Ore _, Cell.Find _, Cell.FindGlint _ -> true;
+            case Cell.Air _, Cell.Rock _ -> false;
+        };
+        return !mark.isArrow() && tells && (!own || mark.point().kind() == ScanMarks.Kind.FIND);
+    }
 
     /** The mark of {@code drawn} under the GUI point ({@code x}, {@code y}), the one on top first. */
     static Optional<Drawn> at(List<Drawn> drawn, double x, double y) {
@@ -144,15 +164,14 @@ final class FlatScanMarks {
             graphics.fill(x - 1, y - 2, x + 2, y + 3, colour);
             graphics.fill(x - 2, y - 1, x + 3, y + 2, colour);
         }
-        boolean pastScan = atX < scan.left() || atX >= scan.right() || atY < scan.top() || atY >= scan.bottom();
         ScreenRectangle box = new ScreenRectangle(x - half, y - half, 2 * half + 1, 2 * half + 1);
-        drawn.add(new Drawn(box, point, pastScan, way));
+        drawn.add(new Drawn(box, point, way));
     }
 
     private static boolean meetsAnother(List<Drawn> drawn, int x, int y, ScreenPosition way) {
         ScreenRectangle room = new ScreenRectangle(x - HALF - 1, y - HALF - 1, 2 * HALF + 3, 2 * HALF + 3);
         return drawn.stream()
-                .anyMatch(other -> !other.arrow().equals(new ScreenPosition(0, 0))
+                .anyMatch(other -> other.isArrow()
                         && !other.arrow().equals(way)
                         && other.box().overlaps(room));
     }

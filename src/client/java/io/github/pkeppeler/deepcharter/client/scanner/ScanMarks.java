@@ -45,8 +45,11 @@ public record ScanMarks(List<Point> points, List<Gap> gaps, List<Line> lines) {
      *
      * @param sideUnknown whether {@code pos} is only how far ahead and how deep the thing is, not how far to the side:
      *     no view gives its distance from the pod
+     * @param pastScan whether {@code pos} is ahead of, behind, over or under all the cells the scan reads, so no view
+     *     gives its distance or depth: the scanner only points that way. Never so of a heard contact, which the listener
+     *     places itself
      */
-    public record Point(Kind kind, BlockPos pos, boolean sideUnknown, Component name) {}
+    public record Point(Kind kind, BlockPos pos, boolean sideUnknown, boolean pastScan, Component name) {}
 
     /**
      * A gap under the pod (#1392): the open cells it would fall through, {@code top} to {@code bottom} in its column.
@@ -70,7 +73,8 @@ public record ScanMarks(List<Point> points, List<Gap> gaps, List<Line> lines) {
             Component name = Component.translatable(
                     kind == Kind.FIND ? "deepcharter.scanner.mark.find" : "deepcharter.scanner.mark.vault");
             BlockPos place = origin.relative(facing, mark.ahead()).above(mark.up());
-            points.add(new Point(kind, place, kind == Kind.VAULT, name));
+            boolean past = !scanned.area().contains(mark.ahead(), mark.up());
+            points.add(new Point(kind, place, kind == Kind.VAULT, past, name));
         }
         List<Line> lines = new ArrayList<>();
         if (client.player != null && client.player.getVehicle() instanceof PodEntity pod && PodListening.sensed(pod)) {
@@ -79,6 +83,7 @@ public record ScanMarks(List<Point> points, List<Gap> gaps, List<Line> lines) {
                 points.add(new Point(
                         Kind.HEARD,
                         contact.pos(),
+                        false,
                         false,
                         Component.translatable("deepcharter.scanner.mark.heard", heardKind(contact))));
             }

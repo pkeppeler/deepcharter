@@ -81,7 +81,8 @@ public class ScanMarksClientTest implements FabricClientGameTest {
             problems.add(where + " draws the vault inside the scan as a diamond of single pixels, got " + drawn);
         }
         String read = under(context, vault);
-        if (!read.equals("Vault · 20 M ahead, 4 M down · side unknown")) {
+        int width = context.computeOnClient(client -> client.font.width(read));
+        if (!read.equals("Vault · 20 M ahead, 4 M down · side? turn the pod") || width > 316) {
             problems.add(where + " reads the vault inside the scan as '" + read + "'");
         }
         ScanMarksScenario.moveVault(context, singleplayer, ScanMarksScenario.VAULT);
