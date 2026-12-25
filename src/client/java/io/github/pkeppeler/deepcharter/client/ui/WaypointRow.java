@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
  * @param target where it is from the player; empty in a level it cannot be told from
  * @param shown whether it is drawn in the world and on the map
  * @param followed whether it is the one with the line under the objective
+ * @param shared whether it is the player's own and their crew sees it
  * @param toggle asks for it to be hidden, or shown again
  * @param follow gives it the line, or takes the line back when it has it
  * @param keep takes a copy of a crewmate's, which is followed only as the player's own; empty for every other row
@@ -27,6 +28,7 @@ public record WaypointRow(
         Optional<PlaceMarker.Target> target,
         boolean shown,
         boolean followed,
+        boolean shared,
         Runnable toggle,
         Runnable follow,
         Optional<Keep> keep,

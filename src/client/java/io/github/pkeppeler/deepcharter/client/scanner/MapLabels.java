@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenPosition;
@@ -36,6 +38,9 @@ final class MapLabels {
     private final ScannerLook look;
     private final ScreenRectangle view;
     private final List<ScreenRectangle> taken = new ArrayList<>();
+    /** As {@link #taken}, for what moves with the live scan: kept off, but no reason to lay the distances out anew. */
+    private final List<ScreenRectangle> moving = new ArrayList<>();
+
     private final Map<ScreenRectangle, Written> written = new HashMap<>();
 
     MapLabels(
@@ -63,6 +68,53 @@ final class MapLabels {
     /** Keeps later labels off {@code mark}. */
     void keepClear(ScreenRectangle mark) {
         taken.add(mark);
+    }
+
+    /** Where the live scan's lines are: kept off like {@link #taken}, but no part of what is laid out anew for. */
+    private final List<ScreenRectangle> lines = new ArrayList<>();
+
+    /** Set while {@link #givingWay} places. */
+    private boolean givesWay;
+
+    /**
+     * Runs {@code placing} as if nothing moved, so that what it places stays put; what of it meets something that moves
+     * is not drawn.
+     */
+    <T> T givingWay(Supplier<T> placing) {
+        givesWay = true;
+        try {
+            return placing.get();
+        } finally {
+            givesWay = false;
+        }
+    }
+
+    /** As {@link #place(Component, int, int, int)}, for one of the live scan's lines ({@link #lines}). */
+    boolean placeLine(Component text, int left, int top, int colour) {
+        if (!place(text, left, top, colour)) {
+            return false;
+        }
+        lines.add(taken.removeLast());
+        return true;
+    }
+
+    /** What {@code text} written at {@code spot} covers. */
+    ScreenRectangle boxOf(Component text, ScreenPosition spot) {
+        return box(text, spot.x(), spot.y());
+    }
+
+    boolean isUnderMoving(ScreenRectangle box) {
+        return moving.stream().anyMatch(box::overlaps);
+    }
+
+    /** Whether {@code text} written at {@code spot} would meet something that moves. */
+    boolean isUnderMoving(Component text, ScreenPosition spot) {
+        return isUnderMoving(box(text, spot.x(), spot.y()));
+    }
+
+    /** As {@link #keepClear}, for a mark that moves ({@link #taken}). */
+    void keepClearMoving(ScreenRectangle mark) {
+        moving.add(mark);
     }
 
     /**
@@ -127,7 +179,7 @@ final class MapLabels {
     }
 
     boolean isFree(ScreenRectangle box) {
-        return taken.stream().noneMatch(other -> other.overlaps(box));
+        return kept().noneMatch(other -> other.overlaps(box));
     }
 
     /** Keeps later labels off where {@code text} would be at {@code spot}: they would be read as its line's. */
@@ -140,7 +192,13 @@ final class MapLabels {
         return written;
     }
 
-    /** What later labels keep off so far. */
+    /** What a label keeps off now. */
+    private Stream<ScreenRectangle> kept() {
+        Stream<ScreenRectangle> still = Stream.concat(taken.stream(), lines.stream());
+        return givesWay ? still : Stream.concat(still, moving.stream());
+    }
+
+    /** What later labels keep off so far, what moves aside. */
     List<ScreenRectangle> taken() {
         return List.copyOf(taken);
     }
@@ -153,7 +211,7 @@ final class MapLabels {
                 && box.right() <= view.right()
                 && box.top() >= view.top()
                 && box.bottom() <= view.bottom()
-                && taken.stream().noneMatch(other -> other.overlaps(room));
+                && kept().noneMatch(other -> other.overlaps(room));
     }
 
     /** Writes {@code text} as near ({@code left}, {@code top}) as it is whole, whatever it lies on. */
@@ -176,6 +234,9 @@ final class MapLabels {
 
     private void write(Component text, ScreenRectangle box, int colour) {
         taken.add(box);
+        if (givesWay && isUnderMoving(box)) {
+            return;
+        }
         written.put(box, new Written(text.getString(), colour));
         graphics.fill(box.left(), box.top(), box.right(), box.bottom(), look.rulerLabelBackColor());
         graphics.text(font, type(text), box.left() + 1, box.top() + 1, colour, false);
