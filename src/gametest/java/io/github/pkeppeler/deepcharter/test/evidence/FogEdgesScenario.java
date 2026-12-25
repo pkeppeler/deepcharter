@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory;
  * shows each layer's hall with and without night vision; the camera falling under night vision from the last layer
  * into the unbuilt depth and from the surface into layer 1, the latter also from a pod's seat; water at the top of
  * layer 1; the Drowned Road's water from over and under it, on foot and from a pod; a lit pool and spill at every
- * depth and one in layer 1's own rock; and the view under water at the surface. Each still's middle is logged as
+ * depth and one in layer 1's own rock; and the view under water at the surface and in every layer. Each still's middle is logged as
  * {@code [fog-edges] <name>: <colour>}, so two runs compare by number.
  */
 public class FogEdgesScenario extends EvidenceScenario {
@@ -67,6 +67,7 @@ public class FogEdgesScenario extends EvidenceScenario {
                 descentFromPod(context, server);
                 naturalRockPool(context, server);
                 underWaterAtTheSurface(context, server);
+                underWaterInTheLayers(context, server);
             });
             frame(context);
         }
@@ -253,6 +254,26 @@ public class FogEdgesScenario extends EvidenceScenario {
         stand(context, server, 1, ground.offset(0, -6, 0), -10f);
         eyesAdjusted(context);
         shot(context, "surface-pool-under");
+    }
+
+    /** Under the water of a flooded hall in each layer, lit by glowstone, looking along it. */
+    private void underWaterInTheLayers(ClientGameTestContext context, TestServerContext server) {
+        for (int layer = 1; layer <= CampaignBands.LAYERS.size(); layer++) {
+            int number = layer;
+            BlockPos feet = server.computeOnServer(s -> hallFeet(s, number, X + 9 * STEP));
+            server.runOnServer(s -> {
+                ServerLevel level = TestLayers.level(s, number);
+                carve(level, feet.offset(-4, -4, -12), feet.offset(32, 6, 12), Blocks.WATER);
+                carve(level, feet.offset(-4, -5, -12), feet.offset(32, -5, 12), Blocks.COBBLED_DEEPSLATE);
+                for (int east : new int[] {4, 12, 24}) {
+                    level.setBlock(feet.offset(east, -4, 5), Blocks.GLOWSTONE.defaultBlockState(), 3);
+                    level.setBlock(feet.offset(east, -4, -5), Blocks.GLOWSTONE.defaultBlockState(), 3);
+                }
+            });
+            stand(context, server, number, feet, -10f);
+            eyesAdjusted(context);
+            shot(context, "layer-" + number + "-pool-under");
+        }
     }
 
     private static void onFoot(ClientGameTestContext context, TestServerContext server) {
