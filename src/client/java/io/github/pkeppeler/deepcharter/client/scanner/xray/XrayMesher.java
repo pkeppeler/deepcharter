@@ -42,8 +42,8 @@ public final class XrayMesher {
      * @param shell the edge of the known ground
      * @param ore one {@link Point} for the ore of a colour in each cell of {@link #COARSEST} blocks
      * @param signs as {@code ore}, gas and finds
-     * @param trail what was dug, one {@link Point} for each such cell with its code as the colour: a tunnel seen from so
-     *     far that its walls are thinner than a pixel
+     * @param trail what was dug, one {@link Point} for each such cell with its code as the colour: a tunnel seen from
+     *     so far that its walls are thinner than a pixel
      * @param space which of the cells hold open space, a bit each ({@link XraySpace})
      */
     public record Mesh(

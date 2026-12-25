@@ -13,9 +13,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.function.Consumer;
 
 /**
- * A small file of this client's settings under {@code config/}, one JSON object with a {@code version}. A file of another
- * version, or one that cannot be read, is never written over (a newer build may own it), so that run's choices live in
- * memory only.
+ * A small file of this client's settings under {@code config/}, one JSON object with a {@code version}. A file of
+ * another version, or one that cannot be read, is never written over (a newer build may own it), so that run's choices
+ * live in memory only.
  */
 public final class SettingsFile {
     private static final int VERSION = 1;

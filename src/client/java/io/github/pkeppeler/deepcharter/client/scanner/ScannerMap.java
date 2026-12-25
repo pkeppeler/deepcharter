@@ -372,7 +372,7 @@ final class ScannerMap {
         return flatColour(look, ore);
     }
 
-    /** The flat mark of a cell that is neither rock nor space, wherever no texture can be read: the 3D view's (#2292). */
+    /** The flat mark of a cell that is neither rock nor space, for a view that shows no textures (#2292). */
     static int markColour(ScannerLook look, Cell cell) {
         return switch (cell) {
             case Cell.Ore ore -> oreMark(look, ore);

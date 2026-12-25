@@ -27,7 +27,7 @@ final class XraySpace {
         return (y * CELLS + z) * CELLS + x;
     }
 
-    /** Whether open space lies within {@link #NEAR} cells of the block ({@code x}, {@code y}, {@code z}) of the cube. */
+    /** Whether open space lies within {@link #NEAR} cells of a block, by its place in the cube. */
     boolean isNear(int x, int y, int z) {
         int cx = x / XrayMesher.COARSEST;
         int cy = y / XrayMesher.COARSEST;

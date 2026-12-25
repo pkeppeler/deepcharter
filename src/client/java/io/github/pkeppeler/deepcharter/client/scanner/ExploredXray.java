@@ -29,8 +29,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The explored map in 3D (#2292), in the large view of {@link ExploredViewScreen}: where it is looked at from, and what
- * of the mine lies under the pointer. It is made from what {@link ClientExplored} holds and keeps up with it. The screen
- * keeps the place in the middle, which the flat views share. Lengths are GUI pixels.
+ * of the mine lies under the pointer. It is made from what {@link ClientExplored} holds and keeps up with it. The
+ * screen keeps the place in the middle, which the flat views share. Lengths are GUI pixels.
  */
 final class ExploredXray implements ClientExplored.Watcher {
     private static final float NEAREST = 12;
@@ -65,7 +65,7 @@ final class ExploredXray implements ClientExplored.Watcher {
     /** What was under the pointer, until anything of it changes. */
     private record Look(XrayCamera camera, double x, double y, int version, XrayOre ore, Optional<BlockPos> found) {}
 
-    /** What is drawn there is made anew: the palette follows the numbers and the theme, which only grow and seldom change. */
+    /** The palette, and what it was made from: how many numbers there were, and the theme. */
     private record Colours(int readings, ScannerLook look, XrayPalette palette) {}
 
     private @Nullable Colours colours;

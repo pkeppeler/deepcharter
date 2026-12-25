@@ -314,7 +314,7 @@ public final class ExploredViewScreen extends Screen {
         pod().ifPresent(pod -> moveTo(pod.blockPosition()));
     }
 
-    /** Shows the mine in 3D in the large view, or its flat view again. A pod without the x-ray has only the flat ones. */
+    /** Shows the mine in 3D in the large view, or its flat view again. A pod without the x-ray has no 3D. */
     public void show3d(boolean show) {
         if (show && features.xray() && !in3d) {
             Pane pane = panes().getFirst();
