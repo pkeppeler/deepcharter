@@ -5,7 +5,8 @@ import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.pod.SonarEvents;
+import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,11 +17,14 @@ import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -46,10 +50,11 @@ final class HushEar {
     /** The looks between two ripples of a noise that goes on. */
     private static final long RIPPLE_LOOKS = 4;
 
-    /** Ticks a beat of the skin has to itself: its file at its lowest pitch (test_hush.py). */
-    private static final int BEAT_TICKS = 70;
+    /** Ticks a block broken by hand is heard for, and the least between two that one person is heard to break. */
+    private static final int DIG_TICKS = 20;
 
-    private static final Map<ResourceKey<Level>, Long> LAST_BEAT = new HashMap<>();
+    /** The game time at which each person was last heard to break a block. */
+    private static final Map<UUID, Long> LAST_DIG = new HashMap<>();
 
     private static final Map<ResourceKey<Level>, List<Noise>> LIVE = new HashMap<>();
     private static final Map<ResourceKey<Level>, List<Echo>> ECHOES = new HashMap<>();
@@ -60,11 +65,36 @@ final class HushEar {
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             LIVE.clear();
-            LAST_BEAT.clear();
+            LAST_DIG.clear();
             ECHOES.clear();
             STEPS.clear();
         });
         ServerTickEvents.END_LEVEL_TICK.register(HushEar::tick);
+        SonarEvents.PINGED.register(HushEar::pinged);
+        PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> dug(level, player, pos));
+    }
+
+    private static void pinged(SonarPing ping) {
+        if (HushShape.inQuiet(ping.level(), ping.pod().getBlockY())) {
+            HushTuning.Noise loud = HushTuning.DEFAULT.noise();
+            echo(ping.level(), top(ping.pod()), loud.ping(), loud.pingTicks());
+        }
+    }
+
+    /** Who digs makes the noise, not the block: it comes down on them. */
+    private static void dug(Level in, Player player, BlockPos pos) {
+        if (!(in instanceof ServerLevel level)
+                || player.isCreative()
+                || player.isPassenger()
+                || !HushShape.inQuiet(level, pos.getY())) {
+            return;
+        }
+        long now = level.getGameTime();
+        Long last = LAST_DIG.get(player.getUUID());
+        if (last == null || now - last >= DIG_TICKS || now < last) {
+            LAST_DIG.put(player.getUUID(), now);
+            echo(level, top(player), HushTuning.DEFAULT.noise().dig(), DIG_TICKS);
+        }
     }
 
     /** What sounds in {@code level} now, echoes among them. Decoys are not: {@link DrawSources}. */
@@ -84,16 +114,10 @@ final class HushEar {
     }
 
     /**
-     * The skin over {@code noise} beats once: the louder the noise, the lower. One beat sounds at a time in a level, so
-     * that a crew at work is no drum and what comes down is heard over it.
+     * The skin over {@code noise} beats once: the louder the noise, the lower. One beat sounds at a time, so that a crew
+     * at work is no drum and what comes down is heard over it.
      */
     private static void beat(ServerLevel level, Noise noise) {
-        long now = level.getGameTime();
-        Long last = LAST_BEAT.get(level.dimension());
-        if (last != null && now >= last && now - last < BEAT_TICKS) {
-            return;
-        }
-        LAST_BEAT.put(level.dimension(), now);
         LayerChain.layerAt(level, (int) Math.floor(noise.pos().y)).ifPresent(band -> {
             double y = HushShape.restHeight(band) + HushShape.sag(noise.pos().x, noise.pos().z);
             float pitch = (float) (1.35
@@ -101,7 +125,7 @@ final class HushEar {
                             * Math.min(
                                     1, noise.loud() / HushTuning.DEFAULT.noise().decoy()));
             Vec3 at = new Vec3(noise.pos().x, y, noise.pos().z);
-            HushSync.sound(level, DeepSound.CREATURE_HUSH_RIPPLE, at, HushSync.OVERHEAD, pitch);
+            HushSync.sound(level, HushSound.RIPPLE, at, HushSync.OVERHEAD, pitch);
         });
     }
 

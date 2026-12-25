@@ -6,12 +6,15 @@ import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,6 +60,35 @@ public class HushClientTest implements FabricClientGameTest {
                             String.format("%.2f", (System.nanoTime() - start) / 1e6 / FRAMES));
                 }
             });
+            context.runOnClient(client -> checkView(rest));
+        }
+    }
+
+    /** From the floor the skin is in view of one who looks up or level, and not of one who looks at their feet. */
+    private static void checkView(double rest) {
+        Vec3 camera = new Vec3(0, rest - 28, 0);
+        List<HushShape.Lobe> none = List.of();
+        List<HushShape.Lobe> before = List.of(new HushShape.Lobe(0, 20, 28));
+        expectView(camera, -60, rest, none, true);
+        expectView(camera, 0, rest, none, true);
+        expectView(camera, 85, rest, none, false);
+        // Far under the skin only a lobe that is down before the eyes is seen.
+        Vec3 low = new Vec3(0, rest - 60, 0);
+        List<HushShape.Lobe> deep = List.of(new HushShape.Lobe(0, 30, 60));
+        expectView(low, 30, rest, none, false);
+        expectView(low, 30, rest, deep, true);
+        expectView(camera, 0, rest, before, true);
+    }
+
+    /** Looks south from {@code camera}, {@code down} degrees below level, through a 70 degree view. */
+    private static void expectView(Vec3 camera, float down, double rest, List<HushShape.Lobe> lobes, boolean seen) {
+        Matrix4f turned = new Matrix4f().rotateX((float) Math.toRadians(down)).rotateY((float) Math.PI);
+        Matrix4f lens = new Matrix4f().perspective((float) Math.toRadians(70), 16f / 9, 0.05f, 1000f, true);
+        Frustum view = new Frustum(turned, lens);
+        view.prepare(camera.x, camera.y, camera.z);
+        if (HushRenderer.isInView(view, camera, rest, lobes) != seen) {
+            throw new AssertionError("looking " + down + " degrees down from " + camera + " with " + lobes
+                    + ", in view should be " + seen);
         }
     }
 

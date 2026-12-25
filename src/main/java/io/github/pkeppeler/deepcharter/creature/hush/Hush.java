@@ -15,10 +15,10 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,7 +59,7 @@ public final class Hush {
     /** The pods being set down, each with the game time at which it is let fall whatever it does. */
     private static final Map<UUID, Long> LET_DOWN = new HashMap<>();
 
-    /** The pitch of a blow that parts no strand: the file is over before the same person's next (test_hush.py). */
+    /** The pitch of a blow that parts no strand: it is over before the same person's next (test_hush.py). */
     private static final float BLOW_PITCH = 1.9f;
 
     private static final DustParticleOptions FLECK = new DustParticleOptions(0xD9DEDC, 1.2f);
@@ -166,11 +166,17 @@ public final class Hush {
             fight.vanish(level);
         }
         Set<CharterId> beaten = new HashSet<>();
-        PodTowing.tower(badger)
-                .flatMap(PodComponents::ownerCharter)
-                .map(Charter::id)
-                .ifPresent(beaten::add);
-        for (ServerPlayer player : HushFight.crowd(level, badger)) {
+        Set<ServerPlayer> crew = new LinkedHashSet<>(HushFight.crowd(level, badger));
+        PodTowing.tower(badger).ifPresent(tower -> {
+            PodComponents.ownerCharter(tower).map(Charter::id).ifPresent(beaten::add);
+            // The tower is out of the Quiet before what hangs under it.
+            for (Entity rider : tower.getPassengers()) {
+                if (rider instanceof ServerPlayer player) {
+                    crew.add(player);
+                }
+            }
+        });
+        for (ServerPlayer player : crew) {
             Charters.readableCharterOf(server, player.getUUID())
                     .map(Charter::id)
                     .ifPresent(beaten::add);
@@ -209,8 +215,7 @@ public final class Hush {
         HushEar.echo(level, HushEar.top(person), HushTuning.DEFAULT.noise().cut(), tuning.cutTicks() * 2);
         int standing = tuning.standing(after.cutsLeft());
         boolean parts = standing < tuning.standing(before.cutsLeft());
-        HushSync.sound(
-                level, DeepSound.CREATURE_HUSH_STRAND, HushEar.top(badger), parts ? 1 : 0.4f, parts ? 1 : BLOW_PITCH);
+        HushSync.sound(level, HushSound.STRAND, HushEar.top(badger), parts ? 1 : 0.4f, parts ? 1 : BLOW_PITCH);
         flecks(level, person, badger);
         if (parts) {
             Component line = standing > 0
@@ -269,8 +274,8 @@ public final class Hush {
 
     /** Whether the Hush holds {@code person} or the pod they ride. */
     public static boolean isHeld(Entity person) {
-        UUID id = person.getRootVehicle().getUUID();
-        return FIGHTS.values().stream().anyMatch(fight -> fight.holds(id));
+        Entity body = person.getRootVehicle();
+        return FIGHTS.values().stream().anyMatch(fight -> fight.holds(body));
     }
 
     /** The lobe over {@code badger} while its fight is loaded. */

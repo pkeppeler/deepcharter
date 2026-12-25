@@ -1,4 +1,5 @@
 """Tests tools/hush.py (#920): the committed textures are what it writes, on any machine, and each tiles."""
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -10,6 +11,10 @@ import hush  # noqa: E402
 import libm_nudge  # noqa: E402
 import pngio  # noqa: E402
 import recipes  # noqa: E402
+
+
+ROOT = Path(__file__).resolve().parents[2]
+JAVA = "src/main/java/io/github/pkeppeler/deepcharter/creature/hush"
 
 
 class HushTextureTest(unittest.TestCase):
@@ -31,15 +36,19 @@ class HushTextureTest(unittest.TestCase):
             inside = sum(step(x, x + 1) for x in range(0, image.width - 1, 8)) / len(range(0, image.width - 1, 8))
             self.assertLess(step(image.width - 1, 0), 2 * inside + 6, name)
 
-    def test_no_sound_is_played_again_before_it_is_over(self):
-        """Each sound at the pitch it is played at, against the ticks the game leaves between two."""
-        for name, pitch, ticks in (
-            ("ripple", 0.85, 70),  # HushEar.BEAT_TICKS, at the pitch of the loudest noise
-            ("lower", 1.0, 100),  # HushFight.GROAN_TICKS
-            ("strand", 1.9, 15),  # Hush.BLOW_PITCH, HushTuning.Growth.cutTicks
-        ):
-            played = 20 * len(recipes.render(f"creature/hush_{name}").left) / recipes.RATE / pitch
-            self.assertLessEqual(played, ticks, name)
+    def test_the_game_knows_how_long_each_sound_lasts(self):
+        """HushSound's ticks keep a sound to itself until it is over, so each is at least its file's length."""
+        source = (ROOT / JAVA / "HushSound.java").read_text()
+        ticks = dict(re.findall(r"CREATURE_HUSH_(\w+), (\d+)\)", source))
+        self.assertEqual(6, len(ticks))
+        for name, said in ticks.items():
+            lasts = 20 * len(recipes.render(f"creature/hush_{name.lower()}").left) / recipes.RATE
+            self.assertLessEqual(lasts, int(said), name)
+            self.assertLess(int(said), lasts + 3, f"{name} is kept quiet for longer than it lasts")
+
+    def test_a_blow_is_over_before_the_same_persons_next(self):
+        strand = 20 * len(recipes.render("creature/hush_strand").left) / recipes.RATE
+        self.assertLessEqual(strand / 1.9, 15)  # Hush.BLOW_PITCH, HushTuning.Growth.cutTicks
 
 
 if __name__ == "__main__":

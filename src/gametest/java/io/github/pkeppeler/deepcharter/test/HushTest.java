@@ -13,17 +13,19 @@ import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.hush.HushData;
 import io.github.pkeppeler.deepcharter.creature.hush.HushRipplePayload;
-import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.ThrownKit;
@@ -31,17 +33,23 @@ import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HushArena;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
-import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,6 +66,21 @@ public class HushTest {
 
     /** How high the pod of the set-down test flies: about where a tow passes under the skin. */
     private static final double FLYING_BLOCKS = 20;
+
+    /** The ticks each of its sounds lasts at its own pitch, as its file does. */
+    private static final Map<String, Integer> SOUND_TICKS = Map.of(
+            "creature.hush_ripple",
+            56,
+            "creature.hush_lower",
+            96,
+            "creature.hush_hold",
+            34,
+            "creature.hush_let_go",
+            30,
+            "creature.hush_recoil",
+            88,
+            "creature.hush_strand",
+            26);
 
     private static final int COST_HALL = 10;
     private static final int COST_ROUNDS = 2000;
@@ -162,6 +185,8 @@ public class HushTest {
                 2,
                 arena -> {
                     walker[0] = arena.person("HushLurer", 10, 0);
+                    // One more under it would ask for more than this one charge; one in the zone above does not.
+                    arena.personAbove("HushOver", -8, 0);
                     decoy[0] = arena.at(-10, 0);
                     DrawSources.addDecoy(
                             arena.level(), decoy[0], 40, arena.level().getGameTime() + DOWN_TICKS);
@@ -333,7 +358,8 @@ public class HushTest {
     public void theBadgerOutOfTheQuietEndsItOnceForTheCharter(GameTestHelper helper) {
         MockPlayer[] person = {null};
         MockPlayer[] second = {null};
-        CharterId[] charter = {null, null};
+        MockPlayer[] above = {null};
+        CharterId[] charter = {null, null, null};
         HushArena.start(
                 helper,
                 6,
@@ -342,6 +368,8 @@ public class HushTest {
                     charter[0] = found(person[0]);
                     second[0] = arena.person("HushSecond", 0, -6);
                     charter[1] = found(second[0]);
+                    above[0] = arena.personAbove("HushOther", 6, 0);
+                    charter[2] = found(above[0]);
                     arena.wake();
                 },
                 arena -> {
@@ -350,11 +378,7 @@ public class HushTest {
                         case 5 -> {
                             expect(helper, !HushData.hasBeaten(server, charter[0]), "nobody has beaten it yet");
                             // Up through the roof, into the Spore Fields: a towed pod passes through blocks.
-                            Vec3 up = arena.badger().position();
-                            int top = TestLayers.band(arena.level(), HushShape.LAYER)
-                                            .minY()
-                                    + 90;
-                            arena.badger().setPos(up.x, top, up.z);
+                            arena.badger().setPos(arena.above(0, 0));
                         }
                         case 10 -> {
                             expect(helper, HushData.hasBeaten(server, charter[0]), "the charter is done with it");
@@ -364,6 +388,11 @@ public class HushTest {
                                     "so is the other charter that was in the fight");
                             expect(helper, !PodGrowth.of(arena.badger()).awake(), "it sleeps again");
                             expect(helper, told(person[0], "hush_over"), "the crew is told");
+                            expect(
+                                    helper,
+                                    !HushData.hasBeaten(server, charter[2]) && !told(above[0], "hush_over"),
+                                    "a crew up in the Spore Fields was in no fight");
+                            expectSavedAsBeaten(helper, server, charter);
                             arena.badger().setPos(arena.at(0, 0));
                             PodGrowth.set(arena.badger(), new PodGrowth.State(3, false));
                         }
@@ -371,11 +400,51 @@ public class HushTest {
                         case 20 -> {
                             PodGrowth.State growth = PodGrowth.of(arena.badger());
                             expect(helper, growth.equals(new PodGrowth.State(2, false)), "it woke again: %s", growth);
+                            expectNoThrowOnUnreadableData(helper, arena, person[0]);
                             arena.succeed();
                         }
                         default -> {}
                     }
                 });
+    }
+
+    /** The record as it is written holds the first two charters and not the third once it is read again. */
+    private static void expectSavedAsBeaten(GameTestHelper helper, MinecraftServer server, CharterId[] charter) {
+        var written = HushData.CODEC
+                .encodeStart(NbtOps.INSTANCE, server.getDataStorage().computeIfAbsent(HushData.TYPE))
+                .getOrThrow();
+        HushData read = HushData.CODEC.parse(NbtOps.INSTANCE, written).getOrThrow();
+        WorldData.with(
+                server,
+                HushData.TYPE,
+                read,
+                () -> expect(
+                        helper,
+                        HushData.hasBeaten(server, charter[0])
+                                && HushData.hasBeaten(server, charter[1])
+                                && !HushData.hasBeaten(server, charter[2]),
+                        "who has beaten it is lost by a save and a load: %s",
+                        written));
+    }
+
+    /** A record this build cannot read stops neither the first cut nor the end of the fight. */
+    private static void expectNoThrowOnUnreadableData(GameTestHelper helper, HushArena arena, MockPlayer cutter) {
+        MinecraftServer server = arena.level().getServer();
+        CharterId charter = Charters.charterOfOrThrow(server, cutter.player().getUUID())
+                .orElseThrow()
+                .id();
+        Map<String, Runnable> paths = new LinkedHashMap<>();
+        paths.put(
+                "first cut",
+                () -> expect(helper, !HushData.hasBeaten(server, charter), "a record nobody can read says no"));
+        paths.put("the Badger leaves", () -> {
+            arena.wake();
+            arena.badger().setPos(arena.above(0, 0));
+            PodEvents.AFTER_TICK.invoker().afterTick(arena.badger());
+            expect(helper, !PodGrowth.of(arena.badger()).awake(), "the fight ends all the same");
+            arena.badger().setPos(arena.at(0, 0));
+        });
+        UnreadableChecks.assertSavedDataNoThrow(helper, "the Hush", server, HushData.TYPE, paths);
     }
 
     /** A noise ripples the skin for who is there, before anything has woken. */
@@ -688,6 +757,312 @@ public class HushTest {
                         arena.succeed();
                     }
                     expect(helper, arena.ticks() < DOWN_TICKS, "it should reach the decoy, it is at %s", arena.lobe());
+                });
+    }
+
+    /** A decoy it has lain on for its time goes silent, those under it are told, and it goes up again. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itSmothersTheDecoyItLiesOn(GameTestHelper helper) {
+        MockPlayer[] watcher = {null};
+        int[] onAt = {-1};
+        HushArena.start(
+                helper,
+                18,
+                arena -> {
+                    watcher[0] = arena.person("HushWatcher", 10, 0);
+                    DrawSources.addDecoy(
+                            arena.level(), arena.at(-9, 0), 40, arena.level().getGameTime() + 3 * DOWN_TICKS);
+                    arena.wake();
+                },
+                arena -> {
+                    boolean sounds = DrawSources.isSounding(arena.level(), arena.at(-9, 0));
+                    if (onAt[0] < 0) {
+                        expect(helper, sounds, "a decoy it does not lie on sounds on");
+                        if (arena.isOver(arena.at(-9, 0), 1) && arena.tipOverFloor() < 0.5) {
+                            onAt[0] = arena.ticks();
+                        }
+                        expect(helper, arena.ticks() < DOWN_TICKS, "it should reach the decoy: %s", arena.lobe());
+                        return;
+                    }
+                    int since = arena.ticks() - onAt[0];
+                    if (since < TUNING.smotherTicks() - 30) {
+                        expect(helper, sounds, "it was silent after %d ticks", since);
+                    } else if (since == TUNING.smotherTicks() + 5) {
+                        expect(helper, !sounds, "it should be silent after %d ticks", since);
+                        expect(helper, told(watcher[0], "hush_smothers"), "the crew is told");
+                    } else if (since > TUNING.smotherTicks() + TUNING.patienceTicks() + 60) {
+                        expect(helper, arena.tipOverFloor() > 3, "it goes up, its tip is at %s", arena.tipOverFloor());
+                        arena.succeed();
+                    }
+                });
+    }
+
+    /** A charge far from its body does not strike it: it calls it there, before a decoy. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aChargeFarOffCallsIt(GameTestHelper helper) {
+        MockPlayer[] watcher = {null};
+        HushArena.start(
+                helper,
+                19,
+                arena -> {
+                    watcher[0] = arena.person("HushCaller", 0, 6);
+                    DrawSources.addDecoy(
+                            arena.level(), arena.at(-9, 0), 40, arena.level().getGameTime() + DOWN_TICKS);
+                    arena.wake();
+                },
+                arena -> {
+                    if (arena.ticks() == 5) {
+                        blast(arena, arena.at(10, 0));
+                    } else if (arena.ticks() == 60) {
+                        expect(helper, arena.lobe().depth() > 0, "it should come down: %s", arena.lobe());
+                        expect(
+                                helper,
+                                arena.lobe().x() > arena.at(3, 0).x,
+                                "it should go to the blast, not the decoy: %s from %s",
+                                arena.lobe(),
+                                arena.at(0, 0));
+                        expect(
+                                helper,
+                                watcher[0].actionBarMessages().isEmpty() || !told(watcher[0], "hush_recoils"),
+                                "a blast that far off does not hurt it");
+                        arena.succeed();
+                    }
+                });
+    }
+
+    /** A charge that goes off at {@code at}, without the rock it would break. */
+    private static void blast(HushArena arena, Vec3 at) {
+        PodCharge.BLASTED.invoker().onBlasted(arena.level(), new AABB(at, at).inflate(1));
+    }
+
+    /** The charter whose pod tows the Badger out is done with it, though the tower was out of the Quiet first. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theTowersCharterHasBeatenIt(GameTestHelper helper) {
+        PodEntity[] tower = {null};
+        MockPlayer[] pilot = {null};
+        CharterId[] charter = {null};
+        HushArena.start(
+                helper,
+                20,
+                arena -> {
+                    MockPlayer founder = arena.personAbove("HushFounder", 9, 0);
+                    charter[0] = found(founder);
+                    tower[0] = arena.pod(PodRegistry.POD, 0, 4);
+                    // Someone of no charter at the keys: it is the pod's owner who is marked, wherever they are.
+                    pilot[0] = arena.person("HushTower", 4, 4);
+                    expect(helper, pilot[0].player().startRiding(tower[0]), "the pilot boards");
+                    PodComponents.register(tower[0], charter[0]);
+                    arena.wake();
+                    PodTowing.attach(tower[0], arena.badger());
+                },
+                arena -> {
+                    if (arena.ticks() == 5) {
+                        tower[0].setPos(arena.above(0, 0).add(0, 6, 0));
+                        arena.badger().setPos(arena.above(0, 0));
+                    } else if (arena.ticks() == 10) {
+                        expect(
+                                helper,
+                                HushData.hasBeaten(arena.level().getServer(), charter[0]),
+                                "the tower's charter is done with it");
+                        expect(helper, told(pilot[0], "hush_over"), "the tower's pilot is told");
+                        arena.succeed();
+                    }
+                });
+    }
+
+    /** With three pods and two on foot one charge only makes it flinch, and it says how many more it takes. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itFlinchesFromOneChargeUnderACrew(GameTestHelper helper) {
+        List<MockPlayer> crew = new ArrayList<>();
+        int[] struckAt = {-1};
+        HushArena.start(
+                helper,
+                21,
+                arena -> {
+                    for (int i = 0; i < 5; i++) {
+                        crew.add(arena.person("HushCrew" + i, 10, -6 + 3 * i));
+                    }
+                    for (int i = 0; i < 3; i++) {
+                        PodEntity pod = arena.pod(PodRegistry.POD, -2 + 6 * i, 10);
+                        expect(helper, crew.get(i).player().startRiding(pod), "the pilot boards");
+                    }
+                    DrawSources.addDecoy(
+                            arena.level(), arena.at(-9, 0), 40, arena.level().getGameTime() + DOWN_TICKS);
+                    arena.wake();
+                },
+                arena -> {
+                    if (struckAt[0] < 0) {
+                        if (arena.isOver(arena.at(-9, 0), 1) && arena.tipOverFloor() < 1) {
+                            blast(arena, arena.at(-9, 0));
+                            struckAt[0] = arena.ticks();
+                        }
+                        expect(helper, arena.ticks() < DOWN_TICKS, "it should be on the decoy: %s", arena.lobe());
+                        return;
+                    }
+                    // Of a nerve of 2.25 for three pods and two on foot, 1.25 is left.
+                    if (arena.ticks() - struckAt[0] == 5) {
+                        String flinches = Component.translatable("creature.deepcharter.hush_flinches", 2)
+                                .getString();
+                        for (MockPlayer person : crew) {
+                            expect(
+                                    helper,
+                                    person.actionBarMessages().stream()
+                                            .anyMatch(m -> m.getString().equals(flinches)),
+                                    "everyone is told that it flinches and how many more, one read %s",
+                                    person.actionBarMessages());
+                        }
+                        expect(
+                                helper,
+                                arena.tipOverFloor() > 3,
+                                "it pulls back, its tip is at %s",
+                                arena.tipOverFloor());
+                        arena.succeed();
+                    }
+                });
+    }
+
+    /** A sonar ping and a block broken by hand are noises like any other: it comes down on who made them. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itHearsAPingAndABlockBrokenByHand(GameTestHelper helper) {
+        MockPlayer[] digger = {null};
+        PodEntity[] pod = {null};
+        double[] depth = {0};
+        HushArena.start(
+                helper,
+                22,
+                arena -> {
+                    digger[0] = arena.person("HushDigger", 9, 0);
+                    pod[0] = arena.pod(PodRegistry.PROSPECTOR, -9, 0);
+                    arena.level().setBlockAndUpdate(arena.floor().offset(10, 0, 0), Blocks.STONE.defaultBlockState());
+                    arena.wake();
+                },
+                arena -> {
+                    switch (arena.ticks()) {
+                        case 100 -> {
+                            expect(helper, arena.lobe().depth() == 0, "nothing sounds yet: %s", arena.lobe());
+                            digger[0]
+                                    .player()
+                                    .gameMode
+                                    .destroyBlock(arena.floor().offset(10, 0, 0));
+                        }
+                        case 130 -> {
+                            depth[0] = arena.lobe().depth();
+                            expect(
+                                    helper,
+                                    depth[0] > 0 && arena.lobe().x() > arena.at(1, 0).x,
+                                    "it should come for the digger: %s from %s",
+                                    arena.lobe(),
+                                    arena.at(0, 0));
+                            PodSonar.Result result = PodSonar.ping(pod[0]);
+                            expect(helper, result == PodSonar.Result.PINGED, "the pod should ping: %s", result);
+                        }
+                        case 170 -> {
+                            expect(
+                                    helper,
+                                    arena.lobe().depth() > depth[0]
+                                            && arena.lobe().x() < arena.at(-3, 0).x,
+                                    "it should go to the ping: %s from %s",
+                                    arena.lobe(),
+                                    arena.at(0, 0));
+                            arena.succeed();
+                        }
+                        default -> {}
+                    }
+                });
+    }
+
+    /** A step out of its reach and back buys no new grace: who does so again and again is crushed all the same. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aSlippedGripGoesOnFromWhereItWas(GameTestHelper helper) {
+        int[] slips = {0};
+        boolean[] was = {true};
+        whenHeld(helper, 23, "HushSlipper", (arena, walker, since) -> {
+            boolean held = Hush.isHeld(walker.player());
+            slips[0] += was[0] && !held ? 1 : 0;
+            was[0] = held;
+            arena.pace(walker.player(), 8, since % 26 < 20 ? 0 : 6);
+            if (since == 130) {
+                expect(helper, slips[0] >= 3, "it should have slipped off them %d times", slips[0]);
+                expect(
+                        helper,
+                        walker.player().getHealth() < walker.player().getMaxHealth(),
+                        "five holds of 20 ticks should have hurt");
+                arena.succeed();
+            }
+        });
+    }
+
+    /** One who has left the level is not held there, from that moment: the Badger may never tick again. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itHoldsNobodyInAnotherLevel(GameTestHelper helper) {
+        whenHeld(helper, 24, "HushTraveller", (arena, walker, since) -> {
+            if (since == 1) {
+                expect(helper, Hush.isHeld(walker.player()), "they are held until they go");
+                walker.teleportTo(helper.getLevel(), Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO)), 0f, 0f);
+                expect(helper, !Hush.isHeld(walker.player()), "it holds them still, from another level");
+                arena.succeed();
+            }
+        });
+    }
+
+    /** With two who cut, two who walk and are held, no sound of it is played over itself. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void noSoundOfItIsPlayedOverItself(GameTestHelper helper) {
+        List<MockPlayer> crew = new ArrayList<>();
+        int[] read = {0};
+        Map<Identifier, Integer> times = new HashMap<>();
+        Map<Identifier, Integer> over = new HashMap<>();
+        Map<Identifier, Float> volume = new HashMap<>();
+        HushArena.start(
+                helper,
+                25,
+                arena -> {
+                    crew.add(arena.person("HushEarOne", 0, 4));
+                    crew.add(arena.person("HushEarTwo", 0, -4));
+                    crew.add(arena.person("HushEarThree", 7, 0));
+                    crew.add(arena.person("HushEarFour", 7, 0));
+                },
+                arena -> {
+                    crew.get(0).player().attack(arena.badger());
+                    if (arena.ticks() > 7) {
+                        crew.get(1).player().attack(arena.badger());
+                    }
+                    arena.pace(crew.get(2).player(), 7, 0);
+                    arena.pace(crew.get(3).player(), 7, 0);
+                    crew.forEach(person -> person.player().setHealth(20));
+                    List<MockPlayer.PlacedSound> heard = crew.getFirst().soundsHeardAtPlaces();
+                    for (; read[0] < heard.size(); read[0]++) {
+                        MockPlayer.PlacedSound sound = heard.get(read[0]);
+                        Integer lasts = SOUND_TICKS.get(sound.id().getPath());
+                        // The next hall's skin is not this one's.
+                        if (lasts == null || Math.abs(sound.at().z - arena.at(0, 0).z) > HushArena.APART / 2.0) {
+                            continue;
+                        }
+                        expect(
+                                helper,
+                                arena.ticks() >= over.getOrDefault(sound.id(), 0)
+                                        || sound.volume() > volume.getOrDefault(sound.id(), 0f),
+                                "%s plays over itself at tick %d, the last is over at %s",
+                                sound.id(),
+                                arena.ticks(),
+                                over.get(sound.id()));
+                        times.merge(sound.id(), 1, Integer::sum);
+                        // A tick less: the packet may be read a tick later than the last one was.
+                        over.put(sound.id(), arena.ticks() + (int) Math.ceil(lasts / sound.pitch()) - 1);
+                        volume.put(sound.id(), sound.volume());
+                    }
+                    if (arena.ticks() == 600) {
+                        for (String name : List.of("strand", "ripple", "lower", "hold")) {
+                            expect(
+                                    helper,
+                                    times.keySet().stream()
+                                            .anyMatch(id -> id.getPath().equals("creature.hush_" + name)),
+                                    "the fight should have played hush_%s, it played %s",
+                                    name,
+                                    times);
+                        }
+                        arena.succeed();
+                    }
                 });
     }
 

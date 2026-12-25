@@ -131,6 +131,24 @@ public final class HushArena {
         return person;
     }
 
+    /**
+     * A player in the Spore Fields over the hall, in the same columns as the fight but another zone. In the rock there
+     * and in creative, so that it does not hurt them.
+     */
+    public MockPlayer personAbove(String name, double dx, double dz) {
+        MockPlayer person = person(name, dx, dz);
+        person.player().setGameMode(GameType.CREATIVE);
+        // arrived-ok: a server GameTest's mock, sent up inside chunks the hall holds entity-ticking
+        person.teleportTo(level, above(dx, dz), 0f, 0f);
+        return person;
+    }
+
+    /** The place in the Spore Fields over {@code dx}, {@code dz}. */
+    public Vec3 above(double dx, double dz) {
+        Vec3 under = at(dx, dz);
+        return new Vec3(under.x, TestLayers.band(level, HushShape.LAYER).minY() + 90, under.z);
+    }
+
     /** Walks {@code person} round a small ring at {@code dx}, {@code dz}: a step a tick, so it is always heard. */
     public void pace(ServerPlayer person, double dx, double dz) {
         double angle = ticks * 0.2;

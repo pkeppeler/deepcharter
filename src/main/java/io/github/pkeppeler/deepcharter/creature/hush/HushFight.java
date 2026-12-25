@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,9 +53,6 @@ final class HushFight {
     /** Blocks over a head at which the person under the tip is told, and ticks before they are told again. */
     private static final double WARN_BLOCKS = 16;
 
-    /** Ticks its groan has to itself, however many it comes down on: the length of its file (test_hush.py). */
-    private static final int GROAN_TICKS = 100;
-
     private static final int WARN_AGAIN_TICKS = 300;
     /** Blocks the tip stops over the top of what it takes: it closes over a head, it does not swallow it. */
     private static final double CLEAR = 0.15;
@@ -70,6 +66,9 @@ final class HushFight {
     private static final Vec3 NOWHERE = new Vec3(0, Double.NEGATIVE_INFINITY, 0);
 
     private record Held(int ticks, Vec3 at) {}
+
+    /** A grip that slipped, after {@code ticks} of holding, at game time {@code when}. */
+    private record Slipped(int ticks, long when) {}
 
     private double x;
     private double z;
@@ -90,7 +89,6 @@ final class HushFight {
     /** Until when it listens to nothing: it has let go of someone who was silent, and they are to get away. */
     private long reprieveUntil;
 
-    private long groanedAt = Long.MIN_VALUE / 2;
     private long deafUntil;
     private double nerve;
     private long lastStruck = Long.MIN_VALUE / 2;
@@ -102,6 +100,10 @@ final class HushFight {
 
     private Vec3 badgerAt;
     private Map<UUID, Held> held = new HashMap<>();
+    /** The game time at which {@link #held} was last looked over: the Badger ticks no more once that is past. */
+    private long gripped;
+
+    private final Map<UUID, Slipped> slipped = new HashMap<>();
     private final Map<UUID, Long> warned = new HashMap<>();
     private HushShape.Lobe sent = HushShape.Lobe.NONE;
 
@@ -124,17 +126,28 @@ final class HushFight {
         return new HushShape.Lobe(x, z, depth);
     }
 
-    boolean holds(UUID id) {
-        return held.containsKey(id);
+    boolean holds(Entity body) {
+        return held.containsKey(body.getUUID()) && body.level().dimension().equals(level) && isGripping(body.level());
     }
 
-    /** Those the fight is with: everyone but spectators within its hearing of {@code badger}, across the floor. */
+    /** Whether the Badger, whose tick is all that lets anything go, ticked in this tick or the last. */
+    private boolean isGripping(Level in) {
+        return in.getGameTime() - gripped <= 1;
+    }
+
+    /** Those the fight is with: everyone but spectators in the Quiet and within its hearing of {@code badger}. */
     static List<ServerPlayer> crowd(ServerLevel level, PodEntity badger) {
         return level.players().stream()
-                .filter(player -> !player.isSpectator() && near(badger.position(), player.position()))
+                .filter(player -> !player.isSpectator() && isUnder(level, badger.position(), player))
                 .toList();
     }
 
+    /** Whether {@code player} is in the Quiet and near {@code badger}: a crew in the zone above is in no fight. */
+    private static boolean isUnder(ServerLevel level, Vec3 badger, ServerPlayer player) {
+        return HushShape.inQuiet(level, player.getBlockY()) && near(badger, player.position());
+    }
+
+    /** Whether {@code at} is within its hearing of {@code badger}, across the floor. */
     private static boolean near(Vec3 badger, Vec3 at) {
         double reach = HushTuning.DEFAULT.hearingBlocks();
         return Mth.square(at.x - badger.x) + Mth.square(at.z - badger.z) <= reach * reach;
@@ -144,6 +157,7 @@ final class HushFight {
         HushTuning tuning = HushTuning.DEFAULT;
         long now = level.getGameTime();
         badgerAt = badger.position();
+        gripped = now;
         rest = rest(level);
         if (now % tuning.lookTicks() == 0 && now >= reprieveUntil) {
             listen(level, now);
@@ -190,7 +204,7 @@ final class HushFight {
         if (loudest == null || loudest.loud() < tuning.noise().blast()) {
             // It listens from the floor under its tip: a decoy's pull is meant for what walks and drifts down there.
             Vec3 sounding = DrawSources.noiseTarget(level, new Vec3(x, badgerAt.y, z), NOWHERE);
-            if (sounding != NOWHERE && near(badgerAt, sounding)) {
+            if (sounding != NOWHERE && near(badgerAt, sounding) && HushShape.inQuiet(level, Mth.floor(sounding.y))) {
                 decoy = sounding;
                 loudest = new HushEar.Noise(sounding, tuning.noise().decoy());
             }
@@ -262,7 +276,7 @@ final class HushFight {
             smothered = 0;
             Component line = Component.translatable("creature.deepcharter.hush_smothers");
             for (ServerPlayer player : level.players()) {
-                if (near(badgerAt, player.position())) {
+                if (isUnder(level, badgerAt, player)) {
                     // action-bar: creature.deepcharter.hush_smothers
                     player.sendOverlayMessage(line);
                 }
@@ -293,13 +307,15 @@ final class HushFight {
             }
             if (depth > 1 && away <= reach && over <= TOUCH && rest > body.getY()) {
                 Held before = held.get(body.getUUID());
-                Held after = before == null ? new Held(0, body.position()) : new Held(before.ticks() + 1, before.at());
+                Held after = before == null
+                        ? new Held(ticksBefore(body.getUUID(), now), body.position())
+                        : new Held(before.ticks() + 1, before.at());
                 still.put(body.getUUID(), after);
-                if (after.ticks() % TELL_AGAIN_TICKS == 0) {
+                if (before == null || after.ticks() % TELL_AGAIN_TICKS == 0) {
                     tell(body, pod ? "hush_holds_pod" : "hush_holds");
                 }
                 if (before == null) {
-                    HushSync.sound(level, DeepSound.CREATURE_HUSH_HOLD, body.position(), 1, 1);
+                    HushSync.sound(level, HushSound.HOLD, body.position(), 1, 1);
                 }
                 crush(level, body, after.ticks());
             } else if (depth > 1
@@ -309,14 +325,12 @@ final class HushFight {
                     && now - warned.getOrDefault(player.getUUID(), now - WARN_AGAIN_TICKS) >= WARN_AGAIN_TICKS) {
                 warned.put(player.getUUID(), now);
                 tell(body, pod ? "hush_over_pod" : "hush_over_you");
-                if (now - groanedAt >= GROAN_TICKS) {
-                    groanedAt = now;
-                    HushSync.sound(level, DeepSound.CREATURE_HUSH_LOWER, new Vec3(x, tip, z), HushSync.OVERHEAD, 1);
-                }
+                HushSync.sound(level, HushSound.LOWER, new Vec3(x, tip, z), HushSync.OVERHEAD, 1);
             }
         }
         for (UUID id : held.keySet()) {
             if (!still.containsKey(id)) {
+                slipped.put(id, new Slipped(held.get(id).ticks(), now));
                 release(level, id, true);
                 if (wanted == null) {
                     reprieveUntil = now + HushTuning.DEFAULT.hold().reprieveTicks();
@@ -324,6 +338,17 @@ final class HushFight {
             }
         }
         held = still;
+    }
+
+    /**
+     * The ticks it has held {@code id} for already as it takes hold: those of a grip that slipped a moment ago, so that
+     * a step out of its reach and back buys no new grace.
+     */
+    private int ticksBefore(UUID id, long now) {
+        slipped.values()
+                .removeIf(slip -> now - slip.when() > HushTuning.DEFAULT.hold().regripTicks());
+        Slipped slip = slipped.get(id);
+        return slip == null ? 0 : slip.ticks() + 1;
     }
 
     /** What it held is free: a pod is set down, and, unless something else is being said, everyone in it is told. */
@@ -338,7 +363,7 @@ final class HushFight {
         }
         if (tells) {
             tell(body, body instanceof PodEntity ? "hush_lets_go_pod" : "hush_lets_go");
-            HushSync.sound(level, DeepSound.CREATURE_HUSH_LET_GO, body.position(), 1, 1);
+            HushSync.sound(level, HushSound.LET_GO, body.position(), 1, 1);
         }
     }
 
@@ -356,10 +381,21 @@ final class HushFight {
         }
     }
 
-    /** Keeps a pod it holds where it was taken. The pod's own tick has moved it. */
+    /**
+     * Keeps a pod it holds where it was taken. The pod's own tick has moved it. One that has left the level, or whose
+     * Badger ticks no more, is let go.
+     */
     void pin(PodEntity pod) {
         Held grip = held.get(pod.getUUID());
-        if (grip != null && !Wrecks.isWreck(pod)) {
+        if (grip == null) {
+            return;
+        }
+        if (!holds(pod)) {
+            held.remove(pod.getUUID());
+            if (pod.level() instanceof ServerLevel in && in.dimension().equals(level)) {
+                release(in, pod.getUUID(), true);
+            }
+        } else if (!Wrecks.isWreck(pod)) {
             pod.setDeltaMovement(Vec3.ZERO);
             pod.setPos(grip.at());
         }
@@ -381,7 +417,7 @@ final class HushFight {
         int people = 0;
         Set<Entity> bodies = new HashSet<>();
         for (ServerPlayer player : level.players()) {
-            if (!player.isSpectator() && near(badgerAt, player.position()) && bodies.add(player.getRootVehicle())) {
+            if (!player.isSpectator() && isUnder(level, badgerAt, player) && bodies.add(player.getRootVehicle())) {
                 if (player.getRootVehicle() instanceof PodEntity) {
                     pods++;
                 } else {
@@ -404,15 +440,16 @@ final class HushFight {
         held = new HashMap<>();
         HushSync.sound(
                 level,
-                DeepSound.CREATURE_HUSH_RECOIL,
+                HushSound.RECOIL,
                 new Vec3(x, rest - depth, z),
-                HushSync.OVERHEAD,
+                // A flinch is the softer, so that the recoil which follows it is played over it.
+                driven ? HushSync.OVERHEAD : HushSync.OVERHEAD - 1,
                 driven ? 1 : 1.4f);
         Component line = driven
                 ? Component.translatable("creature.deepcharter.hush_recoils", tuning.recoilTicks() / TICKS_PER_SECOND)
                 : Component.translatable("creature.deepcharter.hush_flinches", Mth.ceil(nerve));
         for (ServerPlayer player : level.players()) {
-            if (near(badgerAt, player.position())) {
+            if (isUnder(level, badgerAt, player)) {
                 // action-bar: creature.deepcharter.hush_recoils creature.deepcharter.hush_flinches
                 player.sendOverlayMessage(line);
             }

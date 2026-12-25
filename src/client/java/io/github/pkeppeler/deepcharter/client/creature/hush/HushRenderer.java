@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.HushLook;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
+import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import java.util.Arrays;
 import java.util.List;
@@ -14,6 +15,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector.CustomGeometryRenderer;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -24,6 +26,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -55,6 +58,11 @@ public final class HushRenderer {
 
     private static final String[] LOOKS = {"caul", "shroud", "drum"};
 
+    /** Blocks over and under its mean height that the resting skin and its crests stay within. */
+    private static final double SKIN_UP = 20;
+
+    private static final double SKIN_DOWN = 5;
+
     private static final double[] SAG = new double[SIDE * SIDE];
     private static final long[] SAG_KEY = new long[SIDE * SIDE];
     private static final float[] Y = new float[SIDE * SIDE];
@@ -85,12 +93,42 @@ public final class HushRenderer {
         Optional<LayerChain.Band> band = LayerChain.layerAt(level, Mth.floor(camera.y));
         double rest = HushShape.restHeight(band.orElseThrow());
         float partial = context.levelState().worldPartialTicks;
-        List<Sheet> sheets = sheets(level, camera, rest, partial);
         RenderType skinType = RenderTypes.entityTranslucentEmissive(texture(""));
-        RenderType glowType = RenderTypes.entityTranslucentEmissive(texture("_glowmask"));
-        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), skinType, sheets.getFirst());
-        context.submitNodeCollector().order(1).submitCustomGeometry(context.poseStack(), glowType, sheets.getLast());
+        if (isInView(context.levelState().cameraRenderState.cullFrustum, camera, rest, ClientHush.lobes(partial))) {
+            List<Sheet> sheets = sheets(level, camera, rest, partial);
+            RenderType glowType = RenderTypes.entityTranslucentEmissive(texture("_glowmask"));
+            context.submitNodeCollector().submitCustomGeometry(context.poseStack(), skinType, sheets.getFirst());
+            context.submitNodeCollector()
+                    .order(1)
+                    .submitCustomGeometry(context.poseStack(), glowType, sheets.getLast());
+        }
         HushTendons.submit(context, level, camera, rest, partial, skinType);
+    }
+
+    /** Whether any of the sheet round {@code camera}, or of a lobe drawn down out of it, is in {@code view}. */
+    // test-seam: HushClientTest asks it of a view, which no draw call hands back
+    public static boolean isInView(Frustum view, Vec3 camera, double rest, List<HushShape.Lobe> lobes) {
+        double half = REACH * STEP;
+        if (view.isVisible(new AABB(
+                camera.x - half,
+                rest - SKIN_DOWN,
+                camera.z - half,
+                camera.x + half,
+                rest + SKIN_UP,
+                camera.z + half))) {
+            return true;
+        }
+        for (HushShape.Lobe lobe : lobes) {
+            double down = lobe.depth() + SKIN_DOWN;
+            // The throat flares into the sheet: within its own depth of the tip it is up at the skin.
+            double wide = HushTuning.DEFAULT.tipRadius() + lobe.depth();
+            if (lobe.depth() > 0
+                    && view.isVisible(new AABB(
+                            lobe.x() - wide, rest - down, lobe.z() - wide, lobe.x() + wide, rest, lobe.z() + wide))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The skin round {@code camera} and its veins, worked out for this frame. */
@@ -156,6 +194,7 @@ public final class HushRenderer {
             implements CustomGeometryRenderer {
         @Override
         public void render(PoseStack.Pose pose, VertexConsumer vertices) {
+            BlockPos.MutableBlockPos under = new BlockPos.MutableBlockPos();
             for (int i = 1; i < SIDE - 2; i++) {
                 for (int j = 1; j < SIDE - 2; j++) {
                     double ox = i - REACH;
@@ -163,15 +202,16 @@ public final class HushRenderer {
                     if (ox * ox + oz * oz > (REACH - 1) * (REACH - 1)) {
                         continue;
                     }
-                    corner(pose, vertices, i, j);
-                    corner(pose, vertices, i, j + 1);
-                    corner(pose, vertices, i + 1, j + 1);
-                    corner(pose, vertices, i + 1, j);
+                    corner(pose, vertices, under, i, j);
+                    corner(pose, vertices, under, i, j + 1);
+                    corner(pose, vertices, under, i + 1, j + 1);
+                    corner(pose, vertices, under, i + 1, j);
                 }
             }
         }
 
-        private void corner(PoseStack.Pose pose, VertexConsumer vertices, int i, int j) {
+        private void corner(
+                PoseStack.Pose pose, VertexConsumer vertices, BlockPos.MutableBlockPos under, int i, int j) {
             int at = i * SIDE + j;
             double x = (cx + i - REACH) * STEP;
             double z = (cz + j - REACH) * STEP;
@@ -187,7 +227,7 @@ public final class HushRenderer {
                 float alpha = (float) Math.min(1, tuned.veinRest() + slope * tuned.veinFold() + GLOW[at]);
                 color = ARGB.color(alpha, tuned.vein()); // colour-ok: the theme's colour with alpha
             } else {
-                int block = level.getBrightness(LightLayer.BLOCK, BlockPos.containing(x, y + camera.y - 2, z));
+                int block = level.getBrightness(LightLayer.BLOCK, under.set(x, y + camera.y - 2, z));
                 double shade = tuned.skinRest() * (1 - tuned.foldShade() * slope)
                         + tuned.skinRipple() * GLOW[at]
                         + tuned.blockLight() * block;
