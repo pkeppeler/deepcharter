@@ -1914,7 +1914,7 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 **Open questions.**
 - If every crate of a world is broken, the world has no iron. 160 against 26 is a long way off, and [#470](#renewable-salvage-470-a) answers it: the ore processor presses a pod's spoil into crates.
 - Should a crate be a container that can be opened and left, so that a charter can leave salvage for another? Today it breaks into a loot table and is gone.
-- A wrecked prefab that drops salvage (the issue's other source) is not built; crates in patches stand in for it.
+- The issue's other source, a wrecked prefab that drops salvage, is [the crashed lander](#the-crashed-lander-471-a).
 
 ## Renewable salvage (#470, A)
 
@@ -1994,6 +1994,30 @@ Since #2206 pressing crates and fusing spoil into brick are the Brickworks' serv
 **Knobs.** `SurfaceTuning.lotCrates` (24), `lotPatchCrates` (8), `lotSpread` (4), `lotRerolls` (16), and `yardInner` and `yardOuter`, which a test holds equal to `yard.json`.
 
 **Open questions.** Should the lot's crates be marked as the player's for a while? Today they are shared stock like the rest of the yard, as the co-op rule asks.
+
+## The crashed lander (#471, A)
+
+**Problem.** The yard is crates on bare ground. Nothing in it is worth a look from the road, and the wrecked prefab #245 asked for was never built. The user picked a downed supply lander with a derrick's mast fallen beside it, and asked that each look like what it is ([salvage-prefab-concepts.md](salvage-prefab-concepts.md)).
+
+**What it is.** One a world, in the yard, off to one side of the Haul Road: a pale lander with a red nose, leaning over a snapped leg at the end of the trench it ploughed, one leg in the air. Its skin is torn open beside the hatch and peels outward with the bay's light behind it, and soot runs up from the hatch between clean plates. Its parachute lies beside it, bundled where its lines come down. Its windows, the light on its nose and the bay still burn, over the crates left on the deck. The mast lies along the road beside it, stepping in to its crown wheel. Where it stands and why it is not worldgen: [ADR 0252](../adr/0252-the-crashed-lander-is-set-down-by-the-colonys-build-and-breaks-by-hand.md).
+
+**The ladder** is the crates': by hand only, and no step of the opening asks for it. It breaks with bare hands, faster with a pickaxe. A break takes the panel round it. When nothing joined to a part stands on the ground any more, that part comes down from the top over about a second: one of 60 blocks or more with a crash heard 64 blocks off, a smaller one with the sound of one break. When it is the hull that falls, its salvage lands in three heaps on open ground on the road's side of the foot, and one of its lamps lands lit beside them, so nobody searches a black furrow for black scrap. Any other part drops its salvage where it was. One leg, strut or parachute line holds up all that is joined to it, so to fell the hull a crew cuts every one. Whoever stands on it falls with it, and only the fall hurts them. The readout names the plates and struts and says that they break by hand.
+
+**What it gives**, on average, worked out from the loot tables (`CrashedLanderTest` rolls them and holds the metal between a patch's and a lot's):
+
+| | Scrap iron | Scrap copper | Redstone | Salvage timber | Cloth |
+|---|---|---|---|---|---|
+| A crate patch (8 crates) | 8 | 8 | 4 | 16 | 4 |
+| **The whole wreck** (8 of its blocks are crates) | 18.8 | 13.4 | 7.2 | 16 | 9 |
+| A player's lot (24 crates) | 24 | 24 | 12 | 48 | 12 |
+
+No money, fuel, fuse or pod part. Its crates are the yard's own, so they also hold about 8 sticks between them and may hold a ration or, rarely, a wax cylinder.
+
+**Trade-offs.** It is shared stock, as the crates are: whoever strips it leaves none for the next charter, and it never comes back. It is the most metal in one place in the yard, for some dozens of breaks and a walk off the road.
+
+**Knobs.** `loot_table/blocks/lander_hull.json`, `lander_strut.json` and `lander_canopy.json`; the panel's reach (`LanderFall.PANEL_REACH`), how fast a part comes down (`TICKS_A_ROW`) and how much of it is seen to fall (`FALLS_EVERY`); the weights in `CrashSite`; the shape in `tools/colony/lander.py`.
+
+**Open questions.** Should a second one lie farther out for a crew that finds the first stripped? Nothing in the handbook names it today, on purpose.
 
 ## Metal from the dig (#1959, A)
 

@@ -42,7 +42,7 @@ Every saved record and attachment. A new one belongs in this table.
 
 | Left as new | Why |
 |---|---|
-| `ColonySite`, `WorldFormat`, `PendingStructures`, `ColonyDisplays` | the world's build |
+| `ColonySite`, `WorldFormat`, `PendingStructures`, `ColonyDisplays`, `CrashSiteData` | the world's build |
 | `FuseFinds` | asked only of a shut building |
 | `WreckSightings`, `LostPods` | note wrecks by themselves |
 | `PadData`, `FindSetData`, `WorkOrderData`, `RecordsData` | by choice, outside the model |
