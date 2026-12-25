@@ -60,6 +60,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -551,11 +552,11 @@ public class WreckLocatorTest {
     }
 
     /**
-     * A chunk on its way out is not loaded, and not saved yet either: asked in between, it never reads as never
-     * generated.
+     * A chunk on its way out is not loaded, and not saved yet either: asked in between, it reads as finished, and after
+     * the unload the disk says the same.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
-    public void aChunkAskedAboutWhileItUnloadsIsNeverReadAsNeverGenerated(GameTestHelper helper) {
+    public void aChunkAskedAboutWhileItUnloadsReadsAsFinished(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         ChunkPos chunk = new ChunkPos(-1850, -1850);
         ChunkMapAccess map = (ChunkMapAccess) level.getChunkSource().chunkMap;
@@ -565,7 +566,7 @@ public class WreckLocatorTest {
 
     /** As the chunk that unloads: past the edge of what is loaded the chunk map keeps a finished chunk, unsaved. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
-    public void aFinishedChunkAtTheEdgeOfTheLoadedGroundIsNeverReadAsNeverGenerated(GameTestHelper helper) {
+    public void aFinishedChunkAtTheEdgeOfTheLoadedGroundReadsAsFinished(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         ChunkPos chunk = new ChunkPos(-1825, -1825);
         // A ticket three chunks off keeps the chunk in the map, one level past what is loaded.
@@ -579,55 +580,62 @@ public class WreckLocatorTest {
     }
 
     /**
-     * Generates {@code chunk} and lets it go with its save held back, asks about it once it is not loaded and
-     * {@code held}, and again when a read started then has ended. Then the save is let through: the chunk must read as
-     * finished, and never as not.
+     * Generates {@code chunk} and lets it go with its save held back, and asks about it once it is not loaded and
+     * {@code held}. Then the save is let through, and once the chunk map no longer has the chunk it is asked about
+     * again, from the disk.
      */
     private static void askWhileUnsaved(
             GameTestHelper helper, ServerLevel level, ChunkPos chunk, BooleanSupplier held, Runnable letGo) {
         // sync-load: the save has to be held back before any tick can save the chunk
         level.getChunk(chunk.x(), chunk.z());
+        ChunkMap chunks = level.getChunkSource().chunkMap;
         CompletableFuture<Void> save = new CompletableFuture<>();
-        ((ChunkHolderAccess)
-                        Objects.requireNonNull(level.getChunkSource().chunkMap.getUpdatingChunkIfPresent(chunk.pack())))
+        ((ChunkHolderAccess) Objects.requireNonNull(chunks.getUpdatingChunkIfPresent(chunk.pack())))
                 .deepcharter$addSaveDependency(save);
-        List<CompletableFuture<Optional<CompoundTag>>> onDisk = new ArrayList<>();
+        boolean[] askedTheDisk = {false};
+        boolean[] failed = {false};
         FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
+            // The test still ticks once after it fails, and the later message would hide the first.
+            if (failed[0]) {
+                return;
+            }
             if (!save.isDone()) {
                 if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null || !held.getAsBoolean()) {
                     deadline.await(helper, level, false, () -> "the chunk " + chunk + " was not let go");
                     return;
                 }
                 Optional<Boolean> finished = TestSiteChunks.isFinished(level, chunk);
-                if (finished.isPresent()) {
-                    save.complete(null);
-                    throw failure(helper, "a finished chunk that is not saved yet reads %s", finished);
-                }
-                if (onDisk.isEmpty()) {
-                    // Reads are answered in order, so when this one has ended, one the question started has too.
-                    onDisk.add(level.getChunkSource().chunkMap.read(chunk));
-                    deadline.await(helper, level, false, () -> "the disk was not read for " + chunk);
-                    return;
-                }
-                if (!onDisk.getFirst().isDone()) {
-                    deadline.await(helper, level, false, () -> "the disk was not read for " + chunk);
+                if (finished.isEmpty()) {
+                    deadline.await(helper, level, false, () -> "nothing is said of the unsaved chunk " + chunk);
                     return;
                 }
                 save.complete(null);
-                if (onDisk.getFirst().join().isPresent()) {
-                    throw failure(helper, "the chunk %s was saved while its save was held back", chunk);
+                if (!finished.get()) {
+                    failed[0] = true;
+                    throw failure(helper, "a finished chunk that is not saved yet reads %s", finished);
                 }
                 letGo.run();
                 return;
             }
+            if (chunks.getUpdatingChunkIfPresent(chunk.pack()) != null
+                    || ((ChunkMapAccess) chunks).deepcharter$pendingUnloads().containsKey(chunk.pack())) {
+                deadline.await(helper, level, false, () -> "the chunk " + chunk + " did not unload");
+                return;
+            }
             Optional<Boolean> finished = TestSiteChunks.isFinished(level, chunk);
+            if (!askedTheDisk[0]) {
+                askedTheDisk[0] = true;
+                if (finished.isPresent()) {
+                    throw failure(helper, "the unloaded chunk reads %s before the disk was read", finished);
+                }
+            }
             if (finished.isEmpty()) {
                 deadline.await(helper, level, false, () -> "the chunk " + chunk + " was not read");
                 return;
             }
             if (!finished.get()) {
-                throw failure(helper, "a finished chunk that was let go reads as never generated");
+                throw failure(helper, "a finished chunk that was saved reads as never generated");
             }
             helper.succeed();
         });

@@ -15,52 +15,45 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 
 /**
- * Whether a structure site's chunk has been finished in this world, told without loading or generating it: a loaded
- * chunk has, and for one that is not in memory the saved chunk is read off the server thread, once. Server thread.
+ * Whether a structure site's chunk has been finished in this world, told without loading or generating it: a finished
+ * chunk in memory is known, and for any other the saved chunk is read off the server thread, once. Server thread.
  */
 final class SiteChunks {
-    private static final CompletableFuture<Optional<Boolean>> FINISHED =
-            CompletableFuture.completedFuture(Optional.of(true));
-
-    /** One server's answers, each pending until the saved chunk is read. */
-    private static Map<GlobalPos, CompletableFuture<Optional<Boolean>>> answers = new HashMap<>();
-
     /**
-     * The finished chunks in memory. A chunk on its way out, or kept just past the loaded ground, is not loaded and is
-     * not saved yet either, so what is on disk is behind it until it unloads.
+     * The finished chunks in memory, loaded or not: one on its way out, or kept just past the loaded ground, is not on
+     * disk yet. A chunk is here before {@code getChunkNow} can return it.
      */
     private static Set<GlobalPos> inMemory = new HashSet<>();
+
+    /** One server's saved chunks, each answer pending until its read ends. */
+    private static Map<GlobalPos, CompletableFuture<Optional<Boolean>>> answers = new HashMap<>();
 
     private SiteChunks() {}
 
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            answers = new HashMap<>();
             inMemory = new HashSet<>();
+            answers = new HashMap<>();
         });
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, newlyGenerated) -> {
             GlobalPos key = key(level, chunk.getPos());
             inMemory.add(key);
-            // A chunk asked about that loads later, or while its saved data is still being read. A chunk never asked
-            // about is read from disk when it is.
-            answers.replace(key, FINISHED);
+            // What was read, or is still being read, may be from before the chunk was finished.
+            answers.remove(key);
         });
         // Fired in the step that saves the chunk, and a read asked for after that step sees what it saved.
         ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> inMemory.remove(key(level, chunk.getPos())));
     }
 
-    /** Whether {@code chunk} is finished; empty while it waits to be saved or its saved data is still being read. */
+    /** Whether {@code chunk} is finished; empty while its saved data is still being read. */
     static Optional<Boolean> isFinished(ServerLevel level, ChunkPos chunk) {
         GlobalPos key = key(level, chunk);
-        if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
-            answers.put(key, FINISHED);
+        if (inMemory.contains(key)) {
             return Optional.of(true);
         }
         CompletableFuture<Optional<Boolean>> answer = answers.get(key);
         if (answer == null) {
-            if (!inMemory.contains(key)) {
-                answers.put(key, read(level, chunk));
-            }
+            answers.put(key, read(level, chunk));
             return Optional.empty();
         }
         return answer.getNow(Optional.empty());
