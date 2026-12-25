@@ -801,6 +801,60 @@ def launcher_fire():
     return _world(out, 0.3, 0.2)
 
 
+def limpet_stir():
+    """A limpet grinds loose from the rock (#921): stone dragged on stone in short catches, low, and a little grit falling."""
+    rng = random.Random(921)
+    out = [0.0] * dsp.seconds(1.3)
+    at = 0.0
+    for step in range(9):
+        length = dsp.seconds(rng.uniform(0.08, 0.16))
+        rub = dsp.filt(dsp.noise(rng, length), "bp", 330 + 40 * step, 1.6)
+        _place(out, at, dsp.times(rub, dsp.swell(length, 1.0)), 1.6 * (0.5 + 0.06 * step))
+        _place(out, at, _thump(rng, dsp.seconds(0.12), 85, 0.03), 0.35)
+        at += rng.uniform(0.07, 0.13)
+    for _ in range(6):
+        _place(out, rng.uniform(0.5, 1.1), _tick(rng, 0.03, rng.uniform(1200, 2000), 0.004), 0.12)
+    return _world(out, 0.4, 0.2)
+
+
+def limpet_knock():
+    """A limpet settles on the hull (#921), heard inside it: three slow knocks of stone on a plate, each with the hull's low ring."""
+    rng = random.Random(9210)
+    out = [0.0] * dsp.seconds(1.7)
+    for at, level in ((0.0, 0.8), (0.42, 1.0), (0.8, 0.65)):
+        body = dsp.seconds(0.6)
+        _place(out, at, _thump(rng, body, 105, 0.07), 1.0 * level)
+        _place(out, at, _brass(body, 196, ((1.0, 1.0, 0.16), (2.31, 0.4, 0.1), (3.9, 0.2, 0.05))), 0.5 * level)
+        _place(out, at, _tick(rng, 0.03, 1500, 0.005), 0.5 * level)
+    return _world(out, 0.5, 0.25)
+
+
+def limpet_pry():
+    """A limpet's seal lets go (#921): a wet suck that breaks with a pop, and the shell scraping off the plate."""
+    rng = random.Random(9211)
+    out = [0.0] * dsp.seconds(0.8)
+    suck = dsp.seconds(0.18)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, suck), "bp", 520, 2.0), dsp.ramp(suck, 0.1, 1.0)), 1.4)
+    _place(out, 0.18, _sub(dsp.seconds(0.2), 260, 90, 0.04, 0.002), 1.0)
+    scrape = dsp.seconds(0.35)
+    _place(out, 0.22, dsp.times(dsp.filt(dsp.noise(rng, scrape), "bp", 1100, 1.2), dsp.decay(scrape, 0.09)), 0.7)
+    return _world(out, 0.3, 0.2)
+
+
+def arm_reach():
+    """The operator's arm goes out (#921): a pump takes up, a ram slides, and iron fingers close on a shell."""
+    rng = random.Random(9212)
+    out = [0.0] * dsp.seconds(1.1)
+    ram = dsp.seconds(0.75)
+    whine = [math.sin(p) for p in dsp.phase_of(dsp.ramp(ram, 150, 210))]
+    hiss = dsp.filt(dsp.noise(rng, ram), "bp", 800, 1.0)
+    _place(out, 0.0, dsp.times(dsp.plus(dsp.scale(whine, 0.35), dsp.scale(hiss, 0.5)), dsp.swell(ram, 0.6)), 1.0)
+    for at, level in ((0.72, 0.8), (0.79, 1.0)):
+        _place(out, at, _brass(dsp.seconds(0.3), 430, ((1.0, 1.0, 0.05), (2.7, 0.5, 0.03))), 0.6 * level)
+        _place(out, at, _thump(rng, dsp.seconds(0.2), 120, 0.04), 0.7 * level)
+    return _world(out, 0.3, 0.2)
+
+
 def tally_break():
     """A Tally breaks: a crack, flat cracked brass, and its wheels and springs fall out in a rattle."""
     rng = random.Random(1455)
@@ -1267,6 +1321,10 @@ RECIPES = {
     "creature/tally_click_2": tally_click_2,
     "creature/tally_clamp": tally_clamp,
     "creature/tally_break": tally_break,
+    "creature/limpet_stir": limpet_stir,
+    "creature/limpet_knock": limpet_knock,
+    "creature/limpet_pry": limpet_pry,
+    "pod/arm_reach": arm_reach,
     "creature/retained_dread_loop": retained_dread_loop,
     "find_set/place": find_set_place,
     "find_set/complete": find_set_complete,
@@ -1302,6 +1360,10 @@ MONO = frozenset(
         "creature/tally_click_2",
         "creature/tally_clamp",
         "creature/tally_break",
+        "creature/limpet_stir",
+        "creature/limpet_knock",
+        "creature/limpet_pry",
+        "pod/arm_reach",
         "find_set/place",
         "find_set/complete",
         "pod/engine_idle_loop",

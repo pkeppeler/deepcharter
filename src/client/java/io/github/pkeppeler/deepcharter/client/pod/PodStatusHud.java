@@ -16,6 +16,8 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
+import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
@@ -235,12 +237,57 @@ public final class PodStatusHud {
             return Optional.empty();
         }
         return switch (PodSeals.leak(pod)) {
-            case SEALED -> Optional.empty();
+            // The limpets' own lines say it, with what to do.
+            case SEALED, LIMPETS -> Optional.empty();
             case DEPTH -> Optional.of(depthLeakLine(pod, PodSeals.pressureAt(pod)));
             case HULL ->
                 Optional.of(Component.translatable(
                         "hud.deepcharter.pod.leak_hull", Math.round(PodWaterTuning.DEFAULT.leakHullShare() * 100)));
         };
+    }
+
+    /**
+     * The two lines shown while limpets are on the hull (#921): how many, and what the worst of them has come to; then
+     * the way off that is nearest to hand now. Nothing on a clean hull.
+     */
+    public static List<Component> limpetLines(PodEntity pod) {
+        PodLimpets.State state = PodLimpets.of(pod);
+        int on = state.grips().size();
+        if (on == 0) {
+            return List.of();
+        }
+        boolean presses = state.grips().stream().anyMatch(grip -> grip.stage() == PodLimpets.Stage.PRESSES);
+        int seconds = state.grips().stream()
+                .mapToInt(grip -> grip.cracksAt() - grip.held())
+                .min()
+                .orElseThrow();
+        Component what;
+        if (state.cracked() == 0) {
+            what = Component.translatable("hud.deepcharter.pod.limpets_crack", on, seconds);
+        } else if (!PodLimpets.leaks(pod)) {
+            what = Component.translatable("hud.deepcharter.pod.limpets_hold", on);
+        } else {
+            what = Component.translatable(
+                    presses ? "hud.deepcharter.pod.limpets_press" : "hud.deepcharter.pod.limpets_leak", on);
+        }
+        return List.of(what, limpetFix(pod, state));
+    }
+
+    private static Component limpetFix(PodEntity pod, PodLimpets.State state) {
+        int hot = PodLimpets.heatSeconds(pod);
+        if (!pod.isInWater()) {
+            return Component.translatable(
+                    "hud.deepcharter.pod.limpets_dry", Math.max(1, PodLimpetTuning.DEFAULT.drySeconds() - state.dry()));
+        }
+        if (PodSprint.boosting(pod) && hot > 0) {
+            return Component.translatable("hud.deepcharter.pod.limpets_heating", state.heat(), hot);
+        }
+        if (pod.getPassengers().stream().anyMatch(rider -> PodSeat.isOperator(pod, rider))) {
+            return Component.translatable("hud.deepcharter.pod.limpets_fix_arm");
+        }
+        return hot > 0
+                ? Component.translatable("hud.deepcharter.pod.limpets_fix_hot", hot)
+                : Component.translatable("hud.deepcharter.pod.limpets_fix_dry");
     }
 
     /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
@@ -253,7 +300,7 @@ public final class PodStatusHud {
 
     /** The air clock under a leak (#2163): the cockpit hides vanilla's bubbles, so seconds left, then DROWNING. */
     public static Optional<Component> airLine(LocalPlayer player, PodEntity pod) {
-        if (leakLine(pod).isEmpty() || !player.isUnderWater()) {
+        if (PodSeals.leak(pod) == PodSeals.Leak.SEALED || !player.isUnderWater()) {
             return Optional.empty();
         }
         return Optional.of(
@@ -477,6 +524,15 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.leak_depth", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.leak_hull", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.leak_too_deep", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_crack", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_hold", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_leak", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_press", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_dry", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_heating", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_fix_arm", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_fix_hot", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.limpets_fix_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.air_left", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.drowning", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.glaze_holding", Kind.ALERT),
@@ -532,6 +588,7 @@ public final class PodStatusHud {
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        limpetLines(pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         airLine(player, pod).ifPresent(line -> readout.add(new Line(line, airColor(player, look))));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         coolantBurnLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));

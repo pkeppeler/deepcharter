@@ -1,0 +1,355 @@
+package io.github.pkeppeler.deepcharter.pod;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+
+/**
+ * The limpets on a pod's hull (#921). Each sits on a {@link HullSpot}, knocks as it settles, and after a while cracks
+ * the seal under it, which takes one level off what the hull's seals hold: the leak is {@link PodSeals}' own. Left on,
+ * the water then presses in and costs hull, for each crack that leaves the seals short of the depth.
+ *
+ * <p>All of them let go when the pod has been out of the water a few seconds, or when a sprint has made the hull hot,
+ * which takes a radiator; one at a time comes off by the operator's arm ({@link HullArm}) or by a person on foot. Time
+ * counts only while the pod is under water with a person aboard, so a parked pod is as its crew left it. A wreck has
+ * none.
+ *
+ * <p>This attachment is the truth of it: it is saved, and crosses a breach with the pod. The creature on the hull is
+ * its body ({@code Limpets}), made again where it is missing. Unreadable, it reads as no limpets: nothing cracks, and
+ * none can settle.
+ */
+public final class PodLimpets {
+    public static final int VERSION = 1;
+
+    private static final int STEP_TICKS = 20;
+
+    /** The mark of the chat line that says, at a player's first limpet, what it does and every way to be rid of it. */
+    public static final Identifier FIRST_LIMPET_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_limpet");
+
+    /** What a limpet has come to. */
+    public enum Stage {
+        /** It has settled, and costs nothing yet. */
+        KNOCKS,
+        /** The seal under it is cracked. */
+        CRACKED,
+        /** The water presses in at the crack. */
+        PRESSES
+    }
+
+    /**
+     * One limpet.
+     *
+     * @param held     seconds it has worked at the seal
+     * @param cracksAt the seconds at which the seal cracks
+     */
+    public record Grip(HullSpot spot, int held, int cracksAt) {
+        private static final Codec<HullSpot> SPOT = Codec.STRING.comapFlatMap(
+                name -> {
+                    for (HullSpot spot : HullSpot.values()) {
+                        if (spot.name().equals(name)) {
+                            return DataResult.success(spot);
+                        }
+                    }
+                    return DataResult.error(() -> "no spot on a hull is called " + name);
+                },
+                HullSpot::name);
+        static final Codec<Grip> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        SPOT.fieldOf("spot").forGetter(Grip::spot),
+                        Codec.INT.fieldOf("held").forGetter(Grip::held),
+                        Codec.INT.fieldOf("cracksAt").forGetter(Grip::cracksAt))
+                .apply(instance, Grip::new));
+        static final StreamCodec<ByteBuf, Grip> STREAM = StreamCodec.composite(
+                ByteBufCodecs.idMapper(index -> HullSpot.values()[index], HullSpot::ordinal),
+                Grip::spot,
+                ByteBufCodecs.VAR_INT,
+                Grip::held,
+                ByteBufCodecs.VAR_INT,
+                Grip::cracksAt,
+                Grip::new);
+
+        public Grip {
+            if (held < 0 || cracksAt < 1) {
+                throw new IllegalArgumentException(
+                        "a limpet's seconds are not negative, got " + held + " of " + cracksAt);
+            }
+        }
+
+        public Stage stage() {
+            if (held < cracksAt) {
+                return Stage.KNOCKS;
+            }
+            return held < cracksAt + PodLimpetTuning.DEFAULT.pressSeconds() ? Stage.CRACKED : Stage.PRESSES;
+        }
+    }
+
+    /**
+     * What is on a hull.
+     *
+     * @param grips the limpets on the hull, the longest there first, one to a spot
+     * @param heat  seconds of sprint the hull has kept the heat of
+     * @param dry   seconds the pod has been out of the water
+     */
+    public record State(List<Grip> grips, int heat, int dry) {
+        public static final State NONE = new State(List.of(), 0, 0);
+        public static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                        Grip.CODEC.listOf().fieldOf("grips").forGetter(State::grips),
+                        Codec.INT.fieldOf("heat").forGetter(State::heat),
+                        Codec.INT.fieldOf("dry").forGetter(State::dry))
+                .apply(instance, State::new));
+        public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
+                Grip.STREAM.apply(ByteBufCodecs.list()),
+                State::grips,
+                ByteBufCodecs.VAR_INT,
+                State::heat,
+                ByteBufCodecs.VAR_INT,
+                State::dry,
+                State::new);
+
+        public State {
+            grips = List.copyOf(grips);
+            Set<HullSpot> taken = EnumSet.noneOf(HullSpot.class);
+            for (Grip grip : grips) {
+                if (!taken.add(grip.spot())) {
+                    throw new IllegalArgumentException("two limpets on one spot of a hull: " + grip.spot());
+                }
+            }
+            if (heat < 0 || dry < 0) {
+                throw new IllegalArgumentException("a hull's seconds are not negative, got " + heat + ", " + dry);
+            }
+        }
+
+        /** The seals that are cracked. */
+        public int cracked() {
+            return (int)
+                    grips.stream().filter(grip -> grip.stage() != Stage.KNOCKS).count();
+        }
+
+        private int pressing() {
+            return (int)
+                    grips.stream().filter(grip -> grip.stage() == Stage.PRESSES).count();
+        }
+    }
+
+    public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_limpets"),
+            builder -> builder.persistent(Versioned.codec(VERSION, State.BODY))
+                    .initializer(() -> Versioned.of(State.NONE))
+                    .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
+
+    /** Why every limpet lets go at once. */
+    private enum Shed {
+        DRY("creature.deepcharter.limpets_dry"),
+        HOT("creature.deepcharter.limpets_hot");
+
+        private final String key;
+
+        Shed(String key) {
+            this.key = key;
+        }
+    }
+
+    private PodLimpets() {}
+
+    public static void init() {
+        ArmPayload.register();
+        PodEvents.AFTER_TICK.register(PodLimpets::afterTick);
+        PodEvents.HULL_DEPLETED.register(PodLimpets::clear);
+    }
+
+    /** What is on the hull. Either side; nothing for a state that cannot be read. */
+    public static State of(PodEntity pod) {
+        return Versioned.readable(pod, STATE).orElse(State.NONE);
+    }
+
+    /** The levels of pressure that limpets have taken off the hull's seals. */
+    static int cracked(PodEntity pod) {
+        return of(pod).cracked();
+    }
+
+    /** Seconds of sprint that make this pod's hull too hot for a limpet; 0 when its radiator cannot. */
+    public static int heatSeconds(PodEntity pod) {
+        return PodLimpetTuning.DEFAULT.heatSeconds().get(PodComponents.effectiveTier(pod, ComponentTrack.RADIATOR));
+    }
+
+    /** The spots a limpet can still take: none on a wreck, or where what is there cannot be read. */
+    public static List<HullSpot> free(PodEntity pod) {
+        if (Wrecks.isWreck(pod) || Versioned.readable(pod, STATE).isEmpty()) {
+            return List.of();
+        }
+        List<HullSpot> free = new ArrayList<>(List.of(HullSpot.values()));
+        of(pod).grips().forEach(grip -> free.remove(grip.spot()));
+        return free;
+    }
+
+    /** Server only: a limpet seals onto {@code spot}, which must be {@link #free}. Everyone aboard hears it and is told. */
+    public static void settle(PodEntity pod, HullSpot spot) {
+        if (!free(pod).contains(spot)) {
+            throw new IllegalStateException("no limpet can settle on the " + spot + " of pod " + pod.getUUID());
+        }
+        boolean first = false;
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer player && explain(player)) {
+                first = true;
+            }
+        }
+        PodLimpetTuning tuning = PodLimpetTuning.DEFAULT;
+        State state = of(pod);
+        List<Grip> grips = new ArrayList<>(state.grips());
+        grips.add(new Grip(spot, 0, first ? tuning.firstCrackSeconds() : tuning.crackSeconds()));
+        write(pod, new State(grips, state.heat(), state.dry()));
+        tell(pod, Component.translatable("creature.deepcharter.limpet_settles"));
+        knock(pod);
+    }
+
+    /** Tells {@code player} once ever what a limpet does and what is to be done. True when they had not been told. */
+    private static boolean explain(ServerPlayer player) {
+        if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, FIRST_LIMPET_MARK)) {
+            return false;
+        }
+        ReadMarks.mark(player, FIRST_LIMPET_MARK);
+        player.sendSystemMessage(Component.translatable("creature.deepcharter.limpet_first"));
+        return true;
+    }
+
+    /** Server only: takes the limpet off {@code spot}, if one is there, and tells the crew. True when one was. */
+    public static boolean pry(PodEntity pod, HullSpot spot) {
+        State state = of(pod);
+        List<Grip> left =
+                state.grips().stream().filter(grip -> grip.spot() != spot).toList();
+        if (left.size() == state.grips().size()) {
+            return false;
+        }
+        write(pod, new State(left, left.isEmpty() ? 0 : state.heat(), state.dry()));
+        tell(
+                pod,
+                left.isEmpty()
+                        ? Component.translatable("creature.deepcharter.limpets_none")
+                        : Component.translatable("creature.deepcharter.limpets_left", left.size()));
+        return true;
+    }
+
+    private static void clear(PodEntity pod) {
+        if (!of(pod).equals(State.NONE)) {
+            write(pod, State.NONE);
+        }
+    }
+
+    private static void write(PodEntity pod, State state) {
+        pod.setAttached(STATE, Versioned.of(state));
+    }
+
+    private static void afterTick(PodEntity pod) {
+        if (pod.tickCount % STEP_TICKS != 0) {
+            return;
+        }
+        State state = of(pod);
+        if (!state.grips().isEmpty()) {
+            second(pod, state);
+        }
+    }
+
+    /** One second of the limpets on {@code pod}. */
+    private static void second(PodEntity pod, State state) {
+        if (Wrecks.isWreck(pod) || pod.level().getDifficulty() == Difficulty.PEACEFUL) {
+            write(pod, State.NONE);
+            return;
+        }
+        PodLimpetTuning tuning = PodLimpetTuning.DEFAULT;
+        boolean wet = pod.isInWater();
+        int dry = wet ? 0 : state.dry() + 1;
+        int hot = heatSeconds(pod);
+        int heat = hot > 0 && PodSprint.boosting(pod) ? state.heat() + 1 : Math.max(0, state.heat() - 1);
+        if (dry >= tuning.drySeconds() || (hot > 0 && heat >= hot)) {
+            write(pod, State.NONE);
+            tell(pod, Component.translatable((dry >= tuning.drySeconds() ? Shed.DRY : Shed.HOT).key));
+            return;
+        }
+        boolean works = wet && pod.getPassengers().stream().anyMatch(Player.class::isInstance);
+        List<Grip> grips = works
+                ? state.grips().stream()
+                        .map(grip -> new Grip(grip.spot(), grip.held() + 1, grip.cracksAt()))
+                        .toList()
+                : state.grips();
+        State now = new State(grips, heat, dry);
+        if (!now.equals(state)) {
+            write(pod, now);
+        }
+        if (!works) {
+            return;
+        }
+        if (now.cracked() > state.cracked()) {
+            knock(pod);
+            tell(
+                    pod,
+                    Component.translatable(
+                            shortBy(pod, now) > 0
+                                    ? "creature.deepcharter.limpet_cracks"
+                                    : "creature.deepcharter.limpet_cracks_holds"));
+        }
+        float damage = Math.min(now.pressing(), shortBy(pod, now)) * tuning.hullPerSecond();
+        if (damage > 0f) {
+            HullLosses.take(pod, HullCause.LIMPETS, damage);
+        }
+    }
+
+    /**
+     * How many of the cracks leave the seals short of the depth: a hull that holds more than the depth asks has some to
+     * spare, and one that leaked before a limpet came is short by every crack.
+     */
+    private static int shortBy(PodEntity pod, State state) {
+        int left = PodSeals.tierSeal(pod) - state.cracked();
+        return Math.clamp(PodSeals.pressureAt(pod) - left, 0, state.cracked());
+    }
+
+    /** Whether the cracks cost the crew something at this depth: air, and hull once the water presses in. */
+    public static boolean leaks(PodEntity pod) {
+        return shortBy(pod, of(pod)) > 0;
+    }
+
+    /** Heard through the hull by everyone aboard, at their ears. */
+    private static void knock(PodEntity pod) {
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer player) {
+                SoundPackets.playTo(player, DeepSound.CREATURE_LIMPET_KNOCK, SoundSource.HOSTILE);
+            }
+        }
+    }
+
+    static void tell(PodEntity pod, Component line) {
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer player) {
+                // action-bar: creature.deepcharter.limpet_settles creature.deepcharter.limpet_cracks
+                // action-bar: creature.deepcharter.limpet_cracks_holds creature.deepcharter.limpets_dry
+                // action-bar: creature.deepcharter.limpets_hot creature.deepcharter.limpets_none
+                // action-bar: creature.deepcharter.limpets_left
+                player.sendOverlayMessage(line);
+            }
+        }
+    }
+}

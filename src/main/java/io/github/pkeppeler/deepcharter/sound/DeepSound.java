@@ -34,6 +34,7 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the cab starting to flood and its air running low, {@code pod.cab_leak} and {@code pod.air_low} (#2171)
  *   <li>an engine's soot scraped out, {@code repair.scrape}: the file of {@code repair.nanobots}, and the wreck
  *       locator's find, {@code scanner.locator}: the file of {@code scanner.ping}, each with its own subtitle (#1700)
+ *   <li>the limpets, {@code creature.limpet_*}, and the operator's arm, {@code pod.arm_reach} (#921)
  *   <li>the suit's warning as its reserve runs low, {@code suit.*} (#1700)
  * </ul>
  */
@@ -49,6 +50,8 @@ public enum DeepSound {
     POD_ROTOR("pod.rotor"),
     /** The operator's charge launcher firing (#923). */
     POD_LAUNCHER_FIRE("pod.launcher_fire"),
+    /** The operator's manipulator arm going out (#921). */
+    POD_ARM_REACH("pod.arm_reach"),
     POD_CRASH("pod.crash"),
     POD_EXPLOSION("pod.explosion"),
     POD_HULL_BURNING("pod.hull_burning"),
@@ -71,6 +74,12 @@ public enum DeepSound {
     CREATURE_TALLY_BREAK("creature.tally_break"),
     CREATURE_TALLY_TAKE("creature.tally_take"),
     CREATURE_RETAINED_DREAD("creature.retained_dread"),
+    /** A limpet grinding loose from the rock (#921). */
+    CREATURE_LIMPET_STIR("creature.limpet_stir"),
+    /** A limpet settling on the hull, heard through it: three knocks. */
+    CREATURE_LIMPET_KNOCK("creature.limpet_knock"),
+    /** A limpet's seal letting go. */
+    CREATURE_LIMPET_PRY("creature.limpet_pry"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),
     DRILL_DYNAMITE("drill.dynamite"),

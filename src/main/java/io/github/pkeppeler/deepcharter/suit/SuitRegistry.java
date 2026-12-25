@@ -38,6 +38,8 @@ public final class SuitRegistry {
 
     private SuitRegistry() {}
 
-    /** Loads the class, which registers the attachment. */
-    public static void register() {}
+    /** Loads the classes, which registers the attachments. */
+    public static void register() {
+        SuitLimpet.register();
+    }
 }

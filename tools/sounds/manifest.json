@@ -79,6 +79,18 @@
     "ogg_sha256": "8c099e50f00b575ca4b47acb0187381d5c37ee2797692a849ef10272897a221b",
     "pcm_sha256": "f8d85fa56167ce63c18fd101d1ef1884bce8e3d42327eb9af8f4bfcfcf3e4f24"
   },
+  "creature/limpet_knock": {
+    "ogg_sha256": "747abd797da38afbdf5e8328d77d061cc76b42a9e2b3e27eca32670f6cb4440a",
+    "pcm_sha256": "47eaf1b67eded08fabaf5a812532d48960ca8b3e64ed5f1571c471b03eb2f46e"
+  },
+  "creature/limpet_pry": {
+    "ogg_sha256": "59183c9372bef500440d77a0912ababae0d4ae9a696cd96c936c362bb5d787dc",
+    "pcm_sha256": "939969b251c5aaf13617c951951b2c6c1fe77c798e3f4fa50bbffc04bf826411"
+  },
+  "creature/limpet_stir": {
+    "ogg_sha256": "40e4caf6b589048806add0ba177ab69392359c65992035a8f8bf9e9d44128634",
+    "pcm_sha256": "a8210362881084a791309463dc9167a65a42b2045e0e6aadae31fa73be736f17"
+  },
   "creature/retained_dread_loop": {
     "ogg_sha256": "1853ff14b1c72beb93ce82f12c2f1c4f2f5fffef4a5247b3e36767684846cf4d",
     "pcm_sha256": "70766d474b49a02a1d1caad6d68d7b9e29e255c99fccce5fe21706ab0e9555d9"
@@ -166,6 +178,10 @@
   "pod/air_low": {
     "ogg_sha256": "62890a6a65062c290879bba9367cd9a2608e7f2372b57a5e8a9665099729b82b",
     "pcm_sha256": "7b2420ca7cb179ec196eea676ecd8ef8895e9482dd12519cfbfe0473087a1ef7"
+  },
+  "pod/arm_reach": {
+    "ogg_sha256": "b02d0bfe5589b47a363e0279c21a4c3fd48fecf5c29cbaf4c49a348c5c8bed8a",
+    "pcm_sha256": "2a853b7a3da071ea66a4fbdbc55d16d8cb0ec7fa525ae2c8f08af2721075cf2b"
   },
   "pod/cab_leak": {
     "ogg_sha256": "a917f04ef6b3a7c507652d419eb36d9042045c00ce4456e577aeb829b9ae3625",

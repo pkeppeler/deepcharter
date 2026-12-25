@@ -23,6 +23,20 @@ creature.deepcharter.tower_release
 creature.deepcharter.foot_grab
 creature.deepcharter.grab
 creature.deepcharter.spores
+creature.deepcharter.limpet_comes
+creature.deepcharter.limpet_settles
+creature.deepcharter.limpet_cracks
+creature.deepcharter.limpet_cracks_holds
+creature.deepcharter.limpets_dry
+creature.deepcharter.limpets_hot
+creature.deepcharter.limpets_none
+creature.deepcharter.limpets_left  3
+creature.deepcharter.limpet_pried
+creature.deepcharter.limpet_not_from_seat
+creature.deepcharter.limpet_suit
+creature.deepcharter.limpet_suit_gives  2
+creature.deepcharter.limpet_suit_cracks
+creature.deepcharter.limpet_suit_off
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten
 creature.deepcharter.tally_broken
