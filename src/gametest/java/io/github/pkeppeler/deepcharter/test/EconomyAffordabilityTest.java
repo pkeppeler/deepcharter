@@ -63,6 +63,8 @@ public class EconomyAffordabilityTest {
     /**
      * What each repair station item costs, in dives of the layer where it starts to matter: a stock Mole's first dive
      * for layer 1 and a tier 2 Mole's for layer 2 ({@link Dives}). (A) Carried over from the bands in runs (ADR 0222).
+     * (A) The shaped charge's and the matter transmitter's least are 1% lower since #2418: a layer 2 dive earns that
+     * much more over 25 starts than over five.
      */
     private record Target(boolean layerTwo, double minDives, double maxDives) {}
 
@@ -72,16 +74,14 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.QUANTUM_TELEPORTER, new Target(true, 0.64, 0.85)),
             Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.106, 0.42)),
             Map.entry(Consumable.BLASTING_CHARGE, new Target(false, 0.07, 0.28)),
-            // A layer 2 and 3 tool (#526), so it is held to layer 2. (A) A dive there earns 1% more over 25 starts than
-            // over
-            // five (#2418), and the price cannot follow: it stays under three blasting charges.
+            // A layer 2 and 3 tool (#526), so it is held to layer 2.
             Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.099, 0.42)),
             Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.106, 0.42)),
             // The stronger nanobots (#1671): MK 2 for the hulls of layers 2 and 3; MK 3 for the big hulls
             // of the Prospector era.
             Map.entry(Consumable.HULL_NANOBOTS_MK2, new Target(true, 0.42, 0.85)),
             Map.entry(Consumable.HULL_NANOBOTS_MK3, new Target(true, 1.06, 1.49)),
-            Map.entry(Consumable.MATTER_TRANSMITTER, new Target(true, 1.49, 1.70)),
+            Map.entry(Consumable.MATTER_TRANSMITTER, new Target(true, 1.48, 1.70)),
             // The thrown kit (#985) is a round and not a tool.
             Map.entry(Consumable.THROWN_FLARE, new Target(false, 0.014, 0.042)),
             Map.entry(Consumable.THROWN_DECOY, new Target(false, 0.042, 0.084)),
