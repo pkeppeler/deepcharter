@@ -3,7 +3,17 @@
 # default window and the largest GUI scale, and fails naming the key, the panel and the overflow in pixels.
 # tools/tests/test_lang_fit.py keeps each family covering what its screen draws (the chapter files, the Notes, the pages
 # that carry margin notes, the item models, the upgrade tracks), and each panel tied to a `// lang-fit: <panel>` marker
-# in the file that draws it. A chapter's text is no family: it runs on to more sheets (HandbookPageFlowClientTest).
+# in the file that draws it.
+#
+# Not families here, because they cannot be clipped:
+# - a chapter's text, a Note's text, the controls pages and Appendix A: they run on to more sheets
+#   (HandbookPageFlowClientTest);
+# - the chapter tabs: each carries its chapter's number;
+# - a terminal's risk lines (an outpost's notices): they wrap, and ScreenLayoutClientTest holds what they push down;
+# - the tooltips of the mod's buttons, the pod screen's slot tooltips and the HUD option's: they wrap.
+#
+# One cut on purpose that is no lang line: the charter sidebar shows 14 characters of a charter's name, which keeps it
+# clear of the crosshair at 320 x 240 (CharterSidebar.NAME_CHARS). `/deepcharter charter list` shows the whole name.
 #
 # <panel>  <glob> <glob> ...
 #   glob   a lang key; `*` is one dot-free segment of it, `**` any run of segments
