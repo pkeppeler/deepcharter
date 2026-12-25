@@ -176,13 +176,16 @@ check_gate_sweep() {
     || refuse "has a 'Gate sweep ($swept)' line for a commit that is not an ancestor of the head $sha (compare: $status): the branch was rebased or reset since the sweep; run tools/gate-sweep.sh $pr again and update the line"
 }
 
-# cost_code_untouched <old rev> <new rev> <path>...: 0 only when tools/semantic_diff.py proves that neither a listed path
-# nor any other worldgen path that differs between the two revisions differs in more than comments (#2219, ADR 0247). The
-# other paths come from git, so once GitHub lists one worldgen path, what its list leaves out is still judged. Returns 1 on any doubt, the reason in $cost_doubt.
+# cost_code_untouched <old rev> <new rev> <path>...: 0 only when tools/cost_inert.py proves that neither a listed path
+# nor any other worldgen path that differs between the two revisions differs in anything a generating chunk reads: Java in
+# comments alone (#2219, ADR 0247), a biome file in the keys that tool lists (#2442). The other paths come from git, so once
+# GitHub lists one worldgen path, what its list leaves out is still judged. Returns 1 on any doubt, the reason in
+# $cost_doubt. $cost_note says why when a biome file differed, for the caller to print.
 cost_code_untouched() {
   local old=$1 new=$2 changed path out tools errors reason status=0
   local -a paths
   shift 2
+  cost_note=
   paths=("$@")
   tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
   changed=$(git -c core.quotePath=false diff --name-only --no-renames "$old" "$new" --) \
@@ -194,11 +197,16 @@ cost_code_untouched() {
   done <<<"$changed"
   # stdout is the verdict and stderr the reason: apart, so a warning from uv cannot spoil a verdict.
   errors=$(mktemp) || { cost_doubt="could not create a temporary file"; return 1; }
-  out=$("$tools/py" "$tools/semantic_diff.py" "$old" "$new" "${paths[@]}" 2>"$errors") || status=$?
+  out=$("$tools/py" "$tools/cost_inert.py" "$old" "$new" "${paths[@]}" 2>"$errors") || status=$?
   reason=$(grep '^semantic change: ' "$errors" || tail -n 1 "$errors")
   rm -f "$errors"
-  [[ $status -eq 0 ]] || { cost_doubt=${reason:-tools/semantic_diff.py exited $status}; return 1; }
-  [[ $out == comment-only ]] || { cost_doubt="tools/semantic_diff.py did not answer 'comment-only': ${out:-$reason}"; return 1; }
+  [[ $status -eq 0 ]] || { cost_doubt=${reason:-tools/cost_inert.py exited $status}; return 1; }
+  if [[ $out =~ ^unread-biome-keys\ ([0-9]+)\ (.+)$ ]]; then
+    cost_note="NOTE: PR #$pr owes no cost pair for its ${BASH_REMATCH[1]} changed biome file(s) (first ${BASH_REMATCH[2]}): their JSON differs at most in attributes and effects that generating a chunk does not read (tools/cost_inert.py)"
+  elif [[ $out != comment-only ]]; then
+    cost_doubt="tools/cost_inert.py did not answer 'comment-only': ${out:-$reason}"
+    return 1
+  fi
 }
 
 # cost_pr_untouched <path>...: cost_code_untouched between the PR head $sha and its merge base with origin/main, which is
@@ -223,13 +231,13 @@ cost_pr_untouched() {
 # body line `Cost pair (<sha>): every band within, N pairs against <base sha>` as tools/cost-pair.sh prints it, or, for a
 # cost the PR means to add, `Cost pair (<sha>): over, accepted: <why>` with a reason of three words or more for the reviewer
 # to judge. <sha> is the head the gate measured; it must be an ancestor of (or be) the current head, and no worldgen path
-# may change between the two. A worldgen change that is only comments counts as none, both for the PR as a whole, which
-# then owes no line, and after the measured sha (cost_code_untouched). The line is a prompt to measure, not proof the run
+# may change between the two. A worldgen change that no generating chunk reads counts as none, both for the PR as a whole,
+# which then owes no line, and after the measured sha (cost_code_untouched). The line is a prompt to measure, not proof the run
 # happened. A PR numbered below COST_PAIR_FIRST_PR was open before the rule and is exempt. Needs $pr_files, $pr, $sha and
 # $body.
 COST_PAIR_FIRST_PR=1738
 check_cost_pair() {
-  local path previous line measured verdict answer status cost_doubt=
+  local path previous line measured verdict answer status cost_doubt= cost_note=
   local -a cost_files=() later=()
   [[ $pr -ge $COST_PAIR_FIRST_PR ]] || return 0
   while IFS=$'\t' read -r _ path previous; do
@@ -237,7 +245,10 @@ check_cost_pair() {
     ! is_cost_path "$previous" || cost_files+=("$previous")
   done <<<"$pr_files"
   [[ ${#cost_files[@]} -gt 0 ]] || return 0
-  ! cost_pr_untouched "${cost_files[@]}" || return 0
+  if cost_pr_untouched "${cost_files[@]}"; then
+    [[ -z $cost_note ]] || echo "$cost_note"
+    return 0
+  fi
   line=$(grep -E '^Cost pair \([0-9a-f]{7,40}\): ' <<<"$body" | head -1 | tr -d '\r' || true)
   measured=$(sed -nE 's/^Cost pair \(([0-9a-f]{7,40})\): .*/\1/p' <<<"$line")
   verdict=${line#*): }
@@ -247,7 +258,7 @@ check_cost_pair() {
     measured=
   fi
   [[ -n $measured ]] \
-    || refuse "changes worldgen (${cost_files[0]}) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints (a change that is only comments needs none, but this one is not proved so: $cost_doubt)"
+    || refuse "changes worldgen (${cost_files[0]}) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints (a change that no generating chunk reads needs none, but this one is not proved so: $cost_doubt)"
   # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
   answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files // [] | length), (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
   status=$(head -1 <<<"$answer")
@@ -263,7 +274,8 @@ check_cost_pair() {
   done < <(tail -n +3 <<<"$answer")
   [[ ${#later[@]} -gt 0 ]] || return 0
   cost_code_untouched "$measured" "$sha" "${later[@]}" \
-    || refuse "has a 'Cost pair ($measured)' line, but the worldgen path ${later[0]} changed after it: run tools/cost-pair.sh again at the head and update the line (not proved to be only comments: $cost_doubt)"
+    || refuse "has a 'Cost pair ($measured)' line, but the worldgen path ${later[0]} changed after it: run tools/cost-pair.sh again at the head and update the line (not proved to be something no generating chunk reads: $cost_doubt)"
+  [[ -z $cost_note ]] || echo "$cost_note"
 }
 
 # A PR that moves the game's balance says so (#2294, ADR 0222). balance/snapshot.txt is the progression model's answer, so a
