@@ -37,13 +37,19 @@ pids=()
 stop_lint() { # stop_lint <pid> [TERM|KILL]
   kill -"${2:-TERM}" -- "-$1" 2>/dev/null || true
 }
+# Each gets TERM and, a second later, KILL: a lint that ignores TERM must not outlive the run.
 # shellcheck disable=SC2329 # the traps call it
 stop_all() {
   local pid
-  for pid in ${pids[@]+"${pids[@]}"}; do stop_lint "$pid"; done
+  [[ ${#pids[@]} -gt 0 ]] || return 0
+  for pid in "${pids[@]}"; do stop_lint "$pid"; done
+  sleep 1
+  for pid in "${pids[@]}"; do stop_lint "$pid" KILL; done
 }
 trap 'rm -rf "$logs"' EXIT
+trap 'stop_all; exit 129' HUP
 trap 'stop_all; exit 130' INT
+trap 'stop_all; exit 131' QUIT
 trap 'stop_all; exit 143' TERM
 failed=0
 for t in tools/tests/*.test.sh; do

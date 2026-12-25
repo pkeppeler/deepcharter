@@ -47,6 +47,7 @@
     "LightmapFlickerMixin",
     "MinecraftAttackMixin",
     "MinecraftInstanceAccess",
+    "SingleQuadParticleAccess",
     "SkyRendererMixin",
     "SoundManagerStopProbeMixin",
     "SpriteAnimationStateMixin",
