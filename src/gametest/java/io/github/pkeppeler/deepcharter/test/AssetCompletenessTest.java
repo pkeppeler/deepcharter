@@ -36,11 +36,12 @@ import org.jspecify.annotations.Nullable;
  * replace. The checks start from the registries, so a new registration with no assets fails here instead of showing as a
  * purple-black cube.
  *
- * <p>A block needs a blockstate with a variant for each of its states; an item needs an item definition; each model they name must
- * exist, so must its parent, and so must every texture the models list, glow layers included. A connected casing
- * ({@code "fabric:type": "deepcharter:connected"}, ADR 0037) needs its five tiles. A texture taller than it is wide is an animation:
- * it needs a {@code .png.mcmeta} with an {@code animation}, and a whole number of square frames. Vanilla ids (the {@code minecraft}
- * namespace) are not ours to check.
+ * <p>A block needs a blockstate with a variant for each of its states; an item needs an item definition; each model
+ * they name must exist, so must its parent, and so must every texture the models list, glow layers included. A
+ * connected casing ({@code "fabric:type": "deepcharter:connected"}, ADR 0037) needs its five tiles, and rock in
+ * columns ({@code "deepcharter:column_faces"}, ADR 0259) its two looks and its body. A texture taller than it is wide
+ * is an animation: it needs a {@code .png.mcmeta} with an {@code animation}, and a whole number of square frames.
+ * Vanilla ids (the {@code minecraft} namespace) are not ours to check.
  */
 public class AssetCompletenessTest {
     /**
@@ -53,6 +54,7 @@ public class AssetCompletenessTest {
             Set.of("pod", "prospector", "badger", "rescue_tug", "thrown_kit", "drifter");
 
     private static final String CONNECTED = DeepCharter.MOD_ID + ":connected";
+    private static final String COLUMN_FACES = DeepCharter.MOD_ID + ":column_faces";
     private static final List<String> CONNECTED_TILES = List.of("alone", "horizontal", "vertical", "corner", "centre");
     private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 
@@ -153,14 +155,15 @@ public class AssetCompletenessTest {
             checkModel(problems, owner, Identifier.parse(ref), seen);
         }
         for (String ref : textures) {
-            checkTexture(problems, owner + " (connected tile)", Identifier.parse(ref));
+            checkTexture(problems, owner + " (a tile or body)", Identifier.parse(ref));
         }
         return json;
     }
 
     /**
-     * Every string under a key called "model", at any depth (a blockstate's variants and parts, an item definition's tree),
-     * into {@code models}; the tiles of each connected-casing model into {@code textures}. Any other custom model type is a problem.
+     * Every string under a key called "model", at any depth (a blockstate's variants and parts, an item definition's
+     * tree), into {@code models}; the textures a custom model type names into {@code textures}. Any other custom
+     * model type is a problem.
      */
     private static void collectRefs(
             List<String> problems, String owner, JsonElement json, List<String> models, List<String> textures) {
@@ -168,6 +171,21 @@ public class AssetCompletenessTest {
             JsonObject object = json.getAsJsonObject();
             if (object.has("fabric:type")) {
                 String type = object.get("fabric:type").getAsString();
+                if (type.equals(COLUMN_FACES)) {
+                    for (String look : List.of("plain", "columns")) {
+                        if (object.has(look)) {
+                            collectRefs(problems, owner, object.get(look), models, textures);
+                        } else {
+                            problems.add(owner + ": the column-faces model has no " + look + " look");
+                        }
+                    }
+                    if (object.has("body")) {
+                        textures.add(object.get("body").getAsString());
+                    } else {
+                        problems.add(owner + ": the column-faces model has no body texture");
+                    }
+                    return;
+                }
                 if (!type.equals(CONNECTED)) {
                     problems.add(owner + ": unknown model type " + type);
                     return;

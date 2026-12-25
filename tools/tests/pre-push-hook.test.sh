@@ -43,7 +43,7 @@ case "$*" in
   *conflict_markers*) [[ ${STUB_FAIL:-} != conflict ]] ;;
   *comment_length_gate*) [[ ${STUB_FAIL:-} != comment ]] ;;
   *lang_repeat_gate*) [[ ${STUB_FAIL:-} != lang ]] ;;
-  *unittest*) [[ ${STUB_FAIL:-} != unittest ]] ;;
+  *tool_tests*) cat "${!#}" >"$STUB_LOG.changed"; [[ ${STUB_FAIL:-} != unittest ]] ;;
   *gate_checks*) echo "JAVA_HOME=${JAVA_HOME:-} java=$(command -v java)" >"$STUB_LOG.gate" ;;
   *) true ;;
 esac
@@ -136,7 +136,7 @@ printf '#!/usr/bin/env bash\n# repo-lint\nsleep 30 &\necho $! >"%s/sleeper"\nwai
 alive() { case $(ps -o stat= -p "$(cat "$work/sleeper")" 2>/dev/null) in '' | Z*) echo gone ;; *) echo alive ;; esac; }
 check "a lint past the limit blocks, names itself and takes its children with it" "1:yes:gone" \
   "$(DEEPCHARTER_REPO_LINT_SECONDS=1 run_hook "refs/heads/b $sha refs/heads/b $zero$nl" | cut -d: -f1):$(out_has 'other.test.sh: still running after 1 s'):$(alive)"
-for signal in INT TERM; do
+for signal in INT TERM HUP QUIT; do
   rm -f "$work/sleeper"
   # -m gives the runner a group of its own and leaves its INT handler in place, as a Ctrl-C at a terminal finds it.
   set -m
@@ -149,6 +149,18 @@ for signal in INT TERM; do
   sleep 0.2
   check "$signal to the runner stops the running lints" "gone" "$(alive)"
 done
+# A lint that ignores TERM, and so does what it starts, is killed.
+printf '#!/usr/bin/env bash\n# repo-lint\ntrap "" TERM\nsleep 30 &\necho $! >"%s/sleeper"\nwait\n' "$work" >"$other"
+rm -f "$work/sleeper"
+set -m
+STUB_LOG="$work/calls" bash "$work/tools/repo-lints.sh" >"$work/out" 2>&1 &
+runner=$!
+set +m
+for _ in {1..100}; do [[ -s $work/sleeper ]] && break; sleep 0.1; done
+kill -INT "$runner"
+wait "$runner" || true
+sleep 0.2
+check "a lint that ignores TERM does not outlive a Ctrl-C" "gone" "$(alive)"
 rm "$other"
 
 check "conflict-marker failure blocks, gradle not reached" "1:1" "$(STUB_FAIL=conflict run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
@@ -170,7 +182,7 @@ check "a compile failure names its task" "yes" "$(STUB_FAIL=compile run_hook "re
 check "the time budget is printed before Gradle runs" "yes" "$(awk '/budget about [0-9]+ s warm, up to [0-9]+ s on a cold/ {b=NR} /^> Task :compileJava/ {t=NR} END {print (b && t && b < t) ? "yes" : "no"}' "$work/out")"
 check "one Gradle run covers the compiles, spotless, generateGametestModJson and the source-scanning gates" "gradlew --console=plain compileJava compileClientJava compileGametestJava spotlessCheck generateGametestModJson checkColourGate checkConstantParams checkEntityQueryGate checkEnumSwitchGate checkFixedPosGate checkInputLiteralGate checkKeepClearGate checkLang checkNullMarkedGate checkOrphanCommentGate checkRecordHolderGate" \
   "$(STUB_FAIL=none run_hook "refs/heads/b $sha refs/heads/b $zero$nl" >/dev/null; grep '^gradlew' "$work/calls")"
-check "tool unit test failure blocks" "1:5" "$(STUB_FAIL=unittest run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
+check "tool unit test failure blocks, shellcheck beside it still reported" "1:6" "$(STUB_FAIL=unittest run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
 check "tool unit test failure message names the reason" "yes" "$(grep -q 'tool unit tests failed' "$work/out" && echo yes || echo no)"
 STUB_SC_VERSION='' run_hook "refs/heads/b $sha refs/heads/b $zero$nl" >/dev/null
 check "unreadable local version warns clearly" "yes" "$(grep -q 'could not read the local shellcheck version; CI pins 0.11.0' "$work/out" && echo yes || echo no)"
@@ -259,6 +271,10 @@ check "docs-only push still runs the repo lints" "yes" "$(grep -q 'fixture-lint 
 check "docs-only push says it skipped them" "yes" "$(grep -q 'no Gradle input changed.*skipping' "$work/out" && echo yes || echo no)"
 check "docs-only push never calls gradlew or the gate checks" "0" "$(grep -cE 'gradlew|gate_checks' "$work/calls" || true)"
 check "docs-only new branch (origin/main is the base) skips them" "0:5" "$(run_range "$docs" "$zero")"
+changed() { tr '\n' ' ' <"$work/calls.changed"; }
+check "the tool tests are told every path of the pushed range" ".claude/CLAUDE.md README.md docs/b.md tools/x.py " "$(changed)"
+run_range "$docs" "$sha" >/dev/null
+check "a range that cannot be read tells the tool tests nothing, so all run" "" "$(changed)"
 for path in src/A.java gradle/libs.versions.toml build.gradle.kts gradle/x.gradle.kts settings.gradle.kts tools/TestOnlyGate.java \
   tools/tests/room_carver_gate_check.py tools/tests/gate_batch.py tools/tests/gate_checks.py gradle.properties gradle.lockfile config/checkstyle/checkstyle.xml; do
   prev=$(git -C "$g" rev-parse HEAD)
