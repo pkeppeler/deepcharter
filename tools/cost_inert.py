@@ -24,12 +24,13 @@ import semantic_diff  # noqa: E402
 # net.minecraft). The one copy of the list. A key that is not here owes a pair, an attribute vanilla or a later version
 # adds too.
 #
-# Besides these, the server reads a biome's attributes in two places. The mod's layer/LayerAtmosphere reads the keys every
-# biome sets when a level is built, which costs no chunk anything; of the visual/* and audio/* ones that a timeline or the
-# weather drives too, it checks the modifier in the biomes the level's generator can place. The loot predicate EnvironmentAttributeCheck and the number provider EnvironmentAttributeValue read the attribute their data
+# Besides these, the server reads a biome's attributes in two places. The mod's layer/LayerAtmosphere reads the keys
+# every biome sets when a level is built, which costs no chunk anything; of the visual/* and audio/* ones that a
+# timeline or the weather drives too, it checks the modifier in the biomes the level's generator can place. The loot
+# predicate EnvironmentAttributeCheck and the number provider EnvironmentAttributeValue read the attribute their data
 # names: no data of vanilla's or the mod's uses either (tools/tests/test_cost_inert.py holds the mod's to that, and its
-# Java to naming none of these). EnvironmentAttributeSystem builds a layer for every attribute a biome sets, and evaluates
-# one only when it is asked for.
+# Java to naming none of these). EnvironmentAttributeSystem builds a layer for every attribute a biome sets, and
+# evaluates one only when it is asked for.
 CHECKED_MINECRAFT = "26.3"  # the version whose jar the readers below were read in
 _FOG = "client/renderer/fog/environment/AtmosphericFogEnvironment"
 _SKY = "client/renderer/SkyRenderer"
