@@ -13,5 +13,6 @@
   "columnFarBlocks": 160,
   "lookPixels": 40,
   "labelBlocks": 24,
-  "mostLabels": 3
+  "mostLabels": 3,
+  "crewNameWidth": 170
 }
