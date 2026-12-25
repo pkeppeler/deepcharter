@@ -532,8 +532,8 @@ public final class HangarTerminal {
 
     /**
      * Moves the charter's parts to its bigger pod (#1681, SPEC section 7: parts move over when you change chassis).
-     * Exactly two of the charter's working pods must stand in reach of the console ({@link Hangar#podReach}), with nobody aboard, on
-     * chassis of different caps: the parts go from the smaller to the bigger. The player names no pod, so the client
+     * Exactly two of the charter's working pods must stand in reach of the console ({@link Hangar#podReach}), with
+     * nobody aboard, on chassis of different caps: the parts go from the smaller to the bigger. The player names no pod, so the client
      * sends nothing the server must trust. Each track's better part ends on the bigger pod and the one it displaces
      * goes back to the smaller ({@link PodComponents#moveBetterParts}): nothing drops and nothing costs money.
      */
