@@ -19,9 +19,9 @@ BLOCK = 16
 FORMS = tuple(drifter.FORMS)
 # The share of the atlas that glows at full bright, at most: the glow is a few lights, not a sheet.
 BRIGHT_SHARE = 0.12
-# The most bones and cubes a form may have, about a quarter over what each has: a form is a few hundred cubes, not a
-# few thousand, so that it stays cheap to draw.
-BUDGET = {"jellyfish": (52, 198), "sac": (54, 400), "chain": (20, 80)}
+# The most bones, cubes and faces drawn at rest a form may have, about a quarter over what each has, so that it stays cheap
+# to draw: a frame pays for each face.
+BUDGET = {"jellyfish": (52, 198, 585), "sac": (54, 400, 800), "chain": (20, 80, 315)}
 
 
 def bones(ident):
@@ -135,7 +135,7 @@ class Look(unittest.TestCase):
 
     def test_the_sac_is_what_the_brief_names(self):
         held = bones("sac")
-        slabs = held["bag"]["cubes"][:112]
+        slabs = [cube for cube in held["bag"]["cubes"] if cube.faces == ("north", "south")]
         self.assertAlmostEqual(1.8 * BLOCK, reach(slabs, 0), delta=0.35 * BLOCK, msg="about 1.8 blocks across")
         self.assertEqual(24, len(held["gills"]["cubes"]), "a ring of gills and a shorter ring inside it")
         self.assertEqual(18, sum(1 for name in held if name.startswith("thread_")), "six threads of three segments")
@@ -209,11 +209,13 @@ def chain_centre(i):
 
 class Budget(unittest.TestCase):
     def test_no_form_is_over_its_bone_and_cube_budget(self):
-        for ident, (most_bones, most_cubes) in BUDGET.items():
+        for ident, (most_bones, most_cubes, most_faces) in BUDGET.items():
             with self.subTest(form=ident):
                 model = form(ident)[0]
                 self.assertLessEqual(len(model.bones), most_bones)
                 self.assertLessEqual(len(model.cubes()), most_cubes)
+                whole = [bone for name, bone in model.bones.items() if name != kit.TORN and not name.startswith("petal_") or ident != "sac"]
+                self.assertLessEqual(sum(len(cube.faces) for bone in whole for cube in bone["cubes"]), most_faces)
 
 
 class Body(unittest.TestCase):
@@ -315,19 +317,16 @@ class Motion(unittest.TestCase):
         for name in ("idle", "drawn"):
             self.assertLessEqual(set(animation("sac", name)["bones"]), moved, f"what {name} moves is stilled")
 
-    def test_the_sacs_skin_lies_out_of_sight_until_it_tears(self):
+    def test_the_sacs_skin_takes_the_place_of_the_bag_as_it_tears(self):
         held = bones("sac")
-        # The floor of the skin is a disc cut from its plane: only the corners of that, which are clear, reach the wall.
-        petals = [cube for name, bone in held.items() if name.startswith("petal_") for cube in bone["cubes"]]
-        for cube in petals:
-            for x, y, z in corners(cube):
-                # The slab at that height, or the nearest.
-                y = max(sac.FLOOR, min(sac.CENTRE + sac.SHOULDER, y))
-                cx, cz = sac.body_centre(y)
-                self.assertLess(math.hypot(x - cx, z - cz), sac.profile(y) * math.cos(math.pi / 16), "it pokes out of the bag")
+        under = [name for name in held if name == kit.TORN or name.startswith("petal_")]
+        self.assertEqual(1 + 2 * sac.PETALS, len(under))
+        whole = held["bag"]["cubes"]
+        skin = [cube for name in under for cube in held[name]["cubes"]]
+        for axis in (0, 1, 2):
+            self.assertAlmostEqual(reach(whole, axis), reach(skin, axis), delta=3.0, msg="it is as large as the bag")
         burst = animation("sac", "burst")["bones"]
         self.assertEqual([0.0] * 3, burst["bag"]["scale"]["0.050"], "the bag is gone in a tick")
-        self.assertAlmostEqual(1 / sac.FURLED, burst["petals"]["scale"]["0.050"][0], places=3, msg="and the skin stands at its size")
 
     def test_the_sac_tears_into_petals_that_fall(self):
         burst = animation("sac", "burst")["bones"]

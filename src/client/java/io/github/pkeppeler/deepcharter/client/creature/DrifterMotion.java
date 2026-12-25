@@ -29,6 +29,8 @@ import org.joml.Vector3fc;
 final class DrifterMotion {
     private static final String GLOW = "glow";
     private static final String LOOPS = "loops";
+    /** The bone of what a form is once it is torn: it is drawn, and what hangs from it, only while the form bursts. */
+    static final String TORN = "torn";
 
     /** What a channel is at a moment, in seconds. */
     private record Key(float time, Vector3fc value) {}

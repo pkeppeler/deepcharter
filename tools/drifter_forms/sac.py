@@ -6,8 +6,10 @@ The body is a stack of thin 16-sided slabs, each a little off the one below it, 
 stands for, so the steps do not show. The skin is mostly opaque bone-white with windows of thin translucent skin
 where the dark shapes lie; the veins, the gills, the seam's lips and the thread tips glow pale green-white.
 
-Slabs cannot tear. Inside the bag, out of sight, lies its skin: eight thin petals that stand on its floor and meet at its
-top. At the burst the bag goes and the petals take its place, at its size, and peel open from the top.
+Slabs cannot tear. The bone `torn` holds the bag's skin apart: eight thin petals that stand on its floor and meet at its
+top, drawn only once it has burst. Then the bag goes, and they stand in its place and peel open from the top.
+
+Only the faces that can be seen are in the file: a sac is the largest of the forms, and a frame pays for each face.
 """
 import math
 from dataclasses import replace
@@ -45,9 +47,9 @@ THREAD_LENGTHS = (34.0, 26.0, 40.0, 30.0, 24.0, 36.0)
 # start).
 HOOKS = ((-1.0, 24.5, 4.0, 25.0), (-14.5, 18.0, 2.6, 100.0), (13.0, 27.0, 2.9, 200.0))
 
+# A slab is this many strips through its middle: a polygon of twice as many sides.
+STRIPS = 8
 PETALS = 8
-# How small the skin lies inside the bag, which has to hide it.
-FURLED = 0.84
 # The heights its panels run between, from the floor of the bag to its top, and the joint a petal folds at.
 PETAL_HEIGHTS = (FLOOR, 12.4, 16.6, 21.0, 25.0, 28.6, 31.4, CENTRE + SHOULDER)
 JOINT = 21.0
@@ -236,7 +238,6 @@ def petal_painter(k):
     """The bag's own skin as it is torn: petal k's side of it, narrowing to its tip, with ragged edges that glow."""
 
     def paint(t):
-        t = replace(t, **dict(zip("xyz", unfurled((t.x, t.y, t.z)))))
         torn = 0.3 * kit.noise(t.y * 0.55, k * 3.7, 0, SEED + 51) + 0.12 * kit.noise(t.y * 2.1, k * 1.9, 0, SEED + 52)
         half = 180.0 / PETALS * (1.08 - torn - 0.45 * kit.smooth((t.y - JOINT) / 14.0))
         off = abs(heading_off(t, 360.0 / PETALS * k))
@@ -261,20 +262,10 @@ def paint_lining(t):
 
 
 def paint_floor(t):
-    t = replace(t, **dict(zip("xyz", unfurled((t.x, t.y, t.z)))))
     cx, cz = body_centre(FLOOR)
     if math.hypot(t.x - cx, t.z - cz) > profile(FLOOR):
         return (0, 0, 0, 0), None
     return paint_lining(t) if t.ny > 0 else paint_skin(replace(t, y=FLOOR))
-
-
-def furled(point):
-    """Where a point of the bag's skin lies while the skin is furled inside it, and `unfurled` the other way."""
-    return (point[0] * FURLED, CENTRE + (point[1] - CENTRE) * FURLED, point[2] * FURLED)
-
-
-def unfurled(point):
-    return (point[0] / FURLED, CENTRE + (point[1] - CENTRE) / FURLED, point[2] / FURLED)
 
 
 def on_bag(heading, y, radius):
@@ -283,28 +274,50 @@ def on_bag(heading, y, radius):
 
 
 def add_petals(model):
-    model.bone("petals", "body", (0, CENTRE, 0))
-    middle = furled((body_centre(FLOOR)[0], FLOOR, body_centre(FLOOR)[1]))
-    across = 2 * profile(FLOOR) * FURLED
+    model.bone(kit.TORN, "body", (0, FLOOR, 0))
+    middle = (body_centre(FLOOR)[0], FLOOR, body_centre(FLOOR)[1])
+    across = 2 * profile(FLOOR)
     corner = (middle[0] - across / 2, middle[1] - SKIN / 2, middle[2] - across / 2)
-    model.add("petals", Cube(corner, (across, SKIN, across), paint_floor, density=2.0, faces=("up", "down")))
+    model.add(kit.TORN, Cube(corner, (across, SKIN, across), paint_floor, density=2.0, faces=("up", "down")))
     rings = [(y, profile(y)) for y in PETAL_HEIGHTS] + [(CENTRE + SHOULDER + TIP_RISE, TIP_RADIUS)]
     for k in range(PETALS):
         heading = 360.0 / PETALS * k
         out = (math.sin(math.radians(heading)), 0.0, math.cos(math.radians(heading)))
         side = (out[2], 0.0, -out[0])
         paint = petal_painter(k)
-        model.bone(f"petal_{k}", "petals", furled(on_bag(heading, FLOOR, profile(FLOOR))))
-        model.bone(f"petal_{k}_b", f"petal_{k}", furled(on_bag(heading, JOINT, profile(JOINT))))
+        model.bone(f"petal_{k}", kit.TORN, on_bag(heading, FLOOR, profile(FLOOR)))
+        model.bone(f"petal_{k}_b", f"petal_{k}", on_bag(heading, JOINT, profile(JOINT)))
         for (y0, r0), (y1, r1) in zip(rings, rings[1:]):
-            low, high = furled(on_bag(heading, y0, r0)), furled(on_bag(heading, y1, r1))
+            low, high = on_bag(heading, y0, r0), on_bag(heading, y1, r1)
             up = kit.sub(high, low)
-            size = (2 * max(r0, r1) * FURLED * math.tan(math.pi / PETALS) * 1.08, kit.length(up) * 1.03, SKIN)
+            size = (2 * max(r0, r1) * math.tan(math.pi / PETALS) * 1.08, kit.length(up) * 1.03, SKIN)
             middle = kit.scale(kit.add(low, high), 0.5)
             model.add(
                 f"petal_{k}_b" if y0 >= JOINT else f"petal_{k}",
                 Cube(kit.sub(middle, kit.scale(size, 0.5)), size, paint, kit.face_on(kit.cross(up, side)), middle, 2.0, faces=("north", "south")),
             )
+
+
+def cap_painter(centre, radius, paint):
+    """The top and bottom of a slab: a square whose corners are cut away to the slab's polygon."""
+
+    def cut(t):
+        off = max(
+            (t.x - centre[0]) * math.sin(math.pi * k / STRIPS) + (t.z - centre[1]) * math.cos(math.pi * k / STRIPS)
+            for k in range(2 * STRIPS)
+        )
+        return paint(t) if off <= radius * math.cos(math.pi / 2 / STRIPS) else ((0, 0, 0, 0), None)
+
+    return cut
+
+
+def add_slab(model, centre, y, height, radius, paint, density):
+    """A slab as `kit.disc` builds it, its sides the ends of the strips, but its caps one face each."""
+    for strip in kit.disc(centre, y, height, radius, STRIPS, paint, density):
+        model.add("bag", replace(strip, faces=("north", "south"), uv={}))
+    corner = (centre[0] - radius, y, centre[1] - radius)
+    paint = cap_painter(centre, radius, paint)
+    model.add("bag", Cube(corner, (2 * radius, height, 2 * radius), paint, density=2.0, faces=("up", "down")))
 
 
 def add_slabs(model):
@@ -314,8 +327,7 @@ def add_slabs(model):
         # Thinner slabs where the body closes in, so that the steps up the shoulder stay small.
         height = min(SLAB if y < CENTRE + 4.0 else 0.9, top - y)
         mid = y + height / 2
-        for cube in kit.disc(body_centre(mid), y, height, profile(mid), 8, paint_skin, 2.0, 1.0):
-            model.add("bag", cube)
+        add_slab(model, body_centre(mid), y, height, profile(mid), paint_skin, 2.0)
         y += height
     ring = body_centre(top)
     for i in range(8):
@@ -325,8 +337,13 @@ def add_slabs(model):
             "bag",
             Cube((centre[0] - 2.0, centre[1] - 1.1, centre[2] - 1.1), (4.0, 2.2, 2.2), paint_skin, (0.0, heading, 0.0), centre, 2.0, 0.5),
         )
-    for cube in kit.disc(ring, top - 0.5, 0.9, 3.9, 4, paint_dimple, 2.0, 2.0):
-        model.add("bag", cube)
+    add_slab(model, ring, top - 0.5, 0.9, 3.9, paint_dimple, 2.0)
+
+
+def shown(ridge, out):
+    """The faces of a vein that can be seen: not its ends, and not the one that lies on the bag."""
+    looks = {face: kit.apply(ridge.matrix, ridge.face_point(face, 0.5, 0.5)[1]) for face in ("north", "south", "east", "west")}
+    return tuple(face for face, look in looks.items() if sum(a * b for a, b in zip(look, out)) > -0.72)
 
 
 def add_veins(model):
@@ -347,10 +364,9 @@ def add_veins(model):
             centre = (cm[0] + rm * math.sin(heading), (y0 + y1) / 2, cm[1] + rm * math.cos(heading))
             axis = (c1[0] - c0[0] + math.sin(heading) * (r1 - r0), y1 - y0, c1[1] - c0[1] + math.cos(heading) * (r1 - r0))
             run = kit.length(axis)
-            model.add(
-                "bag",
-                Cube((centre[0] - 0.5, centre[1] - run / 2, centre[2] - 0.4), (1.0, run, 0.8), paint_ridge, kit.aim(axis), centre, 2.0),
-            )
+            out = (math.sin(heading), 0.0, math.cos(heading))
+            ridge = Cube((centre[0] - 0.5, centre[1] - run / 2, centre[2] - 0.4), (1.0, run, 0.8), paint_ridge, kit.aim(axis), centre, 2.0)
+            model.add("bag", replace(ridge, faces=shown(ridge, out), uv={}))
 
 
 def add_gills(model):
@@ -397,7 +413,9 @@ def add_threads(model):
             name = f"thread_{i}_{'abc'[k]}"
             model.bone(name, parent, foot)
             turn = kit.aim(kit.scale(down, -1))
-            model.add(name, Cube.strut(centre, run, width, turn, thread_painter(k, k == 2)))
+            strut = Cube.strut(centre, run, width, turn, thread_painter(k, k == 2))
+            # The next segment hides its ends, but for the tip's.
+            model.add(name, replace(strut, faces=("north", "south", "east", "west") + (("down",) if k == 2 else ()), uv={}))
             if k < 2:
                 model.add(name, Cube.plane(centre, 5.0 - 2.0 * k, run, turn, paint_ribbon, 3.0))
             parent, foot = name, end
@@ -519,18 +537,10 @@ def burst():
     def flat(t):
         return kit.smooth((t - 0.6) / 0.4)
 
-    def spread(t):
-        # Out of the bag to its size in one tick, then it shrivels.
-        return kit.lerp(1, 1 / FURLED, min(1, 10 * t)) * (1 - 0.18 * fall(t))
-
     bones = {
         "body": {"position": kit.keys(seconds, lambda t: (0, thrown(t), 0))},
         "bag": {"scale": kit.keys(seconds, lambda t: (1.0 if t == 0 else 0.0,) * 3)},
-        "petals": {
-            "scale": kit.keys(seconds, lambda t: (spread(t),) * 3),
-            # The floor of the skin stays on the gills as it shrivels.
-            "position": kit.keys(seconds, lambda t: (0, (CENTRE - FLOOR) * FURLED * (spread(t) - 1 / FURLED) * min(1, 10 * t), 0)),
-        },
+        kit.TORN: {"scale": kit.keys(seconds, lambda t: (1 - 0.18 * fall(t),) * 3)},
         "gills": {"scale": kit.keys(seconds, lambda t: (1 + 0.25 * t, 1 - 0.7 * t, 1 + 0.25 * t))},
     }
     for k in range(PETALS):

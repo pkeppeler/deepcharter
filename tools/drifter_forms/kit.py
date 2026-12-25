@@ -470,6 +470,8 @@ GLOW = "glow"
 # Another, in a motion a form's state plays: its x scale is how much is left of the loop under it, for the bones that
 # the motion moves. A form that holds its breath leaves none. Without it the loop runs on under the motion.
 LOOPS = "loops"
+# The bone of what a form is once it is torn: the game draws it, and what hangs from it, only while the form bursts.
+TORN = "torn"
 # How many times over the glowmask is drawn on top of itself at the height of the flare: the masks are faint, and the
 # Hollows' haze eats most of what is drawn once.
 FLARE = 2.5

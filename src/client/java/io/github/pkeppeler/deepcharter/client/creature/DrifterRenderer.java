@@ -85,6 +85,8 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
     public void adjustModelBonesForRender(RenderPassInfo<DrifterRenderState> pass, BoneSnapshots snapshots) {
         DrifterRenderState state = pass.renderState();
         DrifterAssets.Motions motion = motionsOf(state);
+        boolean whole = state.burst == 0f;
+        snapshots.ifPresent(DrifterMotion.TORN, torn -> torn.skipRender(whole).skipChildrenRender(whole));
         if (state.swell > 0f) {
             motion.swell().lay(state.swell * motion.swell().length(), snapshots);
         }
