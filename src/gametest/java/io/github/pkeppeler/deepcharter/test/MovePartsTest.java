@@ -16,6 +16,8 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -410,6 +412,47 @@ public class MovePartsTest {
                             pilot.actionBarMessages());
                 }
                 made.forEach(PodEntity::discard);
+                clearFloor(helper);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** The Mole's bay moves up from under a full hold (#2267): all of it stays, and the player is told why it takes no more. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBayThatMovesFromUnderAFullHoldLosesNothingAndSaysSo(GameTestHelper helper) {
+        withFreshWorld(helper, () -> {
+            foundTheHangar(helper);
+            MockPlayer pilot = member(helper, "Bay Mover");
+            BlockPos console = console(helper, pilot);
+            CharterId charter = charterOf(helper, pilot).id();
+            PodEntity mole = podOf(helper, PodRegistry.POD, new Vec3(3.5, 2, 6.5), Optional.of(charter));
+            PodEntity prospector = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 6.5), Optional.of(charter));
+            fit(helper, mole, ComponentTrack.CARGO_BAY, 2, charter);
+            int full = PodStats.of(mole).cargoSlots();
+            for (int slot = 0; slot < full; slot++) {
+                mole.cargo().setAt(mole, HoldReason.BY_HAND, slot, new ItemStack(Items.TORCH));
+            }
+
+            expectDone(helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "moving the bay");
+
+            int stock = PodStats.of(mole).cargoSlots();
+            expect(
+                    helper,
+                    stock < full && mole.cargo().occupied() == full,
+                    "the Mole's bay fell from %s to %s slots and it holds %s stacks",
+                    full,
+                    stock,
+                    mole.cargo().occupied());
+            helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                boolean said = pilot.chatMessages().stream()
+                        .flatMap(MovePartsTest::flatten)
+                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals("deepcharter.hangar.moved.hold_over")
+                                && contents.getArgs()[1].equals(PodCargo.overLine(full, stock)));
+                expect(helper, said, "the player is told of the smaller bay: %s", pilot.chatMessages());
+                mole.discard();
+                prospector.discard();
                 clearFloor(helper);
                 helper.succeed();
             });

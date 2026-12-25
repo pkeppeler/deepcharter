@@ -803,6 +803,35 @@ public class WriteOffTest {
                 }));
     }
 
+    /** A pod lost above ground is said to be that, and not lost 0 m down. */
+    @GameTest(maxTicks = MAX_TICKS + TELL_TICKS)
+    public void aPodLostAboveGroundIsNotSaidToLieZeroMetresDown(GameTestHelper helper) {
+        MockPlayer[] writer = {null};
+        scene(
+                helper,
+                "Ground Writer",
+                scene -> {
+                    writer[0] = scene.director();
+                    PodEntity mole = scene.mole();
+                    scene.lose(mole, 0);
+                    scene.giveUp(scene.director(), mole.getUUID());
+                },
+                () -> helper.runAfterDelay(TELL_TICKS - 1, () -> {
+                    List<String> told = writer[0].chatMessages().stream()
+                            .map(Component::getContents)
+                            .filter(TranslatableContents.class::isInstance)
+                            .map(line -> ((TranslatableContents) line).getKey())
+                            .filter(key -> key.startsWith("deepcharter.hangar.gave_up"))
+                            .toList();
+                    expect(
+                            helper,
+                            told.size() == 1 && told.getFirst().endsWith("_above_ground"),
+                            "one line says it was lost above ground: %s",
+                            told);
+                    helper.succeed();
+                }));
+    }
+
     private static List<String> args(TranslatableContents line) {
         return Stream.of(line.getArgs())
                 .map(arg -> arg instanceof Component text ? text.getString() : String.valueOf(arg))

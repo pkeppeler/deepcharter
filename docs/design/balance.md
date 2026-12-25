@@ -2,7 +2,7 @@
 
 What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) says of the game's own values.
 
-**Today's figures are in [`balance/snapshot.txt`](../../balance/snapshot.txt),** which CI holds to the game: prices, dives, when each thing is bought, and an `answer` line for each question. The figures here are of 2026-12-24. All minutes are play after the first pod reaches layer 1.
+**Today's figures are in [`balance/snapshot.txt`](../../balance/snapshot.txt),** which CI holds to the game: prices, dives, when each thing is bought, and an `answer` line for each question. `tools/balance.sh` writes it anew; `grep '^answer pace' balance/snapshot.txt` reads how long each layer takes. The figures here are of 2026-12-24. All minutes are play after the first pod reaches layer 1.
 
 ## The six questions
 

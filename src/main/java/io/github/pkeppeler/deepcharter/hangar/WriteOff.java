@@ -448,7 +448,8 @@ public final class WriteOff {
             boolean inBay) {
         Charters.readableFind(server, id).ifPresent(charter -> {
             Component line = Component.translatable(
-                    inBay ? "deepcharter.hangar.gave_up" : "deepcharter.hangar.gave_up_before_bay",
+                    (inBay ? "deepcharter.hangar.gave_up" : "deepcharter.hangar.gave_up_before_bay")
+                            + (depth == 0 ? "_above_ground" : ""),
                     player.getName(),
                     given,
                     depth,

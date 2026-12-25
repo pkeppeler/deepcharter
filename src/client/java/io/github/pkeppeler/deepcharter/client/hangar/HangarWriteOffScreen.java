@@ -56,6 +56,9 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     private long askedUntilMillis;
 
     private boolean confirmLocked;
+    /** Where the line that says how long the second press may still come stands, over the buttons. */
+    private int withinY;
+
     /** The account the terms show: a sale by the crew changes it while the screen is open. */
     private Optional<CharterView> shownCharter = Optional.empty();
 
@@ -133,7 +136,8 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         }
         int at = index(lost);
         HangarView.Lost pod = lost.get(at);
-        lines = terms(pod, closeY - GAP);
+        withinY = closeY - GAP - lineHeight();
+        lines = terms(pod, asks(pod) ? withinY : closeY - GAP);
         int x = left + BACK_WIDTH + GAP;
         if (lost.size() > 1) {
             before = addRenderableWidget(turn(x, closeY, "<", lost.get(Math.floorMod(at - 1, lost.size()))));
@@ -180,7 +184,11 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
                 pod.serial().orElse(kind),
                 Money.format(HangarPrices.writeOff(pod.depth())))));
         needed.addAll(wrap(Component.translatable(
-                pod.gone() ? "screen.deepcharter.hangar.write_off.gone" : "screen.deepcharter.hangar.write_off.depth",
+                pod.gone()
+                        ? "screen.deepcharter.hangar.write_off.gone"
+                        : isHome(pod) || pod.depth() == 0
+                                ? "screen.deepcharter.hangar.write_off.depth_home"
+                                : "screen.deepcharter.hangar.write_off.depth",
                 pod.depth())));
         Component bare = Component.translatable("screen.deepcharter.hangar.write_off.bare", kind);
         needed.addAll(wrap(
@@ -207,9 +215,14 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         return needed;
     }
 
+    /** Whether the wreck lies at the console, which restores it there. */
+    private static boolean isHome(HangarView.Lost pod) {
+        return pod.lies().filter(HangarView.Lies::home).isPresent();
+    }
+
     /** What the tow costs instead, or at the console the restore alone. */
     private static MutableComponent tow(HangarView.Lost pod) {
-        return pod.lies().filter(HangarView.Lies::home).isPresent()
+        return isHome(pod)
                 ? Component.translatable(
                         "screen.deepcharter.hangar.write_off.home",
                         Money.format(HangarPrices.restoringOwn(pod.depth())))
@@ -316,6 +329,19 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         for (String line : lines) {
             CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
             y += lineHeight();
+        }
+        if (askedUntilMillis != 0
+                && hangar().lost().stream()
+                        .anyMatch(pod -> shown.filter(pod.pod()::equals).isPresent() && asks(pod))) {
+            long seconds = Math.ceilDiv(askedUntilMillis - System.currentTimeMillis(), 1000L);
+            CrtDraw.glowText(
+                    graphics,
+                    font,
+                    Component.translatable("screen.deepcharter.hangar.write_off.within", Math.max(1, seconds))
+                            .getString(),
+                    left,
+                    withinY,
+                    tuning.refusalColor());
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

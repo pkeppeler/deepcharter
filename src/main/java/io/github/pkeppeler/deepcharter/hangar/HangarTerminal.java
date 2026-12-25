@@ -14,12 +14,14 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
+import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStores;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.Pods;
@@ -616,6 +618,15 @@ public final class HangarTerminal {
         }
         // action-bar: deepcharter.hangar.moved deepcharter.hangar.moved.back deepcharter.hangar.moved.capped
         context.player().sendOverlayMessage(line);
+        // The bay moved off a pod with a full hold: nothing is lost, but the hold takes nothing until it fits.
+        if (from.cargo().isReadable() && from.cargo().isOver(from)) {
+            context.player()
+                    .sendSystemMessage(Component.translatable(
+                            "deepcharter.hangar.moved.hold_over",
+                            fromSerial,
+                            PodCargo.overLine(
+                                    from.cargo().occupied(), PodStats.of(from).cargoSlots())));
+        }
         // A strongbox moves as a part, but what is in its slots stays in the pod it left (#1878): say so, in chat, as
         // the line names no part.
         boolean strongboxMoved = moved.stream().anyMatch(move -> move.track() == ComponentTrack.STRONGBOX);

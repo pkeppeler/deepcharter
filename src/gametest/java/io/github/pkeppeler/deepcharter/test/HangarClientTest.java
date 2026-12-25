@@ -115,6 +115,7 @@ public class HangarClientTest implements FabricClientGameTest {
                             .filter(charter -> charter.debt() == DEBT)
                             .isPresent());
             theWriteOffSaysItsTermsBeforeThePress(context);
+            anAwaitedPressSaysHowLongItMayCome(context);
             theRestoreNamesThePriceOfTheWreckBesideTheConsole(context);
             aRefusedPressIsReadOnTheScreen(context, singleplayer.getServer());
             context.setScreen(() -> null);
@@ -175,9 +176,17 @@ public class HangarClientTest implements FabricClientGameTest {
                         "PARTS, HOLD, ROCK, BRICK",
                         "COAL",
                         "A BARE MOLE",
-                        tow),
+                        "TOWING IT PART WAY DOES NOT",
+                        tow,
+                        "TAKE A FULL FUEL CAN"),
                 badger,
-                List.of("BADGER-0001", "2 OF 3", writeOff, "THE ONLY WAY BACK", "A BARE BADGER"),
+                List.of(
+                        "BADGER-0001",
+                        "2 OF 3",
+                        writeOff,
+                        "ITS PARTS AND HOLD WENT WITH IT",
+                        "THE ONLY WAY BACK",
+                        "A BARE BADGER"),
                 prospector,
                 List.of("PROSPECTOR-0001", "3 OF 3", writeOff, deepest, "IT IS HOME", restore));
         List<List<Component>> answers = List.of(
@@ -211,7 +220,47 @@ public class HangarClientTest implements FabricClientGameTest {
                             "the write-off of " + pod.serial().orElseThrow() + " at " + size[0] + " by " + size[1]
                                     + " with " + answer,
                             context.computeOnClient(client -> termsProblem(screen, parts)));
+                    boolean partWay = context.computeOnClient(client -> DrawnText.of(screen).stream()
+                            .anyMatch(line -> line.text().contains("PART WAY")));
+                    ClientChecks.require(
+                            partWay == (pod == mole),
+                            "only a wreck that lies away from home speaks of a tow part of the way: "
+                                    + pod.serial().orElseThrow());
                     context.clickScreenButton(">");
+                }
+            }
+        }
+    }
+
+    /** After the first press the screen says how long the second may still come, whole at both sizes, and only then. */
+    private static void anAwaitedPressSaysHowLongItMayCome(ClientGameTestContext context) {
+        HangarView.Lost mole =
+                lost(Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, 1_100, false));
+        HangarView before = HangarViews.losing(List.of(mole), Optional.empty());
+        for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+            for (List<Component> answer : List.of(
+                    List.<Component>of(),
+                    List.<Component>of(
+                            Component.translatable("deepcharter.hangar.refusal.write_off_sunk", 1_131, "12,500")))) {
+                for (boolean asked : new boolean[] {false, true}) {
+                    HangarView losses = asked ? HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS) : before;
+                    context.setScreen(() -> new HangarWriteOffScreen(new TerminalView(
+                            BlockPos.ZERO,
+                            HangarTerminal.TYPE.id(),
+                            Optional.<TerminalFeature>of(losses),
+                            answer,
+                            PodChoice.NONE)));
+                    HangarWriteOffScreen screen =
+                            context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
+                    context.runOnClient(client -> screen.resize(size[0], size[1]));
+                    String where = "asked " + asked + " at " + size[0] + " by " + size[1] + " with " + answer;
+                    ClientChecks.requireNone(
+                            where,
+                            context.computeOnClient(client -> termsProblem(
+                                    screen, asked ? List.of("PRESS CONFIRM WITHIN ", "MOLE-0002") : List.of())));
+                    boolean said = context.computeOnClient(client -> DrawnText.of(screen).stream()
+                            .anyMatch(line -> line.text().contains("PRESS CONFIRM")));
+                    ClientChecks.require(said == asked, where + ": it says to confirm: " + said);
                 }
             }
         }
