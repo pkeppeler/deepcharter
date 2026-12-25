@@ -154,8 +154,8 @@ class Recording:
 
 
 RECORDINGS = (
-    Recording("gamme_de_la_voix", "1860-Vocal-Scale-05-09.mp3", "Gamme de la Voix, vocal scale", "May 17, 1860"),
-    Recording("jeune_jouvencelle", "Scott-Feaster-No-09.mp3", "Jeune Jouvencelle, vocal solo", "Aug. 17, 1857"),
+    Recording("gamme_de_la_voix", "1860-Vocal-Scale-05-09.mp3", "Gamme de la Voix, vocal scale", "May 17, 1860", gain_db=-0.8),
+    Recording("jeune_jouvencelle", "Scott-Feaster-No-09.mp3", "Jeune Jouvencelle, vocal solo", "Aug. 17, 1857", gain_db=-0.8),
     Recording("othello", "Scott-Feaster-No-38.mp3", "Excerpt from Ducis' Othello", "Apr. 17, 1860"),
     # More early recordings (#946): found in wreck lockers and salvage crates, never in the colony's rack. Each is trimmed to its strongest
     # stretch (`cut`: the loudest sustained one that ends where the recording does, both ends in a pause so no word is clipped), carries its own

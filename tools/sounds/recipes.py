@@ -604,7 +604,9 @@ def cave_in():
     _stones(rng, mix, [1.3 + 1.2 * rng.random() for _ in range(40)], (600, 2400), 0.02, lambda at: 0.1 * (1 - (at - 1.3) / 1.3))
     room = dsp.reverb(dsp.filt(mix, "lp", 3500, 0.7), 1.0, 0.3)
     faded = dsp.fade(room, 0.0, 0.9)
-    return dsp.normalize(Clip(faded, list(faded)), 0.8)
+    # Pressed a little before it is levelled: its file stays under full scale without the fall losing loudness.
+    pressed = dsp.shape(dsp.scale(faded, 1 / dsp.peak(faded)), 0.9)
+    return dsp.normalize(_same(pressed), 0.66)
 
 
 def needle():
@@ -649,9 +651,9 @@ def _tick(rng, length, band, tau):
     return dsp.times(dsp.filt(dsp.noise(rng, count), "bp", band, 2.0), dsp.decay(count, tau))
 
 
-def _world(out, tail, wet, level=0.7):
-    """A sound at a place: a small room, the same signal in both channels (MONO below). A mono file comes out 3 dB over its recipe
-    (ffmpeg adds the two channels), so at 0.7 its peak is at full scale."""
+def _world(out, tail, wet, level=0.65):
+    """A sound at a place: a small room, the same signal in both channels (MONO below). At this level its file, 3 dB over it
+    (soundgen._encode), stays under full scale."""
     roomed = dsp.fade(dsp.reverb(out, tail, wet), 0.0, tail / 2)
     return dsp.normalize(Clip(roomed, list(roomed)), level)
 
