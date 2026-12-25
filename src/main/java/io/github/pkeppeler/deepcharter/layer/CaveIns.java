@@ -254,7 +254,6 @@ public final class CaveIns {
             level.sendParticles(
                     ParticleTypes.ASH, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 3, 0.3, 0.05, 0.3, 0.01);
         }
-        // Played at each person under the roof, and where it was started when no one is.
         List<ServerPlayer> under = underRoof(level, feet);
         for (ServerPlayer player : under) {
             level.playSound(null, player, DeepSound.CAVE_IN_CREAK.event(), SoundSource.BLOCKS, 1.0F, 1.0F);
