@@ -31,9 +31,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "hush-seat" for #920: the Hush from a pod's seat, at the shrine in the real Quiet. A Prospector with
- * a passive listener and a fossil sensor turns on the spot; the Hush comes down on it, shows on the scanner, holds the
- * pod, and lets it go when its pilot takes their hands off. A second player stands before the pod.
+ * Evidence scenario "hush-seat" for #920: the Hush from a pod's seat, at the shrine in the real Quiet. A Prospector
+ * with a passive listener and a fossil sensor turns on the spot; the Hush comes down on it, shows on the scanner, holds
+ * the pod, and lets it go when its pilot takes their hands off. A second player stands before the pod.
  */
 public class HushSeatScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 5;
