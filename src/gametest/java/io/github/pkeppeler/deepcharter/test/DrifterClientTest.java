@@ -56,8 +56,8 @@ import org.slf4j.LoggerFactory;
  * GeckoLib bakes every bone and every animation of each, each form is drawn with the translucent type and the glow
  * layer, and the form the server gives a drifter is the one its client copy draws, also when the server changes it. And
  * for #1212: the client shows the server's swell and burst, from the stage it comes into view at to the end. And for
- * #1205: a spore sac breathes out spores at rest, none for what it missed out of view, holds still as it swells, and shows
- * its torn skin only as it bursts.
+ * #1205: a spore sac breathes out spores at rest, none for what it missed out of view, holds still as it swells, and
+ * shows its torn skin only as it bursts.
  */
 public class DrifterClientTest implements FabricClientGameTest {
     private static final double SPREAD_BLOCKS = 4;
@@ -210,7 +210,7 @@ public class DrifterClientTest implements FabricClientGameTest {
                 client -> requireDrifter(client, id).steady(1f) == 0f);
     }
 
-    /** A sac out of view for longer than a breath lets out one puff at most as it comes back, not all that it missed. */
+    /** A sac out of view for longer than a breath lets out one puff at most as it comes back, not all it missed. */
     private static void missedBreathsAreGone(ClientGameTestContext context) {
         turn(context, 180f);
         context.waitTicks(OUT_OF_VIEW); // tick-wait: more than one breath goes by unseen

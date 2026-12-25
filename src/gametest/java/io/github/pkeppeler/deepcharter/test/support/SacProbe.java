@@ -3,8 +3,8 @@ package io.github.pkeppeler.deepcharter.test.support;
 import org.joml.Vector3f;
 
 /**
- * What the client last did for the spore sacs in view (#1205): the specks they breathed out, whether their torn skin was
- * drawn, and how their loop had moved them. Render thread only. Test code only.
+ * What the client last did for the spore sacs in view (#1205): the specks they breathed out, whether their torn skin
+ * was drawn, and how their loop had moved them. Render thread only. Test code only.
  */
 public final class SacProbe {
     private static int specks;
