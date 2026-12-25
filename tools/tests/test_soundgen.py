@@ -983,6 +983,38 @@ class SurfaceWindTest(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class PadCountTest(unittest.TestCase):
+    """#2512: a pad counts a launch down from a loudspeaker on the pad, not with the cab's return chime."""
+
+    EVENT = "pad.count"
+
+    def at_the_pads_edge(self, pitch):
+        """How loud a beat is at the edge of a plate, where whoever it sends stands or sits."""
+        [entry] = OwnCuesTest.entries(self.EVENT)
+        volume = called(self.EVENT, pitch)[0]
+        edge = tuned("pad/PadTuning.java", "PadTuning", "podOnPlate")
+        fade = max(volume * entry.get("volume", 1.0), 1) * entry.get("attenuation_distance", 16)
+        return OwnCuesTest.loudest(self.EVENT, volume, pitch) + 20 * math.log10(1 - edge / fade)
+
+    def pitches(self):
+        last = float(re.search(r"float LAST_PITCH = ([\d.]+)f;", (MAIN / "pad/PadCountdown.java").read_text())[1])
+        self.assertGreaterEqual(last, 1.3, "the last beat has to be told apart")
+        return 1.0, last
+
+    def test_the_pilot_hears_it_over_the_idling_engine_and_it_is_under_every_pod_alarm(self):
+        for pitch in self.pitches():
+            with self.subTest(pitch=pitch):
+                self.assertGreater(self.at_the_pads_edge(pitch), OwnCuesTest.loudest("pod.engine_idle") + 1)
+                for alarm in TowerWarningTest.PILOT_ALARMS:
+                    self.assertLess(self.at_the_pads_edge(pitch), OwnCuesTest.as_called(alarm) - 0.5, alarm)
+
+    def test_it_is_silent_well_before_a_hundred_blocks(self):
+        volume = max(called(self.EVENT, 1.0)[0], 1)
+        [entry] = OwnCuesTest.entries(self.EVENT)
+        self.assertLessEqual(volume * entry.get("attenuation_distance", 16), 48)
+        self.assertLessEqual(16 * volume, 48)
+
+
 class LayerDroneTest(unittest.TestCase):
     """#2304: with every slider at 100% each layer's drone sits under the pod's loops and over the surface wind, and ducked under a voice or a
     terminal's hum it sits under those too. Levels are measured as SurfaceWindTest measures them."""

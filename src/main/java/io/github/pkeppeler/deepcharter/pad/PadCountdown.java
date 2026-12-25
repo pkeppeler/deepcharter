@@ -29,8 +29,10 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class PadCountdown {
     private static final Map<UUID, Count> COUNTS = new HashMap<>();
-    /** Ticks between the chime and the line that counts down. */
+    /** Ticks between beats: the pad's beep and the line that counts down. */
     private static final int BEAT = 20;
+    /** The last beat's pitch: higher than the rest, so the ear knows it is now. */
+    private static final float LAST_PITCH = 1.4f;
 
     private static final class Count {
         private final Entity traveller;
@@ -105,7 +107,15 @@ public final class PadCountdown {
         }
         ServerLevel level = (ServerLevel) count.traveller.level();
         if (count.left % BEAT == 0) {
-            sound(level, count.at, DeepSound.FUEL_RETURN_CHIME);
+            level.playSound(
+                    null,
+                    count.at.x,
+                    count.at.y,
+                    count.at.z,
+                    DeepSound.PAD_COUNT.event(),
+                    SoundSource.PLAYERS,
+                    1.0F,
+                    count.left == BEAT ? LAST_PITCH : 1.0F);
             tell(count, Component.translatable("message.deepcharter.pad.count", count.left / BEAT));
         }
         level.sendParticles(

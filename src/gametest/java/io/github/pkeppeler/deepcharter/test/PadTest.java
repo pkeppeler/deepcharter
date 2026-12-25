@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -506,6 +507,36 @@ public class PadTest {
         if (PadCountdown.isCounting(stage.player())) {
             throw failure(helper, "%s should call the count off", what);
         }
+    }
+
+    /** #2512: the count beeps from the pad in its own voice, one even beat a second, and the last one higher. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theCountBeepsAtThePadWithAHigherLastBeat(GameTestHelper helper) {
+        Stage stage = stage(helper, 14200);
+        Vec3 plate = onPlate(stage);
+        whenReadyThen(
+                helper,
+                stage,
+                () -> {
+                    setPlate(helper, stage);
+                    seat(helper, stage, stage.level(), plate);
+                    Optional<Component> said = home(stage);
+                    if (said.isPresent()) {
+                        throw failure(helper, "the trip home should go, it said %s", key(said));
+                    }
+                    count(stage, stage.player());
+                },
+                () -> {
+                    List<Float> pitches = stage.mock().soundsHeardAtPlaces().stream()
+                            .filter(sound -> sound.id()
+                                            .equals(DeepSound.PAD_COUNT.event().location())
+                                    && sound.at().closerThan(plate, 2))
+                            .map(MockPlayer.PlacedSound::pitch)
+                            .toList();
+                    if (!pitches.equals(List.of(1f, 1f, 1.4f))) {
+                        throw failure(helper, "the count should beep twice and then higher, its pitches: %s", pitches);
+                    }
+                });
     }
 
     @GameTest(maxTicks = MAX_TICKS)
