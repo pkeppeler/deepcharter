@@ -3,6 +3,7 @@
 # whose bands do not cover what the change reaches (#2451, ADR 0124), over real git with this checkout's own data: a bare
 # origin whose main is this tree's worldgen without tools/cost_reach.py (a base from before it) or with it, and a PR that
 # changes layer 1's ore. A stub gh answers the compare. Never talks to GitHub.
+# repo-lint: not-run it walks the worldgen data about 15 times, 16 s, and adds 13 s to the lints of every push
 # Usage: tools/tests/cost-reach.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null
