@@ -1,0 +1,23 @@
+{
+  "backColor": "#050A06",
+  "tunnelColor": "#7CFC9A",
+  "crewColor": "#FFA34D",
+  "lavaColor": "#FF4A20",
+  "caveColor": "#705C86B8",
+  "shellColor": "#262E7A45",
+  "openEndColor": "#4C5C86B8",
+  "topPercent": 100,
+  "sidePercent": 72,
+  "otherSidePercent": 56,
+  "bottomPercent": 40,
+  "markGonePixels": 2.0,
+  "markFullPixels": 5.0,
+  "markGlowPercent": 200,
+  "tunnelPixels": 1.5,
+  "findPixels": 6.0,
+  "shellPixels": 2.5,
+  "shellFarPercent": 25,
+  "postColor": "#A0B8D8C0",
+  "surfaceColor": "#80B8D8C0",
+  "scanColor": "#5066C8FF"
+}

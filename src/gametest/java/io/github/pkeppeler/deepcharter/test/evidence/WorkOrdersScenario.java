@@ -5,6 +5,8 @@ import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.market.Money;
+import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -13,12 +15,16 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import java.util.Locale;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -30,7 +36,7 @@ public class WorkOrdersScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int HOLD_FRAMES = 8;
     private static final int SETTLE_TICKS = 60;
-    private static final String FIRST_DELIVERY = "4/10 BRONZIUM  PAYS $600";
+    private static final int FIRST_HAND_IN = 4;
 
     @Override
     protected String name() {
@@ -60,7 +66,12 @@ public class WorkOrdersScenario extends EvidenceScenario {
             // the south street.
             Vec3 hands = Vec3.atCenterOf(colony.center()).add(0, 12, 0);
             Vec3 statueViewpoint = Vec3.atBottomCenterOf(colony.center()).add(0, 1, 12);
-            Vec3 terminalViewpoint = Vec3.atBottomCenterOf(colony.center()).add(-4, 1, -4);
+            Direction front = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> server.overworld()
+                            .getBlockState(processor)
+                            .getValue(BlockStateProperties.HORIZONTAL_FACING));
+            Vec3 terminalViewpoint = Vec3.atBottomCenterOf(processor.relative(front, 2));
 
             stand(singleplayer, statueViewpoint, hands);
             context.waitTicks(SETTLE_TICKS);
@@ -76,16 +87,17 @@ public class WorkOrdersScenario extends EvidenceScenario {
             typeOut(context, () -> screen.typewriter().done());
             still(context, "work-order-on-the-terminal");
 
-            give(singleplayer, 4);
+            give(singleplayer, FIRST_HAND_IN);
+            String firstDelivery = context.computeOnClient(client -> firstDelivery());
             context.clickScreenButton("DELIVER BRONZIUM");
             ClientWait.until(
                     context,
-                    "the last order line " + FIRST_DELIVERY,
-                    client -> screen.orderLines().getLast().equals(FIRST_DELIVERY),
+                    "the last order line " + firstDelivery,
+                    client -> screen.orderLines().getLast().equals(firstDelivery),
                     client -> "the order lines " + screen.orderLines());
             still(context, "partial-delivery");
 
-            give(singleplayer, 6);
+            give(singleplayer, WorkOrder.FOUNDERS_HANDS.quantity() - FIRST_HAND_IN);
             context.clickScreenButton("DELIVER BRONZIUM");
             ClientWait.until(
                     context,
@@ -100,6 +112,18 @@ public class WorkOrdersScenario extends EvidenceScenario {
             screenshot(context, "statue-with-hands-restored");
             hold(context);
         }
+    }
+
+    /** The order's line on the terminal after the first hand-in. */
+    private static String firstDelivery() {
+        WorkOrder order = WorkOrder.FOUNDERS_HANDS;
+        return Component.translatable(
+                        "screen.deepcharter.processor.order",
+                        FIRST_HAND_IN,
+                        order.quantity(),
+                        order.oreName().getString().toUpperCase(Locale.ROOT),
+                        Money.format(order.reward()))
+                .getString();
     }
 
     private static void give(TestSingleplayerContext singleplayer, int count) {

@@ -88,6 +88,12 @@ final class FlatScanMarks {
                 flat ? 2 * HALF + 1 : extent.height());
     }
 
+    /** The colour of the edges of {@code gap}: the cavity's warning one where it lands hard. */
+    static int edge(ScanMarks.Gap gap) {
+        ScannerLook.Cavity look = ScannerLook.current().cavity();
+        return gap.landsHard() ? look.edgeColor() : look.softEdgeColor();
+    }
+
     /**
      * A gap washed and edged down both sides, its floor edged, in a view that draws a block at {@code cellOf}: in the
      * cavity's warning colours where it lands hard, else in the neutral ones.
@@ -95,7 +101,7 @@ final class FlatScanMarks {
     static void draw(GuiGraphicsExtractor graphics, ScanMarks.Gap gap, Function<BlockPos, ScreenRectangle> cellOf) {
         ScannerLook.Cavity look = ScannerLook.current().cavity();
         int tint = gap.landsHard() ? look.tintColor() : look.softTintColor();
-        int edge = gap.landsHard() ? look.edgeColor() : look.softEdgeColor();
+        int edge = edge(gap);
         ScreenRectangle top = cellOf.apply(gap.top());
         int bottom = cellOf.apply(gap.bottom()).bottom();
         graphics.fill(top.left(), top.top(), top.right(), bottom, tint);

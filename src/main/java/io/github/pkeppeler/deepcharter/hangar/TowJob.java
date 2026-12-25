@@ -37,6 +37,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
@@ -89,13 +90,13 @@ public final class TowJob {
     private static final double UNMOVED = 3.0;
 
     private static final int LOOK_TICKS = 10;
-    /** Ticks after a tug docks before the job pays, so its lines do not print over the tug's. */
+    /** Ticks after a tug docks before the job of a wreck it brought pays, so its lines do not print over the tug's. */
     private static final int AFTER_DOCK_TICKS = 60;
 
     /** Those told that their pack had no room for the fuse. */
     private static final Set<UUID> NO_ROOM = new HashSet<>();
-    /** The game time a tug last docked. */
-    private static long dockedAt = -AFTER_DOCK_TICKS;
+    /** The game time each pod was last let go by a docking tug. */
+    private static final Map<PodEntity, Long> DOCKED_AT = new WeakHashMap<>();
 
     /** The next row to cut of each shaft being cut, by its spot. */
     private static final Map<Integer, Integer> CUTTING = new HashMap<>();
@@ -126,7 +127,7 @@ public final class TowJob {
         UseEntityCallback.EVENT.register(BEFORE_WRECKS, TowJob::onUse);
         DoorLines.register(Building.PAY_OFFICE, TowJob::doorLine);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            dockedAt = -AFTER_DOCK_TICKS;
+            DOCKED_AT.clear();
             forgetCutting();
             NO_ROOM.clear();
         });
@@ -140,9 +141,16 @@ public final class TowJob {
         SLOWEST_CUT.clear();
     }
 
-    /** A tug has just docked. */
-    static void tugDocked(MinecraftServer server) {
-        dockedAt = server.overworld().getGameTime();
+    /** A tug has just docked and let go {@code brought}, the pods it towed home. */
+    static void tugDocked(MinecraftServer server, List<PodEntity> brought) {
+        long now = server.overworld().getGameTime();
+        brought.forEach(pod -> DOCKED_AT.put(pod, now));
+    }
+
+    // The tug's own lines have had time to be read, if a tug brought this wreck.
+    private static boolean tugLinesRead(MinecraftServer server, PodEntity wreck) {
+        Long at = DOCKED_AT.get(wreck);
+        return at == null || server.overworld().getGameTime() - at >= AFTER_DOCK_TICKS;
     }
 
     /** True when {@code charter} has drilled down to layer 1, so the console offers it the job. */
@@ -525,7 +533,7 @@ public final class TowJob {
         if (charter.isEmpty()) {
             return;
         }
-        if (isHome(server, pod) && server.overworld().getGameTime() - dockedAt >= AFTER_DOCK_TICKS) {
+        if (isHome(server, pod) && tugLinesRead(server, pod)) {
             deliver(server, charter.get(), job.get(), pod);
         }
     }
