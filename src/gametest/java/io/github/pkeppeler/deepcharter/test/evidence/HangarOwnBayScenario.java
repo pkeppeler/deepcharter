@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
@@ -28,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -35,6 +37,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -42,16 +45,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "hangar-own-bay" for #2439. A Mole stands on a place of the bay more than 8 blocks from the
- * console, and the console and its paint screen are shown. Then the write-off screen for a wreck above ground away
- * from home, one in layer 1, and a deep one under the longest answer, and the cargo bay part's spec sheet. Each screen
- * at the default window and at 320 by 240.
+ * Evidence scenario "hangar-own-bay" for #2439. The console's pod switch names a Mole standing far back in the bay and
+ * one before its door, and the paint screen shows with a pod and with none. Then the write-off screen for a wreck above
+ * ground away from home, one in layer 1, one in layer 2 and a deep one under the longest answer, and the cargo bay
+ * part's spec sheet. Each screen at the default window and at 320 by 240.
  */
 public class HangarOwnBayScenario extends EvidenceScenario {
     private static final int SMALL_WIDTH = 320;
     private static final int SMALL_HEIGHT = 240;
     /** Blocks east of the hangar's anchor, on the street before the bay's door. */
     private static final int BEFORE_DOOR = 16;
+    /** More pods than the charter of this scene has. */
+    private static final int MOST_PODS = 6;
 
     @Override
     protected String name() {
@@ -119,31 +124,32 @@ public class HangarOwnBayScenario extends EvidenceScenario {
                 "the Mole in the client's world",
                 client -> client.level != null && client.level.getEntity(mole) != null);
         openConsole(context, console);
+        showOnSwitch(context, singleplayer, mole);
         stills(context, "console-mole-in-the-bay", HangarScreen.class);
         openConsole(context, console);
         context.clickScreenButton("PAINT POD");
         ClientWait.screen(context, HangarPaintScreen.class);
         stills(context, "paint-mole-in-the-bay", HangarPaintScreen.class);
-        // A second Mole before the bay's door, the farthest a pod is taken: the switch steps to it.
-        singleplayer.getServer().runOnServer(server -> {
+        // A second Mole before the bay's door, 11 blocks from the console: the switch steps to it.
+        UUID atDoor = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
-            Vec3 door = Vec3.atBottomCenterOf(anchor.east(BEFORE_DOOR));
             PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
-            pod.setPos(door);
+            pod.setPos(Vec3.atBottomCenterOf(anchor.east(BEFORE_DOOR)));
             server.overworld().addFreshEntity(pod);
             PodComponents.register(
                     pod,
                     Charters.charterOfOrThrow(server, player.getUUID())
                             .orElseThrow()
                             .id());
-            TestEntities.require(server.overworld(), mole, PodEntity.class).discard();
+            return pod.getUUID();
         });
         ClientWait.until(
                 context,
-                "the Mole in the bay gone from the client's world",
-                client -> client.level != null && client.level.getEntity(mole) == null);
+                "the Mole before the door in the client's world",
+                client -> client.level != null && client.level.getEntity(atDoor) != null);
         openConsole(context, console);
+        showOnSwitch(context, singleplayer, atDoor);
         stills(context, "console-mole-before-the-door", HangarScreen.class);
         // With none of the charter's pods left the paint screen says where to park one.
         singleplayer
@@ -155,6 +161,42 @@ public class HangarOwnBayScenario extends EvidenceScenario {
         context.clickScreenButton("PAINT POD");
         ClientWait.screen(context, HangarPaintScreen.class);
         stills(context, "paint-no-pod", HangarPaintScreen.class);
+    }
+
+    /** Presses the console's pod switch until it names {@code pod}: the charter has Moles of its own besides. */
+    private static void showOnSwitch(ClientGameTestContext context, TestSingleplayerContext singleplayer, UUID pod) {
+        String serial = singleplayer
+                .getServer()
+                .computeOnServer(server -> PodComponents.registration(
+                                TestEntities.require(server.overworld(), pod, PodEntity.class))
+                        .orElseThrow()
+                        .serial()
+                        .toUpperCase(Locale.ROOT));
+        for (int presses = 0; presses < MOST_PODS; presses++) {
+            String label = switchLabel(context);
+            if (label.startsWith(serial)) {
+                return;
+            }
+            context.clickScreenButton(label);
+            ClientWait.until(
+                    context,
+                    "the switch past " + label,
+                    client -> !switchLabelOf(client).equals(label));
+        }
+        throw new AssertionError("the pod switch never names " + serial);
+    }
+
+    private static String switchLabel(ClientGameTestContext context) {
+        return context.computeOnClient(HangarOwnBayScenario::switchLabelOf);
+    }
+
+    /** The label of the open console's pod switch, the one button with a count on it. */
+    private static String switchLabelOf(Minecraft client) {
+        return ClientChecks.visibleWidgets(ClientSession.screen(client, HangarScreen.class)).stream()
+                .map(widget -> widget.getMessage().getString())
+                .filter(label -> label.startsWith("MOLE-"))
+                .findFirst()
+                .orElse("");
     }
 
     private void openConsole(ClientGameTestContext context, BlockPos console) {
