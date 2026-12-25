@@ -34,11 +34,11 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
- * A long, narrow pool in rock for each biome that states a water fog colour (#2496), with the camera under its water
+ * A long, narrow pool in rock for a biome that states a water fog colour (#2496), with the camera under its water
  * between two walls about two blocks off, looking along it to water past the fog's end. The surface's pool is open to
  * the night sky; the others are closed rock, in layer 1. One pool stands for every biome of its kind: each biome is
- * painted over the camera in turn. {@code UnderwaterFogClientTest} asserts the far water is no brighter than the walls
- * and the {@code underwater-fog} scenario shows the pools, so the two cannot drift.
+ * painted over the camera in turn. {@code UnderwaterFogClientTest} asserts the far water of the surface's pools is no
+ * brighter than the walls and the {@code underwater-fog} scenario shows the pools, so the two cannot drift.
  */
 public final class UnderwaterFogPools {
     /** Far from the colony and from every other test's site. */
@@ -79,6 +79,11 @@ public final class UnderwaterFogPools {
     @FunctionalInterface
     public interface AtPool {
         void at(Pool pool);
+    }
+
+    /** The luminance, 0 to 255, of {@code rgb}, {@code 0xRRGGBB}. */
+    public static double luminance(int rgb) {
+        return 0.2126 * ((rgb >> 16) & 0xFF) + 0.7152 * ((rgb >> 8) & 0xFF) + 0.0722 * (rgb & 0xFF);
     }
 
     /** Every biome of the mod with a water fog colour, the surface's first, then by name. */
@@ -265,10 +270,6 @@ public final class UnderwaterFogPools {
         /** How much brighter, in luminance, the middle is than the darker wall. */
         public double farOverNear() {
             return luminance(far) - Math.min(luminance(left), luminance(right));
-        }
-
-        private static double luminance(int rgb) {
-            return 0.2126 * channel(rgb, 0) + 0.7152 * channel(rgb, 1) + 0.0722 * channel(rgb, 2);
         }
 
         @Override
