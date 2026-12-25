@@ -32,7 +32,7 @@ import net.minecraft.world.phys.EntityHitResult;
  *
  * <p>Every check comes before the change, so a refused use changes nothing and keeps the item. A unit climbs the ladder
  * as a sale does, and uses up the part under it (#1661). A part item was paid for already, so it goes over any lower
- * tier, which drops at the pod. A part of another charter fits nothing.
+ * tier, which goes back to the player ({@link #fit}). A part of another charter fits nothing.
  */
 public final class PartFitting {
     /** Why a unit or a loose part would not fit. */

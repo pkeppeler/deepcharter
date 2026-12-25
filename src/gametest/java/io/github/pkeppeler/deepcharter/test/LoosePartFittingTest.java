@@ -78,21 +78,20 @@ public class LoosePartFittingTest {
 
         /** The labels of the parts of {@code track} lying by the pod. */
         List<PartLabel> lying(PodEntity pod, ComponentTrack track) {
-            return helper
-                    .getLevel()
-                    .getEntitiesOfClass(ItemEntity.class, new AABB(pod.blockPosition()).inflate(3))
-                    .stream()
+            return items(pod).stream()
                     .map(ItemEntity::getItem)
                     .filter(stack -> ComponentItems.trackOf(stack).equals(Optional.of(track)))
                     .map(stack -> ComponentItems.labelOf(stack).orElseThrow())
                     .toList();
         }
 
+        private List<ItemEntity> items(PodEntity pod) {
+            return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(pod.blockPosition()).inflate(3));
+        }
+
         void clean() {
             pods.forEach(pod -> {
-                helper.getLevel()
-                        .getEntitiesOfClass(ItemEntity.class, new AABB(pod.blockPosition()).inflate(3))
-                        .forEach(ItemEntity::discard);
+                items(pod).forEach(ItemEntity::discard);
                 pod.discard();
             });
             mock.leave();

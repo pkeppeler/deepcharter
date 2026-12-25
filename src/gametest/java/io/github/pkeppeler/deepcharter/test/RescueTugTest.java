@@ -131,28 +131,19 @@ public class RescueTugTest {
                     tug.getPassengers());
             CharterId charter = foundCharter(helper, pilot);
             PodComponents.register(tug, charter);
+            PartFitting.Fittable drill = new PartFitting.Fittable(ComponentTrack.DRILL, 1, Optional.empty());
             expect(
                     helper,
-                    PartFitting.check(
-                                    pilot.player(),
-                                    tug,
-                                    new PartFitting.Fittable(ComponentTrack.DRILL, 1, Optional.empty()))
+                    PartFitting.check(pilot.player(), tug, drill)
                             .equals(Optional.of(PartFitting.Refusal.TUG_TANK_ONLY)),
                     "a drill unit is refused on a tug, got %s",
-                    PartFitting.check(
-                            pilot.player(), tug, new PartFitting.Fittable(ComponentTrack.DRILL, 1, Optional.empty())));
+                    PartFitting.check(pilot.player(), tug, drill));
+            PartFitting.Fittable tank = new PartFitting.Fittable(ComponentTrack.FUEL_TANK, 1, Optional.empty());
             expect(
                     helper,
-                    PartFitting.check(
-                                    pilot.player(),
-                                    tug,
-                                    new PartFitting.Fittable(ComponentTrack.FUEL_TANK, 1, Optional.empty()))
-                            .isEmpty(),
+                    PartFitting.check(pilot.player(), tug, tank).isEmpty(),
                     "a fuel tank unit fits a tug, got %s",
-                    PartFitting.check(
-                            pilot.player(),
-                            tug,
-                            new PartFitting.Fittable(ComponentTrack.FUEL_TANK, 1, Optional.empty())));
+                    PartFitting.check(pilot.player(), tug, tank));
             helper.succeed();
         } finally {
             pilot.leave();

@@ -514,10 +514,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         if (!registered || !slot.hasItem() || slot.rule().refusal(unit).isPresent()) {
             return Optional.empty();
         }
-        int tier = part.tier();
         if (part.label().isPresent()) {
             return Optional.of(Component.translatable("screen.deepcharter.pod.replaces_dropped"));
         }
+        int tier = part.tier();
         // Only a void part of another charter is under a tier 1 unit that fits.
         return Optional.of(
                 tier == 1

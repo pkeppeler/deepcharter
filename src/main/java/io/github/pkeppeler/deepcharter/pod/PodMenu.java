@@ -552,25 +552,17 @@ public final class PodMenu extends SlottedMenu {
         // The passive listener, the return gauge and the map parts have no unit: only a loose part of theirs goes in.
         ItemStack shown = new ItemStack(track.hasUnit() ? PartUnits.unit(track) : ComponentItems.item(track));
         return SlotRule.of(
-                        stack -> fittable(stack)
+                        stack -> PartFitting.Fittable.of(stack)
                                 .filter(part -> part.track() == track)
                                 .isPresent(),
+                        // Names neither the track nor the stack in hand, whose name a player can make any length.
                         stack -> track.hasUnit()
-                                ? wrongPart()
+                                ? Component.translatable("deepcharter.pod.screen.refusal.not_a_unit")
                                 : Component.translatable("deepcharter.pod.screen.refusal.sold_part", name))
-                .checked(stack -> partRefusal(fittable(stack).orElseThrow()))
+                .checked(stack -> partRefusal(PartFitting.Fittable.of(stack).orElseThrow()))
                 .ghost(shown, ghost)
                 .locking()
                 .holdingOne();
-    }
-
-    /** Names neither the slot's track nor the stack in hand, whose name a player can make any length. */
-    private static Component wrongPart() {
-        return Component.translatable("deepcharter.pod.screen.refusal.not_a_unit");
-    }
-
-    private static Optional<PartFitting.Fittable> fittable(ItemStack stack) {
-        return PartFitting.Fittable.of(stack);
     }
 
     /** Why {@code part} cannot go in now: the server's fitting rules, or on the client what it can see. */
@@ -808,7 +800,7 @@ public final class PodMenu extends SlottedMenu {
     /** A unit shift-clicked from the inventory goes to its track's slot or is refused there, never into the hold. */
     @Override
     protected boolean routes(RuleSlot slot, ItemStack stack) {
-        if (isHold(slot) && fittable(stack).isPresent()) {
+        if (isHold(slot) && PartFitting.Fittable.of(stack).isPresent()) {
             return false;
         }
         if (isStrongbox(slot)) {
@@ -827,7 +819,7 @@ public final class PodMenu extends SlottedMenu {
     /** A full hold says so, as a click on an empty slot of it does. */
     @Override
     protected Optional<Component> noRoom(ItemStack stack) {
-        return fittable(stack).isEmpty() && occupied() >= capacity()
+        return PartFitting.Fittable.of(stack).isEmpty() && occupied() >= capacity()
                 ? Optional.of(Component.translatable("deepcharter.pod.screen.refusal.hold_full", capacity()))
                 : Optional.empty();
     }
@@ -854,7 +846,7 @@ public final class PodMenu extends SlottedMenu {
             // enum-default: no other input puts a stack on a slot
             default -> ItemStack.EMPTY;
         };
-        Optional<PartFitting.Fittable> part = fittable(unit);
+        Optional<PartFitting.Fittable> part = PartFitting.Fittable.of(unit);
         if (part.isEmpty()) {
             return false;
         }
@@ -927,7 +919,9 @@ public final class PodMenu extends SlottedMenu {
             kept = stack.copy();
         }
         PartFitting.fit(
-                server.get().player(), server.get().pod(), fittable(stack).orElseThrow());
+                server.get().player(),
+                server.get().pod(),
+                PartFitting.Fittable.of(stack).orElseThrow());
         refresh();
     }
 
