@@ -109,6 +109,9 @@ for sha in "${pushed_shas[@]}"; do
   tools/py tools/lang_repeat_gate.py --head "$sha" \
     || fail "reworded-lang gate"
 done
+# The shell tests that judge the repo's own files, on the working tree. They run on every push: some read only docs or tools.
+echo "pre-push: repo lints" >&2
+tools/repo-lints.sh >&2 || fail "repo lints (each FAIL line above names one)"
 if [[ $need_gradle -eq 1 ]]; then
   # The fast part of CI's build in one Gradle run. Gradle skips up-to-date tasks, so a warm run redoes only what the branch changed.
   echo "pre-push: Gradle checks (compile, spotless, gate tasks); waits if another Gradle build holds the lock. Ctrl-C and push with" \

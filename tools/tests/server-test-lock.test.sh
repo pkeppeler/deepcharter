@@ -5,6 +5,7 @@
 # after it; a held server slot does not block a client run (separate pools); the off switch. The lock code is shared with the client
 # pool and tested in client-lock.test.sh. Every wait is on a file or a log line and is bounded.
 # Usage: tools/tests/server-test-lock.test.sh      Debug knobs: WAIT_SECS=<n> (default 120), KEEP_WORK=1.
+# repo-lint: not-run it starts real Gradle builds
 set -uo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

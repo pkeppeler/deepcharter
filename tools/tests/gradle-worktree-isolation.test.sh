@@ -6,6 +6,7 @@
 # Two scratch projects with identical scripts and a copy of this repo's gradlew stand in for two worktrees, under a scratch
 # GRADLE_USER_HOME so `--stop` only reaches the daemons the test started. Needs the Gradle distribution in the real Gradle home.
 # Usage: tools/tests/gradle-worktree-isolation.test.sh      Debug knob: KEEP_WORK=1.
+# repo-lint: not-run it starts real Gradle daemons
 set -uo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -29,24 +30,9 @@ check() { # check <description> <condition-result: 0 = ok>
   if [[ $2 -eq 0 ]]; then echo "ok   $1"; else echo "FAIL $1"; failures=$((failures + 1)); fi
 }
 
-# Static checks first, so a regenerated gradlew fails in a second with the fix, before any Gradle run.
+# The static checks of gradlew's block are in gradlew-registry-block.test.sh, which the pre-push hook runs.
 fix="run tools/gradlew-registry-block.sh to put the #1120 block back in gradlew (a 'gradle wrapper' run, Renovate's wrapper
 update included, regenerates gradlew and drops it)"
-grep -qF -- 'org.gradle.daemon.registry.base' "$root/gradlew"; check "gradlew has the #1120 block" $?
-# The restore tool's copy of the block must be the one gradlew carries: strip it and restore it, byte for byte.
-mkdir -p "$work/restore"
-# Drops the block and the blank line above it, which is what Gradle's template has there.
-awk '/^$/ { if (held) print ""; held = 1; next }
-  /^# Deep Charter \(#1120\)/ { skip = 1; held = 0 }
-  skip { if (/^esac$/) skip = 0; next }
-  { if (held) print ""; held = 0; print }' "$root/gradlew" >"$work/restore/gradlew"
-bash "$root/tools/gradlew-registry-block.sh" "$work/restore/gradlew" >/dev/null 2>&1
-cmp -s "$work/restore/gradlew" "$root/gradlew"; check "tools/gradlew-registry-block.sh restores gradlew's block exactly" $?
-if [[ $failures -ne 0 ]]; then
-  echo "$failures check(s) failed: $fix"
-  exit 1
-fi
-
 real_home=${GRADLE_USER_HOME:-$HOME/.gradle}
 export GRADLE_USER_HOME=$work/gradle-home
 mkdir -p "$GRADLE_USER_HOME"

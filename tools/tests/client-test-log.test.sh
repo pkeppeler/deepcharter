@@ -3,6 +3,7 @@
 # test. evidence/*Scenario.java is exempt: EvidenceScenario already logs. So is an abstract class (a *Cases base):
 # it has no entry of its own, and each concrete class makes the call.
 # Usage: tools/tests/client-test-log.test.sh
+# repo-lint
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
