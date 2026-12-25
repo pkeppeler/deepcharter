@@ -44,6 +44,8 @@ public final class TestPacks implements ModInitializer {
 
     /** The salvage crate's other look (#245, #505, docs/design/salvage-concepts.md): a low sled crate under a tarp. The default, the freight crate, is the mod's own look. */
     public static final String SALVAGE_CRATE_B = "salvage_crate_b";
+    /** The three looks of salvage timber (#472), each over a vanilla plank block that stands in for it. */
+    public static final String TIMBER_LOOKS = "timber_looks";
     /** The tow line as a braided steel cable (#508), the alternative to the mod's chain; it names the keys of {@code theme/tow.json} that change and redraws the texture. */
     public static final String TOW_CABLE_BRAID = "tow_cable_braid";
 
@@ -76,6 +78,7 @@ public final class TestPacks implements ModInitializer {
             COCKPIT_CAMERA_HOLD,
             SALVAGE_CRATE_B,
             TOW_CABLE_BRAID,
+            TIMBER_LOOKS,
             SCANNER_STONE_MAGENTA,
             SCANNER_STONE_MISSING,
             READOUT_FLOOR
