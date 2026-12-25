@@ -314,7 +314,7 @@ Built from the user's pick, C, the Reacher, of [figure-concepts.md](figure-conce
 | | |
 |---|---|
 | Source | `main/creature/Drifter.java` (the draw, the swell, the burst), `client/creature/DrifterRenderer.java` and `DrifterMotion.java` |
-| Models | `assets/deepcharter/geckolib/models/creature/drifter_<form>.geo.json`, one each for the jellyfish (51 bones, 158 cubes), the sac (43, 321: 65 of the cubes are the skin it tears into, out of sight inside it until then) and the chain (17, 64); written by `tools/drifter.py` |
+| Models | `assets/deepcharter/geckolib/models/creature/drifter_<form>.geo.json`, one each for the jellyfish (51 bones, 158 cubes), the sac (43, 301: 65 of the cubes are the skin it tears into, drawn only as it bursts) and the chain (17, 64); written by `tools/drifter.py` |
 | Texture and light | `assets/deepcharter/textures/entity/drifter_<form>.png` and `_glowmask.png`, 512 x 512; a swelling form's glowmask is drawn again on top, up to 2.5 times over, as its flare |
 | Animations | `assets/deepcharter/geckolib/animations/creature/drifter_<form>.animation.json`: `idle` and `drawn` loop; `swell`, `burst` and `flicker` are read at the moment the drifter's own state says. A form whose `swell` moves the bone `loops` stills its loop as it swells: the sac holds its breath. The sac's loops name the moments it puffs `spore_puff`s (`DrifterPuffs`). The chain swells and bursts with a plain stand-in until #1206 |
 | Variants | 3 forms, each at rest, drawn, swollen and torn |

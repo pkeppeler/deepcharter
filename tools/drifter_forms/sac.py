@@ -28,6 +28,8 @@ TOP_REACH = 13.0
 BOTTOM_REACH = 18.0
 FLOOR = 8.6
 SLAB = 1.6
+# The most a slab may differ from the next, in pixels, for it to be taller than a thin one.
+STEP = 0.75
 SHOULDER = 11.0
 LEAN = (5.2, 1.6)
 BONE = (236, 231, 214)
@@ -320,12 +322,24 @@ def add_slab(model, centre, y, height, radius, paint, density):
     model.add("bag", Cube(corner, (2 * radius, height, 2 * radius), paint, density=2.0, faces=("up", "down")))
 
 
+def slab_height(y, top):
+    """How tall the slab from y up is: thin where the body closes in or leans, so that the steps stay small, and as many
+    times as tall as they stay so where it is upright."""
+    thin = SLAB if y < CENTRE + 4.0 else 0.9
+    height = thin
+    while height < 3 * thin:
+        low, high = body_centre(y), body_centre(y + height + thin)
+        if max(abs(profile(y + height + thin) - profile(y)), math.dist(low, high)) > STEP:
+            break
+        height += thin
+    return min(height, top - y)
+
+
 def add_slabs(model):
     y = FLOOR
     top = CENTRE + SHOULDER
     while y < top:
-        # Thinner slabs where the body closes in, so that the steps up the shoulder stay small.
-        height = min(SLAB if y < CENTRE + 4.0 else 0.9, top - y)
+        height = slab_height(y, top)
         mid = y + height / 2
         add_slab(model, body_centre(mid), y, height, profile(mid), paint_skin, 2.0)
         y += height
@@ -335,9 +349,21 @@ def add_slabs(model):
         centre = (ring[0] + 4.1 * math.sin(math.radians(heading)), top + 0.9, ring[1] + 4.1 * math.cos(math.radians(heading)))
         model.add(
             "bag",
-            Cube((centre[0] - 2.0, centre[1] - 1.1, centre[2] - 1.1), (4.0, 2.2, 2.2), paint_skin, (0.0, heading, 0.0), centre, 2.0, 0.5),
+            # Its underside lies in the bag, and its ends in the blocks beside it.
+            Cube(
+                (centre[0] - 2.0, centre[1] - 1.1, centre[2] - 1.1),
+                (4.0, 2.2, 2.2),
+                paint_skin,
+                (0.0, heading, 0.0),
+                centre,
+                2.0,
+                0.5,
+                ("north", "south", "up"),
+            ),
         )
-    add_slab(model, ring, top - 0.5, 0.9, 3.9, paint_dimple, 2.0)
+    # The rim hides its sides.
+    corner = (ring[0] - 3.9, top - 0.5, ring[1] - 3.9)
+    model.add("bag", Cube(corner, (7.8, 0.9, 7.8), cap_painter(ring, 3.9, paint_dimple), density=2.0, faces=("up",)))
 
 
 def shown(ridge, out):

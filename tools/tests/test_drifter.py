@@ -21,7 +21,7 @@ FORMS = tuple(drifter.FORMS)
 BRIGHT_SHARE = 0.12
 # The most bones, cubes and faces drawn at rest a form may have, about a quarter over what each has, so that it stays cheap
 # to draw: a frame pays for each face.
-BUDGET = {"jellyfish": (52, 198, 585), "sac": (54, 400, 800), "chain": (20, 80, 315)}
+BUDGET = {"jellyfish": (52, 198, 585), "sac": (54, 375, 720), "chain": (20, 80, 315)}
 
 
 def bones(ident):
