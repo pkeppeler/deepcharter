@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -138,6 +139,13 @@ public class LimpetTest {
             pod.setAttached(PodLimpets.STATE, Versioned.of(new PodLimpets.State(grips, 0, 0)));
         }
 
+        /** Whether one comes when {@code source} is sent one. */
+        boolean sends(PodEntity source) {
+            int before = limpets().size();
+            Limpets.send(level, source, level.getRandom());
+            return limpets().size() > before;
+        }
+
         int on() {
             return PodLimpets.of(pod).grips().size();
         }
@@ -221,6 +229,13 @@ public class LimpetTest {
                 .thenIdle(5);
     }
 
+    /** Whether a press sends the arm out. */
+    private static boolean swings(PodEntity pod) {
+        Optional<HullArm.Swing> before = HullArm.swing(pod);
+        HullArm.press(pod);
+        return !HullArm.swing(pod).equals(before);
+    }
+
     private static Runnable end(Dive[] dive) {
         return () -> {
             dive[0].clearUp();
@@ -268,14 +283,8 @@ public class LimpetTest {
                 .thenExecute(() -> {
                     Dive dive = into[0];
                     expect(helper, dive.pod.drilling(), "the pod should be drilling");
-                    expect(
-                            helper,
-                            Limpets.send(dive.level, dive.pod, dive.level.getRandom()),
-                            "one should come from the room's rock");
-                    expect(
-                            helper,
-                            !Limpets.send(dive.level, dive.pod, dive.level.getRandom()),
-                            "only one comes to a pod at a time");
+                    expect(helper, dive.sends(dive.pod), "one should come from the room's rock");
+                    expect(helper, !dive.sends(dive.pod), "only one comes to a pod at a time");
                     sent[0] = helper.getTick();
                     Limpet limpet = dive.limpets().getFirst();
                     expect(helper, limpet.phase() == Limpet.Phase.ROCK, "it starts on the rock, %s", limpet.phase());
@@ -406,7 +415,7 @@ public class LimpetTest {
                 .thenIdle(10)
                 .thenExecute(() -> {
                     Dive dive = into[0];
-                    expect(helper, Limpets.send(dive.level, dive.pod, dive.level.getRandom()), "one should come");
+                    expect(helper, dive.sends(dive.pod), "one should come");
                 })
                 .thenIdle(LimpetTuning.DEFAULT.stirTicks() + 10)
                 .thenExecute(() -> {
@@ -616,7 +625,7 @@ public class LimpetTest {
                                     .equals(List.of(HullSpot.BACK)),
                             "the first on is the first off, and only it: %s",
                             PodLimpets.of(dive.pod));
-                    expect(helper, !HullArm.press(dive.pod), "the arm has to come back first");
+                    expect(helper, !swings(dive.pod), "the arm has to come back first");
                 })
                 .thenIdle(TUNING.armReloadTicks() - TUNING.armTicks())
                 .thenExecute(() -> into[0].crew.get(1).send(new ArmPayload()))
@@ -625,7 +634,7 @@ public class LimpetTest {
                     Dive dive = into[0];
                     expect(helper, dive.on() == 0, "both are off");
                     dive.crew.forEach(mock -> expectTold(helper, mock, "limpets_none"));
-                    expect(helper, !HullArm.press(dive.pod), "with nothing on the hull the arm stays");
+                    expect(helper, !swings(dive.pod), "with nothing on the hull the arm stays");
                     end(into).run();
                 });
     }
@@ -675,7 +684,7 @@ public class LimpetTest {
                     Dive dive = into[0];
                     rate[0] = suit(dive.crew.get(1)).rate();
                     expect(helper, rate[0] > 0, "the suit drains here");
-                    expect(helper, Limpets.send(dive.level, dive.pod, dive.level.getRandom()), "one should come");
+                    expect(helper, dive.sends(dive.pod), "one should come");
                     sent[0] = helper.getTick();
                 })
                 .thenWaitUntil(() -> {
@@ -790,8 +799,8 @@ public class LimpetTest {
                 .thenIdle(10)
                 .thenExecute(() -> {
                     Dive dive = into[0];
-                    expect(helper, Limpets.send(dive.level, dive.pod, dive.level.getRandom()), "one for the first");
-                    expect(helper, Limpets.send(dive.level, other[0], dive.level.getRandom()), "one for the second");
+                    expect(helper, dive.sends(dive.pod), "one for the first");
+                    expect(helper, dive.sends(other[0]), "one for the second");
                     expect(
                             helper,
                             dive.limpets().size() == 2,
@@ -813,11 +822,7 @@ public class LimpetTest {
                         limpet.setPos(dive.x - 8.0 + n, FLOOR + 6, Z + 6);
                         dive.level.addFreshEntity(limpet);
                     }
-                    expect(
-                            helper,
-                            !Limpets.send(dive.level, dive.pod, dive.level.getRandom())
-                                    && !Limpets.send(dive.level, other[0], dive.level.getRandom()),
-                            "a full place sends no more");
+                    expect(helper, !dive.sends(dive.pod) && !dive.sends(other[0]), "a full place sends no more");
                     other[0].discard();
                     end(into).run();
                 });

@@ -74,15 +74,14 @@ public final class HullArm {
         }
     }
 
-    /** Server only: sends the arm to the next limpet. False when there is none, or the arm is busy. */
-    public static boolean press(PodEntity pod) {
+    /** Server only: sends the arm to the next limpet; nothing when there is none, or the arm is busy. */
+    public static void press(PodEntity pod) {
         Optional<HullSpot> next = next(pod);
         if (next.isEmpty() || swing(pod).isPresent()) {
-            return false;
+            return;
         }
         pod.setAttached(SWING, Versioned.of(new Swing(next, pod.level().getGameTime())));
         play(pod, next.get(), DeepSound.POD_ARM_REACH);
-        return true;
     }
 
     private static void afterTick(PodEntity pod) {

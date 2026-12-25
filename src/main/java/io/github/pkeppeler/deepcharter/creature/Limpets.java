@@ -84,8 +84,7 @@ public final class Limpets {
      * Makes {@code source}'s rolls and places come from {@code random}, so that a test's one roll does not hang on
      * luck.
      */
-    // test-seam: a test of the drilling that brings one seeds the pod it drills with, whose rolls would come up one in
-    // twenty-four
+    // test-seam: a test of the drilling that brings one seeds its pod: a roll of its own comes up one in 24
     public static void seed(Entity source, RandomSource random) {
         SEEDED.put(source, random);
     }
@@ -204,10 +203,10 @@ public final class Limpets {
     }
 
     /**
-     * Sends one to {@code source}, if there is a spot for it and a place on the rock for it to start from. True when
-     * one comes.
+     * Sends one to {@code source}, if there is a spot for it and a place on the rock for it to start
+     * from.
      */
-    public static boolean send(ServerLevel level, Entity source, RandomSource random) {
+    public static void send(ServerLevel level, Entity source, RandomSource random) {
         LimpetTuning tuning = LimpetTuning.DEFAULT;
         // entity-query: round a source that ticks; one in a chunk that has unloaded is gone and counts for nothing
         List<Limpet> about = level.getEntities(
@@ -215,7 +214,7 @@ public final class Limpets {
         long coming = about.stream().filter(limpet -> limpet.comesFor(source)).count();
         long room = source instanceof PodEntity pod ? PodLimpets.free(pod).size() : 1;
         if (about.size() >= tuning.areaCap() || coming >= Math.min(tuning.coming(), room)) {
-            return false;
+            return;
         }
         for (int attempt = 0; attempt < tuning.tries(); attempt++) {
             Vec3 way = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).normalize();
@@ -224,10 +223,9 @@ public final class Limpets {
             Direction face = rockFace(level, cell, random);
             if (face != null) {
                 place(level, source, cell, face);
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     /**

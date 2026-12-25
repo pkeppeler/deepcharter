@@ -142,6 +142,7 @@ public final class Limpet extends PathfinderMob {
     /** The pod or person it is sealed on, as this side has it loaded; null for none. */
     public @Nullable Entity holder() {
         int id = entityData.get(HOLDER);
+        // entity-query: for the drawing alone: a holder not loaded here leaves the limpet drawn at its own place
         return id == NO_HOLDER ? null : level().getEntity(id);
     }
 
