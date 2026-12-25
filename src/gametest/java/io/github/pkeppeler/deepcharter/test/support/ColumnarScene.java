@@ -48,6 +48,8 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Staging for the look of layer 3's rock (#504), shared by {@code ColumnarSurfacesClientTest} and the {@code
@@ -55,6 +57,7 @@ import org.jspecify.annotations.Nullable;
  * behind it, where any gap in the wall shows, the camera that looks at it, and the faces a place is drawn with.
  */
 public final class ColumnarScene {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarScene.class);
     public static final int LAYER = 3;
     /** The zone the rooms are cut in: the Garden, whose basalt has its home colour. */
     public static final int GARDEN = 0;
@@ -152,8 +155,8 @@ public final class ColumnarScene {
 
     /**
      * Blocks that leave part of their cell open and leave out the face they have against a full cube (#2494): slabs,
-     * stairs each way up and round, a wall alone and joined, snow, trapdoors open against each side and shut, and
-     * glass.
+     * stairs each way up and round, a wall alone and joined, snow, trapdoors open against each side and shut,
+     * glass, and a floor torch.
      */
     public static List<BlockState> partials() {
         List<BlockState> partials = new ArrayList<>();
@@ -181,6 +184,7 @@ public final class ColumnarScene {
         partials.add(Blocks.SNOW.defaultBlockState());
         partials.add(Blocks.IRON_TRAPDOOR.defaultBlockState());
         partials.add(Blocks.GLASS.defaultBlockState());
+        partials.add(Blocks.TORCH.defaultBlockState());
         return partials;
     }
 
@@ -297,6 +301,48 @@ public final class ColumnarScene {
 
     private static boolean open(ServerLevel level, BlockPos pos) {
         return AirFaceLiningFeature.isOpen(level.getBlockState(pos));
+    }
+
+    /**
+     * The generated wall near {@code near} with the most lining in one view over the rows {@code reach} over and under
+     * it, 8 to 16 blocks from the eye.
+     */
+    public static CaveWall tallWall(ServerLevel level, BlockPos near, int reach) {
+        CaveWall best = null;
+        int most = 0;
+        for (int x = -SEARCH; x <= SEARCH; x += 4) {
+            for (int z = -SEARCH; z <= SEARCH; z += 4) {
+                BlockPos eye = near.offset(x, 0, z);
+                if (!open(level, eye)) {
+                    continue;
+                }
+                for (Direction way : Direction.Plane.HORIZONTAL) {
+                    int middle = toLining(level, eye, way);
+                    int rows = 0;
+                    for (int up = -reach; middle > 0 && up <= reach; up++) {
+                        rows += toLining(level, eye.above(up), way) > 0 ? 1 : 0;
+                    }
+                    if (rows > most) {
+                        most = rows;
+                        best = new CaveWall(eye, eye.relative(way, middle), way);
+                    }
+                }
+            }
+        }
+        if (best == null) {
+            throw new AssertionError("no lined wall round " + near);
+        }
+        LOGGER.info("[columnar] the tallest wall at {} shows {} of {} rows lined", near, most, 2 * reach + 1);
+        return best;
+    }
+
+    /** The blocks from {@code eye} to the lining it sees along {@code way}, or 0 where it sees none 8 to 16 off. */
+    private static int toLining(ServerLevel level, BlockPos eye, Direction way) {
+        int run = 0;
+        while (run <= 16 && open(level, eye.relative(way, run))) {
+            run++;
+        }
+        return run >= 8 && level.getBlockState(eye.relative(way, run)).is(LayerBlocks.COLUMNAR_BASALT) ? run : 0;
     }
 
     /** The light of a lamp with no lamp in view. */

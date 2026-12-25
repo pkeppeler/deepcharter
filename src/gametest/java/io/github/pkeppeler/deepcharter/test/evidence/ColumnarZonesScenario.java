@@ -1,18 +1,34 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.test.ScannerHudTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene.CaveWall;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.List;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
@@ -21,7 +37,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "columnar-zones" (#2485, #2494): in each zone of layer 3, a generated cavern's wall, the mouth of a
  * shaft dug into it, where dug rock and the generated lining stand side by side, and the same mouth from inside the
- * shaft; then a slab and a stair set against dug rock, seen down the groove between its columns. All by lamp.
+ * shaft, and in the lower two the scanner and the explored map there; a cavern's wall across each of the two contacts
+ * between zones; then a slab and a stair set against dug rock, seen down the groove between its columns. All by lamp.
  */
 public class ColumnarZonesScenario extends EvidenceScenario {
     private static final List<String> ZONES = List.of("garden", "spore-fields", "quiet");
@@ -29,6 +46,9 @@ public class ColumnarZonesScenario extends EvidenceScenario {
     private static final int CLEAR = 32;
 
     private static final int SHAFT_LENGTH = 9;
+    private static final int SCANNER_TIER = 3;
+    /** The explored map's zoom, close enough to read a cell's texture. */
+    private static final int MAP_SCALE = 8;
 
     @Override
     protected String name() {
@@ -46,6 +66,8 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 for (int zone = 0; zone < ZONES.size(); zone++) {
                     zone(context, server, corner, zone);
                 }
+                contact(context, server, corner, ColumnarScene.GARDEN, 12);
+                contact(context, server, corner, ColumnarScene.SPORE_FIELDS, 16);
                 partialBlocks(context, server, corner);
             });
         }
@@ -90,6 +112,94 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 "shaft-" + name,
                 mouth.add(in.scale(5)).add(aside.scale(0.6)),
                 mouth.subtract(aside.scale(0.8)));
+        if (zone != ColumnarScene.GARDEN) {
+            maps(context, server, name, cave);
+        }
+    }
+
+    /** The shaft and the cavern as a pod in the shaft's mouth scans them, and then as its map remembers them. */
+    // seats-pod: the pod is added and boarded here, in a shaft that was lit for the stills before
+    private void maps(ClientGameTestContext context, TestServerContext server, String name, CaveWall cave) {
+        BlockPos seat = cave.wall().relative(cave.way(), 4).below();
+        server.runOnServer(minecraftServer -> {
+            ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
+            for (int along = 2; along <= SHAFT_LENGTH; along += 3) {
+                level.setBlock(
+                        cave.wall().relative(cave.way(), along).below(2), ColumnarScene.ore(), Block.UPDATE_CLIENTS);
+            }
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            player.setGameMode(GameType.CREATIVE);
+            Vec3 at = Vec3.atBottomCenterOf(seat);
+            player.teleportTo(level, at.x, at.y, at.z, Set.of(), cave.way().toYRot(), 0f, true);
+        });
+        ClientWait.arrived(context, server);
+        server.runOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
+            pod.setPos(Vec3.atBottomCenterOf(seat));
+            pod.setYRot(cave.way().toYRot());
+            pod.setNoGravity(true);
+            pod.setFuel(100f);
+            player.level().addFreshEntity(pod);
+            ScannerPods.fit(minecraftServer, player, pod, SCANNER_TIER);
+            if (!player.startRiding(pod)) {
+                throw new AssertionError("the player could not mount the pod");
+            }
+        });
+        ClientWait.until(
+                context,
+                "the client riding a pod",
+                client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
+        context.waitTicks(4 * ScannerTuning.DEFAULT.rescanTicks());
+        screen(context, "scanner-" + name, ScannerViewScreen.class);
+        ScanMarksScenario.fitMapParts(context, server);
+        screen(context, "map-" + name, ExploredViewScreen.class);
+        ScannerHudTest.leavePod(context, server);
+    }
+
+    private void screen(ClientGameTestContext context, String name, Class<? extends Screen> view) {
+        for (int round = 0; round < 8; round++) {
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            context.waitTicks(20); // tick-wait: the transmissions of founding and boarding arrive over several seconds
+        }
+        context.runOnClient(client -> client.gui.toastManager().clear());
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, view);
+        if (view == ExploredViewScreen.class) {
+            ScanMarksScenario.awaitWholeMap(context);
+            context.runOnClient(client ->
+                    ClientSession.screen(client, ExploredViewScreen.class).zoomTo(MAP_SCALE));
+        }
+        context.waitTicks(10);
+        shoot(context, name);
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the view closed", client -> client.gui.screen() == null);
+    }
+
+    /** A cavern's wall across the rows where one zone's colour gives way to the next one's. */
+    private void contact(
+            ClientGameTestContext context, TestServerContext server, BlockPos corner, int zone, int reach) {
+        String name = "contact-" + ZONES.get(zone) + "-" + ZONES.get(zone + 1);
+        CaveWall tall = server.computeOnServer(minecraftServer -> {
+            ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
+            int edge = Zones.span(TestLayers.band(level, ColumnarScene.LAYER), zone)
+                    .low();
+            CaveWall found = ColumnarScene.tallWall(level, corner.atY(edge), reach);
+            Direction back = found.way().getOpposite();
+            for (int up = -reach; up <= reach; up += 5) {
+                for (int side = -6; side <= 6; side += 6) {
+                    BlockPos lamp = found.wall()
+                            .relative(back, 3)
+                            .relative(back.getClockWise(), side)
+                            .above(up);
+                    if (level.getBlockState(lamp).isAir()) {
+                        level.setBlock(lamp, ColumnarScene.lamp(), Block.UPDATE_ALL);
+                    }
+                }
+            }
+            return found;
+        });
+        still(context, server, name, Vec3.atCenterOf(tall.eye()), Vec3.atCenterOf(tall.wall()));
     }
 
     /** A slab and a stair, each with dug rock at its side, in the test's room: its lit backdrop shows any gap. */
@@ -112,6 +222,10 @@ public class ColumnarZonesScenario extends EvidenceScenario {
 
     private void still(ClientGameTestContext context, TestServerContext server, String name, Vec3 eye, Vec3 target) {
         ColumnarScene.look(context, server, eye, target);
+        shoot(context, name);
+    }
+
+    private void shoot(ClientGameTestContext context, String name) {
         frame(context);
         screenshot(context, name);
     }

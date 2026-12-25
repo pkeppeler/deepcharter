@@ -34,6 +34,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -198,7 +199,12 @@ public class ScanMarksScenario extends EvidenceScenario {
 
     /** Fits the parts that make the big view the remembered map, and waits for the client to have them. */
     public static void fitMapParts(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        singleplayer.getServer().runOnServer(server -> {
+        fitMapParts(context, singleplayer.getServer());
+    }
+
+    /** As {@link #fitMapParts(ClientGameTestContext, TestSingleplayerContext)}. */
+    public static void fitMapParts(ClientGameTestContext context, TestServerContext world) {
+        world.runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
             ScannerPods.mapParts(false).forEach(part -> ScannerPods.fit(server, player, pod, part, 1));
