@@ -99,6 +99,7 @@ import net.minecraft.world.phys.Vec3;
 public class WriteOffTest {
     private static final long DEEPEST_DEBT = 1_000_000_000L;
     private static final int LAYER_THREE = 700;
+    private static final int FAR_DEPTH = 43;
     /** Ticks for a chat line to reach a mock client. */
     private static final int TELL_TICKS = 20;
 
@@ -810,7 +811,7 @@ public class WriteOffTest {
      */
     @GameTest(maxTicks = 5 * FarChunks.AWAIT_BUDGET_TICKS)
     public void aPackAndAStrongboxComeHomeFromAChunkNobodyHasLoaded(GameTestHelper helper) {
-        FarWreck far = new FarWreck(helper, new BlockPos(171016, 20, 171016));
+        FarWreck far = new FarWreck(helper, 171016, 171016);
         MockPlayer[] pilot = {null};
         far.lost(
                 pod -> {
@@ -862,7 +863,7 @@ public class WriteOffTest {
     /** An older world has a crew's wreck on its books and on the map and not as a loss: the start looks for it. */
     @GameTest(maxTicks = 4 * FarChunks.AWAIT_BUDGET_TICKS)
     public void theStartLoadsAnOlderWorldsWreckAndItsLoadRecordsIt(GameTestHelper helper) {
-        FarWreck far = new FarWreck(helper, new BlockPos(171336, 20, 171016));
+        FarWreck far = new FarWreck(helper, 171336, 171016);
         far.lost(
                 pod -> {},
                 () -> {
@@ -898,9 +899,9 @@ public class WriteOffTest {
         private final UUID id;
         private int depth;
 
-        FarWreck(GameTestHelper helper, BlockPos at) {
+        FarWreck(GameTestHelper helper, int x, int z) {
             this.helper = helper;
-            this.at = at;
+            this.at = new BlockPos(x, LayerTuning.DEFAULT.seaLevel() - FAR_DEPTH, z);
             this.director = member(helper, "Far Crew");
             this.console = console(helper, director);
             this.pod = TestEntities.create(
