@@ -12,5 +12,7 @@ public final class SurfaceInit {
         SurfaceWorldRules.init();
         SurfaceWrites.init();
         SalvageLots.init();
+        LanderFall.init();
+        LanderReadout.init();
     }
 }

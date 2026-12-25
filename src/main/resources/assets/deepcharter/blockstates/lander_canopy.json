@@ -1,0 +1,106 @@
+{
+  "variants": {
+    "colour=orange,lie=flat": [
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_flat"
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_flat",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_flat",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_flat",
+        "y": 270
+      }
+    ],
+    "colour=orange,lie=heap": [
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_heap"
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_heap",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_heap",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_heap",
+        "y": 270
+      }
+    ],
+    "colour=orange,lie=pile": [
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_pile"
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_pile",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_pile",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_orange_pile",
+        "y": 270
+      }
+    ],
+    "colour=pale,lie=flat": [
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_flat"
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_flat",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_flat",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_flat",
+        "y": 270
+      }
+    ],
+    "colour=pale,lie=heap": [
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_heap"
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_heap",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_heap",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_heap",
+        "y": 270
+      }
+    ],
+    "colour=pale,lie=pile": [
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_pile"
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_pile",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_pile",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/colony/lander_canopy_pale_pile",
+        "y": 270
+      }
+    ]
+  }
+}

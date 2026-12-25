@@ -25,6 +25,7 @@
   "deepcharter.start.next.wreck_found": "fetch the Prospector",
   "deepcharter.start.no_prospector": "Tow one home ($%1$s cable), restore it ($%2$s, %3$s %4$s).",
   "deepcharter.start.no_prospector.finder": "In layer 2, your WRECK panel (%1$s) finds wrecks within %2$s m.",
+  "deepcharter.start.no_prospector.finder_unowned": "In layer 2, your WRECK panel (%1$s) finds your own and unowned wrecks within %2$s m.",
   "deepcharter.start.pod.bay": "%s, in the HANGAR, has your parts.",
   "deepcharter.start.pod.coolant": "Load coolant at the fuel pump.",
   "deepcharter.start.pod.door": "%s, by the HANGAR door, has your parts.",

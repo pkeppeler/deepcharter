@@ -124,12 +124,14 @@ final class ArrivalLines {
                 OreRegistry.stack(catalyst.ore()).getHoverName())));
     }
 
-    /** How far a wreck locator of {@code tier} finds a wreck of nobody's; empty for one that finds only its crew's. */
+    /** How far a wreck locator of {@code tier} finds a wreck of nobody's; empty for none. */
     static Optional<Component> finder(int tier) {
-        return tier < 1 || WreckTuning.DEFAULT.locatorOwnOnly(tier)
+        return tier < 1
                 ? Optional.empty()
                 : Optional.of(words(
-                        "no_prospector.finder",
+                        WreckTuning.DEFAULT.locatorFindsAny(tier)
+                                ? "no_prospector.finder"
+                                : "no_prospector.finder_unowned",
                         Component.keybind("key.deepcharter.wreck_locator"),
                         WreckTuning.DEFAULT.locatorRange(tier)));
     }
