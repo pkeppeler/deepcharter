@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -627,6 +628,15 @@ public final class HangarTerminal {
                             PodCargo.overLine(
                                     from.cargo().occupied(), PodStats.of(from).cargoSlots())));
         }
+        // The same for a rack moved off a pod with more brick than its stock rack takes (#2311).
+        PodLining.readable(from)
+                .map(PodLining.State::bricks)
+                .filter(bricks -> PodLining.isRackOver(bricks, PodLining.rackSize(from)))
+                .ifPresent(bricks -> context.player()
+                        .sendSystemMessage(Component.translatable(
+                                "deepcharter.hangar.moved.rack_over",
+                                fromSerial,
+                                PodLining.rackOverLine(bricks, PodLining.rackSize(from)))));
         // A strongbox moves as a part, but what is in its slots stays in the pod it left (#1878): say so, in chat, as
         // the line names no part.
         boolean strongboxMoved = moved.stream().anyMatch(move -> move.track() == ComponentTrack.STRONGBOX);

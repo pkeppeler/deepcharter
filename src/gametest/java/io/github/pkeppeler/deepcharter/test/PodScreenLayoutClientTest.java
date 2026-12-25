@@ -83,6 +83,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             REFUSALS + "hold_full",
             REFUSALS + "hopper_full",
             REFUSALS + "rack_full",
+            REFUSALS + "rack_over",
             REFUSALS + "past_the_bay");
 
     /** Something the screen draws, and where. */
@@ -113,9 +114,9 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                         + " the PACK label. Give PodMenu an eighth column and move the fuel slot, the hopper and the"
                         + " rack right of it, or put the scanner's parts on a page of their own");
         require(
-                PodLining.rackSlots() <= PodMenu.RACK_ROOM,
+                PodLining.MOST_RACK_SLOTS <= PodMenu.RACK_ROOM,
                 "the pod screen has room for " + PodMenu.RACK_ROOM + " rack slots and the rack has "
-                        + PodLining.rackSlots() + ": give it a second row in PodMenu, left of the strongbox's");
+                        + PodLining.MOST_RACK_SLOTS + ": give it a second row in PodMenu, left of the strongbox's");
     }
 
     private static List<String> problemsOn(
@@ -437,7 +438,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                     top + first.y + i / PodMenu.PART_COLUMNS * SLOT));
         }
         Slot rack = menu.rackSlot(0);
-        for (int i = PodLining.rackSlots(); screen.shows(rack) && i < PodMenu.RACK_ROOM; i++) {
+        for (int i = PodLining.MOST_RACK_SLOTS; screen.shows(rack) && i < PodMenu.RACK_ROOM; i++) {
             all.add(slotAt("the room for rack slot " + (i + 1), left + rack.x + i * SLOT, top + rack.y));
         }
         for (DrawnText.Drawn text : DrawnText.of(screen)) {

@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pad.PadCargo;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodStores;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -31,10 +33,13 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
@@ -59,7 +64,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 public class PodStoresTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
     private static final int HOPPER_LIMIT = PodLiningTuning.DEFAULT.spoilCapacity();
-    private static final int RACK_LIMIT = PodLiningTuning.DEFAULT.brickCapacity();
+    private static final int RACK_LIMIT = PodLining.rackSize(0);
 
     private record Scene(ServerPlayer player, PodEntity pod, CharterId charter) {}
 
@@ -174,6 +179,139 @@ public class PodStoresTest {
                 "both should be back in the pack, %s dirt and %s brick there",
                 packed(player, Items.DIRT),
                 packed(player, SlagBrick.item()));
+        helper.succeed();
+    }
+
+    private static List<Integer> activeRackSlots(PodMenu menu) {
+        return IntStream.range(0, PodLining.MOST_RACK_SLOTS)
+                .filter(index -> menu.rackSlot(index).isActive())
+                .boxed()
+                .toList();
+    }
+
+    /** #2311: a larger rack shows one more slot, holds what the terminal says and fills by a shift-click. */
+    @GameTest
+    public void aLargerRackShowsASlotMoreAndHoldsWhatItsTierSays(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        ServerPlayer player = scene.player();
+        PodEntity pod = scene.pod();
+        PodMenu stock = open(helper, player, pod);
+        expect(
+                helper,
+                activeRackSlots(stock).equals(List.of(0)) && stock.rackSize() == RACK_LIMIT,
+                "a stock rack is one slot, slots %s show",
+                activeRackSlots(stock));
+        player.closeContainer();
+        ScannerPods.fit(helper.getLevel().getServer(), player, pod, ComponentTrack.BRICK_RACK, 1);
+        int size = PodLining.rackSize(1);
+        player.getInventory().add(new ItemStack(SlagBrick.item(), size + 5));
+        PodMenu menu = open(helper, player, pod);
+        expect(
+                helper,
+                activeRackSlots(menu).equals(List.of(0, 1)) && menu.rackSize() == size && size == 2 * RACK_LIMIT,
+                "a tier 1 rack of %s is two slots, slots %s show",
+                size,
+                activeRackSlots(menu));
+        shiftFromPack(menu, player, SlagBrick.item());
+        expect(
+                helper,
+                PodLining.of(pod).bricks() == size
+                        && menu.rackSlot(0).getItem().getCount() == RACK_LIMIT
+                        && menu.rackSlot(1).getItem().getCount() == RACK_LIMIT
+                        && inHold(pod, SlagBrick.item()) == 5,
+                "a shift-click fills both slots and the hold takes the rest: rack %s, hold %s, pack %s",
+                PodLining.of(pod).bricks(),
+                inHold(pod, SlagBrick.item()),
+                packed(player, SlagBrick.item()));
+        helper.succeed();
+    }
+
+    /**
+     * #2311: a smaller rack after a larger one, as when the larger is moved to another pod. It keeps every brick, shows
+     * them, takes none until they fit, says so, and gives them all back.
+     */
+    @GameTest
+    public void aSmallerRackAfterALargerOneKeepsEveryBrickAndTakesNoneUntilTheyFit(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        ServerPlayer player = scene.player();
+        PodEntity pod = scene.pod();
+        int held = PodLining.rackSize(1);
+        PodLining.modify(pod, state -> state.racking(held));
+        player.getInventory().add(new ItemStack(SlagBrick.item(), 3));
+        PodMenu menu = open(helper, player, pod);
+        expect(
+                helper,
+                activeRackSlots(menu).equals(List.of(0, 1)) && menu.bricks() == held && menu.rackSize() == RACK_LIMIT,
+                "a stock rack with %s bricks shows them all, slots %s with %s bricks",
+                held,
+                activeRackSlots(menu),
+                menu.bricks());
+        click(menu, player, SlotClicks.inventorySlot(menu, SlagBrick.item()).index, ContainerInput.PICKUP);
+        click(menu, player, menu.rackSlot(1).index, ContainerInput.PICKUP);
+        expect(
+                helper,
+                PodLining.of(pod).bricks() == held
+                        && menu.getCarried().getCount() == 3
+                        && menu.refusal().equals(Optional.of(PodLining.rackOverLine(held, RACK_LIMIT))),
+                "a rack over its size takes no brick and says how many have to go: rack %s, cursor %s, refusal %s",
+                PodLining.of(pod).bricks(),
+                menu.getCarried(),
+                menu.refusal());
+        click(menu, player, SlotClicks.inventorySlot(menu, Items.AIR).index, ContainerInput.PICKUP);
+        click(menu, player, menu.rackSlot(0).index, ContainerInput.QUICK_MOVE);
+        click(menu, player, menu.rackSlot(1).index, ContainerInput.QUICK_MOVE);
+        expect(
+                helper,
+                PodLining.of(pod).bricks() == 0
+                        && packed(player, SlagBrick.item()) == held + 3
+                        && activeRackSlots(menu).equals(List.of(0)),
+                "every brick comes out and the stock slot is left: rack %s, pack %s, slots %s",
+                PodLining.of(pod).bricks(),
+                packed(player, SlagBrick.item()),
+                activeRackSlots(menu));
+        helper.succeed();
+    }
+
+    /** #2311: what ends a pod hands on every brick, those over the rack's size too. */
+    @GameTest
+    public void aPodThatIsTakenApartHandsOnTheBricksOverItsRacksSize(GameTestHelper helper) {
+        Scene scene = scene(helper, false);
+        int held = PodLining.rackSize(1);
+        PodLining.modify(scene.pod(), state -> state.racking(held));
+        int handed = PodStores.takeAll(scene.pod(), HoldReason.BY_HAND).stream()
+                .filter(stack -> stack.is(SlagBrick.item()))
+                .mapToInt(ItemStack::getCount)
+                .sum();
+        expect(
+                helper,
+                handed == held && PodLining.of(scene.pod()).bricks() == 0,
+                "all %s bricks are handed on, %s were",
+                held,
+                handed);
+        helper.succeed();
+    }
+
+    /** #2311: a save from before the larger rack has one rack slot: it loads with every brick. */
+    @GameTest
+    public void aSaveWithOneRackSlotKeepsItsBricks(GameTestHelper helper) {
+        var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        CompoundTag saved = (CompoundTag) PodLining.State.BODY
+                .codec()
+                .encodeStart(ops, PodLining.State.EMPTY.racking(20))
+                .getOrThrow();
+        ListTag rack = saved.getListOrEmpty("rack");
+        while (rack.size() > 1) {
+            rack.removeLast();
+        }
+        PodLining.State loaded = PodLining.State.BODY.codec().parse(ops, saved).getOrThrow();
+        expect(
+                helper,
+                loaded.bricks() == 20
+                        && loaded.rack().size() == PodLining.MOST_RACK_SLOTS
+                        && loaded.racking(28).bricks() == 48,
+                "the old rack's 20 bricks load into %s slots, %s bricks there",
+                loaded.rack().size(),
+                loaded.bricks());
         helper.succeed();
     }
 

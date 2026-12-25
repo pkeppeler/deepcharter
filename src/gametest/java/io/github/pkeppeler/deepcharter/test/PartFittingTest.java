@@ -635,6 +635,7 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.SCANNER, 100L),
                 Map.entry(ComponentTrack.LIGHTS, 125L),
                 Map.entry(ComponentTrack.SPOIL_HOPPER, 100L),
+                Map.entry(ComponentTrack.BRICK_RACK, 600L),
                 Map.entry(ComponentTrack.LINER, 900L),
                 Map.entry(ComponentTrack.SOUNDER, 800L),
                 Map.entry(ComponentTrack.BRACE, 400L),

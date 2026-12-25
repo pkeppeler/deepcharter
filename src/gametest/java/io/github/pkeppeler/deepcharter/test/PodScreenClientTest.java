@@ -343,7 +343,7 @@ public class PodScreenClientTest implements FabricClientGameTest {
 
     /** #1649: the readouts name the brick rack and its size, so a fused brick has a place on screen. */
     private static void showsTheRack(ClientGameTestContext context, PodScreen screen) {
-        String rack = "SLAG RACK " + RACKED + "/" + PodLiningTuning.DEFAULT.brickCapacity();
+        String rack = "SLAG RACK " + RACKED + "/" + PodLining.rackSize(0);
         ClientWait.until(
                 context,
                 "the rack line '" + rack + "' and the hopper line",

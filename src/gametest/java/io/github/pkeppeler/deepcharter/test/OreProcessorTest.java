@@ -19,7 +19,6 @@ import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
-import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
@@ -35,10 +34,12 @@ import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -824,6 +825,7 @@ public class OreProcessorTest {
         expectFuse(
                 helper,
                 "Full bay",
+                0,
                 64,
                 0,
                 24,
@@ -832,12 +834,28 @@ public class OreProcessorTest {
                 "a full bay makes 32 bricks, 24 for the rack and 8 for the pack");
     }
 
+    /** #2311: a larger rack takes all 32 bricks of a full hopper on top of what it holds. */
+    @GameTest
+    public void aLargerRackTakesAFullHoppersBricksAndKeepsThePackFree(GameTestHelper helper) {
+        expectFuse(
+                helper,
+                "Big rack",
+                1,
+                64,
+                10,
+                42,
+                0,
+                "fusing a full bay into a larger rack",
+                "a rack of 48 with 10 bricks takes all 32");
+    }
+
     /** A save from before #442 can hold more bricks than the rack now takes: fusing leaves the rack as it is, sends every brick to the pack and loses none. */
     @GameTest
     public void aRackOverTheCapacityKeepsItsBricksAndFusesEverythingIntoThePack(GameTestHelper helper) {
         expectFuse(
                 helper,
                 "Old save",
+                0,
                 20,
                 30,
                 30,
@@ -850,6 +868,7 @@ public class OreProcessorTest {
     private static void expectFuse(
             GameTestHelper helper,
             String player,
+            int tier,
             int spoil,
             int rack,
             int expectedRack,
@@ -862,6 +881,9 @@ public class OreProcessorTest {
             ServerPlayer serverPlayer = mock.player();
             BlockPos processor = processorFor(helper, mock);
             PodEntity pod = podAt(helper, beside(processor, 4));
+            if (tier > 0) {
+                ScannerPods.fit(server, serverPlayer, pod, ComponentTrack.BRICK_RACK, tier);
+            }
             withSpoil(pod, spoil, rack);
             try {
                 expectDone(
@@ -888,8 +910,8 @@ public class OreProcessorTest {
                                 processor)
                         .bricks()
                         .orElseThrow();
-                ProcessorView.Bricks expected = new ProcessorView.Bricks(
-                        expectedRack, PodLiningTuning.DEFAULT.brickCapacity(), expectedCarried);
+                ProcessorView.Bricks expected =
+                        new ProcessorView.Bricks(expectedRack, PodLining.rackSize(tier), expectedCarried);
                 if (!shown.equals(expected)) {
                     throw failure(
                             helper, "%s: the screen should show %s after the fuse, shows %s", what, expected, shown);

@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -759,6 +760,7 @@ public class SpecSheetsTest {
                     case LINER ->
                         List.of(Integer.toString(
                                 PodLinerTuning.DEFAULT.tier(fitted).ringEverySlabs()));
+                    case BRICK_RACK -> List.of(Integer.toString(PodLining.rackSize(pod)));
                     case SOUNDER ->
                         List.of(Integer.toString(
                                 PodSounderTuning.DEFAULT.tier(fitted).slabsBelow()));

@@ -422,6 +422,24 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /** #2311: a tier of the rack is worth its price for the bricks in it, and not for making the pod heavy. */
+    @GameTest
+    public void aLargerRackPaysWithItsBricksAndNotWithTheirWeight(GameTestHelper helper) {
+        Questions questions = new Questions(WhatIf.AS_IT_IS);
+        for (int tier = 1; tier <= ComponentTrack.BRICK_RACK.maxTier(); tier++) {
+            double survive = questions.rackBricksSurvive(tier);
+            LOGGER.info(
+                    "a rack of tier {} takes {}% more harm than one as heavy with fewer bricks", tier, survive * 100);
+            expect(
+                    helper,
+                    !Questions.isMiss(survive, 0.05),
+                    "a rack of tier %s lets a hull take %s more harm than the tier below on a pod as heavy: under 5%%",
+                    tier,
+                    survive);
+        }
+        helper.succeed();
+    }
+
     /** The case that rule was made for, and cannot see: a hopper with nothing to feed is emptied, so does no harm. */
     @GameTest
     public void aHopperComesWithWhatItFeeds(GameTestHelper helper) {

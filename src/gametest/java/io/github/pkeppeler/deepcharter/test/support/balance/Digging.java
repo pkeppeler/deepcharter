@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,24 +18,32 @@ final class Digging {
     private int zone;
     private double rowsInZone;
     private double walls;
+    /** Slag bricks at hand for the next dive. */
+    private double racked;
     /** True once a zone has been dug to its floor. */
     private boolean done;
     /** True once every zone has been dug to its floor. */
     private boolean toured;
 
-    Digging(Ground ground) {
-        this(ground, 0, 0);
+    /** @param racked slag bricks at hand */
+    Digging(Ground ground, double racked) {
+        this(ground, 0, 0, racked);
     }
 
     /** As one who has dug {@code zone} down to {@code rows} already. */
-    private Digging(Ground ground, int zone, double rows) {
+    private Digging(Ground ground, int zone, double rows, double racked) {
         this.ground = ground;
         this.zone = zone;
         this.rowsInZone = rows;
+        this.racked = racked;
     }
 
     int layer() {
         return ground.layer();
+    }
+
+    double racked() {
+        return racked;
     }
 
     int zone() {
@@ -57,10 +66,12 @@ final class Digging {
                 zone * zoneRows + rowsInZone,
                 zoneRows - rowsInZone,
                 walls,
+                racked,
                 luck,
                 ground.prices());
         rowsInZone += dive.rows();
         walls = dive.wallsLeft();
+        racked = dive.racked();
         if (rowsInZone >= zoneRows && walls < 1) {
             zone = (zone + 1) % zones.size();
             done = true;
@@ -111,13 +122,21 @@ final class Digging {
      */
     private static Work work(RealPods.Fit fit, Ground ground) {
         List<Dive> dives = new ArrayList<>();
+        double racked = PodLining.rackSize(0);
         for (int zone = 0; zone < ground.zones().size(); zone++) {
-            double rows = new Digging(ground, zone, 0).dive(fit, null).rows();
+            // The zone once over without counting it: the bricks at hand settle at what the pod burns and makes there.
+            Digging before = new Digging(ground, zone, 0, racked);
+            double rows = before.dive(fit, null).rows();
+            for (int dive = 1; dive < MOST_DIVES && !before.done; dive++) {
+                before.dive(fit, null);
+            }
+            racked = before.racked;
             for (int start = 0; start < STARTS; start++) {
-                Digging digging = new Digging(ground, zone, rows * start / STARTS);
+                Digging digging = new Digging(ground, zone, rows * start / STARTS, racked);
                 for (int dive = 0; dive < MOST_DIVES && !digging.done; dive++) {
                     dives.add(digging.dive(fit, null));
                 }
+                racked = digging.racked;
             }
         }
         return new Work(

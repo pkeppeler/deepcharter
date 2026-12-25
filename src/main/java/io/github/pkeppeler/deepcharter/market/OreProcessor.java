@@ -285,7 +285,7 @@ public final class OreProcessor {
             Optional<PodLining.State> state = PodLining.readable(pod);
             if (state.isPresent()) {
                 racked += state.get().bricks();
-                rackSize += PodLiningTuning.DEFAULT.brickCapacity();
+                rackSize += PodLining.rackSize(pod);
             }
         }
         return new ProcessorView.Bricks(racked, rackSize, player.getInventory().countItem(SlagBrick.item()));
@@ -326,7 +326,7 @@ public final class OreProcessor {
                 int makeable = state.get().spoil() / tuning.spoilPerBrick();
                 int toRack = Math.min(
                         makeable,
-                        Math.max(0, tuning.brickCapacity() - state.get().bricks()));
+                        Math.max(0, PodLining.rackSize(pod) - state.get().bricks()));
                 racked.add(new Fusion(pod, makeable, toRack, 0));
             }
         }

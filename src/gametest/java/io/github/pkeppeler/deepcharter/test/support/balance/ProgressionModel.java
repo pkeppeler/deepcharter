@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
@@ -55,6 +56,7 @@ public final class ProgressionModel {
                 ComponentTrack.HULL,
                 ComponentTrack.RADIATOR,
                 ComponentTrack.SPOIL_HOPPER,
+                ComponentTrack.BRICK_RACK,
                 ComponentTrack.LINER,
                 ComponentTrack.SOUNDER,
                 ComponentTrack.COOLANT,
@@ -367,7 +369,7 @@ public final class ProgressionModel {
                 (layer == 1 ? WhatIf.AS_IT_IS : WhatIf.AS_IT_IS.withoutTowJob())
                         .withLayers(layer)
                         .withPrices(prices));
-        Pod pod = new Pod(0, new Digging(model.layers.get(layer - 1)));
+        Pod pod = new Pod(0, new Digging(model.layers.get(layer - 1), PodLining.rackSize(0)));
         pod.chassis = CaveSurvey.podOf(layer);
         int cap = layer == 1 ? 0 : CaveSurvey.podOf(layer - 1).tierCap();
         Buy.CORE.forEach(track -> pod.tiers.put(track, Math.min(track.maxTier(), cap)));
@@ -384,6 +386,9 @@ public final class ProgressionModel {
                 // What it is of no use without is on the pod already.
                 if (Buy.USE_BRICK.contains(part.track())) {
                     pod.tiers.put(ComponentTrack.SPOIL_HOPPER, 1);
+                } else if (part.track() == ComponentTrack.BRICK_RACK) {
+                    pod.tiers.put(ComponentTrack.SPOIL_HOPPER, 1);
+                    pod.tiers.put(ComponentTrack.LINER, 1);
                 } else if (part.track() == ComponentTrack.SPOIL_HOPPER) {
                     pod.tiers.put(ComponentTrack.LINER, 1);
                 }
@@ -406,7 +411,7 @@ public final class ProgressionModel {
     private Climb run(int crew) {
         List<Pod> pods = new ArrayList<>();
         for (int number = 0; number < crew; number++) {
-            pods.add(new Pod(number, new Digging(layers.getFirst())));
+            pods.add(new Pod(number, new Digging(layers.getFirst(), PodLining.rackSize(0))));
         }
         return run(
                 pods,
@@ -455,7 +460,7 @@ public final class ProgressionModel {
                 for (int zone = 0; zone < layers.get(pod.layer() - 1).zones().size(); zone++) {
                     account += bonuses(pod.layer(), zone, heard);
                 }
-                pod.digging = new Digging(layers.get(pod.layer()));
+                pod.digging = new Digging(layers.get(pod.layer()), pod.digging.racked());
                 if (pod == lead) {
                     wentTo.put(pod.layer(), pod.clock);
                 }
@@ -571,6 +576,13 @@ public final class ProgressionModel {
     }
 
     private boolean wants(Pod pod, Buy buy) {
+        if (buy instanceof Buy.Part part
+                && part.track() == ComponentTrack.BRICK_RACK
+                && !(pod.tier(ComponentTrack.SPOIL_HOPPER) > 0
+                        && Buy.USE_BRICK.stream().anyMatch(use -> pod.tier(use) > 0))) {
+            // More room for bricks that nothing makes or nothing burns.
+            return false;
+        }
         if (buy.equals(HOPPER) && Buy.USE_BRICK.stream().allMatch(part -> pod.tier(part) == 0)) {
             return false;
         }

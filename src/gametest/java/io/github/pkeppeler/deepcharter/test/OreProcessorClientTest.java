@@ -17,7 +17,6 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
-import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
@@ -190,7 +189,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             PodLining.State fused = singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server)));
             require(fused.bricks() == 2 && fused.spoil() == 0, "four spoil make two bricks in the rack, got " + fused);
             // #1649: the result stays on screen: the rack and the pack as they are after the fuse.
-            String rack = "RACK 2/" + PodLiningTuning.DEFAULT.brickCapacity();
+            String rack = "RACK 2/" + PodLining.rackSize(0);
             ClientWait.until(
                     context,
                     "the brick line showing '" + rack + "' and an empty pack",
