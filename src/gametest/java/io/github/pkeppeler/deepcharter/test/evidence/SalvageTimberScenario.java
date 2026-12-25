@@ -44,7 +44,7 @@ public class SalvageTimberScenario extends EvidenceScenario {
     private static final int CLEAR_SOUTH = 13;
     private static final int CLEAR_HEIGHT = 6;
     private static final int LAMP = 12;
-    private static final int SETTLE_TICKS = 40;
+    private static final int SETTLE_TICKS = 200;
 
     @Override
     protected String name() {
