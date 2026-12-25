@@ -51,13 +51,16 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.WreckState;
@@ -389,6 +392,19 @@ public class WriteOffTest {
                     WreckSightings.find(server(helper), id).isEmpty()
                             && scene.view(scene.director()).lost().isEmpty(),
                     "loaded again, it is still on no map and no list");
+            PodEntity seeker = scene.pod(Chassis.MOLE, false);
+            seeker.setPos(back.position().add(4, 0, 0));
+            ScannerPods.fit(server(helper), scene.director().player(), seeker, ComponentTrack.LOCATOR, 2);
+            WreckLocator.Reading reading = WreckLocator.locate(helper.getLevel(), seeker);
+            expect(
+                    helper,
+                    !reading.found()
+                            || !seeker.blockPosition()
+                                    .offset(reading.dx(), reading.dy(), reading.dz())
+                                    .equals(back.blockPosition()),
+                    "the locator does not point to what was given up: %s",
+                    reading);
+            seeker.discard();
             // A neighbour test's ownerless wreck may lie in the console's reach: then a press would restore that one.
             Optional<HangarView.Restore> offer = scene.view(scene.director()).restore();
             String serial = PodComponents.registration(back).orElseThrow().serial();

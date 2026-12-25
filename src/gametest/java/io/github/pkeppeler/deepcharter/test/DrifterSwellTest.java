@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.creature.DrifterAssets;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.pod.SonarTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.DrifterArenas;
 import io.github.pkeppeler.deepcharter.test.support.DrifterArenas.Arena;
@@ -94,7 +96,8 @@ public class DrifterSwellTest {
     /**
      * A drifter beside a pod that drills swells a tick at a time, and a blow that does not kill it changes nothing. The
      * drill stops: the swell holds while the drifter is still drawn, then goes back, and it bursts at nothing. The
-     * drill starts again as it sinks: it goes all the way back first, and then takes the whole tell again.
+     * drill starts again as it sinks: it goes all the way back first, held to the eye and the ear, and then takes the
+     * whole tell again.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TWO_SWELLS_TICKS)
     public void theSwellHoldsGoesBackAndStartsOverFromNothing(GameTestHelper helper) {
@@ -106,6 +109,8 @@ public class DrifterSwellTest {
         long[] quietAt = {-1};
         long[] backAt = {-1};
         boolean[] restarted = {false};
+        List<List<MockPlayer.PlacedSound>> hisses = List.of(new ArrayList<>(), new ArrayList<>());
+        int[] heard = {0};
         TestTicks.each(helper, () -> {
             Arena arena = made[0];
             if (arena == null) {
@@ -133,6 +138,14 @@ public class DrifterSwellTest {
                 return;
             }
             expect(helper, swell - was <= 1, "it swelled from %s to %s in a tick", was, swell);
+            List<MockPlayer.PlacedSound> sounds = arena.pilot().soundsHeardAtPlaces();
+            if (backAt[0] < 0 && (quietAt[0] < 0 || now - quietAt[0] > LOOK_LAG)) {
+                sounds.subList(heard[0], sounds.size()).stream()
+                        .filter(sound -> sound.id()
+                                .equals(DeepSound.CREATURE_DRIFTER_HISS.event().location()))
+                        .forEach(hisses.get(quietAt[0] < 0 ? 0 : 1)::add);
+            }
+            heard[0] = sounds.size();
             if (quietAt[0] < 0) {
                 expect(helper, swell >= was, "it sank from %s to %s while the pod drilled", was, swell);
                 if (swell == STRUCK_AT && was < STRUCK_AT) {
@@ -153,6 +166,13 @@ public class DrifterSwellTest {
                         "it swelled on to %s with the drill stopped at %s",
                         swell,
                         QUIET_AT);
+                if (now - quietAt[0] > LOOK_LAG && swell > 0) {
+                    expect(
+                            helper,
+                            drifter[0].isHeld(),
+                            "a swell of %s that does not grow is shown as a live one",
+                            swell);
+                }
                 if (now - quietAt[0] < TUNING.calmTicks()) {
                     expect(helper, swell >= was, "it sank from %s to %s while it was still drawn", was, swell);
                 }
@@ -166,6 +186,15 @@ public class DrifterSwellTest {
                 }
                 if (swell == 0) {
                     backAt[0] = now;
+                    MockPlayer.PlacedSound live = hisses.getFirst().getLast();
+                    expect(helper, !hisses.getLast().isEmpty(), "a held swell does not hiss: the test proves nothing");
+                    expect(
+                            helper,
+                            hisses.getLast().stream()
+                                    .allMatch(hiss -> hiss.pitch() < live.pitch() && hiss.volume() < live.volume()),
+                            "a held swell hisses %s, and the last of the live one was %s",
+                            hisses.getLast(),
+                            live);
                 }
             }
         });
@@ -619,7 +648,7 @@ public class DrifterSwellTest {
                     dustAfter,
                     TUNING.huskTicks());
             Set<ParticleType<?>> gas = new HashSet<>(pilot.particlesSeen().keySet());
-            gas.add(CreatureRegistry.SPORE_MOTE);
+            gas.add(DrifterAssets.GAS_EDGE);
             Set<ParticleType<?>> scattered = new HashSet<>();
             level.registryAccess()
                     .lookupOrThrow(Registries.BIOME)

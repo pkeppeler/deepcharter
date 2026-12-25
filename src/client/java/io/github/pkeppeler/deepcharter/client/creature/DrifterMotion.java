@@ -112,7 +112,7 @@ final class DrifterMotion {
     }
 
     /** How much of the loops is left under it at {@code time} in seconds, from 0 to 1. */
-    float loopsLeft(float time) {
+    private float loopsLeft(float time) {
         Bone loops = bones.get(LOOPS);
         return loops == null ? 1f : loops.scale().orElseThrow().at(time).x();
     }

@@ -133,8 +133,8 @@ public final class MockPlayer {
         return List.copyOf(sounds);
     }
 
-    /** A sound the server played at a place in the world. */
-    public record PlacedSound(Identifier id, Vec3 at) {}
+    /** A sound the server played at a place in the world, as loud and as high as it was sent. */
+    public record PlacedSound(Identifier id, Vec3 at, float volume, float pitch) {}
 
     /**
      * Every sound the server has played to this player at a place in the world (a sound packet) so far, oldest first. Read on the mock's tick,
@@ -524,7 +524,9 @@ public final class MockPlayer {
                 if (outbound instanceof ClientboundSoundPacket packet) {
                     soundsAtPlaces.add(new PlacedSound(
                             packet.getSound().value().location(),
-                            new Vec3(packet.getX(), packet.getY(), packet.getZ())));
+                            new Vec3(packet.getX(), packet.getY(), packet.getZ()),
+                            packet.getVolume(),
+                            packet.getPitch()));
                 }
                 if (outbound instanceof ClientboundStopSoundPacket packet) {
                     soundsStopped.add(packet.getName());

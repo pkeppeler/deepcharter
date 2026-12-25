@@ -59,8 +59,6 @@ public final class WreckMarkers {
                 check(server);
             }
         });
-        // A wreck towed while loaded and still loaded at the stop has had no unload to note its new place.
-        ServerLifecycleEvents.SERVER_STOPPING.register(WreckMarkers::noteLoaded);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SENT.clear());
     }
 
@@ -139,18 +137,5 @@ public final class WreckMarkers {
         return home
                 ? Optional.empty()
                 : Optional.of(new WreckMarkerPayload.Spot(pos.getX(), Depth.of(level, pos.getY()), pos.getZ()));
-    }
-
-    /** Notes where every loaded wreck of a player lies now, for after the server stops. */
-    // test-seam: the server test stops nothing, so it calls what the stop does
-    public static void noteLoaded(MinecraftServer server) {
-        HangarData.readable(server)
-                .ifPresent(data -> data.state().moles().stream()
-                        .filter(HangarData.Slot::wrecked)
-                        .forEach(slot -> Hangar.podOf(server, slot.pod()).ifPresent(pod -> {
-                            if (pod.level() instanceof ServerLevel level) {
-                                WreckSightings.note(level, pod);
-                            }
-                        })));
     }
 }

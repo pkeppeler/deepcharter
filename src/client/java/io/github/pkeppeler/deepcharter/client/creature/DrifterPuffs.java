@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.creature;
 
-import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.animation.state.KeyFrameEvent;
+import com.geckolib.cache.animation.keyframeevent.ParticleKeyframeData;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.minecraft.client.Minecraft;
@@ -32,6 +33,9 @@ public final class DrifterPuffs {
     private static final float SPECK_SIZE = 0.8f;
     private static final float SPECK_ALPHA = 0.8f;
 
+    /** Seconds a puff may be late. */
+    private static final double LATE = 0.25;
+
     private DrifterPuffs() {}
 
     static void register() {
@@ -42,10 +46,16 @@ public final class DrifterPuffs {
                                 new Speck(level, new Vec3(x, y, z), new Vec3(dx, dy, dz), sprites.get(random)));
     }
 
-    /** One puff from the gills of the drifter {@code state} was made for. */
-    static void breatheOut(GeoRenderState state) {
+    /**
+     * One puff from the gills, at {@code moment} of a loop. A drifter that comes back into view is told of every moment
+     * it missed at once: those are dropped.
+     */
+    static void breatheOut(KeyFrameEvent<DrifterAnimatable, ParticleKeyframeData> moment) {
+        if (Math.abs(moment.getAnimationTick() - moment.keyframeData().getTime()) > LATE) {
+            return;
+        }
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || !(state instanceof DrifterRenderState drifter) || !breathes(drifter)) {
+        if (level == null || !(moment.renderState() instanceof DrifterRenderState drifter) || !breathes(drifter)) {
             return;
         }
         RandomSource random = level.getRandom();

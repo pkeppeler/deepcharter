@@ -214,8 +214,13 @@ class Budget(unittest.TestCase):
                 model = form(ident)[0]
                 self.assertLessEqual(len(model.bones), most_bones)
                 self.assertLessEqual(len(model.cubes()), most_cubes)
-                whole = [bone for name, bone in model.bones.items() if name != kit.TORN and not name.startswith("petal_") or ident != "sac"]
-                self.assertLessEqual(sum(len(cube.faces) for bone in whole for cube in bone["cubes"]), most_faces)
+                # What hangs from the torn bone is not drawn at rest.
+                torn = {kit.TORN}
+                for name, bone in model.bones.items():
+                    if bone["parent"] in torn:
+                        torn.add(name)
+                whole = [cube for name, bone in model.bones.items() if name not in torn for cube in bone["cubes"]]
+                self.assertLessEqual(sum(len(cube.faces) for cube in whole), most_faces)
 
 
 class Body(unittest.TestCase):
