@@ -12,14 +12,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 
 /**
- * What the signal decay (#502) sounds like to the pilot, which is the one thing the decay does not take away: a crackle on the line that comes faster the deeper the pod
- * is, and a heartbeat when the cab goes dark. A pilot who has lost every readout still hears that something is on
- * the line, and the hull alarm ({@link HullAlarmCue}, which sounds everywhere) that the hull is going.
+ * What the signal decay (#502) sounds like to the pilot, which is the one thing the decay does not take away: a crackle
+ * on the line that comes faster the deeper the pod is, and the line running down when the cab goes dark. A pilot who
+ * has lost every readout still hears that something is on the line, and the hull alarm ({@link HullAlarmCue}, which
+ * sounds everywhere) that the hull is going.
  */
 public final class SignalDecayCue {
     private static final float QUIET = 0.4f;
     private static final float LOW_PITCH = 0.7f;
     private static final float HIGH_PITCH = 1.1f;
+
+    /** Heard over the drill: it says once that every readout is gone. */
+    private static final float LOST_VOLUME = 1.0f;
 
     private static int sinceCrackle;
     private static boolean dark;
@@ -46,7 +50,8 @@ public final class SignalDecayCue {
         DecayLook decay = CockpitLook.current().decay();
         long seed = pod.getUUID().getLeastSignificantBits();
         if (intensity >= 1 && !dark) {
-            client.getSoundManager().play(SimpleSoundInstance.forUI(DeepSound.POD_SIGNAL_LOST.event(), 1.0f));
+            client.getSoundManager()
+                    .play(SimpleSoundInstance.forUI(DeepSound.POD_SIGNAL_LOST.event(), 1.0f, LOST_VOLUME));
         }
         dark = intensity >= 1;
         double interval = decay.cueSlowTicks() + (decay.cueFastTicks() - decay.cueSlowTicks()) * intensity;

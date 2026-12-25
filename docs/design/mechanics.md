@@ -236,7 +236,7 @@ A crate is worth opening before any scanner: a slip works at every tier.
 - When the hull reaches 0 the pod is a wreck and its crew die with it (`CrewFate`), as for any other hull loss. The pilot's death is now the hull's, a few seconds after the first warning.
 - The pod is fire-immune (its entity type is `fireImmune`), so it shows no flames and cannot light its rider. A dedicated, skinnable "hot hull" visual (a glow or heat shimmer) belongs to the lighting art issue (#248).
 - A wreck in lava makes no burning flag and no sound.
-- The cue. The pod flags `hullBurning` (synced) while lava touches it. The status HUD shows a line, "HULL BURNING", in the `podBurningColor` of `theme/hud.json`, and the pod hisses (`pod.hull_burning`, default asset `entity.generic.burn`, every `lavaCueTicks` = 15 ticks). A pilot sees the hull number fall and has a few seconds to turn the pod out of the lava.
+- The cue. The pod flags `hullBurning` (synced) while lava touches it. The status HUD shows a line, "HULL BURNING", in the `podBurningColor` of `theme/hud.json`, and the pod hisses (`pod.hull_burning`, our own, every `lavaCueTicks` = 15 ticks). A pilot sees the hull number fall and has a few seconds to turn the pod out of the lava.
 
 **The ladder (#232).** By hand: lining blocks placed from the seat. Then a liner upgrade that lines a ring every few slabs. Then a heat-shield hull track: it cuts the hull damage, and now it matters, because the hull is what lava takes. See the lava example in the `designing-mechanics` skill. Rung 3 is [the heat shield](#the-heat-shield-482-a). Rung 4, a warning when lava reaches the shaft behind the pod, is [the lava watch](#the-lava-watch-454-a).
 
@@ -686,7 +686,7 @@ What else the part did to the bores:
 - A pod whose own drill opens the pocket is the only one that takes the bled cost: another pod in reach takes the whole blast, even with a tier 2 sounder (tested).
 - The marks clear when the part is gone; the hiss plays only with a pilot seated; the HUD shows BLEEDING SEEPAGE while the drill waits on a pocket in any direction it bores.
 - A pod that stops drilling in the pause starts the pause again (tested). A pocket mined by hand during the pause removes it: the slab bores at its own drill time (tested).
-- The hiss is one sound (`pod.seep_hiss`, vanilla `block.fire.extinguish` as the placeholder), repeating faster as the pocket nears.
+- The hiss is one sound (`pod.seep_hiss`, a thin whistling leak of our own), repeating faster as the pocket nears.
 - The handbook's "Staying Safe" chapter gets a second page about the sounder (`staying_safe.text.2`). The first page is the canon text, untouched.
 
 **Knobs.** `PodSounderTuning` per tier: `slabsBelow` (2, 4), `sideReach` (0, 2), `drillSpeedPenalty` (0.05, 0.10), `bleedPauseTicks` (0, 60), `bleedHullShare` (1, 0.45), `bleedBlastShare` (1, 0.5); `hissTicksPerSlab` (12). `UpgradeTuning` prices (400, 1000). `theme/hud.json` `podSounderColor`. The `pod.seep_hiss` sound.
@@ -1484,7 +1484,7 @@ The tier 1 part equals its bound to the bore and the tier 2 part beats it by 3, 
 - **The part.** A track of its own, `heat_shield`. Tier 1 is crafted and fits any chassis; tiers 2 and 3 are purchases ([below](#heat-shield-tiers-2-and-3-712-a)).
 - **While lava touches the pod,** each tick's lava damage (10 hull a second, times the radiator ratio) is soaked by burning slag brick, 4 hull a brick (`hullPerBrick`). The brick comes from the rack first, then from the seated pilot's pack if `PodLining.mayUseStores` lets that pilot use the pod's stores. The rack is the pod's own part, so it burns for any pilot or none (as the liner draws on it; `PodHeatShieldTest` pins a stranger's pod); only the pack, which is the pilot's, is gated (A). With no brick left the lava takes the hull at the full rate. A full rack of 24 bricks soaks 96 hull, so it doubles a stock Mole's 10 seconds.
 - **It soaks lava only.** A fall, gas and the crust are not its business. A radiator still counts: a cooler pod burns fewer bricks.
-- **Feedback.** While the glaze has bricks the HUD swaps "HULL BURNING" for "GLAZE HOLDING  14 BRICKS LEFT" (the same alert colour, so the cockpit lamp stays lit: the pod is still in lava). When the bricks are spent it shows "GLAZE SPENT" over "HULL BURNING". Each brick burned plays a crackle (`pod.glaze_burn`; vanilla `block.fire.ambient` as the placeholder). The hull hiss plays only when lava reaches the hull. The count is a synced pod field (`glazeBricks`), kept by the server each tick, so the HUD reads one number.
+- **Feedback.** While the glaze has bricks the HUD swaps "HULL BURNING" for "GLAZE HOLDING  14 BRICKS LEFT" (the same alert colour, so the cockpit lamp stays lit: the pod is still in lava). When the bricks are spent it shows "GLAZE SPENT" over "HULL BURNING". Each brick burned plays a crackle (`pod.glaze_burn`, glaze crazing). The hull hiss plays only when lava reaches the hull. The count is a synced pod field (`glazeBricks`), kept by the server each tick, so the HUD reads one number.
 
 **Trade-offs.** The bricks are the liner's: a pod that glazes has fewer bricks to line with, and a rack of 24 holds one usual bore of lining (12 to 14 bricks). So the shield is a reason to carry a pack, and to keep the spoil hopper. It adds no weight and slows nothing.
 
@@ -1794,7 +1794,7 @@ The helmet lamp is a 2 by 2 pixel lens in the hard hat's bracket, dull amber, no
 **Open questions.**
 - Should the lamp cost fuel, and have a switch? Then "run dark to save fuel" is a real choice and the Retained are its price.
 - Should a killed figure drop something (a lamp, a scrap of company cloth), so that killing them pays? Answered by the creatures session (#13): no loot, so the dead keep their dignity. A brass Continuity tag that becomes a Note is a proposal ([CREATURES.md](../CREATURES.md#3-principles)).
-- The warning, hurt and death sounds are placeholders (vanilla sculk and soul sounds); the audio pass should give them a voice.
+- The hurt and death sounds are breath with no voice in it (`creature.hurt`, `creature.death`, #2448).
 
 ## Tallies skim a sample (#917, A)
 
@@ -2462,11 +2462,11 @@ The price was not run at $60: counted from the zone tables, 5.4 charges at $60 a
 **What never fails (the fair channels).** A pilot who dies in the dark must see why.
 - **The hull lamp and the burning lamp** always show the pod's real state. They are what is killing the pilot now. The decay never faults them.
 - **The tag.** A dark plate is not blank: it is a one-line tag, so the pilot knows the instruments are being taken and not that the game broke.
-- **The hull alarm.** `alarm.hull_critical` sounds whenever the hull is at or under the low fraction, in the decay or not (#1664, `HullAlarm`); the decay never silences it.
+- **The hull alarm.** `alarm.hull_critical` sounds whenever the hull is at or under the low fraction, in the decay or not (#1664, `HullAlarm`); the decay never silences it. It plays over the drill and over every other warning (#2448).
 - **Lore, in the handbook** ("Staying Safe", page 3) says what the pilot will see and what stays true.
 - The bezel of the scanner and the band of the ribbon are the cab's, not the signal's: they are drawn through every fault.
 
-**Audio.** `pod.signal_crackle`, a click on the line, with a gap that shrinks from 70 ticks at the onset to 12 at the blackout (the gap varies by the same hash from crackle to crackle, between half and one and a half intervals), louder and higher with depth; `pod.signal_lost`, a slow heartbeat, once as the cab goes dark. Both are vanilla placeholders (`sculk_sensor.clicking` at pitch 0.5, `warden.heartbeat` at 0.7); their lines in `tools/audio-pack-map.txt` name existing extracted files (`1971_clink`, `2006_lava`) as stand-ins until the private audio pack has a sound for them. All timings (cell length, crackle gaps, alarm gap) are theme data in `cockpit.json` (`decay*`), so a resource pack restyles the glitch.
+**Audio.** `pod.signal_crackle`, a click on the line, with a gap that shrinks from 70 ticks at the onset to 12 at the blackout (the gap varies by the same hash from crackle to crackle, between half and one and a half intervals), louder and higher with depth; `pod.signal_lost`, the line's tone running down and a relay dropping, once as the cab goes dark. Both are ours since #2448; their lines in `tools/audio-pack-map.txt` name existing extracted files (`1971_clink`, `2006_lava`) for the private audio pack. All timings (cell length, crackle gaps, alarm gap) are theme data in `cockpit.json` (`decay*`), so a resource pack restyles the glitch.
 
 **The console part.** A track of its own, `console`. Tier 0 is the console every pod ships with. Its tier value is the share of both distances that is left:
 
@@ -3229,7 +3229,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 - **Poison does not kill.** Vanilla poison stops at half a heart. A drifter on foot cannot kill alone, only blind and wound; the suit timer and the Continuity Event rule of CREATURES.md section 4 make a drifter lethal on foot when they exist.
 - **A burst needs a 3 s swell, which counts only while a noise is heard, and comes only while it hears one.** So a drifter that loses the noise bursts at nothing. A drifter placed beside a quiet pod is harmless (`aQuietWorldDrawsNothing`). It makes "stop drilling" the answer.
 - **A kill by anything that pops it raises the alarm**, the pilot's cutter does not apply (it is not on the hull). A blow, an arrow, a charge's blast and `/kill` all ring it.
-- **Sounds are vanilla.** A hiss (`block.fire.extinguish`, pitch up), a burst (`entity.puffer_fish.blow_out`, low) and the drone (`block.beacon.ambient`, low). Each has a line in `tools/audio-pack-map.txt` pointing at an original's file, as every sound does.
+- **Sounds.** The drone (`creature.alarm_drone`), the hiss (`creature.drifter_hiss`, breath through a wet slit with the skin stretching under it) and the burst (`creature.drifter_burst`, a slack wet pop and the gas sighing out) are ours since #2448. Each has a line in `tools/audio-pack-map.txt` pointing at an original's file.
 - **The art is a translucent bladder in the deep's own cold light** (art-direction section 8): three boxes turned against each other, a bright core, veins and four tendrils, written by `tools/drifter.py`. The core and the veins are a glowmask drawn at full bright.
 - **Placed blocks (CREATURES.md section 9, ADR 0072) are not here.** A drifter breaks nothing; #926 owns it.
 
@@ -3355,7 +3355,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 **The cave-in (`CaveIns`).** The natural rock over a person on foot comes down.
 - It starts when a blast goes off near them: dynamite, plastic explosives, the blasting and shaped charges and a thrown charge all shake the roof over each person on foot within 12 blocks (of the rock the blast broke since [#1458](#explosive-tiers-1458-a), so a bigger blast shakes farther; of its middle before), if the server allows PvP or the person is on the charter that set the blast off (the pod's owner, or its pilot's charter; the thrower's, for a thrown charge), so no crew is griefed by another's blast. `CaveIns.shake` is the call an earthquake or a creature would make later; nothing starts one on its own yet ([ADR 0081](../adr/0081-a-blast-shakes-the-roof-over-a-person-on-foot-and-roof-bolts-hold-it.md)).
 - The roof is the first block over their head within 5 blocks, within 3 blocks flat of where they stood, when it is natural rock with air under it. A person in a pod seat is not shaken (the pod is the cover). Rock a person built, Densestone and the grained crust are never a roof.
-- It warns for 60 ticks (3 s, the warning every hazard here gives): the roof creaks every 10 ticks, sheds dust, and the person is told. Then the loose roof falls as falling rock and lies where it lands, so a collapsed stretch is a heap in the tunnel to mine through, not a hole. Rock that would land on a person shatters on them instead (a falling block settles inside the cell of whatever stands there, which entombed them): it hurts by the blocks it fell, 1 health each up to 6, never takes their last health, and leaves no block. Rock that lands on a snow layer or a plant overwrites it.
+- It warns for 60 ticks (3 s, the warning every hazard here gives): the roof creaks at the start and again with 30 ticks left, once for everyone near (#2448), sheds dust every 10 ticks, and the person is told. Then the loose roof falls as falling rock and lies where it lands, so a collapsed stretch is a heap in the tunnel to mine through, not a hole. Rock that would land on a person shatters on them instead (a falling block settles inside the cell of whatever stands there, which entombed them): it hurts by the blocks it fell, 1 health each up to 6, never takes their last health, and leaves no block. Rock that lands on a snow layer or a plant overwrites it.
 - The roof is read again at the fall: a roof bolt set while it creaks saves what it reaches.
 - (A, #1117) [Overgrowth](#overgrowth-974-a) anywhere between a head and the rock holds that column, the top row of a bore alone too. It is a rule, not a gap: it has to grow in, a pod takes it away as it drives through, it grows on into the way, and a bolt holds the roof at once. Cut it and the rock is loose, during a creak too. Only a full column holding was weighed and dropped: cave-ins would have to break growth.
 
@@ -3414,7 +3414,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Pins.** `TetherTest` (clip and reach, another charter's refusal, unhook, every end, the length and the snap, the winch's time over the line, the snag and the cleared line, the lip, the loud winch, the pilot, a stranded pod, the tow), `TetherPacingTest` (cost against the run net, length against the hollows), `TetherClientTest` (the drawn line), `RepairStationTest` and `EconomyAffordabilityTest` (the price).
 
-**Open questions.** The Retained's grip on foot (#925) is not built, so there is nothing to winch out of yet: the winch sets a velocity, which a slow from a grip does not touch. The suit timer is not built either. The winch makes the placeholder grindstone sound until the sound pass.
+**Open questions.** The Retained's grip on foot (#925) is not built, so there is nothing to winch out of yet: the winch sets a velocity, which a slow from a grip does not touch. The suit timer is not built either. The winch has a clank of its own (`tool.winch`, #2448).
 
 ## The thrown kit (#985, A)
 
@@ -3425,7 +3425,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 | Item | Lands, then | Reads as | Costs |
 |---|---|---|---|
 | Flare | stands a burning light block for 90 s | real block light, so every rule that reads block light sees it (the natural spawn, the Retained on foot at block light under 3); and a pod or a person on foot within 10 blocks counts as lit from the tick the flare lands, while the block stands, so neither draws a Retained: the light engine publishes the block's light a tick or more later, and the person is not left open till then (#1073). A flare that finds no footing (water, a solid cell) goes out and comes back to the thrower | $12 |
-| Decoy | rings a bell every second for 45 s | a noise source: `DrawSources.noiseTarget` hands a creature within 40 blocks the decoy instead of the drill. Drifters (#918) steer at it, and it is on sale | $25 |
+| Decoy | rings a tin gong every second for 45 s | a noise source: `DrawSources.noiseTarget` hands a creature within 40 blocks the decoy instead of the drill. Drifters (#918) steer at it, and it is on sale | $25 |
 | Charge | burns a 3 second fuse, then blasts | the pod's blasting charge, through `PodCharge.detonate`: the 3 x 3 column under it, 1 row deep (2 before [#1458](#explosive-tiers-1458-a), when it shared the seated charge's depth), clears Densestone and natural rock only where the column holds Densestone, spares what is built, bedrock and fluids, hurts a pod in reach by distance | $65 ($55 before #1458) |
 
 **Ladder.** By hand: the kit is the hand stage of the operator's flare rounds, decoy rounds and charge launcher (layer 4 and the Badger), which fire the same three from a seat at range. A crew with the operator throws less; a solo player on foot throws more.
@@ -4261,7 +4261,7 @@ The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger
 **What it reads.** It never loads a chunk.
 - Loaded wrecks are read live.
 - A wreck that is not loaded is read where it was last seen, with its hold as it was then (`WreckSightings`, saved). A restore, a scrap or a write-off forgets it.
-- A wreck site nobody has generated is placed from the world's seed (`UnvisitedWrecks`). It counts only while the site's chunk has never been finished: a loaded chunk has, and for another the saved chunk's status is read off the server thread, once. So a Prospector that was towed, restored or given up is not found where the seed put it. No new saved state, and it holds for worlds made before. A reading costs up to about 0.2 ms, once a second per locator.
+- A wreck site nobody has generated is placed from the world's seed (`UnvisitedWrecks`). It counts only while the site's chunk has never been finished: a finished chunk in memory has, and for another the saved chunk's status is read off the server thread, once. So a Prospector that was towed, restored or given up is not found where the seed put it. No new saved state, and it holds for worlds made before. A reading costs up to about 0.2 ms, once a second per locator.
 - The Badger's shrine is placed from the seed too, under the same rule: its column is exact, and its height is read off the generator's noise, a few rows from where the shrine's floor is laid. So a crew with tier 2 can find it before anyone has been there. The panel says NO SIGNAL, never that there is no wreck.
 
 **What it says, and to whom (review, cycle 1).**

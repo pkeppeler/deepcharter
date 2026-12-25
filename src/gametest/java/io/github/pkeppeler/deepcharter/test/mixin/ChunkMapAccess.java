@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.mixin;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import java.util.Queue;
 import java.util.function.BooleanSupplier;
 import net.minecraft.server.level.ChunkHolder;
@@ -16,12 +17,15 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 /**
  * For {@link ChunkMapUnloadMixin} and {@link ChunkMapSaveMixin}: the unload queue, its runner, and one chunk save; the light report reads
  * a chunk's holder; and the offer vanilla makes when a chunk comes to tick and the drop of a chunk from a player's
- * view, which SeamDataAheadTest makes on demand.
+ * view, which SeamDataAheadTest makes on demand. WreckLocatorTest looks for a chunk among those waiting to be saved.
  */
 @Mixin(value = ChunkMap.class, remap = false)
 public interface ChunkMapAccess {
     @Accessor("unloadQueue")
     Queue<Runnable> deepcharter$unloadQueue();
+
+    @Accessor("pendingUnloads")
+    Long2ObjectLinkedOpenHashMap<ChunkHolder> deepcharter$pendingUnloads();
 
     @Invoker("save")
     boolean deepcharter$save(ChunkAccess chunk);

@@ -42,6 +42,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A change to a tuned wait or delay (a `*Ticks` knob) needs a test that fails when the wait is removed or set to its minimum.
 - A test that a creature died asserts `!isAlive()`, not `isRemoved()`: a creature may stay a while as its own husk.
 - A leak guard that counts a proxy (tickets for chunks, instances for memory) says in its comment what the proxy cannot see, and a blindness guard anchors on a marker the test itself holds, not on mod behaviour.
+- A test that holds a chunk's save back completes the future through `TestCleanups.onFinish`: an incomplete save hangs the server stop.
 - A feature registered on a Fabric tick or lifecycle event (a server tick, CHUNK_LOAD, join, a charter event) has a test where the real tick or event produces the effect, with no direct call of the handler it registers. Reload a real chunk, or wait on the real tick.
 - A one-off grant tracked in a SavedData (a lot, a starter kit) has a test per trigger that fires the real event, a second firing that changes nothing, and a test that the real tick drains the queue it keeps (#1957).
 - A change that lets any entity spawn naturally in a layer dimension pins `SPAWN_MOBS` false in every test and evidence world that enters that layer, via one shared setup (`test/support/TestPacks` sets it when each server starts).

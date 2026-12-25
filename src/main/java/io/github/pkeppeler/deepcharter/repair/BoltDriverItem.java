@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.repair;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -10,7 +11,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -145,8 +145,7 @@ public final class BoltDriverItem extends Item {
             hit.getEntity().hurtServer(level, level.damageSources().playerAttack(player), tuning.damage());
         }
         trail(level, from, end);
-        // PLACEHOLDER sound until the sound pass: a crossbow's snap.
-        level.playSound(null, player, SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 0.8F, 1.6F);
+        level.playSound(null, player, DeepSound.TOOL_BOLT_SHOT.event(), SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
     /** A living thing that is not the shooter; another player only where PvP is allowed. */
