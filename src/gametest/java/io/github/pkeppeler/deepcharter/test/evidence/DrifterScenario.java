@@ -114,7 +114,7 @@ public class DrifterScenario extends EvidenceScenario {
             }
             screenshot(context, "drifters-glow-near");
             ticks = 0;
-            while (!removed(singleplayer, first[0])) {
+            while (!burst(singleplayer, first[0])) {
                 if (ticks >= MAX_TICKS) {
                     throw new AssertionError("the drifter never burst on the drilling pod");
                 }
@@ -185,8 +185,8 @@ public class DrifterScenario extends EvidenceScenario {
                         server -> drifter.position().distanceTo(pilotPod(server).position()));
     }
 
-    private static boolean removed(TestSingleplayerContext singleplayer, Drifter drifter) {
-        return singleplayer.getServer().computeOnServer(server -> drifter.isRemoved());
+    private static boolean burst(TestSingleplayerContext singleplayer, Drifter drifter) {
+        return singleplayer.getServer().computeOnServer(server -> drifter.hasBurst());
     }
 
     /** A dark hall of stone, 5 wide and 6 high, running east from the pod, in the layer's rock. */
