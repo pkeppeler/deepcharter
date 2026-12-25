@@ -3,6 +3,7 @@
 # The script runs from a temp copy of the repo layout with a stub gradlew that
 # records its arguments and JAVA_TOOL_OPTIONS, then prints whatever $STUB_OUT says.
 # Usage: tools/tests/gametest.test.sh
+# repo-lint
 set -euo pipefail
 
 tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)

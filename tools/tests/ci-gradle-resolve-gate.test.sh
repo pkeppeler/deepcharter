@@ -5,6 +5,7 @@
 # the first try (#1358). The check is per file: a file with a setup-gradle step needs a non-comment line that names
 # the script, and no non-comment `./gradlew` line before it. Detection is line-based.
 # Usage: tools/tests/ci-gradle-resolve-gate.test.sh
+# repo-lint
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

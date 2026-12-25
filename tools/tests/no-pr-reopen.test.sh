@@ -9,6 +9,7 @@
 # Two exemptions, each a line that only closes and ends with `# close-ok: <reason>`: in tools/merge-batch.sh, `state=closed`,
 # because that tool closes a superseded batch PR and each original PR it merged; in tools/evidence_weekly.py, an `issues/` path
 # with `"state": "closed"`, because a clean weekly run closes the report issue the workflow opened (#2394).
+# repo-lint
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"

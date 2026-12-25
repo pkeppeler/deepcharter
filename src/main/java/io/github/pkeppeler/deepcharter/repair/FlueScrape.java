@@ -131,7 +131,7 @@ public final class FlueScrape {
         }
         stop(pod);
         if (EngineSoot.scrape(pod)) {
-            Consumables.play(pod, DeepSound.REPAIR_NANOBOTS);
+            Consumables.play(pod, DeepSound.REPAIR_SCRAPE);
             scraper.sendOverlayMessage(
                     Component.translatable("message.deepcharter.repair.scrape_done", Math.round(EngineSoot.soot(pod))));
         }

@@ -8,6 +8,7 @@
 # --refresh-dependencies. On GitHub Actions only, the script installs the Central mirror init script into the Gradle
 # home's init.d before the first run (#1365), and the probes ask the mirror too.
 # Usage: tools/tests/ci-gradle-resolve.test.sh
+# repo-lint
 set -euo pipefail
 
 tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)

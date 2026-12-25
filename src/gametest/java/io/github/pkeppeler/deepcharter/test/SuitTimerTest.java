@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.suit.SuitState.Mode;
@@ -107,6 +108,10 @@ public class SuitTimerTest {
         });
     }
 
+    private static MockPlayer.EntitySound beep(DeepSound sound, float pitch) {
+        return new MockPlayer.EntitySound(sound.event().location(), 1f, pitch);
+    }
+
     /** Where the depth has no row the suit reads the uncharted one: 5.5 a second, heat and pressure, until the reserve is spent. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void theSuitDrainsInTheUnbuiltDepthAndBreachesAtZero(GameTestHelper helper) {
@@ -143,7 +148,27 @@ public class SuitTimerTest {
                         "the 33rd second spends the reserve and breaches the suit, it reads %s",
                         spent);
             });
-            helper.succeed();
+            // A mock reads what it was sent on its own tick, a tick or two later.
+            helper.runAfterDelay(3, () -> {
+                List<MockPlayer.EntitySound> heard = mock.entitySoundsFrom(player);
+                List<MockPlayer.EntitySound> beeps = heard.stream()
+                        .filter(sound -> sound.id().getPath().startsWith("suit."))
+                        .toList();
+                MockPlayer.EntitySound low = beep(DeepSound.SUIT_WARNING, 1.2f);
+                MockPlayer.EntitySound critical = beep(DeepSound.SUIT_CRITICAL, 1.2f);
+                MockPlayer.EntitySound spent = beep(DeepSound.SUIT_CRITICAL, 0.6f);
+                int firstCritical = beeps.indexOf(critical);
+                expect(
+                        helper,
+                        firstCritical > 0
+                                && beeps.subList(0, firstCritical).stream().allMatch(low::equals)
+                                && beeps.subList(firstCritical, beeps.size() - 1).stream()
+                                        .allMatch(critical::equals)
+                                && beeps.getLast().equals(spent),
+                        "the suit should warn, then press each second, then sound once when it is spent, heard %s",
+                        beeps);
+                helper.succeed();
+            });
         });
     }
 

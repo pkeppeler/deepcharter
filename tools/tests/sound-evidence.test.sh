@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests tools/sound-evidence.sh on one shipped sound. Needs ffmpeg and ffprobe.
 # Usage: tools/tests/sound-evidence.test.sh
+# repo-lint: needs ffmpeg ffprobe
 set -euo pipefail
 
 tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
