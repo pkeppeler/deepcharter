@@ -65,7 +65,9 @@ public final class ClientWait {
         until(context, what, synced, ClientWait::describe);
     }
 
-    /** Waits until the client shows a {@code screen}, for up to {@link #SECONDS}. The wall-clock {@code waitForScreen}. */
+    /**
+     * Waits until the client shows a {@code screen}, for up to {@link #SECONDS}. The wall-clock {@code waitForScreen}.
+     */
     public static void screen(ClientGameTestContext context, Class<? extends Screen> screen) {
         until(context, "the " + screen.getSimpleName() + " screen", client -> screen.isInstance(client.gui.screen()));
     }
