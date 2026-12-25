@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -33,6 +34,9 @@ import net.minecraft.network.chat.Component;
 
 /** The player's waypoints as the client has them (#2289), and what it asks the server for. */
 public final class ClientWaypoints {
+    /** The widest a marker in the world names a crewmate's waypoint, in GUI pixels. */
+    private static final int WORLD_NAME_WIDTH = 170;
+
     private ClientWaypoints() {}
 
     static void ask(Request request) {
@@ -98,7 +102,8 @@ public final class ClientWaypoints {
                 name,
                 colour,
                 shape,
-                PlaceMarker.toward(client, name, colour, shape, spot.x(), spot.depth(), spot.z()),
+                PlaceMarker.toward(
+                        client, inTheWorld(client, name, shared), colour, shape, spot.x(), spot.depth(), spot.z()),
                 waypoint.shown(),
                 false,
                 false,
@@ -111,6 +116,21 @@ public final class ClientWaypoints {
                         state.waypoints().stream().anyMatch(waypoint::isLike),
                         () -> ask(new Keep(waypoint.id())))),
                 Optional.empty());
+    }
+
+    /**
+     * A crewmate's waypoint as its marker in the world names it: {@code whole}, or with the waypoint's own name cut
+     * where that is wider than a marker's label finds room for, so that whose it is stays.
+     */
+    private static Component inTheWorld(Minecraft client, Component whole, CrewWaypointsPayload.Shared shared) {
+        Font font = client.font;
+        if (font.width(whole) <= WORLD_NAME_WIDTH) {
+            return whole;
+        }
+        int room = WORLD_NAME_WIDTH
+                - font.width(Component.translatable("screen.deepcharter.waypoints.crews", "..", shared.owner()));
+        String cut = font.plainSubstrByWidth(shared.waypoint().name(), Math.max(0, room)) + "..";
+        return Component.translatable("screen.deepcharter.waypoints.crews", cut, shared.owner());
     }
 
     static void share(int id) {

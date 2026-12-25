@@ -221,6 +221,6 @@
   "screen.deepcharter.upgrade.alone_short": "NO CREW: $%s ANYWAY?",
   "screen.deepcharter.upgrade.alone.tip": "You are alone on this charter, so it would show nothing new. Press again to buy it for when somebody joins.",
   "item.deepcharter.part_map_crew": "Crew map part",
-  "screen.deepcharter.upgrade.about.map_crew": "SHOWS CREWMATES, THEIR GROUND AND SHARED WAYPOINTS. THEY SHARE WITHOUT IT. ONLY ITS RIDERS SEE IT. WAYPOINTS STAY WHEN YOU STEP OUT. NEEDS MAP OUTLINES.",
+  "screen.deepcharter.upgrade.about.map_crew": "SHOWS CREWMATES, THEIR GROUND AND SHARED WAYPOINTS. THEY SHARE WITHOUT IT. SEEN FROM ITS SEATS; SHARED WAYPOINTS ON FOOT TOO. NEEDS MAP OUTLINES.",
   "screen.deepcharter.upgrade.stat.return_warning": "CHIMES AHEAD OF THE MARK BY"
 }

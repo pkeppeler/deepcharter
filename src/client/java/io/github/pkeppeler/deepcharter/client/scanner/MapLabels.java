@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenPosition;
@@ -36,6 +37,9 @@ final class MapLabels {
     private final ScannerLook look;
     private final ScreenRectangle view;
     private final List<ScreenRectangle> taken = new ArrayList<>();
+    /** As {@link #taken}, for what moves with the live scan: kept off, but no reason to lay the distances out anew. */
+    private final List<ScreenRectangle> moving = new ArrayList<>();
+
     private final Map<ScreenRectangle, Written> written = new HashMap<>();
 
     MapLabels(
@@ -63,6 +67,20 @@ final class MapLabels {
     /** Keeps later labels off {@code mark}. */
     void keepClear(ScreenRectangle mark) {
         taken.add(mark);
+    }
+
+    /** As {@link #keepClear}, for a mark that moves ({@link #taken}). */
+    void keepClearMoving(ScreenRectangle mark) {
+        moving.add(mark);
+    }
+
+    /** As {@link #place(Component, int, int, int)}, for a label that moves ({@link #taken}). */
+    boolean placeMoving(Component text, int left, int top, int colour) {
+        if (!place(text, left, top, colour)) {
+            return false;
+        }
+        moving.add(taken.removeLast());
+        return true;
     }
 
     /**
@@ -127,7 +145,7 @@ final class MapLabels {
     }
 
     boolean isFree(ScreenRectangle box) {
-        return taken.stream().noneMatch(other -> other.overlaps(box));
+        return Stream.concat(taken.stream(), moving.stream()).noneMatch(other -> other.overlaps(box));
     }
 
     /** Keeps later labels off where {@code text} would be at {@code spot}: they would be read as its line's. */
@@ -140,7 +158,7 @@ final class MapLabels {
         return written;
     }
 
-    /** What later labels keep off so far. */
+    /** What later labels keep off so far, what moves aside. */
     List<ScreenRectangle> taken() {
         return List.copyOf(taken);
     }
@@ -153,7 +171,7 @@ final class MapLabels {
                 && box.right() <= view.right()
                 && box.top() >= view.top()
                 && box.bottom() <= view.bottom()
-                && taken.stream().noneMatch(other -> other.overlaps(room));
+                && Stream.concat(taken.stream(), moving.stream()).noneMatch(other -> other.overlaps(room));
     }
 
     /** Writes {@code text} as near ({@code left}, {@code top}) as it is whole, whatever it lies on. */

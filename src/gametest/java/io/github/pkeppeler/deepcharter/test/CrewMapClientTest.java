@@ -74,7 +74,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
             withoutThePart(context, ground, crews, both);
             WaypointScene.fit(singleplayer, ComponentTrack.MAP_CREW);
             CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true));
-            withThePart(context, singleplayer, ground, crews, both, spot);
+            withThePart(context, singleplayer, mate, ground, crews, both, spot);
             // Off the ground they dug, so its icon does not lie over it.
             aMatesWaypointIsKept(context, singleplayer, mate, crews.offset(0, 10, 0));
             aPodWithoutThePartShowsNone(context, singleplayer, ground, crews, both);
@@ -99,6 +99,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
     private static void withThePart(
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
+            MockPlayer mate,
             BlockPos ground,
             BlockPos crews,
             BlockPos both,
@@ -113,12 +114,12 @@ public class CrewMapClientTest implements FabricClientGameTest {
         String own = hover(context, map, both);
         require(!own.contains("crew's"), "what the player explored too is theirs, got " + own);
         ClientWait.until(context, "the mate's name", client -> map.labels().contains("Riggs"));
-        String mate = hover(context, map, spot);
+        String under = hover(context, map, spot);
         int depth = singleplayer
                 .getServer()
                 .computeOnServer(
                         server -> Depth.of(WreckMarkerScene.player(server).level(), spot.getY()));
-        require(mate.startsWith("Riggs ") && mate.contains("" + depth), "the mate under the pointer, got " + mate);
+        require(under.startsWith("Riggs ") && under.contains("" + depth), "the mate under the pointer, got " + under);
         context.runOnClient(client -> map.moveTo(ground.offset(0, -20, 14)));
         context.waitTicks(3);
         String outlined = hover(context, map, crews);
@@ -127,6 +128,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
         aMarkOnTheOutlineIsInTheirTunnel(context, singleplayer, map, crews);
         Collection<String> away = labels(context, map);
         require(away.contains("Riggs, 14 M NORTH"), "off the cut they say how far, got " + away);
+        aRightClickOnAFigureMarksTheMate(context, singleplayer, map, mate, crews, spot);
         context.runOnClient(client -> {
             map.moveTo(ground);
             map.enlarge(3);
@@ -168,6 +170,41 @@ public class CrewMapClientTest implements FabricClientGameTest {
         context.waitTicks(3);
     }
 
+    /** A right click on a mate's figure marks where they stand, not the tunnel their outline is of behind them. */
+    private static void aRightClickOnAFigureMarksTheMate(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            ExploredViewScreen map,
+            MockPlayer mate,
+            BlockPos crews,
+            BlockPos spot) {
+        BlockPos stands = crews.offset(0, 0, -6);
+        singleplayer
+                .getServer()
+                .runOnServer(
+                        server -> mate.player().teleportTo(stands.getX() + 0.5, stands.getY(), stands.getZ() + 0.5));
+        ClientWait.until(
+                context, "the mate over their tunnel", client -> map.labels().contains("Riggs, 20 M NORTH"));
+        ScreenRectangle box = context.computeOnClient(client -> map.onScreen(stands));
+        ClientCursor.moveTo(context, box.left() + box.width() / 2.0, box.top() + box.height() / 2.0);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_RIGHT);
+        ClientWait.screen(context, WaypointScreen.class);
+        clickButton(context, "SAVE");
+        ClientWait.screen(context, ExploredViewScreen.class);
+        ClientWait.until(
+                context, "the waypoint", client -> ClientWaypoints.rows(client).size() == 1);
+        Waypoint placed = WaypointScene.state(singleplayer).waypoints().getFirst();
+        require(
+                placed.spot().x() == stands.getX() && placed.spot().z() == stands.getZ(),
+                "the waypoint should be at the mate's block " + stands + ", it is at " + placed.spot());
+        WaypointScene.ask(context, singleplayer, new Remove(placed.id()));
+        ClientCursor.moveTo(context, 0, 0);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> mate.player().teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5));
+        context.waitTicks(20); // tick-wait: the mate's place goes out twice a second
+    }
+
     /** The hint says how the crew's ground is drawn: with lines, or far out in one colour. */
     private static void hintIsTrueAtEachZoom(ClientGameTestContext context, ExploredViewScreen map) {
         for (int step = 11; step >= 2; step--) {
@@ -183,8 +220,7 @@ public class CrewMapClientTest implements FabricClientGameTest {
             // From the sixth size on a block is three pixels or more.
             boolean lines = zoom >= 5;
             require(
-                    all.contains("Slants/dashes: your crew's") == lines
-                            && all.contains("Orange: your crew's") == !lines,
+                    all.contains("Stripes, dashes: crew's") == lines && all.contains("Orange: your crew's") == !lines,
                     "the hint at size " + zoom + ": " + all);
         }
         context.runOnClient(client -> map.zoomTo(5));
@@ -217,6 +253,11 @@ public class CrewMapClientTest implements FabricClientGameTest {
                 context,
                 "the mate's waypoint",
                 client -> names(ClientWaypoints.rows(client)).contains("Gold vein, by Riggs"));
+        List<String> world = context.computeOnClient(client -> ClientWaypoints.rows(client).stream()
+                .flatMap(row -> row.target().stream())
+                .map(target -> target.name().getString())
+                .toList());
+        require(world.contains("Gold vein, by Riggs"), "the marker in the world says whose it is, got " + world);
         openMap(context, vein);
         clickButton(context, "WAYPOINTS");
         ClientWait.screen(context, WaypointsScreen.class);
@@ -285,6 +326,17 @@ public class CrewMapClientTest implements FabricClientGameTest {
                         .anyMatch(widget -> widget.getMessage().getString().equals("SHARED")));
         context.waitTicks(2);
         context.takeScreenshot("crew-map-shared");
+        clickButton(context, "CANCEL");
+        ClientWait.screen(context, WaypointsScreen.class);
+        context.waitTicks(2);
+        context.takeScreenshot("crew-map-list-shared");
+        List<String> rows = context.computeOnClient(
+                client -> ClientChecks.visibleWidgets(ClientSession.screen(client, Screen.class)).stream()
+                        .map(widget -> widget.getMessage().getString())
+                        .toList());
+        require(rows.contains("Gold vein · shared"), "the list says which is shared, got " + rows);
+        clickButton(context, "Gold vein · shared");
+        ClientWait.screen(context, WaypointScreen.class);
         clickButton(context, "SHARED");
         ClientWait.until(
                 context,

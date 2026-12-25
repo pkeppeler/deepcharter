@@ -579,7 +579,7 @@ public class CrewMapTest {
         probe.mine(Optional.of(mate), 1, 0);
         BlockPos at = BlockPos.ZERO;
         probe.fill(at);
-        probe.tickIn(Level.NETHER, at);
+        probe.tickIn(Level.END, at);
         probe.leave(mate);
         Set<UUID> first = probe.gone();
         expect(helper, first.equals(Set.of(mate)), "the leaver is named, got %s", first);

@@ -362,11 +362,19 @@ public final class ScannerHud {
         ScanMarks marks = ScanMarks.of(client, scanned, gaps);
         Function<BlockPos, ScreenRectangle> cellOf = cells(scanned, cell, left, top);
         marks.gaps().forEach(gap -> ScanMarks.draw(graphics, gap, cellOf));
-        marks.points().forEach(point -> ScanMarks.draw(graphics, point, cellOf.apply(point.pos()), shown, false));
+        marks.points()
+                .forEach(point -> ScanMarks.draw(
+                        graphics, point, cellOf.apply(point.pos()), shown, shown, isBeside(scanned, point.pos())));
         for (int i = 0; i < marks.lines().size(); i++) {
             bottomLine(
                     graphics, client, shown, shown.left() + 2, i, marks.lines().get(i));
         }
+    }
+
+    /** Whether {@code pos} lies beside the plane of {@code scanned}, farther than the map's cut holds. */
+    static boolean isBeside(ScanSlice scanned, BlockPos pos) {
+        MapPlane own = MapPlane.along(scanned.facing());
+        return !ExploredPicture.inCut(own.depth(pos), own.depth(scanned.origin()));
     }
 
     /**

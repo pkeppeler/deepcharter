@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -59,6 +60,8 @@ public final class ScannerViewScreen extends Screen {
     private double mapLeft;
 
     private double mapTop;
+    /** The marks drawn in the last frame. */
+    private final List<ScanMarks.Drawn> drawnMarks = new ArrayList<>();
     /** Whether the view has been placed once; a resize keeps its zoom. */
     private boolean placed;
 
@@ -178,6 +181,12 @@ public final class ScannerViewScreen extends Screen {
     public Optional<Component> hoverAt(double x, double y) {
         ScanSlice scanned = ScannerHud.slice();
         Optional<int[]> cell = cellAt(x, y);
+        if (scanned != null) {
+            Optional<ScanMarks.Drawn> mark = markAt(x, y);
+            if (mark.isPresent()) {
+                return mark.map(found -> reads(scanned, found));
+            }
+        }
         if (scanned == null || cell.isEmpty()) {
             return Optional.empty();
         }
@@ -290,33 +299,137 @@ public final class ScannerViewScreen extends Screen {
     }
 
     /**
-     * The {@link ScanMarks} over the cells, kept to the part of the area in view. Their lines stand at its bottom left,
-     * or at its bottom right where that would lie on the pod.
+     * The {@link ScanMarks} over the cells, kept to the part of the area in view and clear of the depth ruler. A mark
+     * beside the scan's plane is hollow and says how far off it is, where that has room. The lines stand at the bottom
+     * left of the map, or as near it as hides no lava, gas or find, or else are left out.
      */
     private void marks(GuiGraphicsExtractor graphics, Minecraft client, ScanSlice scanned, int left, int top) {
+        drawnMarks.clear();
         ScanArea area = scanned.area();
-        ScreenRectangle view = new ScreenRectangle(viewLeft(), viewTop(), viewWidth(), viewHeight());
+        ScreenRectangle cells = new ScreenRectangle(left, top, area.columns() * zoom, area.rows() * zoom);
         ScreenRectangle shown =
-                new ScreenRectangle(left, top, area.columns() * zoom, area.rows() * zoom).intersection(view);
-        if (shown == null) {
+                cells.intersection(new ScreenRectangle(viewLeft(), viewTop(), viewWidth(), viewHeight()));
+        Optional<ScanMarks> current = ScanMarks.current();
+        if (shown == null || current.isEmpty() || client.level == null) {
             return;
         }
-        ScanMarks.current().ifPresent(marks -> {
-            Function<BlockPos, ScreenRectangle> cellOf = ScannerHud.cells(scanned, zoom, left, top);
-            marks.gaps().forEach(gap -> ScanMarks.draw(graphics, gap, cellOf));
-            marks.points().forEach(point -> ScanMarks.draw(graphics, point, cellOf.apply(point.pos()), shown, false));
-            ScreenRectangle pod = cellOf.apply(scanned.origin());
-            for (int i = 0; i < marks.lines().size(); i++) {
-                ScanMarks.Line line = marks.lines().get(i);
-                int width = font.width(line.text());
-                int x = shown.left() + 2;
-                int lineTop = shown.bottom() - (i + 1) * (font.lineHeight + 1);
-                if (pod.overlaps(new ScreenRectangle(x, lineTop, width, font.lineHeight))) {
-                    x = Math.max(x, shown.right() - width - 2);
-                }
-                ScannerHud.bottomLine(graphics, client, shown, x, i, line);
+        ScanMarks marks = current.get();
+        int ruler = ScannerRuler.width(font, client.level, scanned, ScannerLook.current());
+        ScreenRectangle room = new ScreenRectangle(
+                shown.left() + ruler, shown.top(), Math.max(0, shown.width() - ruler), shown.height());
+        Function<BlockPos, ScreenRectangle> cellOf = ScannerHud.cells(scanned, zoom, left, top);
+        marks.gaps().forEach(gap -> ScanMarks.draw(graphics, gap, cellOf));
+        for (ScanMarks.Point point : marks.points()) {
+            ScanMarks.draw(graphics, point, cellOf.apply(point.pos()), cells, room, beside(scanned, point) != 0)
+                    .ifPresent(drawnMarks::add);
+        }
+        List<ScreenRectangle> taken = new ArrayList<>();
+        taken.add(cellOf.apply(scanned.origin()));
+        drawnMarks.forEach(mark -> taken.add(mark.box()));
+        for (ScanMarks.Drawn mark : drawnMarks) {
+            int off = beside(scanned, mark.point());
+            if (off == 0) {
+                continue;
             }
-        });
+            ScanMarks.Line line = new ScanMarks.Line(
+                    MapPlane.along(scanned.facing()).offset(off),
+                    ScanMarks.colour(mark.point().kind()));
+            int y = mark.box().top() - 2;
+            Stream.of(mark.box().right() + 2, mark.box().left() - 2 - font.width(line.text()))
+                    .map(x -> new ScreenRectangle(x, y, font.width(line.text()), font.lineHeight))
+                    .filter(box -> isClear(scanned, box, room, taken))
+                    .findFirst()
+                    .ifPresent(box -> write(graphics, client, line, box, taken));
+        }
+        // The bottom one first, so each takes a row over the one before it.
+        int below = shown.bottom() + 1;
+        for (ScanMarks.Line line : marks.lines()) {
+            int width = font.width(line.text());
+            for (int y = below - font.lineHeight - 1; y >= shown.top() + 1; y -= font.lineHeight + 1) {
+                int row = y;
+                Optional<ScreenRectangle> box = Stream.of(shown.left() + 2, shown.right() - width - 2)
+                        .map(x -> new ScreenRectangle(x, row, width, font.lineHeight))
+                        .filter(spot -> isClear(scanned, spot, shown, taken))
+                        .findFirst();
+                if (box.isPresent()) {
+                    write(graphics, client, line, box.get(), taken);
+                    below = y;
+                    break;
+                }
+            }
+        }
+    }
+
+    private void write(
+            GuiGraphicsExtractor graphics,
+            Minecraft client,
+            ScanMarks.Line line,
+            ScreenRectangle box,
+            List<ScreenRectangle> taken) {
+        // A bottom line ends a pixel over what it is given.
+        ScannerHud.bottomLine(
+                graphics,
+                client,
+                new ScreenRectangle(box.left(), box.top(), box.width(), font.lineHeight + 1),
+                box.left(),
+                0,
+                line);
+        taken.add(box);
+    }
+
+    /** Whether a line at {@code box} is inside {@code room}, off all that is {@code taken} and hides no warning. */
+    private boolean isClear(ScanSlice scanned, ScreenRectangle box, ScreenRectangle room, List<ScreenRectangle> taken) {
+        if (box.left() < room.left()
+                || box.right() > room.right()
+                || box.top() < room.top()
+                || box.bottom() > room.bottom()
+                || taken.stream().anyMatch(box::overlaps)) {
+            return false;
+        }
+        int left = (int) Math.round(mapLeft);
+        int top = (int) Math.round(mapTop);
+        ScanArea area = scanned.area();
+        for (int x = box.left() - 1; x <= box.right(); x++) {
+            for (int y = box.top() - 1; y <= box.bottom(); y++) {
+                int ahead = Math.floorDiv(x - left, zoom) - area.halfWidth();
+                int up = area.up() - Math.floorDiv(y - top, zoom);
+                if (area.contains(ahead, up) && ExploredViewScreen.isWarning(scanned.cell(ahead, up))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** How far a heard mark lies beside the scan's plane, past the cut's breadth; 0 for any other. */
+    private static int beside(ScanSlice scanned, ScanMarks.Point point) {
+        MapPlane own = MapPlane.along(scanned.facing());
+        return point.kind() == ScanMarks.Kind.HEARD && ScannerHud.isBeside(scanned, point.pos())
+                ? own.depth(point.pos()) - own.depth(scanned.origin())
+                : 0;
+    }
+
+    /** The mark drawn under the GUI point ({@code x}, {@code y}), the one on top first. */
+    private Optional<ScanMarks.Drawn> markAt(double x, double y) {
+        return drawnMarks.reversed().stream()
+                .filter(mark -> ExploredViewScreen.holds(mark.box(), x, y))
+                .findFirst();
+    }
+
+    /** What a mark reads as under the pointer. An arrow past the scan says no more than that. */
+    private Component reads(ScanSlice scanned, ScanMarks.Drawn mark) {
+        if (mark.pastScan()) {
+            return Component.translatable(
+                    "screen.deepcharter.scanner.mark_past", mark.point().name());
+        }
+        int off = beside(scanned, mark.point());
+        BlockPos from = mark.point().pos().subtract(scanned.origin());
+        int ahead = from.getX() * scanned.facing().getStepX()
+                + from.getZ() * scanned.facing().getStepZ();
+        return Component.translatable(
+                "screen.deepcharter.scanner_view.hover",
+                mark.point().name(),
+                off != 0 ? MapPlane.along(scanned.facing()).offset(off) : where(ahead, from.getY()));
     }
 
     private void centred(GuiGraphicsExtractor graphics, Component line, int y, int colour) {
@@ -360,7 +473,7 @@ public final class ScannerViewScreen extends Screen {
     private Component footer(double mouseX, double mouseY) {
         ScanSlice scanned = ScannerHud.slice();
         Optional<int[]> cell = cellAt(mouseX, mouseY);
-        if (scanned == null || cell.isEmpty()) {
+        if (scanned == null || cell.isEmpty() || markAt(mouseX, mouseY).isPresent()) {
             return hint();
         }
         return worth(scanned.cell(cell.get()[0], cell.get()[1])).orElseGet(ScannerViewScreen::hint);

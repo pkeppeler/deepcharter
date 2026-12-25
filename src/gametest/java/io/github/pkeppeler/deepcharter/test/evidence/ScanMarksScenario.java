@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
+import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetsSyncPayload;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
@@ -12,14 +13,18 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -36,7 +41,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Evidence scenario "scan-marks" (#2160): the big view over a cavity, with a find the claim set's perk marks and a
@@ -53,26 +57,31 @@ public class ScanMarksScenario extends EvidenceScenario {
     /** The map's opening scale, on {@link ExploredViewScreen#zoomTo}. */
     private static final int OPENING_SCALE = 5;
 
-    /** The creature the server keeps moving, as the listener hears only what moves. Acts only while set. */
-    private static final AtomicReference<@Nullable Entity> MOVER = new AtomicReference<>();
+    /** Where a second creature is heard: beside the plane of the pod's scan, east of it. */
+    public static final BlockPos BESIDE = new BlockPos(19, FEET_Y, 0);
+
+    /** The claim set's vault: ahead of the pod, past the scan's cells, and beside its plane. */
+    public static final BlockPos VAULT = new BlockPos(10, FEET_Y - 4, 40);
+
+    /** The creatures the server keeps moving, as the listener hears only what moves: behind, then beside. */
+    private static final AtomicReference<List<Entity>> MOVERS = new AtomicReference<>(List.of());
 
     static {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            Entity mover = MOVER.get();
-            if (mover != null && !mover.isRemoved()) {
-                mover.setPos(moverFeet());
-                mover.setDeltaMovement(1, 0, 0);
+            List<Entity> movers = MOVERS.get();
+            for (int i = 0; i < movers.size(); i++) {
+                Entity mover = movers.get(i);
+                if (!mover.isRemoved()) {
+                    mover.setPos(Vec3.atBottomCenterOf(i == 0 ? new BlockPos(0, FEET_Y, -6) : BESIDE));
+                    mover.setDeltaMovement(1, 0, 0);
+                }
             }
         });
     }
 
-    private static Vec3 moverFeet() {
-        return Vec3.atBottomCenterOf(new BlockPos(0, FEET_Y, -6));
-    }
-
-    /** Stops the creature. */
+    /** Stops the creatures. */
     public static void release() {
-        MOVER.set(null);
+        MOVERS.set(List.of());
     }
 
     @Override
@@ -118,11 +127,48 @@ public class ScanMarksScenario extends EvidenceScenario {
                 context.waitTicks(10);
                 screenshot(context, "scan-marks-map-side");
                 frame(context);
+                pointAtVault(context);
+                screenshot(context, "scan-marks-hover");
+                context.getInput().setCursorPos(0, 0);
+                context.runOnClient(client -> {
+                    ExploredViewScreen map = ClientSession.screen(client, ExploredViewScreen.class);
+                    map.enlarge(3);
+                    map.zoomTo(OPENING_SCALE);
+                });
+                context.waitTicks(10);
+                screenshot(context, "scan-marks-above");
+                context.getInput().resizeWindow(640, 480);
+                context.waitTicks(10);
+                context.runOnClient(client -> {
+                    ExploredViewScreen map = ClientSession.screen(client, ExploredViewScreen.class);
+                    map.enlarge(2);
+                    map.zoomTo(OPENING_SCALE);
+                });
+                context.waitTicks(10);
+                screenshot(context, "scan-marks-small");
                 close(context);
             } finally {
                 release();
             }
         }
+    }
+
+    /** Puts the pointer on the vault's arrow, the small fill of its colour. */
+    private static void pointAtVault(ClientGameTestContext context) {
+        double[] at = context.computeOnClient(client -> {
+            ExploredViewScreen map = ClientSession.screen(client, ExploredViewScreen.class);
+            int colour = ScannerLook.current().finds().vaultMarkColor();
+            ClientChecks.Box box = DrawnText.frame(map, -1, -1).fills().stream()
+                    .filter(fill -> fill.color() == colour)
+                    .map(DrawnText.Fill::box)
+                    .filter(fill -> fill.width() <= 5 && fill.height() <= 5)
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no vault mark to point at"));
+            int scale = client.getWindow().getGuiScale();
+            return new double[] {(box.x() + 0.5) * scale, (box.y() + 0.5) * scale};
+        });
+        context.getInput().setCursorPos(at[0], at[1]);
+        context.waitTicks(3);
     }
 
     private static void open(
@@ -173,11 +219,15 @@ public class ScanMarksScenario extends EvidenceScenario {
             ScannerPods.fit(server, player, pod, ComponentTrack.LISTENER, 1);
             ScannerPods.fit(server, player, pod, ComponentTrack.FOSSIL_SENSOR, 1);
             pod.setFuel(100f);
-            Entity stand = TestEntities.create(EntityTypes.ARMOR_STAND, one);
-            stand.setNoGravity(true);
-            stand.setPos(moverFeet());
-            one.addFreshEntity(stand);
-            MOVER.set(stand);
+            List<Entity> stands = new ArrayList<>();
+            for (BlockPos at : List.of(new BlockPos(0, FEET_Y, -6), BESIDE)) {
+                Entity stand = TestEntities.create(EntityTypes.ARMOR_STAND, one);
+                stand.setNoGravity(true);
+                stand.setPos(Vec3.atBottomCenterOf(at));
+                one.addFreshEntity(stand);
+                stands.add(stand);
+            }
+            MOVERS.set(stands);
             if (!player.startRiding(pod)) {
                 throw new AssertionError("the player could not mount the pod");
             }
@@ -191,7 +241,7 @@ public class ScanMarksScenario extends EvidenceScenario {
                         && client.player.getVehicle() instanceof PodEntity pod
                         && pod.onGround()
                         && VoidBelow.sensed(pod).isPresent()
-                        && !PodListening.heard(pod).isEmpty());
+                        && PodListening.heard(pod).size() == 2);
         context.waitTicks(ScannerTuning.DEFAULT.rescanTicks() + 2);
     }
 }

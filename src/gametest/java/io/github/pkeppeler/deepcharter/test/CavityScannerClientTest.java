@@ -195,7 +195,7 @@ public class CavityScannerClientTest implements FabricClientGameTest {
                 layout -> ScannerHud.drawInWindow(graphics, client, layout.scanner()),
                 () -> ScannerHud.extract(graphics, DeltaTracker.ZERO)));
         String where = seated.isPresent() ? "in the cockpit's window" : "on the plain panel";
-        String label = "VOID " + FALL;
+        String label = "VOID %s M".formatted(FALL);
         List<String> problems = new ArrayList<>();
         Optional<DrawnText.Drawn> drawn =
                 frame.text().stream().filter(text -> text.text().equals(label)).findFirst();
