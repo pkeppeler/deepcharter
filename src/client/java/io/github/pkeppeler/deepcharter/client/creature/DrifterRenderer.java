@@ -54,8 +54,8 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
 
     /**
      * The light of this frame. The flare grows with the swell and flickers on the clock of the loops, so its beat never
-     * quickens with the swell or as that sinks back. Once the drifter hears nothing the flare goes out and its own light sinks, so that
-     * going quiet is seen to work before the swell sinks.
+     * quickens with the swell or as that sinks back. Once the drifter hears nothing the flare goes out and its own
+     * light sinks, so that going quiet is seen to work before the swell sinks.
      */
     private void light(DrifterRenderState state) {
         DrifterAssets.Motions motion = motionsOf(state);

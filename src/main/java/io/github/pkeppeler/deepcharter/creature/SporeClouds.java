@@ -94,8 +94,7 @@ public final class SporeClouds {
     /** Lets a cloud out at {@code center} that reaches {@code radius} blocks. */
     public static void release(ServerLevel level, Vec3 center, double radius) {
         CLOUDS.add(new Cloud(level.dimension(), center, radius, level.getGameTime(), new HashMap<>()));
-        // Here and not at age 0 of the tick: a blow lands between two ticks of the level, which then never sees that
-        // age.
+        // Not at age 0 of the tick: a blow lands between two ticks of the level, which then never sees it.
         showEdge(level, center, radius);
         RELEASED.invoker().onReleased(level, center, radius);
     }
