@@ -149,7 +149,7 @@ if [[ $need_gradle -eq 1 ]]; then
 else
   echo "pre-push: no Gradle input changed in the pushed range, skipping the Gradle checks and gate checks (CI runs them)" >&2
 fi
-# shellcheck runs beside the tool tests (it is one core for seconds); its output is shown after theirs.
+# The shell lint runs beside the tool tests (it takes one core for seconds); its output is shown after theirs.
 shellcheck_pid=
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck_log=$(mktemp)
