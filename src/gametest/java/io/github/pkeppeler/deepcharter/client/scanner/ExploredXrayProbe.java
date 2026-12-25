@@ -68,6 +68,11 @@ public final class ExploredXrayProbe {
         ClientExplored.show(level);
     }
 
+    /** Tilts the view by {@code degrees}, to look farther down. */
+    public static void tilt(ExploredViewScreen screen, int degrees) {
+        of(screen).turn(0, 2 * degrees);
+    }
+
     /** Turns the view by {@code degrees}. */
     public static void turn(ExploredViewScreen screen, int degrees) {
         of(screen).turn(2 * degrees, 0);

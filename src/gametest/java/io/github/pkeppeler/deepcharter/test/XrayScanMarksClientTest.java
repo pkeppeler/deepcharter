@@ -47,6 +47,15 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
     /** The find of the scene: 5 ahead of the pod, which faces south, and 1 down. */
     private static final int FIND_AHEAD = 5;
 
+    /** More steps of the wheel than the view has to its nearest. */
+    private static final int CLOSER = 20;
+
+    /** Degrees from the first look, which is a little down, to one steeply up. */
+    private static final int LOOK_UP = 90;
+
+    /** The farthest a gap's edge may lie from its column, in GUI pixels. */
+    private static final int GAP_REACH = 30;
+
     private static final String VAULT_LINE = "VAULT: SEE THE FLAT MAP (X)";
 
     @Override
@@ -215,20 +224,28 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
                                 && Math.abs(box.y() - foot) <= 2),
                 "a gap has a bar at its floor " + foot + ", and not " + drawn);
         require(drawn.size() == 3, "a gap is three lines, and not " + drawn);
-        // From close over the pod the floor, and then the roof as well, lie behind the eye.
+        // Looked up at from close under the pod, the floor lies behind the eye and the roof before it.
         context.runOnClient(client -> {
-            for (int up = 0; up < 12; up++) {
-                map.look(pod.getX(), pod.getY() - 2 * up, pod.getZ());
-                for (ClientChecks.Box box :
-                        fillsNow(map, ScannerLook.current().cavity().edgeColor())) {
-                    int middle = map.onScreen(pod.below(1)).left();
-                    require(
-                            middle < 0
-                                    || Math.abs(box.x() + box.width() / 2 - middle)
-                                            <= map.mapArea().width() / 4,
-                            "looking at " + 2 * up + " under the pod a gap's line is far from its column: " + box);
-                }
+            int[] middle = map.middle();
+            for (int i = 0; i < CLOSER; i++) {
+                map.mouseScrolled(middle[0], middle[1], 0, 1);
             }
+            ExploredXrayProbe.tilt(map, -LOOK_UP);
+            map.moveTo(pod);
+            BlockPos floor = pod.below(ScanMarksScenario.FALL + 2);
+            require(map.onScreen(floor).left() < 0, "the test should have the floor at " + floor + " behind the eye");
+            List<ClientChecks.Box> close =
+                    fillsNow(map, ScannerLook.current().cavity().edgeColor());
+            require(close.size() == 2, "the floor is behind the eye, so the two edges alone show: " + close);
+            for (ClientChecks.Box box : close) {
+                require(
+                        box.x() >= middle[0] - GAP_REACH && box.right() <= middle[0] + GAP_REACH,
+                        "a gap's edge lies far from its column at " + middle[0] + ": " + box);
+            }
+            ExploredXrayProbe.tilt(map, LOOK_UP);
+            // Shown anew it is as far off as the flat view was.
+            map.show3d(false);
+            map.show3d(true);
             map.moveTo(pod);
         });
     }
