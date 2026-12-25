@@ -28,9 +28,9 @@ import net.minecraft.resources.Identifier;
 /**
  * Evidence scenario "handbook-task-cue" for #1413: a new player's handbook, open on chapter 1's map in the default
  * window, with the mouse away and then on the second step. The steps a click opens carry a chevron and light under the
- * mouse; chapter 2's map, only previewed, carries neither. Then, for #1425, the index card at rest and with the mouse
- * on its first item's icon: the item carries the same chevron and lights the same way. A made-up step asking for three
- * items with long counts, one an any-of slot, shows the items wrapping so every chevron stays on the card. Last, at
+ * mouse; chapter 2's map, only previewed, carries neither. Then, for #1425, the index card of a made-up step at rest and
+ * with the mouse on its first item's icon: the item carries the same chevron and lights the same way. The step asks for three
+ * items with long counts, one an any-of slot, so the items wrap and every chevron stays on the card. Last, at
  * GUI scale 4, where the window has no room for the catalogue, the chevron is in disabled ink, and the mouse on the
  * item shows why instead of lighting it. The screenshot does not show the system cursor, so the pointing hand is not
  * in the stills.
@@ -89,11 +89,14 @@ public class HandbookTaskCueScenario extends EvidenceScenario {
                     ZOOM_WIDTH,
                     ZOOM_HEIGHT);
 
-            Box count = context.computeOnClient(client -> DrawnText.of(screen).stream()
+            // No step of chapter 1 asks for a counted item since #2218, so the card is read off the made-up chapter
+            // below.
+            HandbookScreen wrap = show(context, wrappingPages(), 1);
+            Box count = context.computeOnClient(client -> DrawnText.of(wrap).stream()
                     .filter(drawn -> drawn.text().matches("\\d+/\\d+"))
                     .map(DrawnText.Drawn::box)
                     .findFirst()
-                    .orElseThrow(() -> new AssertionError("chapter 1's index card draws no counted item")));
+                    .orElseThrow(() -> new AssertionError("the index card draws no counted item")));
             ClientCursor.moveTo(context, AWAY, AWAY);
             hold(context);
             screenshot(context, "card-item");
@@ -107,7 +110,6 @@ public class HandbookTaskCueScenario extends EvidenceScenario {
             screenshot(context, "card-item-hover");
             zoomCard(context, "card-item-hover", count);
 
-            HandbookScreen wrap = show(context, wrappingPages(), 1);
             ClientCursor.moveTo(context, AWAY, AWAY);
             hold(context);
             screenshot(context, "card-items-wrap");
@@ -121,7 +123,7 @@ public class HandbookTaskCueScenario extends EvidenceScenario {
                     card.width() + 2 * CARD_MARGIN,
                     card.height() + 2 * CARD_MARGIN);
 
-            HandbookScreen small = open(context, 1);
+            HandbookScreen small = show(context, wrappingPages(), 1);
             context.runOnClient(client -> {
                 Window window = client.getWindow();
                 window.setGuiScale(SMALL_GUI_SCALE);
@@ -132,7 +134,7 @@ public class HandbookTaskCueScenario extends EvidenceScenario {
                         .filter(drawn -> drawn.text().matches("\\d+/\\d+"))
                         .map(DrawnText.Drawn::box)
                         .findFirst()
-                        .orElseThrow(() -> new AssertionError("chapter 1's index card draws no counted item")));
+                        .orElseThrow(() -> new AssertionError("the index card draws no counted item")));
                 ClientCursor.moveTo(context, AWAY, AWAY);
                 hold(context);
                 screenshot(context, "card-item-disabled");
