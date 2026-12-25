@@ -179,8 +179,8 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
 
     /**
      * A tag ingredient lists only the items the campaign world yields (#1263, ADR 0093): "any planks" shows salvage
-     * timber, which salvage crates drop, and oak, and not jungle or pale oak, which the world has none of. Resolved with the world's tags, as
-     * the real catalogue is.
+     * timber, which salvage crates drop, and oak, and not jungle or pale oak, which the world has none of. Resolved
+     * with the world's tags, as the real catalogue is.
      */
     private static void aTagIngredientListsOnlyObtainableItems(Minecraft client) {
         ClientLevel level = Objects.requireNonNull(client.level, "a world is loaded");
