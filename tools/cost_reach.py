@@ -3,11 +3,13 @@
 
 Usage: tools/py tools/cost_reach.py <base rev> <branch rev>
        tools/py tools/cost_reach.py --covers "<band> ..." <base rev> <branch rev>
+       tools/py tools/cost_reach.py --dirty <branch rev>
        tools/py tools/cost_reach.py --table
 
 The first prints `<window world>\\t<reached|not reached>\\t<why>` for each band, which tools/cost-pair.sh measures and
 tools/cost_pair.py judges by. --covers exits 0 when the bands named (`layer_1`, a window's world without `campaign_`)
-hold every band reached, else 1 naming the missing ones: the merge gate asks it of a body line. --table prints what this
+hold every band reached, else 1 naming the missing ones: the merge gate asks it of a body line. --dirty prints every
+band as reached, for a branch tree with uncommitted changes, which no commit shows. --table prints what this
 checkout's files reach, one a line, which is committed as src/gametest/resources/cost-reach.tsv: CostReachTest holds what
 the running game resolves for each window against it, so the walk below is not its own judge.
 
@@ -19,6 +21,10 @@ Too wide costs an hour of measuring; too narrow lets a dearer band through. So e
   It narrows in two places only. A field called `noise` names a noise when there is one of that id. The biomes of
   `deepcharter:bands` are kept to the window's rows; another biome source, a key it does not know in that one, or an
   edge off the 16-block grid keeps them all.
+- Vanilla carves every chunk of every world from the biome at y 0 (NoiseBasedChunkGenerator, 26.3), whatever rows the
+  world has. So a carver, and all it names, is in every window.
+- A biome is its own band's alone only while nothing but its `features` differ. Any other key, and a biome added or
+  dropped, reaches every band: carving reads the biome at y 0, and the surface rules blur a band's edge into the next.
 - Both trees are walked, so a file only the base refers to, a deleted or a renamed one counts.
 - A changed file reaches every band when the walk places it in no window, when it is no JSON (a structure's own
   references are not read), when it is a tag (Java names tags) or lies outside the mod's own namespaces (a vanilla
@@ -57,6 +63,7 @@ TEST_JAVA = "src/gametest/java/io/github/pkeppeler/deepcharter/test"
 PRESET = "src/gametest/templates/world_preset/flat_all_dimensions.json"
 COST_TEST = f"{TEST_JAVA}/CampaignCostTest.java"
 STEPS = "src/gametest/resources/campaign_decoration_steps.tsv"
+BIOME = re.compile(r"src/(?:main|gametest)/resources/data/[^/]+/worldgen/biome/.+\.json")
 # What reaches every band though the walk never meets it, by glob (`*` spans `/`), with why.
 WIDE = {
     "src/main/java/*/mixin/*": "a mixin can change any code of the game",
@@ -170,7 +177,7 @@ class Walk:
         if not self.windows:
             raise Unreadable(f"no `new Window(<band>, \"<world>\", \"<floor>\")` in {COST_TEST}")
         self.by_id = {}
-        shared = []
+        shared = {}
         for path in sorted(tree.entries):
             match = DATA.fullmatch(path)
             if not match:
@@ -182,7 +189,9 @@ class Walk:
                 self._name(f"{namespace}:{rest}", path)
                 # Read for every world whatever names it: the structure sets, and what replaces a vanilla file.
                 if namespace not in OWN or inner.startswith("worldgen/structure_set/"):
-                    shared.append(path)
+                    shared[path] = "a file read for every world"
+                elif inner.startswith("worldgen/carver/"):
+                    shared[path] = "vanilla carves every world from the biome at y 0"
             elif folder == "structure":
                 self._name(f"{namespace}:{rest}", path)
             elif folder == "tags" and inner.startswith(GENERATION):
@@ -194,8 +203,8 @@ class Walk:
         self.parents = {}
         for window, floor in self.windows.items():
             seen = self.parents[window] = {}
-            for path in shared:
-                self._follow(seen, [path], "a file read for every world")
+            for path, why in shared.items():
+                self._follow(seen, [path], why)
             for world in (window, floor):
                 self._world(seen, world)
 
@@ -283,6 +292,20 @@ def biomes_in(source, low, high):
     return [*held, source["unbuilt"]] if unbuilt > 0 else held
 
 
+def biome_beyond_features(path, base, branch):
+    """Why a changed biome is more than its own band's: a key but `features` that differs. None when there is none."""
+    if path not in base.entries or path not in branch.entries:
+        return "a biome added or dropped"
+    old, new = (
+        {key: json.dumps(value, sort_keys=True) for key, value in json.loads(tree.read(path)).items()}
+        for tree in (base, branch)
+    )
+    key = next((k for k in sorted({*old, *new}) if k != "features" and old.get(k) != new.get(k)), None)
+    if key == "carvers":
+        return "its `carvers` differ, and vanilla carves every world from the biome at y 0"
+    return key and f"its `{key}` differs, and generation reads a biome outside its own rows too"
+
+
 def cost_globs():
     lines = (ROOT / "tools/cost-paths.txt").read_text(encoding="utf-8").splitlines()
     return [line for line in lines if line.strip() and not line.startswith("#")]
@@ -354,7 +377,8 @@ def reach(base, branch):
     try:
         walks = [Walk(base), Walk(branch)]
         moved = moved_steps(base, branch)
-    except (Unreadable, UnicodeDecodeError) as e:
+        wide = {p: why for p in changed if BIOME.fullmatch(p) and (why := biome_beyond_features(p, base, branch))}
+    except (Unreadable, UnicodeDecodeError, ValueError, AttributeError) as e:
         return all_of(f"every band: a tree cannot be read: {e}")
     if moved:
         return all_of(f"every band: a placed feature moved in {STEPS} ({' '.join(moved.split())}), which reseeds it")
@@ -366,6 +390,8 @@ def reach(base, branch):
         if found is None:
             continue
         held, why = found
+        if held != EVERY and path in wide:
+            held, why = EVERY, wide[path]
         if held == EVERY:
             return all_of(f"every band: {path}: {why}")
         count += 1
@@ -411,12 +437,16 @@ def main(argv):
         if args == ["--table"]:
             sys.stdout.write(table(FolderTree(ROOT)))
             return 0
+        if len(args) == 2 and args[0] == "--dirty":
+            for window in windows_of(GitTree(args[1])):
+                print(f"{window}\treached\tevery band: the branch tree has uncommitted changes, which no commit shows")
+            return 0
         named = None
         if len(args) == 4 and args[0] == "--covers":
             named = set(args[1].split())
             args = args[2:]
         if len(args) != 2 or args[0].startswith("-"):
-            print("usage: tools/py tools/cost_reach.py [--covers \"<band> ...\"] <base rev> <branch rev> | --table", file=sys.stderr)
+            print("usage: tools/py tools/cost_reach.py [--covers \"<band> ...\"] <base rev> <branch rev> | --dirty <rev> | --table", file=sys.stderr)
             return 2
         found = reach(GitTree(args[0]), GitTree(args[1]))
     except (Unreadable, UnicodeDecodeError) as e:

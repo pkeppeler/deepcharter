@@ -26,7 +26,7 @@ not hold is not judged, whatever the others read. Without <reach> every band is 
 
 Each band prints the scatter of its pairs (the sd of the log ratios) and its standard error (sd / sqrt(pairs)). When
 LIMIT lies within one standard error of the mean, the line says so and how many pairs, at this scatter, would put it
-outside. That is advice: the verdict is the rule above either way.
+outside. That takes a new run: --resume holds a run to the pairs it began with. It is advice: the verdict is the rule above either way.
 
 Exit status: 0 when every band is within, 1 when one is over, 2 when the pools cannot be judged (too few or an odd
 number of pairs, pools that do not pair, a band the branch lost, no reference). Every band's line prints first.
@@ -182,7 +182,9 @@ def closeness(logs, limit):
         return ""
     # The fewest pairs, an even number, whose standard error is under the distance.
     needed = 2 * (math.floor((sd / distance) ** 2 / 2) + 1) if distance else math.inf
-    settle = f"about {needed} pairs would settle it" if needed <= SETTLE_MOST else f"over {SETTLE_MOST} pairs to settle it"
+    settle = f"a new run of about {needed} pairs would settle it"
+    if needed > SETTLE_MOST:
+        settle = f"no run of {SETTLE_MOST} pairs or fewer would settle it"
     return f"; {limit:.2f}x is within one standard error of the mean, {settle} at this scatter"
 
 

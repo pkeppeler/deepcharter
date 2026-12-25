@@ -8,7 +8,7 @@
 # tool prints the bands, so there they were cut off, and it is refused. Returns 1 on that, on a missing band and on any
 # doubt, the reason in $cost_doubt. check_cost_pair has fetched origin/main and the head by then (cost_pr_untouched).
 cost_line_covers() {
-  local verdict=$1 measured=$2 tools had bands base missing status=0
+  local verdict=$1 measured=$2 tools had bands base missing errors reason status=0
   tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
   if [[ ! $verdict =~ ^(every\ band\ within,\ [0-9]+\ pairs\ against\ [0-9a-f]+|over),\ judged((\ [a-z0-9_]+)+) ]]; then
     had=$(git ls-tree --full-tree --name-only "$measured" -- tools/cost_reach.py 2>/dev/null) \
@@ -19,12 +19,15 @@ cost_line_covers() {
   bands=${BASH_REMATCH[2]# }
   base=$(git merge-base --all origin/main "$measured" 2>/dev/null) || base=
   [[ $base =~ ^[0-9a-f]{40}$ ]] || { cost_doubt="found no single merge base of origin/main and $measured"; return 1; }
-  missing=$("$tools/py" "$tools/cost_reach.py" --covers "$bands" "$base" "$measured" 2>/dev/null) || status=$?
+  errors=$(mktemp) || { cost_doubt="could not create a temporary file"; return 1; }
+  missing=$("$tools/py" "$tools/cost_reach.py" --covers "$bands" "$base" "$measured" 2>"$errors") || status=$?
+  reason=$(tail -n 1 "$errors")
+  rm -f "$errors"
   [[ $status -ne 0 ]] || return 0
   if [[ $status -eq 1 && -n $missing ]]; then
     cost_doubt="it judged $bands, and the change also reaches ${missing//$'\n'/; }: run tools/cost-pair.sh again and paste its line"
   else
-    cost_doubt="tools/cost_reach.py could not work out what the change reaches (exit $status)"
+    cost_doubt="tools/cost_reach.py could not work out what the change reaches (exit $status): $reason"
   fi
   return 1
 }

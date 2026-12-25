@@ -93,6 +93,9 @@ S
 cat >"$repo/tools/cost_reach.py" <<'S'
 import os, sys
 print(*sys.argv[1:], file=open(os.environ["STUB_LOG"] + ".reach", "a"))
+if sys.argv[1] == "--dirty":
+    print("campaign_layer_1\treached\tevery band: uncommitted changes")
+    sys.exit()
 if "STUB_REACH" in os.environ:
     lines = open(os.environ["STUB_REACH"]).read()
     print(lines, end="")
@@ -471,7 +474,8 @@ rm -f "$work"/pools/*.tmp
 echo dirty >"$repo/side"
 run 0 --pairs 2
 has "a dirty tree gets no body line" "uncommitted changes, so there is no body line"
-same "and asks for no reach narrower than every band" "$(tail -n 1 "$work/log.reach")" "$branch_sha $branch_sha"
+same "and asks for no reach narrower than every band" "$(tail -n 1 "$work/log.reach")" "--dirty $branch_sha"
+has "and says why beside the band" "campaign_layer_1: reached: every band: uncommitted changes"
 echo branch >"$repo/side"
 
 echo old >"$work/pools/base.tsv"

@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import cost_reach as c  # noqa: E402
 from git_env import clean_env  # noqa: E402
+from test_cost_paths import LITERAL_OR_COMMENT  # noqa: E402
 
 MAIN = "src/main/resources/data"
 GAMETEST = "src/gametest/resources/data"
@@ -137,11 +138,33 @@ class ReachTest(unittest.TestCase):
 
     def test_each_kind_of_reference_is_followed_to_its_band_alone(self):
         for path in (
-            "biome/one", "placed_feature/ores", "feature/ore", "block_state_provider/rock", "carver/ravine", "feature/keyed",
+            "placed_feature/ores", "feature/ore", "block_state_provider/rock", "feature/keyed",
         ):
             with self.subTest(path):
                 self.assertEqual(self.reached({f"{GEN}/{path}.json": {"changed": 1}}), L1)
         self.assertEqual(self.reached({f"{GEN}/feature/growth.json": {"changed": 1}}), {"campaign_surface"})
+        one = {**self.base_files[f"{GEN}/biome/one.json"], "features": [[], ["deepcharter:ores"]]}
+        self.assertEqual(self.reached({f"{GEN}/biome/one.json": one}), L1)
+
+    def test_a_carver_and_all_it_names_reach_every_window(self):
+        # Vanilla carves every world from the biome at y 0, so which band's biome names the carver says nothing.
+        ravine = f"{GEN}/carver/ravine.json"
+        base = {**self.base_files, ravine: {"state": "deepcharter:rubble"}, f"{GEN}/block_state_provider/rubble.json": {}}
+        for path in (ravine, f"{GEN}/block_state_provider/rubble.json"):
+            with self.subTest(path):
+                found = self.reach({path: {"changed": 1}}, base=base)
+                self.assertEqual({w for w, (is_reached, _) in found.items() if is_reached}, ALL)
+                self.assertIn("vanilla carves every world from the biome at y 0", found["campaign_layer_2"][1])
+
+    def test_a_biome_that_differs_beyond_its_features_reaches_every_band(self):
+        path = f"{GEN}/biome/one.json"
+        one = self.base_files[path]
+        self.every("`carvers` differ, and vanilla carves every world", {path: {**one, "carvers": []}})
+        self.every("`temperature` differs", {path: {**one, "temperature": 0.5}})
+        self.every("`carvers` differ", {path: {"features": one["features"]}})
+        base = {**self.base_files, path: {**one, "temperature": 1}}
+        self.every("`temperature` differs", {path: {**one, "temperature": True}}, base=base)
+        self.every("a biome added or dropped", {}, drop=[path])
 
     def test_a_tag_of_features_is_followed(self):
         self.assertEqual(self.reached({f"{GEN}/feature/deep.json": {"changed": 1}}), {"campaign_layer_2"})
@@ -180,29 +203,30 @@ class ReachTest(unittest.TestCase):
         self.assertEqual(self.reached({f"{GEN}/feature/orphan.json": {"changed": 1}}, base=base), ALL)
 
     def test_an_added_file_is_placed_by_the_branch_and_a_dropped_one_by_the_base(self):
+        one = self.base_files[f"{GEN}/biome/one.json"]
         added = {
-            f"{GEN}/biome/one.json": {"features": [["deepcharter:ores", "deepcharter:more"]]},
+            f"{GEN}/biome/one.json": {**one, "features": [["deepcharter:ores", "deepcharter:more"]]},
             f"{GEN}/placed_feature/more.json": {"feature": "deepcharter:ore"},
         }
         self.assertEqual(self.reached(added), L1)
-        dropped = {f"{GEN}/biome/one.json": {"features": [[]], "carvers": []}}
-        self.assertEqual(self.reached(dropped, drop=[f"{GEN}/carver/ravine.json"]), L1)
+        dropped = {f"{GEN}/biome/one.json": {**one, "features": [[]]}}
+        self.assertEqual(self.reached(dropped, drop=[f"{GEN}/placed_feature/ores.json"]), L1)
 
     def test_a_file_only_the_base_refers_to_counts(self):
-        # The branch takes the carver out of biome two and changes the carver, which only layer 1 names now.
-        base = {**self.base_files, f"{GEN}/biome/two.json": {"carvers": ["deepcharter:ravine"]}}
-        change = {f"{GEN}/carver/ravine.json": {"changed": 1}, f"{GEN}/biome/two.json": {"carvers": []}}
+        # The branch takes the ore out of biome two and changes the ore, which only layer 1 names now.
+        base = {**self.base_files, f"{GEN}/biome/two.json": {"features": [["deepcharter:ores"]]}}
+        change = {f"{GEN}/feature/ore.json": {"changed": 1}, f"{GEN}/biome/two.json": {"features": []}}
         self.assertEqual(self.reached(change, base=base), {"campaign_layer_1", "campaign_layer_2"})
 
     def test_a_renamed_file_is_both_of_its_names(self):
-        old = f"{GEN}/carver/ravine.json"
+        old = f"{GEN}/feature/ore.json"
         moved = {
-            f"{GEN}/carver/gully.json": self.base_files[old],
-            f"{GEN}/biome/one.json": {"features": [["deepcharter:ores"]], "carvers": ["deepcharter:gully"]},
+            f"{GEN}/feature/seam.json": self.base_files[old],
+            f"{GEN}/placed_feature/ores.json": {"feature": "deepcharter:seam"},
         }
         self.assertEqual(self.reached(moved, drop=[old]), L1)
         # Renamed and named by nothing: not placed.
-        self.every("no window's world", {f"{GEN}/carver/gully.json": self.base_files[old]}, drop=[old])
+        self.every("no window's world", {f"{GEN}/feature/seam.json": self.base_files[old]}, drop=[old])
 
     def test_two_bands_changed_are_both_reached_and_the_third_says_why_not(self):
         found = self.reach({f"{GEN}/feature/ore.json": {"a": 1}, f"{GEN}/biome/two.json": {"features": []}})
@@ -274,7 +298,7 @@ class ReachTest(unittest.TestCase):
         source = bands_source(layers=bands_source()["layers"][:1])
         dimension = {"type": "x:y", "generator": {"biome_source": source}}
         base = {**self.base_files, f"{MAIN}/minecraft/dimension/overworld.json": dimension}
-        self.assertEqual(self.reached({f"{GEN}/biome/unbuilt.json": {"a": 1}}, base=base), {"campaign_layer_2"})
+        self.assertEqual(self.reached({f"{GEN}/biome/unbuilt.json": {"features": [[]]}}, base=base), {"campaign_layer_2"})
 
     def test_a_feature_that_moves_in_its_step_reaches_every_band_and_a_new_line_does_not(self):
         ore = {f"{GEN}/feature/ore.json": {"changed": 1}}
@@ -302,6 +326,11 @@ class ReachTest(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(c.main(["x", "--covers", "layer_1", old, "nowhere"]), 2)
             self.assertEqual(c.main(["x", old]), 2)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(c.main(["x", "--dirty", new]), 0)
+        lines = [line.split("\t") for line in out.getvalue().splitlines()]
+        self.assertEqual({line[0] for line in lines if line[1] == "reached" and "uncommitted" in line[2]}, ALL)
 
 
 class ThisTreeTest(unittest.TestCase):
@@ -318,26 +347,57 @@ class ThisTreeTest(unittest.TestCase):
         for band in ("surface", "layer_1", "layer_2", "layer_3", "layer_4"):
             self.assertIn(band, bands)
 
-    def test_generation_code_looks_up_no_worldgen_entry_but_the_campaigns_settings(self):
-        # A registry entry Java asks for by name is in no file the walk reads. StrataPrefill's is the generator's own
-        # settings, which every window holds. Another needs a root of its own in cost_reach.Walk before it goes here.
-        lookup = re.compile(r"ResourceKey\.create\(\s*Registries\.(\w+)")
-        named = set()
+    def test_generation_code_asks_for_no_entry_by_name_that_the_walk_misses(self):
+        found = set()
         globs = c.cost_globs()
+        exempt = (c.ROOT / "tools/cost-callees-exempt.txt").read_text(encoding="utf-8")
         for file in (c.ROOT / "src/main/java").rglob("*.java"):
             path = file.relative_to(c.ROOT).as_posix()
-            if c.is_listed(path, globs):
-                named.update((file.name, registry) for registry in lookup.findall(file.read_text(encoding="utf-8")))
+            if c.is_listed(path, globs) or f"\n{path}  " in exempt:
+                found.update((file.stem, token) for token in registries_named(file.read_text(encoding="utf-8")))
         self.assertEqual(
-            named,
-            {
-                ("StrataPrefill.java", "NOISE_SETTINGS"),
-                ("LayerChain.java", "DIMENSION"),
-                ("LayerChain.java", "DIMENSION_TYPE"),
-                # A wreck's crates are given the name of their loot; nothing is rolled while a chunk generates.
-                ("ProspectorWrecks.java", "LOOT_TABLE"),
-            },
+            found,
+            set(NAMED),
+            "a registry entry Java asks for by name is in no file tools/cost_reach.py reads: give it a root in"
+            " cost_reach.Walk, or say here why it needs none",
         )
+
+    def test_each_spelling_of_a_lookup_is_seen(self):
+        for source, token in {
+            "ResourceKey.create(Registries.FEATURE, id)": "FEATURE",
+            "ResourceKey.create(\n    Registries\n        .FEATURE, id)": "FEATURE",
+            "access.lookupOrThrow(Registries.FEATURE).getValue(Identifier.parse(x))": "FEATURE",
+            "ResourceKey<Registry<Feature>> registryKey = Registries.FEATURE; ResourceKey.create(registryKey, id)": "FEATURE",
+            "import static net.minecraft.core.registries.Registries.FEATURE;": "FEATURE",
+            "import static net.minecraft.core.registries.Registries.*;": "*",
+            "FeatureUtils.createKey(\"ore\")": "createKey",
+            "import static net.minecraft.data.worldgen.features.FeatureUtils.createKey;": "createKey",
+        }.items():
+            with self.subTest(source):
+                self.assertEqual(registries_named(source), {token})
+        for source in ("BuiltInRegistries.FEATURE_TYPE", "TagKey.create(Registries.BLOCK, id)", "// Registries.FEATURE"):
+            with self.subTest(source):
+                self.assertEqual(registries_named(source), set())
+
+
+# Registries whose entries are code, so no data file holds one.
+CODE = {"BLOCK", "ITEM", "ENTITY_TYPE"}
+# Each other registry that generation code, or an exempt class it calls, names today, with why the walk needs no root for it.
+NAMED = {
+    ("StrataPrefill", "NOISE_SETTINGS"): "the campaign's own settings, which every window's generator names",
+    ("StrataRule", "NOISE"): "the codec of a noise that the rule's data names",
+    ("LayerChain", "DIMENSION"): "a level's key: which layer a level is",
+    ("LayerChain", "DIMENSION_TYPE"): "a level's rows: a window has a type of its own, and a shipped type reaches every band",
+    ("PendingStructures", "DIMENSION"): "a level's key, read from saved data",
+    ("ProspectorWrecks", "LOOT_TABLE"): "the name of a crate's loot, which no generating chunk rolls",
+}
+
+
+def registries_named(source):
+    """The registries that Java names, in any spelling, and `createKey` for vanilla's helpers that name one themselves."""
+    code = LITERAL_OR_COMMENT.sub(" ", source)
+    tokens = set(re.findall(r"\bRegistries\s*\.\s*(\w+|\*)", code)) - CODE
+    return tokens | set(re.findall(r"\bcreateKey\b", code))
 
 
 if __name__ == "__main__":

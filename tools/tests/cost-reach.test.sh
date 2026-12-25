@@ -113,12 +113,12 @@ allowed "both layers, in any order"
 # A tool that fails says nothing about the reach.
 mkdir "$work/broken"
 cp -R "$root/tools" "$work/broken/tools"
-echo 'import sys; sys.exit(3)' >"$work/broken/tools/cost_reach.py"
+echo 'import sys; print("boom", file=sys.stderr); sys.exit(3)' >"$work/broken/tools/cost_reach.py"
 cp "$root/.python-version" "$work/broken/"
 real_root=$root
 root=$work/broken
 gate "$within, judged layer_1 layer_3"
-refused "a tool that fails" "could not work out what the change reaches (exit 3)"
+refused "a tool that fails" "could not work out what the change reaches (exit 3): boom"
 root=$real_root
 
 [[ $failures -eq 0 ]] || { echo "$failures failed"; exit 1; }

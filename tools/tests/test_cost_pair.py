@@ -200,13 +200,13 @@ class CostPairTest(unittest.TestCase):
         (line,), over = judged(0.95, 1.13)
         self.assertFalse(over)
         self.assertIn("sd of log 0.091, standard error 0.029; 1.05x is within one standard error of the mean", line)
-        self.assertIn("about 48 pairs would settle it at this scatter", line)
+        self.assertIn("a new run of about 48 pairs would settle it at this scatter", line)
         # The verdict does not ease on the far side of the limit.
         (line,), over = judged(0.97, 1.15)
         self.assertTrue(over)
         self.assertIn("within one standard error", line)
         (line,), _ = judged(0.95, 1.1604)
-        self.assertIn("over 200 pairs to settle it", line)
+        self.assertIn("no run of 200 pairs or fewer would settle it", line)
         (line,), _ = judged(0.99, 1.01)
         self.assertNotIn("within one standard error", line)
 

@@ -112,10 +112,7 @@ clean=1
 # read_reach: sets $reach to tools/cost_reach.py's lines for $sha and $branch_sha, and $reached to the bands' worlds.
 read_reach() {
   local from=$sha world state
-  if [[ $clean == 0 ]]; then
-    echo "[cost-pair] the branch tree has uncommitted changes, which the reach cannot read: every band is measured"
-    from=$branch_sha
-  fi
+  [[ $clean == 1 ]] || from=--dirty
   reach=$("$here/tools/py" "$here/tools/cost_reach.py" "$from" "$branch_sha") \
     || { echo "cost-pair.sh: cannot work out the bands the change reaches" >&2; exit 2; }
   reached=()

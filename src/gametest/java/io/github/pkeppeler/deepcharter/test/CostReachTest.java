@@ -43,6 +43,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Block;
@@ -143,6 +144,19 @@ public class CostReachTest {
 
     /** The biomes the level's own generator gives a chunk, over every biome cell of the level's rows. */
     private static Set<Holder<Biome>> biomesIn(ServerLevel level) {
+        // level-height: a window is a test world cut to a band's rows, and every row it has is asked
+        return biomesBetween(level, QuartPos.fromBlock(level.getMinY()), QuartPos.fromBlock(level.getMaxY()));
+    }
+
+    /**
+     * The biomes whose carvers cut the level: {@code NoiseBasedChunkGenerator.getBiomeGenerationSettingsForCarver} asks for
+     * the biome of quart y 0 (26.3), whatever rows the level has.
+     */
+    private static Set<Holder<Biome>> biomesCarvedFrom(ServerLevel level) {
+        return biomesBetween(level, 0, 0);
+    }
+
+    private static Set<Holder<Biome>> biomesBetween(ServerLevel level, int lowestQuart, int highestQuart) {
         BiomeResolver resolver = level.getChunkSource()
                 .getGenerator()
                 .getBiomeSource()
@@ -150,8 +164,7 @@ public class CostReachTest {
         Set<Holder<Biome>> biomes = new LinkedHashSet<>();
         for (int x = -SAMPLES; x <= SAMPLES; x++) {
             for (int z = -SAMPLES; z <= SAMPLES; z++) {
-                // level-height: a window is a test world cut to a band's rows, and every row it has is asked
-                for (int y = QuartPos.fromBlock(level.getMinY()); y <= QuartPos.fromBlock(level.getMaxY()); y++) {
+                for (int y = lowestQuart; y <= highestQuart; y++) {
                     biomes.add(resolver.getNoiseBiome(
                             QuartPos.fromBlock(x * SAMPLE_STEP), y, QuartPos.fromBlock(z * SAMPLE_STEP)));
                 }
@@ -167,6 +180,9 @@ public class CostReachTest {
         collector.walk(level.dimensionTypeRegistration().unwrapKey().orElseThrow());
         collector.walk(generator);
         biomes.forEach(collector::walk);
+        for (Holder<Biome> biome : biomesCarvedFrom(level)) {
+            biome.value().getGenerationSettings().getCarvers().forEach(collector::walk);
+        }
         // Every set, not only those possible here: the game asks each of them for every world.
         level.registryAccess()
                 .lookupOrThrow(Registries.STRUCTURE_SET)
@@ -259,6 +275,8 @@ public class CostReachTest {
                     add(holder.key());
                     add(holder.value());
                 }
+                // Carvers are not the biome's own rows': filesOf asks for them where vanilla does.
+                case BiomeGenerationSettings settings -> settings.features().forEach(this::add);
                 case ResourceKey<?> key -> note(Registries.elementsDirPath(key.registryKey()), key.identifier());
                 case TagKey<?> tag -> note(Registries.tagsDirPath(tag.registry()), tag.location());
                 case HolderSet.Named<?> set -> {
