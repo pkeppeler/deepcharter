@@ -108,14 +108,12 @@ class SkipRule(unittest.TestCase):
                 self.assertTrue(self.runs("import unittest", changed))
 
     def test_the_repo_s_own_tests_that_read_docs_run(self):
+        # One verdict for both pages: a push of the two together. It reads every test in the repo, the slow part of this file.
         tests = sorted(path.name for path in (REPO / "tools/tests").glob("test_*.py"))
-        for page, readers in (("docs/lore/transmissions.md", {"test_docs.py", "test_lang_text.py"}),
-                              ("docs/design/skins.md", {"test_docs.py", "test_texture_sheet_untracked.py"})):
-            skipped, why = reads.skippable([page], tests)
-            with self.subTest(page):
-                self.assertLessEqual(readers, set(why))
-                # The point of the rule: the slow sound tests are out of a docs push. If this fails, the hook only got slower.
-                self.assertLessEqual({"test_soundgen.py", "test_first_sounds.py"}, set(skipped))
+        skipped, why = reads.skippable(["docs/lore/transmissions.md", "docs/design/skins.md"], tests)
+        self.assertLessEqual({"test_docs.py", "test_lang_text.py", "test_texture_sheet_untracked.py"}, set(why))
+        # The point of the rule: the slow sound tests are out of a docs push. If this fails, the hook only got slower.
+        self.assertLessEqual({"test_soundgen.py", "test_first_sounds.py"}, set(skipped))
 
 
 if __name__ == "__main__":

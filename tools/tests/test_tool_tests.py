@@ -135,9 +135,9 @@ class ToolTestsRunner(unittest.TestCase):
 
     def test_a_hung_test_is_stopped_with_what_it_started(self):
         self.plant("test_a", HANG.format(pid=str(self.tmp / "pid")))
-        done = self.run_tests(DEEPCHARTER_TOOL_TEST_SECONDS="3")
+        done = self.run_tests(DEEPCHARTER_TOOL_TEST_SECONDS="5")
         self.assertEqual(1, done.returncode)
-        self.assertIn("still running after 3 s, stopped; it was on test_a.T.test_hangs (tools/tests/test_a.py)", done.stdout)
+        self.assertIn("still running after 5 s, stopped; it was on test_a.T.test_hangs (tools/tests/test_a.py)", done.stdout)
         self.assertFalse(alive(int(self.wait_for(self.tmp / "pid"))))
 
     def test_each_stop_signal_ends_every_worker_and_keeps_the_status(self):

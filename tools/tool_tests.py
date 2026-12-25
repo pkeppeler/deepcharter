@@ -161,7 +161,9 @@ class Part:
 def _stop(running: list[Part]) -> None:
     for part in running:
         part.signal(signal.SIGTERM)
-    time.sleep(1)
+    deadline = time.monotonic() + 1  # for the workers to leave; what is still there then is killed
+    while time.monotonic() < deadline and any(part.process is not None and part.process.poll() is None for part in running):
+        time.sleep(0.05)
     for part in running:
         part.signal(signal.SIGKILL)
 

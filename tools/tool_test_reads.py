@@ -87,22 +87,33 @@ def _below(node: ast.expr | None, assigned: dict[str, list[ast.expr | None]], se
     return False
 
 
-def _module_files(tools: Path, name: str) -> list[Path]:
-    """Every file under tools/ that an import of `name` could mean: the tools put their own directories on sys.path."""
-    tail = Path(*name.split("."))
-    directories = [tools, *sorted(p for p in tools.rglob("*") if p.is_dir() and p.name != "__pycache__")]
-    return [found for d in directories for found in (d / f"{tail}.py", d / tail / "__init__.py") if found.is_file()]
+class Tree:
+    """The files under tools/, listed once, and each file's part, which the tests share."""
 
+    def __init__(self, tools: Path) -> None:
+        self.tools = tools
+        found = [p for p in tools.rglob("*") if "__pycache__" not in p.parts]
+        self.directories = [tools, *sorted(p for p in found if p.is_dir())]
+        self.named: dict[str, list[Path]] = {}
+        for path in sorted(p for p in found if p.is_file()):
+            self.named.setdefault(path.name, []).append(path)
+        self.read: dict[Path, tuple[Code, list[Path]]] = {}
 
-def _named_files(tools: Path, holder: Path, text: str) -> list[Path]:
-    """The files a string names: a path from the holder's directory, tools/ or the repo, or a file name anywhere under tools/."""
-    if not re.fullmatch(r"[\w./-]*[\w-]", text):
-        return []
-    found = [p for p in (holder.parent / text, tools / text, tools.parent / text) if p.is_file()]
-    if not found and Path(text).suffix:
-        found = sorted(p for p in tools.rglob(Path(text).name) if p.is_file())
-    # A script with no suffix (tools/diff-stills, a hook) is code too.
-    return [p for p in found if p.suffix in (".py", ".json", ".txt") or (not p.suffix and p.read_bytes()[:2] == b"#!")]
+    def module_files(self, name: str) -> list[Path]:
+        """Every file under tools/ that an import of `name` could mean: the tools put their own directories on sys.path."""
+        *package, last = name.split(".")
+        found = [*self.named.get(f"{last}.py", []), *(p for p in self.named.get("__init__.py", []) if p.parent.name == last)]
+        return [p for p in found if not package or package[-1] in p.parts]
+
+    def named_files(self, holder: Path, text: str) -> list[Path]:
+        """The files a string names: a path from the holder's directory, tools/ or the repo, or a file name anywhere under tools/."""
+        if not re.fullmatch(r"[\w./-]*[\w-]", text):
+            return []
+        found = [p for p in (holder.parent / text, self.tools / text, self.tools.parent / text) if p.is_file()]
+        if not found and Path(text).suffix:
+            found = self.named.get(Path(text).name, [])
+        # A script with no suffix (tools/diff-stills, a hook) is code too.
+        return [p for p in found if p.suffix in (".py", ".json", ".txt") or (not p.suffix and p.read_bytes()[:2] == b"#!")]
 
 
 def _bindings(nodes: list[ast.AST]) -> dict[str, list[ast.expr | None]]:
@@ -123,8 +134,9 @@ def _bindings(nodes: list[ast.AST]) -> dict[str, list[ast.expr | None]]:
     return bound
 
 
-def _read(path: Path, tools: Path) -> tuple[Code, list[Path]]:
+def _read(path: Path, files: Tree) -> tuple[Code, list[Path]]:
     """What one file holds, and the files it leads to."""
+    tools = files.tools
     code, further = Code(), []
     where = path.relative_to(tools.parent).as_posix()
     source = path.read_bytes()
@@ -151,7 +163,7 @@ def _read(path: Path, tools: Path) -> tuple[Code, list[Path]]:
             imports = [node.module or "", *(f"{node.module}.{alias.name}" if node.module else alias.name for alias in node.names)]
         elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skipped:
             code.strings.append((node.value, where))
-            further += _named_files(tools, path, node.value)
+            further += files.named_files(path, node.value)
             if SHELL_SCRIPT.fullmatch(node.value):
                 code.opaque = code.opaque or f"{where} names the shell script {node.value}, which this cannot follow"
             elif node.value in ALWAYS_OPAQUE:
@@ -176,12 +188,12 @@ def _read(path: Path, tools: Path) -> tuple[Code, list[Path]]:
                     code.opaque = code.opaque or f"{where} globs a pattern that is not a literal"
         for module in imports:
             if module:
-                further += _module_files(tools, module)
+                further += files.module_files(module)
     return code, further
 
 
-def code_of(test: Path, tools: Path, read: dict[Path, tuple[Code, list[Path]]]) -> Code:
-    """Everything a test's code holds; `read` keeps each file's part, which tests share."""
+def code_of(test: Path, tree: Tree) -> Code:
+    """Everything a test's code holds."""
     code = Code()
     waiting = [test]
     while waiting:
@@ -189,9 +201,9 @@ def code_of(test: Path, tools: Path, read: dict[Path, tuple[Code, list[Path]]]) 
         if path in code.files:
             continue
         code.files.add(path)
-        if path not in read:
-            read[path] = _read(path, tools)
-        part, further = read[path]
+        if path not in tree.read:
+            tree.read[path] = _read(path, tree)
+        part, further = tree.read[path]
         code.strings += part.strings
         code.globs += part.globs
         code.opaque = code.opaque or part.opaque
@@ -240,9 +252,9 @@ def skippable(changed: list[str], tests: list[str], root: Path = ROOT) -> tuple[
         other = next((path for path in changed if not is_prose(path)), "no changed path")
         return [], {test: f"the change is not prose alone ({other})" for test in tests}
     skipped, runs = [], {}
-    read: dict[Path, tuple[Code, list[Path]]] = {}
+    tree = Tree(tools)
     for test in tests:
-        reason = why_it_runs(code_of(tools / "tests" / test, tools, read), changed, root)
+        reason = why_it_runs(code_of(tools / "tests" / test, tree), changed, root)
         if reason is None:
             skipped.append(test)
         else:
