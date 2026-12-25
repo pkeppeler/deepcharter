@@ -17,8 +17,8 @@ package io.github.pkeppeler.deepcharter.pod;
  * @param crashLightVolume the crash's volume for the lightest hit, over 0 and up to 1; the heaviest plays at 1
  * @param crashLightPitch the crash's pitch for the lightest hit
  * @param crashHeavyPitch its pitch for the heaviest, above 0 and under the lightest's: a bigger hit sounds deeper
- * @param orePitchSpread how far over or under 1 the pitch of an ore dropping into the hold may fall, 0 up to 1 (#1700): a
- *                       full hold is dozens of drops, and no two sound alike
+ * @param orePitchSpread how far over or under 1 the pitch of an ore dropping into the hold may fall, 0 up to 1
+ *                       (#1700): a full hold is dozens of drops, and no two sound alike
  */
 public record PodCuesTuning(
         int overloadRepeatTicks,
