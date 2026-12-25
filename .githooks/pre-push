@@ -38,8 +38,10 @@ gradle_tasks=(compileJava compileClientJava compileGametestJava spotlessCheck ge
 need_checks=0
 gradle_log=
 changed_file=
+shellcheck_log=
 cleanup() { # an early exit must not need rm
-  [[ -z $gradle_log$changed_file ]] || rm -f ${gradle_log:+"$gradle_log"} ${changed_file:+"$changed_file"}
+  [[ -z $gradle_log$changed_file$shellcheck_log ]] \
+    || rm -f ${gradle_log:+"$gradle_log"} ${changed_file:+"$changed_file"} ${shellcheck_log:+"$shellcheck_log"}
 }
 trap cleanup EXIT
 need_gradle=0
@@ -147,17 +149,28 @@ if [[ $need_gradle -eq 1 ]]; then
 else
   echo "pre-push: no Gradle input changed in the pushed range, skipping the Gradle checks and gate checks (CI runs them)" >&2
 fi
+# shellcheck runs beside the tool tests (it is one core for seconds); its output is shown after theirs.
+shellcheck_pid=
+if command -v shellcheck >/dev/null 2>&1; then
+  shellcheck_log=$(mktemp)
+  tools/shellcheck.sh >"$shellcheck_log" 2>&1 &
+  shellcheck_pid=$!
+fi
 echo "pre-push: tool unit tests" >&2
 changed_file=$(mktemp)
 [[ $ranges_known -eq 0 ]] || printf '%s' "$changed_paths" >"$changed_file"
-tools/py tools/tool_tests.py --changed "$changed_file" \
-  || fail "tool unit tests"
+tests_rc=0
+tools/py tools/tool_tests.py --changed "$changed_file" || tests_rc=$?
 echo "pre-push: shellcheck" >&2
-if command -v shellcheck >/dev/null 2>&1; then
-  tools/shellcheck.sh || fail "shellcheck"
+shellcheck_rc=0
+if [[ -n $shellcheck_pid ]]; then
+  wait "$shellcheck_pid" || shellcheck_rc=$?
+  cat "$shellcheck_log" >&2
 else
   echo "pre-push: shellcheck not found, skipping it (CI runs it)" >&2
 fi
+[[ $tests_rc -eq 0 ]] || fail "tool unit tests"
+[[ $shellcheck_rc -eq 0 ]] || fail "shellcheck"
 if [[ $need_gradle -eq 1 ]]; then
   # The test-only, enum-switch and constant-parameter checks run java and javac from PATH and need JDK 25 (#1632); the found JDK
   # also reaches the Gradle client gate_checks.py starts. Looked up after the Gradle step, which provisions the daemon's JDK 25 into

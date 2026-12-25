@@ -182,7 +182,7 @@ check "a compile failure names its task" "yes" "$(STUB_FAIL=compile run_hook "re
 check "the time budget is printed before Gradle runs" "yes" "$(awk '/budget about [0-9]+ s warm, up to [0-9]+ s on a cold/ {b=NR} /^> Task :compileJava/ {t=NR} END {print (b && t && b < t) ? "yes" : "no"}' "$work/out")"
 check "one Gradle run covers the compiles, spotless, generateGametestModJson and the source-scanning gates" "gradlew --console=plain compileJava compileClientJava compileGametestJava spotlessCheck generateGametestModJson checkColourGate checkConstantParams checkEntityQueryGate checkEnumSwitchGate checkFixedPosGate checkInputLiteralGate checkKeepClearGate checkLang checkNullMarkedGate checkOrphanCommentGate checkRecordHolderGate" \
   "$(STUB_FAIL=none run_hook "refs/heads/b $sha refs/heads/b $zero$nl" >/dev/null; grep '^gradlew' "$work/calls")"
-check "tool unit test failure blocks" "1:5" "$(STUB_FAIL=unittest run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
+check "tool unit test failure blocks, shellcheck beside it still reported" "1:6" "$(STUB_FAIL=unittest run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
 check "tool unit test failure message names the reason" "yes" "$(grep -q 'tool unit tests failed' "$work/out" && echo yes || echo no)"
 STUB_SC_VERSION='' run_hook "refs/heads/b $sha refs/heads/b $zero$nl" >/dev/null
 check "unreadable local version warns clearly" "yes" "$(grep -q 'could not read the local shellcheck version; CI pins 0.11.0' "$work/out" && echo yes || echo no)"
