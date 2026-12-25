@@ -51,7 +51,7 @@ test_renovate_no_automerge.py 1
 test_roadmap.py 1
 test_salvage_looks.py 1
 test_screen_layout_gate.py 1
-test_soundgen.py 50
+test_soundgen.py 64
 test_stable_floats.py 6
 test_surface_seams.py 1
 test_tally.py 1
