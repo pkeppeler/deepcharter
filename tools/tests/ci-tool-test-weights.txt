@@ -62,6 +62,8 @@ test_terminal_concepts.py 1
 test_terminal_models.py 1
 test_texgen.py 12
 test_texture_packs.py 1
+test_tool_test_reads.py 3
+test_tool_tests.py 13
 test_texture_sheet_untracked.py 8
 test_translatable_args.py 2
 test_unused_check.py 5
@@ -107,6 +109,7 @@ pre-push-hook.test.sh 34
 py.test.sh 1
 readme-tour.test.sh 1
 record-evidence.test.sh 2
+record-merge-ref.test.sh 2
 server-test-lock.test.sh 31
 session-start.test.sh 40
 sound-evidence.test.sh 3

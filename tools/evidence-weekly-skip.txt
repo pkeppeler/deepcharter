@@ -4,6 +4,7 @@ arrival-road  measured 167 s, over the 150 s a job has for one scenario; stays u
 drowned-tour  measured 160 s, over the 150 s a job has for one scenario; stays until a first real run gives runner times
 explored-map  measured 252 s, over the 150 s a job has for one scenario
 first-tow  measured 226 s, over the 150 s a job has for one scenario
+fog-edges  measured 477 s, over the 150 s a job has for one scenario
 giant-fungi  measured 700 s, over the 150 s a job has for one scenario
 haul-road  measured 202 s, over the 150 s a job has for one scenario
 hollows-tour  measured 222 s, over the 150 s a job has for one scenario

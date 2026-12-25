@@ -4,11 +4,13 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -18,21 +20,28 @@ import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
+import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 
 /**
  * Evidence scenario "upgrade-tier-rules" for #1672, #1610 and #1661: a Mole's bare engine track (tier 2 locked until
- * its unit is fitted, tier 3 needing a Prospector, the rest no chassis yet); a Prospector holding tier 2 of each track,
- * whose engine row for tier 3 is the longest the screen draws (net price, the part traded in, the credit, the lift),
- * hovered for its tooltip, and its scanner track (#1507: SCAN WIDTH, the tier 4 row's price before NO CHASSIS TAKES
- * IT YET, the note); each at the default 427 wide GUI and the smallest, 320; and a Mole's pod screen with a tier
- * 3 engine swapped back to it, its tooltip naming the tier fitted, the tier it works at and what it lifts there.
+ * its unit is fitted, tier 3 needing a Prospector, the rest no chassis yet); a Prospector holding tier 2 of each
+ * track, whose engine row for tier 3 is the longest the screen draws (net price, the part traded in, the credit, the
+ * lift), hovered for its tooltip, and its scanner track (#1507: SCAN WIDTH, the tier 4 row's price before its refusal
+ * of the chassis, the note); each at the default 427 wide GUI and the smallest, 320; and a Mole's pod screen with a
+ * tier 3 engine swapped back to it, its tooltip naming the tier fitted, the tier it works at and what it lifts there.
  */
 public class UpgradeTierRulesScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
@@ -98,8 +107,8 @@ public class UpgradeTierRulesScenario extends EvidenceScenario {
                 hold(context);
                 screenshot(context, "prospector-engine-" + width);
             }
-            // #1507: the scanner's tier 4 row names its price before the refusal, the gain names its reach, and the
-            // note says tiers 4 and 5 wait for a chassis.
+            // #1507: the scanner's tier 4 row names its price before the refusal, and the gain names its reach.
+            // The note says which tiers wait for a chassis.
             for (int width : WIDTHS) {
                 UpgradeScreen screen = open(context, scene, width);
                 context.clickScreenButton("SCANNER  T2");
@@ -107,13 +116,28 @@ public class UpgradeTierRulesScenario extends EvidenceScenario {
                         context,
                         "the scanner track chosen",
                         client -> UpgradeShown.isChosen(screen, ComponentTrack.SCANNER));
-                boolean priced = context.computeOnClient(client -> screen.children().stream()
-                        .filter(CrtButton.class::isInstance)
-                        .map(button -> ((CrtButton) button).getMessage().getString())
-                        .anyMatch(label -> label.matches(".*TIER 4  \\$[0-9]+  NO CHASSIS.*")));
-                if (!priced) {
-                    throw new AssertionError("the scanner's tier 4 row should give its price before NO CHASSIS");
-                }
+                context.runOnClient(client -> {
+                    String start = Component.translatable("screen.deepcharter.upgrade.over_cap", 4, "", "")
+                            .getString()
+                            .stripTrailing();
+                    String chassis = TierRefusal.chassisName(
+                                    Chassis.smallestTaking(4).orElseThrow())
+                            .getString()
+                            .toUpperCase(Locale.ROOT);
+                    String refusals = Stream.of("needs", "needs_short")
+                            .map(form -> Pattern.quote(
+                                    Component.translatable("screen.deepcharter.upgrade.over_cap." + form, chassis)
+                                            .getString()))
+                            .collect(Collectors.joining("|"));
+                    Pattern priced = Pattern.compile(Pattern.quote(start) + "[0-9,]+  (" + refusals + ")");
+                    List<String> rows = ClientChecks.buttons(screen).stream()
+                            .map(button -> button.getMessage().getString())
+                            .toList();
+                    if (rows.stream().noneMatch(priced.asMatchPredicate())) {
+                        throw new AssertionError(
+                                "the scanner's tier 4 row should give its price before the refusal: " + rows);
+                    }
+                });
                 context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
                 hold(context);
                 screenshot(context, "prospector-scanner-" + width);

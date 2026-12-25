@@ -89,6 +89,7 @@ record Effect(double haul, double reach, double survive) {
                             MAP_ABOVE,
                             MAP_OUTLINES,
                             MAP_CREW,
+                            MAP_XRAY,
                             SCANNER,
                             LIGHTS,
                             CONSOLE,

@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
-import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -12,7 +11,9 @@ import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -20,6 +21,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -139,8 +141,16 @@ public class PodUpgradeScenario extends EvidenceScenario {
             context.waitTicks(TICKS_PER_FRAME); // tick-wait: the clip is cut at fixed frames
             frame(context);
         }
+        // The screen opens on the first track of the list.
+        context.clickScreenButton(context.computeOnClient(client -> Component.translatable(
+                        "screen.deepcharter.upgrade.track",
+                        Component.translatable("deepcharter.upgrade.track." + ComponentTrack.DRILL.id()),
+                        tier - 1)
+                .getString()));
+        ClientWait.until(
+                context, "the drill track chosen", client -> UpgradeShown.isChosen(screen, ComponentTrack.DRILL));
         hold(context, singleplayer, scene);
-        String buy = context.computeOnClient(client -> label(screen, "BUY TIER " + tier));
+        String buy = context.computeOnClient(client -> UpgradeShown.buyLabel(screen, tier));
         screenshot(context, "terminal-buy-drill");
         context.clickScreenButton(buy);
         // The server installs the part and the client's pod is told: the cutter changes with the next frame.
@@ -226,16 +236,5 @@ public class PodUpgradeScenario extends EvidenceScenario {
             }
         }
         return null;
-    }
-
-    /** The label of the button that starts with {@code prefix}. */
-    private static String label(UpgradeScreen screen, String prefix) {
-        return screen.children().stream()
-                .filter(CrtButton.class::isInstance)
-                .map(button -> ((CrtButton) button).getMessage().getString())
-                .map(text -> text.startsWith("> ") ? text.substring(2) : text)
-                .filter(text -> text.startsWith(prefix))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("the upgrade screen has no button starting " + prefix));
     }
 }

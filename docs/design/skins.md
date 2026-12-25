@@ -95,6 +95,7 @@ The `rock` ramp is the stone the ores sit in. It matches the layer rock (vanilla
 | Animation | a vertical strip of 16 x 16 frames, and `<texture>.png.mcmeta` with `{"animation": {"frametime": 4}}` | the CRT scan line of `block/fuel_pump_front_glow` |
 | Active state | the block's `active` property; the blockstate file maps each value to a model | `blockstates/fuel_pump.json`: `active=true,facing=north` uses `block/fuel_pump_active`. A terminal is active when online, the Company lamp when lit |
 | Connected casing | a blockstate variant `{"fabric:type": "deepcharter:connected", "tiles": {"alone": ..., "horizontal": ..., "vertical": ..., "corner": ..., "centre": ...}}`. Each face is drawn in quarters, from the tiles that match its neighbours, so a wall shows one border round the outside | `blockstates/conduit.json` |
+| Columns on open faces | a blockstate variant `{"fabric:type": "deepcharter:column_faces", "plain": ..., "columns": ..., "body": ..., "groove": 7.0}` ([ADR 0259](../adr/0259-layer-3s-rock-draws-its-columns-on-its-open-faces-and-no-block-changes.md)). `plain` and `columns` are each a variant or a weighted list, `body` the texture behind the columns, and `groove` how many pixels behind an open face it stands (0 to 7) | `blockstates/basalt_core.json`, `blockstates/columnar_basalt.json` |
 
 ### Pod models
 

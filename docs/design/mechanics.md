@@ -2169,6 +2169,7 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 3. **Map above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
 4. **Map outlines, $1,000, over Map above.** Explored space up to 32 m off a side view's cut, with its distance.
 5. **Crew map, $2,500, over Map outlines.** What the rest of the charter explored, where they are, and the waypoints they share: [the crew map](#the-crew-map-2290-user-decisions-and-a).
+6. **Map x-ray, $50,000, over Map above.** The explored mine in 3D: [the x-ray](#the-map-x-ray-2292-user-decision-and-a).
 
 Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
 
@@ -2252,6 +2253,26 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 **Trade-offs.** It costs as much as a passive listener and tells nothing that nobody in the crew has seen: no creatures, no other charters, no teleport, and not a mate's wreck.
 
 **Knobs.** `UpgradeTuning` (the price), `CrewFeed` (what goes out in a tick, how long changes are gathered), `theme/scanner.json` `mapCrew…` (the colour, the lines and their spacing). Storage, traffic and their limits: [ADR 0237](../adr/0237-a-crews-maps-are-laid-over-each-other-as-they-are-sent-and-never-stored-together.md). Guards: `CrewMapTest`, `CrewWaypointTest`, `CrewMapClientTest`.
+
+## The map x-ray (#2292, user decision and A)
+
+**Problem.** Three flat views show a mine a cut at a time. Which shaft passes which cave, and what lies between two tunnels, the player has to put together in their head.
+
+**The ladder.**
+1. **By hand.** The three linked views of Map above and one crosshair.
+2. **Map x-ray, $50,000, over Map above** (the user's price, a first guess). The top of the scanner's path. It does not need Map outlines or the crew map (A): a pilot alone has no use for the latter.
+
+**The view.** X, or the button over the large view, swaps its flat view for the mine in 3D, and back; 1, 2 and 3 go back too. Own tunnels are solid green, the crew's orange, lava red. Caves are a pale blue veil that tunnels show through. Ore is a square, gas a soft round mark, a find a diamond. The known ground is a faint shell, and dark is what nobody has explored. The pod, crewmates and waypoints have the marks they have on the flat views. For depth and direction (A) a post goes through the pod with depths on it, the pod's label has its own, sea level is an outline over the known ground with an N on its north side, and the title says which way the view faces.
+
+**The controls (A).** As the flat views': drag pans, scroll zooms to the pointer, a click moves the crosshair to what is seen there, right-click marks a waypoint, C goes to the pod. L, Up, Down, PgUp and PgDn move the crosshair and the small views, and not the 3D view. The map opens in 3D, turned as it was left, until the game closes. Only the right-drag, which turns the view, is new; a right-click that moves under 3 pixels still marks.
+
+**Which ore shows (A).** O, or its button: all, only what lies within about 8 M of open space (the first choice), or none. Gas and finds show with each. From afar ore and gas fade, so that the tunnels read; a find shows from any distance. The pointer names no ore that is not shown. The choice stays for the next visit.
+
+**The scan's marks (A).** A find in the scan and what the fossil sensor hears stand at their true places, and a find past the scan is an arrow at the scan's edge. A gap under the pod is the two edges of its column, with a bar where its floor was found. The vault is not in 3D: how far to the side it lies is not known, so no place there would be true. While the scanner points at one, a line says to look at the flat map, and X then shows the scan's own view, unless the player has set a cut in 3D, which stays.
+
+**Trade-offs.** It shows nothing that the flat views do not know, and of the live scan only its marks.
+
+**Knobs.** `UpgradeTuning` (the price), `XrayOre.FIRST`, `theme/xray.json` (colours, brightness, the widths at which marks and shell fade). How it is drawn and what it costs: [ADR 0249](../adr/0249-the-mine-in-3d-is-static-buffers-built-off-the-render-thread-and-nothing-in-it-is-sorted.md). Guards: `XrayShapeTest`, `XrayModelClientTest`, `XrayViewClientTest`, `XrayKeepsUpClientTest`, `XrayScanMarksClientTest`.
 
 ## Crafted first-tier parts (#536, A)
 
@@ -3554,17 +3575,19 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **The band.** Y -768 to -513 (256 blocks), the three zones in equal thirds: the Garden on top, the Spore Fields, the Quiet at the bottom. The caverns are three stacked halls, each about 85 blocks: the band's density is a floor, two holed rock shelves at the zone edges, and 2D basalt columns that stand from floor to roof, fewer in the Quiet. The roof rows under layer 2's crust are open, as layer 2's top is under layer 1's. Every block of the core within `depth` (1) blocks of an open cell, straight along an axis, becomes a column (`AirFaceLiningFeature`), after the zone fill, so exposed ore keeps its basalt host.
 
+**The columns (#504).** Both basalt blocks draw hexagonal columns on each face that is open, to air, water or any other block that does not fill its cell, except lava and the columnar basalt itself, so a shaft a pod digs is lined like a cavern ([ADR 0259](../adr/0259-layer-3s-rock-draws-its-columns-on-its-open-faces-and-no-block-changes.md)). This is a look only: digging changes no other block, so drops, prices, hardness, light and the scanner are as they were. Behind the columns each block has a dark body flush with the rock beside it, so nothing shows between them, even through rock one block thick. The core is columned in layer 3's own rows only: its beds in layer 4's top, and a core built with in another layer, are plain cubes. A core built with in layer 3 shows columns.
+
 **The hazard: spore gas.** The Spore Fields' fill holds the layer's most gas pockets (12% of non-ore rock against 5 and 6), and the pockets are the existing `gas_pocket`: the same blast, sounder, scanner tier and sideways share. No new counter is needed, so the gas ladder serves layer 3 as it is; a haze of spores marks the zone: the biome's ambient particles, dust motes at 0.3 and cold `minecraft:glow` glints at 0.02 (the user's pick from the concept stills, #1147). Spore-gas clouds that drift in the open caverns belong to the Drifters (#918).
 
 **Light.** Glowcaps, a small fungus on cavern floors, give block light 6 (`LayerTuning.glowcapLight`): cold, small and scattered, so the caverns stay dark and a lamp still matters. A picked glowcap is a hand light (`hand_lights`): it keeps the Retained off a person on foot as a torch does.
 
-**Lava stays in the rock.** The lining lines lava that faces a cavern and turns lava up to two blocks further in to basalt (`AirFaceLiningFeature.SEAL_MARGIN`), because a column does not fill its cell and passes light; one block let lava light the caverns round it. Lava on the faces lit thousands of open cells and made the band cost 2.90x `tall_layer` per row; sealed, it is within ADR 0086's per-band bar (the judged pool is on #1133). Lava is still a drilling hazard inside the rock, at the table's chance per block of rock that is not near a cavern.
+**Lava stays in the rock.** The lining lines lava that faces a cavern and turns lava up to two blocks further in to basalt (`AirFaceLiningFeature.SEAL_MARGIN`), because a columnar block passes light; one block let lava light the caverns round it. Lava on the faces lit thousands of open cells and made the band cost 2.90x `tall_layer` per row; sealed, it is within ADR 0086's per-band bar (the judged pool is on #1133). Lava is still a drilling hazard inside the rock, at the table's chance per block of rock that is not near a cavern.
 
 **Ore and hazards.** The original's rows 134 to 203 in thirds, by the formula of ADR 0015: more Goldium and Platinium, Einsteinium in every zone, Cicatrium 0.08% to 0.12%. Densestone 10% to 13% and lava 5% to 6% of non-ore rock, never less than Prospector's Run.
 
 **Steps.** Layer 3's fill, lining and growth stand in decoration steps no other biome uses, so they reseed no feature of layers 1 and 2 ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)'s amendment), and its growth and lining never write outside their own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)).
 
-**Tuning knobs.** The noise in `campaign.json` (column threshold 0.40, 0.62 in the Quiet; shelf thickness and holes), `line_hollows.json` (`depth`), the glowcap counts in `glowcaps_<zone>.json`, the fills in `fill_<zone>.json`, `LayerTuning.glowcapLight`.
+**Tuning knobs.** The noise in `campaign.json` (column threshold 0.40, 0.62 in the Quiet; shelf thickness and holes), `line_hollows.json` (`depth`), `groove` in the two basalt blockstates (`GROOVE` in `tools/layer_concepts/make.py`), the glowcap counts in `glowcaps_<zone>.json`, the fills in `fill_<zone>.json`, `LayerTuning.glowcapLight`.
 
 **Look calls.** The user picked from the concept stills (#1147): the shipped fog, glow, ambient light, bare Quiet and cold basalt with lava kept in the rock stay; the spore gas is the denser haze. The giant fungi grow mixed ([#1202](https://github.com/pkeppeler/deepcharter/issues/1202)): great stalks, parasols and spire clusters, weighted per zone. The Garden grows all three forms, the Spore Fields mostly spires, and the Quiet lone parasols, with some spires and no great stalks. Each giant stays inside its own chunk, at most 15 blocks across, and glows: a parasol's rim and gills, a spire cluster's tips. Drifters and Overgrowth are #975 and #976.
 
@@ -4490,7 +4513,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Night vision (A).** It helps you see built layers and does nothing for the dark. It lights rock and ore as far as the fog lets you see, and leaves every fog under the surface as it looks without it. The surface keeps vanilla's night vision. No layer looks different without it. The rule and the options weighed: [ADR 0248](../adr/0248-a-biome-says-how-much-of-night-visions-fog-lift-it-keeps.md).
 
-**Water (A).** The surface's water fog is Topsoil Claims' `#1d1700`; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four tints are in the Drowned Deep's table.
+**Water (A).** The surface's water fog is Topsoil Claims' `#1d1700`; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four tints are in the Drowned Deep's table. Under water in a biome of ours, vanilla's mote takes the biome's tint (#2453).
 
 | Where | Water tint |
 |---|---|

@@ -29,10 +29,10 @@ def weights() -> dict[str, int]:
     return found
 
 
-def parts(kind: str, count: int) -> list[list[str]]:
-    """The files of `kind` in `count` parts, each sorted."""
+def parts(kind: str, count: int, only: list[str] | None = None) -> list[list[str]]:
+    """The files of `kind` (or the names in `only`) in `count` parts, each sorted."""
     known = weights()
-    files = sorted(p.name for p in TESTS.glob(KINDS[kind]))
+    files = sorted(p.name for p in TESTS.glob(KINDS[kind])) if only is None else only
     out: list[list[str]] = [[] for _ in range(count)]
     loads = [0] * count
     for name in sorted(files, key=lambda n: (-known.get(n, DEFAULT_SECONDS), n)):
