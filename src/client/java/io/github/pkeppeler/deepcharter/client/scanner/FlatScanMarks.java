@@ -56,17 +56,18 @@ final class FlatScanMarks {
 
     /**
      * Whether the pointer reads {@code cell} under {@code mark} and not the mark: lava, gas, ore, a find or its glint,
-     * which a mark never hides. On the mark's own cell only a find's mark gives way, as the cell names that find and
-     * what it pays (#1659). An arrow stands for no cell and keeps the pointer.
+     * which a mark never hides. On the mark's own cell only a find's mark gives way, and only to the find or glint
+     * there, as the cell names that find and what it pays (#1659). An arrow stands for no cell and keeps the pointer.
      *
      * @param own whether {@code cell} is the one the mark is on
      */
     static boolean yields(Drawn mark, Cell cell, boolean own) {
+        boolean find = cell instanceof Cell.Find || cell instanceof Cell.FindGlint;
         boolean tells = switch (cell) {
             case Cell.Lava _, Cell.LavaNear _, Cell.Gas _, Cell.Ore _, Cell.Find _, Cell.FindGlint _ -> true;
             case Cell.Air _, Cell.Rock _ -> false;
         };
-        return !mark.isArrow() && tells && (!own || mark.point().kind() == ScanMarks.Kind.FIND);
+        return !mark.isArrow() && (own ? find && mark.point().kind() == ScanMarks.Kind.FIND : tells);
     }
 
     /** The mark of {@code drawn} under the GUI point ({@code x}, {@code y}), the one on top first. */

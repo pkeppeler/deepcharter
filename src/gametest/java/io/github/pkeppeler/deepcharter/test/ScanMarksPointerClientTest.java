@@ -8,23 +8,34 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.waypoint.WaypointScreen;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.test.evidence.ScanMarksScenario;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
+import io.github.pkeppeler.deepcharter.test.support.WaypointScene.Place;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
+import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointRequestPayload.Remove;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -33,7 +44,9 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Client GameTest for what lies under and over the scan's marks in the big view (#2160): a find reads as the cell reads
@@ -57,6 +70,8 @@ public class ScanMarksPointerClientTest implements FabricClientGameTest {
                 List<String> problems = new ArrayList<>();
                 plainView(context, problems);
                 rememberedMap(context, singleplayer, problems);
+                aFindBehindAnOre(context, singleplayer, problems);
+                theLinesOutrankNames(context, singleplayer, problems);
                 require(problems.isEmpty(), String.join("; ", problems));
             } finally {
                 ScanMarksScenario.release();
@@ -79,6 +94,78 @@ public class ScanMarksPointerClientTest implements FabricClientGameTest {
         cellReads("the plain view", read, problems);
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.until(context, "the plain view closed", client -> client.gui.screen() == null);
+    }
+
+    /** A find just beside the scan's plane, over an ore in it: on that cell the mark still names the find. */
+    private static void aFindBehindAnOre(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, List<String> problems) {
+        BlockPos pod =
+                context.computeOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                        .blockPosition());
+        BlockPos ore = pod.offset(0, -2, 8);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerLevel one = TestLayers.level(server, 1);
+            one.setBlockAndUpdate(ore, Blocks.GOLD_ORE.defaultBlockState());
+            one.setBlockAndUpdate(
+                    ore.east(), FindBlocks.of(FindKind.COLONY_RELICS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()));
+        });
+        context.waitTicks(ScannerTuning.DEFAULT.rescanTicks() + 4);
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, ExploredViewScreen.class);
+        ScanMarksScenario.awaitWholeMap(context);
+        ownView(context, pod, 7);
+        ScreenRectangle cell = onScreen(context, ore);
+        String read = context.computeOnClient(client -> ClientSession.screen(client, ExploredViewScreen.class)
+                .hover(cell.left() + cell.width() / 2.0, cell.top() + cell.height() / 2.0)
+                .map(Component::getString)
+                .orElse("nothing"));
+        if (!read.startsWith("Find")) {
+            problems.add("a find behind an ore cell is read as '" + read + "'");
+        }
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
+    }
+
+    /**
+     * With waypoints and a crewmate's name all over the view, the {@code VOID} and {@code HEARD} lines are still
+     * written: they take their places before any name.
+     */
+    private static void theLinesOutrankNames(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, List<String> problems) {
+        BlockPos pod =
+                context.computeOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                        .blockPosition());
+        CrewMapScene.mate(context, singleplayer, "Quartermaster_XL", pod.offset(0, -12, -20));
+        WaypointScene.fit(singleplayer, ComponentTrack.MAP_CREW);
+        CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true));
+        // Down both sides of the scan, just off it, each with the longest name there is.
+        WaypointScene.give(
+                context,
+                singleplayer,
+                IntStream.range(0, 24)
+                        .mapToObj(i -> new Place(
+                                "W".repeat(Waypoint.MAX_NAME),
+                                WaypointMark.DIAMOND,
+                                pod.offset(0, 12 - 5 * (i / 2), i % 2 == 0 ? -40 : 40)))
+                        .toList());
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, ExploredViewScreen.class);
+        ScanMarksScenario.awaitWholeMap(context);
+        for (int scale : new int[] {5, 7}) {
+            ownView(context, pod, scale);
+            context.takeScreenshot("scan-marks-crowded-" + scale);
+            List<String> texts = context.computeOnClient(client ->
+                    DrawnText.of(ClientSession.screen(client, ExploredViewScreen.class), -1, -1).stream()
+                            .map(DrawnText.Drawn::text)
+                            .toList());
+            for (String line : List.of("VOID ", "ARMOR STAND")) {
+                if (texts.stream().noneMatch(text -> text.startsWith(line))) {
+                    problems.add("among the names at scale " + scale + " there is no '" + line + "' line: " + texts);
+                }
+            }
+        }
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
     }
 
     private static void cellReads(String where, String read, List<String> problems) {

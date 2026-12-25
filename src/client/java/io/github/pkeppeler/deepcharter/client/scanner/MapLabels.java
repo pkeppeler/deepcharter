@@ -70,6 +70,9 @@ final class MapLabels {
         taken.add(mark);
     }
 
+    /** Where the live scan's lines are: kept off like {@link #taken}, but no part of what is laid out anew for. */
+    private final List<ScreenRectangle> lines = new ArrayList<>();
+
     /** Set while {@link #givingWay} places. */
     private boolean givesWay;
 
@@ -84,6 +87,20 @@ final class MapLabels {
         } finally {
             givesWay = false;
         }
+    }
+
+    /** As {@link #place(Component, int, int, int)}, for one of the live scan's lines ({@link #lines}). */
+    boolean placeLine(Component text, int left, int top, int colour) {
+        if (!place(text, left, top, colour)) {
+            return false;
+        }
+        lines.add(taken.removeLast());
+        return true;
+    }
+
+    /** What {@code text} written at {@code spot} covers. */
+    ScreenRectangle boxOf(Component text, ScreenPosition spot) {
+        return box(text, spot.x(), spot.y());
     }
 
     boolean isUnderMoving(ScreenRectangle box) {
@@ -177,7 +194,8 @@ final class MapLabels {
 
     /** What a label keeps off now. */
     private Stream<ScreenRectangle> kept() {
-        return givesWay ? taken.stream() : Stream.concat(taken.stream(), moving.stream());
+        Stream<ScreenRectangle> still = Stream.concat(taken.stream(), lines.stream());
+        return givesWay ? still : Stream.concat(still, moving.stream());
     }
 
     /** What later labels keep off so far, what moves aside. */

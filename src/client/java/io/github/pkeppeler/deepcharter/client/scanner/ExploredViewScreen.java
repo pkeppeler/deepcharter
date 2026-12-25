@@ -659,6 +659,8 @@ public final class ExploredViewScreen extends Screen {
             frame(pane).ifPresent(frame -> nameFrame(pane, frame, labels, look));
         }
         notice(pane, labels, look);
+        // Before any name, so that a crowded view drops a name and not the fall's warning.
+        live.ifPresent(marks -> liveLines(pane, labels, marks, keptDistances(pane, picture, labels)));
         waypoints(graphics, pane, labels, look);
         crewmates(graphics, pane, labels, look);
         podMark(graphics, pane, labels, look);
@@ -673,10 +675,7 @@ public final class ExploredViewScreen extends Screen {
             compass(graphics, pane, labels, look);
         }
         // Written after the kept distances, so that these keep off them and not the other way.
-        live.ifPresent(marks -> {
-            nameHeard(pane, labels);
-            liveLines(pane, labels, marks);
-        });
+        live.ifPresent(marks -> nameHeard(pane, labels));
         if (features.fromAbove()) {
             crosshair(graphics, pane, look);
         }
@@ -884,7 +883,7 @@ public final class ExploredViewScreen extends Screen {
      * rows inside its bottom edge. One that would hide lava, gas or a find at each is left out. The first of the lines
      * is the lower one.
      */
-    private void liveLines(Pane pane, MapLabels labels, ScanMarks marks) {
+    private void liveLines(Pane pane, MapLabels labels, ScanMarks marks, List<ScreenRectangle> distances) {
         ScreenRectangle view = pane.area();
         // The part of the scan that is in view, so that a line stays by it however far the map is zoomed in.
         ScreenRectangle seen = scanExtent(pane).map(view::intersection).orElse(null);
@@ -907,10 +906,26 @@ public final class ExploredViewScreen extends Screen {
             Optional<ScreenPosition> spot = rows.stream()
                     .filter(y -> y < under)
                     .flatMap(y -> Stream.of(new ScreenPosition(first, y), new ScreenPosition(last, y)))
-                    .filter(at -> labels.place(line.text(), at.x(), at.y(), line.colour()))
+                    .filter(at -> distances.stream().noneMatch(labels.boxOf(line.text(), at)::overlaps))
+                    .filter(at -> labels.placeLine(line.text(), at.x(), at.y(), line.colour()))
                     .findFirst();
             below = spot.map(ScreenPosition::y).orElse(below);
         }
+    }
+
+    /** Where the distances kept from the last frame will be drawn again in {@code pane}, ticks and all. */
+    private List<ScreenRectangle> keptDistances(Pane pane, ExploredPicture picture, MapLabels labels) {
+        Kept before = kept.get(pane.plane());
+        if (before == null
+                || before.scene().drawing() != picture.drawings()
+                || !before.scene().pane().equals(pane)
+                || !before.scene().frame().equals(frame(pane))) {
+            return List.of();
+        }
+        return before.placed().stream()
+                .flatMap(distance -> Stream.concat(
+                        Stream.of(labels.boxOf(distance.text(), distance.at())), distance.tick().stream()))
+                .toList();
     }
 
     /** The mark the pointer reads, unless the cell under it is read instead ({@link FlatScanMarks#yields}). */
