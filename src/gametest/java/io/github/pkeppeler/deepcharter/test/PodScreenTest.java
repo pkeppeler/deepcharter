@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
+import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
@@ -888,6 +889,90 @@ public class PodScreenTest {
             }
         }
         helper.succeed();
+    }
+
+    /** The off-hand key and a right click put one unit on the slot as the other gestures do. */
+    @GameTest
+    public void theOffHandKeyAndARightClickUseExactlyOneUnit(GameTestHelper helper) {
+        Item unit = PartUnits.unit(ComponentTrack.DRILL);
+        for (boolean offHand : new boolean[] {true, false}) {
+            Scene scene = drilled(helper);
+            try {
+                ServerPlayer player = scene.player();
+                player.getInventory().clearContent();
+                ItemStack two = drillUnit(2);
+                two.setCount(2);
+                player.getInventory().setItem(offHand ? Inventory.SLOT_OFFHAND : 0, two);
+                PodMenu menu = open(helper, player, scene.pod());
+                int part = menu.partSlot(ComponentTrack.DRILL).index;
+                if (offHand) {
+                    menu.clicked(part, Inventory.SLOT_OFFHAND, ContainerInput.SWAP, player);
+                } else {
+                    click(menu, player, SlotClicks.inventorySlot(menu, unit).index, ContainerInput.PICKUP);
+                    menu.clicked(part, 1, ContainerInput.PICKUP, player);
+                }
+                int left = held(player, unit)
+                        + (menu.getCarried().is(unit) ? menu.getCarried().getCount() : 0);
+                expect(
+                        helper,
+                        drillTier(scene) == 2 && left == 1,
+                        "%s fits tier %s and leaves %s of two units",
+                        offHand ? "the off-hand key" : "a right click",
+                        drillTier(scene),
+                        left);
+            } finally {
+                scene.clean();
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Another charter's part is void on this pod: a unit swaps it out, and it drops at the pod for its owners. */
+    @GameTest
+    public void aUnitOverAVoidPartDropsItAtThePodAndSaysSo(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        MockPlayer stranger = join(helper);
+        try {
+            MinecraftServer server = helper.getLevel().getServer();
+            CharterId other = TestCharters.found(helper, server, stranger.player());
+            PodEntity pod = scene.pod();
+            PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.DRILL, 1, other));
+            ServerPlayer player = scene.player();
+            player.getInventory().setItem(0, drillUnit(1));
+            scene.mock().announceChannel(PodMovedPayload.TYPE);
+            PodMenu menu = open(helper, player, pod);
+            shiftClickFromInventory(menu, player, PartUnits.unit(ComponentTrack.DRILL));
+            menu.broadcastChanges();
+            long dropped =
+                    helper
+                            .getLevel()
+                            .getEntitiesOfClass(
+                                    ItemEntity.class, pod.getBoundingBox().inflate(4))
+                            .stream()
+                            .map(ItemEntity::getItem)
+                            .filter(stack -> ComponentItems.trackOf(stack).equals(Optional.of(ComponentTrack.DRILL)))
+                            .count();
+            expect(
+                    helper,
+                    dropped == 1 && drillTier(scene) == 1 && held(player, PartUnits.unit(ComponentTrack.DRILL)) == 0,
+                    "the void part should drop and the unit be used: %s dropped, tier %s",
+                    dropped,
+                    drillTier(scene));
+            Component line = Component.translatable(
+                    "screen.deepcharter.pod.swapped_void", Component.translatable("item.deepcharter.part_drill"));
+            helper.succeedWhen(() -> {
+                List<Component> said = scene.mock().payloadsOf(PodMovedPayload.class).stream()
+                        .map(PodMovedPayload::line)
+                        .toList();
+                expect(helper, said.contains(line), "the screen should be told '%s', was told %s", line, said);
+                stranger.leave();
+                scene.clean();
+            });
+        } catch (RuntimeException | Error e) {
+            stranger.leave();
+            scene.clean();
+            throw e;
+        }
     }
 
     @GameTest

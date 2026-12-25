@@ -62,6 +62,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.MinecraftServer;
@@ -152,6 +153,11 @@ public class WreckTest {
             throw failure(helper, "the pod screen of a wreck should open");
         }
         return menu;
+    }
+
+    /** The line a shift-click says when a wreck's fuel slot passed its fuel by and the hold took it. */
+    private static Optional<Component> stowedAtAWreck() {
+        return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.wreck_stowed"));
     }
 
     private static int oreInInventory(MockPlayer mock) {
@@ -430,7 +436,7 @@ public class WreckTest {
                 throw failure(helper, "the slot holds %s, the hold %s, not 2 and 3 coal", slot, stowed);
             }
             // #2412: the coal went to the hold, so the screen says why the fuel slot passed it by.
-            if (!menu.refusal().equals(Optional.of(PodFuel.wreckRefusal()))) {
+            if (!menu.refusal().equals(stowedAtAWreck())) {
                 throw failure(helper, "the screen should say why the coal went to the hold, says %s", menu.refusal());
             }
             player.closeContainer();
@@ -489,7 +495,7 @@ public class WreckTest {
             // #2412: coal that lands in the hold says why the fuel slot passed it by.
             if (slot.getCount() != 2
                     || stowed.getCount() != 4
-                    || !menu.refusal().equals(Optional.of(PodFuel.wreckRefusal()))) {
+                    || !menu.refusal().equals(stowedAtAWreck())) {
                 throw failure(
                         helper,
                         "the slot holds %s, the hold %s, refusal %s, not 2, 4 and the wreck line",

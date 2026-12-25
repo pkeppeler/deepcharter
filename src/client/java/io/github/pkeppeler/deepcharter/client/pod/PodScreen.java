@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import io.github.pkeppeler.deepcharter.ore.LooseOre;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -166,8 +167,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     }
 
     private boolean noteShown() {
-        // No line hides the loose-ore warning.
-        return (narrow || swapNote) && note != null && menu.refusal().isEmpty() && !looseOreShown();
+        return (narrow || swapNote) && note != null && menu.refusal().isEmpty();
     }
 
     /** Whether what {@code part} holds is drawn now: the wide layout draws both. */
@@ -300,7 +300,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     /** Whether the message line says what loose ore costs: from a seat, with ore in the pack and no refusal to show. */
     private boolean looseOreShown() {
-        return menu.seated() && menu.refusal().isEmpty() && packHoldsOre();
+        return menu.seated() && menu.refusal().isEmpty() && !noteShown() && packHoldsOre();
     }
 
     @Override
@@ -504,7 +504,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private Optional<Component> replaces(ItemStack unit) {
         ComponentTrack track = PartUnits.trackOf(unit).orElseThrow();
         SlottedMenu.RuleSlot slot = menu.partSlot(track);
-        if (!slot.hasItem() || slot.rule().refusal(unit).isPresent()) {
+        // A pod with no papers takes no unit. Whose pod another is the client cannot tell, so the lines say no "your".
+        boolean registered = menu.pod().flatMap(PodComponents::registration).isPresent();
+        if (!registered || !slot.hasItem() || slot.rule().refusal(unit).isPresent()) {
             return Optional.empty();
         }
         int tier = PartUnits.tierOf(unit);

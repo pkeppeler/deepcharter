@@ -973,7 +973,7 @@ public final class PodMenu extends SlottedMenu {
             return;
         }
         if (sent.is(PodFuelItems.TAG) && pod.map(Wrecks::isWreck).orElse(false)) {
-            tell(player, PodFuel.wreckRefusal());
+            tell(player, Component.translatable("deepcharter.pod.screen.refusal.wreck_stowed"));
         } else if (SlagBrick.isWasteRock(sent)
                 && hopperShown()
                 && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()) {

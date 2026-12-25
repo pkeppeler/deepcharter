@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
@@ -27,6 +28,7 @@ import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Locale;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -298,13 +300,15 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #2412: a part swapped by a shift-click or by a click is said in either layout, its slot in view or not. With ore
-     * in a seated pilot's pack the loose-ore warning stays in its place.
+     * #2412: a part swapped by a shift-click or by a click is said in either layout, its slot in view or not, and
+     * the unit and the carried unit over its slot say beforehand what goes. With ore in a seated pilot's pack a line,
+     * of a swap or of a move, takes the loose-ore warning's place until the next click or view.
      */
     private static void saysWhatASwapUsedUp(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         clearPack(singleplayer);
         int id = FittedPods.stage(context, singleplayer, PodRegistry.BADGER);
         PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
+        saysBeforehand(context, singleplayer, screen, id);
         Component swapped = Component.translatable(
                 "screen.deepcharter.pod.swapped", Component.translatable("item.deepcharter.part_drill"), 2, 1);
         for (boolean narrow : new boolean[] {false, true}) {
@@ -327,19 +331,82 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
         PodScreen seated = FittedPods.openScreen(context, singleplayer, id);
         give(context, singleplayer, seated, GOLDIUM);
+        Component loose = Component.translatable(
+                "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor()));
+        says(context, seated, loose);
         swapsIn(context, singleplayer, seated, id, true);
-        says(
-                context,
-                seated,
-                Component.translatable(
-                        "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor())));
-        saysNot(context, seated, swapped);
+        says(context, seated, swapped);
+        saysNot(context, seated, loose);
+        // The next click brings the warning back.
+        SlotClicks.click(context, seated, SlotClicks.inventorySlot(context, seated, Items.AIR));
+        says(context, seated, loose);
+        // A move into the view not shown says so over the warning, until the view turns.
+        resize(context, seated, true);
+        give(context, singleplayer, seated, Items.TORCH);
+        shiftFromPack(context, singleplayer, seated, Items.TORCH);
+        Component toHold = Component.translatable("screen.deepcharter.pod.to_hold");
+        says(context, seated, toHold);
+        saysNot(context, seated, loose);
+        context.clickScreenButton("CARGO");
+        says(context, seated, loose);
+        resize(context, seated, false);
         PodScreenLayoutClientTest.close(context);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
             player.stopRiding();
             PodScreenLayoutClientTest.pod(player, id).discard();
         });
+    }
+
+    /** The tooltip of a unit in the pack, and of its filled slot under the carried unit, over a fitted drill. */
+    private static void saysBeforehand(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, int id) {
+        giveDrillUnit(context, singleplayer, screen, id);
+        Item unit = PartUnits.unit(ComponentTrack.DRILL);
+        Component replaces = Component.translatable("screen.deepcharter.pod.replaces", 1);
+        SlotClicks.hover(context, screen, SlotClicks.inventorySlot(context, screen, unit));
+        tooltipSays(context, screen, replaces);
+        SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, unit));
+        SlotClicks.hover(
+                context,
+                screen,
+                context.computeOnClient(client -> screen.getMenu().partSlot(ComponentTrack.DRILL)));
+        tooltipSays(context, screen, replaces);
+        clearPack(singleplayer);
+        singleplayer.getServer().runOnServer(server -> menu(player(server)).setCarried(ItemStack.EMPTY));
+        ClientWait.until(
+                context,
+                "the unit gone from the cursor",
+                client -> screen.getMenu().getCarried().isEmpty());
+    }
+
+    private static void tooltipSays(ClientGameTestContext context, PodScreen screen, Component line) {
+        context.waitTicks(2);
+        String said = context.computeOnClient(client -> line.getString());
+        String drawn = context.computeOnClient(client ->
+                DrawnText.atCursor(screen).stream().map(DrawnText.Drawn::text).collect(Collectors.joining(" ")));
+        require(drawn.contains(said), "the tooltip should say '" + said + "', the screen draws " + drawn);
+    }
+
+    /** A fitted tier 1 drill on the pod and a tier 2 drill unit in the pack, both seen by the client. */
+    private static void giveDrillUnit(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, int id) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            ScannerPods.fit(server, player, PodScreenLayoutClientTest.pod(player, id), ComponentTrack.DRILL, 1);
+            ItemStack unit = new ItemStack(PartUnits.unit(ComponentTrack.DRILL));
+            unit.set(PartUnits.UNIT_TIER, new UnitTier(2));
+            player.getInventory().add(unit);
+        });
+        ClientWait.until(
+                context,
+                "the unit and the tier 1 drill on the client",
+                client -> held(screen, PartUnits.unit(ComponentTrack.DRILL)) == 1
+                        && ComponentItems.labelOf(screen.getMenu()
+                                        .partSlot(ComponentTrack.DRILL)
+                                        .getItem())
+                                .map(label -> label.tier() == 1)
+                                .orElse(false));
     }
 
     /** A tier 2 drill unit over a fitted tier 1 drill, by a shift-click or by a click of the unit on the slot. */
@@ -349,23 +416,8 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
             PodScreen screen,
             int id,
             boolean shift) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = player(server);
-            ScannerPods.fit(server, player, PodScreenLayoutClientTest.pod(player, id), ComponentTrack.DRILL, 1);
-            ItemStack unit = new ItemStack(PartUnits.unit(ComponentTrack.DRILL));
-            unit.set(PartUnits.UNIT_TIER, new UnitTier(2));
-            player.getInventory().add(unit);
-        });
+        giveDrillUnit(context, singleplayer, screen, id);
         Item unit = PartUnits.unit(ComponentTrack.DRILL);
-        ClientWait.until(
-                context,
-                "the unit and the tier 1 drill on the client",
-                client -> held(screen, unit) == 1
-                        && ComponentItems.labelOf(screen.getMenu()
-                                        .partSlot(ComponentTrack.DRILL)
-                                        .getItem())
-                                .map(label -> label.tier() == 1)
-                                .orElse(false));
         if (shift) {
             shiftFromPack(context, singleplayer, screen, unit);
         } else {
