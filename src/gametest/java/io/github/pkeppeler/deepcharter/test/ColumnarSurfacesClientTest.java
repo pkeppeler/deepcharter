@@ -73,6 +73,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                     leaks(context, server, corner, wall, "", faults);
                 }
                 server.runCommand("tick unfreeze");
+                nothingShowsThroughPartialBlocks(context, server, corner, faults);
                 leaks(context, server, corner, Wall.MIXED, FLOODED, faults);
                 server.runCommand("effect give @a minecraft:night_vision infinite 0 true");
                 leaks(context, server, corner, Wall.COLUMNS_ONE_DEEP, "-night-vision", faults);
@@ -81,7 +82,6 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                 floorsAndRoofsShowColumns(context, server, corner, faults);
                 rockHasItsZonesColour(context, server, corner, faults);
                 closesItsNeighbours(context, corner, faults);
-                nothingShowsThroughPartialBlocks(context, server, corner, faults);
                 ClientChecks.require(faults.isEmpty(), "layer 3's rock: " + String.join("; ", faults));
             });
         }
@@ -97,18 +97,24 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         server.runOnServer(minecraftServer -> ColumnarScene.wall(
                 TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, wall, how.equals(FLOODED)));
         for (int view = 0; view < VIEWS; view++) {
-            if (view == 0) {
-                ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
-            } else {
-                ColumnarScene.turn(
-                        context, server, ColumnarScene.eye(corner, view), ColumnarScene.target(corner, view));
-            }
+            stand(context, server, corner, view);
             String name = "columnar-" + wall.name().toLowerCase(Locale.ROOT) + how + "-" + view;
             int seen = magenta(context.takeScreenshot(name)).cardinality();
             LOGGER.info("[columnar] {}: {} pixels of the backdrop", name, seen);
             if (seen > 0) {
                 faults.add(name + " shows " + seen + " pixels of what is behind the wall");
             }
+        }
+    }
+
+    /** Puts the camera at a wall's still {@code view}, the first of them once the wall just laid has reached the client. */
+    private static void stand(ClientGameTestContext context, TestServerContext server, BlockPos corner, int view) {
+        Vec3 eye = ColumnarScene.eye(corner, view);
+        Vec3 target = ColumnarScene.target(corner, view);
+        if (view == 0) {
+            ColumnarScene.look(context, server, eye, target);
+        } else {
+            ColumnarScene.turn(context, server, eye, target);
         }
     }
 
@@ -211,21 +217,25 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
      * draws its own and the lining none.
      */
     private static void closesItsNeighbours(ClientGameTestContext context, BlockPos at, List<String> faults) {
-        int leftOut = 0;
-        for (BlockState beside : ColumnarScene.partials()) {
-            for (Direction side : Direction.values()) {
-                for (Block rock : List.of(LayerBlocks.BASALT_CORE, LayerBlocks.COLUMNAR_BASALT)) {
-                    Pair pair = new Pair(at, rock.defaultBlockState(), beside, side);
-                    List<String> missing = context.computeOnClient(pair::leftOut);
-                    List<String> closed = context.computeOnClient(pair::closed);
-                    leftOut += missing.size();
-                    if (!missing.equals(closed)) {
-                        faults.add(rock + " with " + beside + " at its " + side + " closes " + closed.size()
-                                + " faces of the " + missing.size() + " left out there");
+        int leftOut = context.computeOnClient(client -> {
+            int faces = 0;
+            for (BlockState beside : ColumnarScene.partials()) {
+                for (Direction side : Direction.values()) {
+                    for (Block rock : List.of(LayerBlocks.BASALT_CORE, LayerBlocks.COLUMNAR_BASALT)) {
+                        Pair pair = new Pair(at, rock.defaultBlockState(), beside, side);
+                        List<String> missing = pair.leftOut(client);
+                        List<String> closed = pair.closed(client);
+                        faces += missing.size();
+                        if (!missing.equals(closed)) {
+                            faults.add(rock + " with " + beside + " at its " + side + " closes " + closed.size()
+                                    + " faces of the " + missing.size() + " left out there");
+                        }
                     }
                 }
             }
-        }
+            return faces;
+        });
+        LOGGER.info("[columnar] partial blocks leave out {} faces against a core", leftOut);
         ClientChecks.require(leftOut > 0, "no neighbour of a core leaves out a face, so nothing was checked");
     }
 
@@ -255,7 +265,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                 ColumnarScene.partialsWall(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, rock));
         List<BitSet> seen = new ArrayList<>();
         for (int view = 0; view < VIEWS; view++) {
-            ColumnarScene.look(context, server, ColumnarScene.eye(corner, view), ColumnarScene.target(corner, view));
+            stand(context, server, corner, view);
             seen.add(magenta(context.takeScreenshot("columnar-partials-" + name + "-" + view)));
         }
         return seen;
