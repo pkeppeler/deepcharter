@@ -145,6 +145,7 @@ public class DrifterTest {
         BlockPos origin = DrifterArenas.slot(11);
         Arena[] made = {null};
         List<Drifter> drifters = new ArrayList<>();
+        List<Float> madeFacing = new ArrayList<>();
         long[] drawnAt = {-1};
         float[] before = {0f};
         TestTicks.each(helper, () -> {
@@ -161,12 +162,15 @@ public class DrifterTest {
             }
             for (Drifter drifter : drifters) {
                 if (!drifter.variant().turnsToNoise()) {
+                    float faced = madeFacing.get(drifter.variant().ordinal());
                     expect(
                             helper,
-                            drifter.getYRot() == 0f && drifter.yBodyRot == 0f && drifter.getYHeadRot() == 0f,
-                            "a %s turned to %s",
+                            drifter.getYRot() == faced && Math.abs(drifter.yBodyRot) < 7f,
+                            "a %s made facing %s, up to 6.3 at random, faces %s, its body %s",
                             drifter.variant(),
-                            drifter.getYRot());
+                            faced,
+                            drifter.getYRot(),
+                            drifter.yBodyRot);
                 }
             }
             Drifter chain = drifters.get(DrifterVariant.CHAIN.ordinal());
@@ -192,6 +196,8 @@ public class DrifterTest {
                 Drifter drifter = made[0].drifter(made[0].at(-5, 2, 0));
                 drifter.setVariant(variant);
                 drifters.add(drifter);
+                madeFacing.add(drifter.getYRot());
+                before[0] = drifter.getYRot();
             }
         });
     }

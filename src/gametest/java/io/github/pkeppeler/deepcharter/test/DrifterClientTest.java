@@ -86,6 +86,8 @@ public class DrifterClientTest implements FabricClientGameTest {
 
     private static final double SCATTER_BLOCKS = 4;
     private static final int LINKS = 8;
+    /** The game makes a living thing facing up to 6.3 degrees off south, at random; the noise is to the north. */
+    private static final float MADE_FACING = 7f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -372,7 +374,8 @@ public class DrifterClientTest implements FabricClientGameTest {
             int swell = drifter.swellTicks();
             require(swell >= last.get(), "the swell went from " + last.get() + " back to " + swell);
             last.set(swell);
-            require(drawnYaw(client, drifter) == 0f, "a spore sac drawn to a noise turned");
+            float yaw = drawnYaw(client, drifter);
+            require(Math.abs(yaw) < MADE_FACING, "a spore sac drawn to a noise turned to " + yaw);
             DrifterRenderState state =
                     (DrifterRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, 1f);
             if (drifter.hasBurst()) {
