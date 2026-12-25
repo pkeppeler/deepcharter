@@ -74,7 +74,7 @@
   "message.deepcharter.upgrade.fitting.fitted": "%s fitted: tier %s",
   "message.deepcharter.upgrade.fitting.swapped": "%s: tier %s fitted, tier %s drops out",
   "message.deepcharter.upgrade.fitting.refusal.already_fitted": "%s: the pod already has one",
-  "message.deepcharter.upgrade.fitting.refusal.foreign_part": "Another charter's %s: only they can fit it",
+  "message.deepcharter.upgrade.fitting.refusal.foreign_part": "%s: only its own charter fits it",
   "message.deepcharter.upgrade.fitting.refusal.charters_unreadable": "This world's charters are from another mod version",
   "message.deepcharter.upgrade.fitting.refusal.needs_part": "Fit a %4$s first, then this %1$s",
   "message.deepcharter.upgrade.fitting.refusal.needs_tier_below": "Fit a tier %2$s %1$s before this unit",
