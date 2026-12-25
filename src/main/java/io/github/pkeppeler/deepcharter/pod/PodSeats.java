@@ -27,7 +27,8 @@ import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The server's seat assignment (#1088): who sits where in a pod, by UUID, in seat order (the first is the pilot, see {@link PodSeat}). It is
+ * The server's seat assignment (#1088): who sits where in a pod, by UUID, in seat order (the first is the pilot, see
+ * {@link PodSeat}). It is
  * synced to every client that tracks the pod, so a client reads a rider's role from it and not from the riders it has loaded: a rider whose chunk is
  * still queued is missing from the client's passenger list, but still holds its seat. UUIDs, not entity ids, so a rider the client has not
  * loaded can still be matched when it arrives. The server writes it at the end of a pod tick, only when it changed.
