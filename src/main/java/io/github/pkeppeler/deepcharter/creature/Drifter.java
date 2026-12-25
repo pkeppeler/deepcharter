@@ -97,7 +97,7 @@ public final class Drifter extends Mob {
     private Vec3 wander = Vec3.ZERO;
 
     private int wanderIn;
-    /** {@link #SWELL} and {@link #BURST} at this tick and the one before, for a smooth frame between them. Client only. */
+    /** {@link #SWELL} and {@link #BURST} at this tick and the last, for a smooth frame between them. Client only. */
     private int swellNow;
 
     private int swellBefore;
@@ -373,7 +373,10 @@ public final class Drifter extends Mob {
                 0.0);
     }
 
-    /** Bursts into gas where it floats, and leaves its husk: with {@code killed}, a hit did it and the zone's alarm rings; a burst on touch raises nothing. */
+    /**
+     * Bursts into gas where it floats, and leaves its husk: with {@code killed}, a hit did it and the zone's alarm
+     * rings; a burst on touch raises nothing.
+     */
     private void pop(ServerLevel level, boolean killed) {
         Vec3 middle = position().add(0, getBbHeight() / 2, 0);
         SporeClouds.release(level, middle, body().gasRadius());
@@ -429,7 +432,7 @@ public final class Drifter extends Mob {
         return super.isPickable() && !hasBurst();
     }
 
-    /** The game's own cap on monsters leaves out what a rule of its own keeps: a husk takes no other monster's place. */
+    /** The game's cap on monsters leaves out what a rule of its own keeps: a husk takes no other monster's place. */
     @Override
     public boolean requiresCustomPersistence() {
         return super.requiresCustomPersistence() || hasBurst();

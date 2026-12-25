@@ -28,9 +28,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The spore gas a Drifter leaves when it bursts (#973). A cloud hangs where the bladder was for {@link DrifterTuning.Cloud#ticks()}, a
- * ball as wide as its form's ({@link DrifterTuning.Body#gasRadius}). A pod with a person aboard whose hull is in it loses hull for every tick, for each
- * cloud it is in (the pilot is shielded by the hull, as from lava and gas pockets); a person on foot in it is poisoned and blinded. A wreck
+ * The spore gas a Drifter leaves when it bursts (#973). A cloud hangs where the bladder was for {@link
+ * DrifterTuning.Cloud#ticks()}, a ball as wide as its form's ({@link DrifterTuning.Body#gasRadius}). A pod with a
+ * person aboard whose hull is in it loses hull for every tick, for each cloud it is in (the pilot is shielded by the
+ * hull, as from lava and gas pockets); a person on foot in it is poisoned and blinded. A wreck
  * and an empty pod take nothing. Clouds are held in memory and never saved: one that a restart ends was only seconds long.
  */
 public final class SporeClouds {
@@ -51,10 +52,10 @@ public final class SporeClouds {
     private static final DustParticleOptions GAS = new DustParticleOptions(GREEN, 2.0f);
 
     private static final DustParticleOptions BURST = new DustParticleOptions(GREEN, 3.5f);
-    /** Ticks between two puffs of the gas, motes in each, and the bound on what a cloud sends: 30 a tick at most, for 8 seconds. */
+    /** Ticks between two puffs of the gas. A cloud sends about 35 motes a tick at most, for 8 seconds. */
     private static final int PUFF_EVERY_TICKS = 2;
 
-    /** Motes in a puff for each square block of the gas's cross-section, so that a wide cloud is as thick to look at as a small one. */
+    /** Motes in a puff for each square block across, so that a wide cloud is as thick to look at as a small one. */
     private static final double PUFF_PER_BLOCK = 40 / (4.5 * 4.5);
 
     private static final int SPORES = 8;

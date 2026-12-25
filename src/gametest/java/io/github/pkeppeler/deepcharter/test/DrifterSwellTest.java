@@ -31,11 +31,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for a Drifter's swell, its burst and the size of each form (#1212): the swell is the tell, holds when
- * the noise stops, goes back and starts over from nothing; a burst lets the gas out once and leaves a husk that is
+ * Server GameTests for a Drifter's swell, its burst and the size of each form (#1212): the swell is the tell, holds
+ * when the noise stops, goes back and starts over from nothing; a burst lets the gas out once and leaves a husk that is
  * nothing to anyone and soon gone, with nobody near too; the box and the gas follow the form; and a drifter carries its
- * body over the ground. The rooms are {@link DrifterArenas}; the client's side is {@link
- * DrifterClientTest}'s.
+ * body over the ground. The rooms are {@link DrifterArenas}; the client's side is {@link DrifterClientTest}'s.
  */
 public class DrifterSwellTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrifterSwellTest.class);
@@ -48,7 +47,7 @@ public class DrifterSwellTest {
     private static final int STRUCK_AT = 10;
 
     private static final int QUIET_AT = 30;
-    /** Ticks between the pod's last drilling and a look that no longer hears it, with one tick of order between them. */
+    /** Ticks between the pod's last drilling and a look that no longer hears it, one tick of order included. */
     private static final int LOOK_LAG = TUNING.noise().lookTicks() + 1;
 
     private static final int HOVER_TICKS = 60;

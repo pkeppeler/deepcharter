@@ -25,7 +25,7 @@ public final class DrifterFrames {
 
     private DrifterFrames() {}
 
-    /** Puts {@code count} drifters, the forms in turn, still, in rows of three before the first player, who faces south. */
+    /** Puts {@code count} still drifters, the forms in turn, in rows of three south of the first player. */
     public static List<UUID> crowd(ServerLevel level, int count) {
         Vec3 from = level.players().getFirst().position();
         List<UUID> made = new ArrayList<>();
