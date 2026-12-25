@@ -1,27 +1,33 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
-import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Objects;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
@@ -45,6 +51,9 @@ public class ScrappedPartsScenario extends EvidenceScenario {
     private static final int HALF_SLOT = 8;
     private static final double OFF_SCREEN = -10_000;
     private static final int PART_HOTBAR = 1;
+    private static final float TYPED_SECONDS = 100f;
+    private static final int SMALL_WIDTH = 320;
+    private static final int SMALL_HEIGHT = 240;
 
     @Override
     protected String name() {
@@ -67,7 +76,7 @@ public class ScrappedPartsScenario extends EvidenceScenario {
                     throw new AssertionError("founding should succeed");
                 }
                 markBonusesFired(server, charter(server));
-                TownPowers.switchOn(server);
+                Terminals.powerOn(player);
                 player.setPermanentlyInvulnerable(true);
                 player.getInventory().clearContent();
                 return HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar"));
@@ -90,10 +99,19 @@ public class ScrappedPartsScenario extends EvidenceScenario {
             typeOut(context, () -> screen.typewriter().done());
             context.runOnClient(client -> StepToast.dismissShown());
             still(context, "the-console-with-a-wrecked-mole");
+            hoverButton(context, "SCRAP: HOLD TO PACK");
+            still(context, "what-scrap-does");
             context.clickScreenButton("SCRAP: HOLD TO PACK");
+            context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
             context.waitTicks(10); // tick-wait: the answer reaches the client
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "the-console-says-what-to-do-with-the-parts");
+            context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
+            context.waitTicks(2); // tick-wait: the resized screen is drawn
+            still(context, "the-console-says-it-at-320-wide");
+            context.runOnClient(client -> screen.resize(
+                    client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
             context.setScreen(() -> null);
-            still(context, "scrapped-and-what-to-do-with-the-parts");
 
             // Walk onto the dropped part. It goes to hotbar slot 1: slot 0 holds the handbook.
             ClientWait.until(context, "the drill part lying still", client -> {
@@ -184,7 +202,113 @@ public class ScrappedPartsScenario extends EvidenceScenario {
             rightClick(context, pod);
             context.waitTicks(10); // tick-wait: the refusal reaches the client
             still(context, "a-worse-part-is-refused");
+
+            // A better part takes a worse one's place, and the worse one goes to the pack.
+            singleplayer.getServer().runOnServer(server -> {
+                PodComponents.installAndDropReplaced(
+                        mole(server), ComponentItems.mint(server, ComponentTrack.ENGINE, 1, charter(server)));
+                give(server, ComponentItems.mint(server, ComponentTrack.ENGINE, 2, charter(server)));
+            });
+            awaitHeld(context, ComponentTrack.ENGINE);
+            context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+            rightClick(context, pod);
+            context.waitTicks(10); // tick-wait: the swap and its line reach the client
+            still(context, "the-old-part-goes-to-the-pack");
+
+            // Another charter's part says so and is refused.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server ->
+                            give(server, ComponentItems.mint(server, ComponentTrack.DRILL, 2, CharterId.random())));
+            awaitHeld(context, ComponentTrack.DRILL);
+            context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+            rightClick(context, pod);
+            context.waitTicks(10); // tick-wait: the refusal reaches the client
+            still(context, "another-charters-part-is-refused");
+
+            // The pod screen takes a loose part too.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = player(server);
+                player.getInventory().clearContent();
+                PodComponents.installAndDropReplaced(
+                        mole(server), ComponentItems.mint(server, ComponentTrack.HULL, 1, charter(server)));
+                give(server, ComponentItems.mint(server, ComponentTrack.HULL, 2, charter(server)));
+                PodMenu.open(player, mole(server)).ifPresent(refusal -> {
+                    throw new AssertionError("the pod screen should open: " + refusal.getString());
+                });
+            });
+            ClientWait.screen(context, PodScreen.class);
+            PodScreen podScreen = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
+            context.runOnClient(client -> podScreen.typewriter().advance(TYPED_SECONDS));
+            awaitHeld(context, ComponentTrack.HULL);
+            hoverSlot(context, menuSlot(context, podScreen, ComponentTrack.HULL, true));
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            hoverSlot(context, menuSlot(context, podScreen, ComponentTrack.HULL, false));
+            still(context, "the-pod-screen-before-a-loose-part-goes-in");
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+            context.waitTicks(10); // tick-wait: the swap and its line reach the client
+            still(context, "the-pod-screen-with-the-part-in");
+            context.setScreen(() -> null);
+
+            context.setScreen(() -> new SpecSheetScreen(ComponentItems.item(ComponentTrack.DRILL)));
+            ClientWait.screen(context, SpecSheetScreen.class);
+            context.waitTicks(40); // tick-wait: the sheet types out
+            still(context, "the-spec-sheet-says-how-to-fit");
+            context.setScreen(() -> null);
         }
+    }
+
+    /** Puts {@code part} in the hotbar slot the scenario holds its parts in. */
+    private static void give(MinecraftServer server, ItemStack part) {
+        player(server).getInventory().setItem(PART_HOTBAR, part);
+    }
+
+    private static void awaitHeld(ClientGameTestContext context, ComponentTrack track) {
+        ClientWait.until(
+                context,
+                "the " + track.id() + " part in hand",
+                client -> ComponentItems.trackOf(
+                                ClientSession.player(client).getInventory().getItem(PART_HOTBAR))
+                        .equals(Optional.of(track)));
+    }
+
+    /** The slot of the open pod screen that holds the part in the pack, or the part slot of {@code track}. */
+    private static Slot menuSlot(
+            ClientGameTestContext context, PodScreen screen, ComponentTrack track, boolean inPack) {
+        return context.computeOnClient(client -> inPack
+                ? screen.getMenu().slots.stream()
+                        .filter(slot ->
+                                slot.container == ClientSession.player(client).getInventory()
+                                        && slot.getContainerSlot() == PART_HOTBAR)
+                        .findFirst()
+                        .orElseThrow()
+                : screen.getMenu().partSlot(track));
+    }
+
+    private static void hoverSlot(ClientGameTestContext context, Slot slot) {
+        double[] cursor = context.computeOnClient(client -> {
+            AbstractContainerScreen<?> screen = ClientSession.screen(client, AbstractContainerScreen.class);
+            double scale = client.getWindow().getGuiScale();
+            return new double[] {
+                (ContainerScreenFields.intField(screen, "leftPos") + slot.x + HALF_SLOT) * scale,
+                (ContainerScreenFields.intField(screen, "topPos") + slot.y + HALF_SLOT) * scale
+            };
+        });
+        context.getInput().setCursorPos(cursor[0], cursor[1]);
+        context.waitTicks(4); // tick-wait: the hovered slot and its tooltip show on the next frames
+    }
+
+    private static void hoverButton(ClientGameTestContext context, String label) {
+        double[] cursor = context.computeOnClient(client -> {
+            Button button = ClientChecks.button(Objects.requireNonNull(client.gui.screen()), label);
+            double scale = client.getWindow().getGuiScale();
+            return new double[] {
+                (button.getX() + button.getWidth() / 2.0) * scale, (button.getY() + button.getHeight() / 2.0) * scale
+            };
+        });
+        context.getInput().setCursorPos(cursor[0], cursor[1]);
+        context.waitTicks(4); // tick-wait: the tooltip shows on the next frames
     }
 
     private static String newMoleLabel(ClientGameTestContext context) {
@@ -221,17 +345,11 @@ public class ScrappedPartsScenario extends EvidenceScenario {
     }
 
     private static void hover(ClientGameTestContext context, int hotbar) {
-        double[] cursor = context.computeOnClient(client -> {
-            AbstractContainerScreen<?> screen = ClientSession.screen(client, AbstractContainerScreen.class);
-            Slot slot = screen.getMenu().getSlot(HOTBAR_MENU_START + hotbar);
-            double scale = client.getWindow().getGuiScale();
-            return new double[] {
-                (ContainerScreenFields.intField(screen, "leftPos") + slot.x + HALF_SLOT) * scale,
-                (ContainerScreenFields.intField(screen, "topPos") + slot.y + HALF_SLOT) * scale
-            };
-        });
-        context.getInput().setCursorPos(cursor[0], cursor[1]);
-        context.waitTicks(4); // tick-wait: the hovered slot and its tooltip show on the next frames
+        hoverSlot(
+                context,
+                context.computeOnClient(client -> ClientSession.screen(client, AbstractContainerScreen.class)
+                        .getMenu()
+                        .getSlot(HOTBAR_MENU_START + hotbar)));
     }
 
     private static void clear(ClientGameTestContext context) {

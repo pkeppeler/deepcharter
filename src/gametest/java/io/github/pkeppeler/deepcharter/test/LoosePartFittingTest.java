@@ -166,9 +166,9 @@ public class LoosePartFittingTest {
         helper.succeed();
     }
 
-    /** The better part takes the worse one's place, and the worse one lies at the pod, to be picked up whenever. */
+    /** The better part takes the worse one's place, and the worse one goes into the pilot's pack. */
     @GameTest
-    public void aBetterPartDropsTheWorseOneAndAWorseOrEqualOneIsRefused(GameTestHelper helper) {
+    public void aBetterPartPacksTheWorseOneAndAWorseOrEqualOneIsRefused(GameTestHelper helper) {
         Scene scene = Scene.of(helper);
         try {
             PodEntity pod = scene.mole();
@@ -178,18 +178,13 @@ public class LoosePartFittingTest {
             scene.use(pod, scene.part(ComponentTrack.DRILL, 2, scene.charter()));
             PartLabel better = PodComponents.partOf(pod, ComponentTrack.DRILL).orElseThrow();
             expect(helper, better.tier() == 2, "the tier 2 drill should be fitted, got %s", better);
-            expect(
-                    helper,
-                    scene.lying(pod, ComponentTrack.DRILL).equals(List.of(worse)),
-                    "the tier 1 drill should lie at the pod, got %s",
-                    scene.lying(pod, ComponentTrack.DRILL));
-            boolean stays =
-                    helper
-                            .getLevel()
-                            .getEntitiesOfClass(ItemEntity.class, new AABB(pod.blockPosition()).inflate(3))
-                            .stream()
-                            .allMatch(item -> item.getAge() < 0);
-            expect(helper, stays, "a dropped part never despawns");
+            boolean packed = scene.mock()
+                    .player()
+                    .getInventory()
+                    .contains(stack -> ComponentItems.labelOf(stack).equals(Optional.of(worse)));
+            expect(helper, packed, "the tier 1 drill should be in the pack");
+            expect(helper, scene.lying(pod, ComponentTrack.DRILL).isEmpty(), "nothing should lie at the pod");
+            scene.mock().player().getInventory().clearContent();
             for (int tier = 1; tier <= 2; tier++) {
                 refused(
                         helper,
@@ -197,7 +192,7 @@ public class LoosePartFittingTest {
                         pod,
                         scene.part(ComponentTrack.DRILL, tier, scene.charter()),
                         "a tier " + tier + " drill over a tier 2",
-                        PartFitting.Refusal.ALREADY_FITTED);
+                        PartFitting.Refusal.NOT_BETTER);
             }
             expect(
                     helper,

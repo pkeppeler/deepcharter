@@ -79,9 +79,13 @@ public final class ComponentItems {
         return stack.getItem() instanceof ComponentItem part ? Optional.of(part.track()) : Optional.empty();
     }
 
-    /** How a loose part goes on a pod (#2482). The pod screen takes it off the tooltip of a part that is on one. */
-    public static Component fitLine() {
-        return Component.translatable("item.deepcharter.part.fit").withStyle(ChatFormatting.GRAY);
+    /**
+     * How a loose part goes on a pod (#2482), or that it is not the reader's to fit. The pod screen takes it off the
+     * tooltip of a part that is on one.
+     */
+    public static Component fitLine(boolean own) {
+        return Component.translatable(own ? "item.deepcharter.part.fit" : "item.deepcharter.part.foreign")
+                .withStyle(ChatFormatting.GRAY);
     }
 
     /** The label of a part stack. Empty for a stack that is not a part or has no label (for example one given by a command). */

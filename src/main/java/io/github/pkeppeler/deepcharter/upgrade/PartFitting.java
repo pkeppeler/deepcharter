@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -50,8 +51,10 @@ public final class PartFitting {
         NOT_YOUR_POD,
         /** The part is stamped for another charter, so it would be void here. */
         FOREIGN_PART,
-        /** The pod has a part of this track that works for the charter, as good as this one or better. */
+        /** The pod has a part of this track that works for the charter, and a unit does not go over it. */
         ALREADY_FITTED,
+        /** A loose part that is no better than the pod's part of its track. */
+        NOT_BETTER,
         /** A part that works over another ({@link ComponentTrack#needs}) on a pod without that one. */
         NEEDS_PART,
         /** A unit of tier 2 or more (#1653) goes over the tier below it, which the pod does not have. */
@@ -61,9 +64,19 @@ public final class PartFitting {
         /** The world's saved serials are of a version this build cannot read, so no part can be numbered. */
         SERIALS_UNREADABLE;
 
+        /** The line for {@code part} refused on {@code pod}. */
+        public Component message(PodEntity pod, Fittable part) {
+            int tier = this == NOT_BETTER
+                    ? PodComponents.partOf(pod, part.track())
+                            .map(PartLabel::tier)
+                            .orElse(part.tier())
+                    : part.tier();
+            return message(part.track(), tier);
+        }
+
         /**
          * The line for a unit of {@code tier}: the part, the tier below and the unit's tier, so a refusal of a tiered
-         * unit (#1653) names the tier it needs and how to fit it.
+         * unit (#1653) names the tier it needs and how to fit it. For {@link #NOT_BETTER} the tier is the pod's.
          */
         public Component message(ComponentTrack track, int tier) {
             return Component.translatable(
@@ -92,6 +105,20 @@ public final class PartFitting {
         }
     }
 
+    /** The charter's own part that a loose one took the place of: its tier, and whether it went into the pack. */
+    public record Replaced(int tier, boolean inPack) {
+        /** The line that says what {@code track} now has, and where the old part is. */
+        public Component message(ComponentTrack track, int fitted) {
+            return Component.translatable(
+                    inPack
+                            ? "message.deepcharter.upgrade.fitting.swapped"
+                            : "message.deepcharter.upgrade.fitting.swapped_at_feet",
+                    Component.translatable("item.deepcharter.part_" + track.id()),
+                    fitted,
+                    tier);
+        }
+    }
+
     private PartFitting() {}
 
     static void init() {
@@ -113,18 +140,21 @@ public final class PartFitting {
         Optional<Refusal> refusal = check(serverPlayer, pod, part);
         if (refusal.isPresent()) {
             // action-bar: message.deepcharter.upgrade.fitting.refusal.*
-            serverPlayer.sendOverlayMessage(refusal.get().message(part.track(), part.tier()));
+            serverPlayer.sendOverlayMessage(refusal.get().message(pod, part));
             return InteractionResult.FAIL;
         }
         // The item goes first: a listener that throws after the fit must not leave a fitted pod and a kept item.
         stack.consume(1, player);
-        Optional<PartLabel> dropped = fit(serverPlayer, pod, part);
-        Component name =
-                Component.translatable("item.deepcharter.part_" + part.track().id());
-        serverPlayer.sendOverlayMessage(dropped.map(old -> Component.translatable(
-                        "message.deepcharter.upgrade.fitting.swapped", name, part.tier(), old.tier()))
-                .orElseGet(
-                        () -> Component.translatable("message.deepcharter.upgrade.fitting.fitted", name, part.tier())));
+        Component line = fit(serverPlayer, pod, part)
+                .map(old -> old.message(part.track(), part.tier()))
+                .orElseGet(() -> Component.translatable(
+                        "message.deepcharter.upgrade.fitting.fitted",
+                        Component.translatable(
+                                "item.deepcharter.part_" + part.track().id()),
+                        part.tier()));
+        // action-bar: message.deepcharter.upgrade.fitting.fitted message.deepcharter.upgrade.fitting.swapped
+        // action-bar: message.deepcharter.upgrade.fitting.swapped_at_feet
+        serverPlayer.sendOverlayMessage(line);
         return InteractionResult.SUCCESS;
     }
 
@@ -186,7 +216,7 @@ public final class PartFitting {
             return Optional.of(Refusal.OVER_CHASSIS_CAP);
         }
         if (fitted.map(held -> held.tier() >= tier).orElse(false)) {
-            return Optional.of(Refusal.ALREADY_FITTED);
+            return Optional.of(loose ? Refusal.NOT_BETTER : Refusal.ALREADY_FITTED);
         }
         if (!loose && fitted.map(held -> held.tier() != tier - 1).orElse(true)) {
             return Optional.of(Refusal.NEEDS_TIER_BELOW);
@@ -200,11 +230,11 @@ public final class PartFitting {
     /**
      * Fits {@code part}, taken from the player by the caller; only after {@link #check}. The pod screen
      * ({@code PodMenu}) and the right-click shortcut both fit through here. Fires {@link UpgradeEvents#FITTED} after
-     * the change. A unit over the tier below trades that part in, used up (#1661). A part item moves the charter's own
-     * property, so the part under it drops at the pod. A void part of another charter drops in either case. Returns the
-     * charter's own part that dropped.
+     * the change. A unit over the tier below trades that part in, used up (#1661). A loose part moves the charter's own
+     * property, so the part under it goes to the player's pack, or to their feet when the pack is full. A void part of
+     * another charter drops at the pod in either case. Returns what became of the charter's own part under a loose one.
      */
-    public static Optional<PartLabel> fit(ServerPlayer player, PodEntity pod, Fittable part) {
+    public static Optional<Replaced> fit(ServerPlayer player, PodEntity pod, Fittable part) {
         MinecraftServer server = player.level().getServer();
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
@@ -213,10 +243,13 @@ public final class PartFitting {
         ItemStack stack = part.label()
                 .map(label -> ComponentItems.stackOf(track, label))
                 .orElseGet(() -> ComponentItems.mint(server, track, part.tier(), charter));
-        Optional<PartLabel> dropped = Optional.empty();
+        Optional<Replaced> replaced = Optional.empty();
         if (part.label().isPresent()) {
-            dropped = PodComponents.installAndDropReplaced(pod, stack)
-                    .filter(old -> old.charter().equals(charter));
+            Optional<PartLabel> under = PodComponents.install(pod, stack);
+            replaced = under.filter(old -> old.charter().equals(charter))
+                    .map(old -> new Replaced(old.tier(), handBack(player, track, old)));
+            under.filter(old -> !old.charter().equals(charter))
+                    .ifPresent(old -> PodComponents.dropPart(pod, track, old));
         } else if (part.tier() == 1) {
             PodComponents.installAndDropReplaced(pod, stack);
         } else {
@@ -229,6 +262,22 @@ public final class PartFitting {
         }
         Pods.became(pod, PodReason.FITTED);
         UpgradeEvents.FITTED.invoker().onFitted(server, player, pod, track, part.tier());
-        return dropped;
+        return replaced;
+    }
+
+    /** Puts the part in {@code player}'s pack, or drops it at their feet to lie until picked up. True for the pack. */
+    private static boolean handBack(ServerPlayer player, ComponentTrack track, PartLabel label) {
+        ItemStack stack = ComponentItems.stackOf(track, label);
+        // Asked first: a creative player's add to a full pack takes the stack and keeps nothing.
+        int free = player.getInventory().getFreeSlot();
+        if (free >= 0) {
+            player.getInventory().add(free, stack);
+            return true;
+        }
+        ItemEntity lying = player.spawnAtLocation(player.level(), stack);
+        if (lying != null) {
+            lying.setUnlimitedLifetime();
+        }
+        return false;
     }
 }

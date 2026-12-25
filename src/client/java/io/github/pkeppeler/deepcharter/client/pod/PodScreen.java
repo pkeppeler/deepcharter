@@ -494,7 +494,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             lines.add(replaces(stack).orElseGet(PodMenu::fittedForGood));
         }
         if (hovered != null && isPart(hovered)) {
-            lines.remove(ComponentItems.fitLine());
+            lines.remove(ComponentItems.fitLine(true));
+            lines.remove(ComponentItems.fitLine(false));
             ComponentItems.trackOf(stack).ifPresent(track -> lines.addAll(menu.conditionLines(track)));
         }
         return lines;

@@ -389,6 +389,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                     NOT_YOUR_POD,
                     FOREIGN_PART,
                     ALREADY_FITTED,
+                    NOT_BETTER,
                     SERIALS_UNREADABLE -> true;
         };
     }

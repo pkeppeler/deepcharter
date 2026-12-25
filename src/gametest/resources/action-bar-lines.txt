@@ -213,7 +213,9 @@ message.deepcharter.light_tower.status  30 | 6.0 | 6.0
 message.deepcharter.upgrade.fitting.fitted  @item.deepcharter.part_locator | 6
 message.deepcharter.upgrade.fitting.refusal.*  @item.deepcharter.part_locator
 message.deepcharter.upgrade.fitting.refusal.needs_part  @item.deepcharter.part_map_outlines | 1 | 2 | @item.deepcharter.part_map_above
-message.deepcharter.upgrade.fitting.swapped  @item.deepcharter.part_locator | 6 | 5
+message.deepcharter.upgrade.fitting.refusal.not_better  @item.deepcharter.part_coolant | 2 | 3
+message.deepcharter.upgrade.fitting.swapped  @item.deepcharter.part_coolant | 3 | 2
+message.deepcharter.upgrade.fitting.swapped_at_feet  @item.deepcharter.part_coolant | 3 | 2
 message.deepcharter.upgrade.fitting.refusal.no_navigator_seat  @item.deepcharter.part_listener
 message.deepcharter.upgrade.fitting.refusal.needs_tier_below  @item.deepcharter.part_locator | 2 | 3
 message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.part_locator | 2 | 3

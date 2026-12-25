@@ -262,9 +262,9 @@ public class PodScreenTest {
         }
     }
 
-    /** #2482: a loose part goes in as a unit does, a track with no unit included, and a better one drops the worse. */
+    /** #2482: a loose part goes in as a unit does, a track with no unit included, and a better one packs the worse. */
     @GameTest
-    public void aLoosePartShiftClickedIntoItsSlotIsFittedAndABetterOneDropsIt(GameTestHelper helper) {
+    public void aLoosePartShiftClickedIntoItsSlotIsFittedAndABetterOnePacksTheOld(GameTestHelper helper) {
         Scene scene = scene(helper);
         try {
             MinecraftServer server = helper.getLevel().getServer();
@@ -278,26 +278,50 @@ public class PodScreenTest {
                     expect(
                             helper,
                             fitted.map(PartLabel::tier).equals(Optional.of(tier))
-                                    && held(scene.player(), ComponentItems.item(track)) == 0
+                                    && held(scene.player(), ComponentItems.item(track)) == tier - 1
                                     && inHold(scene.pod(), ComponentItems.item(track)) == 0,
-                            "the tier %s %s part should be fitted and spent, fitted %s",
+                            "the tier %s %s part should be fitted and the old one packed, fitted %s",
                             tier,
                             track,
                             fitted);
                 }
+                scene.player().getInventory().clearContent();
+                menu.broadcastChanges();
             }
-            List<ItemEntity> dropped = helper.getLevel()
-                    .getEntitiesOfClass(ItemEntity.class, new AABB(scene.pod().blockPosition()).inflate(3));
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /** #2482: with no free slot the old part lies at the pilot's feet until it is picked up. */
+    @GameTest
+    public void aLoosePartOverAFullPackDropsTheOldOneAtThePilotsFeet(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        try {
+            MinecraftServer server = helper.getLevel().getServer();
+            PodComponents.installAndDropReplaced(
+                    scene.pod(), ComponentItems.mint(server, ComponentTrack.DRILL, 1, scene.charter()));
+            PodMenu menu = open(helper, scene.player(), scene.pod());
+            Inventory inventory = scene.player().getInventory();
+            for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+                inventory.setItem(slot, new ItemStack(Items.DIRT, 64));
+            }
+            menu.setCarried(ComponentItems.mint(server, ComponentTrack.DRILL, 2, scene.charter()));
+            click(menu, scene.player(), menu.partSlot(ComponentTrack.DRILL).index, ContainerInput.PICKUP);
+            List<ItemEntity> lying = helper.getLevel()
+                    .getEntitiesOfClass(
+                            ItemEntity.class, new AABB(scene.player().blockPosition()).inflate(1));
             expect(
                     helper,
-                    dropped.size() == 2
-                            && dropped.stream()
-                                    .allMatch(item -> ComponentItems.labelOf(item.getItem())
-                                            .map(label -> label.tier() == 1)
-                                            .orElse(false)),
-                    "the two tier 1 parts should lie at the pod, got %s",
-                    dropped);
-            dropped.forEach(ItemEntity::discard);
+                    lying.size() == 1
+                            && ComponentItems.labelOf(lying.getFirst().getItem())
+                                    .map(label -> label.tier() == 1)
+                                    .orElse(false)
+                            && lying.getFirst().getAge() < 0,
+                    "the tier 1 drill should lie at the pilot's feet for good, got %s",
+                    lying);
+            lying.forEach(ItemEntity::discard);
             helper.succeed();
         } finally {
             scene.clean();

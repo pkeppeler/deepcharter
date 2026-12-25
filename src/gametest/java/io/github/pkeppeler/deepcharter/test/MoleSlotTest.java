@@ -47,6 +47,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.records.RecordsData;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
@@ -394,6 +395,20 @@ public class MoleSlotTest {
                     CharterId scrapper = charterOf(helper, owner).id();
                     int salvaged = records.tally(scrapper).salvaged();
                     expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping the wreck");
+                    // #2482: the console stays open over the action bar, so its page carries the line.
+                    expect(
+                            helper,
+                            TerminalNotices.collect(
+                                            helper.getLevel().getServer(),
+                                            owner.player(),
+                                            Charters.readableCharterOf(
+                                                    helper.getLevel().getServer(),
+                                                    owner.player().getUUID()),
+                                            console)
+                                    .stream()
+                                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                            && contents.getKey().equals("deepcharter.hangar.scrapped")),
+                            "the console's page should say what was scrapped");
                     expect(
                             helper,
                             records.tally(scrapper).salvaged() == salvaged + 1,

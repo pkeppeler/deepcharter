@@ -38,6 +38,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -97,6 +98,13 @@ public final class WriteOff {
                     ? List.of(done.line())
                     : List.of();
         });
+    }
+
+    /** Keeps {@code line} on the page of the console {@code player} has open, as good news, for a short while. */
+    static void say(MinecraftServer server, ServerPlayer player, MutableComponent line) {
+        DONE.put(
+                player.getUUID(),
+                new Done(TerminalNotices.good(line), server.overworld().getGameTime()));
     }
 
     /** Records a loaded wreck of a crew at the depth it lies now. Cheap for every other pod. Never throws. */

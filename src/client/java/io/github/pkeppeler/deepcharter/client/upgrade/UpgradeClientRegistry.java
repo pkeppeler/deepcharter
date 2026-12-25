@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.upgrade;
 
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItem;
@@ -29,9 +30,12 @@ public final class UpgradeClientRegistry {
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) ->
                 PartLift.line(stack).ifPresent(line -> lines.add(Math.min(AFTER_LABEL, lines.size()), line)));
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
-            if (stack.getItem() instanceof ComponentItem && stack.has(ComponentItems.LABEL)) {
-                lines.add(Math.min(AFTER_LABEL, lines.size()), ComponentItems.fitLine());
-            }
+            ComponentItems.labelOf(stack).ifPresent(label -> {
+                boolean own = ClientCharter.view()
+                        .map(charter -> charter.id().equals(label.charter()))
+                        .orElse(false);
+                lines.add(Math.min(AFTER_LABEL, lines.size()), ComponentItems.fitLine(own));
+            });
         });
     }
 }

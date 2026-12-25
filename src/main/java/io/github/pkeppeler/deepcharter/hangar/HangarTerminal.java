@@ -524,6 +524,8 @@ public final class HangarTerminal {
         String line = dropped ? "deepcharter.hangar.scrapped" : "deepcharter.hangar.scrapped_bare";
         // action-bar: deepcharter.hangar.scrapped deepcharter.hangar.scrapped_bare
         context.player().sendOverlayMessage(Component.translatable(line));
+        // The console stays open over the action bar, so its page says it too.
+        WriteOff.say(server, context.player(), Component.translatable(line));
         return Optional.empty();
     }
 

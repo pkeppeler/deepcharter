@@ -556,7 +556,7 @@ public final class PodMenu extends SlottedMenu {
                                 .filter(part -> part.track() == track)
                                 .isPresent(),
                         stack -> track.hasUnit()
-                                ? wrongPart(track)
+                                ? wrongPart()
                                 : Component.translatable("deepcharter.pod.screen.refusal.sold_part", name))
                 .checked(stack -> partRefusal(fittable(stack).orElseThrow()))
                 .ghost(shown, ghost)
@@ -564,11 +564,9 @@ public final class PodMenu extends SlottedMenu {
                 .holdingOne();
     }
 
-    /** Names the unit the slot takes and not the stack in hand, whose name a player can make any length. */
-    private static Component wrongPart(ComponentTrack track) {
-        return Component.translatable(
-                "deepcharter.pod.screen.refusal.not_a_unit",
-                Component.translatable(PartUnits.unit(track).getDescriptionId()));
+    /** Names neither the slot's track nor the stack in hand, whose name a player can make any length. */
+    private static Component wrongPart() {
+        return Component.translatable("deepcharter.pod.screen.refusal.not_a_unit");
     }
 
     private static Optional<PartFitting.Fittable> fittable(ItemStack stack) {
@@ -577,20 +575,18 @@ public final class PodMenu extends SlottedMenu {
 
     /** Why {@code part} cannot go in now: the server's fitting rules, or on the client what it can see. */
     private Optional<Component> partRefusal(PartFitting.Fittable part) {
-        ComponentTrack track = part.track();
-        int tier = part.tier();
         if (server.isPresent()) {
             Server own = server.get();
             if (own.pod().isRemoved()) {
                 return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
             }
-            return PartFitting.check(own.player(), own.pod(), part).map(refusal -> refusal.message(track, tier));
+            return PartFitting.check(own.player(), own.pod(), part).map(refusal -> refusal.message(own.pod(), part));
         }
         // The client sees the pod's parts, owner and chassis: what the tiers refuse it says, the rest the server
         // decides and says.
         return pod.flatMap(seen -> PodComponents.registration(seen)
                 .flatMap(registration -> PartFitting.tierRefusal(seen, part, registration.owner()))
-                .map(refusal -> refusal.message(track, tier)));
+                .map(refusal -> refusal.message(seen, part)));
     }
 
     private SlotRule fuelRule() {
@@ -885,14 +881,13 @@ public final class PodMenu extends SlottedMenu {
         CharterId owner = PodComponents.registration(own.pod()).orElseThrow().owner();
         // A part that does not count for the owner is another charter's, void here: fitting drops it at the pod.
         boolean isVoid = PodComponents.partOf(own.pod(), track, owner).isEmpty();
-        Optional<PartLabel> dropped = PartFitting.fit(own.player(), own.pod(), part);
+        Optional<PartFitting.Replaced> replaced = PartFitting.fit(own.player(), own.pod(), part);
         refresh();
         Component name = Component.translatable("item.deepcharter.part_" + track.id());
         int tier = part.tier();
         Component line = isVoid
                 ? Component.translatable("screen.deepcharter.pod.swapped_void", name)
-                : dropped.map(old -> Component.translatable(
-                                "message.deepcharter.upgrade.fitting.swapped", name, tier, old.tier()))
+                : replaced.map(old -> old.message(track, tier))
                         .orElseGet(
                                 () -> Component.translatable("screen.deepcharter.pod.swapped", name, tier, tier - 1));
         sendMoved(own.player(), PodMovedPayload.ANY_SLOT, line);
