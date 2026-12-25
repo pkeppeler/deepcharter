@@ -27,7 +27,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 
 /**
- * Client GameTest for the explored mine in 3D (#2292) while the world goes on: what is dug after another screen lay
+ * Client GameTest for the explored mine in 3D (#2292) while the world goes on, after another world: what is dug after another screen lay
  * over it, the resource packs read again, a mate's ground taken away, another level, and at last the connection lost.
  */
 public class XrayKeepsUpClientTest implements FabricClientGameTest {
@@ -35,6 +35,7 @@ public class XrayKeepsUpClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         AtomicBoolean laterHandler = new AtomicBoolean();
+        context.runOnClient(client -> ExploredXrayProbe.leaveOver());
         TestSingleplayerContext singleplayer = context.worldBuilder().create();
         try {
             XrayMapScene scene = XrayMapScene.set(context, singleplayer);

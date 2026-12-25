@@ -112,15 +112,26 @@ final class ClientExplored {
         ClientPlayNetworking.registerGlobalReceiver(ExploredCubesPayload.TYPE, (payload, context) -> receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(CrewCubesPayload.TYPE, (payload, context) -> receive(payload));
         // The event can fire on a network thread, and what is forgotten here has buffers on the graphics card.
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
-            READINGS.subList(1, READINGS.size()).clear();
-            ORDERS.size(1);
-            CREWS.clear();
-            OWN_NUMBERS.size(1);
-            CREW_NUMBERS.size(1);
-            forget();
-            level = null;
-        }));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            if (client.isSameThread()) {
+                forgetAll();
+            } else {
+                client.execute(ClientExplored::forgetAll);
+            }
+        });
+        // The game drops the tasks that wait when it leaves a world, that one among them.
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> forgetAll());
+    }
+
+    /** Forgets what one server sent, its numbers for the readings too. */
+    private static void forgetAll() {
+        READINGS.subList(1, READINGS.size()).clear();
+        ORDERS.size(1);
+        CREWS.clear();
+        OWN_NUMBERS.size(1);
+        CREW_NUMBERS.size(1);
+        forget();
+        level = null;
     }
 
     /** Tells {@code view} what arrives from now on. */
