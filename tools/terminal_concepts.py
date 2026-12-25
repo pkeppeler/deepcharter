@@ -83,7 +83,7 @@ def smudge(img, cx, cy, r, alpha):
         for xx in range(int(cx - r), int(cx + r) + 1):
             d = math.hypot(xx - cx, yy - cy) / r
             if d < 1 and img.get(xx, yy)[3] == 255:
-                img.over(xx, yy, (6, 5, 4, round(alpha * (1 - d) ** 1.5)))
+                img.over(xx, yy, (6, 5, 4, round(alpha * math.pow(1 - d, 1.5))))
 
 
 def rivet(img, cx, cy, body, high, low):

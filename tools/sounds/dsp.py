@@ -8,6 +8,11 @@ import math
 import sys
 from array import array
 from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from stable_floats import stable  # noqa: E402
 
 RATE = 22050
 TAU = 2 * math.pi
@@ -33,7 +38,8 @@ class Clip:
 
 
 def _pcm(value):
-    pcm = round(value * 32767)
+    # A normalized peak lands half way between two steps, where the last digit libm rounds would pick the step.
+    pcm = round(stable(value * 32767))
     return 32767 if pcm > 32767 else -32767 if pcm < -32767 else pcm
 
 
@@ -96,7 +102,7 @@ def decay(count, tau):
 
 def swell(count, power):
     """A rise and fall over the whole length (0 at both ends)."""
-    return [math.sin(math.pi * i / (count - 1)) ** power for i in range(count)]
+    return [math.pow(math.sin(math.pi * i / (count - 1)), power) for i in range(count)]
 
 
 def fade(signal, fade_in, fade_out):
@@ -156,7 +162,7 @@ def shape(signal, drive):
 
 def crush(signal, bits, hold):
     """Fewer bits and a held sample: a worn, broken-up sound."""
-    levels = 2 ** (bits - 1)
+    levels = math.pow(2, bits - 1)
     out = []
     for i, v in enumerate(signal):
         if i % hold == 0:

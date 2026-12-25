@@ -17,9 +17,13 @@ sys.path.insert(0, str(TOOLS))
 import stable_floats  # noqa: E402
 
 # The sources of the generators that write floats that come out of libm.
-SOURCES = ("drifter.py", "drifter_forms/*.py")
+# Of the sounds, only the recipes: the others cut and treat recordings that are not in the repository.
+SOURCES = (
+    "colony/*.py", "drifter.py", "drifter_forms/*.py", "fungus/*.py", "sounds/dsp.py", "sounds/recipes.py", "sounds/soundgen.py",
+    "terminal_art.py", "terminal_concepts.py", "textures/*.py",
+)
 # What IEEE 754 or the arithmetic fixes to the last digit, so the nudge leaves it.
-EXACT = ("ceil", "degrees", "floor", "inf", "pi", "radians", "sqrt")
+EXACT = ("ceil", "degrees", "floor", "inf", "isqrt", "pi", "radians", "sqrt")
 # Hand-kept files that hold such numbers: no generator writes them.
 HAND_KEPT = {
     "src/gametest/resources/data/deepcharter/worldgen/noise_settings/campaign_sample.json",

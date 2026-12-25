@@ -96,8 +96,9 @@ def full_row(piece: str) -> bool:
 
 
 def r(value: float) -> float:
-    # Twice: the last digit libm rounds is gone before a value near a tie at 4 places, and a tiny negative is not -0.0.
-    return stable(round(stable(value), 4))
+    # The last digit libm rounds goes first, so a value a hair below zero is not written -0.0 on one platform. An exact zero is
+    # the same everywhere and keeps its sign.
+    return round(value if value == 0 else stable(value), 4)
 
 
 def rod(x0: float, y0: float, x1: float, y1: float, w0: float, w1: float, texture: str, *, emission: int = 0,

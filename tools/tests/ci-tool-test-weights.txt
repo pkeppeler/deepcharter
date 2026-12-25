@@ -51,7 +51,7 @@ test_renovate_no_automerge.py 1
 test_roadmap.py 1
 test_salvage_looks.py 1
 test_screen_layout_gate.py 1
-test_soundgen.py 36
+test_soundgen.py 50
 test_stable_floats.py 1
 test_surface_seams.py 1
 test_tally.py 1
@@ -63,6 +63,7 @@ test_texture_sheet_untracked.py 8
 test_translatable_args.py 2
 test_unused_check.py 5
 test_vorbis_guard.py 1
+test_wrecks.py 4
 build-audio-pack.test.sh 3
 branch-sweep.test.sh 3
 ci-client-needed.test.sh 1
