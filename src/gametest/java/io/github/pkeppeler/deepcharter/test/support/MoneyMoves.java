@@ -51,7 +51,8 @@ public final class MoneyMoves {
             desc(Gain.Ware.class),
             desc(Cost.class),
             desc(Cost.Charge.class),
-            desc(Cost.Rate.class));
+            desc(Cost.Rate.class),
+            desc(Cost.ByDepth.class));
     /** What a record that holds a price has of its own. */
     private static final Set<String> OF_A_RECORD = Set.of("equals", "hashCode", "toString");
 
@@ -68,7 +69,8 @@ public final class MoneyMoves {
             Gain.Payout.class.getName(),
             Gain.Ware.class.getName(),
             Cost.Charge.class.getName(),
-            Cost.Rate.class.getName());
+            Cost.Rate.class.getName(),
+            Cost.ByDepth.class.getName());
 
     private MoneyMoves() {}
 

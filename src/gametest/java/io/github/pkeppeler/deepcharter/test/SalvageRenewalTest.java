@@ -23,7 +23,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -150,7 +149,7 @@ public class SalvageRenewalTest {
     @GameTest
     public void aCratesPlanksSmeltMoreThanItsScrap(GameTestHelper helper) {
         Map<Item, Double> drops = meanDrops(helper);
-        double smelts = mean(drops, Items.OAK_PLANKS) * SMELTS_PER_PLANK;
+        double smelts = mean(drops, item("salvage_timber")) * SMELTS_PER_PLANK;
         double scrap = mean(drops, item("scrap_iron")) + mean(drops, item("scrap_copper"));
         LOGGER.info("[renewal] a crate's planks smelt {}, its scrap needs {}", smelts, scrap);
         if (smelts < scrap) {

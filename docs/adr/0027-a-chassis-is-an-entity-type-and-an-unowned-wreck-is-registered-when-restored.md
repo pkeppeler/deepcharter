@@ -6,6 +6,8 @@ status: accepted
 
 Builds on [ADR 0004](0004-pods-are-vehicles.md) (pods are vehicles), [ADR 0021](0021-the-hangar-is-a-terminal-and-its-repair-founds-the-mole.md) (the hangar restores wrecks) and [ADR 0025](0025-layer-structures-are-drawn-from-the-seed-when-a-fresh-chunk-loads.md) (the wreck sites).
 
+Amended 2026-12-24 (#2419, [ADR 0250](0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)): a chassis' price and catalyst are for its first restore; a pod the crew had comes back by depth, with no ore.
+
 ## Decision
 
 - **A chassis is an entity type.** `PodRegistry.POD` is the Mole and `PodRegistry.PROSPECTOR` is the Prospector. Both are `PodEntity`. The hitbox and the seat attachments of a type come from its `Chassis` (`sized(width, height)`, one attachment for each seat), so the client and the server agree without a synced field. `PodRegistry.chassisOf(type)` is the one map from a type to its chassis.

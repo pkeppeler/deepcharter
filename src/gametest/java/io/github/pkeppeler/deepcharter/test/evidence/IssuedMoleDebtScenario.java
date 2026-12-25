@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
@@ -10,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -130,7 +132,9 @@ public class IssuedMoleDebtScenario extends EvidenceScenario {
             still(context, "the-wreck-console-at-320-wide");
             context.runOnClient(client -> wrecked.resize(
                     client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
-            context.clickScreenButton("WRITE OFF: $" + Money.format(HangarTuning.DEFAULT.writeOffCost()) + " DEBT");
+            context.clickScreenButton("WRITE OFF: $" + Money.format(HangarPrices.writeOff(0)) + " DEBT");
+            ClientWait.screen(context, HangarWriteOffScreen.class);
+            context.clickScreenButton("WRITE OFF: $" + Money.format(HangarPrices.writeOff(0)) + " DEBT");
             // tick-wait: the confirm button stays off this long, so a double click writes nothing off
             context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
             still(context, "the-write-off-asks-to-confirm");

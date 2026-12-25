@@ -17,7 +17,7 @@ import net.minecraft.resources.Identifier;
  */
 public enum FindKind {
     CLAIM_TOOLS("claim_tools", 1, 125, 3),
-    COLONY_RELICS("colony_relics", 2, 560, 4),
+    COLONY_RELICS("colony_relics", 2, 800, 4),
     FOSSILS("fossils", 3, 2300, 5);
 
     private final String name;

@@ -633,11 +633,11 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void fitScannerBuyLights() {
-            say("8. Handbook chapters 3 and 4. SHORTCUT: $400 and a scanner unit are handed over, and the Mole is set"
+            say("8. Handbook chapters 3 and 4. SHORTCUT: $700 and a scanner unit are handed over, and the Mole is set"
                     + " beside the upgrade terminal, which is off the service apron. The unit is used on the Mole, and"
                     + " the lights are bought on the real upgrade screen.");
             onServer(server -> {
-                TestMoney.deposit(server, charter.get(), 400);
+                TestMoney.deposit(server, charter.get(), 700);
                 stash(real(server), new ItemStack(ScannerRegistry.SCANNER_UNIT));
                 // The terminal sells only to a pod parked within its radius, and the apron park is out of it (#1911).
                 Vec3 beside = pad(UPGRADE_PARK_DX, VIEW_DZ);
@@ -685,7 +685,7 @@ public class M2SliceScenario extends EvidenceScenario {
             still("25-scanner-fitted");
             click("LIGHTS  T1");
             snap(2);
-            click("BUY TIER 2  $344  TRADES IN T1 (-$31)"); // over tier 1 (#1610)
+            click("BUY TIER 2  $669  TRADES IN T1 (-$31)"); // over tier 1 (#1610)
             awaitServer(server -> PodComponents.effectiveTier(pod(server, mole.get()), ComponentTrack.LIGHTS) == 2);
             snap(HOLD_FRAMES);
             still("26-lights-bought");

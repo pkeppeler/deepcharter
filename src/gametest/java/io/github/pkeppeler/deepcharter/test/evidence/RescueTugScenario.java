@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -26,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
@@ -162,7 +164,7 @@ public class RescueTugScenario extends EvidenceScenario {
                     client -> upgradeScreen.typewriter().done());
             still(context, "a-tug-at-the-upgrade-terminal-at-320");
             // #1717: with a tier 2 tank, the tier 3 row's price takes a separator, and at 320 the row reads
-            // "BUY T3  $1,125  HOLDS 15.4 L".
+            // "BUY T3  $3,525  HOLDS 17.5 L".
             TerminalView tierTwo = new TerminalView(
                     console,
                     TerminalTypes.UPGRADE_TERMINAL.id(),
@@ -418,11 +420,17 @@ public class RescueTugScenario extends EvidenceScenario {
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
             context.waitTicks(10);
             openConsole(context, console);
-            long restore = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money();
+            // By the depth it was lost at, which the console works out.
+            long restore = singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                return HangarTerminal.view(
+                                server, player, Charters.readableCharterOf(server, player.getUUID()), console)
+                        .restore()
+                        .orElseThrow()
+                        .dollars();
+            });
             long beforeRestore = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
-            context.clickScreenButton("RESTORE: $"
-                    + Money.format(
-                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money()));
+            context.clickScreenButton("RESTORE: $" + Money.format(restore));
             await(
                     context,
                     singleplayer,
@@ -455,6 +463,8 @@ public class RescueTugScenario extends EvidenceScenario {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamerule advance_time false");
+        // SHORTCUT: the console is dead until the gate fuse is in.
+        TownPowers.switchOn(server);
         BlockPos console = HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar"));
         // The player stands at the console, where the tug is bought.
         Vec3 at = Vec3.atBottomCenterOf(console.west(2));
