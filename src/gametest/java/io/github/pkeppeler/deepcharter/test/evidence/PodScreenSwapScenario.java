@@ -18,8 +18,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Evidence scenario "pod-screen-swap" for #2412: a tier 2 drill unit's tooltip says what it replaces; shift-clicked onto
- * the fitted tier 1 drill it swaps in and the message line says so, in the narrow window too. Stills of each step.
+ * Evidence scenario "pod-screen-swap" for #2412: a tier 2 drill unit's tooltip says what it replaces; shift-clicked
+ * onto the fitted tier 1 drill it swaps in and the message line says so, in the narrow window too. Stills of each step.
  */
 public class PodScreenSwapScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
