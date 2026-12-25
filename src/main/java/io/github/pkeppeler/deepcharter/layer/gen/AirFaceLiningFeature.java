@@ -30,10 +30,10 @@ import org.jspecify.annotations.Nullable;
  * Lines the faces of a layer's rock that are open to its caverns (#504): every block of {@code rock} in the band of {@code layer} within
  * {@code depth} blocks of an open cell, straight along an axis, becomes {@code lining}. The edge cell counts: a block exactly {@code depth}
  * blocks from an open cell is lined, one more is not. Layer 3's columns line its caves this way, and the cheap dark cubes of its rock stay
- * between them, so the see-through corners of a column always show rock (the user's decision on #504).
+ * between them, as the user decided on #504; what closes a column's corners is its model (ADR 0259).
  *
  * <p>A block of {@code seals} the zone fill left within that depth of an open cell is lined too, and one up to {@link #SEAL_MARGIN} blocks
- * further in becomes {@code rock}: the lining does not fill its cell, so it passes light, and lava behind it would light thousands of open
+ * further in becomes {@code rock}: the lining passes light, and lava behind it would light thousands of open
  * cells, the most costly thing in the band to generate (#972). In layer 3 lava stays inside the rock, a hazard for the drill and not a lamp.
  *
  * <p>Open is air, growth or flood water ({@link #OPEN}), never a block the zone fill or the noise placed, so a chunk

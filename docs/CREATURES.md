@@ -109,12 +109,12 @@ Act 2 opens. The navigator seat is new, and this is the first real on-foot explo
 
 #### Drifters
 
-The Sleeper's: glowing spore creatures that drift toward drill noise and footsteps. Each placement draws one of three forms ([#1203](https://github.com/pkeppeler/deepcharter/issues/1203)): a **jellyfish** (a translucent bell round a cyan core, with long tendrils), a **spore sac** (a veined, bone-white puffball with gills underneath) or a **chain** (a string of small blue-white bulbs on glowing filaments). For now the form is the look only: every form has the same size and gas, and reads on sonar the same. [#1203](https://github.com/pkeppeler/deepcharter/issues/1203) stage 2 gives each form its own size and gas.
+The Sleeper's: glowing spore creatures that drift toward drill noise and footsteps. Each placement draws one of three forms ([#1203](https://github.com/pkeppeler/deepcharter/issues/1203)): a **jellyfish** (a translucent bell round a cyan core, with long tendrils), a **spore sac** (a veined, bone-white puffball with gills underneath) or a **chain** (a string of small blue-white bulbs on glowing filaments). Each form has the box and the gas of its drawn body: the sac's gas reaches farthest, the chain's least. All three read on sonar the same. Before it bursts it **swells** for three seconds, growing and flaring with a rising hiss, the same for everyone near; go quiet and it sinks back. Then its body tears, and the gas is out. The jellyfish swims in pulses and splits along the lobes of its bell; the sac and the chain grow and fade plainly until [#1205](https://github.com/pkeppeler/deepcharter/issues/1205) and [#1206](https://github.com/pkeppeler/deepcharter/issues/1206) give them their own.
 
 The mechanics are built before the layer is ([#973](https://github.com/pkeppeler/deepcharter/issues/973), numbers and decisions in [mechanics.md](design/mechanics.md#drifters-and-the-alarm-973-a)); they key on the biome tag `deepcharter:fungal_hollows`, which #972 fills.
 
 - **Sensed:** a soft glow and a faint hiss. Mostly gas, so sonar reads one as **empty cave**: the classic ambiguous echo.
-- **Pod:** touch one or drill beside it and it bursts into spore gas that eats at the hull while you sit in it.
+- **Pod:** within a few blocks of the drill it swells for three seconds, flaring and hissing: stop drilling and it dims, then sinks back. Touch a swollen one or drill beside it and it bursts into spore gas that eats at the hull while you sit in it.
 - **On foot:** the gas poisons and blinds. They drift toward sprinting.
 - **Counters:** stop drilling and they drift past; pop them at range (a charge, an arrow, the bolt driver) away from you; passive listening hears the hiss.
 

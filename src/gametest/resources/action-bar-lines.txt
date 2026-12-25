@@ -31,6 +31,10 @@ creature.deepcharter.hush_recoils  20
 creature.deepcharter.hush_smothers
 creature.deepcharter.hush_strand  8
 creature.deepcharter.spores
+creature.deepcharter.spores_foot
+creature.deepcharter.swell_foot
+creature.deepcharter.swell_outpost
+creature.deepcharter.swell_pod
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten
 creature.deepcharter.tally_broken

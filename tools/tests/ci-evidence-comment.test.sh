@@ -31,6 +31,8 @@ printf '%s %s\n%s\n--END--\n' "$method" "$path" "$body" >>"$GH_LOG"
 S
 chmod +x "$work/bin/gh"
 printf '![shot](https://example.invalid/shot.png)\n' >"$work/snippet.md"
+head_sha=$(printf 'a%.0s' {1..40})
+base_sha=$(printf 'b%.0s' {1..40})
 
 failures=0
 check() { # check <description> <expected> <actual>
@@ -39,14 +41,16 @@ check() { # check <description> <expected> <actual>
 run() { PATH="$work/bin:$PATH" GH_LOG="$work/log" GITHUB_REPOSITORY=o/r "$tools/ci-evidence-comment.sh" "$@"; }
 
 : >"$work/log"
-run 42 m2-upgrade-terminal "$work/snippet.md" >/dev/null
+HEAD_SHA=$head_sha BASE_SHA=$base_sha BEHIND=4 run 42 m2-upgrade-terminal "$work/snippet.md" >/dev/null
 check "first run posts" "POST repos/o/r/issues/42/comments" "$(sed -n 1p "$work/log")"
 check "body starts with marker" "<!-- record-evidence:m2-upgrade-terminal -->" "$(sed -n 2p "$work/log")"
 check "body holds the snippet" "1" "$(grep -c 'example.invalid/shot.png' "$work/log")"
+check "body names head, base and count" "1" "$(grep -c "from head $head_sha merged with base $base_sha (4 commits behind the live base)" "$work/log")"
 
 : >"$work/log"
 EXISTING_ID=777 run 42 m2-upgrade-terminal "$work/snippet.md" >/dev/null
 check "second run patches" "PATCH repos/o/r/issues/comments/777" "$(sed -n 1p "$work/log")"
+check "with no HEAD_SHA it names none" "0" "$(grep -c 'recorded from' "$work/log" || true)"
 
 status=0
 run 42 "Bad Name" "$work/snippet.md" 2>/dev/null || status=$?
