@@ -864,6 +864,46 @@ public class OreProcessorTest {
                 "the rack of 30 keeps its 30 and the 10 new bricks go to the pack");
     }
 
+    /** #2311: a larger rack parked beside a stock one: each fills to its own size and the title row adds both up. */
+    @GameTest
+    public void aLargerRackBesideAStockOneEachFillToTheirOwnSize(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withProcessorOnline(server, () -> {
+            MockPlayer mock = player(helper, "Two racks", true);
+            ServerPlayer player = mock.player();
+            BlockPos processor = processorFor(helper, mock);
+            PodEntity larger = podAt(helper, beside(processor, 4));
+            PodEntity stock = podAt(helper, beside(processor, -4));
+            try {
+                ScannerPods.fit(server, player, larger, ComponentTrack.BRICK_RACK, 1);
+                withSpoil(larger, 64, 20);
+                withSpoil(stock, 64, 20);
+                expectDone(
+                        helper,
+                        Terminals.act(player, processor, OreProcessor.FUSE_SPOIL, new CompoundTag()),
+                        "fusing for two pods");
+                ProcessorView.Bricks shown = OreProcessor.view(
+                                server, player, Charters.readableCharterOf(server, player.getUUID()), processor)
+                        .bricks()
+                        .orElseThrow();
+                if (PodLining.of(larger).bricks() != 48
+                        || PodLining.of(stock).bricks() != 24
+                        || !shown.equals(new ProcessorView.Bricks(72, 72, 32))) {
+                    throw failure(
+                            helper,
+                            "racks of 48 and 24 fill and 32 bricks go to the pack: %s and %s, the screen shows %s",
+                            PodLining.of(larger).bricks(),
+                            PodLining.of(stock).bricks(),
+                            shown);
+                }
+            } finally {
+                larger.discard();
+                stock.discard();
+            }
+        });
+        helper.succeed();
+    }
+
     /** Fuses all of a pod's spoil and expects the rack and the pack to hold the given bricks and no spoil to remain. */
     private static void expectFuse(
             GameTestHelper helper,

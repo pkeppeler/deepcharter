@@ -4449,18 +4449,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **The part.** The upgrade terminal sells the slag rack (`brick_rack`) for $600: 48 bricks in two slots of 24, where the stock rack has one. A Mole takes it. The ore processor fills it like the stock one, so all 32 bricks of a full hopper go to the pod and none to the pack.
 
-**Why one tier.** The balance model was asked about every size from 24 to 192.
-
-| Rack | Hull lasts, in layer 2 | Of that, for the bricks and not their weight | Ready for layer 3 after |
-|---|---|---|---|
-| 24 (stock) | | | 145 min |
-| 48 | 16 to 27% longer | 10 to 23% | 150 min |
-| 64 or 72 over 48 | 4 to 18% longer | 0 to 10%, with a tier 2 liner only | 220 min |
-| 96 and more | longer still | 0 | not asked |
-
-- A hopper makes 32 bricks a dive, so no rack can burn more than that dive after dive. Past 72 no brick is ever used up.
-- What a bigger rack still adds is weight: a heavy pod turns home sooner and so meets less harm. That is no reason to buy one.
-- A full rack of 64 weighs 12.8, and a Prospector with it is ready for layer 3 over an hour later. No price mends that.
+**Why one tier.** 48 bricks let a hull take 16 to 27% more harm in layer 2. A second tier is worth 0 to 10% for its bricks, because a hopper makes 32 a dive, and its weight delays layer 3 by over an hour. The numbers are in [ADR 0258](../adr/0258-the-larger-slag-rack-has-one-tier-because-a-second-only-adds-weight.md).
 
 **Trade-off.** Each brick weighs 0.2, so a full larger rack weighs 9.6, about as much as the ore a stock Mole can lift. A pilot can carry fewer.
 
@@ -4470,7 +4459,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Knobs.** `UpgradeTuning` (the sizes and the price) and `PodLiningTuning.bricksPerSlot`. The pod screen has room for five rack slots (`PodMenu.RACK_ROOM`).
 
-**Open question.** The model's pilot carries no bricks in the pack. One who does gets the same guard without the part.
+**What it does not sell.** 24 bricks in the pack do for the liner what the part does. The part sells pack slots, bricks that stay with the pod, and a press at the processor that puts all 32 bricks of a full hopper in the pod.
 
 ## Night vision, fog and water under the surface (#1201, #1213, A)
 

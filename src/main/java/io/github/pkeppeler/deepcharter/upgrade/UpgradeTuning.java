@@ -177,7 +177,7 @@ public record UpgradeTuning(
         // before Deep Claim, where lava starts.
         tracks.put(ComponentTrack.SPOIL_HOPPER, new Tiers(List.of(0f, 1f), List.of(0L, 100L)));
         // Invented (#2311): the slag brick rack, in bricks, a slot of 24 more than the stock one. One tier: a second
-        // makes the pod so heavy that layer 3 comes over an hour later, whatever its price. A layer 2 buy, once a
+        // only adds weight (ADR 0258). A layer 2 buy, once a
         // liner or a shield burns brick.
         tracks.put(ComponentTrack.BRICK_RACK, new Tiers(List.of(24f, 48f), List.of(0L, 600L)));
         // Invented (#339): the liner has no stock part. Its value is the tier number; what each tier does is in
