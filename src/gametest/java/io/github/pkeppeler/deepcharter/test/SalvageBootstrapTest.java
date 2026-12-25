@@ -485,7 +485,7 @@ public class SalvageBootstrapTest {
         helper.succeed();
     }
 
-    /** Fails if the grid {@code rows} draws ('#' the plank, '|' a stick, ' ' empty; one string a row) makes anything. */
+    /** Fails if the grid {@code rows} (one string a row: '#' the plank, '|' a stick, ' ' empty) makes a thing. */
     private static void expectNoRecipe(GameTestHelper helper, List<String> rows, Item plank) {
         List<ItemStack> grid = rows.stream()
                 .flatMap(row -> row.chars().mapToObj(cell -> switch (cell) {
