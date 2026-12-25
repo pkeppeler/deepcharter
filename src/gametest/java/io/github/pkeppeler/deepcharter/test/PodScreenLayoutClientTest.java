@@ -382,8 +382,14 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             case NEEDS_TIER_BELOW, OVER_CHASSIS_CAP -> track.maxTier() > 1;
             case NO_NAVIGATOR_SEAT -> track.navigators();
             case TUG_TANK_ONLY -> track != ComponentTrack.FUEL_TANK;
-            case CHARTERS_UNREADABLE, NO_CHARTER, NOT_REGISTERED, NOT_YOUR_POD, ALREADY_FITTED, SERIALS_UNREADABLE ->
-                true;
+            case NEEDS_PART -> track.needs().isPresent();
+            case CHARTERS_UNREADABLE,
+                    NO_CHARTER,
+                    NOT_REGISTERED,
+                    NOT_YOUR_POD,
+                    FOREIGN_PART,
+                    ALREADY_FITTED,
+                    SERIALS_UNREADABLE -> true;
         };
     }
 

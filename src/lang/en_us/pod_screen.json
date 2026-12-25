@@ -45,6 +45,7 @@
   "screen.deepcharter.pod.swapped": "%s fitted: tier %s. Tier %s used up",
   "screen.deepcharter.pod.swapped_void": "%s fitted. The void part dropped",
   "screen.deepcharter.pod.replaces": "Fits for good; the tier %s part is used up",
+  "screen.deepcharter.pod.replaces_dropped": "Fits for good; the old part drops at the pod",
   "screen.deepcharter.pod.replaces_void": "Replaces a void part, which drops at the pod",
   "screen.deepcharter.pod.to_hopper": "Stowed in the hopper",
   "screen.deepcharter.pod.strongbox": "Strongbox: no Tally reaches it; weighs as cargo; goes home if the pod wrecks",
@@ -54,6 +55,6 @@
   "screen.deepcharter.pod.offhand": "Offhand: %s over a pack slot swaps it here",
   "screen.deepcharter.pod.condition.capped": "Tier %s fitted, works as tier %s: this chassis' best",
   "screen.deepcharter.pod.condition.capped_lift": "Lifts %s in this pod",
-  "deepcharter.pod.screen.refusal.sold_part": "%s: only the upgrade terminal fits it",
+  "deepcharter.pod.screen.refusal.sold_part": "%s: use its part, or buy at the terminal",
   "deepcharter.pod.screen.refusal.strongbox_unreadable": "The strongbox's records are unreadable"
 }

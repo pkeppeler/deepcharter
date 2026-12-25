@@ -1,0 +1,309 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
+import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * Server GameTests for a loose part item (#2482): what a scrapped wreck drops fits a pod of the charter it is stamped
+ * for, by the rules of a unit ({@link PartFittingTest}). It keeps its label, goes over any lower tier within the
+ * chassis's cap, drops the part it replaces, and a refused use changes nothing.
+ */
+public class LoosePartFittingTest {
+    private static final AtomicInteger PLAYERS = new AtomicInteger();
+
+    /** A player on a charter of their own, and the pods they stand by. */
+    private record Scene(GameTestHelper helper, MockPlayer mock, CharterId charter, List<PodEntity> pods) {
+        static Scene of(GameTestHelper helper) {
+            MockPlayer mock = MockPlayers.join(helper, "Loose" + PLAYERS.incrementAndGet());
+            mock.player().setGameMode(GameType.SURVIVAL);
+            return new Scene(helper, mock, found(helper, mock.player().getUUID()), new ArrayList<>());
+        }
+
+        PodEntity pod(EntityType<PodEntity> type, CharterId owner) {
+            PodEntity pod = helper.spawn(type, 2, 1, 2);
+            pods.add(pod);
+            PodComponents.register(pod, owner);
+            return pod;
+        }
+
+        PodEntity mole() {
+            return pod(PodRegistry.POD, charter);
+        }
+
+        ItemStack part(ComponentTrack track, int tier, CharterId stamp) {
+            return ComponentItems.mint(helper.getLevel().getServer(), track, tier, stamp);
+        }
+
+        /** Uses {@code stack} on the pod through the game's own entity-use event, as a click does. */
+        InteractionResult use(PodEntity pod, ItemStack stack) {
+            mock.player().setItemInHand(InteractionHand.MAIN_HAND, stack);
+            return UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+        }
+
+        ItemStack held() {
+            return mock.player().getMainHandItem();
+        }
+
+        /** The labels of the parts of {@code track} lying by the pod. */
+        List<PartLabel> lying(PodEntity pod, ComponentTrack track) {
+            return helper
+                    .getLevel()
+                    .getEntitiesOfClass(ItemEntity.class, new AABB(pod.blockPosition()).inflate(3))
+                    .stream()
+                    .map(ItemEntity::getItem)
+                    .filter(stack -> ComponentItems.trackOf(stack).equals(Optional.of(track)))
+                    .map(stack -> ComponentItems.labelOf(stack).orElseThrow())
+                    .toList();
+        }
+
+        void clean() {
+            pods.forEach(pod -> {
+                helper.getLevel()
+                        .getEntitiesOfClass(ItemEntity.class, new AABB(pod.blockPosition()).inflate(3))
+                        .forEach(ItemEntity::discard);
+                pod.discard();
+            });
+            mock.leave();
+        }
+    }
+
+    private static CharterId found(GameTestHelper helper, UUID founder) {
+        if (Charters.found(
+                        helper.getLevel().getServer(),
+                        founder,
+                        "Loose " + UUID.randomUUID().toString().substring(0, 8))
+                .isPresent()) {
+            throw failure(helper, "founding a charter should succeed");
+        }
+        return Charters.charterOfOrThrow(helper.getLevel().getServer(), founder)
+                .orElseThrow()
+                .id();
+    }
+
+    /** Every track's part, the ones with no unit included, with the label it dropped with. */
+    @GameTest
+    public void aLoosePartOfEveryTrackFitsItsChartersPodAndKeepsItsLabel(GameTestHelper helper) {
+        Scene scene = Scene.of(helper);
+        try {
+            // The Prospector has the navigator's seat. A track that needs another comes after it in the enum.
+            PodEntity pod = scene.pod(PodRegistry.PROSPECTOR, scene.charter());
+            for (ComponentTrack track : ComponentTrack.values()) {
+                ItemStack part = scene.part(track, 1, scene.charter());
+                PartLabel label = ComponentItems.labelOf(part).orElseThrow();
+                InteractionResult result = scene.use(pod, part);
+                expect(helper, result.consumesAction(), "the %s part should fit, got %s", track, result);
+                expect(
+                        helper,
+                        PodComponents.partOf(pod, track).equals(Optional.of(label)),
+                        "the pod should hold the very %s part, got %s",
+                        track,
+                        PodComponents.partOf(pod, track));
+                expect(helper, scene.held().isEmpty(), "the %s part should be used up", track);
+                expect(helper, scene.lying(pod, track).isEmpty(), "nothing should drop for %s", track);
+            }
+        } finally {
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    /** The charter climbed the ladder when it bought the part, so it goes on a stock pod, up to the chassis's cap. */
+    @GameTest
+    public void aLoosePartSkipsTiersUpToTheChassisCap(GameTestHelper helper) {
+        Scene scene = Scene.of(helper);
+        try {
+            PodEntity mole = scene.mole();
+            expect(
+                    helper,
+                    scene.use(mole, scene.part(ComponentTrack.DRILL, 2, scene.charter()))
+                            .consumesAction(),
+                    "a tier 2 drill goes on a stock Mole");
+            refused(
+                    helper,
+                    scene,
+                    mole,
+                    scene.part(ComponentTrack.HULL, 3, scene.charter()),
+                    "a tier 3 part on a Mole",
+                    PartFitting.Refusal.OVER_CHASSIS_CAP);
+            PodEntity prospector = scene.pod(PodRegistry.PROSPECTOR, scene.charter());
+            expect(
+                    helper,
+                    scene.use(prospector, scene.part(ComponentTrack.HULL, 3, scene.charter()))
+                            .consumesAction(),
+                    "the same tier 3 part goes on a Prospector");
+        } finally {
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    /** The better part takes the worse one's place, and the worse one lies at the pod, to be picked up whenever. */
+    @GameTest
+    public void aBetterPartDropsTheWorseOneAndAWorseOrEqualOneIsRefused(GameTestHelper helper) {
+        Scene scene = Scene.of(helper);
+        try {
+            PodEntity pod = scene.mole();
+            ItemStack first = scene.part(ComponentTrack.DRILL, 1, scene.charter());
+            PartLabel worse = ComponentItems.labelOf(first).orElseThrow();
+            scene.use(pod, first);
+            scene.use(pod, scene.part(ComponentTrack.DRILL, 2, scene.charter()));
+            PartLabel better = PodComponents.partOf(pod, ComponentTrack.DRILL).orElseThrow();
+            expect(helper, better.tier() == 2, "the tier 2 drill should be fitted, got %s", better);
+            expect(
+                    helper,
+                    scene.lying(pod, ComponentTrack.DRILL).equals(List.of(worse)),
+                    "the tier 1 drill should lie at the pod, got %s",
+                    scene.lying(pod, ComponentTrack.DRILL));
+            boolean stays =
+                    helper
+                            .getLevel()
+                            .getEntitiesOfClass(ItemEntity.class, new AABB(pod.blockPosition()).inflate(3))
+                            .stream()
+                            .allMatch(item -> item.getAge() < 0);
+            expect(helper, stays, "a dropped part never despawns");
+            for (int tier = 1; tier <= 2; tier++) {
+                refused(
+                        helper,
+                        scene,
+                        pod,
+                        scene.part(ComponentTrack.DRILL, tier, scene.charter()),
+                        "a tier " + tier + " drill over a tier 2",
+                        PartFitting.Refusal.ALREADY_FITTED);
+            }
+            expect(
+                    helper,
+                    PodComponents.partOf(pod, ComponentTrack.DRILL).equals(Optional.of(better)),
+                    "a refused part changes nothing");
+        } finally {
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    /** Another charter's part fits nothing, a pod of another charter takes none, and a map part waits for its base. */
+    @GameTest
+    public void aPartThatDoesNotBelongOrHasNoBaseIsRefusedAndKept(GameTestHelper helper) {
+        Scene scene = Scene.of(helper);
+        try {
+            CharterId other = found(helper, UUID.randomUUID());
+            PodEntity pod = scene.mole();
+            refused(
+                    helper,
+                    scene,
+                    pod,
+                    scene.part(ComponentTrack.DRILL, 1, other),
+                    "another charter's part",
+                    PartFitting.Refusal.FOREIGN_PART);
+            refused(
+                    helper,
+                    scene,
+                    pod,
+                    scene.part(ComponentTrack.DRILL, 1, new CharterId(UUID.randomUUID())),
+                    "a part whose charter is gone",
+                    PartFitting.Refusal.FOREIGN_PART);
+            refused(
+                    helper,
+                    scene,
+                    scene.pod(PodRegistry.POD, other),
+                    scene.part(ComponentTrack.DRILL, 1, scene.charter()),
+                    "a pod of another charter",
+                    PartFitting.Refusal.NOT_YOUR_POD);
+            refused(
+                    helper,
+                    scene,
+                    pod,
+                    scene.part(ComponentTrack.MAP_ABOVE, 1, scene.charter()),
+                    "a map part over nothing",
+                    PartFitting.Refusal.NEEDS_PART);
+        } finally {
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    /** Two crew members each click the same pod with a part of one track: one fits, the other keeps theirs. */
+    @GameTest
+    public void twoPlayersOnOnePodFitOnePartAndTheOtherKeepsTheirs(GameTestHelper helper) {
+        Scene scene = Scene.of(helper);
+        MockPlayer second = MockPlayers.join(helper, "Loose" + PLAYERS.incrementAndGet());
+        try {
+            second.player().setGameMode(GameType.SURVIVAL);
+            TestCharters.join(
+                    helper,
+                    helper.getLevel().getServer(),
+                    scene.charter(),
+                    scene.mock().player(),
+                    second.player());
+            PodEntity pod = scene.mole();
+            ItemStack theirs = scene.part(ComponentTrack.LIGHTS, 1, scene.charter());
+            second.player().setItemInHand(InteractionHand.MAIN_HAND, theirs);
+            scene.use(pod, scene.part(ComponentTrack.LIGHTS, 1, scene.charter()));
+            InteractionResult result = UseEntity.on(second.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+            expect(helper, result == InteractionResult.FAIL, "the second click is refused, got %s", result);
+            expect(helper, second.player().getMainHandItem().getCount() == 1, "the second part is kept");
+        } finally {
+            second.leave();
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    /** A dead player's click fits nothing. */
+    @GameTest
+    public void aDeadPlayerFitsNothing(GameTestHelper helper) {
+        Scene scene = Scene.of(helper);
+        try {
+            PodEntity pod = scene.mole();
+            scene.mock().player().setHealth(0f);
+            scene.use(pod, scene.part(ComponentTrack.DRILL, 1, scene.charter()));
+            expect(helper, PodComponents.partOf(pod, ComponentTrack.DRILL).isEmpty(), "nothing is fitted");
+            expect(helper, scene.held().getCount() == 1, "the part is kept");
+        } finally {
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    private static void refused(
+            GameTestHelper helper, Scene scene, PodEntity pod, ItemStack part, String what, PartFitting.Refusal why) {
+        ComponentTrack track = ComponentItems.trackOf(part).orElseThrow();
+        Optional<PartLabel> before = PodComponents.partOf(pod, track);
+        PartFitting.Fittable fittable = PartFitting.Fittable.of(part).orElseThrow();
+        Optional<PartFitting.Refusal> got = PartFitting.check(scene.mock().player(), pod, fittable);
+        expect(helper, got.equals(Optional.of(why)), "%s should be refused %s, got %s", what, why, got);
+        InteractionResult result = scene.use(pod, part);
+        if (result != InteractionResult.FAIL) {
+            throw failure(helper, "%s should fail the use, got %s", what, result);
+        }
+        expect(helper, scene.held().getCount() == 1, "%s: the part should stay in the hand", what);
+        expect(helper, PodComponents.partOf(pod, track).equals(before), "%s: the pod changed", what);
+    }
+}

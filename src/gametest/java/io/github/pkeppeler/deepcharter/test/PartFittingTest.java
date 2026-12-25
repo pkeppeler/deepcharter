@@ -220,7 +220,8 @@ public class PartFittingTest {
             ComponentTrack track,
             int tier,
             PartFitting.Refusal expected) {
-        Optional<PartFitting.Refusal> refusal = PartFitting.check(scene.player(), pod, track, tier);
+        Optional<PartFitting.Refusal> refusal =
+                PartFitting.check(scene.player(), pod, new PartFitting.Fittable(track, tier, Optional.empty()));
         if (!refusal.equals(Optional.of(expected))) {
             throw failure(helper, "a tier %d %s unit should be refused %s, got %s", tier, track, expected, refusal);
         }
@@ -467,17 +468,29 @@ public class PartFittingTest {
             PodEntity mole = pod(helper, scene, Optional.of(charter));
             expect(
                     helper,
-                    PartFitting.check(scene.player(), mole, ComponentTrack.FOSSIL_SENSOR, 1)
+                    PartFitting.check(
+                                    scene.player(),
+                                    mole,
+                                    new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty()))
                             .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
                     "a sensor on a Mole is refused with %s",
-                    PartFitting.check(scene.player(), mole, ComponentTrack.FOSSIL_SENSOR, 1));
+                    PartFitting.check(
+                            scene.player(),
+                            mole,
+                            new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty())));
             // The listener, the other navigator's part, is refused for the same cause, and the line names it.
             expect(
                     helper,
-                    PartFitting.check(scene.player(), mole, ComponentTrack.LISTENER, 1)
+                    PartFitting.check(
+                                    scene.player(),
+                                    mole,
+                                    new PartFitting.Fittable(ComponentTrack.LISTENER, 1, Optional.empty()))
                             .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
                     "a listener on a Mole is refused with %s",
-                    PartFitting.check(scene.player(), mole, ComponentTrack.LISTENER, 1));
+                    PartFitting.check(
+                            scene.player(),
+                            mole,
+                            new PartFitting.Fittable(ComponentTrack.LISTENER, 1, Optional.empty())));
             Component line = PartFitting.Refusal.NO_NAVIGATOR_SEAT.message(ComponentTrack.LISTENER, 1);
             expect(
                     helper,
@@ -498,10 +511,16 @@ public class PartFittingTest {
             PodComponents.register(prospector, charter);
             expect(
                     helper,
-                    PartFitting.check(scene.player(), prospector, ComponentTrack.FOSSIL_SENSOR, 1)
+                    PartFitting.check(
+                                    scene.player(),
+                                    prospector,
+                                    new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty()))
                             .isEmpty(),
                     "a sensor on a Prospector is refused with %s",
-                    PartFitting.check(scene.player(), prospector, ComponentTrack.FOSSIL_SENSOR, 1));
+                    PartFitting.check(
+                            scene.player(),
+                            prospector,
+                            new PartFitting.Fittable(ComponentTrack.FOSSIL_SENSOR, 1, Optional.empty())));
             helper.succeed();
         } finally {
             scene.clean();

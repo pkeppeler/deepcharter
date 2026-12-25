@@ -70,6 +70,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Server GameTests for #1270 (ADR 0102): the pod screen. Only the pod's charter opens it, by sneak and use or by the
@@ -255,6 +256,48 @@ public class PodScreenTest {
                                     .isPresent(),
                     "a fitted part never comes back out, carried %s",
                     menu.getCarried());
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /** #2482: a loose part goes in as a unit does, a track with no unit included, and a better one drops the worse. */
+    @GameTest
+    public void aLoosePartShiftClickedIntoItsSlotIsFittedAndABetterOneDropsIt(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        try {
+            MinecraftServer server = helper.getLevel().getServer();
+            PodMenu menu = open(helper, scene.player(), scene.pod());
+            for (ComponentTrack track : List.of(ComponentTrack.DRILL, ComponentTrack.RETURN_GAUGE)) {
+                for (int tier = 1; tier <= 2; tier++) {
+                    scene.player().getInventory().add(ComponentItems.mint(server, track, tier, scene.charter()));
+                    menu.broadcastChanges();
+                    shiftClickFromInventory(menu, scene.player(), ComponentItems.item(track));
+                    Optional<PartLabel> fitted = PodComponents.partOf(scene.pod(), track, scene.charter());
+                    expect(
+                            helper,
+                            fitted.map(PartLabel::tier).equals(Optional.of(tier))
+                                    && held(scene.player(), ComponentItems.item(track)) == 0
+                                    && inHold(scene.pod(), ComponentItems.item(track)) == 0,
+                            "the tier %s %s part should be fitted and spent, fitted %s",
+                            tier,
+                            track,
+                            fitted);
+                }
+            }
+            List<ItemEntity> dropped = helper.getLevel()
+                    .getEntitiesOfClass(ItemEntity.class, new AABB(scene.pod().blockPosition()).inflate(3));
+            expect(
+                    helper,
+                    dropped.size() == 2
+                            && dropped.stream()
+                                    .allMatch(item -> ComponentItems.labelOf(item.getItem())
+                                            .map(label -> label.tier() == 1)
+                                            .orElse(false)),
+                    "the two tier 1 parts should lie at the pod, got %s",
+                    dropped);
+            dropped.forEach(ItemEntity::discard);
             helper.succeed();
         } finally {
             scene.clean();
@@ -1009,7 +1052,8 @@ public class PodScreenTest {
             ServerPlayer player = scene.player();
             player.getInventory().setItem(0, drillUnit(3));
             PodMenu menu = open(helper, player, scene.pod());
-            Optional<Component> why = PartFitting.check(player, scene.pod(), ComponentTrack.DRILL, 3)
+            Optional<Component> why = PartFitting.check(
+                            player, scene.pod(), new PartFitting.Fittable(ComponentTrack.DRILL, 3, Optional.empty()))
                     .map(refusal -> refusal.message(ComponentTrack.DRILL, 3));
             predictedShiftClick(helper, menu, scene, PartUnits.unit(ComponentTrack.DRILL));
             expect(

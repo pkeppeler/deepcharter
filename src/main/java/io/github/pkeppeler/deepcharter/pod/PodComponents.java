@@ -274,20 +274,26 @@ public final class PodComponents {
     /**
      * As {@link #install}, and the part it replaces drops as an item at the pod. A tier 1 unit ({@code PartFitting})
      * and a tier 1 purchase fit through it: the only part either replaces is a void one of another charter, which is
-     * not theirs to use up. A purchase over the charter's own part trades it in instead (#1661), with a plain {@link
-     * #install}.
+     * not theirs to use up. A part item fitted by hand does too, over the charter's own lower tier (#2482). A purchase
+     * or a tiered unit over the charter's own part trades it in instead (#1661), with a plain {@link #install}.
      */
     public static Optional<PartLabel> installAndDropReplaced(PodEntity pod, ItemStack stack) {
         Optional<PartLabel> replaced = install(pod, stack);
         ComponentTrack track = ComponentItems.trackOf(stack).orElseThrow();
-        replaced.ifPresent(label -> pod.level()
-                .addFreshEntity(new ItemEntity(
-                        pod.level(),
-                        pod.getX(),
-                        pod.getY() + pod.getBbHeight(),
-                        pod.getZ(),
-                        ComponentItems.stackOf(track, label))));
+        replaced.ifPresent(label -> dropPart(pod, track, label));
         return replaced;
+    }
+
+    /** Server only: drops the part as an item at the pod. It stays until it is picked up: a part is never restocked. */
+    public static void dropPart(PodEntity pod, ComponentTrack track, PartLabel label) {
+        ItemEntity item = new ItemEntity(
+                pod.level(),
+                pod.getX(),
+                pod.getY() + pod.getBbHeight(),
+                pod.getZ(),
+                ComponentItems.stackOf(track, label));
+        item.setUnlimitedLifetime();
+        pod.level().addFreshEntity(item);
     }
 
     /**
