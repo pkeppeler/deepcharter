@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
@@ -34,6 +35,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -174,8 +176,10 @@ public class WriteOffScenario extends EvidenceScenario {
                 return made.orElseThrow(() -> new AssertionError("no bare Prospector stands by the hangar"))
                         .position();
             });
-            Vec3 street = bare.add(7, 0, 5);
-            teleportLooking(singleplayer, street, street.add(0, 1.62, 0), bare.add(0, 1.5, 0));
+            // From over the street, so that the full bay's door and the pod are both in the picture.
+            singleplayer.getServer().runOnServer(server -> player(server).setGameMode(GameType.SPECTATOR));
+            Vec3 street = bare.add(9, 9, 1);
+            teleportLooking(singleplayer, street, street.add(0, 1.62, 0), bare.add(-3, 1, 0));
             ClientWait.arrived(context, singleplayer.getServer());
             context.waitTicks(40); // tick-wait: the street is drawn from the new look
             context.runOnClient(client -> TransmissionOverlay.reset());
@@ -200,6 +204,8 @@ public class WriteOffScenario extends EvidenceScenario {
         ClientWait.screen(context, HangarScreen.class);
         HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
         typeOut(context, () -> screen.typewriter().done());
+        // The handbook's step popup would cover the header.
+        context.runOnClient(client -> StepToast.dismissShown());
         return screen;
     }
 
