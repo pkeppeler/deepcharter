@@ -937,8 +937,7 @@ public final class HandbookScreen extends Screen {
     }
 
     private FixedPage letterPage() {
-        FixedPage page = fixedPage(paperTop + tuning().topMargin());
-        page.centred(tr("letter.heading"), 1.25f, tuning().inkColor());
+        FixedPage page = headingPage(tr("letter.heading"));
         page.gap(tuning().paragraphGap());
         page.wrapped(tr("letter.body.1"), tuning().inkColor());
         page.gap(tuning().paragraphGap());
@@ -949,8 +948,7 @@ public final class HandbookScreen extends Screen {
     }
 
     private FixedPage appendixPage() {
-        FixedPage page = fixedPage(paperTop + tuning().topMargin());
-        page.centred(tr("appendix.heading"), 1.25f, tuning().inkColor());
+        FixedPage page = headingPage(tr("appendix.heading"));
         page.gap(tuning().paragraphGap());
         page.wrapped(tr("appendix.restricted"), tuning().inkColor());
         page.stamp(tr("appendix.stamp"), -9, tuning().stampColor());
@@ -959,8 +957,7 @@ public final class HandbookScreen extends Screen {
 
     /** The Notes tab with no Note found: the heading, then the empty line and where Notes come from. */
     private FixedPage emptyNotesPage() {
-        FixedPage page = fixedPage(paperTop + tuning().topMargin());
-        page.centred(tr("notes.heading"), 1.25f, tuning().inkColor());
+        FixedPage page = headingPage(tr("notes.heading"));
         page.gap(tuning().paragraphGap() * 4);
         page.centred(tr("notes.empty"), 1, tuning().inkColor());
         page.gap(2);
@@ -968,7 +965,8 @@ public final class HandbookScreen extends Screen {
         return page;
     }
 
-    private FixedPage contentsHeading(Component heading) {
+    /** A page as far as its heading: the whole fixed text of the contents and of a Notes list that has Notes. */
+    private FixedPage headingPage(Component heading) {
         FixedPage page = fixedPage(paperTop + tuning().topMargin());
         page.centred(heading, 1.25f, tuning().inkColor());
         return page;
@@ -995,8 +993,8 @@ public final class HandbookScreen extends Screen {
         fixed.put("Founder's letter", letterPage());
         fixed.put("end page", appendixPage());
         fixed.put("empty Notes tab", emptyNotesPage());
-        fixed.put("contents", contentsHeading(tr("contents.heading")));
-        fixed.put("contents, one of several pages", contentsHeading(tr("contents.heading.part", 9, 9)));
+        fixed.put("contents", headingPage(tr("contents.heading")));
+        fixed.put("contents, one of several pages", headingPage(tr("contents.heading.part", 9, 9)));
         fixed.put("classified chapter", classifiedNote(chapters.size()));
         return fixed;
     }
@@ -1031,7 +1029,7 @@ public final class HandbookScreen extends Screen {
         Component heading = contents.parts() > 1
                 ? tr("contents.heading.part", contents.part(), contents.parts())
                 : tr("contents.heading");
-        contentsHeading(heading).draw(graphics);
+        headingPage(heading).draw(graphics);
         for (ContentsEntry box : contentsEntries(contents)) {
             int chapterNumber = chapterNumberAt(box.page());
             HandbookPage.Chapter chapter = Objects.requireNonNull(
@@ -1185,12 +1183,11 @@ public final class HandbookScreen extends Screen {
      */
     // test-seam: the lang-fit gate (#2167) measures each page's fixed text against the sheet the screen lays out
     public TextFit pageFit(String key, String player, Component charter) {
-        List<TextFit> fits = fixedPages(player, charter).values().stream()
-                .filter(page -> page.has(key))
-                .map(page -> page.widthFit(key))
-                .toList();
-        if (!fits.isEmpty()) {
-            return fits.stream().max(Comparator.comparingInt(TextFit::over)).orElseThrow();
+        Optional<TextFit> widest = fixedPages(player, charter).values().stream()
+                .flatMap(page -> page.widthFit(key).stream())
+                .max(Comparator.comparingInt(TextFit::over));
+        if (widest.isPresent()) {
+            return widest.get();
         }
         Component line = Component.translatable(key);
         return switch (key) {
@@ -1832,14 +1829,7 @@ public final class HandbookScreen extends Screen {
             emptyNotesPage().draw(graphics);
             return;
         }
-        PaperDraw.centered(
-                graphics,
-                font,
-                tr("notes.heading"),
-                centerX(),
-                paperTop + tuning().topMargin(),
-                1.25f,
-                tuning().inkColor());
+        headingPage(tr("notes.heading")).draw(graphics);
         for (NoteRow row : noteRows()) {
             HandbookNote note = note(row.note());
             boolean unread = noteUnread(note.id());

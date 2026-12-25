@@ -133,11 +133,15 @@ def glob_pattern(glob: str) -> re.Pattern[str]:
     return re.compile("".join(".+" if p == "**" else "[^.]+" if p == "*" else re.escape(p) for p in parts))
 
 
-def lang_keys(root: Path) -> set[str]:
-    keys: set[str] = set()
+def lang_lines(root: Path) -> dict[str, str]:
+    lines: dict[str, str] = {}
     for path in sorted((root / LANG).glob("*.json")):
-        keys |= set(json.loads(path.read_text(encoding="utf-8")))
-    return keys
+        lines |= json.loads(path.read_text(encoding="utf-8"))
+    return lines
+
+
+def says_nothing(reason: str) -> bool:
+    return len(reason.split()) < 3 or reason.lower().rstrip(".") in STOCK_REASONS
 
 
 def chapter_keys(root: Path, field: str) -> set[str]:
@@ -230,7 +234,7 @@ def screen_problems(root: Path, families: dict[str, list[str]], unpanelled: dict
     for name, reason in unpanelled.items():
         if name not in screens:
             found.append(f"{LIST}: {NO_PANEL} {name} names no screen class; remove it")
-        if len(reason.split()) < 3 or reason.lower().rstrip(".") in STOCK_REASONS:
+        if says_nothing(reason):
             found.append(f"{LIST}: {NO_PANEL} {name}: say why none of its text can be cut, in three words or more")
     return found
 
@@ -270,7 +274,7 @@ def sites(panel: str) -> tuple[str, ...]:
 
 
 def problems(root: Path) -> list[str]:
-    keys = lang_keys(root)
+    keys = set(lang_lines(root))
     families, truncates, unpanelled = read_list(root)
     found: list[str] = screen_problems(root, families, unpanelled)
     handbook = root / HANDBOOK_SCREEN
@@ -316,7 +320,7 @@ def problems(root: Path) -> list[str]:
         shown = drawn(root, panel, keys) if panel in families else None
         if shown is None or not any(glob_pattern(key).fullmatch(k) for k in shown):
             found.append(f"{LIST}: {TRUNCATE_OK} {panel} {key}: the panel draws no such key")
-        if len(reason.split()) < 3 or reason.lower().rstrip(".") in STOCK_REASONS:
+        if says_nothing(reason):
             found.append(f"{LIST}: {TRUNCATE_OK} {panel} {key}: say where the player reads it whole, in three words or more")
     return found
 
