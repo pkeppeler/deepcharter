@@ -15,8 +15,12 @@
 # record, pools shorter than the ledger, a ledger longer than N, garbled or not growing, and a planted symlink at pairs
 # or base-tree; temps never follow a planted link; a resume that cannot fetch its ref goes on, and an ended run
 # resumed is judged again. A stored PID that is the resume's own, or that now names a process started at another time, is
-# a dead run (#2184); the status file records the start time where there is a /proc. It runs in a temp git repo whose
-# tools/cost-run.sh, gradlew and cost_pair.py are stubs (no JVM, no Python judge).
+# a dead run (#2184); the status file records the start time where there is a /proc. The bands (#2451): only the reached
+# windows and the reference run, the judge gets the reach, the body line names the bands, a dirty tree asks for no
+# narrower reach, a run whose every pair is kept is judged again with nothing built, from another commit too, a resume
+# takes the recorded worlds, and a reach that cannot be worked out stops the session. It runs in a temp git repo whose
+# tools/cost-run.sh, gradlew, cost_pair.py and cost_reach.py are stubs (no JVM, no Python judge; the reach is
+# test_cost_reach.py's).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null
@@ -85,6 +89,21 @@ if __name__ == "__main__":
     print("judge", *[p.rsplit("/", 1)[1] for p in sys.argv[1:]])
     sys.exit(int(open(sys.argv[1].rsplit("/", 1)[0] + "/judge-status").read()))
 S
+# The reach: every window, or the lines of the file STUB_REACH names; its two commits go to the log's reach file.
+cat >"$repo/tools/cost_reach.py" <<'S'
+import os, sys
+print(*sys.argv[1:], file=open(os.environ["STUB_LOG"] + ".reach", "a"))
+if sys.argv[1] == "--dirty":
+    print("campaign_layer_1\treached\tevery band: uncommitted changes")
+    sys.exit()
+if "STUB_REACH" in os.environ:
+    lines = open(os.environ["STUB_REACH"]).read()
+    print(lines, end="")
+    sys.exit(0 if lines else 2)
+for band in ("surface", "layer_1", "layer_2", "layer_3", "layer_4"):
+    print(f"campaign_{band}\treached\tevery band: a stub")
+S
+all_bands="surface layer_1 layer_2 layer_3 layer_4"
 # The base's cost test has no layer 4 window; the branch's adds it (a PR that adds a band).
 cost_test=$repo/src/gametest/java/io/github/pkeppeler/deepcharter/test/CampaignCostTest.java
 mkdir -p "$(dirname "$cost_test")"
@@ -161,7 +180,8 @@ same "each run takes the rounds and worlds" "$(sed -n 3p "$work/log")" \
 same "the branch's pool is its own" "$(sed -n 4p "$work/log" | cut -d' ' -f5)" "branch.tsv"
 same "two readings in each pool" "$(wc -l <"$work/pools/base.tsv" | tr -d ' ') $(wc -l <"$work/pools/branch.tsv" | tr -d ' ')" "2 2"
 has "the judge reads base then branch" "judge base.tsv branch.tsv"
-has "a clean tree gets the body line" "Body line: Cost pair (${branch_sha:0:12}): every band within, 2 pairs against ${base_sha:0:12}"
+has "a clean tree gets the body line" "Body line: Cost pair (${branch_sha:0:12}): every band within, 2 pairs against ${base_sha:0:12}, judged $all_bands"
+has "a reached band left out of the worlds given is said before the runs" "campaign_layer_2 is reached and not among the worlds measured"
 same "the base worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
 
 run 0
@@ -174,10 +194,25 @@ same "a window only the branch's cost test names runs in the branch alone" "$(se
 run 1 --pairs 2
 same "a band over: exit 1" "$status" 1
 same "and the status says 1" "$(ended)" 1
-has "and the accepted-cost line to complete" "Cost pair (${branch_sha:0:12}): over, accepted: <why"
+has "and the accepted-cost line to complete" "Cost pair (${branch_sha:0:12}): over, judged $all_bands, accepted: <why"
 run 2 --pairs 2
 same "not judged: exit 2" "$status" 2
 if grep -q "Body line" "$work/out"; then check "not judged: no body line" 1; else check "not judged: no body line" 0; fi
+
+printf 'campaign_surface\tnot reached\tnothing of it\ncampaign_layer_1\treached\tits ore\ncampaign_layer_2\tnot reached\tnothing of it\n' >"$work/layer1"
+rm -f "$work/log.reach"
+STUB_REACH=$work/layer1 run 0 --pairs 2
+same "only the reached band and the reference run" "$(sed -n 4p "$work/log")" \
+  "branch 6 campaign_layer_1 campaign_layer_1_floor tall_layer tall_layer_floor branch.tsv wait=600"
+same "the reach is asked of the base and the branch commit" "$(cat "$work/log.reach")" "$base_sha $branch_sha"
+has "the judge gets the reach" "judge base.tsv branch.tsv reach"
+same "which is the tool's answer" "$(cat "$work/pools/reach")" "$(cat "$work/layer1")"
+has "each band's reach is printed with why" "campaign_surface: not reached: nothing of it"
+has "the body line names the band judged" "2 pairs against ${base_sha:0:12}, judged layer_1"
+: >"$work/none"
+STUB_REACH=$work/none run 0 --pairs 2
+same "a reach that cannot be worked out stops the session" "$status" 2
+same "before any build or run" "$(wc -l <"$work/log" | tr -d ' ')" 0
 
 STUB_LOADED="2" run 0 --pairs 2
 same "a LOADED pair runs again" "$(runs)" "base branch base branch branch base "
@@ -382,6 +417,7 @@ dir=
 before=$(wc -l <"$work/log")
 resume --pairs 4
 same "the resume ends within" "$status" 0
+same "it takes the recorded worlds" "$(tail -n 1 "$work/log" | cut -d' ' -f3-14)" "$(sed -n 's/^worlds //p' "$work/pools/run" | cut -d' ' -f1-8) tall_layer tall_layer_floor base.tsv wait=600"
 has "it keeps pairs 1 and 2 and drops the half pair's base line" \
   "pairs 1 to 2 kept; dropped 1 base and 0 branch lines of a half-finished pair"
 same "both trees build again, then only pairs 3 and 4 run, in A B B A order" \
@@ -391,7 +427,7 @@ same "the half pair's reading is gone and both pools hold four whole pairs" \
   "reading 1 reading 4 reading 6 reading 9 |reading 2 reading 3 reading 7 reading 8 "
 same "the ledger lists four pairs, the torn line gone" "$(tr '\n' '|' <"$work/pools/pairs")" "1 1 1|2 2 2|3 3 3|4 4 4|"
 has "it ends with the usual body line" \
-  "[cost-pair] Body line: Cost pair (${branch_sha:0:12}): every band within, 4 pairs against ${base_sha:0:12}"
+  "[cost-pair] Body line: Cost pair (${branch_sha:0:12}): every band within, 4 pairs against ${base_sha:0:12}, judged $all_bands"
 same "and the status says 0" "$(ended)" 0
 same "and the worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
 if [[ -e $work/pools/.lock ]]; then check "and the lock is gone" 1; else check "and the lock is gone" 0; fi
@@ -408,8 +444,29 @@ ref=origin/later resume --pairs 4
 same "a resume that cannot fetch its ref goes on" "$status" 0
 has "and says so" "cannot fetch origin/later; resuming against the local ref"
 has "a resume of an ended run says nothing was dropped" "pairs 1 to 4 kept; no half-finished pair"
-same "and runs nothing" "$(tail -n +$((before + 1)) "$work/log" | grep -vc '^build')" 0
+same "and builds and runs nothing" "$(tail -n +$((before + 1)) "$work/log")" ""
 has "and judges it again, to the same line" "Body line: Cost pair (${branch_sha:0:12}): every band within, 4 pairs"
+# From a later commit, on a dirty tree, by a rule that reaches one band: the recorded commits are judged, not HEAD.
+gitc commit --quiet --allow-empty -m "main merged"
+echo dirty >"$repo/side"
+rm -f "$work/log.reach"
+STUB_REACH=$work/layer1 resume --pairs 4
+same "an ended run is judged again from another commit" "$status" 0
+has "to a line of the measured commit and the bands of today's rule" \
+  "Body line: Cost pair (${branch_sha:0:12}): every band within, 4 pairs against ${base_sha:0:12}, judged layer_1"
+same "its reach is the recorded commits'" "$(cat "$work/log.reach")" "$base_sha $branch_sha"
+same "and nothing is built or run" "$(tail -n +$((before + 1)) "$work/log")" ""
+echo branch >"$repo/side"
+gitc reset --quiet --hard HEAD~1
+kept=$(snapshot "$work/pools")
+resume --pairs 6
+refused "an ended run with another N" "pairs was '4', this command's is '6'"
+damaged stranger
+sed -i.bak "s/^base .*/base $(printf 'd%.0s' {1..40})/" "$dir/run"
+kept=$(snapshot "$dir")
+resume --pairs 4
+refused "an ended run of a commit this clone lacks" "which is no commit of this clone"
+dir=
 escaped=$(find "$work" -maxdepth 1 -name 'escaped-*' | wc -l | tr -d ' ')
 same "nothing is written through a planted temp-name link" "$escaped" 0
 rm -f "$work"/pools/*.tmp
@@ -417,6 +474,8 @@ rm -f "$work"/pools/*.tmp
 echo dirty >"$repo/side"
 run 0 --pairs 2
 has "a dirty tree gets no body line" "uncommitted changes, so there is no body line"
+same "and asks for no reach narrower than every band" "$(tail -n 1 "$work/log.reach")" "--dirty $branch_sha"
+has "and says why beside the band" "campaign_layer_1: reached: every band: uncommitted changes"
 echo branch >"$repo/side"
 
 echo old >"$work/pools/base.tsv"

@@ -21,6 +21,7 @@
 	"screen.deepcharter.waypoints.keep": "KEEP",
 	"screen.deepcharter.waypoints.kept": "KEPT",
 	"screen.deepcharter.waypoints.crews": "%s, by %s",
+	"screen.deepcharter.waypoints.yours_shared": "%s · shared",
 	"screen.deepcharter.waypoints.new": "NEW HERE",
 	"screen.deepcharter.waypoints.edit_hint": "Click a name to change or remove it.",
 	"screen.deepcharter.waypoints.keep_hint": "KEEP makes your own copy and hides the crewmate's.",

@@ -139,7 +139,7 @@
   "screen.deepcharter.upgrade.note.coolant": "A CANISTER QUENCHES %2$s LAVA CELLS.\nBUY CANISTERS AT THE FUEL PUMP.",
   "screen.deepcharter.upgrade.needs_power": "NEEDS THE %s POWERED",
   "screen.deepcharter.upgrade.note.heat_shield": "TIER 3 BURNS THE PACK'S BRICKS FIRST,\nSO THE RACK STAYS FOR LINING.",
-  "screen.deepcharter.upgrade.note.locator": "TIER 2 ALSO FINDS OTHER CHARTERS' WRECKS.",
+  "screen.deepcharter.upgrade.note.locator": "TIER 1: YOURS AND UNOWNED.\nTIER 2: ANY, AND ITS HOLD.\nTOW AN UNOWNED ONE HOME, RESTORE IT: IT IS YOURS.",
   "screen.deepcharter.upgrade.note.scanner": "FULL VIEW (%s): THE WHOLE SLICE.",
   "screen.deepcharter.upgrade.over_cap": "TIER %s  $%s  %s",
   "screen.deepcharter.upgrade.over_cap.needs": "NEEDS A %s",
@@ -223,6 +223,6 @@
   "screen.deepcharter.upgrade.alone_short": "NO CREW: $%s ANYWAY?",
   "screen.deepcharter.upgrade.alone.tip": "You are alone on this charter, so it would show nothing new. Press again to buy it for when somebody joins.",
   "item.deepcharter.part_map_crew": "Crew map part",
-  "screen.deepcharter.upgrade.about.map_crew": "SHOWS CREWMATES, THEIR GROUND AND SHARED WAYPOINTS. THEY SHARE WITHOUT IT. ONLY ITS RIDERS SEE IT, WAYPOINTS ON FOOT TOO. NEEDS MAP OUTLINES.",
+  "screen.deepcharter.upgrade.about.map_crew": "SHOWS CREWMATES, THEIR GROUND AND SHARED WAYPOINTS. THEY SHARE WITHOUT IT. SEEN FROM ITS SEATS; SHARED WAYPOINTS ON FOOT TOO. NEEDS MAP OUTLINES.",
   "screen.deepcharter.upgrade.stat.return_warning": "CHIMES AHEAD OF THE MARK BY"
 }

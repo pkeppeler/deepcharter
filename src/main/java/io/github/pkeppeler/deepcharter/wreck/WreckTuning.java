@@ -7,11 +7,11 @@ import java.util.List;
  * it its value where {@code DEFAULT} is built.
  *
  * @param locatorRanges the wreck locator's reach in blocks, straight-line from the pod, for tiers 1 and up (#1676)
- * @param locatorOwnOnlyTiers the locator tiers that find only the wrecks of the pod's own charter; the tiers above find
- *     any
+ * @param locatorOwnAndUnownedTiers the locator tiers that find only the wrecks of the pod's own charter and nobody's;
+ *     the tiers above find any, and read its hold
  * @param locatorScanTicks ticks between two readings of a locator
  */
-public record WreckTuning(List<Integer> locatorRanges, int locatorOwnOnlyTiers, int locatorScanTicks) {
+public record WreckTuning(List<Integer> locatorRanges, int locatorOwnAndUnownedTiers, int locatorScanTicks) {
     public static final WreckTuning DEFAULT = new WreckTuning(List.of(128, 256), 1, 20);
 
     public WreckTuning {
@@ -29,8 +29,8 @@ public record WreckTuning(List<Integer> locatorRanges, int locatorOwnOnlyTiers, 
         return locatorRanges.get(tier - 1);
     }
 
-    /** Whether a locator of {@code tier} finds only its own charter's wrecks. */
-    public boolean locatorOwnOnly(int tier) {
-        return tier <= locatorOwnOnlyTiers;
+    /** Whether a locator of {@code tier} finds another charter's wrecks too, and reads a wreck's hold. */
+    public boolean locatorFindsAny(int tier) {
+        return tier > locatorOwnAndUnownedTiers;
     }
 }

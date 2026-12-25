@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
@@ -233,6 +234,12 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                                         .getString())),
                 "a Close button");
         checkColumnClearsBar(screen, track, buttons);
+        for (DrawnText.Drawn text : DrawnText.of(screen)) {
+            require(
+                    text.box().right() <= screen.width,
+                    "with " + track.id() + " chosen, '" + text.text() + "' ends at "
+                            + text.box().right() + " on a screen " + screen.width + " wide");
+        }
         for (Button button : buttons) {
             String when = "with " + track.id() + " chosen, at " + screen.width + " x " + screen.height;
             requireNone(when, ClientChecks.buttonLeavesScreen(screen, button));

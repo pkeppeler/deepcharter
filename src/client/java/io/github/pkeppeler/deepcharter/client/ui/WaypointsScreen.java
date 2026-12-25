@@ -49,13 +49,14 @@ public final class WaypointsScreen extends CrtScreen {
             List<Component> names,
             List<Boolean> shown,
             List<Boolean> followed,
+            List<Boolean> shared,
             List<Optional<List<Boolean>>> keep,
             Optional<Component> no) {}
 
     private final Supplier<List<WaypointRow>> entries;
     private final Supplier<Adding> adding;
     private final Optional<Screen> back;
-    private Laid laid = new Laid(List.of(), List.of(), List.of(), List.of(), Optional.empty());
+    private Laid laid = new Laid(List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty());
     private final ScrollList list = new ScrollList(
             "screen.deepcharter.waypoints.scroll", () -> entries().size(), this::rowsShown, this::rebuildWidgets);
 
@@ -81,6 +82,7 @@ public final class WaypointsScreen extends CrtScreen {
                 rows.stream().map(WaypointRow::name).toList(),
                 rows.stream().map(WaypointRow::shown).toList(),
                 rows.stream().map(WaypointRow::followed).toList(),
+                rows.stream().map(WaypointRow::shared).toList(),
                 rows.stream()
                         .map(row -> row.keep().map(keep -> List.of(keep.room(), keep.kept())))
                         .toList(),
@@ -220,18 +222,26 @@ public final class WaypointsScreen extends CrtScreen {
     }
 
     /**
-     * The name of {@code entry} as it fits its row. One of the player's own is whole on its own screen. A crewmate's
-     * has none, so there the waypoint's name is cut and not whose it is.
+     * The name of {@code entry} as it fits its row, with a shared one of the player's own marked. One of their own is
+     * whole on its own screen. A crewmate's has none, so there the waypoint's name is cut and not whose it is.
      */
     private String cut(WaypointRow entry) {
         int room = wordsRoom(contentWidth(MARGIN));
         String whole = entry.name().getString();
+        if (entry.shared()) {
+            return yoursShared(CrtText.cut(font, whole, room - CrtText.width(font, yoursShared(""))));
+        }
         if (entry.keep().isEmpty() || CrtText.width(font, whole) <= room) {
             return CrtText.cut(font, whole, room);
         }
         WaypointRow.Keep crews = entry.keep().get();
         String name = CrtText.cut(font, crews.waypoint(), room - CrtText.width(font, by("", crews.owner())));
         return by(name, crews.owner());
+    }
+
+    private static String yoursShared(String waypoint) {
+        return Component.translatable("screen.deepcharter.waypoints.yours_shared", waypoint)
+                .getString();
     }
 
     private static String by(String waypoint, String owner) {

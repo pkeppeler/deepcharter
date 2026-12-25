@@ -41,6 +41,7 @@ test_ldl_pin.py 1
 test_license.py 1
 test_loot_table_format.py 1
 test_map_merge.py 1
+test_map_prices.py 1
 test_merge_message.py 1
 test_money_args.py 1
 test_client_disconnect_door.py 1
@@ -53,7 +54,7 @@ test_renovate_no_automerge.py 1
 test_roadmap.py 1
 test_salvage_looks.py 1
 test_screen_layout_gate.py 1
-test_soundgen.py 64
+test_soundgen.py 71
 test_stable_floats.py 6
 test_surface_seams.py 1
 test_tally.py 1
@@ -67,7 +68,6 @@ test_unused_check.py 5
 test_vanilla_standins.py 1
 test_vorbis_guard.py 1
 test_workflow_writes.py 1
-test_wrecks.py 4
 build-audio-pack.test.sh 3
 branch-sweep.test.sh 3
 ci-client-needed.test.sh 1
@@ -83,6 +83,7 @@ ci-stall-watch.test.sh 15
 client-lock.test.sh 51
 client-test-log.test.sh 1
 cost-comment.test.sh 5
+cost-reach.test.sh 15
 cost-run.test.sh 4
 gametest.test.sh 1
 gradle-worktree-isolation.test.sh 21

@@ -24,12 +24,13 @@ import semantic_diff  # noqa: E402
 # net.minecraft). The one copy of the list. A key that is not here owes a pair, an attribute vanilla or a later version
 # adds too.
 #
-# Besides these, the server reads a biome's attributes in two places. The mod's layer/LayerAtmosphere reads the keys every
-# biome sets, and the modifier of each visual/* and audio/* one, when a level is built, which costs no chunk anything. The
-# loot predicate EnvironmentAttributeCheck and the number provider EnvironmentAttributeValue read the attribute their data
+# Besides these, the server reads a biome's attributes in two places. The mod's layer/LayerAtmosphere reads the keys
+# every biome sets when a level is built, which costs no chunk anything; of the visual/* and audio/* ones that a
+# timeline or the weather drives too, it checks the modifier in the biomes the level's generator can place. The loot
+# predicate EnvironmentAttributeCheck and the number provider EnvironmentAttributeValue read the attribute their data
 # names: no data of vanilla's or the mod's uses either (tools/tests/test_cost_inert.py holds the mod's to that, and its
-# Java to naming none of these). EnvironmentAttributeSystem builds a layer for every attribute a biome sets, and evaluates
-# one only when it is asked for.
+# Java to naming none of these). EnvironmentAttributeSystem builds a layer for every attribute a biome sets, and
+# evaluates one only when it is asked for.
 CHECKED_MINECRAFT = "26.3"  # the version whose jar the readers below were read in
 _FOG = "client/renderer/fog/environment/AtmosphericFogEnvironment"
 _SKY = "client/renderer/SkyRenderer"
@@ -101,12 +102,17 @@ def read_part(path: str, text: str) -> dict:
     return out
 
 
+def differing_keys(path: str, old: str, new: str) -> set[str]:
+    """What differs between two texts of one biome file, the UNREAD entries aside."""
+    before, after = read_part(path, old), read_part(path, new)
+    return {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
+
+
 def compare_biome(path: str, old: str, new: str) -> None:
     """Return when the change to one biome file is one no generating chunk reads, else raise Void."""
-    before, after = read_part(path, old), read_part(path, new)
-    differ = sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))
+    differ = differing_keys(path, old, new)
     if differ:
-        raise semantic_diff.Void(f"{path}: `{differ[0]}` differs, which is not on the list of tools/cost_inert.py")
+        raise semantic_diff.Void(f"{path}: `{min(differ)}` differs, which is not on the list of tools/cost_inert.py")
 
 
 def classify(old: str, new: str, only: list[str]) -> str:
