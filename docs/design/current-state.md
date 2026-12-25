@@ -34,7 +34,7 @@ or `...-as-played` show what a player sees; the other layer stills use night vis
 | Structures | The colony's structure files (the square with the Host, the processor's pipe, the service apron, the streets, the Works, the headframe, the hoist house, the hangar, the Continuity Office, the chapel, the bunkhouse, the two offices, the Lamp and Pick, and the Host's hands) placed from one layout file, the road out of the west gate that the builder lays past the pad (#1908), the Conduit, and 7 layer structure kinds; the colony kit (`tools/colony/kit.py`) and 12 signs they are built from |
 | Screens | 9 shot (handbook, fuel pump, ore processor, upgrade, repair station, hangar console, contract, pod cargo, vanilla inventory), 1 not reachable (CRT demo) |
 | HUDs | 6 (pod status, scanner, altimeter, account, transmission overlay, breach fade) |
-| Particles | 1 (`deepcharter:dust_mote`; the tow line is a rendered chain since #508) |
+| Particles | 3 (`deepcharter:dust_mote`, `spore_gas` and its `spore_mote`; the tow line is a rendered chain since #508) |
 | Sound events | The drones, the Lamp Hymn and the pod, drill, terminal and UI sounds are ours (#249), so are most cues (#1700), the rest are vanilla placeholders; plus the music events |
 | Fonts | 1 (`deepcharter:terminal`, Unscii, for the terminal screens since #246; everything else is the vanilla font) |
 | Tour stills | 144 |
@@ -595,7 +595,7 @@ There are no advancement or recipe toasts and no beginner tutorial hints (see Ad
 
 ### Particles
 
-The mod defines one particle type, `deepcharter:dust_mote`. The tow line is not a particle since #508: `client/pod/TowChainRenderer` draws links along a hanging curve (`TowChain`) from `textures/item/tow_chain.png` and `theme/tow.json`. Vanilla: **no**. Swap: **(a)** that texture, or **(b)** the `tow` theme area.
+The mod defines `deepcharter:dust_mote`, and for a Drifter's gas `spore_gas`, which draws nothing and strews `spore_mote`s to its edge. The tow line is not a particle since #508: `client/pod/TowChainRenderer` draws links along a hanging curve (`TowChain`) from `textures/item/tow_chain.png` and `theme/tow.json`. Vanilla: **no**. Swap: **(a)** that texture, or **(b)** the `tow` theme area.
 Not shot: it needs two pods and a tow cable in motion (the `m2-towing` scenario shows it).
 
 ### Lighting

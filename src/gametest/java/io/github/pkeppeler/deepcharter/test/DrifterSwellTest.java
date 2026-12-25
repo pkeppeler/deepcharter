@@ -5,6 +5,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
@@ -16,12 +18,19 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
@@ -92,6 +101,11 @@ public class DrifterSwellTest {
                         "it burst %s ticks after it was back at rest, and the tell is %s",
                         now - backAt[0],
                         TUNING.armTicks());
+                expect(
+                        helper,
+                        timesTold(arena.pilot(), "creature.deepcharter.swell_pod") == 1,
+                        "the pilot is told once what the swell of a drifter means, not at each: %s",
+                        arena.pilot().actionBarMessages());
                 arena.clear();
                 helper.succeed();
                 return;
@@ -270,6 +284,13 @@ public class DrifterSwellTest {
                     "the gas of a %s reached %s blocks",
                     variant,
                     gas + 0.4);
+            expect(
+                    helper,
+                    timesTold(inside[0], "creature.deepcharter.spores_foot") == 1
+                            && timesTold(outside[0], "creature.deepcharter.spores_foot") == 0,
+                    "the one in the gas is told once what hurts them, and nobody else: %s and %s",
+                    inside[0].actionBarMessages(),
+                    outside[0].actionBarMessages());
             inside[0].leave();
             outside[0].leave();
             helper.succeed();
@@ -316,6 +337,66 @@ public class DrifterSwellTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DRIVE_TICKS + 60)
     public void drivingOutOfTheGasOfAChainCostsAFewPoints(GameTestHelper helper) {
         leaving(helper, FIRST_SLOT + 8, DrifterVariant.CHAIN);
+    }
+
+    /** Whether {@code person} was sent the action-bar line {@code key}, and how often. */
+    private static long timesTold(MockPlayer person, String key) {
+        return person.actionBarMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents told
+                        && told.getKey().equals(key))
+                .count();
+    }
+
+    /**
+     * A pilot who sits in the gas is told so again and again, for as long as the hull falls, and what they see of the
+     * gas is nothing a biome of ours scatters: the haze of the Spore Fields could not be told from it (#1212).
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 240)
+    public void theGasSaysSoForAsLongAsItEatsAndLooksLikeNoBiomesAir(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DrifterArenas.slot(FIRST_SLOT + 10);
+        Arena[] made = {null};
+        long[] since = {0};
+        int hangs = TUNING.cloud().ticks();
+        TestTicks.each(helper, () -> {
+            if (made[0] == null || helper.getTick() - since[0] < hangs + 5) {
+                return;
+            }
+            MockPlayer pilot = made[0].pilot();
+            long told = timesTold(pilot, "creature.deepcharter.spores");
+            // The action bar shows a line for 60 ticks, so one every 60 or sooner never leaves it.
+            expect(helper, told >= hangs / 60 + 1, "the pilot was told %s times in %s ticks of gas", told, hangs);
+            expect(
+                    helper,
+                    pilot.particlesSeen().contains(CreatureRegistry.SPORE_GAS),
+                    "the edge of the gas was not shown: %s",
+                    pilot.particlesSeen());
+            Set<ParticleType<?>> gas = new HashSet<>(pilot.particlesSeen());
+            gas.add(CreatureRegistry.SPORE_MOTE);
+            Set<ParticleType<?>> scattered = new HashSet<>();
+            level.registryAccess()
+                    .lookupOrThrow(Registries.BIOME)
+                    .listElements()
+                    .filter(biome -> biome.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
+                    .forEach(biome -> biome.value()
+                            .getAttributes()
+                            .applyModifier(EnvironmentAttributes.AMBIENT_PARTICLES, List.of())
+                            .forEach(mote -> scattered.add(mote.particle().getType())));
+            expect(helper, !scattered.isEmpty(), "no biome of ours scatters anything: the test proves nothing");
+            expect(
+                    helper,
+                    Collections.disjoint(gas, scattered),
+                    "the gas is drawn with %s, and our biomes scatter %s",
+                    gas,
+                    scattered);
+            made[0].clear();
+            helper.succeed();
+        });
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> {
+            made[0] = Arena.build(helper, level, origin);
+            SporeClouds.release(level, made[0].pod().position().add(0, 1, 0), 4.5);
+            since[0] = helper.getTick();
+        });
     }
 
     private static void leaving(GameTestHelper helper, int slot, DrifterVariant variant) {

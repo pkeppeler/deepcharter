@@ -167,6 +167,7 @@ final class TestSiteTable {
         claim("DrifterSwellTest", 0, 9216, 9232, 11200, 11216);
         claim("DrifterSwellTest", 0, 9216, 9232, 11264, 11280);
         claim("DrifterSwellTest", 0, 9216, 9232, 11328, 11344);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11392, 11408);
 
         claim("DrifterTest", 0, 9216, 9232, 9216, 9232);
         claim("DrifterTest", 0, 9216, 9232, 9280, 9296);

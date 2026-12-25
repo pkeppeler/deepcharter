@@ -2,7 +2,9 @@ package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -59,6 +61,25 @@ public final class CreatureRegistry {
                     .fireImmune()
                     .clientTrackingRange(8)
                     .build(TALLY_KEY));
+
+    /** Ticks for which one {@link #SPORE_GAS} shows the edge of the gas: a cloud sends the next as it ends. */
+    public static final int SPORE_GAS_TICKS = 10;
+
+    /**
+     * The edge of a cloud of spore gas (#1212), sent to its middle with the blocks it reaches as the x of its speed. It
+     * draws nothing itself: the client strews {@link #SPORE_MOTE}s round it.
+     */
+    public static final SimpleParticleType SPORE_GAS = particle("spore_gas");
+
+    /** A lit mote of the gas's edge. No biome scatters it, so whoever sees one is by a burst Drifter. */
+    public static final SimpleParticleType SPORE_MOTE = particle("spore_mote");
+
+    private static SimpleParticleType particle(String name) {
+        return Registry.register(
+                BuiltInRegistries.PARTICLE_TYPE,
+                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name),
+                FabricParticleTypes.simple());
+    }
 
     private CreatureRegistry() {}
 

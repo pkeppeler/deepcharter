@@ -64,6 +64,8 @@ public class DrifterClientTest implements FabricClientGameTest {
     private static final int CROWD = 9;
     /** Ticks into the swell. */
     private static final int HALF_SWOLLEN = 30;
+    /** Looks at a held swell: with the ticks its light takes to go steady, well within the 40 it is held for. */
+    private static final int HELD_LOOKS = 10;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -162,6 +164,35 @@ public class DrifterClientTest implements FabricClientGameTest {
         });
     }
 
+    /**
+     * The noise stops: the light of the swell stops flickering and is softer, before the swell itself has gone back.
+     * Then it starts again, and so does the flicker.
+     */
+    private static void aHeldSwellGoesSteady(ClientGameTestContext context, TestServerContext server, UUID id) {
+        DrifterNoise.stop();
+        ClientWait.until(
+                context, "a steady light", client -> requireDrifter(client, id).steady(1f) == 1f);
+        Set<Float> flares = new TreeSet<>();
+        for (int i = 0; i < HELD_LOOKS; i++) {
+            context.waitTick(); // tick-wait: one look a tick at the light, which must not change
+            context.runOnClient(client -> {
+                Drifter drifter = requireDrifter(client, id);
+                require(drifter.swellTicks() >= HALF_SWOLLEN, "the swell went back while it was held");
+                flares.add(
+                        ((DrifterRenderState) client.getEntityRenderDispatcher().extractEntity(drifter, 1f)).flare);
+            });
+        }
+        require(flares.size() == 1, "the light of a held swell still flickers: " + flares);
+        server.runOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            DrifterNoise.make(player.level(), player.position());
+        });
+        ClientWait.until(
+                context,
+                "the flicker again",
+                client -> requireDrifter(client, id).steady(1f) == 0f);
+    }
+
     private static Sent halfSwollen(ClientGameTestContext context, TestServerContext server, UUID id) {
         AtomicReference<Sent> sent = new AtomicReference<>();
         ClientWait.until(
@@ -198,6 +229,7 @@ public class DrifterClientTest implements FabricClientGameTest {
         });
         ClientWait.until(context, "the drifter on the client", client -> clientDrifter(client, id) != null);
         Sent sent = halfSwollen(context, server, id);
+        aHeldSwellGoesSteady(context, server, id);
         comesIntoViewAtItsStage(context, sent);
         AtomicInteger last = new AtomicInteger();
         AtomicInteger flares = new AtomicInteger();

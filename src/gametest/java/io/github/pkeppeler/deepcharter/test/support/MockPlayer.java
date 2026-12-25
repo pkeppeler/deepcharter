@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.impl.networking.RegistrationPayload;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -24,6 +25,7 @@ import net.minecraft.network.protocol.game.ClientboundChunkBatchFinishedPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundRecipeBookAddPacket;
 import net.minecraft.network.protocol.game.ClientboundRecipeBookRemovePacket;
@@ -74,6 +76,7 @@ public final class MockPlayer {
     private final List<Identifier> soundsStopped = new ArrayList<>();
     private final Map<Integer, List<EntitySound>> soundsByEntity = new HashMap<>();
     private final List<Long> soundTicks = new ArrayList<>();
+    private final Set<ParticleType<?>> particles = new HashSet<>();
     private final List<Identifier> soundsInTheWorld = new ArrayList<>();
     private final List<CustomPacketPayload> payloads = new ArrayList<>();
     private final List<Packet<?>> packets = new ArrayList<>();
@@ -173,6 +176,11 @@ public final class MockPlayer {
      */
     public List<Long> soundTicks() {
         return List.copyOf(soundTicks);
+    }
+
+    /** The kinds of particle the server has sent this player, wherever they were. */
+    public Set<ParticleType<?>> particlesSeen() {
+        return Set.copyOf(particles);
     }
 
     /**
@@ -492,6 +500,9 @@ public final class MockPlayer {
                             .add(new EntitySound(
                                     packet.getSound().value().location(), packet.getVolume(), packet.getPitch()));
                     soundTicks.add(player.level().getGameTime());
+                }
+                if (outbound instanceof ClientboundLevelParticlesPacket packet) {
+                    particles.add(packet.particle().getType());
                 }
                 if (outbound instanceof ClientboundSoundPacket packet) {
                     soundsInTheWorld.add(packet.getSound().value().location());

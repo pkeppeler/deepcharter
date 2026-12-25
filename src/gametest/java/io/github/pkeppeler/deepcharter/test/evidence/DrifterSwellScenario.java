@@ -134,7 +134,9 @@ public class DrifterSwellScenario extends EvidenceScenario {
         Vec3 pod = new Vec3(X - 3, floor, Z - 5);
         PodEntity parked = server.computeOnServer(s -> addPod(TestLayers.level(s, LAYER), pod));
         Drifter drifter = place(server, variant, pod.add(7.5, 1.5, 0), false);
-        stand(context, server, pod.add(2.4, EYE_BLOCKS + 0.3, 5), pod.add(2.4, 1.7, 0));
+        // The chain is the tallest: it needs more room above and below.
+        double off = variant == DrifterVariant.CHAIN ? 7.5 : 5;
+        stand(context, server, pod.add(2.4, EYE_BLOCKS + 0.3, off), pod.add(2.4, 1.7, 0));
         noise(server, pod);
         life(context, server, drifter, NEAR_TICKS, "side-" + variant.id());
         server.runOnServer(s -> parked.discard());

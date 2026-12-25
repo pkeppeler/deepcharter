@@ -5,10 +5,10 @@ import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
@@ -42,9 +42,9 @@ public final class SporeClouds {
      * @param center    its middle
      * @param radius    blocks it reaches from there
      * @param born      the game time it burst
-     * @param warned    the pods whose pilot has been told, so the line comes once for each pod and cloud
+     * @param warned    when the pilot of each pod in it was last told, in game time, and each person on foot
      */
-    private record Cloud(ResourceKey<Level> dimension, Vec3 center, double radius, long born, Set<UUID> warned) {}
+    private record Cloud(ResourceKey<Level> dimension, Vec3 center, double radius, long born, Map<UUID, Long> warned) {}
 
     /** The gas's colour: the cold green of the drifter's own light. */
     private static final int GREEN = 0x7CE0A0;
@@ -59,7 +59,9 @@ public final class SporeClouds {
     private static final double PUFF_PER_BLOCK = 40 / (4.5 * 4.5);
 
     private static final int SPORES = 8;
-    private static final int LIT_MOTES = 12;
+    /** Ticks between two lines to a pilot whose hull is in the gas: the action bar holds one for 60. */
+    private static final int WARN_EVERY_TICKS = 40;
+
     private static final int BURST_PARTICLES = 90;
 
     /** Server thread only. */
@@ -91,7 +93,7 @@ public final class SporeClouds {
 
     /** Lets a cloud out at {@code center} that reaches {@code radius} blocks. */
     public static void release(ServerLevel level, Vec3 center, double radius) {
-        CLOUDS.add(new Cloud(level.dimension(), center, radius, level.getGameTime(), new HashSet<>()));
+        CLOUDS.add(new Cloud(level.dimension(), center, radius, level.getGameTime(), new HashMap<>()));
         RELEASED.invoker().onReleased(level, center, radius);
     }
 
@@ -107,6 +109,20 @@ public final class SporeClouds {
             if (age >= tuning.ticks()) {
                 clouds.remove();
                 continue;
+            }
+            if (age % CreatureRegistry.SPORE_GAS_TICKS == 0) {
+                // Dust is as dark as where it hangs, and the Hollows are black: the edge has a light of its own. With a
+                // count of 0 the reach goes as the speed.
+                level.sendParticles(
+                        CreatureRegistry.SPORE_GAS,
+                        cloud.center().x,
+                        cloud.center().y,
+                        cloud.center().z,
+                        0,
+                        cloud.radius(),
+                        0.0,
+                        0.0,
+                        1.0);
             }
             // The gas harms from its first tick; its dust comes as the torn body goes, which it would hide.
             int torn = DrifterTuning.DEFAULT.huskTicks();
@@ -138,18 +154,6 @@ public final class SporeClouds {
                         0.0);
             }
             if (age % 6 == 0) {
-                // Dust is as dark as where it hangs, and the Hollows are black: motes with a light of their own mark
-                // the gas there.
-                level.sendParticles(
-                        ParticleTypes.GLOW,
-                        cloud.center().x,
-                        cloud.center().y,
-                        cloud.center().z,
-                        LIT_MOTES,
-                        cloud.radius() / 3,
-                        cloud.radius() / 3,
-                        cloud.radius() / 3,
-                        0.0);
                 level.sendParticles(
                         ParticleTypes.SPORE_BLOSSOM_AIR,
                         cloud.center().x,
@@ -181,7 +185,11 @@ public final class SporeClouds {
                 continue;
             }
             HullLosses.take(pod, HullCause.SPORES, DrifterTuning.DEFAULT.hullPerTick());
-            if (cloud.warned().add(pod.getUUID()) && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+            // The line stays for as long as the hull falls.
+            Long last = cloud.warned().get(pod.getUUID());
+            if ((last == null || level.getGameTime() - last >= WARN_EVERY_TICKS)
+                    && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+                cloud.warned().put(pod.getUUID(), level.getGameTime());
                 pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.spores"));
             }
         }
@@ -195,6 +203,9 @@ public final class SporeClouds {
                     || player.getVehicle() instanceof PodEntity
                     || player.getBoundingBox().distanceToSqr(cloud.center()) > cloud.radius() * cloud.radius()) {
                 continue;
+            }
+            if (cloud.warned().putIfAbsent(player.getUUID(), level.getGameTime()) == null) {
+                player.sendOverlayMessage(Component.translatable("creature.deepcharter.spores_foot"));
             }
             player.addEffect(new MobEffectInstance(MobEffects.POISON, tuning.poisonTicks(), 0));
             player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, tuning.blindTicks(), 0));

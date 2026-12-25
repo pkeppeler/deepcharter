@@ -114,7 +114,7 @@ The Sleeper's: glowing spore creatures that drift toward drill noise and footste
 The mechanics are built before the layer is ([#973](https://github.com/pkeppeler/deepcharter/issues/973), numbers and decisions in [mechanics.md](design/mechanics.md#drifters-and-the-alarm-973-a)); they key on the biome tag `deepcharter:fungal_hollows`, which #972 fills.
 
 - **Sensed:** a soft glow and a faint hiss. Mostly gas, so sonar reads one as **empty cave**: the classic ambiguous echo.
-- **Pod:** touch one or drill beside it and it bursts into spore gas that eats at the hull while you sit in it.
+- **Pod:** within a few blocks of the drill it swells for three seconds, flaring and hissing: stop drilling and it dims, then sinks back. Touch a swollen one or drill beside it and it bursts into spore gas that eats at the hull while you sit in it.
 - **On foot:** the gas poisons and blinds. They drift toward sprinting.
 - **Counters:** stop drilling and they drift past; pop them at range (a charge, an arrow, the bolt driver) away from you; passive listening hears the hiss.
 

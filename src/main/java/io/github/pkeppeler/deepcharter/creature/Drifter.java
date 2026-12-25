@@ -60,6 +60,9 @@ public final class Drifter extends Mob {
     /** Ticks since it burst, from 1; 0 for one that has not. */
     private static final EntityDataAccessor<Integer> BURST =
             SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.INT);
+    /** Whether it hears a noise at this tick: a swell that does not is held, and shows it. Synced, for the client's light. */
+    private static final EntityDataAccessor<Boolean> HEARS =
+            SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.BOOLEAN);
     /** How much of the gap between its drift and the one it wants it closes each tick: it eases into a turn, it does not snap. */
     private static final double EASE = 0.1;
     /** Ticks between two new wander headings. */
@@ -78,6 +81,10 @@ public final class Drifter extends Mob {
     private static final float SWELL_PITCH = 0.7f;
 
     private static final float SWELL_PITCH_RISE = 0.7f;
+    /** The hiss of a swell that is held, now that it hears nothing: softer than any of its other ones. */
+    private static final float HISS_VOLUME_HELD = 0.5f;
+    /** How much of the way from flickering to steady, or back, the client's light goes in a tick. */
+    private static final float STEADY_STEP = 0.2f;
     /** How far below its height over the ground a drifter sinks before it rises again, in blocks. */
     private static final double HANG_SLACK = 0.15;
 
@@ -103,6 +110,12 @@ public final class Drifter extends Mob {
     private int swellBefore;
     private int burstNow;
     private int burstBefore;
+    /** How steady its light is, from 0 to 1, at this tick and the last. Client only. */
+    private float steadyNow;
+
+    private float steadyBefore;
+    /** Whether the one whose noise draws it has been told what its swell means. Server only. */
+    private boolean swellTold;
 
     public Drifter(EntityType<? extends Drifter> type, Level level) {
         super(type, level);
@@ -123,6 +136,7 @@ public final class Drifter extends Mob {
         builder.define(VARIANT, DrifterVariant.JELLYFISH.ordinal());
         builder.define(SWELL, 0);
         builder.define(BURST, 0);
+        builder.define(HEARS, false);
     }
 
     @Override
@@ -137,6 +151,7 @@ public final class Drifter extends Mob {
             // As it comes into view, half swollen or not, it is drawn at the stage it is at, with nothing to catch up.
             swellNow = swellBefore = swellTicks();
             burstNow = burstBefore = entityData.get(BURST);
+            steadyNow = steadyBefore = entityData.get(HEARS) ? 0f : 1f;
         }
     }
 
@@ -182,6 +197,11 @@ public final class Drifter extends Mob {
         return Mth.lerp(partialTick, burstBefore, burstNow);
     }
 
+    /** How steady the light of its swell is, from 0 while it hears a noise to 1 once it is held. Client only. */
+    public float steady(float partialTick) {
+        return Mth.lerp(partialTick, steadyBefore, steadyNow);
+    }
+
     /** Ticks it has swelled, of the {@link DrifterTuning#armTicks()} it takes; both sides. */
     public int swellTicks() {
         return entityData.get(SWELL);
@@ -199,6 +219,8 @@ public final class Drifter extends Mob {
             swellNow = swellTicks();
             burstBefore = burstNow;
             burstNow = entityData.get(BURST);
+            steadyBefore = steadyNow;
+            steadyNow = Mth.approach(steadyNow, entityData.get(HEARS) ? 0f : 1f, STEADY_STEP);
         }
         if (!hasBurst()) {
             super.tick();
@@ -236,6 +258,7 @@ public final class Drifter extends Mob {
         if (drawn != isDrawn()) {
             entityData.set(DRAWN, drawn);
         }
+        entityData.set(HEARS, heard.isPresent());
         steer(level, drawn, tuning);
         swell(level, heard, drawn, tuning);
         if (heard.isPresent() && swellTicks() >= tuning.armTicks() && setOff(level, heard.get(), 0, tuning)) {
@@ -260,7 +283,23 @@ public final class Drifter extends Mob {
             entityData.set(SWELL, swell + 1);
             if (swell == 0) {
                 hissIn = 0;
+                tellOfTheSwell(level, heard.get());
             }
+        }
+    }
+
+    /** Tells the one whose noise draws it what the swell means and how to end it, at the first swell of this drifter. */
+    private void tellOfTheSwell(ServerLevel level, Drifters.Noise noise) {
+        if (!swellTold && level.getPlayerByUUID(noise.listener()) instanceof ServerPlayer person) {
+            swellTold = true;
+            // action-bar: creature.deepcharter.swell_pod creature.deepcharter.swell_foot
+            // action-bar: creature.deepcharter.swell_outpost
+            person.sendOverlayMessage(Component.translatable(
+                    switch (noise.kind()) {
+                        case DRILL -> "creature.deepcharter.swell_pod";
+                        case STEPS -> "creature.deepcharter.swell_foot";
+                        case MACHINE -> "creature.deepcharter.swell_outpost";
+                    }));
         }
     }
 
@@ -351,7 +390,15 @@ public final class Drifter extends Mob {
             return;
         }
         float swell = swellTicks() / (float) tuning.armTicks();
-        hissIn = swell > 0 ? SWELL_HISS_TICKS : tuning.hissTicks() / 2 + random.nextInt(tuning.hissTicks() / 2 + 1);
+        float volume = drawn ? HISS_VOLUME_DRAWN : HISS_VOLUME;
+        float pitch = 0.9f + random.nextFloat() * 0.2f;
+        hissIn = tuning.hissTicks() / 2 + random.nextInt(tuning.hissTicks() / 2 + 1);
+        if (swell > 0) {
+            boolean held = !entityData.get(HEARS);
+            volume = held ? HISS_VOLUME_HELD : HISS_VOLUME_DRAWN;
+            pitch = held ? SWELL_PITCH : SWELL_PITCH + SWELL_PITCH_RISE * swell;
+            hissIn = SWELL_HISS_TICKS;
+        }
         level.playSound(
                 null,
                 getX(),
@@ -359,8 +406,8 @@ public final class Drifter extends Mob {
                 getZ(),
                 DeepSound.CREATURE_DRIFTER_HISS.event(),
                 SoundSource.HOSTILE,
-                drawn ? HISS_VOLUME_DRAWN : HISS_VOLUME,
-                swell > 0 ? SWELL_PITCH + SWELL_PITCH_RISE * swell : 0.9f + random.nextFloat() * 0.2f);
+                volume,
+                pitch);
         level.sendParticles(
                 ParticleTypes.SPORE_BLOSSOM_AIR,
                 getX(),
