@@ -27,11 +27,11 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "salvage-timber" (#472): three looks of the plank a salvage crate drops, each as a 4 x 4 wall between a
- * piece of the town's own building kit, a crate and vanilla oak, in the lit town at night and underground by a lamp; then all
- * three side by side, and their icons beside the crate's other drops. The looks are a test pack over birch, jungle and bamboo
- * planks, which stand in for them, so no game code exists before one is picked. There is no suit lamp yet: the underground
- * light is the level 12 lamp the texture scenarios use.
+ * Evidence scenario "salvage-timber" (#472): three looks of the plank a salvage crate drops, each as a 4 x 4 wall
+ * between a piece of the town's own building kit, a crate and vanilla oak, in the lit town at night and underground
+ * by a lamp; then all three side by side, and their icons beside the crate's other drops. The looks are a test pack
+ * over birch, jungle and bamboo planks, which stand in for them, so no game code exists before one is picked. There
+ * is no suit lamp yet: the underground light is the level 12 lamp the texture scenarios use.
  */
 public class SalvageTimberScenario extends EvidenceScenario {
     /** A look's letter and the vanilla planks the test pack draws it over. */
