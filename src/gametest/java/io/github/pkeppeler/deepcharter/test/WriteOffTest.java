@@ -388,8 +388,22 @@ public class WriteOffTest {
                     WreckSightings.find(server(helper), id).isEmpty()
                             && scene.view(scene.director()).lost().isEmpty(),
                     "loaded again, it is still on no map and no list");
-            // Not whether it is refused: a neighbour test's ownerless wreck may lie in the console's reach.
-            act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK);
+            // A neighbour test's ownerless wreck may lie in the console's reach: then a press would restore that one.
+            Optional<HangarView.Restore> offer = scene.view(scene.director()).restore();
+            String serial = PodComponents.registration(back).orElseThrow().serial();
+            expect(
+                    helper,
+                    offer.flatMap(HangarView.Restore::serial)
+                            .filter(serial::equals)
+                            .isEmpty(),
+                    "the console offers to restore what was given up: %s",
+                    offer);
+            if (offer.isEmpty()) {
+                expectRefused(
+                        helper,
+                        act(scene.director().player(), scene.console(), HangarTerminal.RESTORE_WRECK),
+                        "a restore of what was given up");
+            }
             expect(helper, Wrecks.isWreck(back), "what was given up is not restored");
 
             MockPlayer again = MockPlayers.join(helper, "Away Pilot", pilotId);
