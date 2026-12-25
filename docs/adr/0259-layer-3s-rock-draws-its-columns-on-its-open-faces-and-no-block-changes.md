@@ -20,7 +20,7 @@ The four slanted sides of a column also came out near black, a limit round 2 of 
 - **The client draws the columns, by one model type, `deepcharter:column_faces`** (`ColumnFacesModel`), which both basalt blocks name in their blockstates. It reads the block's neighbours when a section is meshed. A face is open where the neighbour does not fill its cell and is neither columned rock itself nor lava.
 - **Each block has a dark body of its own behind its columns.** The body is flush with every closed face and stands 7 pixels back from every open one (`groove`; at 4 it covered the columns' slanted sides, and 4, 5 and 7 cost the same faces), so rock of any thickness is as closed as a cube. A post closes the corner where two blocks meet only along an edge.
 - **One vertical column of blocks has one look**, picked by x and z alone, so a column runs on from block to block. Picked per block, as the lining was before, a wall seen from above read as loose shards. The price is that a column repeats its texture and its joint every block.
-- **A side against lava is one whole face of the body.** Lava hides the rock it lies against but for a slit over it, and it is up to 6% of the layer's rock, buried: columns there would draw about ten faces where nobody can look.
+- **A side against lava is one whole face of the body.** A lava source hides the rock it lies against but for a slit over it, and flowing lava at half height leaves about half of that dark face in sight. Lava is up to 6% of the layer's rock, buried: columns there would draw about ten faces where nobody can look.
 - **A column's face takes the light of the open cell it looks into**, with no ambient occlusion.
 - **A shaft keeps its zone's colour.** The core's columns are multiplied by its zone's tint over its home tint (`RockTint`), so a shaft in the Spore Fields or the Quiet has the cast its cubes had. The lining is untinted, as before.
 - **The core is columned in layer 3's rows only** (`CampaignBands.LAYER_3`), as `RockTint` colours a rock by its rows.
@@ -46,7 +46,7 @@ Faces within 24 blocks of the camera in the `columnar-surfaces` scenario, after 
 | Shaft in the Spore Fields | 87,021 | 44,480 |
 | Seam to layer 4 | 117,741 | 68,443 |
 
-The fall comes from the caverns' lining, which drew every side of every column. Core gets dearer: a block in a shaft's wall draws about 9 faces where its cube drew 1.
+The fall comes from the caverns' lining, which drew every side of every column. Core gets dearer: a block in a shaft's flat wall draws 4 to 9 faces, by its look and turn, where its cube drew 1.
 
 ## Consequences
 

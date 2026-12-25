@@ -92,8 +92,11 @@ def blockstate_models():
                 # A deepcharter:connected variant (the conduit) names tile textures, not a model; its Java model picks the particle.
                 if variant.get("fabric:type") == CONNECTED:
                     continue
-                # A deepcharter:column_faces variant (layer 3's basalt, ADR 0259) lists the models of two looks.
-                looks = variant["plain"] + variant["columns"] if variant.get("fabric:type") == COLUMN_FACES else [variant]
+                looks = [variant]
+                # A deepcharter:column_faces variant (layer 3's basalt, ADR 0259) names two looks, each one model or a list.
+                if variant.get("fabric:type") == COLUMN_FACES:
+                    looks = [look for part in (variant["plain"], variant["columns"])
+                             for look in (part if isinstance(part, list) else [part])]
                 for look in looks:
                     assert "model" in look, f"{path.name}: a variant with no model: {look}"
                     models.add(look["model"])

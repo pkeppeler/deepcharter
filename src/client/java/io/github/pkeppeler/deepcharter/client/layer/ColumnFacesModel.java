@@ -212,8 +212,8 @@ final class ColumnFacesModel implements BlockStateModel {
     }
 
     /**
-     * Lava hides the rock it lies against but for a slit over it, and most of the layer's is buried: a rock's body is
-     * flush to it, one whole face.
+     * A lava source hides the rock it lies against but for a slit over it, flowing lava less of it, and most of the
+     * layer's is buried: a rock's body is flush to it, one whole face.
      */
     private static boolean isLava(BlockState state) {
         return state.is(Blocks.LAVA);
