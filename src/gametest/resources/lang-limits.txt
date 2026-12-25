@@ -1,0 +1,14 @@
+# The most characters a lang line may have, where the rule is a plain count. tools/tests/test_lang_limits.py refuses a
+# longer line at the push, and the game test that draws or sells the line reads the same number (test/support/LangLimits),
+# since only it sees the line with its figures filled in.
+#
+# <name>  <most characters>  <glob>...      the glob of lang-fit.txt: `*` is one dot-free segment, `**` any run
+# not <name> <glob>  <reason>               a key the glob matches and the rule does not cover
+
+# SpecSheetClientTest: a spec sheet's blurb is short.
+spec_blurb  70  deepcharter.spec.item.*
+
+# TerminalWaresTest: a ware's line wraps to the tip's rows.
+ware_line   90  screen.deepcharter.*.about.**
+not ware_line screen.deepcharter.upgrade.about.map_*  the upgrade terminal's own tip on a track, no ware
+not ware_line screen.deepcharter.hangar.about.restore_badger  the console's tip on a chassis, no ware
