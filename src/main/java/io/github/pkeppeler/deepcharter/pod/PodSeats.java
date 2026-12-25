@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.pod;
 import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -182,6 +184,23 @@ public final class PodSeats {
                         .orElse(null);
     }
 
+    /**
+     * The player who minds the pod: its pilot, or, with nobody at the controls, the operator alone aboard. The gauges,
+     * the alarms and every line about the hull are theirs, so a lone operator is not blind to their own pod (#923). Null
+     * with neither; on a client, null too for a pilot it has not loaded.
+     */
+    public static @Nullable Player onWatch(PodEntity pod) {
+        Entity pilot = atTheControls(pod);
+        if (pilot != null) {
+            return pilot instanceof Player player ? player : null;
+        }
+        return pod.getPassengers().size() == 1
+                        && order(pod).size() == 1
+                        && pod.getFirstPassenger() instanceof Player alone
+                ? alone
+                : null;
+    }
+
     /** What a rider's press of the seat button does now, or why it is refused. */
     public enum Swap {
         /** To the operator's seat, free. */
@@ -190,7 +209,7 @@ public final class PodSeats {
         TO_CONTROLS,
         /** From the operator's seat to the navigator's, as someone pilots. */
         TO_NAVIGATOR,
-        /** The rider pilots a pod that is not at rest, and would leave it to fall. */
+        /** The rider pilots a pod that is not at rest, with no one to take the controls: it would fall. */
         NOT_AT_REST,
         /** Another rider holds the operator's seat. */
         TAKEN,
@@ -232,7 +251,21 @@ public final class PodSeats {
         if (order.stream().anyMatch(other -> seat(pod, other).equals(Optional.of(PodSeat.OPERATOR)))) {
             return Swap.TAKEN;
         }
-        return held.get() == PodSeat.PILOT && !pod.onGround() ? Swap.NOT_AT_REST : Swap.TO_LAUNCHER;
+        return held.get() == PodSeat.PILOT && !pod.onGround() && !hasRelief(pod, rider)
+                ? Swap.NOT_AT_REST
+                : Swap.TO_LAUNCHER;
+    }
+
+    /** Whether someone aboard flies the pod once {@code pilot} leaves the controls: the next in order, if a player. */
+    private static boolean hasRelief(PodEntity pod, Entity pilot) {
+        Optional<UUID> next = order(pod).stream()
+                .filter(rider -> !rider.equals(pilot.getUUID()))
+                .findFirst();
+        // A client may not have loaded them yet; the server decides.
+        return next.isPresent()
+                && pod.getPassengers().stream()
+                        .filter(rider -> rider.getUUID().equals(next.get()))
+                        .allMatch(Player.class::isInstance);
     }
 
     /** Server only: moves {@code rider} as {@link #offer} says, and returns it: a refusal moves nobody. */
@@ -247,8 +280,10 @@ public final class PodSeats {
         order.remove(rider.getUUID());
         order.add(rider.getUUID());
         Optional<UUID> operator = offer == Swap.TO_LAUNCHER ? Optional.of(rider.getUUID()) : Optional.empty();
+        Optional<UUID> before = pilot(pod);
         pod.setAttached(STATE, Versioned.of(new State(order, false, operator, true)));
         write(pod);
+        tellNewPilot(pod, before, Optional.of(rider.getUUID()));
         return offer;
     }
 
@@ -292,14 +327,41 @@ public final class PodSeats {
 
     private static void afterTick(PodEntity pod) {
         State state = synced(pod);
+        Optional<UUID> before = crew(state.riders(), state.operator()).stream().findFirst();
+        Optional<UUID> mover = Optional.empty();
         if (state.operator().isPresent()
                 && !pod.onGround()
                 && atTheControls(pod) == null
                 && pod.getFirstPassenger() instanceof ServerPlayer alone) {
             pod.setAttached(STATE, Versioned.of(new State(state.riders(), false, Optional.empty(), state.swapped())));
             alone.sendOverlayMessage(Component.translatable("deepcharter.pod.seat.back_at_controls"));
+            SoundPackets.playTo(alone, DeepSound.UI_CONFIRM);
+            mover = Optional.of(alone.getUUID());
         }
         write(pod);
+        // A pod's first rider boarded as its pilot and needs no word of it.
+        if (!state.riders().isEmpty()) {
+            tellNewPilot(pod, before, mover);
+        }
+    }
+
+    /**
+     * Tells a player who has become the pilot since {@code before} held the controls, but for {@code mover}, who did it
+     * by their own press, and tells the operator who flies now.
+     */
+    private static void tellNewPilot(PodEntity pod, Optional<UUID> before, Optional<UUID> mover) {
+        if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)
+                || Optional.of(pilot.getUUID()).equals(before)
+                || Optional.of(pilot.getUUID()).equals(mover)) {
+            return;
+        }
+        pilot.sendOverlayMessage(Component.translatable("deepcharter.pod.seat.yours"));
+        SoundPackets.playTo(pilot, DeepSound.UI_CONFIRM);
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer operator && PodSeat.isOperator(pod, operator)) {
+                operator.sendOverlayMessage(Component.translatable("deepcharter.pod.seat.theirs", pilot.getName()));
+            }
+        }
     }
 
     /** Writes who sits where now, when it changed. */

@@ -35,8 +35,13 @@ public enum PodSeat {
         return find(pod, rider).filter(seat -> seat == NAVIGATOR).isPresent();
     }
 
-    /** True when {@code rider} is the pilot, who sees the pod's hull, fuel, cargo and depth and hears its low-fuel beep. */
+    /**
+     * True when {@code rider} minds the pod ({@link PodSeats#onWatch}): the pilot, or an operator alone aboard. They see
+     * the pod's hull, fuel, cargo and depth and hear its alarms.
+     */
     public static boolean showsPodStatus(PodEntity pod, Entity rider) {
-        return find(pod, rider).filter(seat -> seat == PILOT).isPresent();
+        return find(pod, rider)
+                .filter(seat -> seat == PILOT || PodSeats.onWatch(pod) == rider)
+                .isPresent();
     }
 }

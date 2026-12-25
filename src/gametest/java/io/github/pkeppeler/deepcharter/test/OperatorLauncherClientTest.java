@@ -3,9 +3,12 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodChase;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
@@ -34,6 +37,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -76,6 +80,9 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
             pressSeatButton(context, "TAKE LAUNCHER");
             awaitSeat(context, PodSeat.OPERATOR);
             require(says(context, "NO CHARGE LOADED"), "the panel says nothing is loaded: " + panel(context));
+            aloneTheyHaveTheGaugesClearOfThePanel(context);
+            hold(context, singleplayer, Consumable.THROWN_CHARGE);
+            require(says(context, "THROWN BY HAND ONLY"), "the panel says why not: " + panel(context));
 
             singleplayer
                     .getServer()
@@ -102,6 +109,10 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
 
             refusesItsOwnFeet(context);
             theViewStaysOnItsMarkWhileThePodTurns(context, singleplayer);
+
+            theTargetShowsUnder(context, singleplayer, 5, "operator-launcher-low-roof-5");
+            theTargetShowsUnder(context, singleplayer, 4, "operator-launcher-low-roof-4");
+            theTargetShowsUnder(context, singleplayer, 0, "operator-launcher-in-a-bore");
 
             pressSeatButton(context, "TAKE CONTROLS");
             awaitSeat(context, PodSeat.PILOT);
@@ -160,6 +171,64 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
             pod.setNoGravity(rows > 0);
             pod.setPos(LauncherScene.floor(0, 0).add(0, rows, 0));
         });
+    }
+
+    private static void hold(ClientGameTestContext context, TestSingleplayerContext singleplayer, Consumable item) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .setItem(0, new ItemStack(RepairRegistry.item(item))));
+        ClientWait.until(
+                context,
+                item + " in the client's hand",
+                client -> ClientSession.player(client).getMainHandItem().is(RepairRegistry.item(item)));
+    }
+
+    /** A lone operator reads the pod's own gauges, and at both sizes nothing of the cockpit lies on the panel. */
+    private static void aloneTheyHaveTheGaugesClearOfThePanel(ClientGameTestContext context) {
+        try {
+            for (int[] window : new int[][] {{854, 480}, {640, 480}}) {
+                context.getInput().resizeWindow(window[0], window[1]);
+                context.waitTicks(2); // tick-wait: the GUI takes the new window size on the next frame
+                context.runOnClient(client -> {
+                    require(CockpitHud.showsReadout(client), "a lone operator should see the pod's gauges");
+                    int width = client.getWindow().getGuiScaledWidth();
+                    int height = client.getWindow().getGuiScaledHeight();
+                    HudKeepClear.Rect panel = OperatorHud.Layout.of(client.font, SonarLook.current(), height)
+                            .box(client.font);
+                    for (HudKeepClear.Rect other : HudKeepClear.rects(client, width, height)) {
+                        require(
+                                other.what().equals(panel.what()) || !panel.overlaps(other),
+                                "the panel " + panel + " lies on the " + other + " at " + width + " x " + height);
+                    }
+                });
+                context.takeScreenshot("operator-alone-gauges-" + window[0]);
+            }
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(2); // tick-wait: the GUI takes the window's size on the next frame
+        }
+    }
+
+    /**
+     * Under a roof {@code rows} over the floor, or with 0 in a bore of the pod's own size, the landing place still
+     * shows in the shipped view: the pod is not in front of it and neither is rock.
+     */
+    private static void theTargetShowsUnder(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, int rows, String still) {
+        singleplayer.getServer().runOnServer(server -> LauncherScene.lowerRoof(server.overworld(), rows));
+        hold(context, singleplayer, Consumable.DYNAMITE);
+        aimAt(context, LauncherScene.floor(0, 18).add(0, 1.5, 0));
+        PodChase.setAutomatic(true);
+        try {
+            context.waitTicks(4 * SETTLE_TICKS); // tick-wait: the camera takes the seat and the new rock is drawn
+            theTargetShowsOverThePod(context, still);
+        } finally {
+            PodChase.setAutomatic(false);
+        }
     }
 
     /** Fires at the floor down the hall with the use button, and gives where the mark stood. */
@@ -226,7 +295,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
         PodChase.setAutomatic(true);
         try {
             context.waitTicks(SETTLE_TICKS); // tick-wait: the camera takes the seat
-            theTargetShowsOverThePod(context);
+            theTargetShowsOverThePod(context, "operator-launcher-over-the-pod");
             float before = context.computeOnClient(
                     client -> ClientSession.player(client).getYRot());
             for (int step = 0; step < 10; step++) {
@@ -254,7 +323,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
     }
 
     /** In the shipped chase view the pod is not between the camera and where the charge would land. */
-    private static void theTargetShowsOverThePod(ClientGameTestContext context) {
+    private static void theTargetShowsOverThePod(ClientGameTestContext context, String still) {
         String hidden = context.computeOnClient(client -> {
             Vec3 camera = client.gameRenderer.mainCamera().position();
             Vec3 at = OperatorHud.reading(client)
@@ -265,10 +334,17 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
             PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
             return pod.getBoundingBox().clip(camera, at).isPresent()
                     ? "from " + camera + " the pod hides the landing place " + at
-                    : "";
+                    : pod.level()
+                                            .clip(new ClipContext(
+                                                    camera, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, pod))
+                                            .getLocation()
+                                            .distanceTo(at)
+                                    > 0.5
+                            ? "from " + camera + " rock hides the landing place " + at
+                            : "";
         });
         require(hidden.isEmpty(), hidden);
-        context.takeScreenshot("operator-launcher-over-the-pod");
+        context.takeScreenshot(still);
     }
 
     /** Opens the pod screen with the inventory key and clicks the button labelled {@code label} with the mouse. */

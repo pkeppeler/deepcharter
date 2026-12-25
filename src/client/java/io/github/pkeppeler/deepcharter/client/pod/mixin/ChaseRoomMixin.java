@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.pod.mixin;
 
 import io.github.pkeppeler.deepcharter.client.pod.PodChase;
 import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -21,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * level does not draw the rider (the renderer skips the camera's own entity unless the camera is detached).
  *
  * <p>An operator's chase view moves back from over the pod instead ({@link PodChase#pivot}, #923), so the pod does not
- * stand in front of what the launcher aims at.
+ * stand in front of what the launcher aims at; with no room there it goes to the launcher's sight, at the hull.
  */
 @Mixin(Camera.class)
 abstract class ChaseRoomMixin {
@@ -60,8 +61,9 @@ abstract class ChaseRoomMixin {
     @Inject(method = "alignWithEntity(F)V", at = @At("TAIL"))
     private void deepcharter$eyesWithNoRoom(float partialTick, CallbackInfo ci) {
         double room = detached ? position.distanceTo(deepcharter$pivot) : 0;
-        if (PodChase.cameraAtEyes(entity, minecraft.options.getCameraType(), room)) {
-            setPosition(deepcharter$eyes);
+        CameraType view = minecraft.options.getCameraType();
+        if (PodChase.cameraAtEyes(entity, view, room) || PodChase.atTheSight(entity, view)) {
+            setPosition(PodChase.noRoomPlace(entity, deepcharter$eyes));
             detached = false;
         }
     }

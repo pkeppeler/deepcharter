@@ -51,8 +51,10 @@ public final class ChargeLauncher {
     private static final int LOOK_AHEAD_TICKS = 200;
     /** How far inside the hull's face a charge starts, so that a block flush with the hull still stops it. */
     private static final double INSIDE_THE_HULL = 0.05;
-    /** How near a flight passes a creature and strikes it: vanilla's margin for a thrown thing. */
+    /** The most a flight's margin for a strike grows to, and how slowly: vanilla's for a thrown thing. */
     private static final float STRIKE_MARGIN = 0.3f;
+
+    private static final float MARGIN_TICKS = 20f;
 
     /** Why a charge would not be fired. */
     public enum Refusal {
@@ -60,6 +62,8 @@ public final class ChargeLauncher {
         TOO_CLOSE("launch_too_close"),
         /** It would hit the underside of a block, where no charge sticks. */
         ROOF("launch_roof"),
+        /** Someone or something no charge harms is in its way: it would turn back off them and blast there. */
+        IN_THE_WAY("launch_in_the_way"),
         /** Nothing for it to stick to in reach. */
         NO_TARGET("launch_no_target"),
         NO_DENSESTONE("charge_no_company_rock_hand"),
@@ -70,6 +74,15 @@ public final class ChargeLauncher {
 
         Refusal(String reason) {
             this.reason = reason;
+        }
+
+        /** What the operator's bar says of it. */
+        private Optional<Component> line() {
+            String key = "message.deepcharter.repair." + reason;
+            return Optional.of(
+                    this == NO_TARGET
+                            ? Component.translatable(key, Math.round(LauncherTuning.DEFAULT.reachBlocks()))
+                            : Component.translatable(key));
         }
 
         /** The panel's word for it, the last part of a {@code hud.deepcharter.operator.} key. */
@@ -127,9 +140,11 @@ public final class ChargeLauncher {
                     level.clip(new ClipContext(at, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, operator));
             boolean lands = hit.getType() == HitResult.Type.BLOCK;
             Vec3 end = lands ? hit.getLocation() : next;
-            EntityHitResult struck = struck(level, pod, operator, at, end);
+            EntityHitResult struck = struck(level, pod, operator, at, end, margin(tick));
             if (struck != null) {
-                return new Aim(struck.getLocation(), true, Optional.empty());
+                boolean creature = PodCharge.isCreature(struck.getEntity());
+                return new Aim(
+                        struck.getLocation(), creature, creature ? Optional.empty() : Optional.of(Refusal.IN_THE_WAY));
             }
             if (lands) {
                 return new Aim(end, false, refusal(pod, charge, hit));
@@ -143,17 +158,25 @@ public final class ChargeLauncher {
         return new Aim(at, false, Optional.of(Refusal.NO_TARGET));
     }
 
-    /** The creature a charge flying from {@code at} to {@code end} strikes first, or null. */
-    private static @Nullable EntityHitResult struck(Level level, PodEntity pod, Player operator, Vec3 at, Vec3 end) {
+    /**
+     * What a charge flying from {@code at} to {@code end} strikes first, or null: the flight's own rule ({@code
+     * Projectile.canHitEntity}), so a crewmate, an animal or another pod counts as a creature does.
+     */
+    private static @Nullable EntityHitResult struck(
+            Level level, PodEntity pod, Player operator, Vec3 at, Vec3 end, float margin) {
         return ProjectileUtil.getEntityHitResult(
                 level,
                 operator,
                 at,
                 end,
                 new AABB(at, end).inflate(1),
-                entity ->
-                        entity.canBeHitByProjectile() && entity.getRootVehicle() != pod && PodCharge.isCreature(entity),
-                STRIKE_MARGIN);
+                entity -> entity.canBeHitByProjectile() && entity.getRootVehicle() != pod,
+                margin);
+    }
+
+    /** How near a flight passes something and strikes it, {@code tick} ticks out ({@code ProjectileUtil.computeMargin}). */
+    private static float margin(int tick) {
+        return Math.clamp((tick - 2) / MARGIN_TICKS, 0f, STRIKE_MARGIN);
     }
 
     private static Optional<Refusal> refusal(PodEntity pod, Consumable charge, BlockHitResult hit) {
@@ -173,7 +196,7 @@ public final class ChargeLauncher {
     }
 
     /** Where a charge leaves the hull: on the operator's line of sight, just inside the pod's box. */
-    private static Vec3 muzzle(PodEntity pod, Player operator) {
+    public static Vec3 muzzle(PodEntity pod, Player operator) {
         Vec3 eye = operator.getEyePosition();
         Vec3 look = operator.getLookAngle();
         AABB hull = pod.getBoundingBox();
@@ -200,7 +223,7 @@ public final class ChargeLauncher {
                         ? Optional.empty()
                         : Optional.of(Refusal.NO_TARGET));
         if (refusal.isPresent()) {
-            return Consumables.refusal(refusal.get().reason);
+            return refusal.get().line();
         }
         Vec3 from = muzzle(pod, operator);
         Vec3 speed = operator.getLookAngle().scale(LauncherTuning.DEFAULT.speed());

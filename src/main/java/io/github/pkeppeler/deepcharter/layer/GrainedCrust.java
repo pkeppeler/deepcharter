@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
@@ -140,7 +141,7 @@ public final class GrainedCrust {
         HullLosses.take(pod, HullCause.CRUST_SQUEEZE, LayerTuning.DEFAULT.grainSqueezeHull());
         // PLACEHOLDER sound until the sound pass: a creak of the grain, played to the crew.
         level.playSound(null, pod, SoundEvents.CREAKING_SWAY, SoundSource.NEUTRAL, 1.0F, 0.6F);
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+        if (PodSeats.onWatch(pod) instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable("deepcharter.layer.grain_squeeze_pod"));
         }
     }

@@ -81,7 +81,7 @@ public final class ConsumableItem extends Item {
             // action-bar: message.deepcharter.repair.charge_no_rock_hand message.deepcharter.suit.reserve_unreadable
             // action-bar: message.deepcharter.suit.full message.deepcharter.suit.refilling
             // action-bar: message.deepcharter.repair.launch_too_close message.deepcharter.repair.launch_roof
-            // action-bar: message.deepcharter.repair.launch_no_target
+            // action-bar: message.deepcharter.repair.launch_no_target message.deepcharter.repair.launch_in_the_way
             server.sendOverlayMessage(refusal.get());
             return InteractionResult.FAIL;
         }

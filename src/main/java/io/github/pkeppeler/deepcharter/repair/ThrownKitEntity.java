@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -70,6 +71,8 @@ import org.jspecify.annotations.Nullable;
 public final class ThrownKitEntity extends ThrowableItemProjectile {
     private static final int SPARK_EVERY_TICKS = 4;
     private static final int TICKS_PER_SECOND = 20;
+    /** Ticks between two warnings to a pilot who is in the blast of their own operator's charge. */
+    private static final int WARN_EVERY_TICKS = 5;
     /** How much of its speed a thrown item keeps when it turns back from a wall or a creature. */
     private static final double TURN_BACK_KEEPS = 0.3;
     /** How far off the face it struck a turned back item is put, so that it does not strike it again at once. */
@@ -108,8 +111,8 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
 
     /** The pod whose operator fired it (#923), or null for one thrown, dropped or set by hand. */
     private @Nullable PodEntity launcher;
-    /** Whether a fired charge has struck a creature: it is spent, even when it then lands on nothing it can clear. */
-    private boolean struck;
+    /** The creature a fired charge has struck, or null: it is then spent, even when it lands on nothing it can clear. */
+    private @Nullable Component struck;
 
     public ThrownKitEntity(EntityType<? extends ThrownKitEntity> type, Level level) {
         super(type, level);
@@ -208,11 +211,9 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         // the dropper, as a fizzled one does. The type is never saved, so a refund cannot come back with the chunk.
         if (LooseCharges.isLoose(kind)
                 && !landed
-                && !struck
                 && level() instanceof ServerLevel
                 && getOwner() instanceof ServerPlayer dropper) {
-            dropper.sendOverlayMessage(Component.translatable("message.deepcharter.repair.charge_lost_dropped"));
-            dropper.addItem(new ItemStack(RepairRegistry.item(kind)));
+            giveBack(dropper, "charge_lost");
         }
         super.onRemoval(reason);
     }
@@ -242,7 +243,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                                     (ServerLevel) level(),
                                     level().damageSources().thrown(this, getOwner()),
                                     LauncherTuning.DEFAULT.strikeDamage())) {
-                struck = true;
+                struck = nameOf(hit.getEntity());
             }
             setDeltaMovement(getDeltaMovement().multiply(-TURN_BACK_KEEPS, 0, -TURN_BACK_KEEPS));
         }
@@ -305,15 +306,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
             if (dropper != null) {
                 // The fizzle is played to the dropper too, who may hover out of earshot of the floor.
                 level.playSound(null, dropper, DeepSound.LIGHT_FIZZLE.event(), SoundSource.BLOCKS, 0.6f, 1f);
-                // action-bar: message.deepcharter.repair.charge_no_rock_dropped
-                // action-bar: message.deepcharter.repair.charge_no_company_rock_dropped
-                // action-bar: message.deepcharter.repair.charge_opens_lava_dropped
-                // action-bar: message.deepcharter.repair.charge_spent
-                dropper.sendOverlayMessage(Component.translatable(
-                        "message.deepcharter.repair." + (struck ? "charge_spent" : refused.get() + "_dropped")));
-                if (!struck) {
-                    dropper.addItem(new ItemStack(RepairRegistry.item(kind)));
-                }
+                giveBack(dropper, refused.get());
             }
             // Landed already, so the removal does not refund it a second time.
             discard();
@@ -322,6 +315,46 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         light(stuck);
         if (dropper != null) {
             tellLanded(dropper, stuck, hit.getLocation().y);
+        }
+    }
+
+    /**
+     * Gives a charge that did not blast, for {@code reason}, back to {@code setter} and says why; one that struck a
+     * creature on its way is spent, and the line says what it struck and what then stopped it.
+     */
+    private void giveBack(ServerPlayer setter, String reason) {
+        if (struck != null) {
+            // action-bar: message.deepcharter.repair.spent.*
+            setter.sendOverlayMessage(Component.translatable("message.deepcharter.repair.spent." + reason, struck));
+            return;
+        }
+        // action-bar: message.deepcharter.repair.charge_no_rock_dropped
+        // action-bar: message.deepcharter.repair.charge_no_company_rock_dropped
+        // action-bar: message.deepcharter.repair.charge_opens_lava_dropped
+        // action-bar: message.deepcharter.repair.charge_lost_dropped
+        setter.sendOverlayMessage(Component.translatable("message.deepcharter.repair." + reason + "_dropped"));
+        setter.addItem(new ItemStack(RepairRegistry.item(kind)));
+    }
+
+    /** What a line calls {@code creature}: the game never names the drifters or the Retained by their entity. */
+    private static Component nameOf(Entity creature) {
+        String path = EntityType.getKey(creature.getType()).getPath();
+        return Component.translatableWithFallback(
+                "message.deepcharter.repair.struck." + path, creature.getName().getString());
+    }
+
+    /**
+     * Tells the pilot of the pod that fired it, while the pod is in its blast, to get clear: only the operator sees the
+     * count, and the pilot is who can drive onto the charge.
+     */
+    private void warnPilot(ChargeSite burning, int ticksLeft) {
+        if (launcher != null
+                && !launcher.isRemoved()
+                && ticksLeft % WARN_EVERY_TICKS == 0
+                && launcher.getControllingPassenger() instanceof ServerPlayer pilot
+                && ChargeLauncher.reaches(burning, launcher)) {
+            pilot.sendOverlayMessage(
+                    Component.translatable("message.deepcharter.repair.launch_pilot", PodCharge.seconds(ticksLeft)));
         }
     }
 
@@ -428,6 +461,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
             level.sendParticles(ParticleTypes.FLAME, getX(), getY() + 0.1, getZ(), 2, 0.1, 0.1, 0.1, 0.01);
             level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.3, getZ(), 1, 0.1, 0.1, 0.1, 0.01);
         }
+        warnPilot(burning.site(), left);
         fuse = next.get();
     }
 

@@ -63,6 +63,20 @@ public final class LauncherScene {
         }
     }
 
+    /**
+     * Brings the hall's roof down to {@code rows} over the floor, or with 0 makes the hall a bore of a Badger's own size,
+     * 4 wide and 3 tall, from the pod on.
+     */
+    public static void lowerRoof(ServerLevel level, int rows) {
+        boolean bore = rows == 0;
+        for (BlockPos cell :
+                BlockPos.betweenClosed(X - HALF, FLOOR_Y, Z - BACK, X + HALF, FLOOR_Y + HEIGHT, Z + AHEAD)) {
+            int up = cell.getY() - FLOOR_Y;
+            boolean open = bore ? up < 3 && cell.getX() >= X - 2 && cell.getX() < X + 2 : up < rows;
+            level.setBlock(cell, (open ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2);
+        }
+    }
+
     /** A place for a player to stand before they board, beside the pod. */
     public static Vec3 beside() {
         return new Vec3(X + 5.5, FLOOR_Y, Z + 0.5);

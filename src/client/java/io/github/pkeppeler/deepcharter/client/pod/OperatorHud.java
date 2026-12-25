@@ -6,9 +6,11 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.ConsumableItem;
+import io.github.pkeppeler.deepcharter.repair.LauncherTuning;
 import io.github.pkeppeler.deepcharter.repair.LooseCharges;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +24,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -69,24 +70,36 @@ public final class OperatorHud {
     /**
      * What the launcher would do now.
      *
-     * @param charge    the explosive in hand, empty when the hand holds none
-     * @param left      how many of it are in the whole pack
+     * @param charge    the explosive the use button fires, empty when it fires none
+     * @param thrown    whether what the hand holds instead is thrown by hand, which no launcher takes
+     * @param left      how many of the charge are in the whole pack
      * @param reloading whether the wait after the last shot still runs
      * @param aim       where it would go, empty when nothing is loaded
      */
-    public record Reading(Optional<Consumable> charge, int left, boolean reloading, Optional<ChargeLauncher.Aim> aim) {
+    public record Reading(
+            Optional<Consumable> charge,
+            boolean thrown,
+            int left,
+            boolean reloading,
+            Optional<ChargeLauncher.Aim> aim) {
         static Reading of(PodEntity pod, LocalPlayer player) {
-            for (InteractionHand hand : InteractionHand.values()) {
-                ItemStack held = player.getItemInHand(hand);
-                if (held.getItem() instanceof ConsumableItem item && LooseCharges.isLoose(item.consumable())) {
-                    return new Reading(
-                            Optional.of(item.consumable()),
-                            player.getInventory().countItem(item),
-                            player.getCooldowns().isOnCooldown(held),
-                            Optional.of(ChargeLauncher.aim(pod, player, item.consumable())));
-                }
+            // The use button takes the main hand first, and a book or a flare in it would answer: the off hand's
+            // charge counts only while the main hand is empty.
+            ItemStack main = player.getMainHandItem();
+            ItemStack held = main.isEmpty() ? player.getOffhandItem() : main;
+            if (!(held.getItem() instanceof ConsumableItem item)) {
+                return new Reading(Optional.empty(), false, 0, false, Optional.empty());
             }
-            return new Reading(Optional.empty(), 0, false, Optional.empty());
+            if (!LooseCharges.isLoose(item.consumable())) {
+                boolean thrown = item.consumable().use() == Consumable.Use.THROWN;
+                return new Reading(Optional.empty(), thrown, 0, false, Optional.empty());
+            }
+            return new Reading(
+                    Optional.of(item.consumable()),
+                    false,
+                    player.getInventory().countItem(item),
+                    player.getCooldowns().isOnCooldown(held),
+                    Optional.of(ChargeLauncher.aim(pod, player, item.consumable())));
         }
 
         /** Whether a press would be refused for where it aims. */
@@ -94,24 +107,29 @@ public final class OperatorHud {
             return aim.flatMap(ChargeLauncher.Aim::refusal).isPresent();
         }
 
-        /** The panel's three lines: what is loaded, whether it fires and why not, and what to do. */
-        List<Component> lines(PodEntity pod) {
+        /** The panel's three lines: what is loaded, whether it fires and why not, and what to do; empty ones draw nothing. */
+        List<Component> lines(PodEntity pod, LocalPlayer player) {
+            if (thrown) {
+                return List.of(line("thrown"), line("thrown_takes"), line("thrown_takes_too"));
+            }
             if (charge.isEmpty() || aim.isEmpty()) {
                 return List.of(
                         line("empty"),
                         line("empty_fix"),
-                        Component.translatable("hud.deepcharter.operator.seat", INVENTORY));
+                        PodSeats.offer(pod, player).moves()
+                                ? Component.translatable("hud.deepcharter.operator.seat", INVENTORY)
+                                : Component.empty());
             }
             Component next = aim.get()
                     .refusal()
                     .map(refusal -> line(refusal.key() + CURE))
-                    .orElseGet(() -> Component.translatable(FIRE, USE));
+                    .orElseGet(() -> reloading ? Component.empty() : Component.translatable(FIRE, USE));
             return List.of(loaded(charge.get(), left), status(pod, aim.get()), next);
         }
 
         private Component status(PodEntity pod, ChargeLauncher.Aim aimed) {
             if (aimed.refusal().isPresent()) {
-                return line(aimed.refusal().get().key());
+                return why(aimed.refusal().get());
             }
             if (reloading) {
                 return line("reloading");
@@ -129,6 +147,12 @@ public final class OperatorHud {
     private static final String FIRE = "hud.deepcharter.operator.fire";
     private static final Component USE = Component.keybind("key.use");
     private static final Component INVENTORY = Component.keybind("key.inventory");
+
+    /** The panel's word for a refusal: out of range names the range. */
+    private static Component why(ChargeLauncher.Refusal refusal) {
+        return Component.translatable(
+                "hud.deepcharter.operator." + refusal.key(), Math.round(LauncherTuning.DEFAULT.reachBlocks()));
+    }
 
     private static Component line(String key) {
         return Component.translatable("hud.deepcharter.operator." + key);
@@ -152,13 +176,16 @@ public final class OperatorHud {
         List<Component> lines = new ArrayList<>(List.of(
                 line("empty"),
                 line("empty_fix"),
+                line("thrown"),
+                line("thrown_takes"),
+                line("thrown_takes_too"),
                 Component.translatable("hud.deepcharter.operator.seat", INVENTORY),
                 line("reloading"),
                 Component.translatable(LANDS, MOST_LEFT),
                 Component.translatable(STRIKES, MOST_LEFT),
                 Component.translatable(FIRE, USE)));
         for (ChargeLauncher.Refusal refusal : ChargeLauncher.Refusal.values()) {
-            lines.add(line(refusal.key()));
+            lines.add(why(refusal));
             lines.add(line(refusal.key() + CURE));
         }
         for (Consumable charge : Consumable.values()) {
@@ -205,7 +232,7 @@ public final class OperatorHud {
         graphics.fill(left - 1, top - 1, left + layout.width() + 1, top + layout.height() + 1, look.frameColor());
         graphics.fill(left, top, left + layout.width(), top + layout.height(), look.backgroundColor());
         graphics.text(font, title(), left, top - TITLE_GAP, look.titleColor());
-        List<Component> lines = reading.lines(pod);
+        List<Component> lines = reading.lines(pod, client.player);
         int status = reading.refused() ? refused : reading.reloading() ? look.hintColor() : look.titleColor();
         int[] colours = {look.titleColor(), reading.charge().isPresent() ? status : look.hintColor(), look.hintColor()};
         for (int i = 0; i < lines.size(); i++) {

@@ -3,12 +3,14 @@ package io.github.pkeppeler.deepcharter.client.pod;
 import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.repair.ChargeLauncher;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -49,6 +51,22 @@ public final class PodChase {
 
     /** Blocks the lifted view keeps under a roof, so the roof never fills it. */
     private static final double UNDER_A_ROOF = 0.3;
+
+    /**
+     * Blocks over the hull's top the lifted view needs to be taken, and to be kept: under that the pod fills the view.
+     * The two differ so that a roof at the edge never makes it flicker.
+     */
+    private static final double OVER_TAKES = 1.6;
+
+    private static final double OVER_KEEPS = 1.2;
+    /** Blocks past the hull that the launcher's sight stands: ahead of the cutters on the pod's nose. */
+    private static final double SIGHT_AHEAD = 1.6;
+
+    /** Blocks the sight keeps off the rock it looks at. */
+    private static final double OFF_THE_ROCK = 0.2;
+
+    /** Whether the operator's chase view stood over the pod on the last frame. */
+    private static boolean lifted;
 
     /** Off only while a test or scenario that stages its own cockpit view runs, which {@link #setAutomatic} sets. */
     private static boolean automatic = true;
@@ -141,23 +159,52 @@ public final class PodChase {
     /**
      * Where the camera of {@code viewer}, in {@code view}, moves back from: its {@code eyes}, or, for an operator in
      * the chase view, {@link #OPERATOR_LIFT} over them, so that they see over the pod to what they aim at (#923). A
-     * roof in the way holds it lower, and one too low to see over the pod from leaves it at the eyes. Asked on every
-     * frame.
+     * roof holds it lower, and under one too low to see over the pod the camera goes to the launcher's sight instead
+     * ({@link #atTheSight}). Asked on every frame, before the rest.
      */
     public static Vec3 pivot(Entity viewer, CameraType view, Vec3 eyes) {
-        if (view != CameraType.THIRD_PERSON_BACK
+        if (!aims(viewer, view) || !(viewer.getVehicle() instanceof PodEntity pod)) {
+            lifted = false;
+            return eyes;
+        }
+        double top = clip(viewer, eyes, eyes.add(0, OPERATOR_LIFT, 0)).y - UNDER_A_ROOF;
+        lifted = top - eyes.y > pod.getBoundingBox().maxY - viewer.getEyeY() + (lifted ? OVER_KEEPS : OVER_TAKES);
+        return lifted ? new Vec3(eyes.x, top, eyes.z) : eyes;
+    }
+
+    /** Whether {@code viewer} is an operator whose chase view has no room over the pod, as in a bore. */
+    public static boolean atTheSight(Entity viewer, CameraType view) {
+        return aims(viewer, view) && !lifted;
+    }
+
+    /**
+     * Where the chase view goes when it has no room: the {@code eyes}, or for an operator the launcher's sight, just
+     * past the hull along the view, from where nothing of the pod is in front of the target.
+     */
+    public static Vec3 noRoomPlace(Entity viewer, Vec3 eyes) {
+        if (!(viewer instanceof Player operator)
                 || !(viewer.getVehicle() instanceof PodEntity pod)
                 || !PodSeat.isOperator(pod, viewer)) {
             return eyes;
         }
-        Vec3 top = eyes.add(0, OPERATOR_LIFT, 0);
-        double room = viewer.level()
-                        .clip(new ClipContext(eyes, top, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer))
-                        .getLocation()
-                        .y
-                - eyes.y
-                - UNDER_A_ROOF;
-        return eyes.y + room > pod.getBoundingBox().maxY ? eyes.add(0, room, 0) : eyes;
+        Vec3 muzzle = ChargeLauncher.muzzle(pod, operator);
+        Vec3 look = operator.getLookAngle();
+        Vec3 sight = clip(viewer, muzzle, muzzle.add(look.scale(SIGHT_AHEAD + OFF_THE_ROCK)))
+                .subtract(look.scale(OFF_THE_ROCK));
+        // The hull is where the last tick left it and the eyes are drawn between ticks: the sight goes with the eyes.
+        return sight.add(eyes.subtract(viewer.getEyePosition()));
+    }
+
+    private static boolean aims(Entity viewer, CameraType view) {
+        return view == CameraType.THIRD_PERSON_BACK
+                && viewer.getVehicle() instanceof PodEntity pod
+                && PodSeat.isOperator(pod, viewer);
+    }
+
+    private static Vec3 clip(Entity viewer, Vec3 from, Vec3 to) {
+        return viewer.level()
+                .clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer))
+                .getLocation();
     }
 
     /** The turn that brings a view {@code offset} degrees off the pod's nose a step nearer it. */

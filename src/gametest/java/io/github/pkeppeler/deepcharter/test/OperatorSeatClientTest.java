@@ -144,7 +144,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                 box.x() >= 0 && box.y() >= 0 && box.right() <= width && box.bottom() <= height,
                 "the operator's panel " + box + " lies on the screen " + where);
         List<Drawn> drawn = DrawnText.of(graphics -> OperatorHud.extract(graphics, client.getDeltaTracker()));
-        require(drawn.size() == 4, "the panel draws its title and three lines " + where);
+        require(drawn.size() == 3, "with every seat held the panel draws its title and two lines " + where);
         for (Drawn line : drawn) {
             require(
                     line.box().x() >= box.x()

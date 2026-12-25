@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -9,6 +10,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -210,8 +212,8 @@ public final class Drifters {
             if (player.getVehicle() instanceof PodEntity pod) {
                 if (pod.drilling() && !Wrecks.isWreck(pod) && pods.add(pod)) {
                     // The cue goes to the pilot, whoever the loop met first.
-                    UUID listener =
-                            pod.getControllingPassenger() instanceof Player pilot ? pilot.getUUID() : player.getUUID();
+                    UUID listener = Objects.requireNonNullElse(PodSeats.onWatch(pod), player)
+                            .getUUID();
                     heard.add(new Noise(pod.position(), tuning.drill(), listener, Kind.DRILL));
                 }
                 continue;

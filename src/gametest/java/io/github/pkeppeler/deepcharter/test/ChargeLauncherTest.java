@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.ThrowRoom;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -35,11 +36,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -257,6 +260,14 @@ public class ChargeLauncherTest {
                                                     .event()
                                                     .location())),
                             "the shot is heard");
+                    expect(
+                            helper,
+                            room.thrower().soundsHeardAtPlaces().stream()
+                                    .anyMatch(sound -> sound.id()
+                                            .equals(DeepSound.DRILL_PLASTIC
+                                                    .event()
+                                                    .location())),
+                            "the blast 23 blocks off is heard by who fired it");
                 });
     }
 
@@ -522,7 +533,14 @@ public class ChargeLauncherTest {
                                 helper,
                                 held(operator, Consumable.BLASTING_CHARGE) == 0,
                                 "a charge that struck something does not come back");
-                        expectLine(helper, room.thrower(), repairLine("charge_spent"));
+                        expectLine(
+                                helper,
+                                room.thrower(),
+                                repairLine(
+                                        "spent.charge_no_company_rock",
+                                        Component.translatableWithFallback(
+                                                "message.deepcharter.repair.struck.drifter",
+                                                drifter[0].getName().getString())));
                         pod[0].discard();
                         helper.succeed();
                     }
@@ -560,6 +578,184 @@ public class ChargeLauncherTest {
                 });
     }
 
+    /** How a charge comes to its blast. */
+    private enum Way {
+        AT_REST,
+        DROPPED,
+        BY_HAND,
+        FIRED
+    }
+
+    /**
+     * Every charge harms a creature in its blast, whichever way it is used: at rest under a pod, dropped from one in
+     * flight, set by hand and fired. One room, each use in turn on a mended floor, with a drifter beside the place.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2600)
+    public void everyChargePopsADrifterInItsBlastWhicheverWayItIsUsed(GameTestHelper helper) {
+        record Use(Consumable charge, Way way) {}
+        List<Use> uses = new ArrayList<>();
+        for (Consumable charge : List.of(
+                Consumable.DYNAMITE,
+                Consumable.PLASTIC_EXPLOSIVES,
+                Consumable.BLASTING_CHARGE,
+                Consumable.SHAPED_CHARGE)) {
+            for (Way way : Way.values()) {
+                uses.add(new Use(charge, way));
+            }
+        }
+        int every = 130;
+        PodEntity[] pod = {null};
+        Drifter[] drifter = {null};
+        ThrowRoom.start(helper, room(11), room -> {}, room -> {
+            int turn = (room.ticks() - 1) / every;
+            int tick = (room.ticks() - 1) % every;
+            ServerPlayer person = room.thrower().player();
+            if (tick == 0 && turn > 0) {
+                Use done = uses.get(turn - 1);
+                expect(helper, drifter[0].isRemoved(), "%s %s left the drifter", done.charge(), done.way());
+                person.stopRiding();
+                if (pod[0] != null) {
+                    pod[0].discard();
+                }
+                room.kits().forEach(ThrownKitEntity::discard);
+            }
+            if (turn >= uses.size()) {
+                helper.succeed();
+                return;
+            }
+            Use use = uses.get(turn);
+            boolean fired = use.way() == Way.FIRED;
+            if (tick == 1) {
+                // Densestone two rows deep under all of the place, with stone round it, so each charge has its rock.
+                for (int dx = -5; dx <= 5; dx++) {
+                    for (int dz = POD_Z - 5; dz <= 12; dz++) {
+                        for (int dy = -7; dy <= -1; dy++) {
+                            boolean densestone = (dx + dz) % 2 == 0 && dy >= -2;
+                            set(room, dx, dy, dz, densestone ? HazardBlocks.COMPANY_ROCK : Blocks.STONE);
+                        }
+                    }
+                }
+                drifter[0] = drifter(room, Vec3.atBottomCenterOf(room.cell(3, 0, 0)));
+                Vec3 middle = Vec3.atLowerCornerOf(room.cell(0, 0, 0));
+                switch (use.way()) {
+                    case AT_REST, DROPPED -> {
+                        pod[0] = TestEntities.create(PodRegistry.POD, room.level());
+                        pod[0].setPos(use.way() == Way.DROPPED ? middle.add(0, 7, 0) : middle);
+                        pod[0].setNoGravity(use.way() == Way.DROPPED);
+                        pod[0].setOnGround(use.way() == Way.AT_REST);
+                        room.level().addFreshEntity(pod[0]);
+                        expect(helper, person.startRiding(pod[0]), "could not board");
+                    }
+                    case FIRED -> pod[0] = operate(helper, room);
+                    case BY_HAND -> person.teleportTo(middle.x + 0.5, ThrowRoom.FLOOR, middle.z - 9);
+                }
+            } else if (tick == 6) {
+                if (fired) {
+                    lookAt(person, Vec3.atBottomCenterOf(room.cell(0, 2, 2)));
+                }
+                boolean used = (use.way() == Way.BY_HAND
+                                ? ChargeUse.useOn(person, use.charge(), room.cell(0, -1, 0), Direction.UP)
+                                : ChargeUse.use(person, use.charge()))
+                        .consumesAction();
+                expect(
+                        helper,
+                        used,
+                        "%s %s should go, the bar says %s",
+                        use.charge(),
+                        use.way(),
+                        room.thrower().actionBarMessages());
+            } else if (tick > 6 && fired && room.kitLanded() && !drifter[0].isRemoved()) {
+                // Where a shot lands is the arc's: the drifter is put beside it.
+                drifter[0].setPos(room.kits().getFirst().position().add(2.5, 0, 0));
+            }
+        });
+    }
+
+    /** A crewmate on foot in the line of fire: the aim sees them as the flight would, and nothing is fired. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aShotWithSomeoneInTheWayIsRefused(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        MockPlayer[] mate = {null};
+        ThrowRoom.start(
+                helper,
+                room(12),
+                room -> {
+                    pod[0] = operate(helper, room);
+                    mate[0] = MockPlayers.join(helper, "InTheWay");
+                    mate[0].player().setGameMode(GameType.SURVIVAL);
+                    mate[0].teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, -6)), 0f, 0f);
+                },
+                room -> {
+                    if (room.ticks() == 5) {
+                        Vec3 chest = mate[0].player().getBoundingBox().getCenter();
+                        refused(helper, room, pod[0], Consumable.DYNAMITE, chest, ChargeLauncher.Refusal.IN_THE_WAY);
+                    } else if (room.ticks() == 7) {
+                        expect(helper, room.kits().isEmpty(), "nothing is fired at a crewmate");
+                        expectLine(helper, room.thrower(), repairLine("launch_in_the_way"));
+                        pod[0].discard();
+                        helper.succeed();
+                    }
+                });
+    }
+
+    /**
+     * Two aboard a Badger in flight: the pilot may go to the launcher, since the navigator takes the controls, is told
+     * so, and flies. The pilot of a pod that then sits in the blast of its operator's charge is warned.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void withTwoAboardThePilotHandsOverInFlightAndTheNewPilotIsToldAndWarned(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        MockPlayer[] mate = {null};
+        ThrowRoom.start(
+                helper,
+                room(13),
+                room -> {
+                    pod[0] = badger(room);
+                    pod[0].setNoGravity(true);
+                    pod[0].setPos(pod[0].position().add(0, 4, 0));
+                    expect(helper, room.thrower().player().startRiding(pod[0]), "could not board");
+                    mate[0] = board(helper, room, pod[0], "Relief");
+                },
+                room -> {
+                    ServerPlayer operator = room.thrower().player();
+                    if (room.ticks() == 5) {
+                        expect(helper, !pod[0].onGround(), "the pod should be in flight");
+                        expect(
+                                helper,
+                                PodSeats.swap(pod[0], operator) == PodSeats.Swap.TO_LAUNCHER
+                                        && pod[0].getControllingPassenger() == mate[0].player(),
+                                "with a navigator aboard the pilot may leave the controls in flight");
+                    } else if (room.ticks() == 7) {
+                        expectLine(helper, mate[0], Component.translatable("deepcharter.pod.seat.yours"));
+                        expectLine(
+                                helper,
+                                room.thrower(),
+                                Component.translatable(
+                                        "deepcharter.pod.seat.theirs",
+                                        mate[0].player().getName()));
+                        lookAt(operator, Vec3.atBottomCenterOf(room.cell(0, 2, 4)));
+                        Vec3 lands = ChargeLauncher.aim(pod[0], operator, Consumable.DYNAMITE)
+                                .at();
+                        expect(
+                                helper,
+                                ChargeUse.use(operator, Consumable.DYNAMITE).consumesAction(),
+                                "it fires");
+                        pod[0].setPos(lands.add(5, 0, 0));
+                    } else if (room.ticks() == 7 + LAND_BUDGET_TICKS) {
+                        expect(
+                                helper,
+                                mate[0].actionBarMessages().stream()
+                                        .anyMatch(line -> line.getContents() instanceof TranslatableContents said
+                                                && said.getKey().equals("message.deepcharter.repair.launch_pilot")),
+                                "the pilot in the blast is warned, their bar said %s",
+                                mate[0].actionBarMessages());
+                        pod[0].ejectPassengers();
+                        pod[0].discard();
+                        helper.succeed();
+                    }
+                });
+    }
+
     /**
      * The seats, by the button of the pod screen: a lone pilot at rest takes the launcher, and nobody pilots; back at
      * the controls they pilot again. With them at the launcher the next aboard pilots, and coming back takes the
@@ -585,6 +781,10 @@ public class ChargeLauncherTest {
                     press(helper, badger, first);
                     expectSeat(helper, badger, first, PodSeat.OPERATOR);
                     expect(helper, badger.getControllingPassenger() == null, "nobody pilots");
+                    expect(
+                            helper,
+                            PodSeats.onWatch(badger) == first && PodSeat.showsPodStatus(badger, first),
+                            "alone at the launcher they mind the pod: its gauges and alarms are theirs");
                     Vec3 seat = badger.getPassengerRidingPosition(first).subtract(badger.position());
                     expect(
                             helper,
@@ -599,6 +799,10 @@ public class ChargeLauncherTest {
                     MockPlayer second = board(helper, room, badger, "SeatSecond");
                     expectSeat(helper, badger, second.player(), PodSeat.PILOT);
                     expect(helper, badger.getControllingPassenger() == second.player(), "the next aboard pilots");
+                    expect(
+                            helper,
+                            !PodSeat.showsPodStatus(badger, first) && PodSeat.showsPodStatus(badger, second.player()),
+                            "with a pilot aboard the gauges are the pilot's");
                     press(helper, badger, first);
                     expectSeat(helper, badger, first, PodSeat.NAVIGATOR);
                     expectSeat(helper, badger, second.player(), PodSeat.PILOT);

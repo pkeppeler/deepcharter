@@ -68,6 +68,8 @@ import net.minecraft.world.phys.Vec3;
 public final class PodCharge {
     private static final int TICKS_PER_SECOND = 20;
     private static final int SPARK_EVERY_TICKS = 4;
+    /** Carries a blast 64 blocks: past the 48 a launcher reaches, so its operator hears every shot (#923). */
+    private static final float BLAST_VOLUME = 4f;
     /** Ticks after the blast is due that a widened joint waits before it closes again: a fuse that was lost leaves no crack behind. */
     private static final int CLOSE_GRACE_TICKS = 40;
 
@@ -125,7 +127,7 @@ public final class PodCharge {
     /** The charter whose blast a blast from {@code pod} is: the pod's owner, or the pilot's charter when the pod has none. */
     public static Optional<CharterId> blasterOf(PodEntity pod) {
         return PodComponents.ownerCharter(pod)
-                .or(() -> pod.getControllingPassenger() instanceof ServerPlayer pilot
+                .or(() -> PodSeats.onWatch(pod) instanceof ServerPlayer pilot
                         ? Charters.readableCharterOf(pilot.level().getServer(), pilot.getUUID())
                         : Optional.empty())
                 .map(Charter::id);
@@ -339,7 +341,7 @@ public final class PodCharge {
 
     /** The seconds left, on the pilot's action bar. */
     private static void count(PodEntity pod, Fuse fuse) {
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+        if (PodSeats.onWatch(pod) instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(
                     Component.translatable("message.deepcharter.repair.charge_count", seconds(fuse.ticksLeft())));
         }
@@ -383,6 +385,24 @@ public final class PodCharge {
         return entity instanceof Mob && entity.getType().getCategory() == MobCategory.MONSTER;
     }
 
+    /**
+     * A blast of {@code volume} harms every creature of the deep within {@code reach} of it, by the share a hull takes:
+     * the one rule of every charge, whichever way it was set or fired (#923).
+     */
+    public static void hurtCreatures(ServerLevel level, AABB volume, double reach) {
+        // entity-query: round a charge that a ticking pod or projectile, or a person, set off, so its chunks are
+        // entity-ticking
+        for (Entity creature : level.getEntities(
+                (Entity) null, volume.inflate(reach), entity -> entity.isAlive() && isCreature(entity))) {
+            double share = reachShare(volume, creature.getBoundingBox(), reach);
+            if (share > 0) {
+                // Each family decides what an explosion does to it: a drifter pops, the Retained do not feel it.
+                creature.hurtServer(level, level.damageSources().explosion(null, null), (float)
+                        (RepairTuning.DEFAULT.creatureDamage() * share));
+            }
+        }
+    }
+
     private static void blast(ServerLevel level, Fuse fuse, boolean clearRock, Predicate<PodEntity> hurts) {
         AABB volume = fuse.volume();
         Vec3 middle = volume.getCenter();
@@ -397,22 +417,22 @@ public final class PodCharge {
                 HullLosses.take(pod, HullCause.CHARGE, (float) (fuse.damage() * share));
             }
         }
-        // entity-query: as the pods above
-        for (Entity creature : level.getEntities(
-                (Entity) null, volume.inflate(fuse.reach()), entity -> entity.isAlive() && isCreature(entity))) {
-            double share = reachShare(volume, creature.getBoundingBox(), fuse.reach());
-            if (share > 0) {
-                // Each family decides what an explosion does to it: a drifter pops, the Retained do not feel it.
-                creature.hurtServer(level, level.damageSources().explosion(null, null), (float)
-                        (RepairTuning.DEFAULT.creatureDamage() * share));
-            }
-        }
+        hurtCreatures(level, volume, fuse.reach());
         List<BlockPos> cells = clearRock ? cleared(level, new LoadedBlocks(level), fuse) : List.of();
         for (BlockPos cell : cells) {
             level.destroyBlock(cell, false);
         }
-        level.sendParticles(ParticleTypes.EXPLOSION, middle.x, middle.y, middle.z, 6, 1.0, 0.5, 1.0, 0.0);
-        level.playSound(null, middle.x, middle.y, middle.z, DeepSound.DRILL_PLASTIC.event(), SoundSource.PLAYERS);
+        // Seen and heard as far as a launcher fires (#923). A volume over 1 carries farther and is no louder up close.
+        level.sendParticles(ParticleTypes.EXPLOSION, true, true, middle.x, middle.y, middle.z, 6, 1.0, 0.5, 1.0, 0.0);
+        level.playSound(
+                null,
+                middle.x,
+                middle.y,
+                middle.z,
+                DeepSound.DRILL_PLASTIC.event(),
+                SoundSource.PLAYERS,
+                BLAST_VOLUME,
+                1f);
         // The blast shakes the roof over anyone on foot near the rock it broke (#987, #1458); a blast that broke none
         // shakes from its volume.
         CaveIns.blasted(
