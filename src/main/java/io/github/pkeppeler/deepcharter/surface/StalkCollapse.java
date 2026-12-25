@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.surface;
 
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -11,8 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -279,7 +279,7 @@ final class StalkCollapse {
         float pitch = great ? 0.5F : 0.8F;
         float volume = great ? 1.2F : 0.8F;
         float jitter = random.nextFloat() * 0.2F;
-        level.playSound(null, pos, SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.BLOCKS, volume, pitch + jitter);
-        level.playSound(null, pos, SoundEvents.SLIME_BLOCK_BREAK, SoundSource.BLOCKS, volume, pitch * 0.7F + jitter);
+        // Once a tick: a blast fells several stalks at once.
+        SpacedSounds.play(level, pos, DeepSound.STALK_COLLAPSE, volume, pitch + jitter, SpacedSounds.ONCE_A_TICK);
     }
 }

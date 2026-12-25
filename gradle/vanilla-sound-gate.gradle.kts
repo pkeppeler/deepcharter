@@ -14,7 +14,8 @@
 // A Java token that starts or ends with a name character must not touch another one, so `Musics.GAME` does not match `Musics.GAME_2`.
 //
 // A line scan with no type information. Not seen: a sound reached through a variable or a static import's bare name, a `SoundEvents` name
-// split across lines, an id built in Java, and a data file outside src/main/resources (the GameTest resources keep their own copies of the
+// split across lines, a sound a block plays through its `SoundType.*`, one looked up in the registry, an id built in Java
+// (`SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace(...))`), and a data file outside src/main/resources (the GameTest resources keep their own copies of the
 // dimension types).
 //
 // tools/tests/vanilla_sound_gate_check.py runs the scan over fixture trees (checkGametestFixtures in gametest.gradle.kts).
