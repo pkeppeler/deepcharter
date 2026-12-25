@@ -25,9 +25,10 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "m2-repair-station" for #70: a charter repairs the hull at the station, buys dynamite at the Company
- * Store and a matter transmitter at the station, then pilots its pod, blasts the rock around it with the dynamite, is carried 48 blocks away and uses the
- * transmitter to come back. Stills of the station screen and of the blast.
+ * Evidence scenario "m2-repair-station" for #70: a charter repairs the hull at the station, buys dynamite at the
+ * Company Store and a matter transmitter at the station, then pilots its pod, blasts the rock around it with the
+ * dynamite, is carried 48 blocks away and uses the transmitter to come back. Stills of the station screen and of
+ * the blast.
  */
 public class RepairStationScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;

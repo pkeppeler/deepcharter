@@ -53,11 +53,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Evidence scenario "badger-chassis" for #2164. First the Badger's shrine in the Quiet, as the world generates it: the
- * overgrown wreck, the kneeling shapes round it, and the offering and prayer cards before its drill. Then a charter
- * restores a Badger wreck at the hangar console at its price in money and Fermium, and the restored pod is shown from the
- * front, the side and three quarters. Last, three players ride it: two mocks pilot and navigate and the real client,
- * third aboard, operates, with the operator's panel on its screen.
+ * Evidence scenario "badger-chassis" for #2164. First the Badger's shrine in the Quiet, as the world generates it:
+ * the overgrown wreck, the kneeling shapes round it, and the offering and prayer cards before its drill. Then a
+ * charter restores a Badger wreck at the hangar console at its price in money and Fermium, and the restored pod is
+ * shown from the front, the side and three quarters. Last, three players ride it: two mocks pilot and navigate and
+ * the real client, third aboard, operates, with the operator's panel on its screen.
  */
 public class BadgerChassisScenario extends EvidenceScenario {
     /** The first view of the shrine, whose chunks have just been generated and sent. */
@@ -145,10 +145,10 @@ public class BadgerChassisScenario extends EvidenceScenario {
     }
 
     /**
-     * At the colony's hangar console: a Badger wreck in reach, the restore button's tooltip naming what a Badger is, a
-     * press refused for want of Fermium, and a press with one Fermium that restores it as BADGER-0001. SHORTCUT: the
-     * founding Mole is repaired from the server, and the charter is granted its price and the Fermium, as if earned. The
-     * founding's welcome transmission is put away before each still.
+     * At the colony's hangar console: a Badger wreck in reach, the restore button's tooltip naming what a Badger
+     * is, a press refused for want of Fermium, and a press with one Fermium that restores it as BADGER-0001.
+     * SHORTCUT: the founding Mole is repaired from the server, and the charter is granted its price and the
+     * Fermium, as if earned. The founding's welcome transmission is put away before each still.
      */
     private void hangar(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {

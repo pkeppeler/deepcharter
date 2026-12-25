@@ -91,8 +91,9 @@ public class ProspectorChassisScenario extends EvidenceScenario {
     }
 
     /**
-     * A charter restores PROSPECTOR-0002 at the hangar console, in a sealed room: the pod keeps its number and its name tag.
-     * SHORTCUT: the hangar is marked founded, and the charter is granted the restore price and 1 Einsteinium (#1679), as if found.
+     * A charter restores PROSPECTOR-0002 at the hangar console, in a sealed room: the pod keeps its number and its
+     * name tag. SHORTCUT: the hangar is marked founded, and the charter is granted the restore price and 1
+     * Einsteinium (#1679), as if found.
      */
     private void restore(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
