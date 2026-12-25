@@ -7,17 +7,27 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import io.github.pkeppeler.deepcharter.creature.SporeClouds;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.SonarEvents;
+import io.github.pkeppeler.deepcharter.pod.SonarKind;
+import io.github.pkeppeler.deepcharter.pod.SonarPing;
+import io.github.pkeppeler.deepcharter.pod.SonarTuning;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.DrifterArenas;
 import io.github.pkeppeler.deepcharter.test.support.DrifterArenas.Arena;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LoudPods;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -26,13 +36,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -59,7 +70,18 @@ public class DrifterSwellTest {
     /** Ticks between the pod's last drilling and a look that no longer hears it, one tick of order included. */
     private static final int LOOK_LAG = TUNING.noise().lookTicks() + 1;
 
+    /** How near to full a swell is as the drifter arrives: the pod sinks as it drills, and the drifter eases in. */
+    private static final int ALMOST_FULL_TICKS = 10;
+
     private static final int HOVER_TICKS = 60;
+    private static final int JOIN_TICKS = 40;
+    /** Ticks a drifter wanders under a low roof, and the least of its wander's length it must cover. */
+    private static final int WANDER_TICKS = 200;
+
+    private static final double WANDER_SHARE = 0.6;
+    /** Ticks for a swell and a newcomer's second after it, with margin. */
+    private static final int NEWCOMER_TICKS = 200;
+
     private static final int DRIVE_TICKS = 80;
 
     /** Where gas was let out, in order: a Fabric event cannot be unregistered, so it keeps places only. */
@@ -103,7 +125,7 @@ public class DrifterSwellTest {
                         TUNING.armTicks());
                 expect(
                         helper,
-                        timesTold(arena.pilot(), "creature.deepcharter.swell_pod") == 1,
+                        CueLines.told(arena.pilot().actionBarMessages(), "creature.deepcharter.swell_pod") == 1,
                         "the pilot is told once what the swell of a drifter means, not at each: %s",
                         arena.pilot().actionBarMessages());
                 arena.clear();
@@ -162,14 +184,26 @@ public class DrifterSwellTest {
         Arena[] made = {null};
         Drifter[] drifter = {null};
         boolean[] cameAtRest = {false};
+        int[] swellAtContact = {-1};
         TestTicks.each(helper, () -> {
             Arena arena = made[0];
             if (arena == null) {
                 return;
             }
             double gap = Math.sqrt(arena.pod().getBoundingBox().distanceToSqr(drifter[0].getBoundingBox()));
+            if (swellAtContact[0] < 0
+                    && arena.pod()
+                            .getBoundingBox()
+                            .intersects(drifter[0].getBoundingBox().inflate(TUNING.drilledBeside()))) {
+                swellAtContact[0] = drifter[0].swellTicks();
+            }
             if (drifter[0].hasBurst()) {
                 expect(helper, cameAtRest[0], "it was swelling from the first tick it was drawn");
+                expect(
+                        helper,
+                        swellAtContact[0] >= TUNING.armTicks() - ALMOST_FULL_TICKS,
+                        "it was %s ticks swollen as it arrived, not about full",
+                        swellAtContact[0]);
                 LOGGER.info("[drifter] it bursts {} blocks from the hull it came to", String.format("%.2f", gap));
                 arena.clear();
                 helper.succeed();
@@ -182,6 +216,158 @@ public class DrifterSwellTest {
             made[0] = Arena.build(helper, level, origin);
             made[0].pilot().setInput(SPRINT);
             drifter[0] = made[0].drifter(made[0].at(-5, 4, 0));
+        });
+    }
+
+    /** Someone who walks into a drifter that is nearly full for another has their second before it bursts on them. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + NEWCOMER_TICKS)
+    public void aNewcomerToASwellHasASecond(GameTestHelper helper) {
+        newcomer(helper, FIRST_SLOT + 11, TUNING.armTicks() - 10);
+    }
+
+    /** So does someone who touches one that has been held full for a while. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + NEWCOMER_TICKS)
+    public void aNewcomerToAFullDrifterHasASecond(GameTestHelper helper) {
+        newcomer(helper, FIRST_SLOT + 12, TUNING.armTicks() + 20);
+    }
+
+    /**
+     * One person stands near a drifter that hears a pod far off, so that it swells and has nothing to burst on; {@code
+     * after} ticks into the swell another is set down against it.
+     */
+    private static void newcomer(GameTestHelper helper, int slot, int after) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DrifterArenas.slot(slot);
+        Swelling[] scene = {null};
+        MockPlayer[] second = {null};
+        long[] swellingSince = {-1};
+        long[] cameAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (scene[0] == null) {
+                return;
+            }
+            Drifter drifter = scene[0].drifter();
+            long now = helper.getTick();
+            if (swellingSince[0] < 0 && drifter.swellTicks() > 0) {
+                swellingSince[0] = now;
+            }
+            if (cameAt[0] < 0) {
+                expect(helper, !drifter.hasBurst(), "it burst with nobody at it");
+                if (swellingSince[0] >= 0 && now - swellingSince[0] >= after) {
+                    cameAt[0] = now;
+                    second[0].teleportTo(level, scene[0].arena().at(-4, 0, 1), 0f, 0f);
+                }
+            } else if (drifter.hasBurst()) {
+                long had = now - cameAt[0];
+                LOGGER.info("[drifter] one who came {} ticks into a swell had {} ticks", after, had);
+                expect(
+                        helper,
+                        had >= TUNING.noticeTicks() && had <= TUNING.noticeTicks() + 5,
+                        "the newcomer had %s ticks, and is due %s",
+                        had,
+                        TUNING.noticeTicks());
+                second[0].leave();
+                scene[0].clear();
+                helper.succeed();
+            }
+        });
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> {
+            second[0] = MockPlayers.join(helper, "drifter-second-" + after);
+            second[0].teleportTo(level, Vec3.atBottomCenterOf(origin).add(4, 0, 5), 0f, 0f);
+            scene[0] = Swelling.build(helper, level, origin);
+        });
+    }
+
+    /** The one it swells at gets away while the noise goes on: it goes on swelling, to the full. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + NEWCOMER_TICKS)
+    public void aSwellGoesOnWithoutTheOneItBeganAt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DrifterArenas.slot(FIRST_SLOT + 13);
+        Swelling[] scene = {null};
+        TestTicks.each(helper, () -> {
+            if (scene[0] == null) {
+                return;
+            }
+            Drifter drifter = scene[0].drifter();
+            expect(helper, !drifter.hasBurst(), "it burst with nobody at it");
+            if (drifter.swellTicks() == QUIET_AT) {
+                scene[0].person().teleportTo(level, scene[0].arena().at(4, 0, 5), 0f, 0f);
+            }
+            if (drifter.swellTicks() == TUNING.armTicks()) {
+                scene[0].clear();
+                helper.succeed();
+            }
+        });
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> scene[0] = Swelling.build(helper, level, origin));
+    }
+
+    /**
+     * A drifter that swells and stays where it is: a pod at the far end of the room makes the noise, too far to be
+     * swelled at, a decoy in the middle of the drifter is where it heads, and a person who stands still near it, out of
+     * its touch, is who it swells at.
+     */
+    private record Swelling(Arena arena, Drifter drifter, MockPlayer person, Vec3 decoy) {
+        static Swelling build(GameTestHelper helper, ServerLevel level, BlockPos origin) {
+            Arena arena = Arena.build(helper, level, origin);
+            LoudPods.make(arena.pod());
+            TestCleanups.onFinish(helper, () -> LoudPods.quiet(arena.pod()));
+            Vec3 feet = arena.at(-5, TUNING.body(DrifterVariant.JELLYFISH).hang(), 0);
+            Vec3 middle = feet.add(0, TUNING.body(DrifterVariant.JELLYFISH).height() / 2, 0);
+            DrawSources.addDecoy(level, middle, 3, level.getGameTime() + 2L * NEWCOMER_TICKS);
+            TestCleanups.onFinish(helper, () -> DrawSources.removeDecoy(level, middle));
+            MockPlayer person = MockPlayers.join(helper, "drifter-first");
+            person.teleportTo(level, arena.at(-5, 0, 4), 0f, 0f);
+            return new Swelling(arena, arena.drifter(feet), person, middle);
+        }
+
+        void clear() {
+            drifter.discard();
+            person.leave();
+            arena.clear();
+        }
+    }
+
+    /**
+     * Under a roof too low to hang over the ground as it likes, a drifter still wanders, and does not turn in place.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + WANDER_TICKS + 60)
+    public void aDrifterWandersUnderALowRoof(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DrifterArenas.slot(FIRST_SLOT + 14);
+        Drifter[] drifter = {null};
+        MockPlayer[] near = {null};
+        Vec3[] last = {null};
+        double[] path = {0};
+        long[] since = {0};
+        TestTicks.each(helper, () -> {
+            if (drifter[0] == null) {
+                return;
+            }
+            path[0] += drifter[0].position().subtract(last[0]).horizontalDistance();
+            last[0] = drifter[0].position();
+            if (helper.getTick() - since[0] >= WANDER_TICKS) {
+                double most = TUNING.wanderSpeed() * WANDER_TICKS;
+                LOGGER.info("[drifter] under a low roof it wandered {} blocks of {}", path[0], most);
+                expect(helper, path[0] >= WANDER_SHARE * most, "it wandered %s blocks, of %s", path[0], most);
+                drifter[0].discard();
+                near[0].leave();
+                helper.succeed();
+            }
+        });
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> {
+            DrifterArenas.hollow(level, origin);
+            RoomCarver.carve(
+                    level,
+                    origin.offset(-DrifterArenas.HALF, 2, -DrifterArenas.HALF),
+                    origin.offset(DrifterArenas.HALF, 2, DrifterArenas.HALF),
+                    Blocks.STONE.defaultBlockState());
+            // Someone in the level's view keeps it from being discarded as an idle monster; they stand still.
+            near[0] = MockPlayers.join(helper, "drifter-low-roof");
+            near[0].teleportTo(level, Vec3.atBottomCenterOf(origin).add(5, 0, 5), 0f, 0f);
+            drifter[0] =
+                    DrifterArenas.drifter(level, Vec3.atBottomCenterOf(origin).add(0, 0.2, 0));
+            last[0] = drifter[0].position();
+            since[0] = helper.getTick();
         });
     }
 
@@ -236,6 +422,46 @@ public class DrifterSwellTest {
         });
     }
 
+    /** A ping reads a live drifter as an empty cave at its block, and its husk as nothing. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 60)
+    public void aPingReadsNothingOfAHusk(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DrifterArenas.slot(FIRST_SLOT + 15);
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> {
+            Arena arena = Arena.build(helper, level, origin);
+            Drifter drifter = arena.drifter(arena.at(-4, 2, 0));
+            // The open air of the room may echo at that block too, so what counts is the echo that goes.
+            long live = cavesAt(arena, drifter.blockPosition());
+            drifter.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
+            long husk = cavesAt(arena, drifter.blockPosition());
+            expect(helper, live >= 1, "a live drifter echoed nothing: the test proves nothing");
+            expect(helper, husk == live - 1, "%s echoes at the block of a live drifter, %s at its husk's", live, husk);
+            arena.clear();
+            helper.succeed();
+        });
+    }
+
+    /** The empty caves a ping of the arena's pod reads at {@code block}, before its cap. */
+    private static long cavesAt(Arena arena, BlockPos block) {
+        List<BlockPos> caves = new ArrayList<>();
+        SonarTuning tuning = SonarTuning.DEFAULT;
+        SonarEvents.COLLECT
+                .invoker()
+                .collect(
+                        new SonarPing(
+                                arena.pod(),
+                                arena.level(),
+                                arena.pod().position(),
+                                tuning.rangeBlocks(),
+                                tuning.noiseBlocks()),
+                        (kind, at) -> {
+                            if (kind == SonarKind.CAVE) {
+                                caves.add(at);
+                            }
+                        });
+        return caves.stream().filter(block::equals).count();
+    }
+
     /** Whether {@code drifter} stops a full block being set where it is. */
     private static boolean blocks(ServerLevel level, Drifter drifter) {
         AABB box = drifter.getBoundingBox();
@@ -286,8 +512,8 @@ public class DrifterSwellTest {
                     gas + 0.4);
             expect(
                     helper,
-                    timesTold(inside[0], "creature.deepcharter.spores_foot") == 1
-                            && timesTold(outside[0], "creature.deepcharter.spores_foot") == 0,
+                    CueLines.told(inside[0].actionBarMessages(), "creature.deepcharter.spores_foot") == 1
+                            && CueLines.told(outside[0].actionBarMessages(), "creature.deepcharter.spores_foot") == 0,
                     "the one in the gas is told once what hurts them, and nobody else: %s and %s",
                     inside[0].actionBarMessages(),
                     outside[0].actionBarMessages());
@@ -339,19 +565,11 @@ public class DrifterSwellTest {
         leaving(helper, FIRST_SLOT + 8, DrifterVariant.CHAIN);
     }
 
-    /** Whether {@code person} was sent the action-bar line {@code key}, and how often. */
-    private static long timesTold(MockPlayer person, String key) {
-        return person.actionBarMessages().stream()
-                .filter(line -> line.getContents() instanceof TranslatableContents told
-                        && told.getKey().equals(key))
-                .count();
-    }
-
     /**
      * A pilot who sits in the gas is told so again and again, for as long as the hull falls, and what they see of the
      * gas is nothing a biome of ours scatters: the haze of the Spore Fields could not be told from it (#1212).
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 240)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + JOIN_TICKS + 240)
     public void theGasSaysSoForAsLongAsItEatsAndLooksLikeNoBiomesAir(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = DrifterArenas.slot(FIRST_SLOT + 10);
@@ -359,19 +577,37 @@ public class DrifterSwellTest {
         long[] since = {0};
         int hangs = TUNING.cloud().ticks();
         TestTicks.each(helper, () -> {
-            if (made[0] == null || helper.getTick() - since[0] < hangs + 5) {
+            if (made[0] == null) {
+                return;
+            }
+            long tick = helper.getTick() - since[0];
+            if (tick == JOIN_TICKS) {
+                // The mock has caught up with what a join sends it, so it reads each packet in the tick it is sent.
+                SporeClouds.release(level, made[0].pod().position().add(0, 1, 0), 4.5);
+            }
+            if (tick < JOIN_TICKS + hangs + 5) {
                 return;
             }
             MockPlayer pilot = made[0].pilot();
-            long told = timesTold(pilot, "creature.deepcharter.spores");
+            long told = CueLines.told(pilot.actionBarMessages(), "creature.deepcharter.spores");
             // The action bar shows a line for 60 ticks, so one every 60 or sooner never leaves it.
             expect(helper, told >= hangs / 60 + 1, "the pilot was told %s times in %s ticks of gas", told, hangs);
             expect(
                     helper,
-                    pilot.particlesSeen().contains(CreatureRegistry.SPORE_GAS),
-                    "the edge of the gas was not shown: %s",
+                    pilot.particlesSeen().containsKey(CreatureRegistry.SPORE_GAS)
+                            && pilot.particlesSeen().containsKey(ParticleTypes.DUST),
+                    "the gas was not shown: %s",
                     pilot.particlesSeen());
-            Set<ParticleType<?>> gas = new HashSet<>(pilot.particlesSeen());
+            long dustAfter = pilot.particlesSeen().getOrDefault(ParticleTypes.DUST, -1L)
+                    - pilot.particlesSeen().getOrDefault(CreatureRegistry.SPORE_GAS, -1L);
+            expect(
+                    helper,
+                    dustAfter == TUNING.huskTicks(),
+                    "the dust, which hides the torn body, came %s ticks after the gas and its edge, and the body tears"
+                            + " for %s",
+                    dustAfter,
+                    TUNING.huskTicks());
+            Set<ParticleType<?>> gas = new HashSet<>(pilot.particlesSeen().keySet());
             gas.add(CreatureRegistry.SPORE_MOTE);
             Set<ParticleType<?>> scattered = new HashSet<>();
             level.registryAccess()
@@ -394,7 +630,6 @@ public class DrifterSwellTest {
         });
         FarChunks.awaitEntityTicking(helper, level, origin, () -> {
             made[0] = Arena.build(helper, level, origin);
-            SporeClouds.release(level, made[0].pod().position().add(0, 1, 0), 4.5);
             since[0] = helper.getTick();
         });
     }

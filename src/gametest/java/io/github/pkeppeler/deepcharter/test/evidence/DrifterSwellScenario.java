@@ -40,7 +40,8 @@ import org.slf4j.LoggerFactory;
  * the zone's own haze and dark, with a few glowcaps on the floor. One frame a tick, so 20 frames a second is real time;
  * the log says at which frame each part ends. In order: it hangs in the air; it comes at a person on foot, swells and
  * bursts on them; seen from the side by a person on foot, it comes at a parked pod, swells and bursts; it does the same
- * to a pod that drills, seen from the seat; near and far from the seat a swell is held as the noise stops; and the sac and the chain swell and burst with their stand-ins.
+ * to a pod that drills, seen from the seat; near and far from the seat a swell is held as the noise stops; and the sac
+ * and the chain swell and burst with their stand-ins.
  */
 public class DrifterSwellScenario extends EvidenceScenario {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrifterSwellScenario.class);
@@ -161,8 +162,8 @@ public class DrifterSwellScenario extends EvidenceScenario {
     }
 
     /**
-     * It swells {@code away} blocks before the seat, at a pod parked beside it, and then the noise stops: its light goes
-     * steady and soft at once, and two seconds later it sinks back.
+     * It swells {@code away} blocks before the seat, at a pod parked beside it, and then the noise stops: its light
+     * goes steady and soft at once, and two seconds later it sinks back.
      */
     private void held(ClientGameTestContext context, TestServerContext server, PodEntity pod, double away) {
         Vec3 at = pod.position().add(away, 1.2, 0);

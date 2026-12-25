@@ -146,8 +146,8 @@ final class TestSiteTable {
         claim("DimensionCrossingTest", 0, 31998, 32002, 31998, 32002);
         claim("DimensionCrossingTest", 0, 32192, 32207, 32192, 32207);
 
-        // SettlingRooms slots 50 to 69 in layer 3: the four chunks of each zone, which it forces.
-        row("DrifterOutpostTest", 3, 12784, 12815, 64, 20, 9584, 9615);
+        // SettlingRooms slots 50 to 70 in layer 3: the four chunks of each zone, which it forces.
+        row("DrifterOutpostTest", 3, 12784, 12815, 64, 21, 9584, 9615);
 
         claim("DrifterSpawnTest", 1, 25007, 25057, 25008, 25024);
         claim("DrifterSpawnTest", 1, 25888, 25908, 25888, 25908);
@@ -168,6 +168,11 @@ final class TestSiteTable {
         claim("DrifterSwellTest", 0, 9216, 9232, 11264, 11280);
         claim("DrifterSwellTest", 0, 9216, 9232, 11328, 11344);
         claim("DrifterSwellTest", 0, 9216, 9232, 11392, 11408);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11456, 11472);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11520, 11536);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11584, 11600);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11648, 11664);
+        claim("DrifterSwellTest", 0, 9216, 9232, 11712, 11728);
 
         claim("DrifterTest", 0, 9216, 9232, 9216, 9232);
         claim("DrifterTest", 0, 9216, 9232, 9280, 9296);

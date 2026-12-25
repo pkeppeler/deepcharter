@@ -94,7 +94,19 @@ public final class SporeClouds {
     /** Lets a cloud out at {@code center} that reaches {@code radius} blocks. */
     public static void release(ServerLevel level, Vec3 center, double radius) {
         CLOUDS.add(new Cloud(level.dimension(), center, radius, level.getGameTime(), new HashMap<>()));
+        // Here and not at age 0 of the tick: a blow lands between two ticks of the level, which then never sees that
+        // age.
+        showEdge(level, center, radius);
         RELEASED.invoker().onReleased(level, center, radius);
+    }
+
+    /**
+     * Shows where the gas ends for the next {@link CreatureRegistry#SPORE_GAS_TICKS}. Its dust is as dark as where it
+     * hangs, and the Hollows are black, so the edge has a light of its own. With a count of 0 the reach goes as the
+     * speed.
+     */
+    private static void showEdge(ServerLevel level, Vec3 center, double radius) {
+        level.sendParticles(CreatureRegistry.SPORE_GAS, center.x, center.y, center.z, 0, radius, 0.0, 0.0, 1.0);
     }
 
     private static void tick(ServerLevel level) {
@@ -110,19 +122,8 @@ public final class SporeClouds {
                 clouds.remove();
                 continue;
             }
-            if (age % CreatureRegistry.SPORE_GAS_TICKS == 0) {
-                // Dust is as dark as where it hangs, and the Hollows are black: the edge has a light of its own. With a
-                // count of 0 the reach goes as the speed.
-                level.sendParticles(
-                        CreatureRegistry.SPORE_GAS,
-                        cloud.center().x,
-                        cloud.center().y,
-                        cloud.center().z,
-                        0,
-                        cloud.radius(),
-                        0.0,
-                        0.0,
-                        1.0);
+            if (age > 0 && age % CreatureRegistry.SPORE_GAS_TICKS == 0) {
+                showEdge(level, cloud.center(), cloud.radius());
             }
             // The gas harms from its first tick; its dust comes as the torn body goes, which it would hide.
             int torn = DrifterTuning.DEFAULT.huskTicks();

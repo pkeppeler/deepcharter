@@ -76,7 +76,7 @@ public final class MockPlayer {
     private final List<Identifier> soundsStopped = new ArrayList<>();
     private final Map<Integer, List<EntitySound>> soundsByEntity = new HashMap<>();
     private final List<Long> soundTicks = new ArrayList<>();
-    private final Set<ParticleType<?>> particles = new HashSet<>();
+    private final Map<ParticleType<?>, Long> particles = new HashMap<>();
     private final List<Identifier> soundsInTheWorld = new ArrayList<>();
     private final List<CustomPacketPayload> payloads = new ArrayList<>();
     private final List<Packet<?>> packets = new ArrayList<>();
@@ -178,9 +178,9 @@ public final class MockPlayer {
         return List.copyOf(soundTicks);
     }
 
-    /** The kinds of particle the server has sent this player, wherever they were. */
-    public Set<ParticleType<?>> particlesSeen() {
-        return Set.copyOf(particles);
+    /** The kinds of particle the server has sent this player, wherever they were, by the game time of the first. */
+    public Map<ParticleType<?>, Long> particlesSeen() {
+        return Map.copyOf(particles);
     }
 
     /**
@@ -502,7 +502,8 @@ public final class MockPlayer {
                     soundTicks.add(player.level().getGameTime());
                 }
                 if (outbound instanceof ClientboundLevelParticlesPacket packet) {
-                    particles.add(packet.particle().getType());
+                    particles.putIfAbsent(
+                            packet.particle().getType(), player.level().getGameTime());
                 }
                 if (outbound instanceof ClientboundSoundPacket packet) {
                     soundsInTheWorld.add(packet.getSound().value().location());

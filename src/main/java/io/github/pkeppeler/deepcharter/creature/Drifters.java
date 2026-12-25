@@ -24,6 +24,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -384,24 +385,22 @@ public final class Drifters {
     }
 
     /**
-     * Whether a person or a pod is within {@code margin} blocks of setting the drifter off: 0 for the burst, more for
-     * the swell before it. A query round a drifter that ticks.
+     * The people and the pods within {@code margin} blocks of setting the drifter off: 0 for the burst, more for the
+     * swell before it. A query round a drifter that ticks.
      */
-    static boolean setOff(ServerLevel level, Drifter drifter, double margin) {
+    static List<Entity> within(ServerLevel level, Drifter drifter, double margin) {
         DrifterTuning tuning = DrifterTuning.DEFAULT;
         AABB skin = drifter.getBoundingBox().inflate(tuning.touchBlocks() + margin);
         AABB beside = drifter.getBoundingBox().inflate(tuning.drilledBeside() + margin);
         // entity-query: round a drifter that ticks, so its chunk is loaded; a pod or person it does not see is not
         // near it
-        boolean pod = !level.getEntitiesOfClass(
-                        PodEntity.class,
-                        beside,
-                        near -> !Wrecks.isWreck(near)
-                                && (near.drilling() || near.getBoundingBox().intersects(skin)))
-                .isEmpty();
+        List<Entity> found = new ArrayList<>(level.getEntitiesOfClass(
+                PodEntity.class,
+                beside,
+                near -> !Wrecks.isWreck(near)
+                        && (near.drilling() || near.getBoundingBox().intersects(skin))));
         // entity-query: as above
-        return pod
-                || !level.getEntitiesOfClass(Player.class, skin, person -> !person.isSpectator())
-                        .isEmpty();
+        found.addAll(level.getEntitiesOfClass(Player.class, skin, person -> !person.isSpectator()));
+        return found;
     }
 }

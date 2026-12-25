@@ -26,7 +26,7 @@ public final class DrifterRenderer extends GeoReplacedEntityRenderer<DrifterAnim
     /** Blocks the tendrils of a jellyfish hang below, and a chain trails, past the hitbox. */
     private static final double CULL_MARGIN_BLOCKS = 3.0;
     /** What is left of the flare of a swell that is held: below the lowest of its flicker. */
-    private static final float HELD_LIGHT = 0.3f;
+    private static final float HELD_LIGHT = 0.1f;
 
     private final Map<DrifterVariant, DrifterAssets.Motions> motions;
 

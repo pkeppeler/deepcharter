@@ -13,6 +13,8 @@ import java.util.List;
  * @param noise           what each noise draws them from
  * @param armTicks        ticks it swells before it can burst on touch: the tell, at least 3 seconds. A tick in which it
  *                        hears nothing does not count
+ * @param noticeTicks     ticks a person or a pod must have been within reach of the swell before it bursts on them,
+ *                        however long it has been full for someone else
  * @param sinkPerTick     ticks of its swell it loses each tick once it is no longer drawn
  * @param huskTicks       ticks the torn body plays its burst, harming and blocking nothing, before it is gone
  * @param calmTicks       ticks after the last noise it heard that it counts as drawn; then it drifts on, harmless
@@ -30,6 +32,7 @@ public record DrifterTuning(
         double wanderSpeed,
         Noise noise,
         int armTicks,
+        int noticeTicks,
         int sinkPerTick,
         int huskTicks,
         int calmTicks,
@@ -46,6 +49,7 @@ public record DrifterTuning(
             0.02,
             Noise.DEFAULT,
             60,
+            20,
             2,
             10,
             40,
@@ -70,6 +74,8 @@ public record DrifterTuning(
                 || wanderSpeed < 0
                 || wanderSpeed >= driftSpeed
                 || armTicks < 60
+                || noticeTicks < 0
+                || noticeTicks > armTicks
                 || sinkPerTick < 1
                 || huskTicks < 1
                 || bodies.size() != DrifterVariant.values().length
