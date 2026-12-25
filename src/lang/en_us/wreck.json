@@ -37,6 +37,7 @@
   "hud.deepcharter.wreck_locator.hold_also": "+ %s %s",
   "hud.deepcharter.wreck_locator.hold_more": "+%s MORE KINDS",
   "hud.deepcharter.wreck_locator.hold_more_one": "+%s MORE KIND",
+  "hud.deepcharter.wreck_locator.hold_more_short": "+%s",
   "hud.deepcharter.wreck_locator.kind.mole": "MOLE",
   "hud.deepcharter.wreck_locator.kind.prospector": "PROSPECTOR",
   "hud.deepcharter.wreck_locator.kind.badger": "BADGER",

@@ -17,15 +17,19 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckHold;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -127,7 +131,19 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
             }
             expectClear(context, true);
 
-            // Tier 2 on nobody's wreck: two names too long for one line at once, and a third kind.
+            // Tier 2 on nobody's wreck: the two widest item names there are at once, and a third kind.
+            List<Item> widest = context.computeOnClient(client -> BuiltInRegistries.ITEM.stream()
+                    .filter(item -> item != Items.STICK && new ItemStack(item).getMaxStackSize() == 64)
+                    // What a player can have: not the test mod's, which have no names.
+                    .filter(item ->
+                            !BuiltInRegistries.ITEM.getKey(item).getNamespace().endsWith("_test"))
+                    .sorted(Comparator.comparingInt((Item item) -> client.font.width(new ItemStack(item)
+                                    .getHoverName()
+                                    .getString()
+                                    .toUpperCase(Locale.ROOT)))
+                            .reversed())
+                    .limit(2)
+                    .toList());
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
@@ -137,10 +153,8 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                 wreck.setNoGravity(true);
                 wreck.setHull(0f);
                 player.level().addFreshEntity(wreck);
-                wreck.cargo()
-                        .setAt(wreck, HoldReason.BY_HAND, 0, new ItemStack(Items.LIGHT_WEIGHTED_PRESSURE_PLATE, 64));
-                wreck.cargo()
-                        .setAt(wreck, HoldReason.BY_HAND, 1, new ItemStack(Items.HEAVY_WEIGHTED_PRESSURE_PLATE, 64));
+                wreck.cargo().setAt(wreck, HoldReason.BY_HAND, 0, new ItemStack(widest.getFirst(), 64));
+                wreck.cargo().setAt(wreck, HoldReason.BY_HAND, 1, new ItemStack(widest.getLast(), 64));
                 wreck.cargo().setAt(wreck, HoldReason.BY_HAND, 2, new ItemStack(Items.STICK));
             });
             ClientWait.until(
@@ -153,8 +167,9 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                                     .orElse(false));
             context.waitTicks(5);
             String held = context.computeOnClient(WreckLocatorClientTest::text);
-            for (String wanted :
-                    List.of("UNOWNED", "MOLE", "HOLD: 64 ", "HEAVY WEIGHTED", "LIGHT WEIGHTED", "+1 MORE KIND")) {
+            String first = context.computeOnClient(client ->
+                    new ItemStack(widest.getFirst()).getHoverName().getString().toUpperCase(Locale.ROOT));
+            for (String wanted : List.of("UNOWNED", "MOLE", "HOLD: 64 " + first, " +")) {
                 if (!held.contains(wanted)) {
                     throw new AssertionError("the tier 2 panel reads " + wanted + ", it reads: " + held);
                 }
@@ -186,6 +201,11 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                 HudKeepClear.Rect box = panel.get();
                 if (box.x() < 0 || box.y() < 0 || box.right() > gui[0] || box.bottom() > gui[1]) {
                     throw new AssertionError("the panel " + box + " leaves the GUI " + gui[0] + " x " + gui[1]);
+                }
+                // The vanilla crosshair is 15 pixels square in the middle of the GUI.
+                if (box.bottom() > gui[1] / 2 - 7 && box.x() < gui[0] / 2 + 8 && box.right() > gui[0] / 2 - 7) {
+                    throw new AssertionError(
+                            "the panel " + box + " covers the crosshair of " + gui[0] + " x " + gui[1]);
                 }
                 for (HudKeepClear.Rect other : HudKeepClear.rects(client, gui[0], gui[1])) {
                     if (!other.what().equals(box.what()) && other.overlaps(box)) {

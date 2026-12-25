@@ -223,7 +223,10 @@ public class LaterStartKitTest {
                     TestArrivalLines.finder(tier).map(Component::getString).orElse("");
             expect(
                     helper,
-                    finds ? said.contains(" " + tuning.locatorRange(tier) + " m") : said.isEmpty(),
+                    finds
+                            ? said.contains(" " + tuning.locatorRange(tier) + " m")
+                                    && said.contains("unowned") != tuning.locatorFindsAny(tier)
+                            : said.isEmpty(),
                     "a locator of tier %s is told of as: %s",
                     tier,
                     said);

@@ -129,7 +129,9 @@ final class ArrivalLines {
         return tier < 1
                 ? Optional.empty()
                 : Optional.of(words(
-                        "no_prospector.finder",
+                        WreckTuning.DEFAULT.locatorFindsAny(tier)
+                                ? "no_prospector.finder"
+                                : "no_prospector.finder_unowned",
                         Component.keybind("key.deepcharter.wreck_locator"),
                         WreckTuning.DEFAULT.locatorRange(tier)));
     }
