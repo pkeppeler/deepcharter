@@ -100,23 +100,9 @@ public class ScanMarksScenario extends EvidenceScenario {
                 screenshot(context, "scan-marks-plain");
                 frame(context);
                 close(context);
-                singleplayer.getServer().runOnServer(server -> {
-                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                    PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
-                    ScannerPods.mapParts(false).forEach(part -> ScannerPods.fit(server, player, pod, part, 1));
-                });
-                ClientWait.until(
-                        context,
-                        "the map parts on the client's pod",
-                        client -> client.player != null
-                                && client.player.getVehicle() instanceof PodEntity pod
-                                && MapFeatures.of(pod).outlines());
+                fitMapParts(context, singleplayer);
                 open(context, ExploredViewScreen.class);
-                ClientWait.until(
-                        context,
-                        "the whole remembered map",
-                        client -> !ClientSession.screen(client, ExploredViewScreen.class)
-                                .loading());
+                awaitWholeMap(context);
                 context.waitTicks(10);
                 screenshot(context, "scan-marks-map");
                 frame(context);
@@ -152,6 +138,30 @@ public class ScanMarksScenario extends EvidenceScenario {
                 release();
             }
         }
+    }
+
+    /** Fits the parts that make the big view the remembered map, and waits for the client to have them. */
+    public static void fitMapParts(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+            ScannerPods.mapParts(false).forEach(part -> ScannerPods.fit(server, player, pod, part, 1));
+        });
+        ClientWait.until(
+                context,
+                "the map parts on the client's pod",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && MapFeatures.of(pod).outlines());
+    }
+
+    /** Waits until the open remembered map has all of its cubes. */
+    public static void awaitWholeMap(ClientGameTestContext context) {
+        ClientWait.until(
+                context,
+                "the whole remembered map",
+                client ->
+                        !ClientSession.screen(client, ExploredViewScreen.class).loading());
     }
 
     /** Puts the pointer on the vault's arrow, the small fill of its colour. */

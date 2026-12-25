@@ -8,13 +8,11 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
-import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.test.evidence.ScanMarksScenario;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
-import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,7 +30,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Client GameTest for the marks in the big view (#2160), on the narrowest GUI: a pod in layer 1 stands on 3 rows of
@@ -95,24 +92,10 @@ public class ScanMarksClientTest implements FabricClientGameTest {
 
     private static void rememberedMap(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, List<String> problems) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
-            ScannerPods.mapParts(false).forEach(part -> ScannerPods.fit(server, player, pod, part, 1));
-        });
-        ClientWait.until(
-                context,
-                "the map parts on the client's pod",
-                client -> client.player != null
-                        && client.player.getVehicle() instanceof PodEntity pod
-                        && MapFeatures.of(pod).outlines());
+        ScanMarksScenario.fitMapParts(context, singleplayer);
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.screen(context, ExploredViewScreen.class);
-        ClientWait.until(
-                context,
-                "the whole remembered map",
-                client ->
-                        !ClientSession.screen(client, ExploredViewScreen.class).loading());
+        ScanMarksScenario.awaitWholeMap(context);
         int find = ScannerLook.current().finds().glintColor();
         int vault = ScannerLook.current().finds().vaultMarkColor();
         int edge = ScannerLook.current().cavity().edgeColor();

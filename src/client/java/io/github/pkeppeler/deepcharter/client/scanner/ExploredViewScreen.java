@@ -181,10 +181,14 @@ public final class ExploredViewScreen extends Screen {
     private final Map<MapPlane, Kept> kept = new EnumMap<>(MapPlane.class);
 
     /** The scan's marks each view drew in the last frame. */
-    private final Map<MapPlane, List<ScanMarks.Drawn>> drawnMarks = new EnumMap<>(MapPlane.class);
+    private final Map<MapPlane, List<FlatScanMarks.Drawn>> drawnMarks = new EnumMap<>(MapPlane.class);
 
     /** A view's place on the screen, in GUI pixels, under its title. */
     private record Pane(MapPlane plane, int left, int top, int width, int height) {
+        ScreenRectangle area() {
+            return new ScreenRectangle(left, top, width, height);
+        }
+
         boolean contains(double x, double y) {
             return x >= left && x < left + width && y >= top && y < top + height;
         }
@@ -471,7 +475,7 @@ public final class ExploredViewScreen extends Screen {
         if (mate.isPresent()) {
             return mate.map(found -> line(Component.literal(found.name()), placeOf(found)));
         }
-        Optional<ScanMarks.Drawn> marked = scanMarkAt(mouseX, mouseY);
+        Optional<FlatScanMarks.Drawn> marked = scanMarkAt(mouseX, mouseY);
         if (marked.isPresent()) {
             return marked.map(this::reads);
         }
@@ -755,33 +759,28 @@ public final class ExploredViewScreen extends Screen {
      */
     private void liveMarks(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScanMarks marks) {
         MapPlane plane = pane.plane();
-        ScreenRectangle view = new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height());
+        ScreenRectangle view = pane.area();
         Optional<ScreenRectangle> extent = scanExtent(pane);
         boolean own = frame(pane).isPresent();
         if (plane.isUpright()) {
             for (ScanMarks.Gap gap : marks.gaps()) {
                 if (extent.isPresent() && (own || offCut(plane, gap.top()) == 0)) {
-                    ScanMarks.draw(graphics, gap, pos -> cellOf(pane, pos));
+                    FlatScanMarks.draw(graphics, gap, pos -> cellOf(pane, pos));
                 }
             }
         }
-        List<ScanMarks.Drawn> drawn = new ArrayList<>();
+        List<FlatScanMarks.Drawn> drawn = new ArrayList<>();
         for (ScanMarks.Point point : marks.points()) {
             ScreenRectangle cell = cellOf(pane, point.pos());
             if (point.kind() == ScanMarks.Kind.HEARD) {
                 if (view.containsPoint(cell.left() + cell.width() / 2, cell.top() + cell.height() / 2)) {
                     boolean hollow = heardOff(plane, point.pos()).isPresent();
-                    ScanMarks.draw(graphics, point, cell, view, view, hollow).ifPresent(drawn::add);
+                    FlatScanMarks.draw(graphics, point, cell, view, view, hollow)
+                            .ifPresent(drawn::add);
                 }
             } else if (extent.isPresent() && holdsFind(pane, own, point)) {
-                // A line is widened to a mark's breadth.
-                ScreenRectangle live = extent.get();
-                ScreenRectangle scanned = new ScreenRectangle(
-                        live.left() - (live.width() == 1 ? 2 : 0),
-                        live.top() - (live.height() == 1 ? 2 : 0),
-                        live.width() == 1 ? 5 : live.width(),
-                        live.height() == 1 ? 5 : live.height());
-                ScanMarks.draw(graphics, point, cell, scanned, view, false).ifPresent(drawn::add);
+                ScreenRectangle scanned = FlatScanMarks.widened(extent.get());
+                FlatScanMarks.draw(graphics, point, cell, scanned, view, false).ifPresent(drawn::add);
             }
         }
         drawnMarks.put(plane, drawn);
@@ -808,19 +807,14 @@ public final class ExploredViewScreen extends Screen {
             return Optional.of(plane.offset(off));
         }
         // From above at all depths nothing is off the cut, so it says how far beside the scan's plane it is.
-        Optional<ScanSlice> slice = scan();
-        if (plane.isUpright() || slice.isEmpty() || !ScannerHud.isBeside(slice.get(), pos)) {
-            return Optional.empty();
-        }
-        MapPlane own = MapPlane.along(slice.get().facing());
-        return Optional.of(own.offset(own.depth(pos) - own.depth(slice.get().origin())));
+        return scan().filter(_ -> !plane.isUpright()).flatMap(slice -> ScannerHud.besideScan(slice, pos));
     }
 
     /**
      * Writes how far off a mark lies beside it, else over or under it: past the crosshair's box, which a mark on the
      * pod's own column lies in.
      */
-    private static void nameOff(MapLabels labels, ScanMarks.Drawn mark, Component off) {
+    private static void nameOff(MapLabels labels, FlatScanMarks.Drawn mark, Component off) {
         int width = labels.width(off);
         int middle = mark.box().left() + mark.box().width() / 2;
         int row = mark.box().top() - 1;
@@ -848,7 +842,7 @@ public final class ExploredViewScreen extends Screen {
      * is the lower one.
      */
     private void liveLines(Pane pane, MapLabels labels, ScanMarks marks) {
-        ScreenRectangle view = new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height());
+        ScreenRectangle view = pane.area();
         // The part of the scan that is in view, so that a line stays by it however far the map is zoomed in.
         ScreenRectangle seen = scanExtent(pane).map(view::intersection).orElse(null);
         if (pane.plane() != large || seen == null) {
@@ -876,25 +870,15 @@ public final class ExploredViewScreen extends Screen {
         }
     }
 
-    /** The mark drawn under the pointer, the one on top first. */
-    private Optional<ScanMarks.Drawn> scanMarkAt(double mouseX, double mouseY) {
+    /** The mark drawn under the pointer. */
+    private Optional<FlatScanMarks.Drawn> scanMarkAt(double mouseX, double mouseY) {
         return paneAt(mouseX, mouseY)
-                .flatMap(pane -> drawnMarks.getOrDefault(pane.plane(), List.of()).reversed().stream()
-                        .filter(mark -> holds(mark.box(), mouseX, mouseY))
-                        .findFirst());
+                .flatMap(pane -> FlatScanMarks.at(drawnMarks.getOrDefault(pane.plane(), List.of()), mouseX, mouseY));
     }
 
-    static boolean holds(ScreenRectangle box, double x, double y) {
-        return x >= box.left() && x < box.right() && y >= box.top() && y < box.bottom();
-    }
-
-    /** What a mark reads as under the pointer. An arrow past the scan says no more than that. */
-    private Component reads(ScanMarks.Drawn mark) {
-        ScanMarks.Point point = mark.point();
-        if (mark.pastScan()) {
-            return Component.translatable("screen.deepcharter.scanner.mark_past", point.name());
-        }
-        return line(point.name(), point.pos());
+    /** What a mark reads as under the pointer. */
+    private Component reads(FlatScanMarks.Drawn mark) {
+        return mark.reads(() -> line(mark.point().name(), mark.point().pos()));
     }
 
     /** Whether lines may not lie on {@code cell}: lava, gas or a find. */
@@ -1043,8 +1027,7 @@ public final class ExploredViewScreen extends Screen {
     /** The part of the screen the large view draws its map in. */
     // test-seam: the client test holds the marks to it
     public ScreenRectangle mapArea() {
-        Pane pane = panes().getFirst();
-        return new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height());
+        return panes().getFirst().area();
     }
 
     /** The scan's frame in the large view. */
