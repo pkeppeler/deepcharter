@@ -8,16 +8,20 @@ followed, and each doubt reaches every band.
 import contextlib
 import io
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import cost_reach as c  # noqa: E402
+from git_env import clean_env  # noqa: E402
 
 MAIN = "src/main/resources/data"
 GAMETEST = "src/gametest/resources/data"
@@ -283,7 +287,10 @@ class ReachTest(unittest.TestCase):
         self.assertEqual(self.reached({c.COST_TEST: more}), {*ALL, "campaign_layer_3"})
 
     def test_covers_names_the_bands_a_line_left_out(self):
-        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        repo = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(contextlib.chdir(repo))
+        # The tool under test runs git too, so the whole environment is scrubbed, not one call's.
+        self.enterContext(mock.patch.dict(os.environ, clean_env(Path(repo)), clear=True))
         self.git("init", "-q")
         old = self.commit(self.base_files)
         new = self.commit({**self.base_files, f"{GEN}/feature/ore.json": {"changed": 1}})
