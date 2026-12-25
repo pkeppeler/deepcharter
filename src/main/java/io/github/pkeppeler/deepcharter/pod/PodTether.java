@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import io.netty.buffer.ByteBuf;
 import java.util.Collections;
@@ -33,7 +34,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
@@ -508,8 +508,7 @@ public final class PodTether {
     private static void loud(ServerLevel level, PodEntity pod, Strain strain, TetherTuning tuning) {
         if (strain.hauled++ % tuning.noiseInterval() == 0) {
             Vec3 at = anchor(pod);
-            // PLACEHOLDER sound until the sound pass.
-            level.playSound(null, at.x, at.y, at.z, SoundEvents.GRINDSTONE_USE, SoundSource.NEUTRAL, 1.2F, 0.6F);
+            level.playSound(null, at.x, at.y, at.z, DeepSound.TOOL_WINCH.event(), SoundSource.NEUTRAL, 1.2F, 1.0F);
             removeOwnDecoy(strain);
             DrawSources.addDecoy(
                     level, at, tuning.noiseRadius(), level.getGameTime() + tuning.noiseInterval() + DECOY_MARGIN);

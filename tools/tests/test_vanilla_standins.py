@@ -16,18 +16,8 @@ MIN_REASON_WORDS = 3
 # The (event, vanilla id) pairs still left. Take one out with its line. Never add or change one: make the sound.
 LEFT = frozenset(
     {
-        ("creature.alarm_drone", "minecraft:block.beacon.ambient"),
-        ("creature.death", "minecraft:particle.soul_escape"),
         ("creature.drifter_burst", "minecraft:entity.puffer_fish.blow_out"),
         ("creature.drifter_hiss", "minecraft:block.fire.extinguish"),
-        ("creature.hurt", "minecraft:block.sculk_sensor.clicking"),
-        ("pod.glaze_burn", "minecraft:block.fire.ambient"),
-        ("pod.hull_burning", "minecraft:entity.generic.burn"),
-        ("pod.lining_place", "minecraft:block.deepslate_bricks.place"),
-        ("pod.seep_hiss", "minecraft:block.fire.extinguish"),
-        ("pod.signal_crackle", "minecraft:block.sculk_sensor.clicking"),
-        ("pod.signal_lost", "minecraft:entity.warden.heartbeat"),
-        ("transmission.menace", "minecraft:entity.wither.ambient"),
     }
 )
 

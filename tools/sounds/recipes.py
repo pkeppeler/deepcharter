@@ -1268,6 +1268,251 @@ def drill_skate():
     return _world(out, 0.12, 0.1, level=0.55)
 
 
+def winch():
+    """The hand winch hauling (#2448): the pawl drops, the drum grinds round a tooth and takes the strain. Under half a second, so each
+    clank is over before the next."""
+    rng = random.Random(2460)
+    out = [0.0] * dsp.seconds(0.4)
+    pawl = dsp.seconds(0.2)
+    _place(out, 0.0, dsp.times(_brass(pawl, 340, ((1.0, 1.0, 0.035), (2.2, 0.6, 0.025), (3.7, 0.35, 0.015))), _soft(pawl, 0.001)), 0.7)
+    _place(out, 0.0, _thump(rng, pawl, 110, 0.035), 0.8)
+    drum = dsp.seconds(0.26)
+    grind = dsp.times(dsp.filt(dsp.noise(rng, drum), "bp", 520, 1.4), [0.5 + 0.5 * max(0.0, v) for v in dsp.sine(drum, 38)])
+    _place(out, 0.07, dsp.times(grind, dsp.swell(drum, 0.8)), 0.7)
+    return _world(dsp.fade(out, 0.001, 0.0), 0.1, 0.12, level=0.6)
+
+
+def bolt_shot():
+    """The bolt driver fires (#2448): a slug of pressed air knocks the bolt out, the piston slaps home and the air spits after it."""
+    rng = random.Random(2461)
+    out = [0.0] * dsp.seconds(0.4)
+    count = dsp.seconds(0.3)
+    _place(out, 0.0, _thump(rng, count, 170, 0.03), 1.0)
+    burst = dsp.filt(dsp.filt(dsp.noise(rng, count), "hp", 500, 0.7), "lp", 3800, 0.7)
+    _place(out, 0.0, _hit(burst, 0.03, 0.001), 1.0)
+    _place(out, 0.055, dsp.times(_brass(count, 610, ((1.0, 1.0, 0.025), (2.6, 0.5, 0.015))), _soft(count, 0.001)), 0.45)
+    _place(out, 0.08, _hit(burst, 0.07, 0.01), 0.25)
+    return _world(out, 0.2, 0.15, level=0.62)
+
+
+def kit_throw():
+    """A flare, a decoy or a charge leaving the hand (#2448): cloth, and a short turn of air."""
+    rng = random.Random(2462)
+    out = [0.0] * dsp.seconds(0.3)
+    cloth = dsp.seconds(0.09)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, cloth), "lp", 900, 0.7), dsp.swell(cloth, 1.0)), 0.6)
+    air = dsp.seconds(0.22)
+    whirl = dsp.filt(dsp.noise(rng, air), "bp", dsp.ramp(air, 500, 1100), 2.0)
+    _place(out, 0.05, dsp.times(whirl, dsp.swell(air, 1.6)), 1.0)
+    return _world(out, 0.1, 0.1, level=0.25)
+
+
+def flare_light():
+    """A flare catching (#2448): the cap is struck, the composition spits twice and flares up into a steady burn. Its end is
+    `light_out`."""
+    rng = random.Random(2463)
+    out = [0.0] * dsp.seconds(1.2)
+    _place(out, 0.0, _tick(rng, 0.03, 1900, 0.005), 0.8)
+    for at in (0.09, 0.15, 0.19):
+        _place(out, at, _tick(rng, 0.04, rng.uniform(1300, 2400), 0.007), 0.5)
+    count = dsp.seconds(0.98)
+    burn = dsp.filt(dsp.filt(dsp.noise(rng, count), "bp", 1200, 0.6), "lp", 3400, 0.7)
+    spit = [0.6 + 0.4 * v for v in dsp.filt(dsp.noise(rng, count), "lp", 26, 0.7)]
+    rise = [min(1.0, i / dsp.seconds(0.05)) * (0.35 + 0.65 * math.exp(-i / RATE / 0.22)) for i in range(count)]
+    _place(out, 0.21, dsp.fade(dsp.times(dsp.times(burn, spit), rise), 0.0, 0.45), 1.3)
+    roar = dsp.filt(dsp.noise(rng, count), "lp", 260, 0.7)
+    _place(out, 0.21, _hit(roar, 0.16, 0.02), 1.4)
+    return _world(out, 0.2, 0.12, level=0.36)
+
+
+def decoy_ring():
+    """The thrown decoy (#2448): a clockwork clapper rattling five times on a tin gong, once a second. Flat and hurried, no bell to
+    be fond of: it is meant to be the loudest fool in the hall."""
+    rng = random.Random(2464)
+    out = [0.0] * dsp.seconds(0.7)
+    tin = ((1.0, 1.0, 0.07), (1.34, 0.8, 0.055), (2.21, 0.6, 0.04), (3.6, 0.35, 0.02))
+    ring = dsp.seconds(0.35)
+    for n in range(5):
+        _place(out, 0.075 * n, dsp.times(_brass(ring, 705, tin), _soft(ring, 0.001)), 0.8 - 0.06 * n)
+        _place(out, 0.075 * n, _tick(rng, 0.03, 1700, 0.004), 0.6)
+    return _world(out, 0.2, 0.15, level=0.45)
+
+
+def stalk_cough():
+    """A stalk bursting (#2448): a wet cough of breath, and the flesh of it slapping down."""
+    rng = random.Random(2465)
+    out = [0.0] * dsp.seconds(0.85)
+    count = dsp.seconds(0.4)
+    throat = dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 620, 260), 1.8)
+    flutter = [0.6 + 0.4 * v for v in dsp.sine(count, 31)]
+    _place(out, 0.0, _hit(dsp.times(throat, flutter), 0.09, 0.008), 1.8)
+    _place(out, 0.0, _sub(count, 130, 70, 0.08, 0.006), 0.5)
+    for at, level in ((0.17, 1.0), (0.27, 0.55), (0.4, 0.35)):
+        slap = dsp.seconds(0.15)
+        _place(out, at, _hit(dsp.filt(dsp.noise(rng, slap), "lp", 1100, 0.9), 0.025, 0.002), 1.3 * level)
+        _place(out, at + 0.01, _bubble(rng.uniform(260, 420), 0.022, 1.5), 0.5 * level)
+    return _world(out, 0.3, 0.18, level=0.6)
+
+
+def hull_burning():
+    """The hull in lava (#2448), every three quarters of a second: molten rock spitting on plate over a low boil, and the plate
+    ticking as it swells. The loudest of the pod's hisses: it is the hull going."""
+    rng = random.Random(2470)
+    count = dsp.seconds(0.85)
+    out = [0.0] * count
+    sizzle = dsp.filt(dsp.filt(dsp.noise(rng, count), "bp", 1500, 0.5), "lp", 4200, 0.7)
+    grain = [0.45 + 0.55 * abs(v) for v in dsp.filt(dsp.noise(rng, count), "lp", 70, 0.7)]
+    _place(out, 0.0, dsp.times(dsp.times(sizzle, grain), dsp.fade([1.0] * count, 0.03, 0.4)), 1.1)
+    boil = dsp.filt(dsp.noise(rng, count), "lp", 190, 0.9)
+    _place(out, 0.0, dsp.fade(boil, 0.05, 0.35), 2.6)
+    for at in (0.02, 0.11, 0.24, 0.33, 0.47, 0.6):
+        _place(out, at + 0.02 * rng.random(), _brass(dsp.seconds(0.06), rng.uniform(700, 1300), ((1.0, 1.0, 0.012), (2.7, 0.5, 0.007))), 0.5)
+        _place(out, at + 0.03 * rng.random(), _bubble(rng.uniform(120, 240), 0.03, 1.5), 0.5)
+    return _world(dsp.shape(dsp.scale(out, 0.6), 2.0), 0.15, 0.1, level=0.52)
+
+
+def lining_place():
+    """A slag brick set in the bore's wall (#2448): it scrapes in and is knocked home."""
+    rng = random.Random(2471)
+    out = [0.0] * dsp.seconds(0.4)
+    count = dsp.seconds(0.13)
+    scrape = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 700, 1100), 1.5), dsp.swell(count, 1.0))
+    _place(out, 0.0, scrape, 0.6)
+    for at, level in ((0.12, 1.0), (0.23, 0.6)):
+        _place(out, at, _thump(rng, dsp.seconds(0.15), 145, 0.03), 0.7 * level)
+        _place(out, at, _stone(rng, 390, 0.018), 0.7 * level)
+    return _world(out, 0.15, 0.12, level=0.5)
+
+
+def glaze_burn():
+    """The heat shield spending a brick (#2448), up to twice a second and more: slag glaze crazing in a run of glassy cracks. Bright and brief
+    over `hull_burning`'s boil, so a pilot hears what still stands between."""
+    rng = random.Random(2472)
+    out = [0.0] * dsp.seconds(0.3)
+    at = 0.0
+    for n in range(9):
+        level = 0.9 - 0.08 * n
+        shard = dsp.seconds(0.05)
+        glass = _brass(shard, rng.uniform(1900, 3100), ((1.0, 1.0, 0.01), (1.62, 0.6, 0.007)))
+        _place(out, at, dsp.times(glass, _soft(shard, 0.0005)), 0.4 * level)
+        _place(out, at, _tick(rng, 0.03, 2600, 0.004), level)
+        at += 0.012 + 0.025 * rng.random()
+    _place(out, 0.0, _stone(rng, 330, 0.02), 0.5)
+    return _world(out, 0.1, 0.1, level=0.5)
+
+
+def seep_hiss():
+    """Gas leaking from a pocket under the drill (#2448): a narrow, whistling leak through a crack in rock. It warns, faster as the
+    pocket nears, so it is thin and high where lava and steam are broad."""
+    rng = random.Random(2473)
+    count = dsp.seconds(0.42)
+    noise = dsp.noise(rng, count)
+    leak = dsp.plus(dsp.filt(noise, "bp", dsp.ramp(count, 1750, 1500), 9), dsp.scale(dsp.filt(noise, "bp", 2900, 5), 0.6))
+    flutter = [0.8 + 0.2 * v for v in dsp.sine(count, 23)]
+    puff = [min(1.0, i / dsp.seconds(0.03)) * math.exp(-i / RATE / 0.16) for i in range(count)]
+    return _world(dsp.times(dsp.times(leak, flutter), puff), 0.1, 0.08, level=0.6)
+
+
+def signal_crackle():
+    """The pod's signal breaking up (#2448): a loose contact on the line, a few dry snaps and a scrap of hiss."""
+    rng = random.Random(2474)
+    out = [0.0] * dsp.seconds(0.2)
+    at = 0.0
+    while at < 0.14:
+        _place(out, at, _tick(rng, 0.03, rng.uniform(900, 2100), 0.003), rng.uniform(0.4, 1.0))
+        at += 0.008 + 0.03 * rng.random()
+    count = dsp.seconds(0.13)
+    _place(out, 0.01, dsp.fade(dsp.filt(dsp.noise(rng, count), "bp", 1300, 1.0), 0.01, 0.06), 0.3)
+    return dsp.normalize(dsp.widen(dsp.fade(out, 0.001, 0.03), 4), 0.45)
+
+
+def signal_lost():
+    """The signal gone (#2448): the line's tone runs down like a tape let go, the relay drops, and nothing is on the line."""
+    rng = random.Random(2475)
+    out = [0.0] * dsp.seconds(1.5)
+    count = dsp.seconds(0.95)
+    fall = [70 + 390 * math.pow(1 - i / count, 1.7) for i in range(count)]
+    tone = [math.tanh(1.8 * math.sin(p)) for p in dsp.phase_of(fall)]
+    hiss = dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 1500, 400), 1.0)
+    _place(out, 0.0, dsp.fade(dsp.plus(dsp.scale(tone, 0.5), dsp.scale(hiss, 0.35)), 0.01, 0.12), 1.0)
+    _place(out, 0.96, _thump(rng, dsp.seconds(0.4), 85, 0.09), 1.0)
+    _place(out, 0.96, _tick(rng, 0.04, 1300, 0.007), 0.7)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 3000, 0.7), 0.002, 0.1), 5), 0.41)
+
+
+def lampless_hurt():
+    """A Retained struck (#2448): a blow on something hollow and dry, and the breath knocked out of it with no voice in it."""
+    rng = random.Random(2480)
+    out = [0.0] * dsp.seconds(0.5)
+    count = dsp.seconds(0.35)
+    _place(out, 0.0, _thump(rng, count, 150, 0.035), 0.8)
+    _place(out, 0.0, _stone(rng, 215, 0.03), 0.8)
+    breath = dsp.plus(dsp.filt(dsp.noise(rng, count), "bp", 480, 4), dsp.scale(dsp.filt(dsp.noise(rng, count), "bp", 1150, 5), 0.6))
+    _place(out, 0.04, _hit(breath, 0.09, 0.02), 1.5)
+    return _world(out, 0.3, 0.2, level=0.6)
+
+
+def lampless_death():
+    """A Retained coming apart (#2448): a long breath let go that never becomes a word, sinking, and the ash of it pattering down."""
+    rng = random.Random(2481)
+    out = [0.0] * dsp.seconds(1.9)
+    count = dsp.seconds(1.5)
+    breath = dsp.noise(rng, count)
+    low = dsp.filt(breath, "bp", dsp.ramp(count, 560, 270), 5)
+    high = dsp.filt(breath, "bp", dsp.ramp(count, 1300, 820), 6)
+    shake = [0.8 + 0.2 * v for v in dsp.sine(count, 6.5)]
+    _place(out, 0.0, dsp.times(dsp.times(dsp.plus(low, dsp.scale(high, 0.5)), shake), dsp.swell(count, 1.3)), 1.6)
+    _place(out, 0.05, _sub(count, 90, 45, 0.4, 0.1), 0.35)
+    for _ in range(34):
+        at = 0.7 + 1.1 * rng.random()
+        _place(out, at, _tick(rng, 0.02, rng.uniform(1200, 2600), 0.003), 0.18 * (1 - (at - 0.7) / 1.3))
+    return _world(out, 0.6, 0.3, level=0.42)
+
+
+def alarm_drone():
+    """The drifters' alarm through a whole band of the depth (#2448), every five seconds for three minutes: two low reeds a quarter tone
+    apart swell together and beat. It warns, so it stands over the engines; it comes thirty-six times, so it has no edge."""
+    rng = random.Random(2482)
+    count = dsp.seconds(2.8)
+    voices = []
+    for freq in (174.0, 179.2, 348.7):
+        phases = dsp.phase_of([freq * (1 + 0.004 * v) for v in dsp.sine(count, 0.9)])
+        voices.append([sum([math.sin(h * p) / h for h in (1, 2, 3, 4)]) for p in phases])
+    swarm = dsp.filt(dsp.noise(rng, count), "bp", 700, 3)
+    mix = [a + b + 0.35 * c + 0.5 * d for a, b, c, d in zip(*voices, swarm)]
+    soft = dsp.filt(dsp.times(mix, dsp.swell(count, 1.4)), "lp", 1500, 0.7)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.reverb(soft, 0.8, 0.3), 0.01, 0.4), 13), 0.47)
+
+
+def transmission_menace():
+    """A transmission from nobody (#2448): the teleprinter's relay drops as it always does, and then there is only a carrier, sagging,
+    with something under it that has the shape of speech and no words."""
+    rng = random.Random(2483)
+    out = [0.0] * dsp.seconds(1.7)
+    _place(out, 0.0, _tick(rng, 0.04, 1200, 0.008), 0.9)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.15), 150, 0.03), 0.5)
+    count = dsp.seconds(1.55)
+    sag = [208 - 46 * i / count for i in range(count)]
+    glottis = [(p / dsp.TAU) % 1.0 * 2 - 1 for p in dsp.phase_of([f / 2 * (1 + 0.03 * v) for f, v in zip(sag, dsp.sine(count, 5.3))])]
+    # Vowels that slide into each other, a syllable every quarter second.
+    shapes = ((420, 900), (300, 1700), (560, 1000), (340, 780), (480, 1500), (300, 700), (380, 850))
+    step = count / (len(shapes) - 1)
+    glide = [[], []]
+    for i in range(count):
+        n = min(int(i / step), len(shapes) - 2)
+        share = i / step - n
+        for formant in (0, 1):
+            glide[formant].append(shapes[n][formant] * (1 - share) + shapes[n + 1][formant] * share)
+    speech = dsp.plus(dsp.filt(glottis, "bp", glide[0], 6), dsp.scale(dsp.filt(glottis, "bp", glide[1], 8), 0.7))
+    syllables = [0.25 + 0.75 * abs(v) for v in dsp.sine(count, 1.95)]
+    _place(out, 0.1, dsp.fade(dsp.times(speech, syllables), 0.1, 0.35), 1.1)
+    carrier = [math.sin(p) for p in dsp.phase_of(sag)]
+    _place(out, 0.1, dsp.fade(carrier, 0.15, 0.4), 0.22)
+    hiss = dsp.fade(dsp.filt(dsp.noise(rng, count), "bp", 1400, 0.8), 0.06, 0.3)
+    _place(out, 0.05, hiss, 0.13)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 2600, 0.7), 0.002, 0.05), 7), 0.35)
+
+
 RECIPES = {
     "pod/cab_leak": cab_leak,
     "pod/air_low": air_low,
@@ -1348,6 +1593,22 @@ RECIPES = {
     "layer/grain_squeeze": grain_squeeze,
     "layer/grain_soak": grain_soak,
     "drill/skate": drill_skate,
+    "tool/winch": winch,
+    "tool/bolt_shot": bolt_shot,
+    "tool/throw": kit_throw,
+    "light/flare": flare_light,
+    "tool/decoy": decoy_ring,
+    "surface/stalk_cough": stalk_cough,
+    "pod/hull_burning": hull_burning,
+    "pod/lining_place": lining_place,
+    "pod/glaze_burn": glaze_burn,
+    "pod/seep_hiss": seep_hiss,
+    "pod/signal_crackle": signal_crackle,
+    "pod/signal_lost": signal_lost,
+    "creature/lampless_hurt": lampless_hurt,
+    "creature/lampless_death": lampless_death,
+    "creature/alarm_drone": alarm_drone,
+    "transmission/menace": transmission_menace,
 }
 
 # Recipes the game plays at a place in the world: written as mono Vorbis, because Minecraft attenuates and pans mono sounds only. Their
@@ -1397,6 +1658,18 @@ MONO = frozenset(
         "layer/grain_squeeze",
         "layer/grain_soak",
         "drill/skate",
+        "tool/winch",
+        "tool/bolt_shot",
+        "tool/throw",
+        "light/flare",
+        "tool/decoy",
+        "surface/stalk_cough",
+        "pod/hull_burning",
+        "pod/lining_place",
+        "pod/glaze_burn",
+        "pod/seep_hiss",
+        "creature/lampless_hurt",
+        "creature/lampless_death",
     }
 )
 

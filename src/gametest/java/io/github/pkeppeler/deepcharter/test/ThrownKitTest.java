@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.repair.ThrownKit;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -39,7 +40,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
@@ -535,7 +535,7 @@ public class ThrownKitTest {
                         "a creature goes back to the drill once the decoy stops");
                 expect(helper, room.kits().isEmpty(), "a decoy that has stopped is gone");
                 long chimes = room.thrower().soundsInTheWorld().stream()
-                        .filter(id -> id.equals(SoundEvents.BELL_BLOCK.location()))
+                        .filter(id -> id.equals(DeepSound.TOOL_DECOY.event().location()))
                         .count();
                 long expected = noise / tuning.decoy().pulseTicks();
                 expect(

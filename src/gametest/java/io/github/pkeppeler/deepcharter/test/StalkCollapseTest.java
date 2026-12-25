@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.surface.GreatStalk;
 import io.github.pkeppeler.deepcharter.surface.GreatStalkBraid;
 import io.github.pkeppeler.deepcharter.surface.GreatStalkLayout;
@@ -35,7 +36,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -334,7 +334,7 @@ public class StalkCollapseTest {
         player.teleportTo(level, Vec3.atBottomCenterOf(at(helper, new BlockPos(3, BASE_ROW, 2))), 0, 0);
         column(helper, 2, 2, COLUMN_HEIGHT);
         helper.runAfterDelay(1, () -> {
-            Identifier cough = SoundEvents.PUFFER_FISH_BLOW_OUT.location();
+            Identifier cough = DeepSound.STALK_COLLAPSE.event().location();
             long before =
                     player.soundsInTheWorld().stream().filter(cough::equals).count();
             breakByHand(helper, player, at(helper, new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)));
