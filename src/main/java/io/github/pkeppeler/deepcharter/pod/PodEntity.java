@@ -366,7 +366,9 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
-        if (player.isSecondaryUseActive() || !canAddPassenger(player)) {
+        // A rider's own crosshair is on the pod round them: with a seat free, boarding it again would swallow the click
+        // that fires a charge or uses any other item (#923).
+        if (player.getVehicle() == this || player.isSecondaryUseActive() || !canAddPassenger(player)) {
             return InteractionResult.PASS;
         }
         if (level().isClientSide()) {

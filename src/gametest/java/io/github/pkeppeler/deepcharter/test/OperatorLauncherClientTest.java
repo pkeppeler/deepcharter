@@ -119,7 +119,8 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                 "one charge gone and the launcher reloading",
                 client -> OperatorHud.reading(client)
                         .filter(reading -> reading.left() == CHARGES - 1 && reading.reloading())
-                        .isPresent());
+                        .isPresent(),
+                client -> OperatorHud.reading(client) + ", aimed at " + client.hitResult);
         ClientWait.until(
                 context,
                 "the charge landed",

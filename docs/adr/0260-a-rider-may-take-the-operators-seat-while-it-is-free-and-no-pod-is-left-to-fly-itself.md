@@ -16,7 +16,7 @@ The operator's seat was the third aboard's, so its launcher needed three players
 - **Coming back takes nobody's seat.** A rider who leaves the launcher goes last in the order: the controls if nobody holds them, otherwise the navigator's seat.
 - **No pod is left to fly itself.** A pilot leaves the controls only while the pod is at rest, with a crewmate aboard too, who may not be looking. A lone operator whose pod loses its floor is back at the controls on that tick, and is told.
 - **The server holds it in the seat assignment** (`PodSeats`), which clients already read. It is not saved: a loaded pod seats its riders in boarding order, and a lone rider is its pilot.
-- **`PodEntity` changes in two places,** which the M2 rules otherwise freeze: `getControllingPassenger` asks for the pilot's seat and not the first passenger, and a rider is placed by seat. Nothing else in the entity knows of it.
+- **`PodEntity` changes in three places,** which the M2 rules otherwise freeze: `getControllingPassenger` asks for the pilot's seat and not the first passenger, a rider is placed by seat, and a rider's own use click passes through the pod to the item in hand. With a seat free it was taken as boarding again, so a lone pilot of a Prospector or a Badger could use no item from the seat. Nothing else in the entity knows of it.
 
 ## Considered
 

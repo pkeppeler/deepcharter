@@ -36,6 +36,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -651,6 +653,21 @@ public class ChargeLauncherTest {
                 helper.succeed();
             }
         });
+    }
+
+    /** With seats free, a rider's use click on the pod round them is passed on to the item in hand, on every chassis. */
+    @GameTest
+    public void aPodWithASeatFreePassesItsOwnRidersClickOn(GameTestHelper helper) {
+        for (PodEntity pod :
+                List.of(helper.spawn(PodRegistry.PROSPECTOR, 2, 2, 2), helper.spawn(PodRegistry.BADGER, 6, 2, 6))) {
+            MockPlayer rider =
+                    MockPlayers.join(helper, "OwnClick" + pod.chassis().seats());
+            expect(helper, rider.player().startRiding(pod), "could not board");
+            InteractionResult result = pod.interact(rider.player(), InteractionHand.MAIN_HAND, pod.position());
+            expect(helper, result == InteractionResult.PASS, "the rider's own click gave %s", result);
+            pod.discard();
+        }
+        helper.succeed();
     }
 
     /** A chassis with no operator's seat offers none, and its pilot keeps every charge the seat has today. */
