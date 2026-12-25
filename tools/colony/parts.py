@@ -1,10 +1,15 @@
 """Architectural parts the concepts share, each drawn into a Piece in colony coordinates (X east, Z south, Y 0 the ground)."""
 import math
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
-import signs
-import sculptures
-from piece import Piece, quaternion_axis_angle, quaternion_mul, state
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import signs  # noqa: E402
+import sculptures  # noqa: E402
+from piece import Piece, quaternion_axis_angle, quaternion_mul, state  # noqa: E402
+from stable_floats import stable  # noqa: E402
 
 # A statue stands on the centre of its block.
 STATUE_CENTRE = 0.5
@@ -272,7 +277,7 @@ def xbraced_face(p: Piece, a0: int, a1: int, fixed: int, y0: int, y1: int, along
 def cylinder(p: Piece, cx: float, cz: float, r: float, y0: int, y1: int, wall) -> None:
     for x in range(math.floor(cx - r - 1), math.ceil(cx + r + 1) + 1):
         for z in range(math.floor(cz - r - 1), math.ceil(cz + r + 1) + 1):
-            d = math.hypot(x + 0.5 - cx, z + 0.5 - cz)
+            d = stable(math.hypot(x + 0.5 - cx, z + 0.5 - cz))
             if d <= r:
                 edge = d > r - 1.0
                 for y in range(y0, y1 + 1):

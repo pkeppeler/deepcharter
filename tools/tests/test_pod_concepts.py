@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import libm_nudge  # noqa: E402
 import pod_concepts as pc  # noqa: E402
 
 
@@ -22,6 +23,9 @@ class CommittedFiles(unittest.TestCase):
                 with self.subTest(path=path.name):
                     self.assertTrue(path.exists(), f"{path} is missing: run tools/py tools/pod_concepts.py")
                     self.assertEqual(path.read_bytes(), data, f"{path} is stale: run tools/py tools/pod_concepts.py")
+
+    def test_a_platform_that_rounds_the_last_digit_either_way_makes_the_committed_files(self):
+        self.assertEqual([], libm_nudge.failed_checks("pod_concepts.py"))
 
     def test_the_concepts_are_not_in_the_mod(self):
         # The concepts are made on request (--concepts); the pack holds only the pods.

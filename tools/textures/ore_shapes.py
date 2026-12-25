@@ -10,6 +10,12 @@ the glint, the dark rim and socket shadow colours, and, for flecks, a rust colou
 """
 import math
 import random
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from stable_floats import stable  # noqa: E402
 
 N = 16
 
@@ -281,14 +287,14 @@ def prisms(t, v):  # Einsteinium: hexagonal prisms standing in a socket, a small
             tt = k / 2
             w = 0.5 if tt < ln - 1.2 else 0.0
             for o in (-w, w):
-                x = round(bx + ox + dx * tt + px * o - 0.01)
-                y = round(by - 0.5 + dy * tt + py * o)
+                x = round(stable(bx + ox + dx * tt + px * o - 0.01))
+                y = round(stable(by - 0.5 + dy * tt + py * o))
                 tone = 4 if o < 0 or w == 0 else 2
                 cells[(x, y)] = max(cells.get((x, y), 0), tone)
         cells = {p: c for p, c in cells.items() if Tex.inside(p, 1)}
         for p, c in cells.items():
             t.body(*p, t.ramp[c])
-        tip = max(cells, key=lambda p: (p[0] - bx - ox) * dx + (p[1] - by) * dy)
+        tip = max(cells, key=lambda p: stable((p[0] - bx - ox) * dx + (p[1] - by) * dy))
         t.body(*tip, t.ramp[5])
         lit = [p for p, c in cells.items() if c == 4]
         if ln >= 8 and lit:

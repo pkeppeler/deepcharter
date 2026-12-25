@@ -24,11 +24,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
 
 import build  # noqa: E402
 import nbt  # noqa: E402
 import parts  # noqa: E402
 from piece import AIR, Piece, State, state  # noqa: E402
+from stable_floats import stable  # noqa: E402
 
 ROOT = HERE.parent.parent
 PACK = ROOT / "src/gametest/resources/data/deepcharter-test"
@@ -131,7 +133,7 @@ class Scene:
         sx, sz = view["side"]
         length = view["reach"] + 12
         along = max(3.0, min(length, (x - fx) * sx + (z - fz) * sz))
-        return math.hypot(x - (fx + sx * along), z - (fz + sz * along)) < LANE_WIDTH
+        return stable(math.hypot(x - (fx + sx * along), z - (fz + sz * along))) < LANE_WIDTH
 
     def free(self, x: int, z: int, y: int = 1) -> bool:
         """Whether nothing is at x, y, z and the ground under it is the plain ground: a cell litter may lie on."""
@@ -238,7 +240,7 @@ SPLIT = (5.4, 13.2)
 
 def lander_radius(t: float) -> float:
     if t < NOSE_END:
-        return 1.0 + (BODY_RADIUS - 1.0) * (t / NOSE_END) ** 0.75
+        return 1.0 + (BODY_RADIUS - 1.0) * stable(math.pow(t / NOSE_END, 0.75))
     if t < BODY_END:
         return BODY_RADIUS
     return BODY_RADIUS + 0.32 * (t - BODY_END)
@@ -252,7 +254,7 @@ def lander_cell(x: int, y: int, z: int):
     radial = tuple(rel[i] - t * LANDER_AXIS[i] for i in range(3))
     rho = math.sqrt(sum(c * c for c in radial))
     up = sum(radial[i] * LANDER_UP[i] for i in range(3))
-    return t, rho, math.degrees(math.atan2(radial[0], up)), up
+    return stable((t, rho, math.degrees(math.atan2(radial[0], up)), up))
 
 
 def lander_point(t: float, up: float = 0.0, side: float = 0.0):
@@ -263,7 +265,7 @@ def lander() -> Piece:
     """A colony drop-ship that came down nose-first: its nose in a pit at the end of a scorched furrow, its tail in the air on one good
     leg, the hull split open along its east flank, the cargo bay's crates spilled down to the ground, its canopy in rags beside it."""
     sc = Scene("a")
-    furrow(sc, -42, -3, lambda z: -4.0 * (1 - (z + 42) / 39) ** 1.4, lambda z: 2.4 + 2.4 * (z + 42) / 39, lambda z: 3.4 * (z + 42) / 39)
+    furrow(sc, -42, -3, lambda z: -4.0 * stable(math.pow(1 - (z + 42) / 39, 1.4)), lambda z: 2.4 + 2.4 * (z + 42) / 39, lambda z: 3.4 * (z + 42) / 39)
     pit(sc)
     hull(sc)
     legs(sc)
@@ -282,7 +284,7 @@ def pit(sc: Scene) -> None:
     p = sc.p
     for x in range(-8, 9):
         for z in range(-3, 9):
-            d = math.hypot(x, (z - 0.5) * 0.85)
+            d = stable(math.hypot(x, (z - 0.5) * 0.85))
             if d <= 3.3:
                 depth = 3 if d < 2.2 else 1
                 for k in range(depth):
@@ -407,10 +409,11 @@ def parachute(sc: Scene, centre) -> None:
     for x in range(round(cx) - 8, round(cx) + 9):
         for z in range(round(cz) - 8, round(cz) + 9):
             dx, dz = x - cx, z - cz
-            d = math.hypot(dx, dz * 0.8)
-            if d > 7.2 - 1.8 * abs(math.sin(math.atan2(dz, dx) * 2.5)) or sc.rng.random() < 0.18:
+            d = stable(math.hypot(dx, dz * 0.8))
+            angle = stable(math.atan2(dz, dx))
+            if d > 7.2 - 1.8 * abs(stable(math.sin(angle * 2.5))) or sc.rng.random() < 0.18:
                 continue
-            gore = int((math.atan2(dz, dx) + math.pi) / (2 * math.pi) * 10)
+            gore = int(stable((angle + math.pi) / (2 * math.pi) * 10))
             colour = "orange" if gore % 2 else "light_gray"
             if p.get(x, 1, z) is None and p.get(x, 0, z) is None:
                 heap = sc.rng.random() < 0.3 and d < 4.5
@@ -707,9 +710,9 @@ class Body:
         forward, across, up = (math.sin(t), 0.0, math.cos(t)), (-math.cos(t), 0.0, math.sin(t)), (0.0, 1.0, 0.0)
         raised = tuple(up[i] * math.cos(a) + forward[i] * math.sin(a) for i in range(3))
         self.origin = origin
-        self.u = tuple(forward[i] * math.cos(a) - up[i] * math.sin(a) for i in range(3))
-        self.v = tuple(across[i] * math.cos(b) - raised[i] * math.sin(b) for i in range(3))
-        self.w = tuple(raised[i] * math.cos(b) + across[i] * math.sin(b) for i in range(3))
+        self.u = stable(tuple(forward[i] * math.cos(a) - up[i] * math.sin(a) for i in range(3)))
+        self.v = stable(tuple(across[i] * math.cos(b) - raised[i] * math.sin(b) for i in range(3)))
+        self.w = stable(tuple(raised[i] * math.cos(b) + across[i] * math.sin(b) for i in range(3)))
 
     def point(self, u: float, v: float, w: float):
         return tuple(self.origin[i] + self.u[i] * u + self.v[i] * v + self.w[i] * w for i in range(3))
@@ -729,7 +732,7 @@ class Body:
 def wheel(u: float, av: float, w: float, uc: float, wc: float, radius: float, plane: tuple[float, float]):
     """A wheel in the plane av of plane: a dark tyre round a pale hub, or None."""
     if plane[0] <= av <= plane[1]:
-        d = math.hypot(u - uc, w - wc)
+        d = stable(math.hypot(u - uc, w - wc))
         if d <= radius:
             return vanilla("iron_block") if d < 0.85 else vanilla("polished_blackstone")
     return None
@@ -743,11 +746,11 @@ def engine_shape(u: float, v: float, w: float):
         s = wheel(u, av, w, uc, 1.4, r, (2.05, 3.0))
         if s is not None:
             return s
-        if 1.7 <= av < 2.05 and math.hypot(u - uc, w - 1.4) <= 0.7:
+        if 1.7 <= av < 2.05 and stable(math.hypot(u - uc, w - 1.4)) <= 0.7:
             return vanilla("polished_blackstone")
     if av <= 1.7 and 0.9 <= w <= 1.9 and 0 <= u <= 14.6:
         return state("hazard_band") if u > 14.0 else state("riveted_plate")
-    r = math.hypot(v, w - 3.9)
+    r = stable(math.hypot(v, w - 3.9))
     if 3.6 <= u <= 14.0 and r <= 2.0:
         if u >= 13.2:
             return vanilla("iron_block") if r < 0.6 else vanilla("polished_blackstone")
@@ -755,9 +758,9 @@ def engine_shape(u: float, v: float, w: float):
             if u >= 11.8:
                 return vanilla("polished_blackstone")
             return state("brass_trim") if (u - 3.6) % 3.6 < 0.9 else state("riveted_plate_red")
-    if math.hypot(u - 7.8, v, w - 5.7) <= 1.35 and w >= 5.4:
+    if stable(math.hypot(u - 7.8, v, w - 5.7)) <= 1.35 and w >= 5.4:
         return state("brass_trim")
-    if math.hypot(u - 12.4, v) <= 0.85 and 5.6 <= w <= 8.4:
+    if stable(math.hypot(u - 12.4, v)) <= 0.85 and 5.6 <= w <= 8.4:
         return vanilla("iron_block") if w > 7.8 else vanilla("polished_blackstone")
     if 0 <= u <= 3.8 and av <= 2.0 and 1.9 <= w <= 5.2:
         if w < 2.6:
@@ -821,7 +824,7 @@ def arc_point(s: float, lateral: float = 0.0):
         x, z = 0.0, ARC_CENTRE[1] + s
     heading = math.degrees(max(theta, 0.0))
     t = math.radians(heading)
-    return (x - math.cos(t) * lateral, z + math.sin(t) * lateral), heading
+    return stable(((x - math.cos(t) * lateral, z + math.sin(t) * lateral), heading))
 
 
 ENGINE_SCALE = 1.4
@@ -876,7 +879,7 @@ def ore_heap(sc: Scene, cx: float, cz: float, rx: float, rz: float) -> None:
     """A heap of spilled load, gravel and rubble with a few lumps of ore, domed up to three blocks."""
     for x in range(math.floor(cx - rx), math.ceil(cx + rx) + 1):
         for z in range(math.floor(cz - rz), math.ceil(cz + rz) + 1):
-            d = math.hypot((x - cx) / rx, (z - cz) / rz)
+            d = stable(math.hypot((x - cx) / rx, (z - cz) / rz))
             if d >= 1.0:
                 continue
             h = round(3 * (1 - d * d) + sc.rng.uniform(-0.4, 0.4))
