@@ -1,10 +1,10 @@
 package io.github.pkeppeler.deepcharter.client.sound;
 
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -24,7 +24,7 @@ public final class TerminalMusic {
 
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(TerminalMusic::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> playing = null);
+        ClientDisconnect.onLeave("terminal music", () -> playing = null);
     }
 
     /** The hum of the terminal screen open now, whether or not the engine plays it. */
