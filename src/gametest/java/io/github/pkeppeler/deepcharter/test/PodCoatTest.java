@@ -166,7 +166,7 @@ public class PodCoatTest {
                 helper,
                 HangarView.STREAM_CODEC.decode(view).equals(repaint),
                 "the console's view crosses the wire with its paint offer");
-        for (byte[] badOffer : List.of(new byte[] {6}, new byte[] {-1, -1, -1, -1, 15})) {
+        for (byte[] badOffer : List.of(new byte[] {5}, new byte[] {-1, -1, -1, -1, 15})) {
             refused(
                     helper,
                     "a console view",
@@ -350,7 +350,7 @@ public class PodCoatTest {
         });
     }
 
-    /** An unowned pod and a wreck take no paint, and the refusal says why. */
+    /** The console never serves an unowned pod, and a wreck takes no paint; each refusal says why. */
     @GameTest
     public void anUnownedPodAndAWreckTakeNoPaint(GameTestHelper helper) {
         Scene scene = scene(helper);
@@ -362,7 +362,7 @@ public class PodCoatTest {
                         helper,
                         s,
                         HullPaint.RUST.id(),
-                        "deepcharter.hangar.refusal.paint_unregistered",
+                        "deepcharter.hangar.refusal.paint_no_pod",
                         "painting an unowned pod");
                 expect(helper, PodCoat.paintOf(stray).isEmpty(), "the unowned pod still wears none");
                 PodComponents.register(stray, s.charter());

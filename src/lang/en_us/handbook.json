@@ -449,7 +449,7 @@
   "deepcharter.spec.unit.yes": "YES",
   "deepcharter.spec.value.brace": "%s HP / ORE",
   "deepcharter.spec.value.cargo_bay": "%s SLOTS",
-  "deepcharter.spec.value.cargo_bay.extra": "%s, ORE MASS %s%%",
+  "deepcharter.spec.value.cargo_bay.extra": "%s SLOTS, WT %s%%",
   "deepcharter.spec.value.console": "SIGNAL LOSS %s%%",
   "deepcharter.spec.value.coolant": "%s CANISTERS",
   "deepcharter.spec.value.drill": "SPEED x%s",
