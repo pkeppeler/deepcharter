@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.repair.ThrownKit;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -39,7 +40,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
@@ -178,7 +178,15 @@ public class ThrownKitTest {
                             room.kits().size());
                 },
                 room -> {
-                    if (room.ticks() == 2) {
+                    // A mock reads what it was sent on its own tick, a tick or two later.
+                    if (room.ticks() == 4) {
+                        expect(
+                                helper,
+                                room.thrower()
+                                        .soundsInTheWorld()
+                                        .contains(DeepSound.TOOL_THROW.event().location()),
+                                "the throw should be heard, the thrower heard %s",
+                                room.thrower().soundsInTheWorld());
                         helper.succeed();
                     }
                 });
@@ -240,7 +248,18 @@ public class ThrownKitTest {
                         room.level().getBlockState(flare.below()));
                 double range = flare.getZ() + 0.5 - room.throwingSpot().z;
                 expect(helper, range > 2 && range < 30, "the flare landed %.1f blocks away", range);
-                helper.succeed();
+                Vec3 lit = Vec3.atCenterOf(flare);
+                if (room.thrower().soundsHeardAtPlaces().stream()
+                        .anyMatch(sound ->
+                                sound.id().equals(DeepSound.LIGHT_FLARE.event().location())
+                                        && sound.at().distanceTo(lit) < 1)) {
+                    helper.succeed();
+                } else if (room.ticks() > LAND_BUDGET_TICKS + 4) {
+                    throw failure(
+                            helper,
+                            "the flare should be heard as it lights, the thrower heard %s",
+                            room.thrower().soundsHeardAtPlaces());
+                }
             } else if (room.ticks() > LAND_BUDGET_TICKS) {
                 throw failure(helper, "the flare had not landed %d ticks after the throw", room.ticks());
             }
@@ -535,7 +554,7 @@ public class ThrownKitTest {
                         "a creature goes back to the drill once the decoy stops");
                 expect(helper, room.kits().isEmpty(), "a decoy that has stopped is gone");
                 long chimes = room.thrower().soundsInTheWorld().stream()
-                        .filter(id -> id.equals(SoundEvents.BELL_BLOCK.location()))
+                        .filter(id -> id.equals(DeepSound.TOOL_DECOY.event().location()))
                         .count();
                 long expected = noise / tuning.decoy().pulseTicks();
                 expect(

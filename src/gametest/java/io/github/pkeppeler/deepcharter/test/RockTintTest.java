@@ -364,8 +364,44 @@ public class RockTintTest {
                 "basalt in layer 1 is not its own colour");
         expect(
                 helper,
-                RockTint.of(state(LayerBlocks.COLUMNAR_BASALT), middle(band(3), 1)) == RockTint.NEUTRAL,
-                "the columns are tinted");
+                RockTint.of(state(LayerBlocks.COLUMNAR_BASALT), band(3).minY() - 1) == RockTint.NEUTRAL,
+                "a lining built with outside layer 3 is tinted");
+        helper.succeed();
+    }
+
+    /**
+     * Layer 3's lining is drawn in the Garden's basalt already, so its tint is what turns that into the core's colour
+     * at its height, its brightest channel left whole: none in the Garden, and at every row the core's own hue, in the
+     * world and on the scanner (#2485).
+     */
+    @GameTest
+    public void theLiningTakesTheCoresHueAtEveryRow(GameTestHelper helper) {
+        BlockState lining = state(LayerBlocks.COLUMNAR_BASALT);
+        int home = RockTint.home(LayerBlocks.BASALT_CORE);
+        expect(helper, RockTint.homeOf(lining) == RockTint.NEUTRAL, "the lining's item is tinted");
+        expect(
+                helper,
+                RockTint.of(lining, middle(band(3), 0)) == RockTint.NEUTRAL,
+                "the lining in the Garden is tinted");
+        for (int y = band(3).maxY(); y >= band(3).minY(); y--) {
+            int core = RockTint.layerColour(3, y);
+            int tint = RockTint.of(lining, y);
+            double least = Double.MAX_VALUE;
+            double most = 0;
+            int brightest = 0;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                double shown = channel(tint, shift) * channel(home, shift) / (double) channel(core, shift);
+                least = Math.min(least, shown);
+                most = Math.max(most, shown);
+                brightest = Math.max(brightest, channel(tint, shift));
+            }
+            expect(
+                    helper,
+                    brightest == 0xFF && most / least < 1.01,
+                    "the lining at y=%s is tinted %s, not the core's hue",
+                    y,
+                    Integer.toHexString(tint));
+        }
         helper.succeed();
     }
 

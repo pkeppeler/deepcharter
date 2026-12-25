@@ -280,14 +280,35 @@ public final class PodComponents {
     public static Optional<PartLabel> installAndDropReplaced(PodEntity pod, ItemStack stack) {
         Optional<PartLabel> replaced = install(pod, stack);
         ComponentTrack track = ComponentItems.trackOf(stack).orElseThrow();
-        replaced.ifPresent(label -> pod.level()
-                .addFreshEntity(new ItemEntity(
-                        pod.level(),
-                        pod.getX(),
-                        pod.getY() + pod.getBbHeight(),
-                        pod.getZ(),
-                        ComponentItems.stackOf(track, label))));
+        replaced.ifPresent(label -> dropPart(pod, track, label));
         return replaced;
+    }
+
+    /**
+     * Server only: drops every part fitted to {@code pod} as an item at it, and returns their labels. For a path that
+     * removes a pod and keeps its parts; the pod is left holding them, so the caller removes it.
+     */
+    public static List<PartLabel> dropParts(PodEntity pod) {
+        List<PartLabel> dropped = new ArrayList<>();
+        for (ComponentTrack track : ComponentTrack.values()) {
+            partOf(pod, track).ifPresent(label -> {
+                dropPart(pod, track, label);
+                dropped.add(label);
+            });
+        }
+        return dropped;
+    }
+
+    /** Server only: drops the part as an item at the pod. It stays until it is picked up: a part is never restocked. */
+    public static void dropPart(PodEntity pod, ComponentTrack track, PartLabel label) {
+        ItemEntity item = new ItemEntity(
+                pod.level(),
+                pod.getX(),
+                pod.getY() + pod.getBbHeight(),
+                pod.getZ(),
+                ComponentItems.stackOf(track, label));
+        item.setUnlimitedLifetime();
+        pod.level().addFreshEntity(item);
     }
 
     /**

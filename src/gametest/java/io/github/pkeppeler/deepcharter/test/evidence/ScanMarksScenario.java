@@ -202,7 +202,7 @@ public class ScanMarksScenario extends EvidenceScenario {
     }
 
     /** Waits out the transmissions that founding and boarding fire. */
-    private static void quiet(ClientGameTestContext context) {
+    public static void quiet(ClientGameTestContext context) {
         for (int round = 0; round < 8; round++) {
             context.runOnClient(client -> TransmissionOverlay.reset());
             context.waitTicks(20); // tick-wait: the transmissions arrive over several seconds

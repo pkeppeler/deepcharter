@@ -169,12 +169,16 @@ public final class Terminals {
      */
     public static List<PodEntity> parkedPods(Level level, BlockPos pos) {
         double radius = TerminalTuning.DEFAULT.parkedRadius();
-        Vec3 centre = Vec3.atCenterOf(pos);
         // entity-query: 8 blocks round a terminal the player stands within reach of (and the client's own world), so
         // the chunks are entity-ticking
-        return level
-                .getEntitiesOfClass(PodEntity.class, new AABB(pos).inflate(radius), pod -> isParkedAt(pod, pos))
-                .stream()
+        return nearestFirst(
+                pos,
+                level.getEntitiesOfClass(PodEntity.class, new AABB(pos).inflate(radius), pod -> isParkedAt(pod, pos)));
+    }
+
+    private static List<PodEntity> nearestFirst(BlockPos pos, List<PodEntity> pods) {
+        Vec3 centre = Vec3.atCenterOf(pos);
+        return pods.stream()
                 .sorted(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(centre)))
                 .toList();
     }
@@ -185,9 +189,11 @@ public final class Terminals {
      */
     public static boolean isParkedAt(PodEntity pod, BlockPos pos) {
         double radius = TerminalTuning.DEFAULT.parkedRadius();
-        return !pod.flying()
-                && !pod.drilling()
-                && pod.position().distanceToSqr(Vec3.atCenterOf(pos)) <= radius * radius;
+        return isStill(pod) && pod.position().distanceToSqr(Vec3.atCenterOf(pos)) <= radius * radius;
+    }
+
+    private static boolean isStill(PodEntity pod) {
+        return !pod.flying() && !pod.drilling();
     }
 
     /**
@@ -213,7 +219,21 @@ public final class Terminals {
      * unowned pod parked nearer never hides the player's own.
      */
     public static List<PodEntity> parkedPods(ServerLevel level, BlockPos pos, Optional<Charter> charter) {
-        return parkedPods(level, pos).stream()
+        return usable(parkedPods(level, pos), charter);
+    }
+
+    /**
+     * As {@link #parkedPods(ServerLevel, BlockPos, Optional)}, of the pods in {@code standing} in place of those round
+     * the terminal.
+     */
+    static List<PodEntity> parkedAmong(List<PodEntity> standing, BlockPos pos, Optional<Charter> charter) {
+        return usable(
+                nearestFirst(pos, standing.stream().filter(Terminals::isStill).toList()), charter);
+    }
+
+    /** The pods of {@code parked} that {@code charter} may use, its own first. */
+    private static List<PodEntity> usable(List<PodEntity> parked, Optional<Charter> charter) {
+        return parked.stream()
                 .filter(pod -> PodComponents.mayAccess(pod, charter))
                 .sorted(Comparator.comparing(
                         pod -> PodComponents.ownerCharter(pod).isEmpty()))

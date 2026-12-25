@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -10,12 +9,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,11 +30,6 @@ public class ColumnarSurfacesScenario extends EvidenceScenario {
     private static final int HALF = 8;
 
     private static final int TALL = 20;
-    /** Blocks between the camera and the cave's wall, and the columns of its middle 25 cells that must face it. */
-    private static final int DISTANCE = 6;
-
-    private static final int LEAST_WALL = 12;
-    private static final int SEARCH = 40;
 
     @Override
     protected String name() {
@@ -57,8 +49,12 @@ public class ColumnarSurfacesScenario extends EvidenceScenario {
         BlockPos corner = server.computeOnServer(
                 minecraftServer -> ColumnarScene.corner(TestLayers.level(minecraftServer, ColumnarScene.LAYER)));
         ColumnarScene.look(context, server, Vec3.atCenterOf(corner), Vec3.atCenterOf(corner.east()));
-        Vec3[] cave = server.computeOnServer(
-                minecraftServer -> caveWall(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner));
+        Vec3[] cave = server.computeOnServer(minecraftServer -> {
+            ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
+            LayerChain.Band band = TestLayers.band(level, ColumnarScene.LAYER);
+            return ColumnarScene.caveWall(level, corner, band.minY() + 8, band.maxY() - 8)
+                    .view();
+        });
         lamp(server, cave[0]);
         view(context, server, "cave", cave[0], cave[1]);
 
@@ -86,7 +82,7 @@ public class ColumnarSurfacesScenario extends EvidenceScenario {
         view(context, server, "flooded", inShaft, Vec3.atCenterOf(foot).add(-2, 4.6, 1.2));
         BlockPos lower = server.computeOnServer(minecraftServer -> {
             ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
-            BlockPos at = foot.atY(ColumnarScene.sporeFields(level));
+            BlockPos at = foot.atY(ColumnarScene.middleRow(level, ColumnarScene.SPORE_FIELDS));
             shaft(level, at);
             return at;
         });
@@ -147,59 +143,6 @@ public class ColumnarSurfacesScenario extends EvidenceScenario {
     private static void lamp(TestServerContext server, Vec3 at) {
         server.runOnServer(minecraftServer -> TestLayers.level(minecraftServer, ColumnarScene.LAYER)
                 .setBlock(BlockPos.containing(at), ColumnarScene.lamp(), Block.UPDATE_ALL));
-    }
-
-    /** An eye in a cavern and the generated wall it looks at. */
-    private static Vec3[] caveWall(ServerLevel level, BlockPos near) {
-        LayerChain.Band band = TestLayers.band(level, ColumnarScene.LAYER);
-        for (int ring = 0; ring <= SEARCH; ring += 2) {
-            for (int x = -ring; x <= ring; x += 2) {
-                for (int z = -ring; z <= ring; z += 2) {
-                    if (Math.max(Math.abs(x), Math.abs(z)) != ring) {
-                        continue;
-                    }
-                    for (int y = band.minY() + 8; y < band.maxY() - 8; y++) {
-                        Vec3[] found = wallFrom(level, new BlockPos(near.getX() + x, y, near.getZ() + z));
-                        if (found != null) {
-                            return found;
-                        }
-                    }
-                }
-            }
-        }
-        throw new AssertionError("no cavern of layer 3 with a wall in view within " + SEARCH + " blocks of " + near);
-    }
-
-    private static Vec3 @Nullable [] wallFrom(ServerLevel level, BlockPos eye) {
-        for (Direction way : Direction.Plane.HORIZONTAL) {
-            int run = 0;
-            while (run < DISTANCE && open(level, eye.relative(way, run))) {
-                run++;
-            }
-            BlockPos wall = eye.relative(way, run);
-            if (run < DISTANCE || open(level, wall)) {
-                continue;
-            }
-            Direction across = way.getClockWise();
-            int rock = 0;
-            for (int side = -2; side <= 2; side++) {
-                for (int up = -2; up <= 2; up++) {
-                    BlockPos cell = wall.relative(across, side).above(up);
-                    if (level.getBlockState(cell).is(LayerBlocks.COLUMNAR_BASALT)
-                            && open(level, cell.relative(way.getOpposite()))) {
-                        rock++;
-                    }
-                }
-            }
-            if (rock >= LEAST_WALL) {
-                return new Vec3[] {Vec3.atCenterOf(eye), Vec3.atCenterOf(wall).add(0, -0.8, 0)};
-            }
-        }
-        return null;
-    }
-
-    private static boolean open(ServerLevel level, BlockPos pos) {
-        return AirFaceLiningFeature.isOpen(level.getBlockState(pos));
     }
 
     private void view(ClientGameTestContext context, TestServerContext server, String name, Vec3 eye, Vec3 target) {

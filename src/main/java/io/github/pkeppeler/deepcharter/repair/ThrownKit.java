@@ -1,10 +1,10 @@
 package io.github.pkeppeler.deepcharter.repair;
 
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
@@ -33,7 +33,7 @@ public final class ThrownKit {
                 tuning.throwSpeed(),
                 0f);
         level.playSound(
-                null, player.getX(), player.getY(), player.getZ(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS);
+                null, player.getX(), player.getY(), player.getZ(), DeepSound.TOOL_THROW.event(), SoundSource.PLAYERS);
         return Optional.empty();
     }
 }

@@ -19,7 +19,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
@@ -74,10 +73,8 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     private static final double TURN_BACK_KEEPS = 0.3;
     /** How far off the face it struck a turned back item is put, so that it does not strike it again at once. */
     private static final double OFF_THE_FACE = 0.1;
-    /** The decoy's note: a bell high enough to be a lure and loud enough to carry. */
+    /** How far the decoy's ring carries: over 1 it is heard farther off, not louder. */
     private static final float DECOY_VOLUME = 3f;
-
-    private static final float DECOY_PITCH = 1.6f;
     /**
      * How far over a flying pod's feet a dropped charge starts, inside the pod's box, so that it never starts inside
      * the block under it.
@@ -324,7 +321,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                         RepairRegistry.FLARE_LIGHT,
                         tuning.flare().keepOffBlocks(),
                         level.getGameTime() + tuning.flare().burnTicks());
-                level.playSound(null, spot, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1f, 0.8f);
+                level.playSound(null, spot, DeepSound.LIGHT_FLARE.event(), SoundSource.BLOCKS);
                 stood = true;
                 break;
             }
@@ -347,14 +344,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         }
         if (ticksLanded % decoy.pulseTicks() == 0) {
             level.playSound(
-                    null,
-                    getX(),
-                    getY(),
-                    getZ(),
-                    SoundEvents.BELL_BLOCK,
-                    SoundSource.NEUTRAL,
-                    DECOY_VOLUME,
-                    DECOY_PITCH);
+                    null, getX(), getY(), getZ(), DeepSound.TOOL_DECOY.event(), SoundSource.NEUTRAL, DECOY_VOLUME, 1f);
             level.sendParticles(ParticleTypes.NOTE, getX(), getY() + 0.5, getZ(), 1, 0.2, 0.1, 0.2, 1.0);
         }
     }
