@@ -58,6 +58,7 @@ public final class SporeClouds {
     private static final double PUFF_PER_BLOCK = 40 / (4.5 * 4.5);
 
     private static final int SPORES = 8;
+    private static final int LIT_MOTES = 12;
     private static final int BURST_PARTICLES = 90;
 
     /** Server thread only. */
@@ -90,8 +91,6 @@ public final class SporeClouds {
     /** Lets a cloud out at {@code center} that reaches {@code radius} blocks. */
     public static void release(ServerLevel level, Vec3 center, double radius) {
         CLOUDS.add(new Cloud(level.dimension(), center, radius, level.getGameTime(), new HashSet<>()));
-        level.sendParticles(
-                BURST, center.x, center.y, center.z, BURST_PARTICLES, radius / 4, radius / 4, radius / 4, 0.12);
         RELEASED.invoker().onReleased(level, center, radius);
     }
 
@@ -108,7 +107,21 @@ public final class SporeClouds {
                 clouds.remove();
                 continue;
             }
-            if (age % PUFF_EVERY_TICKS == 0) {
+            // The gas harms from its first tick; its dust comes as the torn body goes, which it would hide.
+            int torn = DrifterTuning.DEFAULT.huskTicks();
+            if (age == torn) {
+                level.sendParticles(
+                        BURST,
+                        cloud.center().x,
+                        cloud.center().y,
+                        cloud.center().z,
+                        BURST_PARTICLES,
+                        cloud.radius() / 4,
+                        cloud.radius() / 4,
+                        cloud.radius() / 4,
+                        0.12);
+            }
+            if (age >= torn && age % PUFF_EVERY_TICKS == 0) {
                 // Green dust filling the ball of the damage radius, so the player sees where the gas ends; the standard
                 // deviation is a third of the radius, so nearly all of it is inside. The game sends it to players
                 // within 32 blocks only.
@@ -124,6 +137,18 @@ public final class SporeClouds {
                         0.0);
             }
             if (age % 6 == 0) {
+                // Dust is as dark as where it hangs, and the Hollows are black: motes with a light of their own mark
+                // the gas there.
+                level.sendParticles(
+                        ParticleTypes.GLOW,
+                        cloud.center().x,
+                        cloud.center().y,
+                        cloud.center().z,
+                        LIT_MOTES,
+                        cloud.radius() / 3,
+                        cloud.radius() / 3,
+                        cloud.radius() / 3,
+                        0.0);
                 level.sendParticles(
                         ParticleTypes.SPORE_BLOSSOM_AIR,
                         cloud.center().x,

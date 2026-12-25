@@ -349,12 +349,12 @@ def swell():
     grown = kit.swelling
     seconds = kit.SWELL_SECONDS
     bones = {
-        "bell": {"scale": kit.keys(seconds, lambda t: (1 + 0.28 * grown(t), 1 + 0.2 * grown(t), 1 + 0.28 * grown(t)))},
-        "core": {"scale": kit.keys(seconds, lambda t: (1 + 0.8 * grown(t),) * 3)},
+        "bell": {"scale": kit.keys(seconds, lambda t: (1 + 0.4 * grown(t), 1 + 0.26 * grown(t), 1 + 0.4 * grown(t)))},
+        "core": {"scale": kit.keys(seconds, lambda t: (1 + 1.1 * grown(t),) * 3)},
     }
     for i in range(PANELS):
         bones[f"petal_{i}"] = {
-            "rotation": kit.keys(seconds, lambda t, i=i: kit.outward(45.0 * i, 9 * kit.smooth((t - 0.55) / 0.45)))
+            "rotation": kit.keys(seconds, lambda t, i=i: kit.outward(45.0 * i, 15 * kit.smooth((t - 0.5) / 0.5)))
         }
     for name, heading, k in trailing():
         spread = (16 if k == 0 else 10) if name.startswith("tendril") else 14

@@ -20,6 +20,9 @@ from stable_floats import dumps, stable
 
 # The signs between this file's rotations and the numbers in the model file.
 EMIT = (-1, 1, 1)
+# The same for a bone's keyframes, seen in the engine (#1212): it mirrors the model's x, so it takes the file's x turn
+# negated and its z turn as this file's, negated.
+TURN = (-1, 1, -1)
 FACES = ("north", "south", "east", "west", "up", "down")
 PAD = 1
 
@@ -100,7 +103,7 @@ def outward(heading, degrees):
         (z * s, c, -x * s),
         (x * z * (1 - c), x * s, c + z * z * (1 - c)),
     ))
-    return tuple(turn[i] * EMIT[i] for i in range(3))
+    return tuple(turn[i] * TURN[i] for i in range(3))
 
 
 def matmul(a, b):
@@ -457,6 +460,9 @@ BURST_SECONDS = 0.5
 # The bone with nothing to draw whose scale is the form's light: how strong the glowmask is, how strong the flare on top
 # of it, and how solid the skin.
 GLOW = "glow"
+# How many times over the glowmask is drawn on top of itself at the height of the flare: the masks are faint, and the
+# Hollows' haze eats most of what is drawn once.
+FLARE = 2.5
 
 
 def swelling(t):
@@ -465,7 +471,7 @@ def swelling(t):
 
 
 def swell(bones):
-    return once(SWELL_SECONDS, {**bones, GLOW: {"scale": keys(SWELL_SECONDS, lambda t: (1, swelling(t), 1))}})
+    return once(SWELL_SECONDS, {**bones, GLOW: {"scale": keys(SWELL_SECONDS, lambda t: (1, FLARE * swelling(t), 1))}})
 
 
 def fading(values, t):
@@ -478,9 +484,9 @@ def fading(values, t):
 
 def burst(bones):
     """One flash at the pop, then the light goes out before the skin does."""
-    light = ((0, 1), (0.3, 1), (1, 0))
-    flare = ((0, 0), (0.1, 1), (0.3, 0.5), (0.6, 0), (1, 0))
-    skin = ((0, 1), (0.4, 1), (1, 0))
+    light = ((0, 1), (0.6, 1), (1, 0))
+    flare = ((0, 0), (0.1, FLARE), (0.4, 0.6 * FLARE), (0.8, 0), (1, 0))
+    skin = ((0, 1), (0.6, 1), (1, 0))
     return once(
         BURST_SECONDS,
         {**bones, GLOW: {"scale": keys(BURST_SECONDS, lambda t: tuple(fading(line, t) for line in (light, flare, skin)))}},
@@ -496,7 +502,7 @@ def flicker():
 
 def plain_swell(bone):
     """A stand-in until a form has its own (#1205, #1206): it grows and flares."""
-    return swell({bone: {"scale": keys(SWELL_SECONDS, lambda t: (1 + 0.24 * swelling(t),) * 3)}})
+    return swell({bone: {"scale": keys(SWELL_SECONDS, lambda t: (1 + 0.32 * swelling(t),) * 3)}})
 
 
 def plain_burst(bone):

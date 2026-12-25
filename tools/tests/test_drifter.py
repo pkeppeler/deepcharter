@@ -299,7 +299,7 @@ class Motion(unittest.TestCase):
     def test_outward_swings_a_hanging_bone_towards_its_heading(self):
         for heading in (0.0, 45.0, 200.0):
             turn = kit.outward(heading, 30.0)
-            matrix = kit.rotation_matrix(*(turn[i] * kit.EMIT[i] for i in range(3)))
+            matrix = kit.rotation_matrix(*(turn[i] * kit.TURN[i] for i in range(3)))
             tip = kit.apply(matrix, (0.0, -1.0, 0.0))
             want = (0.5 * math.sin(math.radians(heading)), -math.cos(math.radians(30)), 0.5 * math.cos(math.radians(heading)))
             for a, b in zip(want, tip):

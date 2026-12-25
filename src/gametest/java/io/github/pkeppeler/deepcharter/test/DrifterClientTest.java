@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrifterFrames;
 import io.github.pkeppeler.deepcharter.test.support.DrifterNoise;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -45,6 +46,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for #1204: every form of a Drifter is drawn by {@link DrifterRenderer} from the files of its own,
@@ -56,6 +59,9 @@ public class DrifterClientTest implements FabricClientGameTest {
     private static final double SPREAD_BLOCKS = 4;
     private static final double AHEAD_BLOCKS = 6;
     private static final double UP_BLOCKS = 2;
+    private static final Logger LOGGER = LoggerFactory.getLogger(DrifterClientTest.class);
+    /** Drifters in view for the frame time, three of each form: more than twice what a zone holds. */
+    private static final int CROWD = 9;
     /** Ticks into the swell. */
     private static final int HALF_SWOLLEN = 30;
 
@@ -191,7 +197,8 @@ public class DrifterClientTest implements FabricClientGameTest {
             return drifter.getUUID();
         });
         ClientWait.until(context, "the drifter on the client", client -> clientDrifter(client, id) != null);
-        comesIntoViewAtItsStage(context, halfSwollen(context, server, id));
+        Sent sent = halfSwollen(context, server, id);
+        comesIntoViewAtItsStage(context, sent);
         AtomicInteger last = new AtomicInteger();
         AtomicInteger flares = new AtomicInteger();
         Set<Integer> burst = new TreeSet<>();
@@ -218,6 +225,36 @@ public class DrifterClientTest implements FabricClientGameTest {
         require(
                 burst.size() >= DrifterTuning.DEFAULT.huskTicks() / 2,
                 "the client saw only " + burst + " of the burst");
+        DrifterNoise.stop();
+        frameTimes(context, server, sent);
+    }
+
+    /**
+     * Logs what a frame costs with {@value #CROWD} drifters in view, at rest and swollen, beside none: a measurement
+     * for a PR to compare with main on one machine, not a pass line.
+     */
+    private static void frameTimes(ClientGameTestContext context, TestServerContext server, Sent swollen) {
+        double none = DrifterFrames.medianMillis(context);
+        List<UUID> crowd =
+                server.computeOnServer(minecraftServer -> DrifterFrames.crowd(level(minecraftServer), CROWD));
+        ClientWait.until(
+                context,
+                "the crowd on the client",
+                client -> crowd.stream().allMatch(id -> clientDrifter(client, id) != null));
+        double rest = DrifterFrames.medianMillis(context);
+        context.runOnClient(client -> crowd.forEach(id -> {
+            Drifter drifter = requireDrifter(client, id);
+            DrifterVariant form = drifter.variant();
+            drifter.getEntityData().assignValues(swollen.values());
+            drifter.setVariant(form);
+        }));
+        double swell = DrifterFrames.medianMillis(context);
+        LOGGER.info(
+                "[drifter-frame] {} ms with none in view, {} with {} at rest, {} with them swollen",
+                String.format("%.2f", none),
+                String.format("%.2f", rest),
+                CROWD,
+                String.format("%.2f", swell));
     }
 
     private static @Nullable Drifter clientDrifter(Minecraft client, UUID id) {

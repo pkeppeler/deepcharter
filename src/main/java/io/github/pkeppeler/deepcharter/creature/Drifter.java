@@ -78,7 +78,7 @@ public final class Drifter extends Mob {
     private static final float SWELL_PITCH = 0.7f;
 
     private static final float SWELL_PITCH_RISE = 0.7f;
-    /** How far into what it hangs above the ground a drifter sinks before it rises again, in blocks. */
+    /** How far below its height over the ground a drifter sinks before it rises again, in blocks. */
     private static final double HANG_SLACK = 0.15;
 
     /** Where it drifts now, blocks a tick: the field is the intent, the entity's own movement is only what the game does with it. */
@@ -327,9 +327,9 @@ public final class Drifter extends Mob {
     }
 
     /**
-     * {@code want}, but no lower than keeps what hangs below its box off the ground, so that the bell of a jellyfish
-     * comes at a person's height and does not drag its tendrils through the floor. Against a wall it goes where it
-     * wants: the way on may be low.
+     * {@code want}, but no lower than its form hangs over the ground, so that the bell of a jellyfish comes at a
+     * person's height and only the ends of its tendrils drag. Against a wall it goes where it wants: the way on may be
+     * low.
      */
     private Vec3 overTheGround(ServerLevel level, Vec3 want) {
         double hang = body().hang();

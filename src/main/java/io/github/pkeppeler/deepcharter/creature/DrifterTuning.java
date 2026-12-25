@@ -121,7 +121,7 @@ public record DrifterTuning(
      *
      * @param width     blocks across, of the box that is touched, hit and stopped by rock
      * @param height    blocks from the box's bottom to its top
-     * @param hang      blocks of what trails below the box, which it keeps clear of the ground where it can
+     * @param hang      blocks over the ground it carries the box where it can, for what trails below it
      * @param gasRadius blocks its gas reaches from the middle of the box
      */
     public record Body(double width, double height, double hang, double gasRadius) {

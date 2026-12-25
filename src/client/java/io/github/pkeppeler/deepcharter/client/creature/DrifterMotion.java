@@ -21,7 +21,7 @@ import org.joml.Vector3fc;
  * form's own file ({@code tools/drifter.py}) with plain numbers for keyframes.
  *
  * <p>The scale of the bone {@value #GLOW}, which has nothing to draw, is not a size but the form's light: x is the
- * strength of the glowmask, y how strongly it is drawn a second time, the flare, and z how solid the skin is.
+ * strength of the glowmask, y how many times over it is drawn on top of itself, the flare, and z how solid the skin is.
  */
 final class DrifterMotion {
     private static final String GLOW = "glow";

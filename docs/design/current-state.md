@@ -308,6 +308,18 @@ Swap: as the Mole.
 
 Built from the user's pick, C, the Reacher, of [figure-concepts.md](figure-concepts.md) (#250, [ADR 0044](../adr/0044-the-lampless-figure-is-a-geckolib-model-and-the-reacher.md)). The pictures above are the figure as built, from the design tour; the zombie it replaced is on the left of the before and after pictures in [PR #423](https://github.com/pkeppeler/deepcharter/pull/423).
 
+### Drifters (`deepcharter:drifter`)
+
+| | |
+|---|---|
+| Source | `main/creature/Drifter.java` (the draw, the swell, the burst), `client/creature/DrifterRenderer.java` and `DrifterMotion.java` |
+| Models | `assets/deepcharter/geckolib/models/creature/drifter_<form>.geo.json`, one each for the jellyfish (51 bones, 158 cubes), the sac (24, 256) and the chain (17, 64); written by `tools/drifter.py` |
+| Texture and light | `assets/deepcharter/textures/entity/drifter_<form>.png` and `_glowmask.png`, 512 x 512; a swelling form's glowmask is drawn again on top, up to 2.5 times over, as its flare |
+| Animations | `assets/deepcharter/geckolib/animations/creature/drifter_<form>.animation.json`: `idle` and `drawn` loop; `swell`, `burst` and `flicker` are read at the moment the drifter's own state says. The sac and the chain swell and burst with a plain stand-in until #1205 and #1206 |
+| Variants | 3 forms, each at rest, drawn, swollen and torn |
+| Vanilla | sounds: **yes**, the hiss and the burst |
+| Swap | **(a)** the texture, model and animation files, and the glowmask, each a pack file ([skins.md](skins.md)) |
+
 ### Other entities
 
 The mod registers exactly four entity types: `pod`, `prospector`, `lampless_figure`, `tally`. The Notes are blocks, not entities. The tow cable is drawn as a chain

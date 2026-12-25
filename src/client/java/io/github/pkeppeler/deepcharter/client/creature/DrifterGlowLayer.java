@@ -25,17 +25,21 @@ final class DrifterGlowLayer extends AutoGlowingGeoLayer<DrifterAnimatable, Drif
         return DrifterAssets.glowmask(renderState.variant);
     }
 
-    /** The light at its strength, and once more on top while the form flares: brighter than at rest, in its own colours. */
+    /** The light at its strength, and again on top while the form flares: brighter than at rest, in its own colours. */
     @Override
     public void submitRenderTask(RenderPassInfo<DrifterRenderState> pass, SubmitNodeCollector collector) {
         DrifterRenderState state = pass.renderState();
         int skin = pass.renderColor();
-        for (float strength : new float[] {state.light, state.flare}) {
-            if (strength > 0f) {
-                state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.white(Math.min(strength, 1f)));
-                super.submitRenderTask(pass, collector);
-            }
+        draw(pass, collector, state.light);
+        // A flare above 1 is more than one drawing can add.
+        for (float left = state.flare; left > 0f; left--) {
+            draw(pass, collector, Math.min(left, 1f));
         }
         state.addGeckolibData(DataTickets.RENDER_COLOR, skin);
+    }
+
+    private void draw(RenderPassInfo<DrifterRenderState> pass, SubmitNodeCollector collector, float strength) {
+        pass.renderState().addGeckolibData(DataTickets.RENDER_COLOR, ARGB.white(strength));
+        super.submitRenderTask(pass, collector);
     }
 }

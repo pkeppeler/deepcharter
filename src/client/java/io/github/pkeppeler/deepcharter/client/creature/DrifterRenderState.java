@@ -15,7 +15,7 @@ public class DrifterRenderState extends EntityRenderState {
     public float swell;
     /** Ticks since it burst; 0 for one that has not. */
     public float burst;
-    /** How strongly its glowmask is drawn, from 0 to 1, and again on top as the flare of its swell or its burst. */
+    /** How strongly its glowmask is drawn, from 0 to 1, and how many times over again on top, as its flare. */
     public float light = 1f;
 
     public float flare;

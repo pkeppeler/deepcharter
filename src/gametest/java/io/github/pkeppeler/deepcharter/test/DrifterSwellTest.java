@@ -33,8 +33,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Server GameTests for a Drifter's swell, its burst and the size of each form (#1212): the swell is the tell, holds when
  * the noise stops, goes back and starts over from nothing; a burst lets the gas out once and leaves a husk that is
- * nothing to anyone and soon gone, with nobody near too; the box and the gas follow the form; and a drifter carries what
- * hangs below its box clear of the ground. The rooms are {@link DrifterArenas}; the client's side is {@link
+ * nothing to anyone and soon gone, with nobody near too; the box and the gas follow the form; and a drifter carries its
+ * body over the ground. The rooms are {@link DrifterArenas}; the client's side is {@link
  * DrifterClientTest}'s.
  */
 public class DrifterSwellTest {
@@ -359,9 +359,9 @@ public class DrifterSwellTest {
         });
     }
 
-    /** A jellyfish that comes at a noise on the ground carries its bell over it, its tendrils clear of the floor. */
+    /** A jellyfish that comes at a noise on the ground carries its bell over it, at a person's height. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + HOVER_TICKS + 60)
-    public void aDrifterKeepsWhatHangsBelowItOffTheGround(GameTestHelper helper) {
+    public void aDrifterCarriesItsBodyOverTheGround(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = DrifterArenas.slot(FIRST_SLOT + 9);
         double hang = TUNING.body(DrifterVariant.JELLYFISH).hang();
