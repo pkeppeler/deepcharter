@@ -652,6 +652,7 @@
   "deepcharter.handbook.controls.charges.set": "Seated, %s a charge on Densestone, rock ahead.",
   "deepcharter.handbook.controls.charges.loose": "Flying, %s drops one. On foot, %s it down and run.",
   "deepcharter.handbook.controls.charges.operator": "Operator's seat: %s fires one. The pod's screen changes seat.",
+  "deepcharter.handbook.controls.charges.arm": "Operator's seat: %s sends the arm to a limpet on the hull.",
   "deepcharter.handbook.controls.catalogue.title": "Parts catalogue",
   "deepcharter.handbook.controls.catalogue.open": "%s or a table opens it; %s hides it.",
   "deepcharter.handbook.controls.catalogue.look": "On an item: %s recipes, %s uses, %s stars.",

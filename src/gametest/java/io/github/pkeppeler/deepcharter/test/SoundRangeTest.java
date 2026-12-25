@@ -124,6 +124,7 @@ public class SoundRangeTest {
 
         LOUDER.put(DeepSound.CREATURE_DRIFTER_HISS, 1.6f); // Drifter.HISS_VOLUME_DRAWN
         LOUDER.put(DeepSound.CREATURE_DRIFTER_BURST, 1.5f); // Drifter's burst
+        LOUDER.put(DeepSound.CREATURE_LIMPET_STIR, 1.5f); // Limpets.place: the first warning of one
         LOUDER.put(DeepSound.DRILL_PLASTIC, 4f); // PodCharge.BLAST_VOLUME: heard as far as a launcher fires
         LOUDER.put(DeepSound.SCANNER_PING, 2f); // PodSonar.PING_VOLUME: a sonar carries
         LOUDER.put(DeepSound.LANDER_FALL, 4f); // LanderFall.CRASH_VOLUME: hundreds of plates land, heard over the yard

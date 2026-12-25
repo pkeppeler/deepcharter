@@ -15,7 +15,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
@@ -326,8 +325,6 @@ public final class Limpet extends PathfinderMob {
             sealOn(person);
             SuitLimpet.settle(person);
         }
-        level.playSound(
-                null, getX(), getY(), getZ(), DeepSound.CREATURE_LIMPET_KNOCK.event(), SoundSource.HOSTILE, 0.8f, 1f);
     }
 
     private void hull() {

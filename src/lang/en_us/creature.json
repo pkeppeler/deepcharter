@@ -9,7 +9,7 @@
   "entity.deepcharter.limpet": "Limpet",
   "creature.deepcharter.limpet_comes": "Stone stirs toward the drill's heat. Stop drilling: it gives up.",
   "creature.deepcharter.limpet_settles": "Knocking: a limpet has sealed onto the hull.",
-  "creature.deepcharter.limpet_first": "A limpet has sealed onto your hull. In a while it cracks the seal under it and the cab leaks; left there, the water presses in and eats the hull. Three things take it off: leaving the water, a few seconds of sprint with a radiator fitted, or the arm at a Badger's operator's seat. A hand on foot does too.",
+  "creature.deepcharter.limpet_first": "A limpet has sealed onto your hull. In a while it cracks the seal under it and the cab leaks; left there, the water then eats the hull. Any of these gets it off: leave the water for %s s; sprint (%s with %s) until the hull is hot, if a radiator is fitted; from a Badger's operator's seat, %s sends the arm; or a hand on foot.",
   "creature.deepcharter.limpet_cracks": "A limpet has cracked a seal: the cab leaks.",
   "creature.deepcharter.limpet_cracks_holds": "A limpet has cracked a seal. The hull still holds.",
   "creature.deepcharter.limpets_dry": "Out of the water: the limpets let go.",

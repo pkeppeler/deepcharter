@@ -3604,7 +3604,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **Crate caves.** Each zone tries for crate caves, with more places the more of it is water, since a cave needs solid rock round it, so each zone holds about as many as layers 2 and 3 do (21, 21, 17 and 23 deep crates in 36 chunks, `OrePlacementTest`). A crate cave is carved only in solid rock, and water is not, so every one is a dry, sealed room in the drowned rock until a bore opens it. Its crates roll `deep_layer_4.json`: layer 3's table with a survey slip in 50% and a tier 3 unit in 12%, since the unit ladders stop at tier 3.
 
-**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and no creatures: the limpets (#921) and the Undertow (#922) key on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
+**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and one creature, the [limpets](#limpets-and-the-operators-arm-921-a): they key, as the Undertow (#922) will, on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
 
 **Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
 
@@ -3730,7 +3730,7 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 **The ladder.**
 1. **By hand.** Keep out of the water, or keep the dive short: a leaking cab gives the crew 30 s of air before drowning starts, and the HUD names the leak the moment a rider's head goes under. Leaving the water stops the cost; a repair at the colony stops a hull leak.
 2. **The hull track.** Each hull tier seals the cab to a pressure rating, the same axis the outposts and the suit read (`RatingTuning`). The stock hull, and every hull a Mole can fit, holds pressure 2: all of layer 3. Tier 3, a Prospector's best, holds 3; tier 5 holds 4 and tier 6, the top, every depth.
-3. **Mastery.** A later chassis (the Badger, the Crawler that leans to armour against pressure) takes the tiers that seal the deep caverns. Limpets (#921) later attack this seal: they crack it, so a sound hull leaks where they cling.
+3. **Mastery.** A later chassis (the Badger, the Crawler that leans to armour against pressure) takes the tiers that seal the deep caverns. [Limpets](#limpets-and-the-operators-arm-921-a) attack this seal: each cracks one level off it.
 
 **The rules.**
 - **A sealed cab.** While the seals hold, every rider whose head is under water keeps a full breath (the pilot and a crew seat alike; the rule keys on the pod, not the chassis). Seals are passive: a stranded pod or one with no power seals as well.
@@ -3757,7 +3757,6 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 **Open questions.**
 - The readout's OVERLOADED: FALLS LAND HARD line and the SINK gauge's free-fall sums (`HardLanding.freeFallSpeed`) count a fall as in air: in water a fall never lands hard, so they overstate the danger there.
 - Whether a pod should sink slowly in water (a `PodEvents` hook would be needed), and whether it should be buoyant when its bay is empty.
-- Whether a leaking cab should also cost the hull, as CREATURES' limpets do ("leaks first, then pressure damage").
 
 **Cues (#2171).** The leak has a sound of its own, `pod.cab_leak`: water gushing into a small space, so it is never taken for the sounder's seep hiss. As the air line turns red, `pod.air_low` taps three times on a hollow air bottle. Both go to the pod's riders only, at their ears: the water is coming into the cab, and a player outside has nothing to act on. They sit on the UI slider with the pod's other warnings (the hull and fuel alarms), so turning creatures or the engine loops down does not lose them. Each plays again only once its cause has been gone for `cueQuietSeconds` (10 s), so a pod bobbing at the surface cues once.
 
@@ -4114,7 +4113,7 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 
 **The seats.** Three abreast in one wide cab (`PodRegistry`, the model's `seat_*` bones, [ADR 0127](../adr/0127-riders-sit-in-a-tub-on-seat-bones-and-the-prospectors-crew-sit-side-by-side.md)): the pilot on the left and the navigator on the right, as in a Prospector, and the operator between them, each 16 pixels, a rider's shoulders, apart. Seats are boarding order (`PodSeat`): the first aboard pilots, the second navigates, the third operates; when the pilot gets off, each moves up a seat. A rider steps out on its own side; the operator, on the middle line, on the left, as the Mole's pilot does.
 
-**The operator seat.** It fires charges: [The charge launcher](#the-charge-launcher-923-a). Its panel (`OperatorHud`) stands where the navigator's sonar scope does and wears its look. The operator sees the scanner, as the navigator does, and none of the pilot's gauges or alarms. A rider may take the seat while it is free ([ADR 0260](../adr/0260-a-rider-may-take-the-operators-seat-while-it-is-free-and-no-pod-is-left-to-fly-itself.md)). The manipulator arm comes with what it is for, the limpets (#921).
+**The operator seat.** It fires charges: [The charge launcher](#the-charge-launcher-923-a). Its panel (`OperatorHud`) stands where the navigator's sonar scope does and wears its look. The operator sees the scanner, as the navigator does, and none of the pilot's gauges or alarms. A rider may take the seat while it is free ([ADR 0260](../adr/0260-a-rider-may-take-the-operators-seat-while-it-is-free-and-no-pod-is-left-to-fly-itself.md)). The attack button sends its manipulator arm to what is on the hull ([Limpets](#limpets-and-the-operators-arm-921-a)).
 
 **The wreck: a shrine in the Quiet.** One per world. `BadgerShrine.chunk(seed)` draws one chunk 96 to 192 blocks from the world's origin, at an angle the seed picks; the colony stands at the world spawn, near the origin, so the shrine is a walk across the Quiet's floor from the Conduit's shaft. The feature (`BadgerShrineFeature`) stands in layer 3's step 10 after the crate caves, where it sorts after every feature already there and so reseeds none of them (ADR 0015's amendment), and it runs after the fill, the lining and the growth, so it clears and builds on what they made; steps 0 to 4 run before them and step 9 is the surface's. It draws from the seed alone, never the decoration random, so a feature added later in the same step cannot move it. It writes only its own chunk, 3 blocks clear of its sides (ADR 0088). In the chunk's middle it clears an 8 by 8 floor, 7 rows high, and seals the shell round it:
 
@@ -4186,7 +4185,62 @@ The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger
 
 **Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
 
-**Open questions.** Whether the pilot should be warned that a charge is in the way they drive; whether water should be kinder to a charge in the Drowned Deep, once the limpets and the Undertow are there to fire at.
+**Open questions.** Whether the pilot should be warned that a charge is in the way they drive; whether water should be kinder to a charge in the Drowned Deep, once the Undertow is there to fire at.
+
+## Limpets and the operator's arm (#921, A)
+
+**Problem.** Layer 4 had water and pressure and nothing living in it, and the Badger's operator had one tool. CREATURES gives the layer the limpet: a stone-shelled thing of the Sleeper's that comes to a drill's heat, seals onto the hull where the cutter cannot reach it, and works at the seals. It is the first creature that needs the third seat, so the manipulator arm arrives with it.
+
+**What a crew meets, in order.**
+
+| When | What happens | What they see and hear |
+|---|---|---|
+| After 20 s of drilling under water in layer 4 | A drill draws one: 0.5 a minute of drilling in the Seep, 0.6 in the Drowned Road, 0.8 in Black Water, 1.0 in the Basin | nothing yet |
+| It stirs, 3 s | A lump of the rock 8 to 20 blocks off lifts and shows a pale rim | stone grinding, and "Stone stirs toward the drill's heat. Stop drilling: it gives up." |
+| It swims, 3 blocks a second | Its foot comes first. If the drill is quiet for a second it hangs where it is, and after 10 s it gives up | the lit rim in the dark; the navigator's ping reads it as something that moved |
+| It seals on, on the back or a side | No cost | three knocks through the hull for everyone aboard, a line, the readout "LIMPETS 1: SEAL CRACKS IN 30 S" with the way off under it; the first time, all of it in chat |
+| 30 s later (60 s for a crew's first) | The seal under it cracks | the knock again, "A limpet has cracked a seal: the cab leaks.", the cab's own leak and air line |
+| 30 s after that | The water presses in: 1.5 hull a second for each | "LIMPETS 1: WATER EATS THE HULL" |
+
+**One rule for the leak.** A crack takes one level off the pressure the hull's seals hold (`PodSeals.seal`), and the leak, its air and its cues are the cab's own ([The pod under water](#the-pod-under-water-2163-a)). So a better hull has cracks to spare. Layer 4 asks pressure 3:
+
+| Hull | Its seals hold | In layer 4 with no limpet | Cracks before it leaks |
+|---|---|---|---|
+| stock to tier 2 | 2 | leaks already, for the depth | it leaks as before, and each crack costs hull |
+| tiers 3 and 4 | 3 | sealed | the first |
+| tier 5 | 4 | sealed | the second |
+| tier 6 | 5 | sealed | the third |
+
+Only cracks that leave the seals short cost hull, so a tier 5 hull shrugs off one limpet. Coolant and the heat shield answer lava and do nothing here.
+
+**Off again.** The readout names the way nearest to hand.
+
+- **The operator's arm.** From the Badger's operator's seat the attack button sends it: 1 s to the limpet that has been on longest, 2 s until it can go again, at no cost. While there is one on the hull the operator's panel is the arm's: how many, which side the arm takes next, the button, and a mark on it. With none, the panel and the button are as they were.
+- **Leave the water,** and all of them let go after 3 s. Any pod can: water never rises in layer 4, so the shaft a pod came down by is dry, and a pod climbs at twice a limpet's pace.
+- **A hot hull.** With a radiator fitted, a sprint runs the engine's heat out through the plates and all of them let go: after 8, 6, 5, 4 and 3 s for tiers 1 to 5. The stock radiator cannot. It burns what a sprint burns and nothing more.
+- **A hand on foot** has one off the hull in one pull. From a seat it is out of reach.
+
+**On foot.** One on its way to a pod turns to a person in the water within 5 blocks, and a block dug by hand under water counts as 2 s of drilling. It sits on the front of the suit, where they can look down at it. After 4 s it cracks the suit's seal and the suit drains twice as fast; the gauge says why. Three pulls of their own hand have it off, one of a crewmate's, or leaving the water, or getting into a pod.
+
+**The ladder.** By hand: stop the drill, climb out, or get out and pull. A part: the radiator, and the hull's better seals. Mastery: a crew with an operator goes on drilling.
+
+**What it is not.** No kill: a hit on its way makes it shut and sink, so it raises no alarm, pays nothing and drops nothing. No blast or launched charge moves one that is sealed on. It never touches the fuel, the cargo or a block. A parked pod with nobody aboard is as its crew left it, for however long, and a wreck has none. Nothing comes on Peaceful or with `spawn_mobs` off.
+
+**What it costs the server.** Each pod and each digger counts its own drilling, and a roll falls once in 5 s of it, so nothing runs for a pod that waits. One place looks at up to 48 cells for a rock face, once, when a roll comes up. One comes to a pod at a time, three fit on a hull, and at most 6 are on their way within 48 blocks, whoever drew them.
+
+**State.** What is on a hull is `PodLimpets`, on the pod: saved, crossing a breach with it, gone with a pod that is given up. What is on a suit is `SuitLimpet`, on the player: saved, not kept across a death. The creature on the hull is only their body, and is made again where it is missing. How the arm swings is not saved.
+
+**The look.** `tools/limpet.py` holds three looks (a ridged cone, a barnacle, a five-armed star) that share every name the code uses, so another is one word in it and a run. The cone ships: it is the one that reads as a lump of the rock until it moves.
+
+**Decisions (A).**
+- The arm takes the limpet that has been on longest and needs no aim. From the chase view a limpet is behind the pod's own hull as often as not, so an aim would ask for a camera and not a decision. The operator's choice is the seat, the moment and the order against a shot.
+- The panel is the arm's while there is something on the hull, even with a charge in hand. The use button still fires it.
+- They come to drilling alone. Convoy Nine and Hal's Mole are not built yet: whoever builds them keeps limpets from appearing there, in `Limpets.rockFace`, as nothing hunts near them.
+- A limpet does not raise the Sleeper's alarm. Nothing kills one, and the alarm is for killing.
+
+**Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.
+
+**Open questions.** Whether a sprint should heat a hull at all with the stock radiator, slowly; whether the arm should be aimed once the Undertow (#922) gives it more to take.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
 

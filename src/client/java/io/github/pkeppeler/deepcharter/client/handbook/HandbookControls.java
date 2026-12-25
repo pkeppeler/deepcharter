@@ -112,7 +112,8 @@ public final class HandbookControls {
                     List.of(
                             new Row("set", List.of(options -> options.keyUse)),
                             new Row("loose", List.of(options -> options.keyUse, options -> options.keyUse)),
-                            new Row("operator", List.of(options -> options.keyUse)))),
+                            new Row("operator", List.of(options -> options.keyUse)),
+                            new Row("arm", List.of(options -> options.keyAttack)))),
             new Sheet(
                     "catalogue",
                     step("every_sale_counts/buy_component"),

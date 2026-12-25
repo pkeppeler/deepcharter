@@ -233,7 +233,12 @@ public final class PodLimpets {
             return false;
         }
         ReadMarks.mark(player, FIRST_LIMPET_MARK);
-        player.sendSystemMessage(Component.translatable("creature.deepcharter.limpet_first"));
+        player.sendSystemMessage(Component.translatable(
+                "creature.deepcharter.limpet_first",
+                PodLimpetTuning.DEFAULT.drySeconds(),
+                Component.keybind("key.sprint"),
+                Component.keybind("key.forward"),
+                Component.keybind("key.attack")));
         return true;
     }
 

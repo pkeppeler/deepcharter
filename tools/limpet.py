@@ -266,7 +266,7 @@ def animations(model, look):
     waving = {
         arm: {
             "rotation": {
-                f"{t:.2f}": [stable_floats.stable(wide + 14 * math.sin(math.tau * (t / 1.2 + n / len(arms)))), 0, 0]
+                f"{t:.2f}": [stable_floats.stable(wide + 14 * math.sin(2 * math.pi * (t / 1.2 + n / len(arms)))), 0, 0]
                 for t in (0.0, 0.3, 0.6, 0.9, 1.2)
             },
             "scale": {"0.00": scale(1), "1.20": scale(1)},

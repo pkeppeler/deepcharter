@@ -57,6 +57,7 @@ test_screen_layout_gate.py 1
 test_soundgen.py 71
 test_stable_floats.py 6
 test_surface_seams.py 1
+test_limpet.py 1
 test_tally.py 1
 test_terminal_concepts.py 1
 test_terminal_models.py 1

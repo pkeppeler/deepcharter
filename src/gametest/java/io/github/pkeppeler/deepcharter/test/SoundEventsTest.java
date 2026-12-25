@@ -61,6 +61,10 @@ public class SoundEventsTest {
             "light.out",
             "light.fizzle",
             "fuse.find",
+            "creature.limpet_stir",
+            "creature.limpet_knock",
+            "creature.limpet_pry",
+            "pod.arm_reach",
             "creature.tally_click",
             "creature.tally_clamp",
             "creature.tally_break",
@@ -241,6 +245,8 @@ public class SoundEventsTest {
                 || path.equals("terminal.online")
                 || path.startsWith("town.")
                 || path.equals("creature.tally_take")
+                || path.startsWith("creature.limpet_")
+                || path.equals("pod.arm_reach")
                 || path.equals("creature.retained_dread")
                 || path.equals("fuel.return_chime")
                 || path.equals("pod.cab_leak")
