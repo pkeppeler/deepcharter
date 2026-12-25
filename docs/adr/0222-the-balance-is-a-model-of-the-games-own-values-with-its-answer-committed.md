@@ -22,7 +22,6 @@ About 40 price checks held each price to a number of "runs", and players still b
 - **It runs on every push that changes the game,** whatever the affected-test graph says ([ADR 0116](0116-ci-runs-the-affected-tests-on-a-pr-push-and-the-full-suites-on-a-batch.md)), because it reads values from further away than the graph follows. A batch runs it on the merged tree, so two PRs that move the balance only together are caught there.
 - **There is one model of income.** The old checks in runs are gone or count in its dives. `EarlyRunModel` keeps the zones and the bore that tests of creatures and hazards use, and works out no income.
 - **Minutes count from the first pod in layer 1,** so a change to the opening does not move every line.
-- **The drill's speed is an input, never a knob** (user, 2026-12-22). Nothing here suggests changing it.
 
 ## Why commit an output, when ADR 0054 does not
 

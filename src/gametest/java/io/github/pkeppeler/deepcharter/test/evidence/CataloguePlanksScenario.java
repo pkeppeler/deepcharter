@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
@@ -10,11 +11,14 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "m3-catalogue-planks" for #1263: the player holds the oak planks a salvage crate drops, which
+ * Evidence scenario "m3-catalogue-planks" for #1263: the player holds the salvage timber a salvage crate drops, which
  * teaches every recipe that takes any planks; the parts catalogue shows the chest's recipe (still
  * {@code chest-recipe}), then is searched for "planks" (still {@code planks-search}). Before #1263 the search listed
  * every wood in the game; after it, only the woods the campaign world yields.
@@ -34,11 +38,13 @@ public class CataloguePlanksScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(context, "the player", client -> client.player != null && client.level != null);
-            singleplayer.getServer().runCommand("give @p minecraft:oak_planks 8");
+            singleplayer.getServer().runCommand("give @p deepcharter:salvage_timber 8");
             ClientWait.until(
                     context,
-                    "the oak planks in the inventory",
-                    client -> ClientSession.player(client).getInventory().contains(new ItemStack(Items.OAK_PLANKS)));
+                    "the salvage timber in the inventory",
+                    client -> ClientSession.player(client)
+                            .getInventory()
+                            .contains(new ItemStack(item("salvage_timber"))));
             CatalogueScene.openInventory(context);
             CataloguePanel panel = CatalogueScene.panel(context);
             ClientWait.until(
@@ -75,6 +81,10 @@ public class CataloguePlanksScenario extends EvidenceScenario {
         hold(context);
         screenshot(context, "planks-search");
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+    }
+
+    private static Item item(String path) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
     }
 
     private void hold(ClientGameTestContext context) {

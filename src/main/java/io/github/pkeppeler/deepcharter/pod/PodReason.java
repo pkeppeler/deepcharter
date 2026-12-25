@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.pod;
 
 /** Why a pod entered the world, left it or changed: what {@link Pods} is told, and what its play-log line says. */
 public enum PodReason {
-    /** A charter was given a Mole, new or from the motor pool. */
+    /** A charter was given a pod: a Mole, new or from the motor pool, or a bare one for a pod it gave up. */
     ISSUED,
     /** A terminal sold it. */
     BOUGHT,

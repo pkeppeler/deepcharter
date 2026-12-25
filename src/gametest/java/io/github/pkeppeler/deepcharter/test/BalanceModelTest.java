@@ -353,13 +353,12 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** Pace broken on purpose, both ways from prices at which it holds. */
+    /** Pace broken on purpose, both ways from the game as it is. */
     @GameTest
     public void aPaceOutsideItsRangeSaysWhichWay(GameTestHelper helper) {
-        WhatIf holds = WhatIf.AS_IT_IS.withLayerOnePricesTimes(2.5);
-        expectNone(helper, holds, "pace");
-        expectMiss(helper, WhatIf.AS_IT_IS, "pace layer 2, too soon", "too gentle");
-        expectMiss(helper, holds.withLayerOnePricesTimes(40), "pace layer 2, too late", "too harsh");
+        expectNone(helper, WhatIf.AS_IT_IS, "pace");
+        expectMiss(helper, WhatIf.AS_IT_IS.withLayerOnePricesTimes(0.25), "pace layer 2, too soon", "too gentle");
+        expectMiss(helper, WhatIf.AS_IT_IS.withLayerOnePricesTimes(4), "pace layer 2, too late", "too harsh");
         helper.succeed();
     }
 
@@ -380,7 +379,7 @@ public class BalanceModelTest {
         for (double times : new double[] {10, 0.1}) {
             Prices prices = Prices.AS_THEY_ARE;
             for (EconomyEntry loss :
-                    List.of(Entries.of("hangar/tug"), Entries.of("hangar/write_off"), Entries.of("restore/mole"))) {
+                    List.of(Entries.of("hangar/tug"), Entries.of("hangar/write_off"), Entries.of("hangar/restore"))) {
                 prices = prices.with(loss, loss.dollars() * times);
             }
             WhatIf broken = WhatIf.AS_IT_IS.withPrices(prices);

@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -45,6 +46,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Client GameTest for #2361: on the pod screen no slot, label, gauge or button lies on another, on a Mole, a
@@ -75,8 +78,12 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
 
     private static final String REFUSALS = "deepcharter.pod.screen.refusal.";
     /** The refusals that name a number; any other argument is a part or its unit. */
-    private static final Set<String> NUMBERED =
-            Set.of(REFUSALS + "hold_full", REFUSALS + "hopper_full", REFUSALS + "rack_full", REFUSALS + "past_the_bay");
+    private static final Set<String> NUMBERED = Set.of(
+            REFUSALS + "hold_over",
+            REFUSALS + "hold_full",
+            REFUSALS + "hopper_full",
+            REFUSALS + "rack_full",
+            REFUSALS + "past_the_bay");
 
     /** Something the screen draws, and where. */
     private record Drawn(String what, Box box) {}
@@ -138,7 +145,10 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
-            require(player.startRiding(pod(player, id), true, false), "the pilot should board the " + pod);
+            // A hold from before #2267 made the bays smaller reaches a second page, which no bay sold today does.
+            PodEntity old = pod(player, id);
+            old.cargo().setAt(old, HoldReason.GEAR, PodMenu.HOLD_WINDOW, new ItemStack(Items.STICK));
+            require(player.startRiding(old, true, false), "the pilot should board the " + pod);
         });
         ClientWait.until(
                 context,
@@ -147,6 +157,8 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                         && ClientSession.player(client).getInventory().countItem(OreRegistry.item(OreType.GOLDIUM))
                                 == 1);
         PodScreen seated = FittedPods.openScreen(context, singleplayer, id);
+        ClientWait.until(
+                context, "the hold's second page", client -> seated.getMenu().pages() > 1);
         context.waitTicks(HIDDEN_TICKS);
         int typed = context.computeOnClient(client -> seated.typewriter().revealed());
         require(
@@ -301,6 +313,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             List<Component> lines = new ArrayList<>(refusals(client));
             lines.add(Component.translatable("screen.deepcharter.pod.intro"));
             lines.add(looseLine());
+            lines.addAll(messageLines(client));
             List<String> found = new ArrayList<>();
             for (Component line : lines) {
                 screen.getMenu().refusedByServer(line);
@@ -322,6 +335,20 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         });
     }
 
+    /** What the message line says of a swapped part, at its widest. */
+    private static List<Component> messageLines(Minecraft client) {
+        Component part = widest(
+                client,
+                Arrays.stream(ComponentTrack.values())
+                        .filter(ComponentTrack::hasUnit)
+                        .map(track -> "item.deepcharter.part_" + track.id())
+                        .toList());
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("screen.deepcharter.pod.swapped", part, 5, 4));
+        lines.add(Component.translatable("screen.deepcharter.pod.swapped_void", part));
+        return lines;
+    }
+
     private static Component looseLine() {
         return Component.translatable(
                 "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor()));
@@ -332,8 +359,10 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         List<Component> lines = new ArrayList<>();
         for (String key : langKeys(client)) {
             if (key.startsWith(REFUSALS)) {
-                lines.add(Component.translatable(
-                        key, NUMBERED.contains(key) ? WIDEST_NUMBER : widest(client, nameKeys(key))));
+                lines.add(
+                        NUMBERED.contains(key)
+                                ? Component.translatable(key, WIDEST_NUMBER, WIDEST_NUMBER, WIDEST_NUMBER)
+                                : Component.translatable(key, widest(client, nameKeys(key))));
             }
         }
         require(!lines.isEmpty(), "the lang file has no line under " + REFUSALS);

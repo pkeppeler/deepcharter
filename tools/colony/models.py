@@ -6,7 +6,13 @@ it, and a UV that keeps the texture's pixel density: a face of w x h units shows
 neighbouring boxes do not repeat the same corner of the texture.
 """
 import math
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from stable_floats import stable  # noqa: E402
 
 FACES = ("north", "south", "east", "west", "up", "down")
 LIMIT = (-16.0, 32.0)
@@ -34,8 +40,10 @@ class Box:
     full_uv: bool = False
 
     def element(self, where: str) -> dict:
+        # A corner of a posed box can lie exactly on a limit, where the last digit libm rounds would put it outside.
+        lo, hi = stable(self.lo), stable(self.hi)
         for axis in range(3):
-            if not LIMIT[0] <= self.lo[axis] <= self.hi[axis] <= LIMIT[1]:
+            if not LIMIT[0] <= lo[axis] <= hi[axis] <= LIMIT[1]:
                 raise ValueError(f"{where}: box {self.lo}..{self.hi} leaves the model limits {LIMIT} or is inside out")
         faces = {}
         for face in FACES:

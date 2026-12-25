@@ -314,10 +314,10 @@ public final class HandbookScreen extends Screen {
             return Component.translatable(TUG_PAGE, Money.format(HangarPrices.tug()));
         }
         if (key.equals(MOLE_PAGE)) {
-            return Component.translatable(MOLE_PAGE, Money.format(HangarPrices.restoring(Chassis.MOLE)));
+            return Component.translatable(MOLE_PAGE, Money.format(HangarPrices.restoringOwn(0)));
         }
         if (key.equals(WRITE_OFF_PAGE)) {
-            return Component.translatable(WRITE_OFF_PAGE, Money.format(HangarPrices.writeOff()));
+            return Component.translatable(WRITE_OFF_PAGE, Money.format(HangarPrices.writeOff(0)));
         }
         if (key.equals(PROSPECTOR_PAGE)) {
             return Component.translatable(PROSPECTOR_PAGE, Money.format(HangarPrices.restoring(Chassis.PROSPECTOR)));

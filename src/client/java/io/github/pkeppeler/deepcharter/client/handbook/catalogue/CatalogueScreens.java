@@ -1,11 +1,11 @@
 package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -49,7 +49,7 @@ public final class CatalogueScreens {
         SpecSheetOpener.register();
         ClientTickEvents.END_CLIENT_TICK.register(CatalogueScreens::reopenReturnScreen);
         // A world is where the recipes were taught, so leaving it puts the catalogue back as a new client has it.
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> resetState());
+        ClientDisconnect.onLeave("catalogue", () -> resetState());
         ScreenEvents.BEFORE_INIT.register((client, screen, width, height) -> {
             if (hasCatalogue(screen) && fits(width, height, screen instanceof InventoryScreen)) {
                 closeVanillaBook(client);

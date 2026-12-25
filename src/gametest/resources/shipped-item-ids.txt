@@ -182,6 +182,7 @@ deepcharter:sounder_unit
 deepcharter:spoil_hopper_unit
 deepcharter:stalk_meal
 deepcharter:stalk_planks
+deepcharter:salvage_timber
 deepcharter:stalk_sign
 deepcharter:stalk_door
 deepcharter:stalk_trapdoor

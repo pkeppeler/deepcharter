@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredGround.Column;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.explored.CrewCubesPayload;
@@ -24,7 +25,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -111,27 +111,15 @@ final class ClientExplored {
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(ExploredCubesPayload.TYPE, (payload, context) -> receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(CrewCubesPayload.TYPE, (payload, context) -> receive(payload));
-        // The event can fire on a network thread, and what is forgotten here has buffers on the graphics card.
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            if (client.isSameThread()) {
-                forgetAll();
-            } else {
-                client.execute(ClientExplored::forgetAll);
-            }
+        ClientDisconnect.onLeave("explored map", () -> {
+            READINGS.subList(1, READINGS.size()).clear();
+            ORDERS.size(1);
+            CREWS.clear();
+            OWN_NUMBERS.size(1);
+            CREW_NUMBERS.size(1);
+            forget();
+            level = null;
         });
-        // The game drops the tasks that wait when it leaves a world, that one among them.
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> forgetAll());
-    }
-
-    /** Forgets what one server sent, its numbers for the readings too. */
-    private static void forgetAll() {
-        READINGS.subList(1, READINGS.size()).clear();
-        ORDERS.size(1);
-        CREWS.clear();
-        OWN_NUMBERS.size(1);
-        CREW_NUMBERS.size(1);
-        forget();
-        level = null;
     }
 
     /** Tells {@code view} what arrives from now on. */

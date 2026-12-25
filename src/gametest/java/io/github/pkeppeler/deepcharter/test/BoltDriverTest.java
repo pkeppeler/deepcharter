@@ -505,6 +505,20 @@ public class BoltDriverTest {
                                 "the driver says what it did: set, already held, not rock; got %s",
                                 setter.actionBarMessages());
                     }
+                    Vec3 hung = Vec3.atCenterOf(corridor.roof(5).below());
+                    long driven = setter.soundsHeardAtPlaces().stream()
+                            .filter(sound -> sound.id()
+                                            .equals(DeepSound.CAVE_IN_BOLT
+                                                    .event()
+                                                    .location())
+                                    && sound.at().closerThan(hung, 1))
+                            .count();
+                    if (driven != 1) {
+                        throw failure(
+                                helper,
+                                "one bolt set should be driven home once, the setter heard %s",
+                                setter.soundsHeardAtPlaces());
+                    }
                     helper.succeed();
                 }
                 return;

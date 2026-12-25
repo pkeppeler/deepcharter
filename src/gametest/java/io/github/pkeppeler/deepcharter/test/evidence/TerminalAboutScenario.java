@@ -3,10 +3,12 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -15,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.FuelPumpClientTest;
 import io.github.pkeppeler.deepcharter.test.RepairStationClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import java.util.List;
@@ -28,10 +31,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 
 /**
- * Evidence scenario "terminal-about" for #1645 and #1681: the repair station, the fuel pump and the hangar console
- * each say what a row does while the player browses it, before buying. A row at a time is focused (the keyboard's way
- * to the same tip the pointer opens), and the tip under the row shows its line. Stills of each screen with a line
- * showing.
+ * Evidence scenario "terminal-about" for #1645 and #1681: the repair station, the Company Store, the fuel pump and the
+ * hangar console each say what a row does while the player browses it, before buying. A row at a time is focused (the
+ * keyboard's way to the same tip the pointer opens), and the tip under the row shows its line. Stills of each screen
+ * with a line showing.
  */
 public class TerminalAboutScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
@@ -39,8 +42,8 @@ public class TerminalAboutScenario extends EvidenceScenario {
     private static final int TYPING_FRAMES = 60;
     private static final int SMALL_WIDTH = 320;
     private static final int SMALL_HEIGHT = 240;
-    /** The repair station's rows that are looked at: the hull, an item, a suit track. */
-    private static final List<String> REPAIR_ROWS = List.of("REPAIR ALL", "BUY DYNAMITE $120", "SUIT HEAT T1 $450");
+    /** The Company Store's rows that are looked at: an item, a suit track. */
+    private static final List<String> STORE_ROWS = List.of("BUY DYNAMITE", "SUIT HEAT T1");
 
     @Override
     protected String name() {
@@ -64,14 +67,22 @@ public class TerminalAboutScenario extends EvidenceScenario {
             ClientWait.until(
                     context, "the charter view", client -> ClientCharter.view().isPresent());
             typeOut(context, screen.typewriter()::done);
-            for (String row : REPAIR_ROWS) {
-                focusRow(context, screen, row);
-                screenshot(context, "repair-" + row.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", "-"));
+            focusRow(context, screen, "REPAIR ALL");
+            screenshot(context, "repair-all");
+            context.setScreen(() -> null);
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.store())));
+            ClientWait.screen(context, RepairStationScreen.class);
+            RepairStationScreen store =
+                    context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
+            typeOut(context, store.typewriter()::done);
+            for (String row : STORE_ROWS) {
+                focusRow(context, store, row);
+                screenshot(context, "store-" + row.toLowerCase(Locale.ROOT).replace(' ', '-'));
             }
             // The smallest GUI, 320 by 240: the screen is laid out for it in the corner of the window.
-            context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
-            focusRow(context, screen, "BUY DYNAMITE $120");
-            screenshot(context, "repair-320-buy-dynamite");
+            context.runOnClient(client -> store.resize(SMALL_WIDTH, SMALL_HEIGHT));
+            focusRow(context, store, "BUY DYNAMITE");
+            screenshot(context, "store-320-buy-dynamite");
             context.setScreen(() -> null);
         }
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
@@ -92,8 +103,8 @@ public class TerminalAboutScenario extends EvidenceScenario {
             TerminalView view = new TerminalView(
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
-                    Optional.<TerminalFeature>of(new HangarView(
-                            HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE)),
+                    Optional.<TerminalFeature>of(HangarViews.of(
+                            HangarView.MoleState.NONE, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE)),
                     List.of(),
                     PodChoice.NONE);
             context.setScreen(() -> new HangarScreen(view));
@@ -101,28 +112,29 @@ public class TerminalAboutScenario extends EvidenceScenario {
             typeOut(context, screen.typewriter()::done);
             focusRow(context, screen, "NEW MOLE");
             screenshot(context, "hangar-new-mole");
-            focusRow(context, screen, "RESTORE: $");
+            focusRow(context, screen, "RESTORE WRECK");
             screenshot(context, "hangar-restore");
             focusRow(context, screen, "SCRAP");
             screenshot(context, "hangar-scrap");
             focusRow(context, screen, "MOVE PARTS");
             screenshot(context, "hangar-move-parts");
             context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
-            focusRow(context, screen, "RESTORE: $");
+            focusRow(context, screen, "RESTORE WRECK");
             screenshot(context, "hangar-320-restore");
             focusRow(context, screen, "MOVE PARTS");
             screenshot(context, "hangar-320-move-parts");
-            // Armed for a minute: the write-off terms stand in the status line, and the tip must leave them clear.
-            TerminalView armed = new TerminalView(
+            // The write-off's own screen asks, with its terms in full.
+            HangarView.Lost mole = HangarViews.lost(Chassis.MOLE, "MOLE-0002", true);
+            TerminalView asked = new TerminalView(
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
-                    Optional.<TerminalFeature>of(new HangarView(
-                            HangarView.MoleState.WRECKED, 1200, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE)),
+                    Optional.<TerminalFeature>of(
+                            HangarViews.asked(HangarViews.losing(List.of(mole), Optional.empty()), mole, 1_200)),
                     List.of(),
                     PodChoice.NONE);
-            context.setScreen(() -> new HangarScreen(armed));
-            HangarScreen confirm = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-            typeOut(context, confirm.typewriter()::done);
+            context.setScreen(() -> new HangarWriteOffScreen(asked));
+            HangarWriteOffScreen confirm =
+                    context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
             focusRow(context, confirm, "CONFIRM: $");
             screenshot(context, "hangar-write-off-armed");
             context.runOnClient(client -> confirm.resize(SMALL_WIDTH, SMALL_HEIGHT));

@@ -51,5 +51,4 @@ Counts, on made-up mines (`XrayMine`, 26,400 to 74,800 blocks of travel at tier 
 ## Consequences
 
 - An access widener for the frame's draw list would change the dependency locks, so an accessor mixin (`GuiGraphicsStateAccess`) adds the picture.
-- `ClientExplored` forgets on the client thread when the connection is lost: the event can come on a network thread, where buffers cannot be freed. A task that waits is not enough, as the game drops those (`dropAllTasks`) on its way out of a world, so it forgets on joining one too.
-- The scan of now is not in the 3D view: it shows what is remembered, a moment later.
+- Of the scan of now the 3D view has only the marks ([#2160](https://github.com/pkeppeler/deepcharter/issues/2160)), drawn over the picture where their place is known. The vault's side is not, so it has none. The ground is what is remembered, a moment later.

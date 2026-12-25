@@ -124,6 +124,15 @@ final class ScannerRuler {
         }
     }
 
+    /** GUI pixels the ruler's ticks and labels take at the left edge of a map of {@code slice}. */
+    static int width(Font font, ClientLevel level, ScanSlice slice, ScannerLook look) {
+        int top = slice.origin().getY() + slice.area().up();
+        int bottom = slice.origin().getY() - slice.area().down();
+        int label = Math.max(
+                font.width(Altimeter.readingNumber(level, top)), font.width(Altimeter.readingNumber(level, bottom)));
+        return look.rulerLabelTickPixels() + 1 + label + 1;
+    }
+
     /**
      * Blocks of depth between labels: {@link ScannerLook#rulerLabelBlocks()}, or the smallest multiple of it whose rows
      * span {@link ScannerLook#rulerLabelGapPixels()} and a line of text, so that small cells do not stack the labels

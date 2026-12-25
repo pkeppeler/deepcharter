@@ -3,14 +3,11 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayFaults;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayModel;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
-import io.github.pkeppeler.deepcharter.scanner.explored.ExploredCubesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import java.lang.reflect.Field;
-import java.util.List;
 import java.util.Objects;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /** What of the explored map's 3D view (#2292) only a test asks for. Render thread. */
@@ -69,17 +66,6 @@ public final class ExploredXrayProbe {
     /** Has the map be of the level {@code level}, as a change of level does. */
     public static void showLevel(ResourceKey<Level> level) {
         ClientExplored.show(level);
-    }
-
-    /**
-     * Leaves the numbers of another world's readings behind, as the game does when it drops the task that forgets them
-     * on the way out of a world.
-     */
-    public static void leaveOver() {
-        List<Reading> readings = List.of(
-                new Reading(Reading.Kind.ROCK, Blocks.STONE.defaultBlockState()),
-                new Reading(Reading.Kind.ORE, Blocks.GOLD_ORE.defaultBlockState()));
-        ClientExplored.receive(new ExploredCubesPayload(Level.OVERWORLD, readings, List.of(), false));
     }
 
     /** Turns the view by {@code degrees}. */

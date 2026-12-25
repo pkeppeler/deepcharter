@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -70,6 +71,8 @@ public final class PodSeals {
         PodEvents.AFTER_TICK.register(PodSeals::afterTick);
         ServerPlayConnectionEvents.DISCONNECT.register(
                 (handler, server) -> AIR_RED_AT.remove(handler.getPlayer().getUUID()));
+        // The stamps are game times of one server's world: the next one in this JVM starts over.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> AIR_RED_AT.clear());
     }
 
     /** The pressure the pod's seals hold: its hull tier's. */

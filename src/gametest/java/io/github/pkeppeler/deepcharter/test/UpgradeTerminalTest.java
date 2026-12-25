@@ -90,8 +90,9 @@ public class UpgradeTerminalTest {
                 int carriedBefore = carried(scene.player());
                 fitUnit(helper, scene, ComponentTrack.HULL);
                 expectDone(helper, buy(scene, ComponentTrack.HULL, 2), "buying a tier 2 hull over the tier 1");
-                // Tier 1 is $200, so a quarter of it comes off.
-                expectEqual(helper, "account after the 500 hull less the 50 trade-in", 9_550, balance(helper, scene));
+                // Tier 1 is $500, so a quarter of it comes off.
+                expectEqual(
+                        helper, "account after the 1,000 hull less the 125 trade-in", 9_125, balance(helper, scene));
                 PartLabel first =
                         PodComponents.partOf(scene.pod(), ComponentTrack.HULL).orElseThrow();
                 if (first.tier() != 2 || !first.charter().equals(scene.charter())) {
@@ -100,11 +101,12 @@ public class UpgradeTerminalTest {
 
                 expectEqual(
                         helper,
-                        "a tier 2 hull trades in for a quarter of its $500",
-                        125,
+                        "a tier 2 hull trades in for a quarter of its $1,000",
+                        250,
                         UpgradeTuning.DEFAULT.tradeInCredit(ComponentTrack.HULL, 2));
                 expectDone(helper, buy(scene, ComponentTrack.HULL, 3), "buying a tier 3 hull");
-                expectEqual(helper, "account after the 1250 hull less the 125 trade-in", 8_425, balance(helper, scene));
+                expectEqual(
+                        helper, "account after the 4,200 hull less the 250 trade-in", 5_175, balance(helper, scene));
                 PartLabel second =
                         PodComponents.partOf(scene.pod(), ComponentTrack.HULL).orElseThrow();
                 if (second.tier() != 3 || second.serial().equals(first.serial())) {
@@ -137,12 +139,12 @@ public class UpgradeTerminalTest {
                 PodComponents.install(
                         pod,
                         ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.HULL, 1, scene.charter()));
-                expectEqual(helper, "a plain install keeps the damage", 40f + 70f, pod.hull());
+                expectEqual(helper, "a plain install keeps the damage", 40f + 80f, pod.hull());
                 expectEqual(helper, "a plain install keeps the fuel", 30f, pod.fuel());
 
                 pod.setHull(40f);
                 expectDone(helper, buy(scene, ComponentTrack.HULL, 2), "buying a hull");
-                expectEqual(helper, "hull refilled to the new maximum", 300f, pod.hull());
+                expectEqual(helper, "hull refilled to the new maximum", 350f, pod.hull());
                 expectEqual(helper, "a hull does not refill the tank", 30f, pod.fuel());
 
                 pod.setHull(50f);
@@ -246,7 +248,7 @@ public class UpgradeTerminalTest {
                 expectEqual(
                         helper,
                         "maximum hull of a capped part",
-                        300f,
+                        350f,
                         PodStats.of(scene.pod()).maxHull());
                 helper.succeed();
             } finally {
@@ -304,10 +306,11 @@ public class UpgradeTerminalTest {
 
     /**
      * #2195: under a third of what a stock Mole's first layer 1 dive earns buys a scanner at the terminal, and with the
-     * rest of that dive the drill's tier 1 is bought too.
+     * rest of that dive the cargo bay's tier 1 is bought too: of the main parts it is the one still under a first haul
+     * (#2267).
      */
     @GameTest
-    public void aThirdOfTheFirstHaulBuysAScannerAndTheRestADrill(GameTestHelper helper) {
+    public void aThirdOfTheFirstHaulBuysAScannerAndTheRestACargoBay(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
             double haul = Dives.first().net();
             long third = (long) (0.28 * haul);
@@ -326,7 +329,7 @@ public class UpgradeTerminalTest {
                         .isPresent()) {
                     throw failure(helper, "depositing the rest of the haul should succeed");
                 }
-                expectDone(helper, buy(scene, ComponentTrack.DRILL, 1), "a drill with the rest of it");
+                expectDone(helper, buy(scene, ComponentTrack.CARGO_BAY, 1), "a cargo bay with the rest of it");
                 helper.succeed();
             } finally {
                 clean(helper, scene);
@@ -552,7 +555,7 @@ public class UpgradeTerminalTest {
     @GameTest
     public void anInsufficientAccountRefusesAndChangesNothing(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
-            Scene scene = scene(helper, 449);
+            Scene scene = scene(helper, 874);
             PodEntity pod = scene.pod();
             try {
                 fitUnit(helper, scene, ComponentTrack.HULL);
@@ -562,8 +565,8 @@ public class UpgradeTerminalTest {
                         helper,
                         TerminalRefusal.ACTION_REFUSED,
                         buy(scene, ComponentTrack.HULL, 2),
-                        "a $450 hull (500 less the 50 trade-in) for 449");
-                expectEqual(helper, "the account", 449, balance(helper, scene));
+                        "an $875 hull (1,000 less the 125 trade-in) for 874");
+                expectEqual(helper, "the account", 874, balance(helper, scene));
                 expectEqual(helper, "hull", 40f, pod.hull());
                 expectEqual(helper, "fuel", 30f, pod.fuel());
                 if (PodComponents.partOf(pod, ComponentTrack.HULL)
@@ -581,7 +584,7 @@ public class UpgradeTerminalTest {
                                 scene.terminal(),
                                 ComponentTrack.HULL,
                                 2),
-                        Optional.of(TestMoney.spend(helper.getLevel().getServer(), scene.charter(), 750)
+                        Optional.of(TestMoney.spend(helper.getLevel().getServer(), scene.charter(), 875)
                                 .orElseThrow()
                                 .message()),
                         "the reason");
@@ -702,7 +705,7 @@ public class UpgradeTerminalTest {
                                 2),
                         Optional.of(Component.translatable("deepcharter.upgrade.refusal.not_an_upgrade")),
                         "the reason for the same tier");
-                expectEqual(helper, "only the one purchase was charged", 10_000 - 450, balance(helper, scene));
+                expectEqual(helper, "only the one purchase was charged", 10_000 - 875, balance(helper, scene));
                 helper.succeed();
             } finally {
                 clean(helper, scene);
@@ -962,7 +965,7 @@ public class UpgradeTerminalTest {
                         "the pod works the bought part",
                         2,
                         PodComponents.effectiveTier(scene.pod(), ComponentTrack.ENGINE));
-                expectEqual(helper, "the account, less the unit's trade-in", 9_550, balance(helper, scene));
+                expectEqual(helper, "the account, less the unit's trade-in", 8_750, balance(helper, scene));
                 expectSame(helper, drops(helper, scene), List.of(foreign), "only the void part drops");
                 helper.succeed();
             } finally {

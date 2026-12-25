@@ -1,6 +1,7 @@
 """Tests tools/sounds: every shipped OGG has a recipe, and every recipe still makes the sound it was committed with."""
 import collections
 import contextlib
+import functools
 import io
 import json
 import math
@@ -18,6 +19,7 @@ sys.path.insert(0, str(SOUNDS))
 
 import dsp  # noqa: E402
 import first_sounds  # noqa: E402
+import libm_nudge  # noqa: E402
 import recipes  # noqa: E402
 import soundgen  # noqa: E402
 
@@ -41,9 +43,8 @@ def decode(ogg):
 
 class CommittedSoundsTest(unittest.TestCase):
     def test_every_committed_sound_matches_its_recipe(self):
-        code, out, err = run("--check")
-        self.assertEqual(0, code, err)
-        self.assertIn("match", out)
+        # With libm moved up and down, as another platform's may round: both runs have to make the committed samples.
+        self.assertEqual([], libm_nudge.failed_checks("sounds/soundgen.py"))
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to decode the OGGs")
     def test_a_committed_ogg_decodes_to_its_recipe(self):
@@ -288,6 +289,154 @@ class CabSoundTest(unittest.TestCase):
         leak = recipes.render("pod/cab_leak").left
         bright = dsp.filt(leak, "hp", 4000, 0.7)
         self.assertLess(sum(v * v for v in bright), 0.02 * sum(v * v for v in leak))
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class OwnCuesTest(unittest.TestCase):
+    """#1700: the cues of the hold, the pod, the terminals and the suit. Each starts and ends at silence, stays off full scale
+    in its file, sits at its neighbours' level, and is told apart from what it can play beside. Loudness is the loudest 0.4 s of one play, in
+    LUFS, as played: the file, times its sounds.json volume, times the volume of the call."""
+
+    # Each event with the volume and pitch of its loudest call: PodSonar's 2 is clamped to 1.
+    CALLS = {
+        "cargo.collect": (1.0, 1.0),
+        "cargo.full": (1.0, 1.0),
+        "fuel.refuel": (1.0, 1.0),
+        "repair.nanobots": (1.0, 1.0),
+        "pod.crash": (1.0, 0.75),
+        "scanner.ping": (1.0, 1.0),
+        "ui.confirm": (1.0, 1.0),
+        "terminal.teleport": (1.0, 1.0),
+        "transmission.incoming": (0.5, 1.0),
+        "cave_in.bolt": (1.0, 1.0),
+        "suit.warning": (1.0, 1.2),
+        "suit.critical": (1.0, 0.6),
+    }
+    DRILLS = ("pod.engine_drill_side", "pod.engine_drill_down")
+    ALARMS = ("fuel.low", "alarm.fuel_critical", "alarm.hull_critical")
+
+    @staticmethod
+    def entries(event):
+        sounds = json.loads((soundgen.OUT.parent / "sounds.json").read_text())
+        return sounds[event]["sounds"]
+
+    @staticmethod
+    def name(entry):
+        return entry["name"].removeprefix("deepcharter:")
+
+    @staticmethod
+    @functools.cache
+    def level(name, volume, pitch):
+        """The loudest 0.4 s of a file, played once with silence round it."""
+        chain = f"aresample={recipes.RATE},asetrate={round(recipes.RATE * pitch)},aresample=48000,adelay=500:all=1,apad=pad_dur=0.6,ebur128"
+        report = subprocess.run(
+            ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(soundgen.OUT / f"{name}.ogg"), "-af", chain, "-f", "null", "-"],
+            check=True, capture_output=True, text=True,
+        ).stderr
+        return max(float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report)) + 20 * math.log10(volume)
+
+    @classmethod
+    def levels(cls, event, volume=1.0, pitch=1.0):
+        return [cls.level(cls.name(e), volume * e.get("volume", 1.0), pitch * e.get("pitch", 1.0)) for e in cls.entries(event)]
+
+    @classmethod
+    def loudest(cls, event, volume=1.0, pitch=1.0):
+        return max(cls.levels(event, volume, pitch))
+
+    @classmethod
+    def as_called(cls, event):
+        return cls.loudest(event, *cls.CALLS[event])
+
+    @classmethod
+    def files(cls):
+        return sorted({cls.name(entry) for event in cls.CALLS for entry in cls.entries(event)})
+
+    def test_each_starts_and_ends_at_silence_with_no_offset(self):
+        for name in self.files():
+            left = recipes.render(name).left
+            with self.subTest(name=name):
+                self.assertLess(abs(left[0]), 0.001)
+                self.assertLess(abs(left[-1]), 0.001)
+                self.assertLess(abs(sum(left) / len(left)), 0.01 * dsp.peak(left))
+
+    def test_no_file_reaches_full_scale(self):
+        # Read from the OGG: a mono file comes out 3 dB over its recipe, so a recipe that does not clip can make a file that does.
+        for name in self.files():
+            raw = subprocess.run(
+                ["ffmpeg", "-v", "error", "-nostdin", "-i", str(soundgen.OUT / f"{name}.ogg"), "-f", "f32le", "-"], check=True, capture_output=True,
+            ).stdout
+            with self.subTest(name=name):
+                self.assertLess(max(abs(v) for v in struct.unpack(f"<{len(raw) // 4}f", raw)), 0.95)
+
+    def test_each_is_heard_over_the_drone_and_stays_well_under_every_alarm(self):
+        quietest_alarm = min(self.loudest(alarm) for alarm in self.ALARMS)
+        for event in self.CALLS:
+            with self.subTest(event=event):
+                self.assertGreater(self.as_called(event), self.loudest("ambient.layer_2_loop") + 2)
+                self.assertLess(self.as_called(event), quietest_alarm - 3)
+
+    def test_the_suit_presses_harder_as_its_reserve_goes(self):
+        # SuitTicker: one rasp at 30 s, two each second at 10 s, and two drawn out when it is spent. A life hangs on it, so it is heard over a drill.
+        low, critical, spent = self.as_called("suit.warning"), self.loudest("suit.critical", pitch=1.2), self.as_called("suit.critical")
+        self.assertGreater(low, max(self.loudest(drill) for drill in self.DRILLS) + 1)
+        self.assertGreater(critical, low + 2)
+        self.assertGreater(spent, critical)
+
+    def test_a_transmission_comes_in_as_loud_as_hals_radio(self):
+        self.assertAlmostEqual(self.loudest("radio.hal", 0.5), self.as_called("transmission.incoming"), delta=1.0)
+
+    def test_a_harder_crash_is_heard_as_one(self):
+        # PodCuesTuning's crash: 0.65 and 1.15 for a scrape, 1 and 0.75 for a hit of two fifths of the hull.
+        self.assertGreater(self.as_called("pod.crash"), self.loudest("pod.crash", 0.65, 1.15) + 3)
+
+    @staticmethod
+    def windows(signal, length):
+        """The RMS of each `length` seconds of the signal."""
+        count = dsp.seconds(length)
+        return [math.sqrt(sum(v * v for v in signal[at : at + count]) / count) for at in range(0, len(signal) - count, count)]
+
+    @staticmethod
+    def share(signal, low, high):
+        """The share of a signal's energy between two frequencies."""
+        band = dsp.filt(dsp.filt(signal, "hp", low, 0.7), "lp", high, 0.7)
+        return sum(v * v for v in band) / sum(v * v for v in signal)
+
+    def test_the_strained_load_is_a_dull_blow_and_no_alarm(self):
+        # Every alarm is a held or repeated tone with most of itself over 400 Hz; the thud has almost nothing there and dies at once.
+        thud = recipes.render("cargo/full").left
+        self.assertLess(self.share(thud, 400, 8000), 0.15)
+        for alarm in ("alarm/fuel_low", "alarm/fuel_critical", "alarm/hull_critical"):
+            self.assertGreater(self.share(recipes.render(alarm).left, 400, 8000), 0.6, alarm)
+        steps = self.windows(thud, 0.05)
+        self.assertGreater(steps[0], 4 * steps[5])
+
+    def test_an_ore_is_no_confirmed_press(self):
+        # The press holds its tone: 0.1 to 0.2 s in it is still sounding, where the drop has rung out but for one faint bounce.
+        press = self.windows(recipes.render("ui/confirm").left, 0.05)
+        self.assertGreater(press[3], 0.4 * press[0])
+        for name in ("cargo/collect_1", "cargo/collect_2", "cargo/collect_3", "cargo/collect_4"):
+            drop = self.windows(recipes.render(name).left, 0.05)
+            self.assertLess(drop[3], 0.25 * drop[0], name)
+
+    def test_an_ore_rings_clear_of_the_drill(self):
+        def ring(signal):
+            for _ in range(2):
+                signal = dsp.filt(signal, "bp", 640, 2.0)
+            return max(self.windows(signal, 0.05))
+
+        loops = [ring([v * self.entries(drill)[0]["volume"] for v in recipes.render(self.name(self.entries(drill)[0])).left]) for drill in self.DRILLS]
+        for entry in self.entries("cargo.collect"):
+            over = 20 * math.log10(ring(recipes.render(self.name(entry)).left) / max(loops))
+            self.assertGreater(over, 6, entry["name"])
+
+    def test_a_run_of_ores_is_even_and_never_buries_the_drill(self):
+        # The four drops at both ends of PodCuesTuning's pitch spread: none leaps out of a run, and each is under the drill it falls through.
+        spread = [level for pitch in (0.92, 1.08) for level in self.levels("cargo.collect", pitch=pitch)]
+        self.assertLess(max(spread) - min(spread), 3)
+        self.assertLess(max(spread), min(self.loudest(drill) for drill in self.DRILLS) - 3)
+        # Short: dozens of them make a hold.
+        for entry in self.entries("cargo.collect"):
+            self.assertLessEqual(len(recipes.render(self.name(entry)).left) / recipes.RATE, 0.3)
 
 
 class ChannelTest(unittest.TestCase):

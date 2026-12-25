@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
@@ -54,6 +55,7 @@ import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.outpost.VisitCause;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pad.PadView;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -78,6 +80,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.CrtDemoScreen;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
@@ -224,7 +227,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
         features.put(
                 HangarTerminal.TYPE,
-                new HangarView(HangarView.MoleState.WRECKED, 0, HangarView.PaintOffer.REPAINT, HangarView.Job.NONE));
+                HangarViews.of(HangarView.MoleState.WRECKED, HangarView.PaintOffer.REPAINT, HangarView.Job.NONE));
         // The way to town on offer (#2201), so each role is laid out with its button.
         features.put(ContractTerminal.TYPE, new ContractView(true));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
@@ -1207,6 +1210,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 Optional.of(new PlaceMarker.Target(name, -1, shape, Vec3.ZERO, 2000, -2000)),
                 true,
                 true,
+                own,
                 () -> {},
                 () -> {},
                 Optional.empty(),
@@ -1243,6 +1247,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 like.shape(),
                 like.target(),
                 true,
+                false,
                 false,
                 () -> {},
                 () -> {},
@@ -1317,7 +1322,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         // for the pod it serves.
         TerminalView hangar = onlineView(HangarTerminal.TYPE, features());
         for (HangarView.PaintOffer offer : HangarView.PaintOffer.values()) {
-            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, offer, HangarView.Job.NONE);
+            HangarView paint = HangarViews.of(HangarView.MoleState.NONE, offer, HangarView.Job.NONE);
             PodChoice pods = offer == HangarView.PaintOffer.NO_POD ? PodChoice.NONE : hangar.pods();
             cases.add(new Case(
                     "hangar paint shop, " + offer.name().toLowerCase(Locale.ROOT),
@@ -1328,6 +1333,29 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                             hangar.notices(),
                             pods))));
         }
+        // Its write-off (#2419): nothing to give up, and several pods at their longest, asked and not.
+        HangarView.Lost badger = HangarViews.lost(Chassis.BADGER, "BADGER-0001", false);
+        HangarView several = HangarViews.losing(
+                List.of(
+                        HangarViews.lost(Chassis.MOLE, "MOLE-9999", true),
+                        badger,
+                        HangarViews.lost(Chassis.PROSPECTOR, "PROSPECTOR-9999", false)),
+                Optional.empty());
+        Map.of(
+                        "nothing lost",
+                        HangarViews.losing(List.of(), Optional.empty()),
+                        "several",
+                        several,
+                        "asked",
+                        HangarViews.asked(several, badger, HangarView.ARM_WINDOW_TICKS))
+                .forEach((state, losses) -> cases.add(new Case(
+                        "hangar write-off, " + state,
+                        () -> new HangarWriteOffScreen(new TerminalView(
+                                hangar.pos(),
+                                hangar.type(),
+                                Optional.<TerminalFeature>of(losses),
+                                hangar.notices(),
+                                hangar.pods())))));
         // The longest sheet there is: a part with a stock tier and six bought ones.
         cases.add(new Case(
                 "comms log",

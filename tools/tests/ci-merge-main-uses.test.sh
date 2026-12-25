@@ -2,6 +2,7 @@
 # Lint (#983): every CI job that merges main (compile, the build shards, build-checks, build-health, the tool-test parts and gates, client-changes, client-compile, client-shard) runs main's copy of
 # merge-main through the remote ref, so a PR head cannot swap the action or tools/ci-merge-main.sh. A job that lacks
 # the step, or uses a local ./.github/actions/merge-main or a .ci-main checkout, fails.
+# repo-lint
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

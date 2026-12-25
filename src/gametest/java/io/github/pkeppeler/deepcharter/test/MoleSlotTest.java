@@ -29,9 +29,11 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.hangar.WriteOff;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -45,7 +47,10 @@ import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.records.RecordsData;
+import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -75,6 +80,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
@@ -167,9 +173,25 @@ public class MoleSlotTest {
 
     /** Presses Write Off twice, as the console asks: the first arms it, the second files it. */
     static void fileWriteOff(GameTestHelper helper, MockPlayer owner, BlockPos console) {
-        expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
-        HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-        expectDone(helper, act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "the confirming press");
+        expectDone(helper, press(helper, owner, console, HangarTerminal.WRITE_OFF), "the arming press");
+        WriteOff.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+        expectDone(helper, press(helper, owner, console, HangarTerminal.CONFIRM_WRITE_OFF), "the confirming press");
+    }
+
+    /** One press on Write Off for the Mole that {@code owner} holds, if they hold one. */
+    static Optional<TerminalRefusal> press(
+            GameTestHelper helper, MockPlayer owner, BlockPos console, Identifier action) {
+        UUID mole = data(helper)
+                .slotOf(owner.player().getUUID())
+                .map(HangarData.Slot::pod)
+                .orElseGet(UUID::randomUUID);
+        return press(owner, console, action, mole);
+    }
+
+    static Optional<TerminalRefusal> press(MockPlayer mock, BlockPos console, Identifier action, UUID pod) {
+        CompoundTag args = new CompoundTag();
+        args.store(WriteOff.POD_KEY, UUIDUtil.CODEC, pod);
+        return Terminals.act(mock.player(), console, action, args);
     }
 
     static HangarData data(GameTestHelper helper) {
@@ -404,8 +426,8 @@ public class MoleSlotTest {
                     PodEntity next = take(helper, before, owner, console, "a new Mole after the scrap");
                     expect(
                             helper,
-                            funds - balance(helper, owner) == HangarTuning.DEFAULT.newMolePrice()
-                                    && HangarTuning.DEFAULT.newMolePrice()
+                            funds - balance(helper, owner) == HangarPrices.newMole(0)
+                                    && HangarPrices.newMole(0)
                                             >= HangarTuning.DEFAULT
                                                     .restoreCost(Chassis.MOLE)
                                                     .money(),
@@ -428,10 +450,12 @@ public class MoleSlotTest {
                     MinecraftServer server = server(helper);
                     MockPlayer owner = member(helper, "Writer");
                     BlockPos console = console(helper, owner);
-                    long cost = HangarTuning.DEFAULT.writeOffCost();
+                    long cost = HangarPrices.writeOff(0);
                     deposit(helper, owner, RICH);
                     expectRefused(
-                            helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "a write-off with no Mole");
+                            helper,
+                            press(helper, owner, console, HangarTerminal.WRITE_OFF),
+                            "a write-off with no Mole");
                     PodEntity mole = take(helper, before, owner, console, "the Mole");
                     mole.cargo().tryAdd(mole, HoldReason.MINED, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
                     PodComponents.install(
@@ -443,7 +467,7 @@ public class MoleSlotTest {
                                     charterOf(helper, owner).id()));
                     expectRefused(
                             helper,
-                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            press(helper, owner, console, HangarTerminal.WRITE_OFF),
                             "a write-off of a Mole that works");
                     long funds = balance(helper, owner);
                     expect(helper, charterOf(helper, owner).debt() == 0, "a refusal costs nothing");
@@ -452,7 +476,7 @@ public class MoleSlotTest {
                     mole.damageHull(mole.maxHull());
                     expectDone(
                             helper,
-                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            press(helper, owner, console, HangarTerminal.WRITE_OFF),
                             "the first press, which only arms it");
                     expect(
                             helper,
@@ -463,11 +487,11 @@ public class MoleSlotTest {
                     mole.setAttached(
                             PodStrongbox.STATE,
                             Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.EMERALD, 3))));
-                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                    WriteOff.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     int carried = biofuel(owner);
                     expectDone(
                             helper,
-                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            press(helper, owner, console, HangarTerminal.CONFIRM_WRITE_OFF),
                             "writing off the wreck");
                     expect(
                             helper,
@@ -1066,11 +1090,11 @@ public class MoleSlotTest {
                     for (WreckStore store : WreckStore.values()) {
                         Runnable mend = store.spoil(helper, mole);
                         String what = "a write-off of a wreck whose " + store + " cannot be read";
-                        expectRefused(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), what);
+                        expectRefused(helper, press(helper, owner, console, HangarTerminal.WRITE_OFF), what);
                         told.add(new Told(owner, "wreck_unreadable", what));
                         expect(
                                 helper,
-                                viewOf(helper, owner, console).armedTicksLeft() == 0
+                                HangarViews.ticksLeft(viewOf(helper, owner, console)) == 0
                                         && balance(helper, owner) == funds
                                         && !writtenOff(helper, owner)
                                         && store.keptUnread(mole),
@@ -1081,12 +1105,12 @@ public class MoleSlotTest {
                     }
 
                     // Armed while readable, then unreadable before the confirming press: the press is refused too.
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
+                    expectDone(helper, press(helper, owner, console, HangarTerminal.WRITE_OFF), "the arming press");
                     Runnable mend = WreckStore.PACK.spoil(helper, mole);
-                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                    WriteOff.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectRefused(
                             helper,
-                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            press(helper, owner, console, HangarTerminal.CONFIRM_WRITE_OFF),
                             "a confirming press on a wreck whose pack turned unreadable");
                     expect(
                             helper,
@@ -1095,10 +1119,10 @@ public class MoleSlotTest {
                     mend.run();
 
                     // Readable again, it goes as before: the arming press still holds, so one more press writes it off.
-                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                    WriteOff.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectDone(
                             helper,
-                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            press(helper, owner, console, HangarTerminal.CONFIRM_WRITE_OFF),
                             "the confirming press");
                     expect(
                             helper,
@@ -1196,12 +1220,12 @@ public class MoleSlotTest {
     }
 
     private static boolean writtenOff(GameTestHelper helper, MockPlayer owner) {
-        return charterOf(helper, owner).debt() == HangarTuning.DEFAULT.writeOffCost();
+        return charterOf(helper, owner).debt() == HangarPrices.writeOff(0);
     }
 
     /** True when the console shows the player's write-off armed while nothing is charged. */
     private static boolean armedOnly(GameTestHelper helper, MockPlayer owner, BlockPos console, long funds) {
-        return viewOf(helper, owner, console).armedTicksLeft() > 0
+        return HangarViews.ticksLeft(viewOf(helper, owner, console)) > 0
                 && balance(helper, owner) == funds
                 && charterOf(helper, owner).debt() == 0;
     }
@@ -1222,7 +1246,7 @@ public class MoleSlotTest {
                     first.damageHull(first.maxHull());
 
                     long funds = balance(helper, owner);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the first press");
+                    expectDone(helper, press(helper, owner, console, HangarTerminal.WRITE_OFF), "the first press");
                     expect(helper, armedOnly(helper, owner, console, funds), "one press arms and charges nothing");
 
                     // HangarTerminal.disarm: a restore forgets the press, so the same pod wrecked again needs two.
@@ -1232,7 +1256,7 @@ public class MoleSlotTest {
                     funds = balance(helper, owner);
                     expectDone(
                             helper,
-                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            press(helper, owner, console, HangarTerminal.WRITE_OFF),
                             "a press on the same pod wrecked again inside the window");
                     expect(
                             helper,
@@ -1241,13 +1265,13 @@ public class MoleSlotTest {
 
                     // The window: a press after it lapses arms again, with the game time set past it for this press.
                     ServerLevel overworld = server(helper).overworld();
-                    int left = viewOf(helper, owner, console).armedTicksLeft();
+                    int left = HangarViews.ticksLeft(viewOf(helper, owner, console));
                     TestClocks.atGameTime(
                             overworld,
                             overworld.getGameTime() + left + 1,
                             () -> expectDone(
                                     helper,
-                                    act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                                    press(helper, owner, console, HangarTerminal.WRITE_OFF),
                                     "a press after the window lapsed"));
                     expect(helper, armedOnly(helper, owner, console, funds), "a press after the window lapses re-arms");
 
@@ -1259,16 +1283,16 @@ public class MoleSlotTest {
                     funds = balance(helper, owner);
                     expectDone(
                             helper,
-                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            press(helper, owner, console, HangarTerminal.WRITE_OFF),
                             "a press on a new wreck while the old one's press is armed");
                     expect(
                             helper,
                             armedOnly(helper, owner, console, funds),
                             "the press armed for the scrapped wreck does not write off the new one");
-                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                    WriteOff.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectDone(
                             helper,
-                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            press(helper, owner, console, HangarTerminal.CONFIRM_WRITE_OFF),
                             "the confirming press");
                     expect(
                             helper,

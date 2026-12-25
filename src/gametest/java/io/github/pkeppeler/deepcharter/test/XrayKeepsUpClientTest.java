@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.drawn;
 import static io.github.pkeppeler.deepcharter.test.support.XrayMapScene.hover;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredXrayProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayFaults;
@@ -20,23 +21,20 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 
 /**
- * Client GameTest for the explored mine in 3D (#2292) while the world goes on, after another world: what is dug after
- * another screen lay over it, the resource packs read again, a mate's ground taken away, another level, and at last the
- * connection lost.
+ * Client GameTest for the explored mine in 3D (#2292) while the world goes on: what is dug after another screen lay
+ * over it, the resource packs read again, a mate's ground taken away, another level, and at last the connection lost.
  */
 public class XrayKeepsUpClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         AtomicBoolean laterHandler = new AtomicBoolean();
-        context.runOnClient(client -> ExploredXrayProbe.leaveOver());
         TestSingleplayerContext singleplayer = context.worldBuilder().create();
         try {
             XrayMapScene scene = XrayMapScene.set(context, singleplayer);
@@ -48,7 +46,7 @@ public class XrayKeepsUpClientTest implements FabricClientGameTest {
             theResourcePacksReadAgain(context, map);
             aMatesGroundTakenAway(context, singleplayer, map, scene);
             anotherLevel(context, singleplayer, map, scene.own().below(30));
-            ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> laterHandler.set(true));
+            ClientDisconnect.onLeave("the last probe of XrayKeepsUpClientTest", () -> laterHandler.set(true));
             theConnectionLost(context, singleplayer, map);
         } finally {
             context.runOnClient(client -> ExploredXrayProbe.forgetHowItWasLeft());
