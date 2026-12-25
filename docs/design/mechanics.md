@@ -2169,6 +2169,7 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 3. **Map above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
 4. **Map outlines, $1,000, over Map above.** Explored space up to 32 m off a side view's cut, with its distance.
 5. **Crew map, $2,500, over Map outlines.** What the rest of the charter explored, where they are, and the waypoints they share: [the crew map](#the-crew-map-2290-user-decisions-and-a).
+6. **Map x-ray, $50,000, over Map above.** The explored mine in 3D: [the x-ray](#the-map-x-ray-2292-user-decision-and-a).
 
 Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
 
@@ -2252,6 +2253,26 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 **Trade-offs.** It costs as much as a passive listener and tells nothing that nobody in the crew has seen: no creatures, no other charters, no teleport, and not a mate's wreck.
 
 **Knobs.** `UpgradeTuning` (the price), `CrewFeed` (what goes out in a tick, how long changes are gathered), `theme/scanner.json` `mapCrew…` (the colour, the lines and their spacing). Storage, traffic and their limits: [ADR 0237](../adr/0237-a-crews-maps-are-laid-over-each-other-as-they-are-sent-and-never-stored-together.md). Guards: `CrewMapTest`, `CrewWaypointTest`, `CrewMapClientTest`.
+
+## The map x-ray (#2292, user decision and A)
+
+**Problem.** Three flat views show a mine a cut at a time. Which shaft passes which cave, and what lies between two tunnels, the player has to put together in their head.
+
+**The ladder.**
+1. **By hand.** The three linked views of Map above and one crosshair.
+2. **Map x-ray, $50,000, over Map above** (the user's price, a first guess). The top of the scanner's path. It does not need Map outlines or the crew map (A): a pilot alone has no use for the latter.
+
+**The view.** X, or the button over the large view, swaps its flat view for the mine in 3D, and back; 1, 2 and 3 go back too. Own tunnels are solid green, the crew's orange, lava red. Caves are a pale blue veil that tunnels show through. Ore is a square, gas a soft round mark, a find a diamond. The known ground is a faint shell, and dark is what nobody has explored. The pod, crewmates and waypoints have the marks they have on the flat views. For depth and direction (A) a post goes through the pod with depths on it, the pod's label has its own, sea level is an outline over the known ground with an N on its north side, and the title says which way the view faces.
+
+**The controls (A).** As the flat views': drag pans, scroll zooms to the pointer, a click moves the crosshair to what is seen there, right-click marks a waypoint, C goes to the pod. L, Up, Down, PgUp and PgDn move the crosshair and the small views, and not the 3D view. The map opens in 3D, turned as it was left, until the game closes. Only the right-drag, which turns the view, is new; a right-click that moves under 3 pixels still marks.
+
+**Which ore shows (A).** O, or its button: all, only what lies within about 8 M of open space (the first choice), or none. Gas and finds show with each. From afar ore and gas fade, so that the tunnels read; a find shows from any distance. The pointer names no ore that is not shown. The choice stays for the next visit.
+
+**The scan's marks (A).** A find in the scan and what the fossil sensor hears stand at their true places, and a find past the scan is an arrow at the scan's edge. A gap under the pod is the two edges of its column, with a bar where its floor was found. The vault is not in 3D: how far to the side it lies is not known, so no place there would be true. While the scanner points at one, a line says to look at the flat map, and X then shows the scan's own view, unless the player has set a cut in 3D, which stays.
+
+**Trade-offs.** It shows nothing that the flat views do not know, and of the live scan only its marks.
+
+**Knobs.** `UpgradeTuning` (the price), `XrayOre.FIRST`, `theme/xray.json` (colours, brightness, the widths at which marks and shell fade). How it is drawn and what it costs: [ADR 0249](../adr/0249-the-mine-in-3d-is-static-buffers-built-off-the-render-thread-and-nothing-in-it-is-sorted.md). Guards: `XrayShapeTest`, `XrayModelClientTest`, `XrayViewClientTest`, `XrayKeepsUpClientTest`, `XrayScanMarksClientTest`.
 
 ## Crafted first-tier parts (#536, A)
 

@@ -8,11 +8,13 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -26,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.Set;
@@ -88,8 +91,9 @@ public class ProspectorChassisScenario extends EvidenceScenario {
     }
 
     /**
-     * A charter restores PROSPECTOR-0002 at the hangar console, in a sealed room: the pod keeps its number and its name tag.
-     * SHORTCUT: the hangar is marked founded, and the charter is granted $2,500 and 1 Einsteinium (#1679), as if found.
+     * A charter restores PROSPECTOR-0002 at the hangar console, in a sealed room: the pod keeps its number and its
+     * name tag. SHORTCUT: the hangar is marked founded, and the charter is granted the restore price and 1
+     * Einsteinium (#1679), as if found.
      */
     private void restore(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
@@ -133,12 +137,13 @@ public class ProspectorChassisScenario extends EvidenceScenario {
                 level.addFreshEntity(pod);
                 wreck[0] = pod.getUUID();
                 Charters.found(server, player.getUUID(), "Riggs and Sons");
+                TownPowers.wakeTown(server);
                 TestMoney.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()
                                 .id(),
-                        2_500);
+                        HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR).money());
                 player.getInventory().add(OreRegistry.stack(OreType.EINSTEINIUM));
             });
             ClientWait.until(

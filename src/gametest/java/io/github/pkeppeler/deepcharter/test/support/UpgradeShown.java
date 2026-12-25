@@ -9,9 +9,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * Which track the upgrade screen shows as chosen. The choice shows as the lit track button ({@code CrtButton.marked}),
- * which the layout that builds the chosen track's rows sets: the test reads the mark from the widget tree, by
- * reflection, so production keeps no member for it. Client thread.
+ * What the upgrade screen shows: the chosen track and the row that sells a tier. The choice shows as the lit track
+ * button ({@code CrtButton.marked}), which the layout that builds the chosen track's rows sets: the test reads the mark
+ * from the widget tree, by reflection, so production keeps no member for it. Client thread.
  */
 public final class UpgradeShown {
     private static final Field MARKED = markedField();
@@ -27,6 +27,17 @@ public final class UpgradeShown {
                 .anyMatch(button -> button instanceof CrtButton crt
                         && marked(crt)
                         && crt.getMessage().getString().matches("(> )?" + Pattern.quote(label) + "(T\\d+|--)"));
+    }
+
+    /** The label of the row that sells {@code tier} of the chosen track, whatever its price. Client thread. */
+    public static String buyLabel(Screen screen, int tier) {
+        String start = Component.translatable("screen.deepcharter.upgrade.buy", tier, "", "")
+                .getString();
+        return ClientChecks.buttons(screen).stream()
+                .map(button -> button.getMessage().getString())
+                .filter(label -> label.startsWith(start))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the upgrade screen has no row selling tier " + tier));
     }
 
     /** Scrolls the upgrade screen's track list so that the button of {@code track} is shown (the list scrolls when the tracks do not fit). Client thread. */
