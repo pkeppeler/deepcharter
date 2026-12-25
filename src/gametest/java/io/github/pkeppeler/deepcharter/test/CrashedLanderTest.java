@@ -151,11 +151,11 @@ public class CrashedLanderTest {
             CrashSite site = placedClear(helper, land, seed);
             int stretch = seenFrom(site, land.centre(), land.ground());
             LOGGER.info(
-                    "[crashed-lander] seed {}: {} from the pad, {} blocks of road have it in sight, off a margin of {}",
+                    "[crashed-lander] seed {}: {} from the pad, {} blocks of road have it in sight, its ground up to {} off its level",
                     seed,
                     site.foot().subtract(land.centre()),
                     stretch,
-                    land.graded());
+                    mostOff(land, site));
             expect(helper, stretch >= LEAST_SEEN, "seed %s: only %s blocks of road have it in sight", seed, stretch);
             seenWell += stretch >= SEEN_FOR ? 1 : 0;
         }
@@ -275,21 +275,26 @@ public class CrashedLanderTest {
                     }
                 }
             }
+        }
+        int off = mostOff(land, site);
+        expect(helper, off <= MOST_OFF, "seed %s: its ground is up to %s off its level", seed, off);
+        return site;
+    }
+
+    /** How far the ground the site levels lies above or below its level, at most. */
+    private static int mostOff(Land land, CrashSite site) {
+        int most = 0;
+        for (BoundingBox area : site.areas()) {
             for (int x = area.minX(); x <= area.maxX(); x += 5) {
                 for (int z = area.minZ(); z <= area.maxZ(); z += 5) {
-                    int off = Math.abs(land.ground().applyAsInt(x, z) - y);
-                    expect(
-                            helper,
-                            off <= MOST_OFF,
-                            "seed %s: its ground is %s off its level at %s, %s",
-                            seed,
-                            off,
-                            x,
-                            z);
+                    most = Math.max(
+                            most,
+                            Math.abs(
+                                    land.ground().applyAsInt(x, z) - site.foot().getY()));
                 }
             }
         }
-        return site;
+        return most;
     }
 
     /** How many columns off the nearest of {@code areas} a column is, along the longer side: 0 in one. */
