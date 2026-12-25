@@ -233,12 +233,12 @@ The Retained work the lines under the Company's sign and never act (LORE section
 
 #### The Hush
 
-Layer 3, the Quiet. The Sleeper's. On foot, then a tow. **Guards:** the Badger wreck, grown into a shrine.
+Layer 3, the Quiet. The Sleeper's. On foot, then a tow. **Guards:** the Badger wreck, grown into a shrine. Built ([#920](https://github.com/pkeppeler/deepcharter/issues/920), numbers and decisions in [mechanics.md](design/mechanics.md#the-hush-920-a)).
 
-- A pale membrane spread across the cathedral roof: the reason sound dies there. Every noise shows as a ripple across it, and it lowers toward the loudest. What it reaches it holds and crushes slowly (health on foot, hull in a pod).
-- Cut the Badger free of the growth on foot, hook the tow line, then tow it out under the Hush. The winch is loud, so someone throws decoys or sets fused charges far off to pull it away. A charge into its lowered body makes it recoil for a while.
-- **Solo:** fused charges and thrown decoys on timers; slower, but it works.
-- **Ends** when the Badger leaves the Quiet. The Hush stays. **Reward:** the Badger and its operator seat.
+- A pale membrane spread under the cathedral roof: the reason sound dies there. Every noise shows as a ripple across it, always. The first cut at the Badger's growth wakes it, and it lowers toward the loudest. What it reaches it holds and crushes slowly (health on foot, hull in a pod), until it hears nothing. Rock overhead keeps it off.
+- Cut the Badger free of the growth on foot, hook the tow line, then tow it out up through the Hush. Decoys draw it off, but it smothers one it lies on. A charge set far off calls it away; a charge into its lowered body makes it recoil, deaf for a while.
+- **Solo:** decoys and a charge, thrown between cuts.
+- **Ends** when the Badger leaves the Quiet. The Hush stays, and never lowers for that charter again. **Reward:** the Badger and its operator seat.
 
 #### The Undertow
 

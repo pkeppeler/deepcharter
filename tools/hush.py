@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Writes the Hush's skin (#920): the membrane's texture and the glowmask of its veins. PROTOTYPE of three looks."""
+"""Writes the Hush's skin (#920): the membrane's texture and the glowmask of its veins, 16 blocks a side and tiling, in
+each of the looks of the concept stills.
+
+Usage:
+  tools/py tools/hush.py           write the files into src/main/resources
+  tools/py tools/hush.py --check   exit 1 if a written file differs from what this script makes
+
+The files are seeded and the same on every run. The renderer multiplies them by theme/hush.json.
+"""
+import argparse
 import math
 import random
 import sys
@@ -7,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pngio  # noqa: E402
+from stable_floats import stable  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src/main/resources/assets/deepcharter/textures/entity"
@@ -60,15 +70,21 @@ def mix(a, b, t):
     return tuple(p + (q - p) * t for p, q in zip(a, b))
 
 
-def write(name, texel):
+def level(share):
+    """A channel's byte. The share is rounded first, so that the last digit of a sine or a root cannot tip a byte."""
+    return round(255 * clamp(stable(share)))
+
+
+def textures(name):
+    """The skin and the glowmask of a look, as PNG bytes."""
+    texel = LOOKS[name]()
     skin, glow = bytearray(), bytearray()
     for y in range(N):
         for x in range(N):
             s, g = texel((x + 0.5) / N, (y + 0.5) / N)
-            skin += bytes(round(255 * clamp(c)) for c in s)
-            glow += bytes(round(255 * clamp(c)) for c in g)
-    (OUT / f"hush_{name}.png").write_bytes(pngio.encode(pngio.Rgba(N, N, bytes(skin))))
-    (OUT / f"hush_{name}_glowmask.png").write_bytes(pngio.encode(pngio.Rgba(N, N, bytes(glow))))
+            skin += bytes(level(c) for c in s)
+            glow += bytes(level(c) for c in g)
+    return [pngio.encode(pngio.Rgba(N, N, bytes(sheet))) for sheet in (skin, glow)]
 
 
 WARP = [lattice(6, 1), lattice(6, 2), lattice(14, 3), lattice(14, 4)]
@@ -93,7 +109,7 @@ def caul():
         m = 0.65 * value(mott, u, v) + 0.35 * value(fine, u, v)
         color = mix((0.60, 0.60, 0.58), (0.90, 0.88, 0.82), m)
         color = mix(color, (0.46, 0.50, 0.56), 0.55 * vein)
-        return (*color, 0.62 + 0.22 * m + 0.2 * vein), (0.62, 0.9, 1.0, vein ** 1.5)
+        return (*color, 0.62 + 0.22 * m + 0.2 * vein), (0.62, 0.9, 1.0, math.pow(vein, 1.5))
     return texel
 
 
@@ -131,5 +147,31 @@ def drum():
     return texel
 
 
-for name, make in (("caul", caul), ("shroud", shroud), ("drum", drum)):
-    write(name, make())
+LOOKS = {"caul": caul, "shroud": shroud, "drum": drum}
+
+
+def build():
+    files = {}
+    for name in LOOKS:
+        files[OUT / f"hush_{name}.png"], files[OUT / f"hush_{name}_glowmask.png"] = textures(name)
+    return files
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="fail if a written file differs from what this script makes")
+    args = parser.parse_args(argv)
+    stale = []
+    for path, data in build().items():
+        if not args.check:
+            path.write_bytes(data)
+        elif pngio.stale(path, data):
+            stale.append(path.relative_to(ROOT))
+    if stale:
+        print("stale, run tools/py tools/hush.py: " + ", ".join(str(p) for p in stale), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

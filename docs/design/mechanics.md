@@ -3418,7 +3418,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Decisions (A).**
 - The flare is a block, not an entity with a virtual light: the light engine and every light rule see it with no special case, and a scheduled tick puts it out through an unload. Its reach for pods is the one part a block cannot carry (a pod's lights are not block light), so `DrawSources` holds it, and only counts it while the block still stands ([ADR 0078](../adr/0078-draw-sources-are-the-one-place-thrown-things-speak-to-creatures.md)).
-- The decoy's hook is `DrawSources.noiseTarget(level, from, drillAt)`: `Drifter.steer` calls it, so the decoy is on sale (#975); the Listeners and the Hush add their own call when they land.
+- The decoy's hook is `DrawSources.noiseTarget(level, from, drillAt)`: `Drifter.steer` calls it, so the decoy is on sale (#975); the Hush makes its own (#920), and the Listeners add theirs when they land.
 - A flare that finds no footing goes out and is given back, with a message: a throw into a flooded bore is a lesson, not a loss.
 - Friendly fire is deliberate. A thrown charge hurts the thrower and their own charter's crew (the fuse and the GET CLEAR bar warn them), and other players only where the server allows PvP. It never hurts a pod that another charter owns; an unowned pod and one of the thrower's charter are hurt as the pod's own charge hurts them.
 - A thrown charge clears rock only where its column holds Densestone, the pod's own rule, kept in one place in `PodCharge`: otherwise a $65 throw would be dynamite that outranges the seat.
@@ -4134,13 +4134,12 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Ladder.** The chassis is the mastery rung of the drill: a Badger's slab is wider and quicker than any part makes a Prospector's. The Prospector keeps a niche as the cheaper spare and the spotter.
 
-**Trade-offs.** The restore's price and the trip down to the Quiet; a wider ring of lining per step; a wider bore that lava and gas find more often; and the Hush (#920) over the wreck once it lands.
+**Trade-offs.** The restore's price and the trip down to the Quiet; a wider ring of lining per step; a wider bore that lava and gas find more often; and [the Hush](#the-hush-920-a) over the wreck.
 
 **Knobs.** `Chassis.BADGER` (seats, cap, size), `BadgerTuning.drillTimeShare`, `HangarTuning.restoreCosts` ("badger"), `BadgerShrine` (`MIN_RADIUS`, `MAX_RADIUS`, the offering), the shrine's layout in `BadgerShrineFeature`, the look in `tools/pod_concepts.py` and `pod/badger.json`.
 
 **Open questions.**
 - No Note leads to the shrine yet: a lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat. Until then the wreck locator is what finds it ([The wreck locator](#the-wreck-locator-1676-user-decision-and-a)).
-- Until #920 the wreck is reachable with no boss fight.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
 
@@ -4218,6 +4217,51 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 **Knobs.** `HangarTuning.repaintPrice`; the colours in `theme/pod.json`.
 
 **Open questions.** Chat and action-bar lines name pods in plain text, since the server does not know the theme's colours; a pack-independent tint would need the colours on the server.
+
+## The Hush (#920, A)
+
+**Problem.** The Badger lay in its shrine for whoever walked up with a tow line. CREATURES section 6 sets the Quiet's boss over it: a pale membrane across the cavern's roof that hears, lowers toward the loudest thing and crushes what it reaches. It is the first boss, so it also has to teach what a boss is here: driven off, never killed, and a gate on the ladder, not on the depth.
+
+**The skin.** It has no blocks and no entity. `HushShape` is a height over every column of the Quiet, the same numbers on the server, which decides what it touches, and on the client, which draws it: tendons on a jittered lattice, a sag between them, and a lobe drawn down out of it. It hangs a mean 48 rows over the zone's lowest row, about 29 over the shrine's floor, because the Quiet's fog closes at 48 blocks: a skin at the roof, 62 up, would never be seen. It is over the whole Quiet. A pod or a person passes through it where it rests.
+
+**What it hears.** Every noise in the Quiet shows as a ripple across the skin over it, whether or not the Hush is awake, so a crew has seen what ripples before anything comes down.
+
+| Noise | Loudness |
+|---|---|
+| A step (none for one who sneaks or stands) | 6 |
+| A sprint | 18 |
+| A pod under its pilot's hand | 26 |
+| A cut at the growth | 30 |
+| A pod that tows | 44 |
+| A drill | 50 |
+| A decoy, a tether's winch | 60, and before all of these |
+| A charge | 100, looked for over 8 s, and before a decoy |
+
+Each block across the floor from the tip takes 0.4 off. It goes to the loudest that is left, faster the louder it is: at a decoy's loudness 5.6 blocks a second across and 3.4 down, at a step's about 40% of that. Rock over a noise stops it: it comes down onto the rock.
+
+**What it does.** Its tip holds what it reaches. A person is slowed as a Retained's grip slows them, and after a second and a half loses 1.5 health a second; a pod is pinned, and loses 3% of its hull a second. It lets go when it has heard nothing for 2.5 seconds: stand still, or take your hands off the controls. Nothing is lost before it has said "It is over you", with its sound, and closed.
+
+**The ladder.**
+1. By hand: silence. Sneak, stand still, let go of the keys.
+2. The thrown kit: a decoy draws it off, but sound dies under it, so it smothers one it has lain on for 8 seconds. A charge set far off calls it away; one within 5 blocks of its lowered body makes it recoil, up and deaf for 20 seconds.
+3. The Badger's operator (#923), who fires charges at range, for the crews who come after: the first Badger is won by hand.
+
+**The Badger grown in.** Eight strands run from the wreck up into the skin. Each takes 5 blows on the wreck, from anyone on foot, one every three quarters of a second for each person. A grown-in wreck takes no line (`PodTowing.Refusal.GROWN_IN`). The first cut wakes the Hush.
+
+**Once for a charter.** Whether it is awake and how much is cut are the wreck's own saved state (`PodGrowth`), and the charters that are done with it are the world's (`HushData`). So whoever dies, leaves or logs out, whatever pod is wrecked under it, and however often the server stops, the same wreck lies there, as cut as it was, for that charter or the next. It ends when the Badger leaves the Quiet, up or down: every charter with someone within 72 blocks, and the tower's, is done with it. A world whose Badger left the shrine before this, or was handed out by a later start, has no growth and wakes nothing.
+
+**Scaling.** One charge drives it off one person with one pod. Each pod past the first asks half a charge more and each person on foot past the first a quarter, both counted to 8.
+
+**Trade-offs.** The cuts are loud and take 30 seconds alone; decoys cost $25 each and buy about 15 seconds. Leaving is up through the skin, so the tow has to be timed against a recoil or a decoy.
+
+**Pacing.** *Measured*: `HushSoloTest` plays it with one mock player, a Prospector and store goods alone, every step through the item or the pod's keys: 45 seconds, 3 decoys and 1 charge ($140), nothing lost. That player never misses, never looks for anything and starts beside the wreck. *Modelled*: a person needs two to three times that, near the three minutes and $230 the thrown kit was priced for ([The thrown kit](#the-thrown-kit-985-a)).
+
+**Knobs.** `HushTuning`; the look in `theme/hush.json` and `tools/hush.py`; the sounds in `tools/sounds/recipes.py` (`hush_*`).
+
+**Decisions (A).**
+- No entity and no blocks ([ADR 0262](../adr/0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md)): the cost does not grow with the cavern.
+- The passive listener hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
+- It pays nothing but the Badger.
 
 ## Passive listening (#1028, A)
 

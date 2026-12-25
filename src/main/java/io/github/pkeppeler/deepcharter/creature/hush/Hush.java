@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
+import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.HashMap;
@@ -72,6 +73,9 @@ public final class Hush {
             }
         });
         PodEvents.AFTER_TICK.register(Hush::tick);
+        PodListening.VOICES.register(level -> FIGHTS.values().stream()
+                .flatMap(fight -> fight.voice(level).stream())
+                .toList());
         PodCharge.BLASTED.register(Hush::blasted);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> strike(player, entity));
         OreEncumbrance.EXTRA_MASS.register(

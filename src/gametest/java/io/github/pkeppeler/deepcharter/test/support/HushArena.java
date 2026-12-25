@@ -31,7 +31,7 @@ public final class HushArena {
     public static final int APART = 128;
 
     /** How far over the Quiet's lowest row the floor lies: about the shrine's. */
-    private static final int FLOOR = 19;
+    private static final int ROWS_UP = 19;
     /** Rows of air over the resting skin's mean height: more than any tendon rises. */
     private static final int OVER_SKIN = 15;
 
@@ -67,7 +67,7 @@ public final class HushArena {
         ServerLevel level = TestLayers.level(helper, HushShape.LAYER);
         int y = Zones.span(TestLayers.band(level, HushShape.LAYER), HushShape.ZONE)
                         .low()
-                + FLOOR;
+                + ROWS_UP;
         BlockPos floor = new BlockPos(X, y, Z + index * APART);
         List<BlockPos> chunks = new ArrayList<>();
         for (int dx = -1; dx <= 1; dx++) {

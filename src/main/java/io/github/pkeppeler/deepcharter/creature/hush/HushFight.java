@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -15,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -28,6 +30,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -40,7 +43,12 @@ final class HushFight {
     static final ResourceKey<DamageType> CRUSHED =
             ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hush"));
 
+    /** What the fossil sensor names it by. */
+    private static final Identifier KIND = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hush");
+
     private static final int TICKS_PER_SECOND = 20;
+    /** Ticks between two tellings of what lets go of the held. */
+    private static final int TELL_AGAIN_TICKS = 60;
     /** Share of the way down it comes while its tip is still off to the side of the noise. */
     private static final double STALKING = 0.55;
     /** Blocks over a head at which the person under the tip is told, and ticks before they are told again. */
@@ -79,12 +87,24 @@ final class HushFight {
     private long lastStruck = Long.MIN_VALUE / 2;
 
     private final UUID badgerId;
+    private final ResourceKey<Level> level;
+    /** Whether the tip has moved this tick. */
+    private boolean moving;
+
     private Vec3 badgerAt;
     private Map<UUID, Held> held = new HashMap<>();
     private final Map<UUID, Long> warned = new HashMap<>();
     private HushShape.Lobe sent = HushShape.Lobe.NONE;
 
+    /** What a passive listener hears of it: the tip, while it moves. */
+    Optional<PodListening.Voice> voice(ServerLevel in) {
+        return in.dimension().equals(level) && moving
+                ? Optional.of(new PodListening.Voice(badgerId, KIND, new Vec3(x, rest - depth, z)))
+                : Optional.empty();
+    }
+
     HushFight(PodEntity badger) {
+        level = badger.level().dimension();
         badgerId = badger.getUUID();
         badgerAt = badger.position();
         x = badgerAt.x;
@@ -119,7 +139,9 @@ final class HushFight {
         if (now % tuning.lookTicks() == 0) {
             listen(level, now);
         }
+        HushShape.Lobe before = lobe();
         move(now, tuning);
+        moving = !before.equals(lobe());
         smother(level, now);
         if (now >= deafUntil) {
             grip(level, now);
@@ -247,7 +269,11 @@ final class HushFight {
         Set<Entity> seen = new HashSet<>();
         for (ServerPlayer player : level.players()) {
             Entity body = player.getRootVehicle();
-            if (player.isSpectator() || player.isCreative() || !near(badgerAt, body.position()) || !seen.add(body)) {
+            if (player.isSpectator()
+                    || player.isCreative()
+                    || !player.isAlive()
+                    || !near(badgerAt, body.position())
+                    || !seen.add(body)) {
                 continue;
             }
             double reach = HushTuning.DEFAULT.tipRadius() + body.getBbWidth() / 2;
@@ -261,8 +287,10 @@ final class HushFight {
                 Held before = held.get(body.getUUID());
                 Held after = before == null ? new Held(0, body.position()) : new Held(before.ticks() + 1, before.at());
                 still.put(body.getUUID(), after);
-                if (before == null) {
+                if (after.ticks() % TELL_AGAIN_TICKS == 0) {
                     tell(body, pod ? "hush_holds_pod" : "hush_holds");
+                }
+                if (before == null) {
                     HushSync.sound(level, DeepSound.CREATURE_HUSH_HOLD, body.position(), 1, 1);
                 }
                 crush(level, body, after.ticks());

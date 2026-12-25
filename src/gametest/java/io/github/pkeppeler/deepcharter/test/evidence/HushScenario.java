@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
@@ -48,6 +47,7 @@ public class HushScenario extends EvidenceScenario {
     /** Where the Prospector waits, blocks east of the wreck, under the bore. */
     private static final int POD_EAST = 9;
 
+    private static final int LIGHT_RADIUS = 4;
     private static final int LONGEST_TICKS = 1200;
 
     private Vec3 middle = Vec3.ZERO;
@@ -71,12 +71,14 @@ public class HushScenario extends EvidenceScenario {
         }
     }
 
-    /** The shrine as the world makes it. SHORTCUT: the crew's bore and its pod are set down beside it. */
+    /**
+     * The shrine as the world makes it. SHORTCUT: the crew's bore and its pod are set down beside it, and
+     * it has no charter, whose transmissions would cover the view.
+     */
     private void stage(ClientGameTestContext context, TestSingleplayerContext game) {
         middle = game.getServer().computeOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.getInventory().clearContent();
-            Charters.found(server, player.getUUID(), "Pell, Orrin and Dace");
             ServerLevel level = TestLayers.level(server, BadgerShrine.LAYER);
             ChunkPos site = BadgerShrine.chunk(level.getSeed());
             for (int dx = -4; dx <= 4; dx++) {
@@ -99,10 +101,14 @@ public class HushScenario extends EvidenceScenario {
         });
         look(game, at(-7, 7), middle.add(2, 14, -2));
         ClientWait.arrived(context, game.getServer());
+        ClientWait.lightSettled(
+                context, game.getServer(), BadgerShrine.LAYER, (int) middle.x + POD_EAST, (int) middle.z, LIGHT_RADIUS);
         context.waitTicks(SETTLE_TICKS); // tick-wait: the shrine's chunks tick, and its wreck with them
         game.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.setGameMode(GameType.SURVIVAL);
+            player.getInventory().clearContent();
+            player.setHealth(player.getMaxHealth());
             ServerLevel level = player.level();
             PodEntity wreck = level.getEntitiesOfClass(
                             PodEntity.class,
@@ -120,6 +126,7 @@ public class HushScenario extends EvidenceScenario {
             tower = pod.getUUID();
         });
         context.waitTicks(20); // tick-wait: the pod reaches the client
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
     }
 
     private void rest(ClientGameTestContext context, TestSingleplayerContext game) {
@@ -205,6 +212,7 @@ public class HushScenario extends EvidenceScenario {
         look(game, at(3.5, 5), at(-9, 7).add(0, 12, 0));
         hold(context, 95);
         screenshot(context, "hush-7-a-charge-drives-it-up");
+        ClientWait.arrived(context, game.getServer());
         game.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             PodEntity pod = TestEntities.require(player.level(), tower, PodEntity.class);

@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.LEFT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.RIGHT;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
@@ -14,7 +15,9 @@ import io.github.pkeppeler.deepcharter.creature.hush.HushRipplePayload;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
+import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -25,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.HushArena;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -34,15 +38,21 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Server GameTests for the Hush (#920): what wakes it, what it goes to, what it does to what it reaches, what makes it
  * let go, and what ends it. Each runs in a hall of its own ({@link HushArena}), under the real skin's height.
  */
 public class HushTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(HushTest.class);
     private static final HushTuning TUNING = HushTuning.DEFAULT;
     /** Ticks the skin may take to come down on a noise and more. */
     private static final int DOWN_TICKS = 900;
+
+    private static final int COST_HALL = 10;
+    private static final int COST_ROUNDS = 2000;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2 * DOWN_TICKS;
 
@@ -54,7 +64,8 @@ public class HushTest {
 
     private static CharterId found(MockPlayer person) {
         MinecraftServer server = person.player().level().getServer();
-        Charters.found(server, person.player().getUUID(), "Hush Crew");
+        Charters.found(
+                server, person.player().getUUID(), person.player().getName().getString() + " and Co");
         return Charters.charterOfOrThrow(server, person.player().getUUID())
                 .orElseThrow()
                 .id();
@@ -313,13 +324,16 @@ public class HushTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void theBadgerOutOfTheQuietEndsItOnceForTheCharter(GameTestHelper helper) {
         MockPlayer[] person = {null};
-        CharterId[] charter = {null};
+        MockPlayer[] second = {null};
+        CharterId[] charter = {null, null};
         HushArena.start(
                 helper,
                 6,
                 arena -> {
                     person[0] = arena.person("HushVictor", 0, 6);
                     charter[0] = found(person[0]);
+                    second[0] = arena.person("HushSecond", 0, -6);
+                    charter[1] = found(second[0]);
                     arena.wake();
                 },
                 arena -> {
@@ -336,6 +350,10 @@ public class HushTest {
                         }
                         case 10 -> {
                             expect(helper, HushData.hasBeaten(server, charter[0]), "the charter is done with it");
+                            expect(
+                                    helper,
+                                    HushData.hasBeaten(server, charter[1]),
+                                    "so is the other charter that was in the fight");
                             expect(helper, !PodGrowth.of(arena.badger()).awake(), "it sleeps again");
                             expect(helper, told(person[0], "hush_over"), "the crew is told");
                             arena.badger().setPos(arena.at(0, 0));
@@ -393,12 +411,187 @@ public class HushTest {
                 PodGrowth.set(arena.badger(), PodGrowth.State.NONE);
                 expect(
                         helper,
-                        arena.badger().getAttached(PodGrowth.STATE)
-                                instanceof io.github.pkeppeler.deepcharter.attachment.Versioned.Unreadable<?>,
+                        arena.badger().getAttached(PodGrowth.STATE) instanceof Versioned.Unreadable<?>,
                         "what cannot be read is kept as it is");
                 arena.succeed();
             }
         });
+    }
+
+    /**
+     * What the Hush costs a server tick with four people under it, two of them in pods, while it is awake: the ticks of
+     * every listener it hangs on, with it and without. Logged for the PR; the bound is far over it, to catch a scan.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itCostsAServerTickLittleWithFourUnderIt(GameTestHelper helper) {
+        List<MockPlayer> four = new ArrayList<>();
+        HushArena.start(
+                helper,
+                COST_HALL,
+                arena -> {
+                    for (int i = 0; i < 4; i++) {
+                        four.add(arena.person("HushCost" + i, 6 + i, 6 - 3 * i));
+                    }
+                    for (int i = 0; i < 2; i++) {
+                        PodEntity pod = arena.pod(PodRegistry.POD, -9, 5 - 10 * i);
+                        expect(helper, four.get(i).player().startRiding(pod), "the pilot boards");
+                    }
+                    arena.wake();
+                },
+                arena -> {
+                    four.get(0).setInput(LEFT);
+                    four.get(1).setInput(RIGHT);
+                    arena.pace(four.get(2).player(), 6, 6);
+                    arena.pace(four.get(3).player(), 9, -6);
+                    if (arena.ticks() < 100) {
+                        return;
+                    }
+                    double awake = microsATick(arena);
+                    PodGrowth.set(arena.badger(), PodGrowth.State.NONE);
+                    double asleep = microsATick(arena);
+                    LOGGER.info(
+                            "[hush] a server tick of the wreck's listeners with four people under it: {} us awake, {} us asleep",
+                            String.format("%.1f", awake),
+                            String.format("%.1f", asleep));
+                    expect(helper, awake < 1000, "a tick of the fight took %.0f us", awake);
+                    arena.succeed();
+                });
+    }
+
+    /** The mean microseconds of the listeners of the wreck's tick, over enough of them to be steady. */
+    private static double microsATick(HushArena arena) {
+        for (int i = 0; i < COST_ROUNDS; i++) {
+            PodEvents.AFTER_TICK.invoker().afterTick(arena.badger());
+        }
+        long start = System.nanoTime();
+        for (int i = 0; i < COST_ROUNDS; i++) {
+            PodEvents.AFTER_TICK.invoker().afterTick(arena.badger());
+        }
+        return (System.nanoTime() - start) / 1000.0 / COST_ROUNDS;
+    }
+
+    /** Runs a hall where it holds a walker, and then {@code held} on each tick after, with the ticks since. */
+    private static void whenHeld(
+            GameTestHelper helper, int hall, String name, TriConsumer<HushArena, MockPlayer, Integer> held) {
+        MockPlayer[] walker = {null};
+        int[] heldAt = {-1};
+        HushArena.start(
+                helper,
+                hall,
+                arena -> {
+                    walker[0] = arena.person(name, 8, 0);
+                    arena.wake();
+                },
+                arena -> {
+                    if (heldAt[0] >= 0) {
+                        held.accept(arena, walker[0], arena.ticks() - heldAt[0]);
+                        return;
+                    }
+                    arena.pace(walker[0].player(), 8, 0);
+                    if (Hush.isHeld(walker[0].player())) {
+                        heldAt[0] = arena.ticks();
+                    }
+                    expect(helper, arena.ticks() < DOWN_TICKS, "it should hold the walker, it is at %s", arena.lobe());
+                });
+    }
+
+    /** One who dies in its hold is let go of, and so is one who logs out. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itLetsGoOfTheDead(GameTestHelper helper) {
+        whenHeld(helper, 11, "HushDead", (arena, walker, since) -> {
+            if (since == 1) {
+                walker.player().setHealth(0);
+            } else if (since == 3) {
+                expect(helper, !Hush.isHeld(walker.player()), "the dead are not held");
+                arena.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itLetsGoOfOneWhoLogsOut(GameTestHelper helper) {
+        whenHeld(helper, 12, "HushQuitter", (arena, walker, since) -> {
+            if (since == 1) {
+                walker.leave();
+            } else if (since == 3) {
+                expect(helper, !Hush.isHeld(walker.player()), "one who left is not held as they come back");
+                arena.succeed();
+            }
+        });
+    }
+
+    /** A crewmate's decoy draws it off someone it holds, who may go on struggling. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDecoyDrawsItOffOneItHolds(GameTestHelper helper) {
+        whenHeld(helper, 13, "HushSaved", (arena, walker, since) -> {
+            arena.pace(walker.player(), 8, 0);
+            walker.player().setHealth(walker.player().getMaxHealth());
+            if (since == 5) {
+                DrawSources.addDecoy(
+                        arena.level(), arena.at(-10, 0), 40, arena.level().getGameTime() + DOWN_TICKS);
+            } else if (since > 5 && !Hush.isHeld(walker.player())) {
+                expect(helper, since < 60, "it took %d ticks to go", since);
+                arena.succeed();
+            }
+            expect(helper, since < 200, "the decoy should draw it off");
+        });
+    }
+
+    /** One who only falls or sinks makes no step: the held need not have ground under them to be silent. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itDoesNotHearAFall(GameTestHelper helper) {
+        MockPlayer[] falling = {null};
+        HushArena.start(
+                helper,
+                14,
+                arena -> {
+                    falling[0] = arena.person("HushFaller", 6, 0);
+                    arena.wake();
+                },
+                arena -> {
+                    Vec3 at = arena.at(6, 0);
+                    falling[0].player().setPos(at.x, at.y + 20 - arena.ticks() % 100 * 0.2, at.z);
+                    if (arena.ticks() == 200) {
+                        expect(helper, arena.lobe().depth() == 0, "it came down %s on a fall", arena.lobe());
+                        arena.succeed();
+                    }
+                });
+    }
+
+    /** It lies on a decoy beside an empty pod and leaves the pod whole; a listener hears the tip while it moves. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void itLeavesAnEmptyPodBeAndAListenerHearsItMove(GameTestHelper helper) {
+        PodEntity[] parked = {null};
+        boolean[] voiced = {false};
+        HushArena.start(
+                helper,
+                15,
+                arena -> {
+                    parked[0] = arena.pod(PodRegistry.POD, -9, 0);
+                    arena.person("HushWitness", 10, 0);
+                    DrawSources.addDecoy(
+                            arena.level(), arena.at(-9, 1), 40, arena.level().getGameTime() + DOWN_TICKS);
+                    arena.wake();
+                },
+                arena -> {
+                    boolean voice = PodListening.VOICES.invoker().voices(arena.level()).stream()
+                            .anyMatch(heard -> heard.id().equals(arena.badger().getUUID()));
+                    voiced[0] |= voice;
+                    if (arena.tipOverFloor() < 2) {
+                        expect(helper, voiced[0], "what moves is heard");
+                        expect(
+                                helper,
+                                !Hush.isHeld(parked[0]) && parked[0].hull() == parked[0].maxHull(),
+                                "an empty pod is left be");
+                        arena.succeed();
+                    }
+                    expect(helper, arena.ticks() < DOWN_TICKS, "it should reach the decoy, it is at %s", arena.lobe());
+                });
+    }
+
+    @FunctionalInterface
+    private interface TriConsumer<A, B, C> {
+        void accept(A a, B b, C c);
     }
 
     /** It takes one charge to drive it off one person or one pod, and more for more of either, up to eight. */

@@ -85,6 +85,16 @@ public final class HushRenderer {
         Optional<LayerChain.Band> band = LayerChain.layerAt(level, Mth.floor(camera.y));
         double rest = HushShape.restHeight(band.orElseThrow());
         float partial = context.levelState().worldPartialTicks;
+        List<Sheet> sheets = sheets(level, camera, rest, partial);
+        RenderType skinType = RenderTypes.entityTranslucentEmissive(texture(""));
+        RenderType glowType = RenderTypes.entityTranslucentEmissive(texture("_glowmask"));
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), skinType, sheets.getFirst());
+        context.submitNodeCollector().order(1).submitCustomGeometry(context.poseStack(), glowType, sheets.getLast());
+        HushTendons.submit(context, level, camera, rest, partial, skinType);
+    }
+
+    /** The skin round {@code camera} and its veins, worked out for this frame. */
+    private static List<Sheet> sheets(ClientLevel level, Vec3 camera, double rest, float partial) {
         List<HushShape.Lobe> lobes = ClientHush.lobes(partial);
         List<ClientHush.Ripple> ripples = ClientHush.ripples();
         int cx = (int) Math.round(camera.x / STEP);
@@ -105,13 +115,15 @@ public final class HushRenderer {
                 GLOW[i * SIDE + j] = (float) (lit + wave);
             }
         }
-        Sheet skin = new Sheet(level, camera, cx, cz, false);
-        Sheet veins = new Sheet(level, camera, cx, cz, true);
-        RenderType skinType = RenderTypes.entityTranslucentEmissive(texture(""));
-        RenderType glowType = RenderTypes.entityTranslucentEmissive(texture("_glowmask"));
-        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), skinType, skin);
-        context.submitNodeCollector().order(1).submitCustomGeometry(context.poseStack(), glowType, veins);
-        HushTendons.submit(context, level, camera, rest, partial, skinType);
+        return List.of(new Sheet(level, camera, cx, cz, false), new Sheet(level, camera, cx, cz, true));
+    }
+
+    /** Works out and writes a frame's sheets round {@code camera} into {@code out}. */
+    // test-seam: HushClientTest counts and times what a frame writes, which no draw call hands back
+    public static void write(ClientLevel level, Vec3 camera, double rest, VertexConsumer out) {
+        for (Sheet sheet : sheets(level, camera, rest, 1f)) {
+            sheet.render(new PoseStack().last(), out);
+        }
     }
 
     /** How high the crests of {@code ripples} stand at (x, z), and how brightly: 0 where none passes. */
