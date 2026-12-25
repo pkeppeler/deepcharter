@@ -25,6 +25,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+from stable_floats import stable  # noqa: E402
+
 ROOT = HERE.parent.parent
 ASSETS = ROOT / "src/main/resources/assets/deepcharter"
 MODELS = ASSETS / "models/block/giant"
@@ -92,7 +96,8 @@ def full_row(piece: str) -> bool:
 
 
 def r(value: float) -> float:
-    return round(value, 4)
+    # Twice: the last digit libm rounds is gone before a value near a tie at 4 places, and a tiny negative is not -0.0.
+    return stable(round(stable(value), 4))
 
 
 def rod(x0: float, y0: float, x1: float, y1: float, w0: float, w1: float, texture: str, *, emission: int = 0,
