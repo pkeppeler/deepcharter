@@ -21,7 +21,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Evidence scenario "columnar-surfaces" (#504): layer 3's rock where it is open, by lamp. A generated cavern's wall, a
- * shaft cut through solid basalt with ore in it, that shaft flooded, the thin rock between two shafts, and a shaft down
+ * shaft cut through solid basalt with ore in it, that shaft flooded, the thin rock between two shafts, a shaft in the Spore
+ * Fields, and a shaft down
  * through layer 3's floor into layer 4's top. It logs the faces each view's rock is drawn with.
  */
 public class ColumnarSurfacesScenario extends EvidenceScenario {
@@ -83,6 +84,20 @@ public class ColumnarSurfacesScenario extends EvidenceScenario {
             }
         });
         view(context, server, "flooded", inShaft, Vec3.atCenterOf(foot).add(-2, 4.6, 1.2));
+        BlockPos lower = server.computeOnServer(minecraftServer -> {
+            ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
+            BlockPos at = foot.atY(ColumnarScene.sporeFields(level));
+            shaft(level, at);
+            return at;
+        });
+        Vec3 inSpores = Vec3.atBottomCenterOf(lower).add(0.9, 5.6, -0.9);
+        lamp(server, inSpores);
+        view(
+                context,
+                server,
+                "shaft-spore-fields",
+                inSpores,
+                Vec3.atCenterOf(lower).add(-2, 4.6, 1.2));
         seam(context, server, corner);
     }
 

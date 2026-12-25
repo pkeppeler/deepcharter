@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -36,7 +38,9 @@ import org.jspecify.annotations.Nullable;
 public final class ColumnarScene {
     public static final int LAYER = 3;
     /** The zone the rooms are cut in: the Garden, whose basalt has its home colour. */
-    private static final int ZONE = 0;
+    private static final int GARDEN = 0;
+
+    private static final int SPORE_FIELDS = 1;
     /** The room, in blocks from its low corner: the wall stands across it at {@link #WALL_Z}, up to two blocks deep. */
     private static final int WIDTH = 9;
 
@@ -65,8 +69,14 @@ public final class ColumnarScene {
     /** The low corner of the room, near the world spawn, whose columns are generated already. */
     public static BlockPos corner(ServerLevel level) {
         BlockPos spawn = level.getServer().getRespawnData().globalPos().pos();
-        Zones.Span span = Zones.span(TestLayers.band(level, LAYER), ZONE);
+        Zones.Span span = Zones.span(TestLayers.band(level, LAYER), GARDEN);
         return new BlockPos(spawn.getX() + FROM_SPAWN, (span.low() + span.high()) / 2, spawn.getZ() + FROM_SPAWN);
+    }
+
+    /** The middle row of the zone under the room's, whose basalt has a cast of its own. */
+    public static int sporeFields(ServerLevel level) {
+        Zones.Span span = Zones.span(TestLayers.band(level, LAYER), SPORE_FIELDS);
+        return (span.low() + span.high()) / 2;
     }
 
     /** Cuts the room: dark on the camera's side of the wall and round it, magenta and lit behind it. */
@@ -216,16 +226,21 @@ public final class ColumnarScene {
 
     /** The faces one block is drawn with where it stands. */
     public static int facesAt(Minecraft client, ClientLevel level, BlockPos pos, BlockState state) {
+        return colours(client, level, pos, state).size();
+    }
+
+    /** The colour each face of one block is multiplied by where it stands, one entry a face drawn. */
+    public static List<Integer> colours(Minecraft client, ClientLevel level, BlockPos pos, BlockState state) {
         BlockStateModel model = client.getModelManager().getBlockStateModelSet().get(state);
         Predicate<@Nullable Direction> culled =
                 side -> side != null && !Block.shouldRenderFace(state, level.getBlockState(pos.relative(side)), side);
-        int[] faces = {0};
+        List<Integer> colours = new ArrayList<>();
         QuadEmitter emitter = Renderer.get().quadEmitter(quad -> {
             if (!culled.test(quad.cullFace())) {
-                faces[0]++;
+                colours.add(quad.color(0));
             }
         });
         model.emitQuads(emitter, level, pos, state, RandomSource.create(state.getSeed(pos)), culled);
-        return faces[0];
+        return colours;
     }
 }

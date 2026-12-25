@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory;
  * lit magenta, and no pixel of that colour may reach the camera, straight on or along the wall: generated columns one
  * and two blocks thick, the core a drill leaves between two shafts, blocks that meet only along an edge, and columns
  * beside ore and a placed block, dry, flooded, and by ambient light. The wall with a block taken out is the control. The
- * core a shaft lays open shows columns, and one inside the rock draws nothing.
+ * core a shaft lays open shows columns, in its zone's colour, and one inside the rock draws nothing.
  */
 public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarSurfacesClientTest.class);
@@ -62,6 +62,7 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
                 leaks(context, server, corner, Wall.COLUMNS_ONE_DEEP, "-night-vision", faults);
                 control(context, server, corner);
                 shaftShowsColumns(context, server, corner, faults);
+                shaftKeepsItsZonesColour(context, server, corner, faults);
                 ClientChecks.require(faults.isEmpty(), "layer 3's rock: " + String.join("; ", faults));
             });
         }
@@ -110,6 +111,44 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         if (buried != 0) {
             faults.add("a core inside the rock draws " + buried + " faces");
         }
+    }
+
+    /** A shaft's columns in the Spore Fields have the zone's cast, green over red and blue; the Garden's have none. */
+    private static void shaftKeepsItsZonesColour(
+            ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
+        BlockPos garden = corner.offset(4, 3, 7);
+        BlockPos spores = server.computeOnServer(minecraftServer -> {
+            var level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
+            BlockPos at = corner.atY(ColumnarScene.sporeFields(level));
+            ColumnarScene.fill(level, at.offset(-1, -1, -1), at.offset(1, 1, 1), Blocks.AIR);
+            ColumnarScene.fill(level, at, at, LayerBlocks.BASALT_CORE);
+            return at;
+        });
+        ClientWait.until(
+                context,
+                "the Spore Fields' core on the client",
+                client -> ClientLight.clientLevel(client).getBlockState(spores).is(LayerBlocks.BASALT_CORE)
+                        && ClientLight.clientLevel(client)
+                                .getBlockState(spores.above())
+                                .isAir());
+        for (int colour : context.computeOnClient(client -> colours(client, garden))) {
+            if ((colour & 0xFFFFFF) != 0xFFFFFF) {
+                faults.add("a Garden shaft's columns are tinted " + Integer.toHexString(colour));
+                break;
+            }
+        }
+        for (int colour : context.computeOnClient(client -> colours(client, spores))) {
+            int green = (colour >> 8) & 0xFF;
+            if (green < 0xF0 || ((colour >> 16) & 0xFF) > green * 0.8 || (colour & 0xFF) > green * 0.8) {
+                faults.add("a Spore Fields shaft's columns are tinted " + Integer.toHexString(colour));
+                break;
+            }
+        }
+    }
+
+    private static List<Integer> colours(Minecraft client, BlockPos pos) {
+        var level = ClientLight.clientLevel(client);
+        return ColumnarScene.colours(client, level, pos, level.getBlockState(pos));
     }
 
     private static int faces(Minecraft client, BlockPos pos) {

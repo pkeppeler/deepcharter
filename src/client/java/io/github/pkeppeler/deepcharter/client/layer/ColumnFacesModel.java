@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.RockTint;
 import java.util.List;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.model.loading.v1.CustomUnbakedBlockStateModel;
@@ -21,6 +22,7 @@ import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
@@ -145,10 +147,16 @@ final class ColumnFacesModel implements BlockStateModel {
             }
         }
         int sides = open;
+        int cast = zoneCast(RockTint.of(state, pos.getY()), RockTint.homeOf(state));
+        emitter.pushTransform(quad -> {
+            quad.multiplyColor(cast);
+            return true;
+        });
         emitter.pushTransform(quad -> facesOpen(quad, sides, light));
         columns.emitQuads(emitter, level, pos, state, random, cullTest);
         emitter.popTransform();
         body(emitter, level, pos, state, open, light);
+        emitter.popTransform();
     }
 
     /**
@@ -160,6 +168,19 @@ final class ColumnFacesModel implements BlockStateModel {
                 || (state.is(LayerBlocks.BASALT_CORE)
                         && pos.getY() >= CampaignBands.LAYER_3.minY()
                         && pos.getY() <= CampaignBands.LAYER_3.maxY());
+    }
+
+    /**
+     * The colour that turns the columns' own, the Garden's basalt, into that of the zone a rock's height is in: the
+     * zone's tint over the rock's home tint, its brightest channel left whole, so the core keeps the cast its cubes
+     * have (#1551). White for a rock with no tint, the lining.
+     */
+    private static int zoneCast(int zone, int home) {
+        float red = (float) ARGB.red(zone) / ARGB.red(home);
+        float green = (float) ARGB.green(zone) / ARGB.green(home);
+        float blue = (float) ARGB.blue(zone) / ARGB.blue(home);
+        float most = Math.max(red, Math.max(green, blue));
+        return ARGB.colorFromFloat(1f, red / most, green / most, blue / most);
     }
 
     /** Whether a rock's side towards {@code pos} can be seen from there. */
