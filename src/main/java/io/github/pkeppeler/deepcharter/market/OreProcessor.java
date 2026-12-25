@@ -281,14 +281,20 @@ public final class OreProcessor {
     private static ProcessorView.Bricks bricks(ServerPlayer player, List<PodEntity> parked) {
         int racked = 0;
         int rackSize = 0;
-        boolean over = false;
+        Optional<ProcessorView.OverRack> over = Optional.empty();
         for (PodEntity pod : parked) {
             Optional<PodLining.State> state = PodLining.readable(pod);
             if (state.isPresent()) {
                 int size = PodLining.rackSize(pod);
                 racked += state.get().bricks();
                 rackSize += size;
-                over |= PodCargo.isOver(state.get().bricks(), size);
+                if (over.isEmpty() && PodCargo.isOver(state.get().bricks(), size)) {
+                    String serial = PodComponents.registration(pod)
+                            .map(PodComponents.Registration::serial)
+                            .orElse("");
+                    over = Optional.of(
+                            new ProcessorView.OverRack(serial, state.get().bricks(), size));
+                }
             }
         }
         return new ProcessorView.Bricks(

@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -63,7 +64,8 @@ import net.minecraft.world.item.ItemStack;
 public class OreProcessorClientTest implements FabricClientGameTest {
     private static final String CHARTER = "Processor Test Charter";
     /** The widest brick line likely: two parked pods' full racks and a pack full of brick. */
-    private static final ProcessorView.Bricks WIDEST_BRICKS = new ProcessorView.Bricks(48, 48, false, 36 * 64);
+    private static final ProcessorView.Bricks WIDEST_BRICKS =
+            new ProcessorView.Bricks(48, 48, Optional.empty(), 36 * 64);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -472,6 +474,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             }
             longOrderLeavesThePagerRoom(context, processor);
             withdrawListFits(context, processor);
+            marksARackOverItsSize(context, processor);
             context.setScreen(() -> null);
         }
     }
@@ -636,6 +639,56 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             return "";
         });
         require(problem.isEmpty(), problem);
+    }
+
+    /**
+     * #2311: a rack that holds more than it takes has the title row in the refusals' colour, and beside another pod it
+     * is named. At both widths the row stays clear of the title, with the longest serial.
+     */
+    private static void marksARackOverItsSize(ClientGameTestContext context, BlockPos processor) {
+        String serial = "PROSPECTOR-0001";
+        for (boolean over : new boolean[] {true, false}) {
+            ProcessorView.Bricks bricks = new ProcessorView.Bricks(
+                    48, 72, over ? Optional.of(new ProcessorView.OverRack(serial, 48, 24)) : Optional.empty(), 36 * 64);
+            TerminalView view = new TerminalView(
+                    processor,
+                    TerminalTypes.ORE_PROCESSOR.id(),
+                    Optional.of(new ProcessorView(
+                            new WorkOrdersView(true, List.of(), false),
+                            List.of(),
+                            Optional.of(bricks),
+                            ProcessorView.Sales.NONE)),
+                    List.of(),
+                    PodChoice.NONE);
+            for (int width : new int[] {427, 320}) {
+                context.setScreen(() -> new OreProcessorScreen(view));
+                context.runOnClient(client -> {
+                    OreProcessorScreen screen = ClientSession.screen(client, OreProcessorScreen.class);
+                    screen.resize(width, 240);
+                    String title = screen.getTitle().getString().toUpperCase(Locale.ROOT);
+                    String line = screen.bricksLine();
+                    List<DrawnText.Drawn> drawn = DrawnText.of(screen);
+                    DrawnText.Drawn row = drawn.stream()
+                            .filter(text -> text.text().equals(line))
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("the row '" + line + "' was not drawn"));
+                    DrawnText.Drawn head = drawn.stream()
+                            .filter(text -> text.text().equals(title))
+                            .findFirst()
+                            .orElseThrow();
+                    boolean amber = row.color() == CrtTuning.current().refusalColor();
+                    require(amber == over, "'" + line + "' in the refusals' colour: " + amber);
+                    require(
+                            over ? line.contains(serial) && line.contains("48/24") : line.contains("48/72"),
+                            "a rack over its size is named with its count, the row reads '" + line + "'");
+                    require(
+                            row.box().x() > head.box().right() && row.box().right() <= screen.width,
+                            "'" + line + "' at " + row.box() + " leaves the title " + head.box() + " and the screen of "
+                                    + width);
+                });
+            }
+        }
+        context.setScreen(() -> null);
     }
 
     /** Every button lies inside the screen, none overlaps another, and the order rows start under the account line. */

@@ -49,20 +49,38 @@ public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Br
      *
      * @param racked   the bricks in their racks
      * @param rackSize what their racks take; 0 when no such pod is parked
-     * @param over     whether one of them holds more than it takes, which the pod's own screen marks too
+     * @param over     the first of them that holds more than it takes, which the pod's own screen marks too
      * @param carried  the slag brick in the player's pack
      */
-    public record Bricks(int racked, int rackSize, boolean over, int carried) {
+    public record Bricks(int racked, int rackSize, Optional<OverRack> over, int carried) {
         public static final StreamCodec<ByteBuf, Bricks> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT,
                 Bricks::racked,
                 ByteBufCodecs.VAR_INT,
                 Bricks::rackSize,
-                ByteBufCodecs.BOOL,
+                ByteBufCodecs.optional(OverRack.STREAM_CODEC),
                 Bricks::over,
                 ByteBufCodecs.VAR_INT,
                 Bricks::carried,
                 Bricks::new);
+    }
+
+    /**
+     * A rack that holds more than it takes (#2311).
+     *
+     * @param serial its pod's serial, empty for a pod with none
+     * @param racked the bricks in it
+     * @param size   what it takes
+     */
+    public record OverRack(String serial, int racked, int size) {
+        public static final StreamCodec<ByteBuf, OverRack> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8,
+                OverRack::serial,
+                ByteBufCodecs.VAR_INT,
+                OverRack::racked,
+                ByteBufCodecs.VAR_INT,
+                OverRack::size,
+                OverRack::new);
     }
 
     /**

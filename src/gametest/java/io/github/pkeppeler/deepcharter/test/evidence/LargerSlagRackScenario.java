@@ -99,6 +99,20 @@ public class LargerSlagRackScenario extends EvidenceScenario {
                 PodLining.modify(beside, state -> LiningStocks.state(0, stock, 0, false, false));
             });
             processorRow(context, singleplayer, "larger-slag-rack-processor-two-pods", "72/72");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server
+                            .overworld()
+                            .getEntitiesOfClass(
+                                    PodEntity.class,
+                                    TestEntities.require(server.overworld(), scene.pod(), PodEntity.class)
+                                            .getBoundingBox()
+                                            .inflate(8))
+                            .stream()
+                            .filter(pod -> !pod.getUUID().equals(scene.pod()))
+                            .forEach(pod ->
+                                    PodLining.modify(pod, state -> LiningStocks.state(0, larger, 0, false, false))));
+            processorRow(context, singleplayer, "larger-slag-rack-processor-over", "48/24");
             // As Move Parts leaves the smaller pod: without the part, and with the bricks.
             withPod(
                     singleplayer,

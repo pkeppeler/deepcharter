@@ -891,7 +891,7 @@ public class OreProcessorTest {
                         .orElseThrow();
                 if (PodLining.of(larger).bricks() != 48
                         || PodLining.of(stock).bricks() != 24
-                        || !shown.equals(new ProcessorView.Bricks(72, 72, false, 32))) {
+                        || !shown.equals(new ProcessorView.Bricks(72, 72, Optional.empty(), 32))) {
                     throw failure(
                             helper,
                             "racks of 48 and 24 fill and 32 bricks go to the pack: %s and %s, the screen shows %s",
@@ -919,12 +919,19 @@ public class OreProcessorTest {
             PodEntity over = podAt(helper, beside(processor, -4));
             try {
                 ScannerPods.fit(server, player, larger, ComponentTrack.BRICK_RACK, 1);
+                PodComponents.register(
+                        over,
+                        Charters.charterOfOrThrow(server, player.getUUID())
+                                .orElseThrow()
+                                .id());
                 withSpoil(over, 0, 48);
+                String serial = PodComponents.registration(over).orElseThrow().serial();
                 ProcessorView.Bricks shown = OreProcessor.view(
                                 server, player, Charters.readableCharterOf(server, player.getUUID()), processor)
                         .bricks()
                         .orElseThrow();
-                if (!shown.equals(new ProcessorView.Bricks(48, 72, true, 0))) {
+                if (!shown.equals(
+                        new ProcessorView.Bricks(48, 72, Optional.of(new ProcessorView.OverRack(serial, 48, 24)), 0))) {
                     throw failure(
                             helper, "48 bricks and racks of 24 and 48, one of them over, the screen shows %s", shown);
                 }
@@ -984,7 +991,12 @@ public class OreProcessorTest {
                         .bricks()
                         .orElseThrow();
                 ProcessorView.Bricks expected = new ProcessorView.Bricks(
-                        expectedRack, expectedSize, expectedRack > expectedSize, expectedCarried);
+                        expectedRack,
+                        expectedSize,
+                        expectedRack > expectedSize
+                                ? Optional.of(new ProcessorView.OverRack("", expectedRack, expectedSize))
+                                : Optional.empty(),
+                        expectedCarried);
                 if (!shown.equals(expected)) {
                     throw failure(
                             helper, "%s: the screen should show %s after the fuse, shows %s", what, expected, shown);
