@@ -43,7 +43,7 @@ public class CrtTerminalsScenario extends EvidenceScenario {
     /** How far from the colony's centre a building's terminal can stand. */
     private static final int REACH = 48;
 
-    private static final int REACH_Y = 8;
+    private static final int REACH_UP = 8;
     private static final double EYE = 1.62;
     private static final double FRONT_DISTANCE = 2.6;
     private static final double QUARTER_DISTANCE = 3.0;
@@ -209,8 +209,8 @@ public class CrtTerminalsScenario extends EvidenceScenario {
     /** Where the lower half of the colony's {@code type} terminal stands. */
     private static BlockPos standing(MinecraftServer server, ColonySite.Placed colony, TerminalType type) {
         BlockPos centre = colony.center();
-        for (BlockPos pos :
-                BlockPos.betweenClosed(centre.offset(-REACH, -REACH_Y, -REACH), centre.offset(REACH, REACH_Y, REACH))) {
+        for (BlockPos pos : BlockPos.betweenClosed(
+                centre.offset(-REACH, -REACH_UP, -REACH), centre.offset(REACH, REACH_UP, REACH))) {
             BlockState state = server.overworld().getBlockState(pos);
             if (state.is(type.block())
                     && !server.overworld().getBlockState(pos.below()).is(type.block())) {
