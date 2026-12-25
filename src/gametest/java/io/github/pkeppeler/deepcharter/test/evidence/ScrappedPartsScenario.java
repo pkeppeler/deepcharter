@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -74,6 +76,7 @@ public class ScrappedPartsScenario extends EvidenceScenario {
                     throw new AssertionError("founding should succeed");
                 }
                 markBonusesFired(server, charter(server));
+                sampleDone(server);
                 Terminals.powerOn(player);
                 player.setPermanentlyInvulnerable(true);
                 player.getInventory().clearContent();
@@ -143,6 +146,7 @@ public class ScrappedPartsScenario extends EvidenceScenario {
                                     ClientSession.player(client).getInventory().getItem(PART_HOTBAR))
                             .isPresent());
             context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+            clear(context);
             context.setScreen(() -> new InventoryScreen(ClientSession.player(Minecraft.getInstance())));
             ClientWait.screen(context, InventoryScreen.class);
             InventoryScreen pack =
@@ -331,5 +335,15 @@ public class ScrappedPartsScenario extends EvidenceScenario {
         return Charters.charterOfOrThrow(server, player(server).getUUID())
                 .orElseThrow()
                 .id();
+    }
+
+    /** Marks the test pack's sample chapter done, so its step, which has no lang line, is not the objective. */
+    private static void sampleDone(MinecraftServer server) {
+        HandbookProgressData progress = HandbookProgressData.get(server);
+        CharterId charter = charter(server);
+        HandbookChapters.all(server).stream()
+                .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .forEach(entry -> progress.complete(charter, entry.id()));
     }
 }
