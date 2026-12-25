@@ -134,8 +134,8 @@ public record ScanMarks(List<Point> points, List<Gap> gaps, List<Line> lines) {
     }
 
     /**
-     * {@code point} over the middle of {@code cell}, or where that lies outside {@code scan} or {@code bounds}, an arrow
-     * at their edge that points to it. Empty where the two do not meet, so there is no place for it.
+     * {@code point} over the middle of {@code cell}, or where that lies outside {@code scan} or {@code bounds}, an
+     * arrow at their edge that points to it. Empty where the two do not meet, so there is no place for it.
      *
      * @param scan the part of the view the scan is drawn in
      * @param bounds the part of the screen a mark stays inside
