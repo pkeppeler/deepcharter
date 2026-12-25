@@ -26,6 +26,7 @@ import libm_nudge  # noqa: E402
 import recipes  # noqa: E402
 import soundgen  # noqa: E402
 import vorbis_guard  # noqa: E402
+from test_stereo_places import sound_events  # noqa: E402
 
 
 def run(*args):
@@ -48,13 +49,6 @@ def decode(ogg):
 REPO = SOUNDS.parent.parent
 # What vanilla's SimpleSoundInstance.forUI(event, pitch) plays at when a call names no volume.
 UI_VOLUME = 0.25
-
-
-@functools.cache
-def sound_events():
-    """The event each DeepSound constant names."""
-    source = REPO / "src/main/java/io/github/pkeppeler/deepcharter/sound/DeepSound.java"
-    return dict(re.findall(r'^    ([A-Z_\d]+)\("([\w.]+)"', source.read_text(), re.M))
 
 
 @functools.cache
@@ -141,9 +135,8 @@ def _check_unnamed(source, method, arguments, text):
         return  # Their callers are read.
     at = next((i for i, argument in enumerate(arguments) if re.fullmatch(r"SoundSource\.\w+|source|\w*[sS]oundSource\(\)", argument)), None)
     if method == "playSound" and at is None and len(arguments) <= 3:
-        volumes = _values(arguments[1], text) if len(arguments) > 1 else {1.0}
-        assert volumes and max(volumes) <= 1, f"{source.name}: name the DeepSound of a call at volume {arguments[1]}, so the range test sees it"
-    elif method == "playSound" and at is not None and len(arguments) > at + 1:
+        at = 0  # Entity.playSound(event, volume, pitch): no source
+    if method == "playSound" and at is not None and len(arguments) > at + 1:
         volumes = _values(arguments[at + 1], text)
         assert volumes and max(volumes) <= 1, f"{source.name}: name the DeepSound of a call at volume {arguments[at + 1]}, so the range test sees it"
     elif method == "SpacedSounds.play":
@@ -606,6 +599,16 @@ class OwnCuesTest(unittest.TestCase):
         return cls.loudest(event, *(cls.CALLS[event] if event in cls.CALLS else (ui_volumes()[event], 1.0)))
 
     @classmethod
+    def fade_blocks(cls, event, volume):
+        """A mono file fades in a straight line to nothing over max(call volume x entry volume, 1) x attenuation_distance."""
+        [entry] = cls.entries(event)
+        return max(volume * entry.get("volume", 1.0), 1) * entry.get("attenuation_distance", 16)
+
+    @classmethod
+    def heard_at(cls, event, volume, pitch, blocks):
+        return cls.loudest(event, volume, pitch) + 20 * math.log10(1 - blocks / cls.fade_blocks(event, volume))
+
+    @classmethod
     def files(cls):
         return sorted({cls.name(entry) for event in cls.CALLS for entry in cls.entries(event)})
 
@@ -988,18 +991,14 @@ class SurfaceWindTest(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
 class TowerWarningTest(unittest.TestCase):
-    """#2512: a light tower running low is a machine on a mast, heard from where it stands. A mono file fades to nothing over
-    max(call volume x entry volume, 1) x attenuation_distance, in a straight line; the server sends it within 16 x the call volume."""
+    """#2512: a light tower running low is a machine on a mast, heard from where it stands. The server sends it within 16 x the call
+    volume."""
 
     EVENT = "light.low"
     PILOT_ALARMS = ("alarm.hull_critical", "alarm.fuel_critical", "fuel.low", "fuel.return_chime", "pod.air_low")
 
-    def fade(self):
-        [entry] = OwnCuesTest.entries(self.EVENT)
-        return max(called(self.EVENT)[0] * entry.get("volume", 1.0), 1) * entry.get("attenuation_distance", 16)
-
     def heard_at(self, blocks):
-        return OwnCuesTest.loudest(self.EVENT, *called(self.EVENT)) + 20 * math.log10(1 - blocks / self.fade())
+        return OwnCuesTest.heard_at(self.EVENT, *called(self.EVENT), blocks)
 
     def test_at_the_lamps_foot_it_is_under_every_pod_alarm(self):
         for alarm in self.PILOT_ALARMS:
@@ -1014,10 +1013,11 @@ class TowerWarningTest(unittest.TestCase):
                 self.assertGreater(self.heard_at(radius), OwnCuesTest.loudest(f"ambient.layer_{layer}_loop") + 2)
 
     def test_it_is_silent_well_before_a_hundred_blocks(self):
-        self.assertLessEqual(self.fade(), 64)
+        self.assertLessEqual(OwnCuesTest.fade_blocks(self.EVENT, called(self.EVENT)[0]), 64)
         self.assertLessEqual(16 * max(called(self.EVENT)[0], 1), 64)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
 class PadCountTest(unittest.TestCase):
     """#2512: a pad counts a launch down from a loudspeaker on the pad, not with the cab's return chime."""
 
@@ -1025,11 +1025,8 @@ class PadCountTest(unittest.TestCase):
 
     def at_the_pads_edge(self, pitch):
         """How loud a beat is at the edge of a plate, where whoever it sends stands or sits."""
-        [entry] = OwnCuesTest.entries(self.EVENT)
-        volume = called(self.EVENT, pitch)[0]
         edge = tuned("pad/PadTuning.java", "PadTuning", "podOnPlate")
-        fade = max(volume * entry.get("volume", 1.0), 1) * entry.get("attenuation_distance", 16)
-        return OwnCuesTest.loudest(self.EVENT, volume, pitch) + 20 * math.log10(1 - edge / fade)
+        return OwnCuesTest.heard_at(self.EVENT, *called(self.EVENT, pitch), edge)
 
     def pitches(self):
         last = float(re.search(r"float LAST_PITCH = ([\d.]+)f;", (MAIN / "pad/PadCountdown.java").read_text())[1])
@@ -1044,12 +1041,12 @@ class PadCountTest(unittest.TestCase):
                     self.assertLess(self.at_the_pads_edge(pitch), OwnCuesTest.as_called(alarm) - 0.5, alarm)
 
     def test_it_is_silent_well_before_a_hundred_blocks(self):
-        volume = max(called(self.EVENT, 1.0)[0], 1)
-        [entry] = OwnCuesTest.entries(self.EVENT)
-        self.assertLessEqual(volume * entry.get("attenuation_distance", 16), 48)
-        self.assertLessEqual(16 * volume, 48)
+        volume = called(self.EVENT, 1.0)[0]
+        self.assertLessEqual(OwnCuesTest.fade_blocks(self.EVENT, volume), 48)
+        self.assertLessEqual(16 * max(volume, 1), 48)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
 class LayerDroneTest(unittest.TestCase):
     """#2304: with every slider at 100% each layer's drone sits under the pod's loops and over the surface wind, and ducked under a voice or a
     terminal's hum it sits under those too. Levels are measured as SurfaceWindTest measures them."""

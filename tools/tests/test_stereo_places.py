@@ -24,7 +24,6 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sounds"))
 import first_sounds  # noqa: E402
 import java_scan  # noqa: E402
@@ -273,7 +272,8 @@ class Helper:
         self.method, self.index = method, index
 
 
-def sound_constants():
+def sound_events():
+    """The event each DeepSound constant names."""
     source = REPO / "src/main/java/io/github/pkeppeler/deepcharter/sound/DeepSound.java"
     return dict(re.findall(r'^    ([A-Z_\d]+)\("([\w.]+)"', source.read_text(), re.M))
 
@@ -282,7 +282,7 @@ def stereo_constants():
     assets = REPO / "src/main/resources/assets/deepcharter"
     slots = json.loads((assets / "sounds.json").read_text())
     stereo = set()
-    for constant, event in sound_constants().items():
+    for constant, event in sound_events().items():
         for entry in slots[event]["sounds"]:
             entry = entry if isinstance(entry, dict) else {"name": entry}
             namespace, _, path = entry["name"].partition(":")
@@ -298,7 +298,7 @@ class StereoPlacesTest(unittest.TestCase):
             for folder in ("src/main/java", "src/client/java")
             for path in sorted((REPO / folder).rglob("*.java"))
         }
-        problems = Scan(files, set(sound_constants()), stereo_constants()).run()
+        problems = Scan(files, set(sound_events()), stereo_constants()).run()
         self.assertEqual([], problems, "\n" + "\n".join(problems))
 
 
