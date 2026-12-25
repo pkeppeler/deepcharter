@@ -48,9 +48,6 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
      */
     private static final int FITS = 320 - 2 * 2;
 
-    private static final Function<Component, TextFit> FITS_THE_BAR =
-            text -> new TextFit(Minecraft.getInstance().font.width(text) - FITS, "the bar's " + FITS + " px");
-
     private static final String LIST = "/action-bar-lines.txt";
     private static final Splitter PARTS = Splitter.on('+');
     private static final Splitter ARGUMENTS = Splitter.on('|').trimResults();
@@ -59,7 +56,8 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        List<String> problems = new ArrayList<>(context.computeOnClient(client -> problems(client, FITS_THE_BAR)));
+        List<String> problems =
+                new ArrayList<>(context.computeOnClient(client -> problems(client, ActionBarFitClientTest::barFit)));
         // #2431: a terminal's page shows the line its press was refused with, so each line fits its room there too,
         // at the narrowest GUI, the default window and GUI scale 1.
         TerminalView pump = new TerminalView(
@@ -69,15 +67,14 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
             problems.addAll(context.computeOnClient(client -> {
                 TerminalScreen page = ClientSession.screen(client, TerminalScreen.class);
                 page.resize(size[0], size[1]);
-                Function<Component, TextFit> fit = page::refusalFit;
-                List<String> found = new ArrayList<>(problems(client, fit));
+                List<String> found = new ArrayList<>(problems(client, page::refusalFit));
                 Component ore = Component.translatable("item.deepcharter.einsteinium");
                 Component them = Component.translatable("screen.deepcharter.pad.carries_them", "W".repeat(16), ore);
                 for (Component line : List.of(
                         Component.translatable("screen.deepcharter.pad.carries_you", ore),
                         them,
                         Component.translatable("screen.deepcharter.pad.carries_more", them, 2))) {
-                    tooWide("the pads' page", line, fit).ifPresent(found::add);
+                    tooWide("the pads' page", line, page::refusalFit).ifPresent(found::add);
                 }
                 return found.stream()
                         .map(problem -> size[0] + " x " + size[1] + ": " + problem)
@@ -160,6 +157,10 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
             next += needed;
         }
         return tooWide(entry, text, fit);
+    }
+
+    private static TextFit barFit(Component text) {
+        return new TextFit(Minecraft.getInstance().font.width(text) - FITS, "the bar's " + FITS + " px");
     }
 
     private static Optional<String> tooWide(String name, Component text, Function<Component, TextFit> fit) {
