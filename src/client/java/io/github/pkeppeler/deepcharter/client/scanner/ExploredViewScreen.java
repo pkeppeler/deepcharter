@@ -157,8 +157,8 @@ public final class ExploredViewScreen extends Screen {
     /** GUI pixels between two buttons over the large view. */
     private static final int BUTTON_GAP = 3;
 
-    /** The width of a gap's line in the 3D view: more than the post's, which it lies on. */
-    private static final int GAP_WIDTH = 3;
+    /** The least from the middle of a gap to its edges in the 3D view, so that the post between them shows. */
+    private static final int GAP_HALF = 3;
 
     /** Clear pixels round a button's label. */
     private static final int BUTTON_PAD = 4;
@@ -774,18 +774,18 @@ public final class ExploredViewScreen extends Screen {
                         ScannerViewScreen.CENTRE_KEY_NAME));
     }
 
-    /** The controls in 3D, which name the colour of the crew's ground for who has the crew map. */
+    /** The controls in 3D, and where there is room the colour of the crew's ground for who has the crew map. */
     private List<Component> hints3d(Component key) {
         String hint = "screen.deepcharter.explored.hint.";
-        List<Component> controls = Stream.of("1", "1.short", "1.shortest")
-                .<Component>map(line -> Component.translatable(hint + "xray." + line))
-                .toList();
-        Component crews = Component.translatable(hint + "crew_colour");
-        List<Component> first = !features.crew()
-                ? controls
-                : controls.stream()
-                        .<Component>map(line -> Component.translatable(hint + "with_crew", line, crews))
-                        .toList();
+        Component whole = Component.translatable(hint + "xray.1");
+        Component cut = Component.translatable(hint + "xray.1.short");
+        // The crew's figures have their names beside them, so the controls come before the colour of their ground.
+        List<Component> first = features.crew()
+                ? List.of(
+                        Component.translatable(hint + "with_crew", whole, Component.translatable(hint + "crew_colour")),
+                        whole,
+                        cut)
+                : List.of(whole, cut);
         List<Component> second = Stream.of("2", "2.short")
                 .<Component>map(
                         line -> Component.translatable(hint + "xray." + line, key, ScannerViewScreen.CENTRE_KEY_NAME))
@@ -953,17 +953,20 @@ public final class ExploredViewScreen extends Screen {
     /**
      * The {@link ScanMarks} in the 3D view, each at its true place or left out. A find past the scan is an arrow at the
      * scan's edge. The vault is not here: how far to the side it lies is not known, so that no place in 3D is true. A
-     * gap is a line down its column in the colour of its edge, with a bar where its floor was found.
+     * gap is the two edges of its column, with a bar where its floor was found.
      */
     private void liveMarks3d(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScanMarks marks) {
         for (ScanMarks.Gap gap : marks.gaps()) {
             int colour = FlatScanMarks.edge(gap);
             Vec3 floor = Vec3.atBottomCenterOf(gap.bottom());
-            line(graphics, pane, Vec3.atBottomCenterOf(gap.top().above()), floor, colour, GAP_WIDTH);
+            Vec3 roof = Vec3.atBottomCenterOf(gap.top().above());
+            // Hollow, as the flat views have it: what is solid and orange is the crew's.
+            int half = (int) Math.max(GAP_HALF, xray.camera(middle3d()).pixelsABlock(floor, pane.height()) / 2);
+            line(graphics, pane, roof, floor, colour, -half);
+            line(graphics, pane, roof, floor, colour, half);
             if (gap.floored()) {
                 seenAt(pane, floor)
-                        .ifPresent(at ->
-                                graphics.fill(at.x() - GAP_WIDTH, at.y(), at.x() + GAP_WIDTH + 1, at.y() + 1, colour));
+                        .ifPresent(at -> graphics.fill(at.x() - half, at.y(), at.x() + half + 1, at.y() + 1, colour));
             }
         }
         ScreenRectangle view = pane.area();
@@ -991,11 +994,37 @@ public final class ExploredViewScreen extends Screen {
             }
         }
         drawnMarks.put(pane.plane(), drawn);
+        if (drawn.stream().anyMatch(mark -> mark.point().kind() == ScanMarks.Kind.FIND)) {
+            scanOutline(graphics, pane, scan().orElseThrow());
+        }
         drawn.forEach(mark -> labels.keepClear(mark.box()));
         int row = pane.bottom() - 2 * CLEAR - LETTERS;
         for (ScanMarks.Line line : marks.lines()) {
             labels.placeLine(line.text(), pane.left() + 2 * CLEAR, row, line.colour());
             row -= LINE;
+        }
+        if (marks.points().stream().anyMatch(point -> point.kind() == ScanMarks.Kind.VAULT && !point.pastScan())) {
+            Component vault = Component.translatable("screen.deepcharter.explored.vault_flat");
+            labels.placeLine(vault, pane.left() + 2 * CLEAR, row, ScanMarks.colour(ScanMarks.Kind.VAULT));
+        }
+    }
+
+    /** The edge of the cells the scan reads, on which its arrows stand. */
+    private void scanOutline(GuiGraphicsExtractor graphics, Pane pane, ScanSlice scanned) {
+        ScanArea area = scanned.area();
+        Vec3 middle = Vec3.atCenterOf(scanned.origin());
+        Vec3 ahead = Vec3.atLowerCornerOf(scanned.facing().getUnitVec3i()).scale(area.halfWidth() + 0.5);
+        List<Vec3> corners = List.of(
+                middle.add(ahead).add(0, area.up() + 0.5, 0),
+                middle.add(ahead).add(0, -area.down() - 0.5, 0),
+                middle.subtract(ahead).add(0, -area.down() - 0.5, 0),
+                middle.subtract(ahead).add(0, area.up() + 0.5, 0));
+        outline(graphics, pane, corners, XrayLook.current().scanColor());
+    }
+
+    private void outline(GuiGraphicsExtractor graphics, Pane pane, List<Vec3> corners, int colour) {
+        for (int i = 0; i < corners.size(); i++) {
+            line(graphics, pane, corners.get(i), corners.get((i + 1) % corners.size()), colour, 0);
         }
     }
 
@@ -1025,17 +1054,44 @@ public final class ExploredViewScreen extends Screen {
                 new Vec3(box.maxX, top, box.minZ),
                 new Vec3(box.maxX, top, box.maxZ),
                 new Vec3(box.minX, top, box.maxZ));
-        for (int i = 0; i < corners.size(); i++) {
-            int colour = XrayLook.current().surfaceColor();
-            line(graphics, pane, corners.get(i), corners.get((i + 1) % corners.size()), colour, 1);
-        }
+        outline(graphics, pane, corners, XrayLook.current().surfaceColor());
         Component north = Component.translatable("screen.deepcharter.explored.north");
         xray.camera(middle3d())
-                .seen(corners.get(0).lerp(corners.get(1), 0.5), pane.height())
-                .ifPresent(at -> labels.place(
-                        north,
-                        (int) (pane.middleX() + at.x) - labels.width(north) / 2,
-                        (int) (pane.middleY() + at.y) - LETTERS - CLEAR));
+                .line(corners.get(0), corners.get(1), pane.height())
+                .flatMap(ends -> middleInView(pane, ends.getFirst(), ends.getLast()))
+                .ifPresent(at -> {
+                    int left = at.x() - labels.width(north) / 2;
+                    if (!labels.place(north, left, at.y() - LETTERS - CLEAR)) {
+                        labels.place(north, left, at.y() + 2 * CLEAR);
+                    }
+                });
+    }
+
+    /** The middle of what {@code pane} shows of a line between two places from its middle, or empty if nothing. */
+    private static Optional<ScreenPosition> middleInView(Pane pane, Vec2 from, Vec2 to) {
+        double first = 0;
+        double last = 1;
+        double[][] sides = {
+            {from.x, to.x - from.x, pane.width() / 2.0 - LINE}, {from.y, to.y - from.y, pane.height() / 2.0 - LINE}
+        };
+        for (double[] side : sides) {
+            if (side[1] == 0) {
+                if (Math.abs(side[0]) > side[2]) {
+                    return Optional.empty();
+                }
+                continue;
+            }
+            double one = (-side[2] - side[0]) / side[1];
+            double other = (side[2] - side[0]) / side[1];
+            first = Math.max(first, Math.min(one, other));
+            last = Math.min(last, Math.max(one, other));
+        }
+        if (first > last) {
+            return Optional.empty();
+        }
+        double at = (first + last) / 2;
+        return Optional.of(new ScreenPosition((int) Math.floor(pane.middleX() + from.x + at * (to.x - from.x)), (int)
+                Math.floor(pane.middleY() + from.y + at * (to.y - from.y))));
     }
 
     /**
@@ -1060,7 +1116,7 @@ public final class ExploredViewScreen extends Screen {
                 post.at(post.top()),
                 post.at(post.bottom()),
                 XrayLook.current().postColor(),
-                1);
+                0);
     }
 
     /** Marks depths on the post, as far apart as there is room for. */
@@ -1097,8 +1153,8 @@ public final class ExploredViewScreen extends Screen {
         }
     }
 
-    /** A line {@code wide} pixels wide, an odd number, between two places of the mine, over all that is drawn of it. */
-    private void line(GuiGraphicsExtractor graphics, Pane pane, Vec3 from, Vec3 to, int colour, int wide) {
+    /** A line between two places of the mine, {@code aside} pixels to its side, over all that is drawn of it. */
+    private void line(GuiGraphicsExtractor graphics, Pane pane, Vec3 from, Vec3 to, int colour, int aside) {
         xray.camera(middle3d()).line(from, to, pane.height()).ifPresent(ends -> {
             Vec2 first = ends.getFirst();
             Vec2 last = ends.getLast();
@@ -1106,7 +1162,7 @@ public final class ExploredViewScreen extends Screen {
             graphics.pose().translate((float) pane.middleX() + first.x, (float) pane.middleY() + first.y);
             graphics.pose().rotate((float) Math.atan2(last.y - first.y, last.x - first.x));
             int length = (int) Math.ceil(Math.hypot(last.x - first.x, last.y - first.y));
-            graphics.fill(0, -(wide / 2), length, wide / 2 + 1, colour);
+            graphics.fill(0, aside, length, aside + 1, colour);
             graphics.pose().popMatrix();
         });
     }
@@ -1605,7 +1661,9 @@ public final class ExploredViewScreen extends Screen {
             // Between tunnels of nearly its own colour: it has a dark edge and its name.
             graphics.outline(mark.left() - 1, mark.top() - 1, mark.width() + 2, mark.height() + 2, look.frameColor());
             graphics.fill(mark.left(), mark.top(), mark.right(), mark.bottom(), look.podColor());
-            Component name = Component.translatable("screen.deepcharter.explored.pod");
+            Component name = Component.translatable(
+                    "screen.deepcharter.explored.pod_depth",
+                    depth(pod().get().blockPosition().getY()));
             int beside = look.explored().crosshairBoxPixels() + 2 * CLEAR;
             int row = mark.top() + mark.height() / 2 - LETTERS / 2;
             if (pane.contains(mark.left(), mark.top())

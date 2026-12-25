@@ -18,5 +18,6 @@
   "shellPixels": 2.5,
   "shellFarPercent": 25,
   "postColor": "#A0B8D8C0",
-  "surfaceColor": "#80B8D8C0"
+  "surfaceColor": "#80B8D8C0",
+  "scanColor": "#5066C8FF"
 }

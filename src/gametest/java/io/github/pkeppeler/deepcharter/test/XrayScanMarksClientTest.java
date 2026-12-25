@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredXrayProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.client.theme.XrayLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -42,6 +43,8 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
 
     /** The find of the scene: 5 ahead of the pod, which faces south, and 1 down. */
     private static final int FIND_AHEAD = 5;
+
+    private static final String VAULT_LINE = "VAULT: SEE THE FLAT MAP (X)";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -92,16 +95,36 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         List<Integer> colours = context.computeOnClient(client -> DrawnText.frame(map, -1, -1).fills().stream()
                 .map(DrawnText.Fill::color)
                 .toList());
-        require(colours.contains(look.cavity().edgeColor()), "the gap has no line in its edge's colour");
+        long edges = colours.stream()
+                .filter(colour -> colour == look.cavity().edgeColor())
+                .count();
+        require(edges >= 3, "a gap is two edges and its floor, and here " + edges + " fills");
+        require(colours.contains(XrayLook.current().scanColor()), "the scan's edge is not drawn with a mark on it");
         String text = XrayMapScene.text(context, map);
         require(text.contains("VOID " + ScanMarksScenario.FALL), "the fall is not named: " + text);
         noVault(context, map, "past the scan");
+        require(!text.contains(VAULT_LINE), "the line on the vault is for one in the scan: " + text);
         ScanMarksScenario.moveVault(context, singleplayer, ScanMarksScenario.VAULT_INSIDE);
         noVault(context, map, "inside the scan");
+        allLinesFitTheSmallestGui(context, map);
 
         aFindPastTheScanIsAnArrow(context, singleplayer, map, pod);
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
+    }
+
+    private static void allLinesFitTheSmallestGui(ClientGameTestContext context, ExploredViewScreen map) {
+        int[] window = context.computeOnClient(client ->
+                new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(5); // tick-wait: the window's new size reaches the screen
+        context.takeScreenshot("xray-scan-marks-small");
+        String text = XrayMapScene.text(context, map);
+        for (String line : List.of("VOID " + ScanMarksScenario.FALL, "ARMOR STAND", VAULT_LINE)) {
+            require(text.contains(line), "no '" + line + "' at 320 wide: " + text);
+        }
+        context.getInput().resizeWindow(window[0], window[1]);
+        context.waitTicks(5); // tick-wait: as above
     }
 
     private static void aFindPastTheScanIsAnArrow(

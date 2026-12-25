@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param shellFarPercent how bright it is at the least
  * @param postColor the post through the pod that shows the depth
  * @param surfaceColor the outline of the surface over the known ground
+ * @param scanColor the edge of what the scanner reads now
  */
 public record XrayLook(
         int backColor,
@@ -48,7 +49,8 @@ public record XrayLook(
         double shellPixels,
         int shellFarPercent,
         int postColor,
-        int surfaceColor) {
+        int surfaceColor,
+        int scanColor) {
     public static XrayLook current() {
         return UiTheme.current().xray();
     }
@@ -79,6 +81,7 @@ public record XrayLook(
                 d.decimal("shellPixels", 0.1, 64),
                 d.integer("shellFarPercent", 0, 100),
                 d.color("postColor"),
-                d.color("surfaceColor"));
+                d.color("surfaceColor"),
+                d.color("scanColor"));
     }
 }

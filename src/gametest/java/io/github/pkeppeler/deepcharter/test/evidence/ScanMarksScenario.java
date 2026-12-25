@@ -193,6 +193,10 @@ public class ScanMarksScenario extends EvidenceScenario {
         });
         XrayMapScene.show(context, map);
         resizedStill(context, "scan-marks-3d");
+        moveVault(context, singleplayer, VAULT_INSIDE);
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(10);
+        resizedStill(context, "scan-marks-3d-small");
         context.runOnClient(client -> ExploredXrayProbe.forgetHowItWasLeft());
         close(context);
     }

@@ -129,10 +129,11 @@ public class XrayViewClientTest implements FabricClientGameTest {
                 text.contains("3D") && text.contains("FACING NE · REMEMBERED") && text.contains("X FLAT"),
                 "the view says that it is 3D and which way it faces, got " + text);
         require(text.contains("Right-drag turns"), "the hints name the controls, got " + text);
-        require(text.contains("Orange: your crew's"), "the hints name the crew's colour, got " + text);
+        require(text.contains("Scroll zooms") && text.contains("Right-click marks"), "and all of them, got " + text);
         Collection<String> labels = context.computeOnClient(client -> map.labels());
         require(labels.contains("N"), "north is marked, got " + labels);
         require(labels.stream().anyMatch(label -> label.matches("-?[0-9,]+ M")), "the post has depths, got " + labels);
+        require(labels.stream().anyMatch(label -> label.matches("POD -?[0-9,]+ M")), "the pod's own, got " + labels);
     }
 
     private static void oreThatIsNotShownIsNotNamed(

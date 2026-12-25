@@ -35,6 +35,11 @@ public record XrayCamera(Vec3 middle, float yaw, float pitch, float distance) {
         return height * SCALE / Math.max(away, 1);
     }
 
+    /** As {@link #pixelsABlock(double, double)}, of a block at {@code place}. */
+    public double pixelsABlock(Vec3 place, double height) {
+        return pixelsABlock(height, sight().away(place));
+    }
+
     /** The way to the right of the view, one block long. */
     public Vec3 right() {
         return Vec3.directionFromRotation(0, yaw - 90);

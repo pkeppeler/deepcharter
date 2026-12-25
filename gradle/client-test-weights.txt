@@ -38,7 +38,6 @@ ContinuityPackClientTest 64
 ContinuityPackEnvelopesClientTest 80
 ContractTerminalClientTest 29
 CoolantCellsTextClientTest 1
-CrewMapClientTest 37
 CrtTitleCornerClientTest 67
 CrtUiKitClientTest 4
 DebtMoneyClientTest 38
@@ -145,9 +144,6 @@ RepairStationClientTest 28
 RepairStationFitClientTest 14
 RetainedClientTest 37
 ReturnGaugeClientTest 27
-ScanMarksClientTest 48
-ScanMarksLinesClientTest 26
-ScanMarksPointerClientTest 36
 ScannerDescentClientTest 39
 ScannerFrameTimeClientTest 44
 ScannerHudTest 29
@@ -218,7 +214,3 @@ WaypointMapClientTest 34
 WorldLoadWaitClientTest 14
 WreckLocatorClientTest 17
 WreckMarkerClientTest 42
-XrayKeepsUpClientTest 33
-XrayModelClientTest 4
-XrayScanMarksClientTest 27
-XrayViewClientTest 35
