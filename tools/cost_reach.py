@@ -25,6 +25,7 @@ Too wide costs an hour of measuring; too narrow lets a dearer band through. So e
   world has. So a carver, and all it names, is in every window.
 - A biome is its own band's alone only while nothing but its `features` differ. Any other key, and a biome added or
   dropped, reaches every band: carving reads the biome at y 0, and the surface rules blur a band's edge into the next.
+  One that differs only in keys no generating chunk reads (tools/cost_inert.py) reaches nothing.
 - Both trees are walked, so a file only the base refers to, a deleted or a renamed one counts.
 - A changed file reaches every band when the walk places it in no window, when it is no JSON (a structure's own
   references are not read), when it is a tag (Java names tags) or lies outside the mod's own namespaces (a vanilla
@@ -46,6 +47,11 @@ import subprocess
 import sys
 from collections import deque
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tools/py runs isolated (-I)
+
+import cost_inert  # noqa: E402
+import semantic_diff  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = re.compile(r"src/(main|gametest)/resources/data/([^/]+)/(.+)")
@@ -292,18 +298,18 @@ def biomes_in(source, low, high):
     return [*held, source["unbuilt"]] if unbuilt > 0 else held
 
 
-def biome_beyond_features(path, base, branch):
-    """Why a changed biome is more than its own band's: a key but `features` that differs. None when there is none."""
+def biome_change(path, base, branch):
+    """What a changed biome file changes: None for keys that no generating chunk reads (tools/cost_inert.py has the list),
+    `features`, or why it is more than its own band's."""
     if path not in base.entries or path not in branch.entries:
         return "a biome added or dropped"
-    old, new = (
-        {key: json.dumps(value, sort_keys=True) for key, value in json.loads(tree.read(path)).items()}
-        for tree in (base, branch)
-    )
-    key = next((k for k in sorted({*old, *new}) if k != "features" and old.get(k) != new.get(k)), None)
-    if key == "carvers":
+    old, new = (cost_inert.read_part(path, tree.read(path)) for tree in (base, branch))
+    differ = {key for key in old.keys() | new.keys() if old.get(key) != new.get(key)}
+    if not differ or differ == {"features"}:
+        return "features" if differ else None
+    if "carvers" in differ:
         return "its `carvers` differ, and vanilla carves every world from the biome at y 0"
-    return key and f"its `{key}` differs, and generation reads a biome outside its own rows too"
+    return f"its `{min(differ - {'features'})}` differs, and generation reads a biome outside its own rows too"
 
 
 def cost_globs():
@@ -377,8 +383,8 @@ def reach(base, branch):
     try:
         walks = [Walk(base), Walk(branch)]
         moved = moved_steps(base, branch)
-        wide = {p: why for p in changed if BIOME.fullmatch(p) and (why := biome_beyond_features(p, base, branch))}
-    except (Unreadable, UnicodeDecodeError, ValueError, AttributeError) as e:
+        biomes = {path: biome_change(path, base, branch) for path in changed if BIOME.fullmatch(path)}
+    except (Unreadable, UnicodeDecodeError, semantic_diff.Void) as e:
         return all_of(f"every band: a tree cannot be read: {e}")
     if moved:
         return all_of(f"every band: a placed feature moved in {STEPS} ({' '.join(moved.split())}), which reseeds it")
@@ -386,12 +392,15 @@ def reach(base, branch):
     reached = {window: [] for window in windows}
     count = 0
     for path in changed:
+        biome = biomes.get(path, "features")
+        if biome is None:
+            continue
         found = places(path, walks, globs)
         if found is None:
             continue
         held, why = found
-        if held != EVERY and path in wide:
-            held, why = EVERY, wide[path]
+        if held != EVERY and biome != "features":
+            held, why = EVERY, biome
         if held == EVERY:
             return all_of(f"every band: {path}: {why}")
         count += 1

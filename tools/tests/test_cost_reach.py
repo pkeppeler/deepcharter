@@ -202,6 +202,28 @@ class ReachTest(unittest.TestCase):
         }
         self.assertEqual(self.reached({f"{GEN}/feature/orphan.json": {"changed": 1}}, base=base), ALL)
 
+    def test_a_biome_that_differs_in_what_no_chunk_reads_reaches_nothing_beside_an_ore(self):
+        two = f"{GEN}/biome/two.json"
+        twin = f"{GAMETEST}/deepcharter-test/worldgen/biome/bare_two.json"
+        plain = {"effects": {"water_color": "#000000"}, "attributes": {"minecraft:visual/fog_color": "#000000"}}
+        blue = {"effects": {"water_color": "#0000ff"}, "attributes": {"minecraft:visual/fog_color": "#0000ff"}}
+        old = self.base_files[two]
+        base = {**self.base_files, two: {**old, **plain}, twin: plain}
+        ore = {f"{GEN}/feature/ore.json": {"changed": 1}}
+        colours = {two: {**old, **blue}, twin: blue}
+        self.assertEqual(self.reached({**ore, **colours}, base=base), L1)
+        # A colour and the biome's own features: its band too.
+        self.assertEqual(
+            self.reached({**ore, **colours, two: {**blue, "features": []}}, base=base),
+            {"campaign_layer_1", "campaign_layer_2"},
+        )
+        # A twin, or a biome, that differs in more than colours.
+        self.every("no window's world", {**ore, **colours, twin: {**blue, "features": [["deepcharter:ores"]]}}, base=base)
+        self.every("no window's world", {**ore, **colours, twin: {**blue, "temperature": 1}}, base=base)
+        self.every("`temperature` differs", {**ore, **colours, two: {**old, **blue, "temperature": 1}}, base=base)
+        # Colours alone owe no pair at all; one run anyway is of every band.
+        self.every("nothing narrows it", colours, base=base)
+
     def test_an_added_file_is_placed_by_the_branch_and_a_dropped_one_by_the_base(self):
         one = self.base_files[f"{GEN}/biome/one.json"]
         added = {
