@@ -292,7 +292,7 @@ class ReachTest(unittest.TestCase):
             exempt: f"{blocks}  holds a block\n",
         }
         change = {
-            f"{GEN}/feature/ore.json": {"changed": 1},
+            **ORE_CHANGE,
             blocks: "class LayerBlocks { int work; }\n",
             "tools/cost-paths.txt": "\n".join([*old, blocks]) + "\n",
             exempt: "",
