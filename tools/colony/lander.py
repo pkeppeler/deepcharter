@@ -27,7 +27,8 @@ BELL, SKIRT, SHOULDER, CAP, TIP = -4.0, 0.5, 16.4, 21.4, 25.6
 BANDS = ((0.6, 2.0), (17.4, 18.8))  # painted red round the hull
 WINDOWS = (11.2, 13.7, 16.2)  # one straight line of round windows up each side
 HATCH = (7, 13)  # the rows of the hatch's sill and head
-TEAR = (4, 5, 6, 7, 8, 9, 10)  # the rows the skin is ripped open on, beside the hatch
+# The skin is ripped open on these rows, from this far aside of the axis to its edge: from under the hatch up into the pale hull.
+TEAR = {4: 4, 5: 3, 6: 3, 7: 4, 8: 4, 9: 4, 10: 4, 11: 4, 12: 4, 13: 4, 14: 3, 15: 3, 16: 4}
 HATCH_HALF = 3  # its frame stands this far either side of the axis, one block thick
 FACE = 4  # the blocks south and north of the axis that the hull's sides are flat on
 
@@ -110,9 +111,8 @@ def _hatch(x: int, y: int, w: int) -> str:
 
 
 def _torn(x: int, y: int, w: int) -> bool:
-    """Whether the skin is ripped off a block, low on the side toward the road where it dug in: ragged, longest in its middle rows."""
-    aside = x - _round((y - FOOT) * SIN / COS)
-    return y in TEAR and w <= -1 and aside > HATCH_HALF + (y in (TEAR[0], TEAR[-1]))
+    """Whether the skin is ripped off a block, up the side toward the road from where it dug in."""
+    return y in TEAR and w <= -2 and x - _round((y - FOOT) * SIN / COS) >= TEAR[y]
 
 
 def _soot(rng: random.Random, u: float, v: float) -> str:
