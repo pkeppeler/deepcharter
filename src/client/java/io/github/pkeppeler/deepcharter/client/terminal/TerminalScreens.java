@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -34,14 +35,27 @@ public final class TerminalScreens {
         return screen instanceof TerminalViewScreen;
     }
 
-    /** Shows {@code view}: updates the open screen if it accepts the view, or opens a new one. Call on the client thread. */
+    /**
+     * Shows {@code view}: updates the open screen if it accepts the view, or opens a new one. The answer to a refused
+     * press opens none: its page was closed meanwhile, and the action bar says why. Call on the client thread.
+     */
     static void show(TerminalView view) {
         Minecraft client = Minecraft.getInstance();
         if (client.gui.screen() instanceof TerminalViewScreen open && open.accepts(view)) {
-            open.update(view);
+            open.take(view);
             return;
         }
-        client.gui.setScreen(create(view));
+        if (view.refusal().isEmpty()) {
+            client.gui.setScreen(create(view));
+        }
+    }
+
+    /** Closes the page of the terminal at {@code pos}, if it is open. Call on the client thread. */
+    static void close(BlockPos pos) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.gui.screen() instanceof TerminalViewScreen open && open.isAt(pos)) {
+            open.onClose();
+        }
     }
 
     /** The screen {@code view} opens: the type's online screen. A test builds every terminal screen through this. */

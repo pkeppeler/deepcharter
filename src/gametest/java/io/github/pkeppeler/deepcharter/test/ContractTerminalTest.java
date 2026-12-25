@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
@@ -675,8 +674,8 @@ public class ContractTerminalTest {
         expectPushed(
                 helper,
                 outsider,
-                state -> state.notice().equals(Optional.of(CharterRefusal.NOT_A_FORMER_MEMBER.translationKey())),
-                "the refusal says why");
+                state -> state.role() == Role.NONE && state.revivable().isEmpty(),
+                "a refused player is shown where they stand");
         if (!Charters.findOrThrow(server, before.id()).orElseThrow().equals(before)) {
             throw failure(helper, "a refused revival changes nothing");
         }

@@ -51,6 +51,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -144,7 +145,7 @@ public class HangarClientTest implements FabricClientGameTest {
                     .filter(button -> button.getMessage().getString().equals(plain))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("no " + plain + " button")));
-            screen.update(view(HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS)));
+            screen.take(view(HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS)));
             return screen.getFocused() instanceof Button button
                     ? button.getMessage().getString()
                     : String.valueOf(screen.getFocused());
@@ -193,6 +194,7 @@ public class HangarClientTest implements FabricClientGameTest {
                         "A BARE BADGER"),
                 prospector,
                 List.of("PROSPECTOR-0001", "3 OF 3", writeOff, deepest, "IT IS HOME", restore));
+        // A refusal has its own field in the view, and a press that was done a notice.
         List<List<Component>> answers = List.of(
                 List.of(),
                 List.of(Component.translatable("deepcharter.hangar.refusal.bay_full_pod")),
@@ -201,12 +203,7 @@ public class HangarClientTest implements FabricClientGameTest {
                         "screen.deepcharter.hangar.write_off.done_before_bay", "PROSPECTOR-0009", "PROSPECTOR-0010")));
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
             for (List<Component> answer : answers) {
-                context.setScreen(() -> new HangarWriteOffScreen(new TerminalView(
-                        BlockPos.ZERO,
-                        HangarTerminal.TYPE.id(),
-                        Optional.<TerminalFeature>of(HangarViews.losing(all, Optional.empty())),
-                        answer,
-                        PodChoice.NONE)));
+                context.setScreen(() -> opened(HangarViews.losing(all, Optional.empty()), answer));
                 HangarWriteOffScreen screen =
                         context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
                 context.runOnClient(client -> screen.resize(size[0], size[1]));
@@ -253,12 +250,7 @@ public class HangarClientTest implements FabricClientGameTest {
                             "PROSPECTOR-0010")))) {
                 for (boolean asked : new boolean[] {false, true}) {
                     HangarView losses = asked ? HangarViews.asked(before, mole, HangarView.ARM_WINDOW_TICKS) : before;
-                    context.setScreen(() -> new HangarWriteOffScreen(new TerminalView(
-                            BlockPos.ZERO,
-                            HangarTerminal.TYPE.id(),
-                            Optional.<TerminalFeature>of(losses),
-                            answer,
-                            PodChoice.NONE)));
+                    context.setScreen(() -> opened(losses, answer));
                     HangarWriteOffScreen screen =
                             context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
                     context.runOnClient(client -> screen.resize(size[0], size[1]));
@@ -321,6 +313,22 @@ public class HangarClientTest implements FabricClientGameTest {
                             && terms.contains("FULL FUEL CAN") == (depth > floor),
                     "a wreck " + depth + " m down, layer 1's floor at " + floor + " m, reads: " + terms);
         }
+    }
+
+    /** The write-off page as the server's {@code answer} to a press leaves it. */
+    private static HangarWriteOffScreen opened(HangarView losses, List<Component> answer) {
+        boolean refused = answer.stream()
+                .anyMatch(line -> line.getContents() instanceof TranslatableContents text
+                        && text.getKey().contains(".refusal."));
+        TerminalView view = new TerminalView(
+                BlockPos.ZERO,
+                HangarTerminal.TYPE.id(),
+                Optional.<TerminalFeature>of(losses),
+                refused ? List.of() : answer,
+                PodChoice.NONE);
+        HangarWriteOffScreen screen = new HangarWriteOffScreen(view);
+        screen.take(refused ? view.refusing(answer.getFirst()) : view);
+        return screen;
     }
 
     private static HangarView.Lost lost(

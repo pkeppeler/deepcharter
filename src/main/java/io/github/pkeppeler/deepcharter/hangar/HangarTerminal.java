@@ -102,10 +102,8 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, TAKE_MOLE, HangarTerminal::takeMole);
         TerminalActions.register(TYPE, RESTORE_WRECK, HangarTerminal::restoreWreck);
         TerminalActions.register(TYPE, SCRAP_WRECK, HangarTerminal::scrapWreck);
-        TerminalActions.registerRefreshing(
-                TYPE, WRITE_OFF, context -> WriteOff.press(context, false), (player, refusal) -> refusal);
-        TerminalActions.registerRefreshing(
-                TYPE, CONFIRM_WRITE_OFF, context -> WriteOff.press(context, true), (player, refusal) -> refusal);
+        TerminalActions.register(TYPE, WRITE_OFF, context -> WriteOff.press(context, false));
+        TerminalActions.register(TYPE, CONFIRM_WRITE_OFF, context -> WriteOff.press(context, true));
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);

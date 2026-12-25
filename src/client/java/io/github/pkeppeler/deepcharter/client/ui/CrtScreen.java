@@ -69,6 +69,16 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
         return scrolledList().flatMap(ScrollList::bar);
     }
 
+    /** What the screen says in its greeting's place now, which a tip covers whole or not at all; empty for nothing. */
+    protected Optional<AboutTip.Rect> saidRoom() {
+        return Optional.empty();
+    }
+
+    /** Whether the tip of the row pointed at stays away while it would cover {@link #saidRoom}. */
+    protected boolean tipYields() {
+        return false;
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         return scrolledList().map(list -> list.barClicked(event.x(), event.y())).orElse(false)
@@ -196,6 +206,12 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    /** The y {@link #drawTypewriter} returns for {@code writer} as it is revealed now, without drawing it. */
+    protected final int typewriterBottom(Typewriter writer, int y, int wrapWidth) {
+        int lines = CrtText.wrap(font, writer.visible(), wrapWidth).size();
+        return y + Math.max(lines, 1) * (font.lineHeight + CrtTuning.current().lineSpacing());
     }
 
     /**

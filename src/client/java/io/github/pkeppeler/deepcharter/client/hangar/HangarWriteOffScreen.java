@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
@@ -39,7 +38,7 @@ import org.jspecify.annotations.Nullable;
  * Where the hangar console gives up a lost pod (#2419): one at a time, with the depth it was lost at, the debt that
  * comes of it and what goes with it, before the first press. The second press must come inside the window.
  */
-public final class HangarWriteOffScreen extends CrtScreen implements TerminalViewScreen {
+public final class HangarWriteOffScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 4;
@@ -47,7 +46,6 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     private static final int TURN_WIDTH = 24;
     private static final int MILLIS_PER_TICK = 50;
 
-    private TerminalView view;
     /** The pod shown; one that is gone from the list gives way to the first. */
     private Optional<UUID> shown = Optional.empty();
 
@@ -70,14 +68,12 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     private final Typewriter typewriter;
 
     public HangarWriteOffScreen(TerminalView view) {
-        super(Component.translatable("screen.deepcharter.hangar.write_off"));
-        this.view = view;
+        super(Component.translatable("screen.deepcharter.hangar.write_off"), view, MARGIN);
         this.typewriter = typewriter(Component.empty(), new TypewriterSound());
-        take(view);
+        readAsked();
     }
 
-    private void take(TerminalView newer) {
-        view = newer;
+    private void readAsked() {
         Optional<HangarView.Asked> asked = hangar().asked();
         askedUntilMillis = asked.map(press -> System.currentTimeMillis() + press.ticksLeft() * (long) MILLIS_PER_TICK)
                 .orElse(0L);
@@ -85,13 +81,9 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     }
 
     @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
-        take(newer);
+    protected void update(TerminalView newer) {
+        view = newer;
+        readAsked();
         rebuildWidgets();
     }
 
@@ -170,7 +162,7 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     private CrtButton turn(int x, int y, String label, HangarView.Lost to) {
         return new CrtButton(x, y, TURN_WIDTH, BUTTON_HEIGHT, Component.literal(label), button -> {
             shown = Optional.of(to.pod());
-            rebuildWidgets();
+            turnPage();
         });
     }
 
@@ -283,9 +275,18 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         return font.lineHeight + CrtTuning.current().lineSpacing();
     }
 
-    /** Where the terms start: under the header and the console's answer. */
+    /** The console's answer to a press that was done. */
+    @Override
+    protected int noticeHeight() {
+        return TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+    }
+
+    /**
+     * Where the terms start: under the header and the console's answer. They are no greeting to give way to a refusal,
+     * so they start under it.
+     */
     private int top() {
-        return contentTop(MARGIN) + font.lineHeight + 14 + TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+        return refused() ? refusalBottom() + GAP : contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight();
     }
 
     private static String kind(Chassis chassis) {

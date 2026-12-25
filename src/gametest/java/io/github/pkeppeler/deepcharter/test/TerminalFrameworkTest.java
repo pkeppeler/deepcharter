@@ -12,12 +12,14 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlockEntity;
+import io.github.pkeppeler.deepcharter.terminal.TerminalClosedPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -44,6 +46,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -272,6 +275,75 @@ public class TerminalFrameworkTest {
             }
         });
         helper.succeed();
+    }
+
+    /** #2431: the view that answers a refused press says why, whatever refused it; one that ends the page closes it. */
+    @GameTest
+    public void everyRefusalIsToldOnThePageOrClosesIt(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        unpowered(server, () -> {
+            MockPlayer member = charterMember(helper, "Refused");
+            BlockPos terminal = place(helper, TerminalTestTypes.POWERED, 0);
+            member.announceChannel(TerminalViewPayload.TYPE);
+            member.announceChannel(TerminalClosedPayload.TYPE);
+            stand(helper, member, terminal, 2);
+            expectAnswer(helper, member, terminal, TerminalTestTypes.PING, TerminalRefusal.NO_POWER.message());
+            if (!Terminals.powerOn(member.player())) {
+                throw failure(helper, "the power should go on");
+            }
+            expectAnswer(helper, member, terminal, UNKNOWN, TerminalRefusal.NO_SUCH_ACTION.message());
+            expectAnswer(helper, member, terminal, TerminalTestTypes.DENY, Component.literal("denied for the test"));
+
+            int views = member.payloadsOf(TerminalViewPayload.class).size();
+            expectDone(
+                    helper,
+                    Terminals.act(member.player(), terminal, TerminalTestTypes.PING, new CompoundTag()),
+                    "a ping");
+            List<TerminalViewPayload> sent = member.payloadsOf(TerminalViewPayload.class);
+            if (sent.size() != views + 1 || sent.getLast().view().refusal().isPresent()) {
+                throw failure(helper, "a press that is done is answered once, with no refusal, got %s", sent.getLast());
+            }
+            if (!member.payloadsOf(TerminalClosedPayload.class).isEmpty()) {
+                throw failure(helper, "no page should have closed yet");
+            }
+
+            stand(helper, member, terminal, 6.5);
+            expectRefused(
+                    helper,
+                    TerminalRefusal.TOO_FAR,
+                    Terminals.act(member.player(), terminal, TerminalTestTypes.PING, new CompoundTag()),
+                    "an action from too far");
+            if (!member.payloadsOf(TerminalClosedPayload.class).equals(List.of(new TerminalClosedPayload(terminal)))
+                    || member.payloadsOf(TerminalViewPayload.class).size() != views + 1) {
+                throw failure(
+                        helper,
+                        "out of reach the page closes and gets no view, got %s",
+                        member.payloadsOf(TerminalClosedPayload.class));
+            }
+        });
+        helper.succeed();
+    }
+
+    /** {@code action} is refused with {@code line}, told once on the action bar and in the one view that answers it. */
+    private static void expectAnswer(
+            GameTestHelper helper, MockPlayer member, BlockPos terminal, Identifier action, Component line) {
+        int views = member.payloadsOf(TerminalViewPayload.class).size();
+        int bars = member.actionBarMessages().size();
+        if (Terminals.act(member.player(), terminal, action, new CompoundTag()).isEmpty()) {
+            throw failure(helper, "%s should be refused", action);
+        }
+        List<TerminalViewPayload> sent = member.payloadsOf(TerminalViewPayload.class);
+        List<Component> bar = member.actionBarMessages();
+        if (sent.size() != views + 1
+                || !sent.getLast().view().refusal().equals(Optional.of(line))
+                || bar.size() != bars + 1
+                || !bar.getLast().equals(line)) {
+            throw failure(helper, "%s should be told once as %s, got %s and the bar %s", action, line, sent, bar);
+        }
+        TerminalView view = sent.getLast().view();
+        if (!roundTrip(view).equals(view)) {
+            throw failure(helper, "a refusing view should survive the wire, got %s", roundTrip(view));
+        }
     }
 
     @GameTest

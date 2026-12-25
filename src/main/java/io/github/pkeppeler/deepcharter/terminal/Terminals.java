@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -79,21 +78,24 @@ public final class Terminals {
 
     /**
      * Runs {@code action} at the terminal at {@code pos} for {@code player}: it needs a terminal that runs ({@link
-     * #canServe}) and a handler from {@link TerminalActions#register}.
+     * #canServe}) and a handler from {@link TerminalActions#register}. A refusal is told on the page it was made on,
+     * which covers the action bar; one that leaves the page nothing to show closes it.
      */
     // test-seam: as open
     public static Optional<TerminalRefusal> act(
             ServerPlayer player, BlockPos pos, Identifier action, CompoundTag args) {
         return switch (access(player, pos)) {
-            case Access.Denied denied -> refuse(player, denied.refusal());
+            case Access.Denied denied -> {
+                if (ServerPlayNetworking.canSend(player, TerminalClosedPayload.TYPE)) {
+                    ServerPlayNetworking.send(player, new TerminalClosedPayload(pos.immutable()));
+                }
+                yield refuse(player, denied.refusal());
+            }
             case Access.Granted granted -> {
-                Optional<TerminalRefusal> refusal = run(player, granted, pos, action, args);
-                if (refusal.isPresent()) {
-                    // Its own handler's refusal has sent the page already, with why.
-                    if (TerminalActions.refreshes(action) && refusal.get() != TerminalRefusal.ACTION_REFUSED) {
-                        sendView(player, pos, granted);
-                    }
-                    yield refuse(player, granted.type(), refusal.get());
+                Optional<Refused> refused = run(player, granted, pos, action, args);
+                if (refused.isPresent()) {
+                    sendView(player, pos, granted, Optional.of(refused.get().line()));
+                    yield refuse(player, granted.type(), refused.get().reason());
                 }
                 sendView(player, pos, granted);
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);
@@ -266,16 +268,20 @@ public final class Terminals {
         return new Access.Granted(type, charter);
     }
 
-    private static Optional<TerminalRefusal> run(
+    /** A press that was refused: the typed reason, and the line the page shows. */
+    private record Refused(TerminalRefusal reason, Component line) {}
+
+    private static Optional<Refused> run(
             ServerPlayer player, Access.Granted access, BlockPos pos, Identifier action, CompoundTag args) {
         MinecraftServer server = player.level().getServer();
         Optional<TerminalRefusal> down = down(server, access.type(), pos);
         if (down.isPresent()) {
-            return down;
+            return Optional.of(new Refused(down.get(), line(access.type(), down.get())));
         }
         Optional<TerminalAction> handler = TerminalActions.find(access.type(), action);
         if (handler.isEmpty()) {
-            return Optional.of(TerminalRefusal.NO_SUCH_ACTION);
+            return Optional.of(
+                    new Refused(TerminalRefusal.NO_SUCH_ACTION, line(access.type(), TerminalRefusal.NO_SUCH_ACTION)));
         }
         TerminalAction.Context context =
                 new TerminalAction.Context(server, player, access.charter(), access.type(), pos.immutable(), args);
@@ -303,10 +309,8 @@ public final class Terminals {
             // action-bar: message.deepcharter.fuel.can_unreadable
             // action-bar: message.deepcharter.pad.desk.*
             player.sendOverlayMessage(refusal.get());
-            if (TerminalActions.refreshes(action)) {
-                sendView(player, pos, access, List.of(TerminalActions.pageLine(action, player, refusal.get())));
-            }
-            return Optional.of(TerminalRefusal.ACTION_REFUSED);
+            return Optional.of(
+                    new Refused(TerminalRefusal.ACTION_REFUSED, handler.get().pageLine(player, refusal.get())));
         }
         return Optional.empty();
     }
@@ -327,30 +331,37 @@ public final class Terminals {
             return refuse(player, refusal);
         }
         // action-bar: deepcharter.terminal.refusal.building_shut
-        player.sendOverlayMessage(Component.translatable(
-                refusal.translationKey(), Buildings.of(type).orElseThrow().title()));
+        player.sendOverlayMessage(line(type, refusal));
         TerminalEvents.REFUSED.invoker().onRefused(player, refusal);
         return Optional.of(refusal);
     }
 
-    private static void sendView(ServerPlayer player, BlockPos pos, Access.Granted access) {
-        sendView(player, pos, access, List.of());
+    /** What the player reads for {@code refusal} at a terminal of {@code type}: a shut building is named. */
+    private static Component line(TerminalType type, TerminalRefusal refusal) {
+        return refusal == TerminalRefusal.BUILDING_SHUT
+                ? Component.translatable(
+                        refusal.translationKey(),
+                        Buildings.of(type).orElseThrow().title())
+                : refusal.message();
     }
 
-    /** As {@link #sendView(ServerPlayer, BlockPos, Access.Granted)}, with {@code said} after the sources' notices. */
-    private static void sendView(ServerPlayer player, BlockPos pos, Access.Granted access, List<Component> said) {
+    private static void sendView(ServerPlayer player, BlockPos pos, Access.Granted access) {
+        sendView(player, pos, access, Optional.empty());
+    }
+
+    /** Sends the terminal as it is now, as the answer to a press refused with {@code refusal} if any. */
+    private static void sendView(
+            ServerPlayer player, BlockPos pos, Access.Granted access, Optional<Component> refusal) {
         if (ServerPlayNetworking.canSend(player, TerminalViewPayload.TYPE)) {
             MinecraftServer server = player.level().getServer();
             Optional<TerminalFeature> feature =
                     TerminalFeatures.supply(access.type(), server, player, access.charter(), pos);
-            List<Component> notices = new ArrayList<>(TerminalNotices.collect(server, player, access.charter(), pos));
-            notices.addAll(said);
+            List<Component> notices = TerminalNotices.collect(server, player, access.charter(), pos);
             PodChoice pods =
                     PodPick.serves(access.type()) ? PodPick.choice(player, pos, access.charter()) : PodChoice.NONE;
+            TerminalView view = new TerminalView(pos.immutable(), access.type().id(), feature, notices, pods);
             ServerPlayNetworking.send(
-                    player,
-                    new TerminalViewPayload(
-                            new TerminalView(pos.immutable(), access.type().id(), feature, notices, pods)));
+                    player, new TerminalViewPayload(refusal.map(view::refusing).orElse(view)));
         }
     }
 }

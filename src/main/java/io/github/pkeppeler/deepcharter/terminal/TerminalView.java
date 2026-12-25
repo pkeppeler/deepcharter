@@ -18,11 +18,20 @@ import net.minecraft.resources.Identifier;
  * @param notices the lines to show under the header ({@link TerminalNotices}): sent with the view, never saved
  * @param pods    the parked pods a pod terminal may serve and the one it serves ({@link PodPick});
  *                {@link PodChoice#NONE} for any other terminal
+ * @param refusal why the press this view answers was refused; empty when it answers none, or one that was done
  */
 public record TerminalView(
-        BlockPos pos, Identifier type, Optional<TerminalFeature> feature, List<Component> notices, PodChoice pods) {
+        BlockPos pos,
+        Identifier type,
+        Optional<TerminalFeature> feature,
+        List<Component> notices,
+        PodChoice pods,
+        Optional<Component> refusal) {
     private static final StreamCodec<ByteBuf, List<Component>> NOTICES_CODEC =
             ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.apply(ByteBufCodecs.list());
+
+    private static final StreamCodec<ByteBuf, Optional<Component>> REFUSAL_CODEC =
+            ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.apply(ByteBufCodecs::optional);
 
     public static final StreamCodec<ByteBuf, TerminalView> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -34,7 +43,8 @@ public record TerminalView(
                     type,
                     TerminalFeatures.codec(type).decode(buffer),
                     NOTICES_CODEC.decode(buffer),
-                    PodChoice.STREAM_CODEC.decode(buffer));
+                    PodChoice.STREAM_CODEC.decode(buffer),
+                    REFUSAL_CODEC.decode(buffer));
         }
 
         @Override
@@ -44,11 +54,23 @@ public record TerminalView(
             TerminalFeatures.codec(view.type).encode(buffer, view.feature);
             NOTICES_CODEC.encode(buffer, view.notices);
             PodChoice.STREAM_CODEC.encode(buffer, view.pods);
+            REFUSAL_CODEC.encode(buffer, view.refusal);
         }
     };
 
     public TerminalView {
         notices = List.copyOf(notices);
+    }
+
+    /** A view that answers no refused press. */
+    public TerminalView(
+            BlockPos pos, Identifier type, Optional<TerminalFeature> feature, List<Component> notices, PodChoice pods) {
+        this(pos, type, feature, notices, pods, Optional.empty());
+    }
+
+    /** This view as the answer to a press refused with {@code line}. */
+    public TerminalView refusing(Component line) {
+        return new TerminalView(pos, type, feature, notices, pods, Optional.of(line));
     }
 
     /** The feature if the view carries one of class {@code kind}. */

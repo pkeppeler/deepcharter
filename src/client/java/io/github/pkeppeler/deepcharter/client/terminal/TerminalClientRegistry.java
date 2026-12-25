@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.terminal;
 
 import io.github.pkeppeler.deepcharter.menu.MenuRefusalPayload;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
+import io.github.pkeppeler.deepcharter.terminal.TerminalClosedPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
@@ -14,6 +15,8 @@ public final class TerminalClientRegistry {
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(
                 TerminalViewPayload.TYPE, (payload, context) -> TerminalScreens.show(payload.view()));
+        ClientPlayNetworking.registerGlobalReceiver(
+                TerminalClosedPayload.TYPE, (payload, context) -> TerminalScreens.close(payload.pos()));
         ClientPlayNetworking.registerGlobalReceiver(MenuRefusalPayload.TYPE, (payload, context) -> {
             if (context.player().containerMenu instanceof SlottedMenu menu
                     && menu.containerId == payload.containerId()) {

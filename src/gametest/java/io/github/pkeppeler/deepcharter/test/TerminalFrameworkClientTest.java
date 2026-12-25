@@ -4,11 +4,12 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTextField;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
@@ -24,12 +25,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -53,6 +56,8 @@ public class TerminalFrameworkClientTest implements FabricClientGameTest {
             onlineScreenOpensWithPower(context, singleplayer, scene);
             farRequestIsRefused(context, scene);
             customScreenUpdatesInPlace(context, scene);
+            aRefusalNeverOpensAPage(context, scene);
+            aRefusalThatEndsThePageClosesIt(context, singleplayer, scene);
         }
     }
 
@@ -154,16 +159,54 @@ public class TerminalFrameworkClientTest implements FabricClientGameTest {
         context.setScreen(() -> null);
     }
 
+    /** The player closed the page before the refusal came: it stays closed, and the action bar says why (#2431). */
+    private static void aRefusalNeverOpensAPage(ClientGameTestContext context, Scene scene) {
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
+        // The pump sells whole litres only, so this is refused by its handler.
+        context.runOnClient(client ->
+                ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), FuelPump.BUY, new CompoundTag())));
+        awaitBar(context, "message.deepcharter.fuel.bad_amount");
+        context.waitTicks(REFUSAL_TICKS);
+        require(
+                context.computeOnClient(client -> client.gui.screen() == null),
+                "a refused press must not open the page it came from again");
+    }
+
+    /** The terminal is gone at the press: its page closes, and the action bar, now in view, says why (#2431). */
+    private static void aRefusalThatEndsThePageClosesIt(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, Scene scene) {
+        request(context, scene.pump());
+        ClientWait.screen(context, FuelPumpScreen.class);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.overworld().setBlock(scene.pump(), Blocks.AIR.defaultBlockState(), 3));
+        context.runOnClient(client ->
+                ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), FuelPump.FILL, new CompoundTag())));
+        ClientWait.until(context, "the page closed", client -> client.gui.screen() == null);
+        awaitBar(context, TerminalRefusal.NO_SUCH_TERMINAL.translationKey());
+    }
+
+    private static void awaitBar(ClientGameTestContext context, String key) {
+        ClientWait.until(
+                context,
+                "the action bar saying " + key,
+                client -> Component.translatable(key).getString().equals(bar(client)),
+                client -> "the bar says '" + bar(client) + "'");
+    }
+
+    private static String bar(Minecraft client) {
+        Component line = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
+        return line == null ? "" : line.getString();
+    }
+
     /** A screen with a text field, standing in for a feature's own online screen. */
-    private static final class InPlaceScreen extends CrtScreen implements TerminalViewScreen {
-        private TerminalView view;
+    private static final class InPlaceScreen extends TerminalViewScreen {
         private @Nullable CrtTextField field;
         private int updates;
         private final Typewriter typewriter = typewriter(Component.literal("IN PLACE"), (index, letter) -> {});
 
         private InPlaceScreen(TerminalView view) {
-            super(Component.literal("IN PLACE"));
-            this.view = view;
+            super(Component.literal("IN PLACE"), view, 24);
         }
 
         @Override
@@ -179,19 +222,9 @@ public class TerminalFrameworkClientTest implements FabricClientGameTest {
         }
 
         @Override
-        public boolean accepts(TerminalView other) {
-            return view.pos().equals(other.pos());
-        }
-
-        @Override
-        public void update(TerminalView newer) {
-            view = newer;
+        protected void update(TerminalView newer) {
+            super.update(newer);
             updates++;
-            rebuildWidgets();
-        }
-
-        TerminalView view() {
-            return view;
         }
 
         CrtTextField field() {

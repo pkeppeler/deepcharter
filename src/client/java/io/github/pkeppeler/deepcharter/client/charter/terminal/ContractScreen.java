@@ -12,7 +12,6 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTextField;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
@@ -45,12 +44,12 @@ import org.jspecify.annotations.Nullable;
  * The contract terminal's screen: found a charter, join one, revive a dormant one it was once a member of, answer
  * applications, remove crew and set approval as Director, and leave. What it shows is the last {@link ContractState}
  * the server sent; until the first one arrives it shows only the greeting. It decides nothing: every press is a
- * request, the server checks it, and a refusal comes back in the next state, shown under the status.
+ * request, and the server checks it.
  *
- * <p>It implements {@link TerminalViewScreen}, so the server's answer to a press updates it in place and the name being typed
+ * <p>It is a {@link TerminalViewScreen}, so the server's answer to a press updates it in place and the name being typed
  * survives.
  */
-public final class ContractScreen extends CrtScreen implements TerminalViewScreen {
+public final class ContractScreen extends TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int ROW_HEIGHT = 16;
     private static final int ROW_PITCH = 20;
@@ -79,7 +78,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     /** The y, from the top of the rows, of a Director's approval button, under the applications. */
     private static final int APPROVAL_Y = ContractTerminalTuning.DEFAULT.applicantRows() * ROW_PITCH;
 
-    private TerminalView view;
     private final Typewriter typewriter;
     private Optional<ContractState> state = Optional.empty();
     private @Nullable CrtTextField nameField;
@@ -103,26 +101,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private final Map<CrtButton, UUID> crewButtons = new HashMap<>();
 
     public ContractScreen(TerminalView view) {
-        super(Component.translatable("block.deepcharter.contract_terminal"));
-        this.view = view;
+        super(Component.translatable("block.deepcharter.contract_terminal"), view, MARGIN);
         this.typewriter = typewriter(
                 () -> AccountText.greeting(Component.translatable("screen.deepcharter.contract.intro")),
                 new TypewriterSound());
-    }
-
-    @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    /**
-     * The server's answer to a press. Its one news for this screen is whether the road head offers the way to town; the
-     * {@link ContractState} that follows carries the rest.
-     */
-    @Override
-    public void update(TerminalView newer) {
-        view = newer;
-        rebuildWidgets();
     }
 
     private boolean offersRoad() {
@@ -230,12 +212,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private int crewRows() {
         int closeY = contentBottom(MARGIN) - ROW_HEIGHT;
         return Math.max(1, (closeY - rowsTop() + ROW_PITCH - ROW_HEIGHT - 2) / ROW_PITCH);
-    }
-
-    /** The refusal the server last sent, as the screen shows it. */
-    public Optional<Component> refusal() {
-        return state.flatMap(ContractState::notice)
-                .map(key -> Component.translatable("screen.deepcharter.contract.refused", Component.translatable(key)));
     }
 
     /** The y of the status line: the same distance below the top of the content as before the panel. */
@@ -431,7 +407,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
 
     private void showCrew(boolean shown) {
         crewShown = shown;
-        rebuildWidgets();
+        turnPage();
     }
 
     /** A button at the right end of the header line, where the pod terminals have their pod switch. */
@@ -656,8 +632,14 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
             drawTypewriter(graphics, typewriter, contentLeft(MARGIN), greetingY(), contentWidth(MARGIN));
         }
         int textY = crewShown ? greetingY() : statusY();
-        CrtDraw.glowText(graphics, font, statusLine().getString(), contentLeft(MARGIN), textY, tuning.phosphorColor());
-        List<Component> details = state.map(this::details).orElse(List.of());
+        // The crew list's lines stand in the greeting's place, so they give way to a refusal as it does.
+        boolean givesWay = crewShown && refused();
+        if (!givesWay) {
+            CrtDraw.glowText(
+                    graphics, font, statusLine().getString(), contentLeft(MARGIN), textY, tuning.phosphorColor());
+        }
+        List<Component> details =
+                givesWay ? List.of() : state.map(this::details).orElse(List.of());
         for (int i = 0; i < details.size(); i++) {
             CrtDraw.glowText(
                     graphics,
@@ -667,19 +649,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                     textY + (i + 1) * (font.lineHeight + 1),
                     tuning.phosphorColor());
         }
-        // Under more than one line the refusal loses a pixel of gap, so it ends above the first row.
-        int refusalY = textY
-                + (details.isEmpty()
-                        ? font.lineHeight + 4
-                        : (details.size() + 1) * font.lineHeight + details.size() - 1);
-        refusal()
-                .ifPresent(message -> CrtDraw.glowText(
-                        graphics,
-                        font,
-                        message.getString().toUpperCase(Locale.ROOT),
-                        contentLeft(MARGIN),
-                        refusalY,
-                        tuning.refusalColor()));
         state.filter(shown -> shown.revivableCount() > shown.revivable().size())
                 .ifPresent(shown -> CrtDraw.glowText(
                         graphics,
