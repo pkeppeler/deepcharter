@@ -180,6 +180,7 @@ final class ColumnFacesModel implements BlockStateModel {
         float green = (float) ARGB.green(zone) / ARGB.green(home);
         float blue = (float) ARGB.blue(zone) / ARGB.blue(home);
         float most = Math.max(red, Math.max(green, blue));
+        // colour-ok: a ratio of two of RockTint's colours, not a colour of its own
         return ARGB.colorFromFloat(1f, red / most, green / most, blue / most);
     }
 
