@@ -2,7 +2,7 @@
 
 `ClientDisconnect.onLeave` runs each clean-up on the render thread and keeps one that throws from stopping the rest.
 Fabric's `ClientPlayConnectionEvents.DISCONNECT` does neither: it fires on the network thread for a kick, so this fails on
-any mention of it in `src/client/java`, a static import of it included. It reads code, not comments or literals.
+any mention of it in `src/main/java` or `src/client/java`, a static import of it included. It reads code, not comments or literals.
 """
 import re
 import tempfile
@@ -45,9 +45,9 @@ def code_of(text: str) -> str:
 
 
 def direct_uses(root: Path) -> list[str]:
-    """Each use of Fabric's play disconnect event in client code, as `<path>:<line>`."""
+    """Each use of Fabric's client play disconnect event in the mod's code, as `<path>:<line>`."""
     found: list[str] = []
-    for path in sorted((root / "src/client/java").rglob("*.java")):
+    for path in sorted([*(root / "src/main/java").rglob("*.java"), *(root / "src/client/java").rglob("*.java")]):
         code = code_of(path.read_text(encoding="utf-8"))
         for match in EVENT.finditer(code):
             found.append(f"{path.relative_to(root).as_posix()}:{code.count(chr(10), 0, match.start()) + 1}")
@@ -76,6 +76,9 @@ class ClientDisconnectDoorTest(unittest.TestCase):
             root = Path(tmp)
             source = root / "src/client/java"
             source.mkdir(parents=True)
+            shared = root / "src/main/java"
+            shared.mkdir(parents=True)
+            (shared / "Common.java").write_text(fixtures["Plain.java"], encoding="utf-8")
             for name, text in fixtures.items():
                 (source / name).write_text(text, encoding="utf-8")
             self.assertEqual(
@@ -85,6 +88,7 @@ class ClientDisconnectDoorTest(unittest.TestCase):
                     "src/client/java/Star.java:1",
                     "src/client/java/Static.java:1",
                     "src/client/java/Wrapped.java:2",
+                    "src/main/java/Common.java:2",
                 ],
             )
 
