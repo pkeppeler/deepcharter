@@ -397,9 +397,14 @@ final class ClientExplored {
         return drawn().cubes();
     }
 
+    /** The box round all that is drawn, or empty while there is nothing. */
+    static Optional<BoundingBox> reach() {
+        return drawn().reach();
+    }
+
     /** The lowest row of the lowest cube that anything is known of. */
     static int lowest() {
-        return drawn().reach().map(BoundingBox::minY).orElse(Integer.MAX_VALUE);
+        return reach().map(BoundingBox::minY).orElse(Integer.MAX_VALUE);
     }
 
     static int highestSpace() {

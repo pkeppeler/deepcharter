@@ -8,17 +8,18 @@ status: accepted
 
 ## Decision
 
-- **It is made from what the client holds already** for the flat views (`ClientExplored`). The server sends nothing new and does no more work, and a pod without the part builds nothing. All of it is let go when the map closes.
+- **It is made from what the client holds already** for the flat views (`ClientExplored`). The server sends nothing new and does no more work, and a pod without the part builds nothing. When the map closes the buffers, the textures and the model are let go.
 - **Shapes, not blocks** (`XrayMesher`). What was dug and lava are closed surfaces. A cave has a wall only where rock was seen: walls towards unknown ground were 70% of all faces, and there are no such walls. The known ground is a faint shell round cells of 4 blocks, brighter where it ends in open space. Ore, gas and finds are one mark for each colour in each such cell.
 - **Two levels of detail.** Where a block is under 1.25 pixels, two blocks are one cell and marks are gathered by 16.
 - **Off the render thread.** The game's worker threads unpack the cubes, work the shapes out and lay the bytes out, a region of 8 cubes a side at a time, six at most. The render thread hands over packed cubes and uploads what comes back, about 4 MB a frame.
 - **All regions lie in shared 16 MB buffers** (`XrayHeap`, by the game's own allocator), so each kind of shape is one multi-draw call for each buffer.
-- **Nothing is sorted.** What was dug hides what is behind it. Cave walls are all but one colour, so their order does not show. Of marks the brightest shows, and the shell adds light.
+- **Nothing is sorted.** What was dug hides what is behind it. Cave walls are all but one colour, so their order does not show. Of ore the brightest shows, and the shell adds light. Finds are drawn last.
 - **It is drawn to a picture** in the screen, as the game draws an entity in one, and drawn again only when the eye, the mine or the ore choice changes.
-- **From far out the tunnels read first** (the review of the prototype). A tunnel is never under 1.5 pixels wide. Ore fades out by the distance at which a mark is 2 pixels wide, and the shell dims to a quarter.
-- **Which ore shows is the player's choice:** all, only what lies within about 8 blocks of open space (the first choice, `XrayOre.FIRST`), or none. In ground scanned all round, ore hides the tunnels. Gas and finds always show. The choice is kept in `config/deepcharter-map.json`.
+- **From far out the tunnels read first** (the review of the prototype). A tunnel is never under 1.5 pixels wide. Ore and gas fade out by the distance at which a mark is 2 pixels wide, and the shell dims to a quarter. A find is never under 3 pixels wide (6 as shipped) and never fades. Gas does fade: it is up to 6.5% of the rock of the deep zones, twice the ore, and marks of 3 pixels would cover all that was scanned there.
+- **Which ore shows is the player's choice:** all, only what lies within about 8 blocks of open space (the first choice, `XrayOre.FIRST`), or none. In ground scanned all round, ore hides the tunnels. Gas and finds show whatever is chosen. The choice is kept in `config/deepcharter-map.json`.
 - **The game's own shader draws the solid shapes and the caves.** Two shaders are ours, for the marks and the shell. None is registered with the game, which would stop at start-up on a driver that refuses one: they are compiled when the view is first drawn.
-- **A machine that cannot draw it** gets one line on the map and keeps the flat views. The log has the reason.
+- **What arrives while a worker is busy is not lost.** A cube that comes in has the cubes beside it worked out again, those in a worker's hands too. A region is laid out again where the open space beside it is not what its worker was told.
+- **A machine that cannot draw it**, or a worker that fails, refuses the view: a hole would read as ground not explored. The map says so when 3D is asked for and keeps the flat views, and all of the 3D view is let go. The log has the reason.
 
 ## The numbers
 
@@ -50,4 +51,5 @@ Counts, on made-up mines (`XrayMine`, 26,400 to 74,800 blocks of travel at tier 
 ## Consequences
 
 - An access widener for the frame's draw list would change the dependency locks, so an accessor mixin (`GuiGraphicsStateAccess`) adds the picture.
+- `ClientExplored` forgets on the client thread when the connection is lost: the event can come on a network thread, where buffers cannot be freed.
 - The scan of now is not in the 3D view: it shows what is remembered, a moment later.

@@ -2211,15 +2211,15 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 1. **By hand.** The three linked views of Map above and one crosshair.
 2. **Map x-ray, $50,000, over Map above** (the user's price, a first guess). The top of the scanner's path. It does not need Map outlines or the crew map (A): a pilot alone has no use for the latter.
 
-**The view.** X, or the button over the large view, swaps its flat view for the mine in 3D, and back; 1, 2 and 3 go back too. Own tunnels are solid green, the crew's orange, lava red. Caves are a veil that tunnels show through. The known ground is a faint shell, and dark is what nobody has explored. The pod, crewmates and waypoints have the marks they have on the flat views.
+**The view.** X, or the button over the large view, swaps its flat view for the mine in 3D, and back; 1, 2 and 3 go back too. Own tunnels are solid green, the crew's orange, lava red. Caves are a pale blue veil that tunnels show through. Ore is a square, gas a soft round mark, a find a diamond. The known ground is a faint shell, and dark is what nobody has explored. The pod, crewmates and waypoints have the marks they have on the flat views. For depth and direction (A) a post goes through the pod with depths on it, sea level is an outline over the known ground with an N on its north side, and the title says which way the view faces.
 
-**The controls (A).** As the flat views': drag pans, scroll zooms to the pointer, a click moves the crosshair to what is seen there, right-click marks a waypoint, C goes to the pod. Only the right-drag, which turns the view, is new; a right-click that moves under 3 pixels still marks.
+**The controls (A).** As the flat views': drag pans, scroll zooms to the pointer, a click moves the crosshair to what is seen there, right-click marks a waypoint, C goes to the pod. L, Up, Down, PgUp and PgDn move the crosshair and the small views, and not the 3D view. The map opens in 3D, turned as it was left, until the game closes. Only the right-drag, which turns the view, is new; a right-click that moves under 3 pixels still marks.
 
-**Which ore shows (A).** O, or its button: all, only what lies within about 8 M of open space (the first choice), or none. Gas and finds always show. From afar ore fades, so that the tunnels read. The choice stays for the next visit.
+**Which ore shows (A).** O, or its button: all, only what lies within about 8 M of open space (the first choice), or none. Gas and finds show with each. From afar ore and gas fade, so that the tunnels read; a find shows from any distance. The pointer names no ore that is not shown. The choice stays for the next visit.
 
 **Trade-offs.** It shows nothing that the flat views do not know, and no live scan.
 
-**Knobs.** `UpgradeTuning` (the price), `XrayOre.FIRST`, `theme/xray.json` (colours, brightness, the widths at which marks and shell fade). How it is drawn and what it costs: [ADR 0249](../adr/0249-the-mine-in-3d-is-static-buffers-built-off-the-render-thread-and-nothing-in-it-is-sorted.md). Guards: `XrayShapeTest`, `XrayModelClientTest`, `XrayViewClientTest`.
+**Knobs.** `UpgradeTuning` (the price), `XrayOre.FIRST`, `theme/xray.json` (colours, brightness, the widths at which marks and shell fade). How it is drawn and what it costs: [ADR 0249](../adr/0249-the-mine-in-3d-is-static-buffers-built-off-the-render-thread-and-nothing-in-it-is-sorted.md). Guards: `XrayShapeTest`, `XrayModelClientTest`, `XrayViewClientTest`, `XrayKeepsUpClientTest`.
 
 ## Crafted first-tier parts (#536, A)
 

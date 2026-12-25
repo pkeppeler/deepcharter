@@ -59,6 +59,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -164,9 +165,6 @@ public final class ExploredViewScreen extends Screen {
 
     /** How long the line stays that a right click on nothing gets, in ticks. */
     private static final int TIP_TICKS = 60;
-
-    /** The headings of the 3D view, by eighths of a turn from north. */
-    private static final int HEADINGS = 8;
 
     /** Whether the player left the map in 3D, until the game closes. */
     private static boolean leftIn3d;
@@ -310,12 +308,9 @@ public final class ExploredViewScreen extends Screen {
         };
     }
 
-    /** Whether the ore button has room for {@code label} beside the title that says which way the view faces. */
+    /** Whether the ore button has room for {@code label} beside the title. */
     private boolean oreFits(Component label) {
-        int title = IntStream.range(0, HEADINGS)
-                .map(heading -> font.width(type(facing("facing", heading))))
-                .max()
-                .orElse(0);
+        int title = font.width(type(Component.translatable("screen.deepcharter.explored.xray")));
         int others = ListButton.WIDTH + buttonWidth(toolLabel(Tool.VIEW)) + buttonWidth(toolLabel(Tool.POD));
         return title + MARGIN + others + buttonWidth(label)
                 <= panes().getFirst().width();
@@ -449,6 +444,9 @@ public final class ExploredViewScreen extends Screen {
             int beside = !isLarge ? 0 : (zoomFits(pane) ? 2 : 1) * MARGIN + buttonsWidth();
             int zoom = isLarge && zoomFits(pane) ? font.width(type(zoom())) : 0;
             lines.add(new int[] {font.width(type(title(pane))) + beside + zoom, pane.width()});
+            if (is3d(pane)) {
+                lines.add(new int[] {font.width(type(facing("label"))) + 4 * CLEAR, pane.width()});
+            }
         }
         for (Component line : hints()) {
             lines.add(new int[] {font.width(type(line)), width - 2 * MARGIN});
@@ -789,10 +787,15 @@ public final class ExploredViewScreen extends Screen {
                 .orElse(lines.getLast());
     }
 
-    /** The title of the 3D view towards {@code heading}: "remembered", "facing" or "short", the longest first. */
-    private static Component facing(String form, int heading) {
-        Component way = Component.translatable("screen.deepcharter.explored.xray." + heading);
+    /** Which way the 3D view faces and that it shows no live scan, as its "title" or as a "label" in it. */
+    private Component facing(String form) {
+        Component way = Component.translatable("screen.deepcharter.explored.xray.way." + xray.heading());
         return Component.translatable("screen.deepcharter.explored.xray." + form, way);
+    }
+
+    /** Whether the title of the 3D view has room to say which way it faces; else a label in the view does. */
+    private boolean isTitleWhole(Pane pane) {
+        return font.width(type(facing("title"))) + buttonsWidth() + MARGIN <= pane.width();
     }
 
     private Component zoom() {
@@ -803,11 +806,7 @@ public final class ExploredViewScreen extends Screen {
 
     private Component title(Pane pane) {
         if (is3d(pane)) {
-            return fitting(
-                    Stream.of("remembered", "facing", "short")
-                            .map(form -> facing(form, xray.heading()))
-                            .toList(),
-                    pane.width() - buttonsWidth() - MARGIN);
+            return isTitleWhole(pane) ? facing("title") : Component.translatable("screen.deepcharter.explored.xray");
         }
         return switch (pane.plane()) {
             case WEST_EAST -> Component.translatable("screen.deepcharter.explored.west_east", crosshair.getZ());
@@ -904,6 +903,9 @@ public final class ExploredViewScreen extends Screen {
         ticks = List.of();
         pod().ifPresent(pod -> labels.keepClear(podAt(pane, pod)));
         labels.keepClear(crosshairBox(pane, look));
+        if (!isTitleWhole(pane)) {
+            labels.force(facing("label"), pane.left() + 2 * CLEAR, pane.top() + 2 * CLEAR);
+        }
         surface(graphics, pane, labels);
         post(graphics, pane);
         notice(pane, labels, look);
@@ -926,11 +928,11 @@ public final class ExploredViewScreen extends Screen {
 
     /** Sea level, where depth counts from, as an outline over all that is known, with an N on its north side. */
     private void surface(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels) {
-        Optional<AABB> ground = xray.ground();
-        if (ground.isEmpty()) {
+        Optional<BoundingBox> known = ClientExplored.reach();
+        if (known.isEmpty()) {
             return;
         }
-        AABB box = ground.get();
+        AABB box = AABB.of(known.get());
         double top = Depth.of(level(), 0);
         List<Vec3> corners = List.of(
                 new Vec3(box.minX, top, box.minZ),

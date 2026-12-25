@@ -30,7 +30,12 @@ import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.XrayMapScene;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collection;
+import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -97,6 +102,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
             oreIsChosenAndKept(context, map);
             theMapOpensAsItWasLeft(context);
             theMapKeyComesFirst(context);
+            anOreFileItCannotReadIsNeverWrittenOver();
             backToTheFlatViews(context, map);
             fitsTheSmallestGui(context, map);
             aRefusalLeavesTheFlatViews(context, map);
@@ -119,7 +125,9 @@ public class XrayViewClientTest implements FabricClientGameTest {
 
     private static void saysWhatItIs(ClientGameTestContext context, ExploredViewScreen map) {
         String text = text(context, map);
-        require(text.contains("3D ·") && text.contains("X FLAT"), "the view and its button say 3D, got " + text);
+        require(
+                text.contains("3D") && text.contains("FACING NE · REMEMBERED") && text.contains("X FLAT"),
+                "the view says that it is 3D and which way it faces, got " + text);
         require(text.contains("Right-drag turns"), "the hints name the controls, got " + text);
         require(text.contains("Orange: your crew's"), "the hints name the crew's colour, got " + text);
         Collection<String> labels = context.computeOnClient(client -> map.labels());
@@ -189,6 +197,31 @@ public class XrayViewClientTest implements FabricClientGameTest {
         require(current(context) == map, "a right click on nothing should open nothing");
         String text = text(context, map);
         require(text.contains("Point at a tunnel to mark"), "it should say what can be marked, got " + text);
+    }
+
+    private static void anOreFileItCannotReadIsNeverWrittenOver() {
+        try {
+            Path directory = Files.createTempDirectory("xray-ore");
+            for (String stored : List.of(
+                    "{\"version\":1,\"xrayOre\":\"some\"}",
+                    "{\"version\":1}",
+                    "{\"version\":2,\"xrayOre\":\"all\"}",
+                    "{\"version\":1,\"xrayO")) {
+                Path file = directory.resolve("map.json");
+                Files.writeString(file, stored);
+                XrayOreFile kept = XrayOreFile.in(file);
+                require(kept.ore() == XrayOre.FIRST, "the first choice stands in for " + stored);
+                kept.save(XrayOre.NONE);
+                require(kept.ore() == XrayOre.NONE, "the choice lives in memory");
+                require(Files.readString(file).equals(stored), "it is not written over: " + Files.readString(file));
+                Files.delete(file);
+            }
+            Path fresh = directory.resolve("fresh.json");
+            XrayOreFile.in(fresh).save(XrayOre.ALL);
+            require(XrayOreFile.in(fresh).ore() == XrayOre.ALL, "what was saved is read back");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static void theMapOpensAsItWasLeft(ClientGameTestContext context) {
@@ -311,7 +344,7 @@ public class XrayViewClientTest implements FabricClientGameTest {
     }
 
     private static void oreIsChosenAndKept(ClientGameTestContext context, ExploredViewScreen map) {
-        require(text(context, map).contains("O ORE: NEAR"), "the ore near space shows at first");
+        require(text(context, map).contains("O ORE: BY TUNNELS"), "the ore near space shows at first");
         RealInput.key(context, InputConstants.KEY_O, 0);
         require(text(context, map).contains("O ORE: NONE"), "O goes on to none");
         clickButton(context, "O ORE: NONE");

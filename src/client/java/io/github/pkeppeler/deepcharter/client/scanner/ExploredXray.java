@@ -14,7 +14,6 @@ import io.github.pkeppeler.deepcharter.scanner.explored.ExploredSection;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -23,7 +22,6 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -70,7 +68,6 @@ final class ExploredXray implements ClientExplored.Watcher {
     /** Whether an earlier model was refused: it is not tried again while the map is open. */
     private boolean refused;
 
-    private Optional<AABB> ground = Optional.empty();
     private XrayStats stats = new XrayStats();
     private Optional<Look> last = Optional.empty();
 
@@ -164,11 +161,8 @@ final class ExploredXray implements ClientExplored.Watcher {
 
     private void build(Vec3 middle) {
         XrayModel built = new XrayModel(source, BlockPos.containing(middle), XrayLook.current());
-        LongOpenHashSet sections = ClientExplored.sections();
-        built.begin(sections, middle);
+        built.begin(ClientExplored.sections(), middle);
         model = built;
-        ground = Optional.empty();
-        sections.forEach(this::include);
         last = Optional.empty();
     }
 
@@ -176,19 +170,7 @@ final class ExploredXray implements ClientExplored.Watcher {
     public void arrived(BlockPos corner) {
         if (model != null) {
             model.arrived(SectionPos.asLong(corner));
-            include(SectionPos.asLong(corner));
         }
-    }
-
-    private void include(long section) {
-        SectionPos at = SectionPos.of(section);
-        AABB cube = new AABB(at.origin()).expandTowards(15, 15, 15);
-        ground = Optional.of(ground.map(known -> known.minmax(cube)).orElse(cube));
-    }
-
-    /** The box round the known ground, or empty while there is none. */
-    Optional<AABB> ground() {
-        return ground;
     }
 
     @Override
