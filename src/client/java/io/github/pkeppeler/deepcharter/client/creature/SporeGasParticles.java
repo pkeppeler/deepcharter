@@ -2,9 +2,11 @@ package io.github.pkeppeler.deepcharter.client.creature;
 
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
+import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.NoRenderParticle;
 import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.LightCoordsUtil;
@@ -23,6 +25,8 @@ final class SporeGasParticles {
 
     private static final int MOTE_TICKS = 30;
     private static final float MOTE_SIZE = 0.9f;
+    /** Blocks from the camera within which a mote is not drawn. */
+    private static final double NEAREST = 1.5;
 
     private SporeGasParticles() {}
 
@@ -82,6 +86,14 @@ final class SporeGasParticles {
         @Override
         public int getLightCoords(float partialTick) {
             return LightCoordsUtil.FULL_BRIGHT;
+        }
+
+        /** One right at the eye would fill the view as a blot. */
+        @Override
+        public void extract(QuadParticleRenderState state, Camera camera, float partialTick) {
+            if (camera.position().distanceToSqr(x, y, z) > NEAREST * NEAREST) {
+                super.extract(state, camera, partialTick);
+            }
         }
 
         /** It comes and goes softly, so that the edge shimmers and does not blink. */

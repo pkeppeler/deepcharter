@@ -10,8 +10,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A noise at a place, as loud as a drill, for a client test or a scene in which nobody walks or drills. What {@link
- * Drifters#listen} takes cannot be taken back, so this is registered once and silent until told. Test code only.
+ * A noise at a place, as loud as a drill, for a client test or a scene in which nobody walks or drills. It is a drill's
+ * for a person in a seat and one of steps for a person on foot, so each is told the line the game has for them. What
+ * {@link Drifters#listen} takes cannot be taken back, so this is registered once and silent until told. Test code only.
  */
 public final class DrifterNoise {
     private record Place(ResourceKey<Level> dimension, Vec3 at) {}
@@ -29,7 +30,7 @@ public final class DrifterNoise {
                                     now.at(),
                                     DrifterTuning.DEFAULT.noise().drill(),
                                     player.getUUID(),
-                                    Drifters.Kind.STEPS))
+                                    player.isPassenger() ? Drifters.Kind.DRILL : Drifters.Kind.STEPS))
                             .toList();
         });
     }

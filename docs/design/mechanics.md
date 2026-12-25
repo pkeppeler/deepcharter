@@ -3139,14 +3139,14 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 - **Cadence and caps.** A *source* is a drilling pod with a person aboard, **once however many sit in it**, plus one for the people on foot who make a noise, together, however many they are. Each source looks every 5 seconds and places a drifter at the chance of its zone: top 0.25 a minute, middle 0.33, bottom 0.5. One source may have 1 alive in its zone (2 under the alarm), so two pods hold two; the zone holds at most **2, 3 and 4** (top, middle, bottom), whatever the sources. No packs, no farming (a kill pays nothing and raises the alarm), no experience, no loot.
 - **Forms (#1204).** Each placement draws one of three forms, a jellyfish, a spore sac or a chain, by weight (equal thirds, `DrifterTuning.Spawn.variantWeights`) from the same seeded source of chance as the place, rolled after it, so the weights never move where a drifter appears (the roll takes one draw, so later rolls in the same tick do shift). The form is synced. Its box and its gas follow its drawn body (#1212, `DrifterTuning.bodies`); every other number is the same for all three.
 
-  | Form | Box, across and high | Box over the ground | Gas | A Mole drives off from its hull (measured) | A person sprints off |
+  | Form | Box, across and high | Box over the ground | Gas | A Mole drives off from its hull (measured) | A person walks off |
   |---|---|---|---|---|---|
-  | Before #1212, all | 2.0 x 2.0 | | 4.5 | 17 ticks, 2.4 hull (worked out) | 0.6 s |
-  | Jellyfish | 1.6 x 1.4 | 0.97 | 4.5 | 18 ticks, 2.55 hull | 0.6 s |
-  | Sac | 1.8 x 1.8 | 0.28 | 5.5 | 22 ticks, 3.15 hull | 0.8 s |
-  | Chain | 1.2 x 1.2 | 1.03 | 3.5 | 14 ticks, 1.95 hull | 0.5 s |
+  | Before #1212, all | 2.0 x 2.0 | | 4.5 | 17 ticks, 2.4 hull (worked out) | 0.8 s |
+  | Jellyfish | 1.6 x 1.4 | 0.97 | 4.5 | 18 ticks, 2.55 hull | 0.8 s |
+  | Sac | 1.8 x 1.8 | 0.28 | 5.5 | 22 ticks, 3.15 hull | 1.0 s |
+  | Chain | 1.2 x 1.2 | 1.03 | 3.5 | 14 ticks, 1.95 hull | 0.6 s |
 
-  The hull lost in a cloud sat in to its end is the same for all: 24. A placement still needs the old box free (2.0 x 2.0), whatever the form, so drifters appear where they did. A drifter carries its box over the ground by the third column where it can, the height it was drawn at before, so a jellyfish comes with its bell at a person's height; against a wall it goes lower, under a lintel.
+  Nobody sprints out of the gas: it blinds, and the game stops a blinded player's sprint. The hull lost in a cloud sat in to its end is the same for all: 24. A placement still needs the old box free (2.0 x 2.0), whatever the form, so drifters appear where they did. A drifter carries its box over the ground by the third column where it can, the height it was drawn at before, so a jellyfish comes with its bell at a person's height; against a wall it goes lower, under a lintel.
 - **The game's switches.** The mod places drifters itself, so it honours `spawn_mobs` and Peaceful: nothing is placed while the rule is off or on Peaceful, and a drifter on Peaceful removes itself. A place is in the source's own zone and in the world's bounds.
 - **Sonar.** (Superseded, #1028: the drifter is in `sonar_cave`, which the sonar reads, and the old tag is gone.) Sonar does not exist yet. The entity type tag `deepcharter:sonar_echo/empty_cave` names the drifter as the thing sonar reads as empty cave; the sonar work (#924) reads the tag.
 
@@ -3165,7 +3165,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 | First tell to contact, at the edge of hearing (28 blocks) | about 17 s; 26 s under the alarm (42 blocks) | 27 blocks at 1.6 a second |
 | First tell to burst, already beside the hull | 3.2 to 3.5 s (the swell, 60 ticks) | `aDrifterBurstsWhenAPodDrillsBesideItButNotBeforeTheTell`: 64 to 69 ticks |
 | Hull lost by a pilot who ignores one (sits in the one cloud) | 23.85 of 100 (24 %) | `theGasEatsTheHullOfAPodWithAPersonAboard...` |
-| Hull lost leaving at once (the pod drives 4 blocks a second, the clouds are 3.5 to 5.5 round; a sprint at 8 is out in half the time) | about 0.3 to 3 | the first tick costs 0.15 hull; `the gas had cost the hull 0.30 1 ticks after the burst` |
+| Hull lost leaving at once (the pod drives 4 blocks a second, the clouds are 3.5 to 5.5 round; the pod's own sprint, at 8, is out in half the time) | about 0.3 to 3 | the first tick costs 0.15 hull; `the gas had cost the hull 0.30 1 ticks after the burst` |
 | Hull lost by a pilot who ignores a chain (alarm, 3 clouds over the same hull) | up to 72 (a wreck is 100) | 3 clouds at 24; the zone holds 2 to 4 |
 | Placements a run, top / middle / bottom zone | 1.00 / 1.33 / 1.99 (expected 1.00 / 1.33 / 2.00) | `DrifterPacingTest`, 20,000 runs each, through the spawner's own roll |
 | The same under the alarm | 3.00 / 4.00 / 5.99 | the same, alarm ringing |
