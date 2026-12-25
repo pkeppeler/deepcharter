@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -27,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -61,11 +63,14 @@ public class HangarOwnBayScenario extends EvidenceScenario {
             awaitWorld(context);
             paint(context, singleplayer);
             writeOff(context, "above-ground-away", new HangarView.Lies(300, 300, 0, false), 0, List.of());
-            writeOff(context, "in-layer-1", new HangarView.Lies(300, 300, 400, false), 400, List.of());
+            // Layer 1's floor is where layer 2 starts.
+            int shallow = context.computeOnClient(
+                    client -> LayerChain.topDepth(Objects.requireNonNull(client.level), 2) - 40);
+            writeOff(context, "in-layer-1", new HangarView.Lies(300, 300, shallow, false), shallow, List.of());
             writeOff(
                     context,
                     "deep-long-answer",
-                    new HangarView.Lies(-1234, -1234, 1_100, false),
+                    new HangarView.Lies(-1234, -1234, HangarViews.DEEP, false),
                     HangarViews.DEEP,
                     List.of(Component.translatable(
                             "screen.deepcharter.hangar.write_off.done_before_bay",

@@ -160,8 +160,8 @@ public class HangarClientTest implements FabricClientGameTest {
      * the longest line the console can answer with, and turning to the next pod shows that one's (#2419).
      */
     private static void theWriteOffSaysItsTermsBeforeThePress(ClientGameTestContext context) {
-        HangarView.Lost mole =
-                lost(Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, 1_100, false));
+        HangarView.Lost mole = lost(
+                Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, HangarViews.DEEP, false));
         HangarView.Lost badger = lost(Chassis.BADGER, "BADGER-0001", false, true, null);
         HangarView.Lost prospector =
                 lost(Chassis.PROSPECTOR, "PROSPECTOR-0001", false, false, new HangarView.Lies(10, 10, 0, true));
@@ -216,7 +216,7 @@ public class HangarClientTest implements FabricClientGameTest {
                     if (answer.isEmpty()) {
                         parts.add("DEBT $" + Money.format(DEBT));
                         if (pod == mole) {
-                            parts.add("X -1234, Z -1234, 1100 M DOWN");
+                            parts.add("X -1234, Z -1234, " + HangarViews.DEEP + " M DOWN");
                         }
                     }
                     answer.forEach(line -> parts.add(line.getString().substring(0, 20)));
@@ -238,8 +238,8 @@ public class HangarClientTest implements FabricClientGameTest {
 
     /** After the first press the screen says how long the second may still come, whole at both sizes, and only then. */
     private static void anAwaitedPressSaysHowLongItMayCome(ClientGameTestContext context) {
-        HangarView.Lost mole =
-                lost(Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, 1_100, false));
+        HangarView.Lost mole = lost(
+                Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, HangarViews.DEEP, false));
         HangarView before = HangarViews.losing(List.of(mole), Optional.empty());
         String tow = "$" + Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(mole.depth()));
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -264,7 +264,7 @@ public class HangarClientTest implements FabricClientGameTest {
                     context.runOnClient(client -> screen.resize(size[0], size[1]));
                     String where = "asked " + asked + " at " + size[0] + " by " + size[1] + " with " + answer;
                     // The tow and its price never drop out whole: the short line stands in for the long one (#2439).
-                    List<String> parts = new ArrayList<>(List.of("TOWED HOME", tow));
+                    List<String> parts = new ArrayList<>(List.of("HOME", tow));
                     if (asked) {
                         parts.addAll(List.of("PRESS CONFIRM WITHIN ", "MOLE-0002"));
                     }
@@ -317,7 +317,8 @@ public class HangarClientTest implements FabricClientGameTest {
                     context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
             String terms = context.computeOnClient(client -> said(screen));
             ClientChecks.require(
-                    terms.contains("TOWED HOME") && terms.contains("FULL FUEL CAN") == (depth > floor),
+                    (terms.contains("TOWED HOME") || terms.contains("TOW IT HOME"))
+                            && terms.contains("FULL FUEL CAN") == (depth > floor),
                     "a wreck " + depth + " m down, layer 1's floor at " + floor + " m, reads: " + terms);
         }
     }

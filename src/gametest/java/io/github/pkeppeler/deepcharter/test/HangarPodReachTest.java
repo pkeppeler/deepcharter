@@ -11,6 +11,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -114,6 +115,45 @@ public class HangarPodReachTest {
             prospector.discard();
             pilot.leave();
         });
+    }
+
+    /** ADR 0213: the derelict stays in the bay for as long as no town issue takes it, and is nobody's pod (#2439). */
+    @GameTest(environment = "deepcharter-test:hangar_pod_reach", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void theConsoleOffersOnlyTheChartersOwnPods(GameTestHelper helper) {
+        inTheHangar(helper, (level, anchor, console) -> {
+            List<Vec3> places = places(level, anchor, Chassis.MOLE);
+            PodEntity derelict = TestEntities.create(PodRegistry.POD, level);
+            derelict.setPos(places.getFirst());
+            derelict.setHull(0f);
+            level.addFreshEntity(derelict);
+            MockPlayer pilot = member(helper, "OwnPods");
+            CharterId charter = charterOf(helper, pilot).id();
+            stand(helper, pilot, console);
+            expect(
+                    helper,
+                    served(helper, pilot, console).isEmpty(),
+                    "with no pod of the charter the console serves %s",
+                    served(helper, pilot, console));
+            expectRefused(helper, select(pilot, console, derelict), "a switch to the derelict");
+            expectRefused(helper, paint(pilot, console, HullPaint.RUST), "painting with only the derelict in the bay");
+            PodEntity mole = pod(level, PodRegistry.POD, places.getLast(), charter);
+            expect(
+                    helper,
+                    served(helper, pilot, console).equals(Optional.of(mole)),
+                    "beside the derelict the console serves %s, not the pilot's Mole",
+                    served(helper, pilot, console));
+            expectRefused(helper, select(pilot, console, derelict), "a switch to the derelict beside an own Mole");
+            mole.discard();
+            derelict.discard();
+            pilot.leave();
+        });
+    }
+
+    private static Optional<PodEntity> served(GameTestHelper helper, MockPlayer pilot, BlockPos console) {
+        return PodPick.served(
+                pilot.player(),
+                console,
+                Charters.readableCharterOf(server(helper), pilot.player().getUUID()));
     }
 
     private interface Body {

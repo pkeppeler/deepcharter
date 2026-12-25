@@ -152,9 +152,6 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
         return switch (offer) {
             case NO_POD ->
                 Component.translatable("screen.deepcharter.hangar.paint.no_pod").getString();
-            case UNREGISTERED ->
-                Component.translatable("screen.deepcharter.hangar.paint.unregistered")
-                        .getString();
             case WRECK ->
                 Component.translatable("screen.deepcharter.hangar.paint.wreck", serial)
                         .getString();

@@ -112,7 +112,7 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
         TerminalActions.register(TYPE, TowJob.TAKE_JOB, TowJob::take);
-        PodPick.registerWithReach(TYPE, Hangar::podReach);
+        PodPick.registerWithReach(TYPE, Hangar::podReach, HangarTerminal::isCharters);
         TerminalWares.register(TYPE, TAKE_MOLE, ware(TAKE_MOLE), "screen.deepcharter.hangar.about.take_mole");
         TerminalWares.register(
                 TYPE, RESTORE_WRECK, ware(RESTORE_WRECK), "screen.deepcharter.hangar.about.restore_wreck");
@@ -120,6 +120,11 @@ public final class HangarTerminal {
         TerminalWares.register(TYPE, BUY_TUG, ware(BUY_TUG), "screen.deepcharter.hangar.about.buy_tug");
         TerminalWares.register(TYPE, PAINT_POD, ware(PAINT_POD), "screen.deepcharter.hangar.about.paint_pod");
         TerminalFeatures.register(TYPE, HangarView.STREAM_CODEC, HangarTerminal::view);
+    }
+
+    /** Whether {@code pod} is one of the charter's own: an unowned pod, the derelict (ADR 0213) among them, is not. */
+    private static boolean isCharters(PodEntity pod, Optional<Charter> charter) {
+        return charter.filter(own -> isOwn(pod, own)).isPresent();
     }
 
     /** The ware id of a row that one action sells. */
@@ -134,7 +139,7 @@ public final class HangarTerminal {
         HangarView.PaintOffer paint = charter.isEmpty()
                 ? HangarView.PaintOffer.NO_POD
                 : PodPick.served(player, pos, charter)
-                        .map(pod -> paintOffer(pod, charter.get()))
+                        .map(HangarTerminal::paintOffer)
                         .orElse(HangarView.PaintOffer.NO_POD);
         if (data.isEmpty() || charter.isEmpty()) {
             return HangarView.noMole(paint);
@@ -342,12 +347,9 @@ public final class HangarTerminal {
             return refuse("paint_no_pod");
         }
         PodEntity pod = served.get();
-        HangarView.PaintOffer offer = paintOffer(pod, charter);
+        HangarView.PaintOffer offer = paintOffer(pod);
         switch (offer) {
             case NO_POD -> throw new IllegalStateException("a served pod is never offered as no pod");
-            case UNREGISTERED -> {
-                return refuse("paint_unregistered");
-            }
             case WRECK -> {
                 return refuse("paint_wreck");
             }
@@ -389,17 +391,10 @@ public final class HangarTerminal {
     }
 
     /**
-     * What a pick would do to {@code pod} for {@code charter}: only a working pod registered to the charter takes
-     * paint. A parked pod the charter may use is its own or unowned ({@code PodComponents.mayAccess}), so a registered
-     * one is its own. Never throws.
+     * What a pick would do to {@code pod}, one of the charter's own as the console serves no other: only a working pod
+     * takes paint. Never throws.
      */
-    private static HangarView.PaintOffer paintOffer(PodEntity pod, Charter charter) {
-        boolean ours = PodComponents.registration(pod)
-                .map(registration -> registration.owner().equals(charter.id()))
-                .orElse(false);
-        if (!ours) {
-            return HangarView.PaintOffer.UNREGISTERED;
-        }
+    private static HangarView.PaintOffer paintOffer(PodEntity pod) {
         if (Wrecks.isWreck(pod)) {
             return HangarView.PaintOffer.WRECK;
         }
