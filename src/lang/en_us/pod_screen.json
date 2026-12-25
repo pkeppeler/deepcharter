@@ -12,7 +12,7 @@
   "deepcharter.pod.screen.refusal.overflow": "The hopper is full: the rest went to the hold",
   "deepcharter.pod.screen.refusal.rack_overflow": "The slag rack is full: the rest went to the hold",
   "deepcharter.pod.screen.refusal.rack_unreadable": "This pod's slag rack is from another version of the mod",
-  "deepcharter.pod.screen.refusal.wreck_stowed": "A wreck takes no fuel: in the hold. Restore at HANGAR",
+  "deepcharter.pod.screen.refusal.wreck_stowed": "No fuel in a wreck. Stowed in hold; restore at HANGAR",
   "deepcharter.pod.screen.refusal.rack_full": "The slag rack is full: it holds %s bricks",
   "deepcharter.pod.screen.refusal.hold_unreadable": "This pod's hold is from another version of the mod",
   "deepcharter.pod.screen.refusal.no_strongbox": "No strongbox fitted",
