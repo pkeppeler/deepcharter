@@ -96,7 +96,8 @@ public record CaveOre(long rows, long bored, long caves, long flown, Danger dang
         return numbers.keySet().stream()
                 .filter(key -> key.startsWith(AGAIN) && key.endsWith(" rows"))
                 .map(key -> key.substring(AGAIN.length()))
-                .filter(rows -> numbers.getOrDefault(ONCE + rows, 0L) != others * numbers.get(AGAIN + rows))
+                .filter(rows ->
+                        numbers.getOrDefault(ONCE + rows, 0L) != others * numbers.getOrDefault(AGAIN + rows, 0L))
                 .sorted()
                 .toList();
     }
