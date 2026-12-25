@@ -16,13 +16,16 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene.Scene;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "layer-1-outpost" for #320: a charter's pilot stands at the bottom of the shaft on the layer 1 floor and uses an outpost
@@ -33,6 +36,7 @@ public class OutpostScenario extends EvidenceScenario {
     private static final float FACE_NORTH = 180f;
     private static final float LOOK_DOWN = 35f;
     private static final int DROP_FRAME_LIMIT = 80;
+    private static final int BORE_DEPTH = 6;
 
     @Override
     protected String name() {
@@ -126,6 +130,23 @@ public class OutpostScenario extends EvidenceScenario {
 
             // The pilot boards and drills the crust of the breach in the middle of the floor.
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            // Nothing drills in this script once the crust is gone, so the rock at the top of layer 2 under it is cut
+            // too: the pod drops into the layer, as it does for a pilot who drills on.
+            singleplayer.getServer().runOnServer(server -> {
+                BlockPos under = scene.floor().below(LayerTuning.DEFAULT.crustThickness());
+                RoomCarver.carve(
+                        TestLayers.level(server, 2),
+                        under.below(BORE_DEPTH - 1),
+                        under.offset(1, 0, 1),
+                        Blocks.AIR.defaultBlockState());
+            });
+            ClientWait.lightSettled(
+                    context,
+                    singleplayer.getServer(),
+                    1,
+                    scene.floor().getX(),
+                    scene.floor().getZ(),
+                    1);
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 ServerLevel one = TestLayers.level(server, 1);
