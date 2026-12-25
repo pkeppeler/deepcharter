@@ -240,7 +240,7 @@ public class ThemeLooksTest {
                                         0xFFF0E6D0),
                                 0xFF7FE0FF,
                                 0xA07FE0FF,
-                                0xFFFFC857,
+                                0xFFFF8AD8,
                                 0xFF66F0D0,
                                 0xFF66F0D0),
                         new ScannerLook.Cavity(0x60FFB020, 0xFFFFB020, 0xFFFFB020, 0x40C0C8D4, 0xC0C0C8D4),
