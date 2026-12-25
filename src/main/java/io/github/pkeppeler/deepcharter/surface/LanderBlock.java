@@ -17,7 +17,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** A block of the crashed lander or the mast ({@link LanderBlocks}): it comes off in panels and falls when nothing holds it. */
+/**
+ * A block of the crashed lander or the mast ({@link LanderBlocks}): it comes off in panels and falls when nothing
+ * holds it.
+ */
 abstract class LanderBlock extends Block {
     LanderBlock(Properties properties) {
         super(properties);

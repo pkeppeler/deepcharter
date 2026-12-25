@@ -33,7 +33,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/** A salvage lot sets no crate on the Haul Road (#2200), where one would stop a pod, nor in the crashed lander (#471). */
+/**
+ * A salvage lot sets no crate on the Haul Road (#2200), where one would stop a pod, nor in the crashed lander
+ * (#471).
+ */
 public class HaulRoadSalvageTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
     /** A pad's centre in the sample world's yard. The road this test saves runs through its middle, east to west. */

@@ -89,7 +89,10 @@ public class CrashedLanderScenario extends EvidenceScenario {
         screenshot(context, still);
     }
 
-    /** Cameras placed from the lander's foot, as the site lies south of the road; mirrored with it when it lies north. */
+    /**
+     * Cameras placed from the lander's foot, as the site lies south of the road; mirrored with it when it lies
+     * north.
+     */
     private record Views(TextureTestWorld world, CrashSite site) {
         void shoot(String still, double x, double y, double z, double fromZ, double up) {
             look(x, y, z, fromZ, up, SETTLE_TICKS);

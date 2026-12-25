@@ -63,7 +63,10 @@ final class LanderStrutBlock extends LanderBlock {
             };
         }
 
-        /** Its outline, {@code half} model units either side of the bar: two cells of the block's corners for a diagonal. */
+        /**
+         * Its outline, {@code half} model units either side of the bar: two cells of the block's corners for a
+         * diagonal.
+         */
         private VoxelShape shape(int half) {
             int low = 8 - half;
             int high = 8 + half;

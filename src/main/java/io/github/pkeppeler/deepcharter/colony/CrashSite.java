@@ -30,13 +30,20 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
                     BoundingBox.CODEC.listOf().fieldOf("areas").forGetter(CrashSite::areas))
             .apply(instance, CrashSite::new));
 
-    /** Places for the lander's foot are looked at this many blocks apart, and the ground under each read this many blocks apart. */
+    /**
+     * Places for the lander's foot are looked at this many blocks apart, and the ground under each read this many
+     * blocks apart.
+     */
     private static final int STEP = 6;
 
-    /** A corner of the outline is checked against the yard's ring, and points this far apart between two corners. */
+    /**
+     * A corner of the outline is checked against the yard's ring, and points this far apart between two corners.
+     */
     private static final double EDGE_STEP = 4;
 
-    /** How much rise under the wreck a block nearer the road is worth: a flat place far off beats a rough one close by. */
+    /**
+     * How much rise under the wreck a block nearer the road is worth: a flat place far off beats a rough one close by.
+     */
     private static final double NEARNESS = 0.15;
 
     /** How much rise under the wreck it is worth for {@link #STRETCH} blocks of the road to see it, over none. */

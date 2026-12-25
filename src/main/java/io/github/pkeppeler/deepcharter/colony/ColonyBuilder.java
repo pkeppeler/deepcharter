@@ -358,8 +358,8 @@ public final class ColonyBuilder {
     }
 
     /**
-     * Levels the crash site's ground, once, and sets its pieces down. Building it again, after a build that stopped half
-     * way, sets the same blocks.
+     * Levels the crash site's ground, once, and sets its pieces down. Building it again, after a build that stopped
+     * half way, sets the same blocks.
      */
     private void buildCrashSite(CrashSitePlan plan) {
         CrashSiteData data = CrashSiteData.get(level.getServer());
