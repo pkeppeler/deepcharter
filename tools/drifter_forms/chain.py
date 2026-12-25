@@ -328,7 +328,7 @@ def swell():
         bones[f"link_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (lit(t, i, *LINK),) * 3)}
         bones[f"halo_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (lit(t, i, *HALO),) * 3)}
     for name, sign, _ in feelers():
-        bones[name] = {"rotation": kit.keys(seconds, lambda t, s=sign: (-7 * kit.smooth(t), 0, -7 * s * kit.smooth(t)))}
+        bones[name] = {"rotation": kit.keys(seconds, lambda t, s=sign: (-6 * kit.smooth(t), 0, -6 * s * kit.smooth(t)))}
     return kit.swell(bones)
 
 
