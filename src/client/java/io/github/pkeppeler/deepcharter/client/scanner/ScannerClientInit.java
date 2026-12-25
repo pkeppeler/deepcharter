@@ -21,7 +21,7 @@ public final class ScannerClientInit {
         // What a survey slip does when read (#1653), after its spec line.
         // lang-fit: tooltip
         ItemTooltipCallback.EVENT.register(
-                (stack, context, flag, lines) -> SurveySlipItem.tooltip(stack).ifPresent(lines::add));
+                (stack, context, flag, lines) -> lines.addAll(SurveySlipItem.tooltip(stack)));
         // Release once the level is gone: a last frame would re-create the texture after a queued release.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level == null) {

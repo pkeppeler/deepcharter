@@ -66,7 +66,7 @@ incident_report screen.deepcharter.incident_report.**
 
 # Tooltip lines, which the game never wraps: item lines, the load effect's, the quest map's closed-recipe note.
 tooltip         tooltip.deepcharter.** deepcharter.ore.tooltip.* deepcharter.market.tooltip.* deepcharter.fuel.can.tooltip
-tooltip         deepcharter.fuel.can.heavy deepcharter.upgrade.unit_tier.tooltip item.deepcharter.*.tooltip
+tooltip         deepcharter.fuel.can.heavy deepcharter.upgrade.unit_tier.tooltip
 tooltip         item.deepcharter.*.tooltip.* item.deepcharter.part.* effect.deepcharter.overburdened.*
 tooltip         deepcharter.recording.* deepcharter.phonograph.label spec.deepcharter.*
 tooltip         deepcharter.handbook.quest.item_closed deepcharter.handbook.quest.item_closed.fix

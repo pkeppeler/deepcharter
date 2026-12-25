@@ -42,15 +42,17 @@ public final class SurveySlipItem extends Item {
     }
 
     /**
-     * The slip's tooltip line, what reading it does (its spec line is too short to say it all), or empty for any other
-     * stack. A tooltip provider is not handed the stack, so the client adds this line from the tooltip event.
+     * The slip's tooltip lines, what reading it does (its spec line is too short to say it all), or empty for any other
+     * stack. A tooltip provider is not handed the stack, so the client adds these lines from the tooltip event.
      */
-    public static Optional<Component> tooltip(ItemStack stack) {
+    public static List<Component> tooltip(ItemStack stack) {
         if (!stack.is(ScannerRegistry.SURVEY_SLIP)) {
-            return Optional.empty();
+            return List.of();
         }
-        return Optional.of(Component.translatable("item.deepcharter.survey_slip.tooltip", REACH)
-                .withStyle(ChatFormatting.GRAY));
+        return List.of(
+                Component.translatable("item.deepcharter.survey_slip.tooltip.1").withStyle(ChatFormatting.GRAY),
+                Component.translatable("item.deepcharter.survey_slip.tooltip.2", REACH)
+                        .withStyle(ChatFormatting.GRAY));
     }
 
     @Override
