@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""tools/cost_inert.py says which biome changes owe no cost pair (#2442, ADR 0124). Its list holds only while the mod
-itself reads none of the listed keys on the server, which the last tests here watch."""
+"""tools/cost_inert.py says which biome changes owe no cost pair (#2442, ADR 0124)."""
 
 import json
 import re

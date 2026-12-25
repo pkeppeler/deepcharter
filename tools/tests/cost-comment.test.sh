@@ -83,6 +83,7 @@ gate() {
     check_cost_pair 2>&1
   ) || rc=$?
 }
+line() { echo "Cost pair ($measured): every band within, 10 pairs against ${base:0:12}"; }
 allowed() { if [[ $rc -eq 0 ]]; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi; }
 refused() { # refused <name> <part of the reason>
   if [[ $rc -eq 1 && $out == *"$2"* ]]; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi
@@ -285,17 +286,16 @@ branch && code "$fill" && publish
 measured=$head
 biome_json '#222222' a >"$biome" && publish after
 echo "$biome" >"$COMPARE"
-gate "Cost pair ($measured): every band within, 10 pairs against ${base:0:12}" "$fill" "$biome"
+gate "$(line)" "$fill" "$biome"
 note="NOTE: PR #7 needs no new cost pair for the changes since $measured"
 noted "after the run: a colour commit keeps the measurement, and says so"
 biome_json '#222222' b >"$biome" && publish later
-gate "Cost pair ($measured): every band within, 10 pairs against ${base:0:12}" "$fill" "$biome"
+gate "$(line)" "$fill" "$biome"
 refused "after the run: a feature commit voids it" "changed after it"
 base=$plain
 git push -qf origin "$base:main" && git fetch -q origin
 
 # --- commits after the measured sha ---
-line() { echo "Cost pair ($measured): every band within, 10 pairs against ${base:0:12}"; }
 branch && code "$fill" && publish
 measured=$head
 comment "$fill" && publish after
