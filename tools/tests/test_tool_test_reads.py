@@ -6,6 +6,7 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
@@ -121,6 +122,15 @@ class SkipRule(unittest.TestCase):
                 self.assertTrue(self.runs(test, files=files))
         prose = {"sub/note.json": '{"why": "see (docs/design/other.md)"}'}
         self.assertFalse(self.runs('D = "note.json"', files=prose), "a data file that only mentions another page")
+
+    def test_more_changed_pages_judge_no_string_more_often(self):
+        self.plant("tools/tests/test_x.py", 'A = "one"\nB = "two/three"\nC = "four"\n')
+        judged = []
+        for count in (1, 150):
+            with mock.patch.object(reads, "_names", wraps=reads._names) as names:
+                reads.skippable([f"docs/page-{i}.md" for i in range(count)], ["test_x.py"], self.root)
+            judged.append(names.call_count)
+        self.assertEqual([3, 3], judged)
 
     def test_a_change_of_anything_but_prose_leaves_nothing_out(self):
         for changed in (("tools/x.py",), ("src/main/java/A.java",), ("docs/feature-map/map.json", "tools/x.py"), (".github/workflows/ci.yml",), ()):

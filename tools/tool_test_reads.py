@@ -319,37 +319,41 @@ def code_of(test: Path, tree: Tree) -> Code:
     return code
 
 
-def _names(word: str, path: str, root: Path) -> str | None:
-    """What of `path` a string without spaces names: its top directory or file name as a segment, or its suffix as a bare
-    suffix or pattern. A string that is itself another file of the repo names only that file."""
-    if word != path and "/" in word and (root / word).is_file():
-        return None
-    segments = word.split("/")
-    for token in (path.split("/")[0], Path(path).name):
-        if token in segments:
-            return token
-    suffix = Path(path).suffix
-    if suffix and (word == suffix or word.endswith("*" + suffix)):
-        return suffix
-    return None
+class Change:
+    """The changed paths as the strings of code can name them, worked out once: a string is then judged once, however many
+    paths changed."""
+
+    def __init__(self, paths: list[str]) -> None:
+        self.paths = set(paths)
+        self.names = {token for path in paths for token in (path.split("/")[0], Path(path).name)}
+        self.suffixes = {Path(path).suffix for path in paths} - {""}
+
+
+def _names(word: str, change: Change, root: Path) -> str | None:
+    """What of the change a string without spaces names: a top directory or file name as a segment, or a suffix as a bare
+    suffix or pattern. A string that is itself a file of the repo names only that file."""
+    if "/" in word and (root / word).is_file():
+        return word if word in change.paths else None
+    if hit := next((segment for segment in word.split("/") if segment in change.names), None):
+        return hit
+    return next((suffix for suffix in change.suffixes if word == suffix or word.endswith("*" + suffix)), None)
 
 
 def why_it_runs(code: Code, changed: list[str], root: Path) -> str | None:
     """Why this code may read one of the changed paths; None when it cannot."""
     if code.opaque:
         return code.opaque
-    for path in changed:
-        suffix = Path(path).suffix
-        for text, where in code.strings:
-            # A path here holds no space, so a sentence that mentions one (a message, a description) is not a read.
-            data = where.endswith((".json", ".txt"))
-            for word in re.split(r"[\s\"']+", text) if data else [text]:
-                if not re.search(r"\s", word) and (hit := _names(word, path, root)):
-                    return f"{where} names '{hit}'"
-        for pattern, where in code.globs:
-            other = Path(pattern).suffix
-            if not re.fullmatch(r"\.\w+", other) or other == suffix:
-                return f"{where} globs '{pattern}'"
+    change = Change(changed)
+    for text, where in code.strings:
+        # A path here holds no space, so a sentence that mentions one (a message, a description) is not a read.
+        data = where.endswith((".json", ".txt"))
+        for word in re.split(r"[\s\"']+", text) if data else [text]:
+            if not re.search(r"\s", word) and (hit := _names(word, change, root)):
+                return f"{where} names '{hit}'"
+    for pattern, where in code.globs:
+        other = Path(pattern).suffix
+        if not re.fullmatch(r"\.\w+", other) or other in change.suffixes:
+            return f"{where} globs '{pattern}'"
     return None
 
 
