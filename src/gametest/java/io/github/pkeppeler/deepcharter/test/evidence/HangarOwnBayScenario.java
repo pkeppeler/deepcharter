@@ -1,0 +1,160 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarWriteOffScreen;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
+import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
+import io.github.pkeppeler.deepcharter.test.support.HangarViews;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Evidence scenario "hangar-own-bay" for #2439. A Mole stands on a place of the bay more than 8 blocks from the
+ * console, and the console and its paint screen are shown. Then the write-off screen for a wreck above ground away from
+ * home, one in layer 1, and a deep one under the longest answer, and the cargo bay part's spec sheet. Each screen at the
+ * default window and at 320 by 240.
+ */
+public class HangarOwnBayScenario extends EvidenceScenario {
+    private static final int SMALL_WIDTH = 320;
+    private static final int SMALL_HEIGHT = 240;
+
+    @Override
+    protected String name() {
+        return "hangar-own-bay";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            awaitWorld(context);
+            paint(context, singleplayer);
+            writeOff(context, "above-ground-away", new HangarView.Lies(300, 300, 0, false), 0, List.of());
+            writeOff(context, "in-layer-1", new HangarView.Lies(300, 300, 400, false), 400, List.of());
+            writeOff(
+                    context,
+                    "deep-long-answer",
+                    new HangarView.Lies(-1234, -1234, 1_100, false),
+                    HangarViews.DEEP,
+                    List.of(Component.translatable(
+                            "screen.deepcharter.hangar.write_off.done_before_bay",
+                            "PROSPECTOR-0009",
+                            "PROSPECTOR-0010")));
+            context.setScreen(() -> new SpecSheetScreen(ComponentItems.item(ComponentTrack.CARGO_BAY)));
+            stills(context, "cargo-bay-sheet", SpecSheetScreen.class);
+            context.setScreen(() -> null);
+        }
+    }
+
+    private void paint(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        BlockPos console = singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.setPermanentlyInvulnerable(true);
+            Charters.found(server, player.getUUID(), "Pell and Orrin");
+            // SHORTCUT: the console is dead until the gate fuse is in.
+            TownPowers.switchOn(server);
+            BlockPos at = HangarConsole.find(server).orElseThrow(() -> new AssertionError("no hangar console"));
+            Vec3 stand = Vec3.atBottomCenterOf(at.west(2));
+            player.teleportTo(server.overworld(), stand.x, stand.y, stand.z, Set.of(), 90f, 10f, true);
+            return at;
+        });
+        ClientWait.arrived(context, singleplayer.getServer());
+        UUID mole = singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
+            Vec3 place = Hangar.freeSlot(
+                            server.overworld(),
+                            anchor,
+                            Chassis.MOLE,
+                            slot -> slot.distanceTo(Vec3.atCenterOf(console)) > 9)
+                    .orElseThrow(() -> new AssertionError("no far place in the bay"));
+            PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
+            pod.setPos(place);
+            server.overworld().addFreshEntity(pod);
+            PodComponents.register(
+                    pod,
+                    Charters.charterOfOrThrow(server, player.getUUID())
+                            .orElseThrow()
+                            .id());
+            return pod.getUUID();
+        });
+        ClientWait.until(
+                context,
+                "the Mole in the client's world",
+                client -> client.level != null && client.level.getEntity(mole) != null);
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+        ClientWait.screen(context, HangarScreen.class);
+        typeOut(context);
+        stills(context, "console-mole-in-the-bay", HangarScreen.class);
+        // Back at the default window: the small layout was the last still's.
+        context.setScreen(() -> null);
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+        ClientWait.screen(context, HangarScreen.class);
+        typeOut(context);
+        context.clickScreenButton("PAINT POD");
+        ClientWait.screen(context, HangarPaintScreen.class);
+        stills(context, "paint-mole-in-the-bay", HangarPaintScreen.class);
+        context.setScreen(() -> null);
+    }
+
+    private void writeOff(
+            ClientGameTestContext context,
+            String still,
+            HangarView.@Nullable Lies lies,
+            int depth,
+            List<Component> answer) {
+        HangarView.Lost mole = new HangarView.Lost(
+                UUID.randomUUID(),
+                Chassis.MOLE,
+                Optional.of("MOLE-0002"),
+                depth,
+                true,
+                false,
+                Optional.ofNullable(lies));
+        HangarView losses = HangarViews.losing(List.of(mole), Optional.empty());
+        HangarView shown = answer.isEmpty() ? losses : HangarViews.asked(losses, mole, HangarView.ARM_WINDOW_TICKS);
+        context.setScreen(() -> new HangarWriteOffScreen(new TerminalView(
+                BlockPos.ZERO, HangarTerminal.TYPE.id(), Optional.<TerminalFeature>of(shown), answer, PodChoice.NONE)));
+        stills(context, "write-off-" + still, HangarWriteOffScreen.class);
+        context.setScreen(() -> null);
+    }
+
+    /** The open screen at the default window, then laid out at 320 by 240 in its corner. */
+    private void stills(ClientGameTestContext context, String name, Class<? extends Screen> type) {
+        still(context, name);
+        Screen screen = context.computeOnClient(client -> ClientSession.screen(client, type));
+        context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
+        still(context, name + "-320");
+    }
+}

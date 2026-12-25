@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
-import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
@@ -239,18 +238,6 @@ public class BadgerChassisScenario extends EvidenceScenario {
             screenshot(context, "badger-restored-badger-0001");
             frame(context);
 
-            // SHORTCUT: the Mole is moved from its place of the bay, 10 blocks off, to where the pod switch reaches it.
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> Hangar.moleOf(
-                                    server,
-                                    server.getPlayerList()
-                                            .getPlayers()
-                                            .getFirst()
-                                            .getUUID())
-                            .orElseThrow(() -> new AssertionError("no Mole in the hangar"))
-                            .setPos(Vec3.atBottomCenterOf(console.offset(-2, 0, 5))));
-            context.waitTicks(10); // tick-wait: the move reaches the client
             // The console's pod switch steps to the restored pod: BADGER-0001, in the charter's paint.
             openConsole(context, console);
             String mole = context.computeOnClient(
