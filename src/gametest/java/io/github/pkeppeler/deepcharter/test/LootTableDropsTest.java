@@ -80,6 +80,7 @@ public class LootTableDropsTest {
             Map.entry("regolith_rock", "regolith_rock"),
             Map.entry("silverium_ore", "silverium"),
             Map.entry("slag_brick", "slag_brick"),
+            Map.entry("salvage_timber", "salvage_timber"),
             Map.entry("stalk_planks", "stalk_planks"),
             Map.entry("stalk_button", "stalk_button"),
             Map.entry("stalk_door", "stalk_door"),
@@ -117,7 +118,7 @@ public class LootTableDropsTest {
     private record Range(String item, int min, int max) {}
 
     private static final List<Range> CRATE = List.of(
-            new Range("minecraft:oak_planks", 1, 3),
+            new Range("deepcharter:salvage_timber", 1, 3),
             new Range("minecraft:stick", 0, 2),
             new Range("deepcharter:salvage_cloth", 0, 1),
             new Range("deepcharter:scrap_iron", 0, 2),
