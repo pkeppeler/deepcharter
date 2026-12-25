@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.sound;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -26,7 +27,6 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.SplittableRandom;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -79,7 +79,7 @@ public final class AmbienceTicker {
 
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(AmbienceTicker::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
+        ClientDisconnect.onLeave("ambience", () -> reset());
     }
 
     /**

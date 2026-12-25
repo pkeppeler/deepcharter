@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "io.github.pkeppeler.deepcharter.client.leave.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftDisconnectMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
