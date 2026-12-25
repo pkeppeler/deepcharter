@@ -9,7 +9,7 @@ about a PR's worldgen files this way (#2219, ADR 0247). Without, every path that
 Exit 0 and one line on stdout (`comment-only`, or `no-op` when no path differs) when every path that differs between
 the two revisions is a `.java` file whose code is untouched. Exit 1 and the reason on stderr otherwise, and on anything
 it cannot read: the check fails closed. tools/lib/pass-carry.sh calls it for each commit after a passed one,
-tools/lib/pr-body-checks.sh for worldgen files.
+tools/cost_inert.py for worldgen files.
 
 "Code untouched" means: with every comment replaced by nothing, the lines of the file are equal byte for byte, ignoring
 only lines that are wholly blank or wholly comment, before and after. So a comment rewrap, added or deleted comment
@@ -182,7 +182,8 @@ def changed_paths(old: str, new: str, only: list[str]) -> list[tuple[str, str, s
     return out
 
 
-def classify(old: str, new: str, only: list[str]) -> str:
+def classify(old: str, new: str, only: list[str], judge=compare) -> str:
+    """The verdict on every path that differs. `judge` raises Void on a change it does not pass (tools/cost_inert.py)."""
     paths = changed_paths(old, new, only)
     unchanged = sorted(set(only) - {path for path, _, _ in paths})
     if unchanged:
@@ -193,7 +194,7 @@ def classify(old: str, new: str, only: list[str]) -> str:
             new_text = git_bytes("cat-file", "blob", new_blob).decode("utf-8")
         except UnicodeDecodeError as err:
             raise Void(f"{path}: not valid UTF-8 ({err})") from err
-        compare(path, old_text, new_text)
+        judge(path, old_text, new_text)
     return "comment-only" if paths else "no-op"
 
 
