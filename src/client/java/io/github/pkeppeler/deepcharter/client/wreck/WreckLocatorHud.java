@@ -112,8 +112,8 @@ public final class WreckLocatorHud {
     }
 
     /**
-     * The hold's lines that keep the panel above the crosshair: every kind the hold names on a line of its own; else the
-     * count of the others behind the last name; else the best kind with that count; else with a bare "+2".
+     * The hold's lines that keep the panel above the crosshair: every kind the hold names on a line of its own; else
+     * the count of the others behind the last name; else the best kind with that count; else with a bare "+2".
      */
     private static List<Component> fitted(Font font, WreckHold hold, int width, int most) {
         List<Component> full = holdLines(hold, hold.best().size());
