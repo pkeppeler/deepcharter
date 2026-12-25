@@ -29,10 +29,10 @@ import net.minecraft.server.level.ServerPlayer;
  * Client GameTest for the door every client clean-up at a disconnect goes through (#2434, ADR 0254). A dedicated
  * server kicks the player, so Fabric's own event comes from the network thread; the clean-ups still run once, on the
  * render thread, one that throws is logged by its feature's name and the one registered after it runs. A reconnect
- * made at once finds them already run when its play connection is built, and keeps what the new connection is sent. A
- * leave from the render thread has run them before the call returns. A singleplayer leave runs them too, and a world
- * opened after it keeps its own state. The test also pins why the door does not queue on {@code client.execute}: a
- * task queued before a leave is dropped by it. The second world's stop empties the cab-leak cue's server-side stamps.
+ * made after that runs nothing more, not even as its play connection is built, and keeps what it is sent. A leave
+ * from the render thread has run them before the call returns. A singleplayer leave runs them too, and a world opened
+ * after it keeps its own state. The test also pins why the door does not queue on {@code client.execute}: a task
+ * queued before a leave is dropped by it. The second world's stop empties the cab-leak cue's server-side stamps.
  */
 public class ClientDisconnectClientTest implements FabricClientGameTest {
     private static final String THROWER = "the throwing probe of ClientDisconnectClientTest";
@@ -116,7 +116,7 @@ public class ClientDisconnectClientTest implements FabricClientGameTest {
             server.connect();
             require(
                     RUNS_AT_INIT.get() == runs + 1,
-                    "the old connection's clean-ups should have run when the new one was built, got "
+                    "a reconnect should run nothing more: only the kick's run should be there when its play connection is built, got "
                             + (RUNS_AT_INIT.get() - runs));
             ClientWait.until(
                     context,
@@ -160,7 +160,7 @@ public class ClientDisconnectClientTest implements FabricClientGameTest {
         try (TestSingleplayerContext second = context.worldBuilder().create()) {
             require(
                     RUNS_AT_INIT.get() == runs + 1,
-                    "the first world's clean-ups should have run when the second's connection was built");
+                    "opening the second world should run nothing more: only the first world's run should be there when its connection is built");
             second.getServer().runOnServer(minecraft -> {
                 found(minecraft, "Second World Crew");
                 PodSealsAccess.deepcharter$airRedAt().put(gone, 1L);

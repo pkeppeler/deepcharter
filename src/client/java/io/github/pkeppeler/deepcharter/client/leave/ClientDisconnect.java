@@ -12,10 +12,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
  * Minecraft.disconnect}: a pause menu's leave, a kick, a stopped, crashed or silent server, and a transfer all end
  * there. It runs before the call returns, so before another connection can be made and before the title screen is
  * drawn. One that throws is logged with its feature's name, and the rest still run.
- *
- * <p>Fabric's {@code ClientPlayConnectionEvents.DISCONNECT} is not used: it fires on the network thread for a kick, and
- * {@code Minecraft.disconnect} drops the tasks queued for the render thread, so a clean-up handed to
- * {@code client.execute} can be lost.
  */
 public final class ClientDisconnect {
     private record CleanUp(String feature, Runnable body) {}
