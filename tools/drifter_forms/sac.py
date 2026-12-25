@@ -12,6 +12,8 @@ from drifter_forms import kit
 from drifter_forms.kit import Cube
 
 IDENT = "sac"
+# The box of the bag and its gills in blocks, and what of the model hangs below it (`DrifterTuning.Body`).
+BOX = kit.Box(1.8, 1.8, 0.28)
 SIZE = 512
 SEED = 7041
 RADIUS = 13.6
@@ -304,8 +306,9 @@ def add_threads(model):
 
 
 def build():
-    model = kit.Model(IDENT, SIZE, (4, 4, 0.5), engine_uv=True)
+    model = kit.Model(IDENT, SIZE, (4, 4, 0.5), BOX.hang * 16)
     model.bone("root", None, (0, 0, 0))
+    model.bone(kit.GLOW, "root", (0, 0, 0))
     model.bone("body", "root", (0, CENTRE, 0))
     add_slabs(model)
     add_veins(model)
@@ -352,4 +355,6 @@ def animations(period, swell, flutter, sway):
 
 def files():
     model = build()
-    return model, kit.animations_json(IDENT, animations(5.3, 0.03, 5.0, 3.0), animations(2.2, 0.06, 9.0, 5.0))
+    return model, kit.animations_json(
+        IDENT, animations(5.3, 0.03, 5.0, 3.0), animations(2.2, 0.06, 9.0, 5.0), kit.plain_swell("body"), kit.plain_burst("body")
+    )
