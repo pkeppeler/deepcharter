@@ -102,8 +102,10 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, TAKE_MOLE, HangarTerminal::takeMole);
         TerminalActions.register(TYPE, RESTORE_WRECK, HangarTerminal::restoreWreck);
         TerminalActions.register(TYPE, SCRAP_WRECK, HangarTerminal::scrapWreck);
-        TerminalActions.register(TYPE, WRITE_OFF, context -> WriteOff.press(context, false));
-        TerminalActions.register(TYPE, CONFIRM_WRITE_OFF, context -> WriteOff.press(context, true));
+        TerminalActions.registerRefreshing(
+                TYPE, WRITE_OFF, context -> WriteOff.press(context, false), (player, refusal) -> refusal);
+        TerminalActions.registerRefreshing(
+                TYPE, CONFIRM_WRITE_OFF, context -> WriteOff.press(context, true), (player, refusal) -> refusal);
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
@@ -149,14 +151,18 @@ public final class HangarTerminal {
                                 pod.serial(),
                                 pod.depth(),
                                 data.get().slotHolding(pod.pod()).isPresent(),
-                                pod.gone()))
+                                pod.gone(),
+                                pod.gone() ? Optional.empty() : WriteOff.lies(server, pod.pod(), pos)))
                         .toList(),
                 WriteOff.asked(player.getUUID(), open, server.overworld().getGameTime()),
                 wrecksInReach(server, player, pos, data.get()).stream()
                         .filter(pod -> PodComponents.mayAccess(pod, charter))
                         .findFirst()
                         .map(pod -> new HangarView.Restore(
-                                pod.chassis(), isOwn(pod, charter.get()), WriteOff.depthOf(server, pod))),
+                                pod.chassis(),
+                                PodComponents.registration(pod).map(PodComponents.Registration::serial),
+                                isOwn(pod, charter.get()),
+                                WriteOff.depthOf(server, pod))),
                 paint,
                 TowJob.view(server, charter.get()));
     }

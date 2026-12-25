@@ -754,13 +754,13 @@ public class MoleDebtTest {
                 }));
     }
 
+    /** The bare Mole for one given up is there at once, whatever the bay holds: never owed for later. */
     @GameTest(maxTicks = MAX_TICKS)
-    public void aReplacementTheBayCouldNotTakeArrivesOnceThereIsRoom(GameTestHelper helper) {
+    public void aFullBayPutsTheBareMoleBeforeTheDoorAtOnce(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
                     foundTheHangar(helper);
-                    MinecraftServer server = server(helper);
                     MockPlayer pilot = member(helper, "Full Bay");
                     UUID id = pilot.player().getUUID();
                     PodEntity mole = issue(helper, before, pilot);
@@ -769,14 +769,20 @@ public class MoleDebtTest {
                     mole.damageHull(mole.maxHull());
                     fillTheBay(helper);
                     fileWriteOff(helper, pilot, console);
+                    PodEntity bare = data(helper)
+                            .slotOf(id)
+                            .flatMap(slot -> Hangar.podOf(server(helper), slot.pod()))
+                            .orElseThrow(() -> new AssertionError("no bare Mole holds the place"));
                     expect(
                             helper,
-                            data(helper).slotOf(id).isEmpty() && data(helper).isDue(id),
-                            "with no place in the bay, the Mole is due");
-                    expect(helper, !MoleIssue.issue(server, pilot.player()), "the bay is still full");
-
+                            bare != mole
+                                    && !data(helper).isDue(id)
+                                    && !Hangar.inBay(server(helper), bare)
+                                    && bare.getX() > hangarAnchor(helper).getX(),
+                            "it stands before the door of the full bay: %s",
+                            bare);
+                    bare.discard();
                     madeSince(helper, before).forEach(PodEntity::discard);
-                    issue(helper, before, pilot);
                     clearFloor(helper);
                     helper.succeed();
                 }));

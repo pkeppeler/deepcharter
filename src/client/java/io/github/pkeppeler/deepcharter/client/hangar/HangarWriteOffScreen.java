@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.hangar;
 import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
@@ -29,6 +30,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -48,11 +50,15 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     private Optional<UUID> shown = Optional.empty();
 
     private List<String> lines = List.of();
+    /** Which of how many pods is shown, on the header's line; empty for one. */
+    private String count = "";
     /** The wall-clock time at which the first press lapses, 0 when there is none. */
     private long askedUntilMillis;
 
     private boolean confirmLocked;
     private @Nullable CrtButton writeOffButton;
+    private @Nullable CrtButton before;
+    private @Nullable CrtButton after;
     private final Typewriter typewriter;
 
     public HangarWriteOffScreen(TerminalView view) {
@@ -105,6 +111,9 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         int left = contentLeft(MARGIN);
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
         writeOffButton = null;
+        before = null;
+        after = null;
+        count = "";
         addRenderableWidget(new CrtButton(
                 left,
                 closeY,
@@ -122,9 +131,11 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         lines = terms(pod);
         int x = left + BACK_WIDTH + GAP;
         if (lost.size() > 1) {
-            addRenderableWidget(turn(x, closeY, "<", lost.get(Math.floorMod(at - 1, lost.size()))));
+            before = addRenderableWidget(turn(x, closeY, "<", lost.get(Math.floorMod(at - 1, lost.size()))));
             x += TURN_WIDTH + GAP;
-            addRenderableWidget(turn(x, closeY, ">", lost.get((at + 1) % lost.size())));
+            after = addRenderableWidget(turn(x, closeY, ">", lost.get((at + 1) % lost.size())));
+            count = Component.translatable("screen.deepcharter.hangar.write_off.count", at + 1, lost.size())
+                    .getString();
             x += TURN_WIDTH + GAP;
         }
         boolean confirms = asks(pod);
@@ -152,20 +163,36 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
         });
     }
 
-    /** What giving {@code pod} up costs, why, and what goes with it. */
+    /** What giving {@code pod} up costs, why, what goes with it, and what the tow costs instead. */
     private List<String> terms(HangarView.Lost pod) {
         String kind = kind(pod.chassis());
         List<String> terms = new ArrayList<>(wrap(Component.translatable(
                 "screen.deepcharter.hangar.write_off.terms",
                 pod.serial().orElse(kind),
-                pod.depth(),
                 Money.format(HangarPrices.writeOff(pod.depth())))));
-        terms.addAll(wrap(Component.translatable("screen.deepcharter.hangar.write_off.lost", kind)));
-        if (!pod.gone()) {
-            terms.addAll(wrap(Component.translatable(
-                    "screen.deepcharter.hangar.write_off.tow",
-                    Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(pod.depth())))));
+        Component bare = Component.translatable("screen.deepcharter.hangar.write_off.bare", kind);
+        if (pod.gone()) {
+            terms.addAll(wrap(Component.translatable("screen.deepcharter.hangar.write_off.gone", pod.depth())));
+            terms.addAll(wrap(bare));
+            return terms;
         }
+        terms.addAll(wrap(Component.translatable("screen.deepcharter.hangar.write_off.depth", pod.depth())));
+        terms.addAll(wrap(Component.translatable("screen.deepcharter.hangar.write_off.lost")
+                .append(" ")
+                .append(bare)));
+        if (pod.lies().filter(HangarView.Lies::home).isPresent()) {
+            terms.addAll(wrap(Component.translatable(
+                    "screen.deepcharter.hangar.write_off.home", Money.format(HangarPrices.restoringOwn(pod.depth())))));
+            return terms;
+        }
+        MutableComponent tow = Component.translatable(
+                "screen.deepcharter.hangar.write_off.tow",
+                Money.format(HangarPrices.tug() + HangarPrices.restoringOwn(pod.depth())));
+        pod.lies()
+                .ifPresent(at -> tow.append(" ")
+                        .append(Component.translatable(
+                                "screen.deepcharter.hangar.write_off.lies", at.x(), at.z(), at.depth())));
+        terms.addAll(wrap(tow));
         return terms;
     }
 
@@ -202,16 +229,19 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
     }
 
     /**
-     * Keeps the keys on the write-off button, whose label changes when it is pressed: vanilla drops them on a rebuild,
-     * and the second press would land on the first widget.
+     * Keeps the keys on the button they are on: vanilla drops them on a rebuild, and the second press would land on the
+     * first widget.
      */
     @Override
     protected void rebuildWidgets() {
-        GuiEventListener before = getFocused();
-        boolean onWriteOff = before != null && before == writeOffButton;
+        GuiEventListener focused = getFocused();
+        boolean onWriteOff = focused != null && focused == writeOffButton;
+        boolean onBefore = focused != null && focused == before;
+        boolean onAfter = focused != null && focused == after;
         super.rebuildWidgets();
-        if (onWriteOff && writeOffButton != null) {
-            setFocused(writeOffButton);
+        CrtButton now = onWriteOff ? writeOffButton : onBefore ? before : onAfter ? after : null;
+        if (now != null) {
+            setFocused(now);
         }
     }
 
@@ -233,7 +263,15 @@ public final class HangarWriteOffScreen extends CrtScreen implements TerminalVie
                 left,
                 contentTop(MARGIN),
                 contentRight(MARGIN));
-        int y = contentTop(MARGIN) + font.lineHeight + 14;
+        CrtDraw.glowText(
+                graphics,
+                font,
+                count,
+                contentRight(MARGIN) - CrtText.width(font, count),
+                contentTop(MARGIN),
+                tuning.phosphorColor());
+        TerminalNoticeLine.draw(graphics, font, view, left, contentTop(MARGIN), contentWidth(MARGIN));
+        int y = contentTop(MARGIN) + font.lineHeight + 14 + TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
         int lineHeight = font.lineHeight + tuning.lineSpacing();
         for (String line : lines) {
             CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());

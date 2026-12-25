@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -64,16 +65,26 @@ public final class LostPods extends SavedData {
                 .apply(instance, LastMole::new));
     }
 
-    private record Body(List<Lost> lost, List<LastMole> lastMoles) {
+    /** Where the wreck {@code pod}, given up and not yet destroyed, was last seen. */
+    private record Waiting(UUID pod, GlobalPos at) {
+        private static final Codec<Waiting> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.CODEC.fieldOf("pod").forGetter(Waiting::pod),
+                        GlobalPos.CODEC.fieldOf("at").forGetter(Waiting::at))
+                .apply(instance, Waiting::new));
+    }
+
+    private record Body(List<Lost> lost, List<LastMole> lastMoles, List<Waiting> waiting) {
         private static final MapCodec<Body> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Lost.CODEC.listOf().fieldOf("lost").forGetter(Body::lost),
-                        LastMole.CODEC.listOf().fieldOf("last_moles").forGetter(Body::lastMoles))
+                        LastMole.CODEC.listOf().fieldOf("last_moles").forGetter(Body::lastMoles),
+                        Waiting.CODEC.listOf().fieldOf("waiting").forGetter(Body::waiting))
                 .apply(instance, Body::new));
     }
 
     private static final class Live {
         final Map<UUID, Lost> lost = new LinkedHashMap<>();
         final Map<UUID, Integer> lastMoles = new LinkedHashMap<>();
+        final Map<UUID, GlobalPos> waiting = new LinkedHashMap<>();
     }
 
     private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, Body.CODEC);
@@ -94,6 +105,7 @@ public final class LostPods extends SavedData {
             Live live = new Live();
             body.lost().forEach(lost -> live.lost.put(lost.pod(), lost));
             body.lastMoles().forEach(last -> live.lastMoles.put(last.player(), last.depth()));
+            body.waiting().forEach(wreck -> live.waiting.put(wreck.pod(), wreck.at()));
             return live;
         });
     }
@@ -103,6 +115,9 @@ public final class LostPods extends SavedData {
                 new ArrayList<>(live.lost.values()),
                 live.lastMoles.entrySet().stream()
                         .map(last -> new LastMole(last.getKey(), last.getValue()))
+                        .toList(),
+                live.waiting.entrySet().stream()
+                        .map(wreck -> new Waiting(wreck.getKey(), wreck.getValue()))
                         .toList()));
     }
 
@@ -134,6 +149,24 @@ public final class LostPods extends SavedData {
     /** The pod is back, given up or scrapped. */
     void forget(UUID pod) {
         if (state.orThrow().lost.remove(pod) != null) {
+            setDirty();
+        }
+    }
+
+    /** Records where the given-up wreck {@code pod} lies, so that its chunk can be asked for until it is finished. */
+    void waitAt(UUID pod, GlobalPos at) {
+        if (!at.equals(state.orThrow().waiting.put(pod, at))) {
+            setDirty();
+        }
+    }
+
+    Optional<GlobalPos> waitsAt(UUID pod) {
+        return Optional.ofNullable(state.orThrow().waiting.get(pod));
+    }
+
+    /** The given-up wreck {@code pod} is no more. */
+    void finished(UUID pod) {
+        if (state.orThrow().waiting.remove(pod) != null) {
             setDirty();
         }
     }

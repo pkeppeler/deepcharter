@@ -53,11 +53,19 @@ public record HangarView(
      * A pod the viewer may give up.
      *
      * @param serial empty for a Mole of an older world whose number is not on record
-     * @param depth  how deep it was lost, in metres, which prices it
+     * @param depth  the deepest it has lain, in metres, which prices it
      * @param own    it is the viewer's own Mole, and not the crew's pod
      * @param gone   it left no wreck to tow
+     * @param lies   where its wreck is, if that is on record
      */
-    public record Lost(UUID pod, Chassis chassis, Optional<String> serial, int depth, boolean own, boolean gone) {
+    public record Lost(
+            UUID pod,
+            Chassis chassis,
+            Optional<String> serial,
+            int depth,
+            boolean own,
+            boolean gone,
+            Optional<Lies> lies) {
         static final StreamCodec<ByteBuf, Lost> STREAM_CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC,
                 Lost::pod,
@@ -71,7 +79,28 @@ public record HangarView(
                 Lost::own,
                 ByteBufCodecs.BOOL,
                 Lost::gone,
+                ByteBufCodecs.optional(Lies.STREAM_CODEC),
+                Lost::lies,
                 Lost::new);
+    }
+
+    /**
+     * Where a wreck is.
+     *
+     * @param depth how deep it lies now, in metres
+     * @param home  it is in reach of the console, which restores it there
+     */
+    public record Lies(int x, int z, int depth, boolean home) {
+        static final StreamCodec<ByteBuf, Lies> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT,
+                Lies::x,
+                ByteBufCodecs.VAR_INT,
+                Lies::z,
+                ByteBufCodecs.VAR_INT,
+                Lies::depth,
+                ByteBufCodecs.BOOL,
+                Lies::home,
+                Lies::new);
     }
 
     /** The pod a first press was for, and the ticks left for the second. */
@@ -89,13 +118,16 @@ public record HangarView(
     /**
      * The wreck that Restore would take.
      *
-     * @param own   the charter had it already, so the depth it was lost at prices it and it needs no ore
-     * @param depth that depth, in metres
+     * @param serial its number, if it has one
+     * @param own    the charter had it already, so the depth it was lost at prices it and it needs no ore
+     * @param depth  that depth, in metres
      */
-    public record Restore(Chassis chassis, boolean own, int depth) {
+    public record Restore(Chassis chassis, Optional<String> serial, boolean own, int depth) {
         static final StreamCodec<ByteBuf, Restore> STREAM_CODEC = StreamCodec.composite(
                 CHASSIS,
                 Restore::chassis,
+                ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8),
+                Restore::serial,
                 ByteBufCodecs.BOOL,
                 Restore::own,
                 ByteBufCodecs.VAR_INT,

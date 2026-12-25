@@ -143,8 +143,8 @@ public final class HangarData extends SavedData {
      * @param founded  the founding Mole belongs to {@code founder}: it is registered and restored
      * @param held     every pod registered to each charter, recorded when it is registered ({@code PodEvents.REGISTERED}) or, for a pod registered earlier, when it first loads
      * @param issued   every player who has had their free Mole and is due no other, none twice; a player with a place
-     * is always one. A write-off takes the player off it. Absent before version 5 (the players with a place).
-     * @param reissued every player whose free Mole was taken back, by a write-off or an operator, so that a later one
+     * is always one. An operator's release takes the player off it. Absent before version 5 (the players with a place).
+     * @param reissued every player whose free Mole was taken back, by an operator or an older build's write-off, so that a later one
      *                 is not their first. Absent before version 6 (none).
      * @param owedMoveNotices the players whose Mole moved to another charter while they were away, to be told at their
      *                 next login. Absent before version 7 (none).
@@ -627,7 +627,7 @@ public final class HangarData extends SavedData {
         });
     }
 
-    /** Whether {@code player} is due a Mole for free: their first, or one for a write-off. */
+    /** Whether {@code player} is due a Mole for free: their first, or one for a place an operator freed. */
     public boolean isDue(UUID player) {
         return slotOf(player).isEmpty() && !state().issued().contains(player);
     }

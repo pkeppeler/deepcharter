@@ -47,7 +47,7 @@ public final class HangarViews {
     }
 
     public static HangarView.Lost lost(Chassis chassis, String serial, boolean own) {
-        return new HangarView.Lost(UUID.randomUUID(), chassis, Optional.of(serial), DEEP, own, false);
+        return new HangarView.Lost(UUID.randomUUID(), chassis, Optional.of(serial), DEEP, own, false, Optional.empty());
     }
 
     /** The ticks left for the second press on Write Off, 0 when there was no first. */

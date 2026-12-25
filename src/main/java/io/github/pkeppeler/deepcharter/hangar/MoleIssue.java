@@ -36,7 +36,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -45,7 +44,7 @@ import net.minecraft.world.phys.Vec3;
  * HangarData#isDue}) gets it in the hangar bay while they are in town ({@link HangarTuning#deliveryRadius}): at the end
  * of the tick in which they joined the charter, or else as soon as they are there and the bay has a free place. The
  * first one in a world is the derelict of the bay, MOLE-0001. It costs nothing and there is no other way to a
- * second free one: a write-off replaces the wreck, and every other loss is bought back at the console.
+ * second free one: every loss is paid for at the console ({@link WriteOff}).
  */
 public final class MoleIssue {
     /** How often, in ticks, a Mole that could not be issued at once is tried again: a second. */
@@ -125,17 +124,10 @@ public final class MoleIssue {
             return false;
         }
         Optional<String> refusal = place(server, data.get(), charter.get(), player);
-        if (refusal.equals(Optional.of("bay_full"))) {
-            tellBayFull(player);
-        }
-        return refusal.isEmpty();
-    }
-
-    /** Tells {@code player}, once a server run, that their Mole waits for a free place in the bay. */
-    static void tellBayFull(ServerPlayer player) {
-        if (TOLD_FULL.add(player.getUUID())) {
+        if (refusal.equals(Optional.of("bay_full")) && TOLD_FULL.add(player.getUUID())) {
             player.sendSystemMessage(Component.translatable("deepcharter.hangar.issue_waits"));
         }
+        return refusal.isEmpty();
     }
 
     private static boolean inTown(ServerPlayer player, BlockPos anchor) {
@@ -188,15 +180,14 @@ public final class MoleIssue {
         for (int i = 0; i < road.stalls().size() && slot.isEmpty(); i++) {
             HaulRoad.Spot stall = road.stalls().get(i);
             Vec3 at = Vec3.atBottomCenterOf(stall.pos());
-            // Nobody gets a pod built round them.
-            if (Hangar.fits(level, at, Chassis.MOLE) && !playerIn(level, at)) {
+            if (Hangar.fits(level, at, Chassis.MOLE) && !Hangar.playerIn(level, at, Chassis.MOLE)) {
                 slot = Optional.of(at);
             }
         }
         for (int i = 0; i < OVERFLOW_BAYS && slot.isEmpty(); i++) {
             BlockPos before =
                     road.stalls().get(i).pos().relative(road.stalls().get(i).facing(), OVERFLOW_OUT);
-            slot = Hangar.freeSlot(level, before, Chassis.MOLE, at -> !playerIn(level, at));
+            slot = Hangar.freeSlot(level, before, Chassis.MOLE, at -> !Hangar.playerIn(level, at, Chassis.MOLE));
         }
         if (slot.isEmpty()) {
             if (TOLD_POOL_FULL.add(owner.getUUID())) {
@@ -223,13 +214,6 @@ public final class MoleIssue {
         return true;
     }
 
-    private static boolean playerIn(ServerLevel level, Vec3 at) {
-        AABB box = PodRegistry.typeOf(Chassis.MOLE).getDimensions().makeBoundingBox(at);
-        return level.players().stream()
-                .anyMatch(player ->
-                        !player.isSpectator() && player.getBoundingBox().intersects(box));
-    }
-
     /** Records {@code pod} as {@code owner}'s one Mole and {@code charter}'s pod, and answers its serial. */
     private static String record(HangarData data, Charter charter, ServerPlayer owner, PodEntity pod) {
         LostPods.readable(owner.level().getServer()).ifPresent(lost -> lost.forgetLastMole(owner.getUUID()));
@@ -239,6 +223,12 @@ public final class MoleIssue {
         DeepCharter.LOGGER.info(
                 "Issued the Mole {} to player {} of charter {}", serial.orElseThrow(), owner.getUUID(), charter.id());
         return serial.orElseThrow();
+    }
+
+    /** Records {@code pod}, the bare Mole for the one {@code owner} gave up, as theirs. */
+    static void replaced(MinecraftServer server, HangarData data, Charter charter, ServerPlayer owner, PodEntity pod) {
+        record(data, charter, owner, pod);
+        HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
     }
 
     /**

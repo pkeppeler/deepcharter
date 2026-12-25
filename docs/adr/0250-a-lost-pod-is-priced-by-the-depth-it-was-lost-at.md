@@ -16,12 +16,13 @@ Giving a Mole up was $2,000 at any depth. A Prospector or a Badger could not be 
 - **Bringing a crew's own wreck home is a tenth of that,** tug and restore together, on debt when the account is short. It leaves with a full tank.
 - **A pod the crew had carries its owner:** the registration it got when it was issued or first restored. A wreck without one, or whose charter is gone, is a find: its first restore keeps its price in cash and ore, and makes it the crew's. In a world saved before this, a registered wreck is the crew's.
 - **The depth is the deepest place the wreck has lain since it was lost.** A tow up saves nothing. A fall costs more, and the console then asks again. Above ground is the least price. An unloaded wreck has the depth on record.
-- **`LostPods` keeps each loss** by pod: its kind, serial and depth. The console works from it, so no chunk has to be loaded. An older world's Mole is priced where it was last seen; its other wrecks are looked up once, at the first start, by loading their chunks.
+- **`LostPods` keeps each loss** by pod: its kind, serial and depth. The console works from it, so no chunk has to be loaded. An older world's Mole is priced where it was last seen; its other wrecks are looked for at each start, by asking for their chunks, until the load of each records it. A record of a pod that turns out to work is forgotten, and the pod left alone.
 - **Who may:** a player gives up their own Mole, and any member a pod that is the crew's. The first tow's wreck is the Company's and is not on offer.
-- **It goes at once and once:** off its cable, the map and every list, on the press that pays. A second member's press finds nothing. A wreck that is not loaded, or holds the pack of a pilot who is away, is destroyed when it loads or they are back. Nobody else is handed that pack.
+- **It goes at once and once:** off its cable, the map and every list, on the press that pays. A second member's press finds nothing. A wreck that is not loaded has its last place kept (`LostPods`), and its chunk is asked for on the press, at each start and when anyone joins, until its load has sent its packs and strongbox home and destroyed it. One that holds the pack of a pilot who is away waits for them, and nobody else is handed that pack.
 - **A pod the void or a command took** leaves no wreck and is given up the same way. A Mole lost like that, or scrapped, frees its place as before, and the next one costs what restoring the last would have, so a scrap never undercuts the restore.
 - **The console asks on a screen of its own:** the pod, its depth, the debt, what is lost, and what a tow costs instead. The two presses stay.
-- **With no free place in the bay** a bigger pod stands before its door. With none there either the press is refused and nothing is charged.
+- **The bare pod has a place before the debt is made,** a Mole and a bigger pod alike: a free place in the bay, parked tugs moved off it if need be, else the ground before its door. With none there either the press is refused and nothing is charged.
+- **The crew hears of it once,** in one line: who gave which pod up, its depth, the debt, and where the bare one stands.
 
 ## Considered options
 
@@ -34,4 +35,5 @@ Giving a Mole up was $2,000 at any depth. A Prospector or a Badger could not be 
 
 - `Cost.ByDepth` is a third kind of cost in the economy ([ADR 0229](0229-every-price-is-a-registered-entry-and-the-balance-model-has-to-place-it.md)): only a loss has one.
 - Scrapping a Prospector or a Badger still ends it for good. The player chose it, and keeps its parts.
+- A server that crashes between the save of the hangar's chunk and the save of the world's records can keep the bare pod and forget the debt, with the wreck back on the list. The window is one autosave, and the loss is the Company's.
 - A lost Badger no longer ends a crew's way into layer 4.

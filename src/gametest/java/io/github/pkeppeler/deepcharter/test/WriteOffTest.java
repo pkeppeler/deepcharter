@@ -23,6 +23,7 @@ import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.press;
 import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
@@ -41,15 +42,24 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
+import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
+import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
+import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -57,19 +67,25 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -84,6 +100,8 @@ public class WriteOffTest {
     private static final int LAYER_THREE = 700;
     /** Blocks east of the bay's middle where a pod stands that the bay has no room for: the game's own number. */
     private static final int BEFORE_BAY = 13;
+    /** Ticks for a chat line to reach a mock client. */
+    private static final int TELL_TICKS = 20;
 
     /** One test's console, its director and the pods it makes. */
     private record Scene(GameTestHelper helper, MockPlayer director, BlockPos console) {
@@ -135,6 +153,17 @@ public class WriteOffTest {
                     .pod());
         }
 
+        /** The pod {@code id} as a crash brings it back: from an older save of its chunk. */
+        PodEntity back(UUID id) {
+            PodEntity back =
+                    TestEntities.create(PodRegistry.PROSPECTOR, helper.getLevel(), EntitySpawnReason.TRIGGERED);
+            back.setUUID(id);
+            back.setPos(home());
+            PodComponents.register(back, charter());
+            helper.getLevel().addFreshEntity(back);
+            return back;
+        }
+
         PodEntity podOf(UUID id) {
             return Hangar.podOf(server(helper), id).orElseThrow();
         }
@@ -183,6 +212,11 @@ public class WriteOffTest {
     }
 
     private static void scene(GameTestHelper helper, String name, Consumer<Scene> body) {
+        scene(helper, name, body, helper::succeed);
+    }
+
+    /** As the other, with {@code end} to say when the test succeeds. */
+    private static void scene(GameTestHelper helper, String name, Consumer<Scene> body, Runnable end) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
@@ -195,7 +229,7 @@ public class WriteOffTest {
                         scene.leaveNothing();
                     }
                     clearFloor(helper);
-                    helper.succeed();
+                    end.run();
                 }));
     }
 
@@ -272,10 +306,11 @@ public class WriteOffTest {
             WriteOff.ageArming(scene.director().player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
             scene.sink(fallen, 600);
             ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(fallen, helper.getLevel());
-            expectDone(
+            expectRefused(
                     helper,
                     press(scene.director(), scene.console(), HangarTerminal.CONFIRM_WRITE_OFF, fallen.getUUID()),
                     "a second press at another price");
+            expect(helper, scene.view(scene.director()).asked().isPresent(), "the console asks again at the new price");
             expect(
                     helper,
                     scene.debt() == 0 && !fallen.isRemoved(),
@@ -624,11 +659,332 @@ public class WriteOffTest {
             scene.giveUp(scene.director(), pod.getUUID());
             expect(
                     helper,
-                    scene.bare(before).size() == 1
-                            && scene.debt() == LossTuning.DEFAULT.givenUpAt(LAYER_THREE)
-                            && data(helper).state().condemned().isEmpty(),
-                    "one bare pod, and no wreck is waited for");
+                    scene.bare(before).size() == 1 && scene.debt() == LossTuning.DEFAULT.givenUpAt(LAYER_THREE),
+                    "one bare pod for one debt, owed %s",
+                    scene.debt());
+
+            PodEntity back = scene.back(pod.getUUID());
+            expect(helper, back.isRemoved(), "one that a crash brings back after it was given up goes");
         });
+    }
+
+    /** A record a crash left of a pod that works is forgotten: the pod is neither given up nor destroyed. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodThatWorksIsNeverDestroyedByAStaleRecord(GameTestHelper helper) {
+        scene(helper, "Stale Record", scene -> {
+            PodEntity mole = scene.mole();
+            PodEntity pod = scene.pod(Chassis.PROSPECTOR, true);
+            for (PodEntity working : List.of(mole, pod)) {
+                scene.lose(working, 300);
+                Versioned.modifyOrThrow(working, WreckRegistry.STATE, state -> WreckState.INTACT);
+                expect(helper, scene.view(scene.director()).lost().size() == 1, "the record is stale");
+                expectRefused(
+                        helper,
+                        press(scene.director(), scene.console(), HangarTerminal.WRITE_OFF, working.getUUID()),
+                        "giving up a working " + working.chassis().id());
+                expect(
+                        helper,
+                        scene.view(scene.director()).lost().isEmpty() && !working.isRemoved() && scene.debt() == 0,
+                        "the record goes and the pod stays");
+            }
+
+            PodEntity gone = scene.pod(Chassis.BADGER, true);
+            gone.discard();
+            expect(helper, scene.view(scene.director()).lost().size() == 1, "a pod that left the world is lost");
+            PodEntity back = scene.back(gone.getUUID());
+            expect(
+                    helper,
+                    !back.isRemoved() && scene.view(scene.director()).lost().isEmpty(),
+                    "one that a crash brings back is no loss");
+            back.discard();
+        });
+    }
+
+    /** A parked tug is moved off a place for a bigger pod too, and nobody gets a pod built round them. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theBarePodStandsClearOfTugsAndPlayers(GameTestHelper helper) {
+        scene(helper, "Tidy Writer", scene -> {
+            BlockPos bay = hangarAnchor(helper);
+            ServerLevel level = server(helper).overworld();
+            MockPlayer bystander = scene.crew("Bystander");
+            Vec3 first = Hangar.freeSlot(level, bay, Chassis.PROSPECTOR).orElseThrow();
+            stand(helper, bystander, BlockPos.containing(first));
+            PodEntity pod = scene.pod(Chassis.PROSPECTOR, true);
+            scene.lose(pod, 300);
+            Set<UUID> before = scene.held();
+            scene.giveUp(scene.director(), pod.getUUID());
+            PodEntity bare = scene.bare(before).getFirst();
+            expect(
+                    helper,
+                    Hangar.inBay(server(helper), bare)
+                            && !bare.getBoundingBox()
+                                    .intersects(bystander.player().getBoundingBox()),
+                    "the pod is in the bay and not round the player at %s: %s",
+                    first,
+                    bare);
+            stand(helper, bystander, scene.console());
+
+            List<PodEntity> parked = new ArrayList<>();
+            try {
+                fill(helper, bay, parked);
+                PodEntity last = parked.removeLast();
+                last.discard();
+                PodEntity tug = TestEntities.create(PodRegistry.TUG, level, EntitySpawnReason.TRIGGERED);
+                tug.setPos(last.position());
+                level.addFreshEntity(tug);
+                parked.add(tug);
+                expect(
+                        helper,
+                        Hangar.freeSlot(level, bay, Chassis.PROSPECTOR).isEmpty(),
+                        "the tug stands on the last place");
+                PodEntity second = scene.pod(Chassis.PROSPECTOR, true);
+                scene.lose(second, 300);
+                Set<UUID> now = scene.held();
+                scene.giveUp(scene.director(), second.getUUID());
+                expect(
+                        helper,
+                        Hangar.inBay(server(helper), scene.bare(now).getFirst()),
+                        "the tug makes way and the pod stands in the bay, not before it");
+            } finally {
+                parked.forEach(PodEntity::discard);
+            }
+        });
+    }
+
+    /** Every member hears once who gave which pod up, from what depth, and which bare one stands where. */
+    @GameTest(maxTicks = MAX_TICKS + TELL_TICKS)
+    public void theWholeCrewIsToldOnceAndTheConsoleSaysWhatWasDone(GameTestHelper helper) {
+        MockPlayer[] crew = {null, null};
+        String[] serials = {"", ""};
+        scene(
+                helper,
+                "Told Writer",
+                scene -> {
+                    crew[0] = scene.director();
+                    crew[1] = scene.crew("Told Crew");
+                    PodEntity mole = scene.mole();
+                    scene.lose(mole, 731);
+                    serials[0] = PodComponents.registration(mole).orElseThrow().serial();
+                    expect(
+                            helper,
+                            TerminalNotices.collect(
+                                            server(helper),
+                                            scene.director().player(),
+                                            Optional.empty(),
+                                            scene.console())
+                                    .isEmpty(),
+                            "nothing is said before");
+                    scene.giveUp(scene.director(), mole.getUUID());
+                    serials[1] = data(helper)
+                            .slotOf(scene.director().player().getUUID())
+                            .orElseThrow()
+                            .serial()
+                            .orElseThrow();
+                    List<Component> said = TerminalNotices.collect(
+                            server(helper), scene.director().player(), Optional.empty(), scene.console());
+                    expect(
+                            helper,
+                            said.size() == 1
+                                    && TerminalNotices.isGood(said.getFirst())
+                                    && said.getFirst().getContents() instanceof TranslatableContents done
+                                    && done.getKey().equals("screen.deepcharter.hangar.write_off.done")
+                                    && args(done).equals(List.of(serials[0], serials[1])),
+                            "the console says which goes and which stands there: %s",
+                            said);
+                },
+                () -> helper.runAfterDelay(TELL_TICKS - 1, () -> {
+                    for (MockPlayer member : crew) {
+                        List<TranslatableContents> told = member.chatMessages().stream()
+                                .map(Component::getContents)
+                                .filter(TranslatableContents.class::isInstance)
+                                .map(TranslatableContents.class::cast)
+                                .filter(line -> line.getKey().startsWith("deepcharter.hangar.gave_up"))
+                                .toList();
+                        expect(
+                                helper,
+                                told.size() == 1
+                                        && args(told.getFirst())
+                                                .containsAll(List.of("Told Writer", serials[0], "731", serials[1])),
+                                "one line names who, which, how deep and which stands there: %s",
+                                told);
+                    }
+                    helper.succeed();
+                }));
+    }
+
+    private static List<String> args(TranslatableContents line) {
+        return Stream.of(line.getArgs())
+                .map(arg -> arg instanceof Component text ? text.getString() : String.valueOf(arg))
+                .toList();
+    }
+
+    /**
+     * A wreck in a chunk that nobody has loaded, whose pilot is away: the press asks for the chunk and keeps the pack,
+     * and the pilot's return asks for it again, so the pack and the strongbox come home and the wreck goes.
+     */
+    @GameTest(maxTicks = 5 * FarChunks.AWAIT_BUDGET_TICKS)
+    public void aPackAndAStrongboxComeHomeFromAChunkNobodyHasLoaded(GameTestHelper helper) {
+        FarWreck far = new FarWreck(helper, new BlockPos(171016, 20, 171016));
+        MockPlayer[] pilot = {null};
+        far.lost(
+                pod -> {
+                    pilot[0] = MockPlayers.join(helper, "Far Pilot");
+                    joinCharter(helper, far.director, pilot[0]);
+                    stash(pod, pilot[0].player().getUUID(), new ItemStack(Items.EMERALD, 5));
+                    pod.setAttached(
+                            PodStrongbox.STATE,
+                            Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.DIAMOND, 3))));
+                    pilot[0].leave();
+                },
+                () -> {
+                    MinecraftServer server = server(helper);
+                    Set<UUID> before = new HashSet<>(data(helper).held(far.charter()));
+                    WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
+                        expectDone(
+                                helper,
+                                press(far.director, far.console, HangarTerminal.WRITE_OFF, far.id),
+                                "the first press");
+                        WriteOff.ageArming(far.director.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                        expectDone(
+                                helper,
+                                press(far.director, far.console, HangarTerminal.CONFIRM_WRITE_OFF, far.id),
+                                "the second press");
+                    });
+                    data(helper).held(far.charter()).stream()
+                            .filter(id -> !before.contains(id))
+                            .forEach(id -> Hangar.podOf(server, id).ifPresent(PodEntity::discard));
+                },
+                List.of(
+                        new Step("the press to load the chunk", far::isLoaded, () -> {}),
+                        new Step("the chunk to unload with the pack still in it", () -> !far.isLoaded(), () -> {
+                            pilot[0] = MockPlayers.join(
+                                    helper, "Far Pilot", pilot[0].player().getUUID());
+                            pilot[0].player().setGameMode(GameType.SURVIVAL);
+                        }),
+                        new Step(
+                                "the pack, the strongbox's line and the end of the wreck",
+                                () -> pilot[0].player().getInventory().countItem(Items.EMERALD) == 5
+                                        && far.director.chatMessages().stream()
+                                                .anyMatch(message -> message.getContents()
+                                                                instanceof TranslatableContents line
+                                                        && line.getKey().equals("deepcharter.find_set.strongbox_home"))
+                                        && !data(helper).state().condemned().contains(far.id)
+                                        && !far.isLoaded(),
+                                () -> {})));
+    }
+
+    /** An older world has a crew's wreck on its books and on the map and not as a loss: the start looks for it. */
+    @GameTest(maxTicks = 4 * FarChunks.AWAIT_BUDGET_TICKS)
+    public void theStartLoadsAnOlderWorldsWreckAndItsLoadRecordsIt(GameTestHelper helper) {
+        FarWreck far = new FarWreck(helper, new BlockPos(171336, 20, 171016));
+        far.lost(
+                pod -> {},
+                () -> {
+                    int depth = far.view().getFirst().depth();
+                    // A restore takes it off both records, and a sighting puts it back on the map alone.
+                    WreckEvents.RESTORED.invoker().onRestored(far.pod);
+                    WreckSightings.note(server(helper).overworld(), far.pod);
+                    expect(helper, far.view().isEmpty(), "it is on no record of losses: %s", far.view());
+                    WriteOff.started(server(helper));
+                    far.depth = depth;
+                },
+                List.of(new Step(
+                        "the wreck on record as it loads",
+                        () -> far.isLoaded()
+                                && far.view().size() == 1
+                                && far.view().getFirst().depth() == far.depth,
+                        () -> Hangar.podOf(server(helper), far.id).ifPresent(PodEntity::discard))));
+    }
+
+    /** What a test waits for, and what it does then. */
+    private record Step(String what, BooleanSupplier holds, Runnable then) {}
+
+    /**
+     * A crew's Prospector, wrecked in a chunk that is then really unloaded, on the world's own records: the waits take
+     * many ticks, over which no record may be swapped.
+     */
+    private static final class FarWreck {
+        private final GameTestHelper helper;
+        private final BlockPos at;
+        private final MockPlayer director;
+        private final BlockPos console;
+        private final PodEntity pod;
+        private final UUID id;
+        private int depth;
+
+        FarWreck(GameTestHelper helper, BlockPos at) {
+            this.helper = helper;
+            this.at = at;
+            this.director = member(helper, "Far Crew");
+            this.console = console(helper, director);
+            this.pod = TestEntities.create(
+                    PodRegistry.PROSPECTOR, server(helper).overworld(), EntitySpawnReason.TRIGGERED);
+            this.id = pod.getUUID();
+        }
+
+        CharterId charter() {
+            return charterOf(helper, director).id();
+        }
+
+        boolean isLoaded() {
+            return Hangar.podOf(server(helper), id).isPresent();
+        }
+
+        List<HangarView.Lost> view() {
+            return HangarTerminal.view(
+                            server(helper), director.player(), Optional.of(charterOf(helper, director)), console)
+                    .lost();
+        }
+
+        /** Wrecks it with {@code laden}, runs {@code unloaded} once its chunk is not loaded, then each step in turn. */
+        void lost(Consumer<PodEntity> laden, Runnable unloaded, List<Step> steps) {
+            ServerLevel level = server(helper).overworld();
+            int chunkX = at.getX() >> 4;
+            int chunkZ = at.getZ() >> 4;
+            int[] step = {-3};
+            FarChunks.Deadline[] by = {null};
+            TestTicks.each(helper, () -> {
+                if (step[0] == -3 || step[0] == steps.size()) {
+                    return;
+                }
+                if (step[0] == -2) {
+                    for (BlockPos floor : BlockPos.betweenClosed(at.offset(-3, -1, -3), at.offset(3, -1, 3))) {
+                        level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+                    }
+                    for (BlockPos air : BlockPos.betweenClosed(at.offset(-3, 0, -3), at.offset(3, 4, 3))) {
+                        level.setBlockAndUpdate(air, Blocks.AIR.defaultBlockState());
+                    }
+                    pod.setPos(Vec3.atBottomCenterOf(at));
+                    PodComponents.register(pod, charter());
+                    level.addFreshEntity(pod);
+                    pod.damageHull(pod.maxHull());
+                    laden.accept(pod);
+                    FarChunks.release(helper, level, chunkX, chunkZ);
+                    by[0] = FarChunks.deadline();
+                    step[0] = -1;
+                } else if (step[0] == -1) {
+                    if (by[0].awaitUnloaded(helper, level, chunkX, chunkZ)) {
+                        expect(helper, !isLoaded(), "the wreck is not loaded");
+                        unloaded.run();
+                        by[0] = FarChunks.deadline();
+                        step[0] = 0;
+                    }
+                } else {
+                    Step now = steps.get(step[0]);
+                    boolean holds = now.holds().getAsBoolean();
+                    by[0].await(helper, level, holds, () -> "waited in vain for " + now.what());
+                    if (holds) {
+                        now.then().run();
+                        by[0] = FarChunks.deadline();
+                        if (++step[0] == steps.size()) {
+                            clearFloor(helper);
+                            helper.succeed();
+                        }
+                    }
+                }
+            });
+            FarChunks.awaitEntityTicking(helper, level, at, () -> step[0] = -2);
+        }
     }
 
     /** Scrapping a deep wreck and buying a new Mole costs no less than restoring it would have. */

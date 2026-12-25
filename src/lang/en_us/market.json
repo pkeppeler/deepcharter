@@ -5,7 +5,6 @@
   "deepcharter.debt.for.pad": "a pad home",
   "deepcharter.debt.for.restore": "a restore",
   "deepcharter.debt.for.tug": "a rescue tug",
-  "deepcharter.debt.for.write_off": "a write-off",
   "deepcharter.debt.repaid": "$%s of that sale paid your debt. You still owe $%s.",
   "deepcharter.market.fused": "Fused %s slag brick: %s to the pod's rack, %s to your pack",
   "deepcharter.market.notice.pods": "Works every parked hold: %s and %s",

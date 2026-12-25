@@ -177,8 +177,16 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                     : Component.translatable(
                             "screen.deepcharter.hangar.take_mole",
                             Money.format(HangarPrices.newMole(hangar.lastMole())));
+            Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.TAKE_MOLE));
             upper.add(rowButton(take, button -> send(HangarTerminal.TAKE_MOLE))
-                    .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.TAKE_MOLE))));
+                    .about(
+                            hangar.lastMole() == 0
+                                    ? about
+                                    : and(
+                                            about,
+                                            Component.translatable(
+                                                    "screen.deepcharter.hangar.about.take_mole_last",
+                                                    hangar.lastMole()))));
         }
         // The price is the one of the wreck that the server would restore; with none in reach there is none to name.
         upper.add(rowButton(
@@ -412,24 +420,39 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     }
 
     /**
-     * The restore button's tooltip: what it does, and when the wreck the console would restore is a Badger, what a
-     * Badger is (#2164), since no other screen says.
+     * The restore button's tooltip: what it does, which wreck it would take when that is the crew's own, and when it
+     * is a Badger, what a Badger is (#2164), since no other screen says.
      */
     private static Component restoreAbout(Optional<HangarView.Restore> wreck) {
         Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.RESTORE_WRECK));
-        if (wreck.filter(near -> near.chassis().equals(Chassis.BADGER)).isEmpty()) {
+        if (wreck.isEmpty()) {
+            return about;
+        }
+        HangarView.Restore near = wreck.get();
+        if (near.own()) {
+            about = and(
+                    about,
+                    Component.translatable(
+                            "screen.deepcharter.hangar.about.restore_own",
+                            near.serial().orElse(""),
+                            near.depth()));
+        }
+        if (!near.chassis().equals(Chassis.BADGER)) {
             return about;
         }
         Chassis badger = Chassis.BADGER;
         int faster = Math.round((1f - BadgerTuning.DEFAULT.drillTimeShare()) * 100);
-        return Component.empty()
-                .append(about)
-                .append(" ")
-                .append(Component.translatable(
+        return and(
+                about,
+                Component.translatable(
                         "screen.deepcharter.hangar.about.restore_badger",
                         badger.seats(),
                         badger.tierCap(),
                         badger.boreWidth(),
                         faster));
+    }
+
+    private static Component and(Component about, Component more) {
+        return Component.empty().append(about).append(" ").append(more);
     }
 }

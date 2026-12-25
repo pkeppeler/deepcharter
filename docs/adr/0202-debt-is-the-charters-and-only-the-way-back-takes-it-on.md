@@ -6,7 +6,7 @@ status: accepted
 
 Issue [#2196](https://github.com/pkeppeler/deepcharter/issues/2196), part of the redesigned opening ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), user decisions of 2026-12-22). Records the detail [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) leaves to it. The one place a player of [ADR 0117](0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md) stays.
 
-Amended 2026-12-24 (#2419, [ADR 0250](0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)): a write-off, a restore and a replacement Mole are priced by the depth of the loss, not $2,000 and $100, and every pod a crew had comes back on debt, not a Mole alone.
+Amended 2026-12-24 (#2419, [ADR 0250](0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)): a write-off, a restore and a replacement Mole are priced by the depth of the loss, not $2,000 and $100, and every pod a crew had comes back on debt, not a Mole alone. The bare Mole of a write-off is never due for later: with the bay full it stands before the door, and with no room there the press is refused and costs nothing.
 
 ## Decision
 

@@ -31,8 +31,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 
 /**
- * Evidence scenario "terminal-about" for #1645 and #1681: the repair station, the fuel pump and the hangar console
- * each say what a row does while the player browses it, before buying. A row at a time is focused (the keyboard's way
+ * Evidence scenario "terminal-about" for #1645 and #1681: the repair station, the Company Store, the fuel pump and the
+ * hangar console each say what a row does while the player browses it, before buying. A row at a time is focused (the keyboard's way
  * to the same tip the pointer opens), and the tip under the row shows its line. Stills of each screen with a line
  * showing.
  */
@@ -42,8 +42,8 @@ public class TerminalAboutScenario extends EvidenceScenario {
     private static final int TYPING_FRAMES = 60;
     private static final int SMALL_WIDTH = 320;
     private static final int SMALL_HEIGHT = 240;
-    /** The repair station's rows that are looked at: the hull, an item, a suit track. */
-    private static final List<String> REPAIR_ROWS = List.of("REPAIR ALL", "BUY DYNAMITE $120", "SUIT HEAT T1 $450");
+    /** The Company Store's rows that are looked at: an item, a suit track. */
+    private static final List<String> STORE_ROWS = List.of("BUY DYNAMITE", "SUIT HEAT T1");
 
     @Override
     protected String name() {
@@ -67,14 +67,22 @@ public class TerminalAboutScenario extends EvidenceScenario {
             ClientWait.until(
                     context, "the charter view", client -> ClientCharter.view().isPresent());
             typeOut(context, screen.typewriter()::done);
-            for (String row : REPAIR_ROWS) {
-                focusRow(context, screen, row);
-                screenshot(context, "repair-" + row.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", "-"));
+            focusRow(context, screen, "REPAIR ALL");
+            screenshot(context, "repair-all");
+            context.setScreen(() -> null);
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.store())));
+            ClientWait.screen(context, RepairStationScreen.class);
+            RepairStationScreen store =
+                    context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
+            typeOut(context, store.typewriter()::done);
+            for (String row : STORE_ROWS) {
+                focusRow(context, store, row);
+                screenshot(context, "store-" + row.toLowerCase(Locale.ROOT).replace(' ', '-'));
             }
             // The smallest GUI, 320 by 240: the screen is laid out for it in the corner of the window.
-            context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
-            focusRow(context, screen, "BUY DYNAMITE $120");
-            screenshot(context, "repair-320-buy-dynamite");
+            context.runOnClient(client -> store.resize(SMALL_WIDTH, SMALL_HEIGHT));
+            focusRow(context, store, "BUY DYNAMITE");
+            screenshot(context, "store-320-buy-dynamite");
             context.setScreen(() -> null);
         }
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {

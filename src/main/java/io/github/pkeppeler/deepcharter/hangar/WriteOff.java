@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.Depth;
-import io.github.pkeppeler.deepcharter.market.DebtNotices;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -21,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -33,6 +33,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
@@ -40,9 +41,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Giving up a lost pod at the hangar console, for debt priced by the depth it was lost at (#2419, ADR 0250): the wreck
@@ -58,12 +59,19 @@ public final class WriteOff {
     private static final int LOOK_TICKS = 10;
 
     private static final int LOOK_CHUNKS = 2;
+    /** How long, in ticks, the console still says what a press did when its page is sent again. */
+    private static final int DONE_TICKS = 200;
 
     /** A first press: what it was for, at what depth, and the game time. */
     private record Armed(UUID pod, int depth, long at) {}
 
     /** The first press of each player. Forgotten when the server stops; a lapsed one is ignored. */
     private static final Map<UUID, Armed> ARMED = new HashMap<>();
+
+    /** What a player's last write-off did, and the game time. */
+    private record Done(Component line, long at) {}
+
+    private static final Map<UUID, Done> DONE = new HashMap<>();
 
     private WriteOff() {}
 
@@ -74,8 +82,21 @@ public final class WriteOff {
                 note(pod);
             }
         });
-        ServerLifecycleEvents.SERVER_STARTED.register(WriteOff::loadUnknown);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ARMED.clear());
+        ServerLifecycleEvents.SERVER_STARTED.register(WriteOff::started);
+        // A pack waits in a given-up wreck for its pilot.
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> lookForGivenUp(server));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            ARMED.clear();
+            DONE.clear();
+        });
+        TerminalNotices.register((server, player, charter, pos) -> {
+            Done done = DONE.get(player.getUUID());
+            return done != null
+                            && server.overworld().getGameTime() - done.at() < DONE_TICKS
+                            && player.level().getBlockState(pos).is(HangarTerminal.TYPE.block())
+                    ? List.of(done.line())
+                    : List.of();
+        });
     }
 
     /** Records a loaded wreck of a crew at the depth it lies now. Cheap for every other pod. Never throws. */
@@ -84,16 +105,35 @@ public final class WriteOff {
             return;
         }
         MinecraftServer server = level.getServer();
+        // Given up, and waiting for a pilot to be back for their pack.
+        if (PodEvents.WRITTEN_OFF.invoker().isWrittenOff(pod)) {
+            LostPods.readable(server)
+                    .ifPresent(
+                            lost -> lost.waitAt(pod.getUUID(), GlobalPos.of(level.dimension(), pod.blockPosition())));
+            return;
+        }
         Optional<PodComponents.Registration> registration = PodComponents.registration(pod);
         // The first tow's wreck is the Company's.
-        if (registration.isEmpty()
-                || PodEvents.WRITTEN_OFF.invoker().isWrittenOff(pod)
-                || TowJob.holds(server, pod.getUUID())) {
+        if (registration.isEmpty() || TowJob.holds(server, pod.getUUID())) {
             return;
         }
         LostPods.readable(server)
                 .ifPresent(lost ->
                         lost.put(lost(pod, registration.get().serial(), depthOf(level, pod.blockPosition()), false)));
+    }
+
+    /** A pod came into the world. One that works is no loss, whatever a crash left on record. */
+    static void loaded(MinecraftServer server, HangarData data, PodEntity pod) {
+        if (Wrecks.isKnownToWork(pod)) {
+            works(server, data, pod.getUUID());
+        } else {
+            note(pod);
+        }
+    }
+
+    private static void works(MinecraftServer server, HangarData data, UUID pod) {
+        LostPods.readable(server).ifPresent(lost -> lost.forget(pod));
+        data.markWrecked(pod, false);
     }
 
     private static LostPods.Lost lost(PodEntity pod, String serial, int depth, boolean gone) {
@@ -115,6 +155,7 @@ public final class WriteOff {
             return;
         }
         LostPods lost = data.get();
+        lost.finished(pod.getUUID());
         boolean known = lost.of(pod.getUUID()).isPresent();
         // A wreck that is not on record is the first tow's, or was given up.
         if (Pods.writes(pod) || (Wrecks.isWreck(pod) && !known)) {
@@ -131,11 +172,47 @@ public final class WriteOff {
         lost.forget(slot.pod());
     }
 
+    /** Asks for the chunks of the wrecks that have to be seen: those given up, and an older world's. */
+    // test-seam: a test cannot start the server again
+    public static void started(MinecraftServer server) {
+        lookForGivenUp(server);
+        lookForUnknown(server);
+    }
+
+    /** Asks for the chunk at {@code place}, off the server thread, for long enough that the entities in it load. */
+    static void look(MinecraftServer server, GlobalPos place) {
+        ServerLevel level = server.getLevel(place.dimension());
+        if (level != null) {
+            level.getChunkSource()
+                    .addTicketWithRadius(HangarRegistry.WRECK_LOOK, ChunkPos.containing(place.pos()), LOOK_CHUNKS);
+        }
+    }
+
+    /**
+     * Asks for the chunks of the wrecks given up and not yet destroyed: one holds a pack or a full strongbox that has
+     * to go home, and it is off every map. Its load finishes it, if the pack's pilot is there.
+     */
+    private static void lookForGivenUp(MinecraftServer server) {
+        Optional<LostPods> lost = LostPods.readable(server);
+        Optional<HangarData> data = HangarData.readable(server);
+        if (lost.isEmpty() || data.isEmpty()) {
+            return;
+        }
+        // One condemned by an older build is still where it was last seen.
+        data.get()
+                .state()
+                .condemned()
+                .forEach(pod -> lost.get()
+                        .waitsAt(pod)
+                        .or(() -> WreckSightings.lastSeen(server, pod))
+                        .ifPresent(place -> look(server, place)));
+    }
+
     /**
      * A world saved before lost pods were recorded has a crew's wreck on its charter's books and where it was last
-     * seen, but not what kind it is. Its chunk is asked for once, off the server thread, and its load records it.
+     * seen, but not what kind it is. Its load records it, so it is looked for until then.
      */
-    private static void loadUnknown(MinecraftServer server) {
+    private static void lookForUnknown(MinecraftServer server) {
         Optional<LostPods> lost = LostPods.readable(server);
         Optional<HangarData> data = HangarData.readable(server);
         if (lost.isEmpty() || data.isEmpty()) {
@@ -145,14 +222,7 @@ public final class WriteOff {
                 .flatMap(held -> held.pods().stream())
                 .filter(pod ->
                         lost.get().of(pod).isEmpty() && !data.get().isCondemned(pod) && !TowJob.holds(server, pod))
-                .forEach(pod -> WreckSightings.lastSeen(server, pod).ifPresent(seen -> {
-                    ServerLevel level = server.getLevel(seen.dimension());
-                    if (level != null) {
-                        level.getChunkSource()
-                                .addTicketWithRadius(
-                                        TicketType.ENDER_PEARL, ChunkPos.containing(seen.pos()), LOOK_CHUNKS);
-                    }
-                }));
+                .forEach(pod -> WreckSightings.lastSeen(server, pod).ifPresent(place -> look(server, place)));
     }
 
     /** What {@code player} may give up for {@code charter}: their own Mole first, then the crew's pods by serial. */
@@ -187,6 +257,20 @@ public final class WriteOff {
                 .flatMap(lost -> lost.of(pod.getUUID()))
                 .map(LostPods.Lost::depth)
                 .orElseGet(() -> lastDepth(server, pod.getUUID()));
+    }
+
+    /** Where the wreck {@code pod} lies, for the player at the console at {@code console}; empty when that is unknown. */
+    static Optional<HangarView.Lies> lies(MinecraftServer server, UUID pod, BlockPos console) {
+        return Hangar.wreckPosition(server, pod).flatMap(at -> {
+            ServerLevel level = server.getLevel(at.dimension());
+            return level == null
+                    ? Optional.empty()
+                    : Optional.of(new HangarView.Lies(
+                            at.pos().getX(),
+                            at.pos().getZ(),
+                            depthOf(level, at.pos()),
+                            level == server.overworld() && Hangar.isHome(console, Vec3.atBottomCenterOf(at.pos()))));
+        });
     }
 
     /** Forgets a first press for {@code pod}: restored and lost again, it needs two presses anew. */
@@ -239,14 +323,19 @@ public final class WriteOff {
                 .filter(pod -> named.filter(pod.pod()::equals).isPresent())
                 .findFirst();
         if (found.isEmpty()) {
-            boolean works = data.slotOf(player.getUUID())
-                    .filter(slot -> named.filter(slot.pod()::equals).isPresent())
-                    .isPresent();
-            return refuse(works ? "mole_not_wrecked" : "write_off_gone");
+            Optional<HangarData.Slot> slot = named.flatMap(data::slotHolding);
+            if (slot.isEmpty()) {
+                return refuse("write_off_gone");
+            }
+            return refuse(slot.get().player().equals(player.getUUID()) ? "write_off_works" : "write_off_members");
         }
         LostPods.Lost pod = found.get();
         boolean ownMole = data.slotHolding(pod.pod()).isPresent();
         Optional<PodEntity> wreck = Hangar.podOf(server, pod.pod());
+        if (wreck.filter(Wrecks::isKnownToWork).isPresent()) {
+            works(server, data, pod.pod());
+            return refuse("write_off_works");
+        }
         // It destroys what the wreck holds, so one it cannot read is refused before the first press.
         if (wreck.filter(Wrecks::holdsUnreadable).isPresent()) {
             return refuse("wreck_unreadable");
@@ -259,82 +348,126 @@ public final class WriteOff {
             return refuse("pack_owner_away");
         }
         long now = server.overworld().getGameTime();
-        Armed armed = ARMED.get(player.getUUID());
-        if (!confirm || armed == null || !asksFor(armed, pod) || now - armed.at() > HangarView.ARM_WINDOW_TICKS) {
+        long price = HangarPrices.writeOff(pod.depth());
+        Optional<Armed> armed = Optional.ofNullable(ARMED.get(player.getUUID()))
+                .filter(first -> first.pod().equals(pod.pod()) && now - first.at() < HangarView.ARM_WINDOW_TICKS);
+        if (confirm && armed.filter(first -> !asksFor(first, pod)).isPresent()) {
             ARMED.put(player.getUUID(), new Armed(pod.pod(), pod.depth(), now));
+            return Optional.of(Component.translatable(
+                    "deepcharter.hangar.refusal.write_off_sunk", pod.depth(), Money.format(price)));
+        }
+        if (!confirm || armed.isEmpty()) {
+            ARMED.put(player.getUUID(), new Armed(pod.pod(), pod.depth(), now));
+            DONE.remove(player.getUUID());
             player.sendOverlayMessage(Component.translatable(
                     "deepcharter.hangar.write_off_armed", HangarView.ARM_WINDOW_TICKS / TICKS_PER_SECOND));
             return Optional.empty();
         }
         // The second click of a double click is not a confirmation.
-        if (now - armed.at() < HangarView.CONFIRM_DELAY_TICKS) {
+        if (now - armed.get().at() < HangarView.CONFIRM_DELAY_TICKS) {
             return Optional.empty();
         }
-        Optional<Component> bare = Optional.empty();
-        if (!ownMole) {
-            Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
-            if (anchor.isEmpty()) {
-                return refuse("no_bay");
-            }
-            if (!Serials.get(server).isReadable()) {
-                return refuse("serials_unreadable");
-            }
-            Optional<Hangar.Place> place = Hangar.placeFor(
-                    server.overworld(),
-                    anchor.get(),
-                    pod.chassis(),
-                    standing -> !packWaits && standing.getUUID().equals(pod.pod()));
-            if (place.isEmpty()) {
-                return refuse("bay_full_pod");
-            }
-            Optional<PodEntity> made = Pods.spawn(
-                    server.overworld(),
-                    PodRegistry.typeOf(pod.chassis()),
-                    EntitySpawnReason.TRIGGERED,
-                    PodReason.ISSUED,
-                    spawned -> {
-                        spawned.setPos(place.get().at());
-                        PodComponents.register(spawned, charter.id());
-                        PodFuel.fillTank(spawned);
-                    });
-            if (made.isEmpty()) {
-                return refuse("pod_failed");
-            }
-            bare = Optional.of(Component.translatable(
-                    place.get().inBay() ? "deepcharter.hangar.bare_pod" : "deepcharter.hangar.bare_pod_before_bay",
-                    PodComponents.registration(made.get()).orElseThrow().serial()));
+        Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
+        if (anchor.isEmpty()) {
+            return refuse("no_bay");
         }
-        ARMED.remove(player.getUUID());
+        if (!Serials.get(server).isReadable()) {
+            return refuse("serials_unreadable");
+        }
+        // The one thing that refuses a debt.
+        if (Charters.readableFind(server, charter.id()).isEmpty()) {
+            return Optional.of(CharterRefusal.NO_SUCH_CHARTER.message());
+        }
+        Optional<Hangar.Place> place = Hangar.barePlace(
+                server,
+                data,
+                anchor.get(),
+                pod.chassis(),
+                standing -> !packWaits && standing.getUUID().equals(pod.pod()));
+        if (place.isEmpty()) {
+            return refuse("bay_full_pod");
+        }
+        // The pod enters the world before the debt, so a world that refuses it costs nothing.
+        Optional<PodEntity> made = Pods.spawn(
+                server.overworld(),
+                PodRegistry.typeOf(pod.chassis()),
+                EntitySpawnReason.TRIGGERED,
+                PodReason.ISSUED,
+                spawned -> {
+                    spawned.setPos(place.get().at());
+                    PodComponents.register(spawned, charter.id());
+                    PodFuel.fillTank(spawned);
+                });
+        if (made.isEmpty()) {
+            return refuse("pod_failed");
+        }
         Optional<CharterRefusal> refusal =
                 Charters.borrow(server, charter.id(), HangarPrices.WRITE_OFF.price(pod.depth()));
         if (refusal.isPresent()) {
             throw new IllegalStateException("a write-off's debt was refused: " + refusal.get());
         }
-        long owed = HangarPrices.writeOff(pod.depth());
-        if (!pod.gone()) {
-            Hangar.destroyWreck(server, data, pod.pod(), ownMole ? Optional.of(player.getUUID()) : Optional.empty());
-        }
+        ARMED.remove(player.getUUID());
+        Hangar.destroyWreck(server, data, pod.pod(), ownMole ? Optional.of(player.getUUID()) : Optional.empty());
         lost.get().forget(pod.pod());
-        HangarEvents.LOSS_PAID.invoker().onLossPaid(server, pod.pod(), HangarEvents.WayBack.GIVEN_UP, owed);
-        player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(owed)));
-        DebtNotices.tellBorrowed(server, player, charter, "write_off");
-        SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
+        HangarEvents.LOSS_PAID.invoker().onLossPaid(server, pod.pod(), HangarEvents.WayBack.GIVEN_UP, price);
         if (ownMole) {
             data.release(pod.pod());
-            data.forgetIssue(player.getUUID());
-            // With no place for it the bare Mole stays due, and the console or the next check brings it.
-            MoleIssue.place(server, data, charter, player).ifPresent(why -> {
-                if (why.equals("bay_full")) {
-                    MoleIssue.tellBayFull(player);
-                } else {
-                    player.sendSystemMessage(Component.translatable("deepcharter.hangar.refusal." + why));
-                }
-            });
+            MoleIssue.replaced(server, data, charter, player, made.get());
         }
-        bare.ifPresent(line -> charter.roster().stream()
-                .map(server.getPlayerList()::getPlayer)
-                .filter(Objects::nonNull)
-                .forEach(member -> member.sendSystemMessage(line)));
+        String bare = PodComponents.registration(made.get()).orElseThrow().serial();
+        Component given = pod.serial()
+                .<Component>map(Component::literal)
+                .orElseGet(() -> Component.translatable(
+                        "deepcharter.chassis." + pod.chassis().id()));
+        boolean inBay = place.get().inBay();
+        DONE.put(
+                player.getUUID(),
+                new Done(
+                        TerminalNotices.good(Component.translatable(
+                                inBay
+                                        ? "screen.deepcharter.hangar.write_off.done"
+                                        : "screen.deepcharter.hangar.write_off.done_before_bay",
+                                given,
+                                bare)),
+                        now));
+        player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(price)));
+        SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
+        tellCrew(server, player, charter.id(), given, pod.depth(), price, bare, inBay);
         return Optional.empty();
+    }
+
+    /** One line to every member online: who gave which pod up, what the crew owes for it, and where the bare one is. */
+    private static void tellCrew(
+            MinecraftServer server,
+            ServerPlayer player,
+            CharterId id,
+            Component given,
+            int depth,
+            long price,
+            String bare,
+            boolean inBay) {
+        Charters.readableFind(server, id).ifPresent(charter -> {
+            Component line = inBay
+                    ? Component.translatable(
+                            "deepcharter.hangar.gave_up",
+                            player.getName(),
+                            given,
+                            depth,
+                            Money.format(price),
+                            Money.format(charter.debt()),
+                            bare)
+                    : Component.translatable(
+                            "deepcharter.hangar.gave_up_before_bay",
+                            player.getName(),
+                            given,
+                            depth,
+                            Money.format(price),
+                            Money.format(charter.debt()),
+                            bare);
+            charter.roster().stream()
+                    .map(server.getPlayerList()::getPlayer)
+                    .filter(Objects::nonNull)
+                    .forEach(member -> member.sendSystemMessage(line));
+        });
     }
 }
