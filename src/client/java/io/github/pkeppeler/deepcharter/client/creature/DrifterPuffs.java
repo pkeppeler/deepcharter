@@ -55,7 +55,10 @@ public final class DrifterPuffs {
             return;
         }
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || !(moment.renderState() instanceof DrifterRenderState drifter) || !breathes(drifter)) {
+        if (level == null
+                || !(moment.renderState() instanceof DrifterRenderState drifter)
+                || drifter.swell > 0f
+                || drifter.burst > 0f) {
             return;
         }
         RandomSource random = level.getRandom();
@@ -74,11 +77,6 @@ public final class DrifterPuffs {
                     -DOWN * push,
                     out.z * OUT * push);
         }
-    }
-
-    /** Whether it breathes: not while it swells, nor once it has burst. */
-    private static boolean breathes(DrifterRenderState state) {
-        return state.swell == 0f && state.burst == 0f;
     }
 
     private static final class Speck extends SingleQuadParticle {

@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -37,10 +36,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The life of a drifter for the evidence scenarios of each form (#1212, #1205): a cavern cut in the Spore Fields of
- * layer 3, in the zone's own haze and dark, with a few glowcaps on the floor, and the views of a drifter in it. One
- * frame a tick, so 20 frames a second is real time; the log says at which frame each part ends. A scenario runs its
- * parts through one.
+ * The life of a drifter for the evidence scenarios of each form (#1212, #1205), in a cavern cut in the Spore Fields of
+ * layer 3, in the zone's own haze and dark, with a few glowcaps on the floor. One frame a tick, so 20 frames a second
+ * is real time; the log says at which frame each part ends. In order: it hangs in the air; it comes at a person on
+ * foot, swells and bursts on them; seen from the side, it does the same at a parked pod; near and far from the seat a
+ * swell is held as the noise stops; and it comes at a pod that drills, seen from the seat.
  */
 final class DrifterLife {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrifterLife.class);
@@ -82,8 +82,9 @@ final class DrifterLife {
         this.floor = floor;
     }
 
-    /** Builds the cavern, runs {@code parts} in it, and lets go of what was pinned. */
-    static void in(EvidenceScenario scenario, ClientGameTestContext context, Consumer<DrifterLife> parts) {
+    /** Builds the cavern, records the life of a {@code variant} in it, and lets go of what was pinned. */
+    // seats-pod: carves the cavern, waits for its light, then adds a pod and seats the player in it
+    static void of(EvidenceScenario scenario, ClientGameTestContext context, DrifterVariant variant) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             EvidenceScenario.awaitWorld(context);
             TestServerContext server = singleplayer.getServer();
@@ -108,7 +109,7 @@ final class DrifterLife {
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             EvidencePins.handsHidden = true;
             try {
-                parts.accept(new DrifterLife(scenario, context, server, floor));
+                new DrifterLife(scenario, context, server, floor).parts(variant);
             } finally {
                 EvidencePins.reset();
                 DrifterNoise.stop();
@@ -116,13 +117,15 @@ final class DrifterLife {
         }
     }
 
-    /** What a person sees who watches a {@code variant}: at rest, as it comes at them, and from the side. */
-    void onFoot(DrifterVariant variant) {
+    private void parts(DrifterVariant variant) {
         ClientChecks.withHudHidden(context, () -> {
             idle(variant);
             comes(variant);
             fromTheSide(variant);
         });
+        PodEntity pod = seat();
+        held(variant, pod);
+        fromTheSeat(variant, pod);
     }
 
     /** It hangs 5 blocks in front of a person, at rest. */
@@ -150,16 +153,14 @@ final class DrifterLife {
         Vec3 pod = new Vec3(X - 3, floor, Z - 5);
         PodEntity parked = server.computeOnServer(s -> addPod(TestLayers.level(s, LAYER), pod));
         Drifter drifter = place(variant, pod.add(7.5, 1.5, 0), false);
-        // The chain is the tallest: it needs more room above and below.
-        double off = variant == DrifterVariant.CHAIN ? 7.5 : 5;
-        stand(pod.add(2.4, EYE_BLOCKS + 0.3, off), pod.add(2.4, 1.7, 0));
+        stand(pod.add(2.4, EYE_BLOCKS + 0.3, 5), pod.add(2.4, 1.7, 0));
         noise(pod);
         life(drifter, NEAR_TICKS, "side-" + variant.id());
         server.runOnServer(s -> parked.discard());
     }
 
     /** It comes at a pod that drills, seen by its pilot. */
-    void fromTheSeat(DrifterVariant variant, PodEntity pod) {
+    private void fromTheSeat(DrifterVariant variant, PodEntity pod) {
         Drifter drifter = place(variant, pod.position().add(11, 1.2, 0), false);
         server.runOnServer(s -> LoudPods.make(pod));
         life(drifter, FAR_TICKS, "seat-" + variant.id());
@@ -170,7 +171,7 @@ final class DrifterLife {
      * Near and far before the seat it swells, at a pod parked beside it, and then the noise stops: its light
      * goes steady and soft at once, and two seconds later it sinks back.
      */
-    void held(DrifterVariant variant, PodEntity pod) {
+    private void held(DrifterVariant variant, PodEntity pod) {
         for (double away : HELD_BLOCKS) {
             Vec3 at = pod.position().add(away, 1.2, 0);
             PodEntity parked = server.computeOnServer(
@@ -193,7 +194,7 @@ final class DrifterLife {
     }
 
     /** Seats the player in a pod at the cavern's west end, looking down its length. */
-    PodEntity seat() {
+    private PodEntity seat() {
         Vec3 at = new Vec3(X - 14, floor, Z + 0.5);
         stand(at.add(0, EYE_BLOCKS, 0), at.add(10, EYE_BLOCKS, 0));
         PodEntity pod = server.computeOnServer(s -> {
