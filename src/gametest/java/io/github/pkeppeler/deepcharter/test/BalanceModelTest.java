@@ -426,18 +426,17 @@ public class BalanceModelTest {
     }
 
     /**
-     * A little more weight on every pod is a little more time (#2488). The pilot used to buy lights and maps for a pod
-     * that was short of haul, and a pod a little too heavy for layer 3 then took over an hour longer. What is left of a
-     * step is the digging that the parts it is short of cost: a bay, and the tank that a fuller bay asks for.
+     * A little more weight on every pod is a little more time (#2488). What is left of a step is the digging that the
+     * parts a pod is short of cost: a bay, and the tank that a fuller bay asks for.
      */
     @GameTest
     public void aLittleMoreWeightIsALittleMoreTime(GameTestHelper helper) {
         double before = 0;
         for (int mass = 0; mass <= 10; mass++) {
-            Climb climb =
-                    ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING, WhatIf.AS_IT_IS.withBallast(mass));
+            WhatIf game = WhatIf.AS_IT_IS.withBallast(mass);
+            Climb climb = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING, game);
             double ready = climb.readyFor(3, 0).orElseThrow();
-            Questions.Beside beside = Questions.Beside.of(climb, Pilot.TYPICAL, WhatIf.AS_IT_IS.withBallast(mass));
+            Questions.Beside beside = Questions.Beside.of(climb, Pilot.TYPICAL, game);
             expect(
                     helper,
                     beside.bought().isEmpty(),

@@ -566,14 +566,12 @@ public final class ProgressionModel {
                 .filter(buy -> wants(pod, buy) && (pod == lead || lead.owned.contains(buy.id())))
                 .toList();
         List<Buy> first = wanted.stream().filter(shopper::leads).toList();
-        if (first.isEmpty()) {
-            Optional<Buy> mends =
-                    mending(pod, wanted).stream().min(cheapest(buy -> whatIf.price(buy) + hopperFor(pod, buy)));
-            if (mends.isPresent()) {
-                return mends;
-            }
+        if (!first.isEmpty()) {
+            return first.stream().min(cheapest(whatIf::price));
         }
-        return (first.isEmpty() ? wanted : first).stream().min(cheapest(whatIf::price));
+        return mending(pod, wanted).stream()
+                .min(cheapest(buy -> whatIf.price(buy) + hopperFor(pod, buy)))
+                .or(() -> wanted.stream().min(cheapest(whatIf::price)));
     }
 
     /** (A) Of two at one price the next chassis, which takes them deeper, before any part. */
