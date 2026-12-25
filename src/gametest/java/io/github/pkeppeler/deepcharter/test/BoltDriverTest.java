@@ -99,7 +99,7 @@ public class BoltDriverTest {
     /** The rock of a cave-in falls two blocks and comes to rest well within this. */
     private static final int ROCK_SETTLES_TICKS = 40;
 
-    private static final Identifier CREAK = SoundEvents.CREAKING_TWITCH.location();
+    private static final Identifier CREAK = DeepSound.CAVE_IN_CREAK.event().location();
     private static final Identifier CAVE_IN_SOUND =
             DeepSound.CAVE_IN_COLLAPSE.event().location();
     private static final Identifier EXPLOSION =

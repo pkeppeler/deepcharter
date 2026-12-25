@@ -34,11 +34,12 @@
 
 	"drill.dig": { "sounds": [{ "name": "deepcharter:drill/dig_1" }, { "name": "deepcharter:drill/dig_2" }, { "name": "deepcharter:drill/dig_3" }] },
 	"drill.blocked": { "sounds": [{ "name": "deepcharter:drill/blocked" }] },
+	"drill.skate": { "sounds": [{ "name": "deepcharter:drill/skate" }], "subtitle": "subtitles.deepcharter.drill.skate" },
 	"drill.dynamite": { "sounds": [{ "name": "deepcharter:layer/cave_in", "pitch": 1.0 }] },
 	"drill.plastic": { "sounds": [{ "name": "deepcharter:layer/cave_in", "pitch": 1.25 }] },
 
 	"cargo.collect": { "sounds": [{ "name": "deepcharter:cargo/collect_1" }, { "name": "deepcharter:cargo/collect_2" }, { "name": "deepcharter:cargo/collect_3" }, { "name": "deepcharter:cargo/collect_4" }], "subtitle": "subtitles.deepcharter.cargo.collect" },
-	"cargo.jettison": { "sounds": [{ "name": "minecraft:entity.item.pickup", "type": "event", "pitch": 0.6 }] },
+	"cargo.jettison": { "sounds": [{ "name": "deepcharter:cargo/jettison" }], "subtitle": "subtitles.deepcharter.cargo.jettison" },
 	"cargo.full": { "sounds": [{ "name": "deepcharter:cargo/full" }], "subtitle": "subtitles.deepcharter.cargo.full" },
 
 	"fuel.low": { "sounds": [{ "name": "deepcharter:alarm/fuel_low" }], "subtitle": "subtitles.deepcharter.fuel.low" },
@@ -50,7 +51,13 @@
 	"breach.rumble": { "sounds": [{ "name": "deepcharter:breach/rumble", "volume": 0.7 }], "subtitle": "subtitles.deepcharter.breach.rumble" },
 
 	"cave_in.collapse": { "sounds": [{ "name": "deepcharter:layer/cave_in", "volume": 0.9 }], "subtitle": "subtitles.deepcharter.cave_in.collapse" },
+	"cave_in.creak": { "sounds": [{ "name": "deepcharter:layer/roof_creak" }], "subtitle": "subtitles.deepcharter.cave_in.creak" },
+	"cave_in.shatter": { "sounds": [{ "name": "deepcharter:layer/rock_shatter" }], "subtitle": "subtitles.deepcharter.cave_in.shatter" },
 	"cave_in.bolt": { "sounds": [{ "name": "deepcharter:layer/roof_bolt" }], "subtitle": "subtitles.deepcharter.cave_in.bolt" },
+	"grain.tighten": { "sounds": [{ "name": "deepcharter:layer/grain_tighten" }], "subtitle": "subtitles.deepcharter.grain.tighten" },
+	"grain.squeeze": { "sounds": [{ "name": "deepcharter:layer/grain_squeeze" }], "subtitle": "subtitles.deepcharter.grain.squeeze" },
+	"grain.crumble": { "sounds": [{ "name": "deepcharter:layer/grain_squeeze" }], "subtitle": "subtitles.deepcharter.grain.crumble" },
+	"grain.soak": { "sounds": [{ "name": "deepcharter:layer/grain_soak" }], "subtitle": "subtitles.deepcharter.grain.soak" },
 
 	"scanner.ping": { "sounds": [{ "name": "deepcharter:scanner/ping" }], "subtitle": "subtitles.deepcharter.scanner.ping" },
 	"scanner.locator": { "sounds": [{ "name": "deepcharter:scanner/ping" }], "subtitle": "subtitles.deepcharter.scanner.locator" },

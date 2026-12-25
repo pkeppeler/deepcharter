@@ -1,13 +1,13 @@
 package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelReader;
@@ -126,11 +126,11 @@ public final class GrainedCrustBlock extends Block {
         }
     }
 
-    /** PLACEHOLDER sound and particles until the sound and art passes. */
+    /** PLACEHOLDER particles until the art pass. */
     private static void absorb(ServerLevel level, BlockPos at) {
         // removeBlock would put the fluid back: it sets the block's own fluid in place of it.
         level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-        level.playSound(null, at, SoundEvents.SPONGE_ABSORB, SoundSource.BLOCKS, 0.6F, 0.7F);
+        level.playSound(null, at, DeepSound.GRAIN_SOAK.event(), SoundSource.BLOCKS);
         level.sendParticles(
                 ParticleTypes.SMOKE, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 6, 0.25, 0.25, 0.25, 0.01);
     }
@@ -139,6 +139,6 @@ public final class GrainedCrustBlock extends Block {
     private static void crumble(ServerLevel level, BlockPos at) {
         GrainedCrust.explainCrumble(level, at);
         level.destroyBlock(at, false);
-        level.playSound(null, at, SoundEvents.CREAKING_SWAY, SoundSource.BLOCKS, 0.8F, 0.5F);
+        level.playSound(null, at, DeepSound.GRAIN_CRUMBLE.event(), SoundSource.BLOCKS);
     }
 }

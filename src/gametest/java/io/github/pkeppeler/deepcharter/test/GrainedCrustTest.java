@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -35,7 +36,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
@@ -69,7 +69,7 @@ public class GrainedCrustTest {
     /** How long before each pulse the warning creak sounds (ADR 0060). */
     private static final int WARN_TICKS = 10;
 
-    private static final Identifier WARNING = SoundEvents.CREAKING_TWITCH.location();
+    private static final Identifier WARNING = DeepSound.GRAIN_TIGHTEN.event().location();
     /** Ticks a fluid may sit against the grain before it is absorbed: it is absorbed on the tick after it arrives, and a callback may run between. */
     private static final int ABSORB_TICKS = 2;
     /** Ticks a fluid has to reach the wall: water takes 5 ticks a cell and lava 30, so the wall has been reached by now. */
@@ -160,7 +160,7 @@ public class GrainedCrustTest {
             if (lost < heat - 0.5) {
                 throw failure(helper, "the skating drill should heat the hull by %.2f, it lost %.2f", heat, lost);
             }
-            if (!heard(rig.pilot, SoundEvents.GRINDSTONE_USE.location())) {
+            if (!heard(rig.pilot, DeepSound.DRILL_SKATE.event().location())) {
                 throw failure(
                         helper, "the drill should squeal on the grain, the pilot heard %s", rig.pilot.soundsHeard());
             }

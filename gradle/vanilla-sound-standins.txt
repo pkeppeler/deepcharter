@@ -12,5 +12,4 @@ creature.death  minecraft:particle.soul_escape  waits for the creatures' voices,
 creature.drifter_hiss  minecraft:block.fire.extinguish  waits for the creatures' voices, made together
 creature.drifter_burst  minecraft:entity.puffer_fish.blow_out  waits for the creatures' voices, made together
 creature.alarm_drone  minecraft:block.beacon.ambient  a rare band-wide warning, slowed to half; waits for the creatures' voices
-cargo.jettison  minecraft:entity.item.pickup  a deliberate, rare dump, slowed; next in line, since players know the pickup
 transmission.menace  minecraft:entity.wither.ambient  only a transmission from an unknown sender, rare by design; the lore gives it its voice

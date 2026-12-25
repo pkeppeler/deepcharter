@@ -1,4 +1,12 @@
 {
+  "subtitles.deepcharter.drill.skate": "The drill skates",
+  "subtitles.deepcharter.grain.soak": "The crust soaks it up",
+  "subtitles.deepcharter.grain.crumble": "The crust crushes a block",
+  "subtitles.deepcharter.grain.squeeze": "The crust squeezes",
+  "subtitles.deepcharter.grain.tighten": "The crust tightens",
+  "subtitles.deepcharter.cave_in.shatter": "Rock shatters",
+  "subtitles.deepcharter.cave_in.creak": "The roof creaks",
+  "subtitles.deepcharter.cargo.jettison": "The load tumbles out",
   "subtitles.deepcharter.alarm.fuel_critical": "Fuel alarm",
   "subtitles.deepcharter.alarm.hull_critical": "Hull alarm",
   "subtitles.deepcharter.fuel.low": "A tank runs low",

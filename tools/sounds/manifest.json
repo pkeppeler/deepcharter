@@ -71,6 +71,10 @@
     "ogg_sha256": "acd87ff0693c44179b902586cd95443d10c22634241f690e309c39d0e1481a1a",
     "pcm_sha256": "247e607f3f43188d8f28b23260d1f5db3554631a3d5226b0c941fb429e24a87d"
   },
+  "cargo/jettison": {
+    "ogg_sha256": "a3c7f4ac29e2fefd17bc2796a52ce145f0632dbb683a4e2664794131a2b14a97",
+    "pcm_sha256": "328eb71c665792b67f9b42795be623b845b53717addb5b3c3272684165979828"
+  },
   "continuity/lamp_out": {
     "ogg_sha256": "580a5d9067715734979b30c5bb4e1824e2cdd47e27a95efa1747433552b8fd95",
     "pcm_sha256": "b89bb812983872431c5f635d15e93d399f85f2f360dd9809ff9ff8508a02b19d"
@@ -119,6 +123,10 @@
     "ogg_sha256": "4769b8d799fd675940ebd73f02ab8b9ef5b0bccf8259f706939803b13f5f9fb0",
     "pcm_sha256": "389f3b2cb78421e548beffb352f8b9f53157e4ef55bae647b88e3f79d433b39f"
   },
+  "drill/skate": {
+    "ogg_sha256": "ba1162d4d028fc1be33bf5071993c5f176d3a2792575d2ff428f9f48b437421e",
+    "pcm_sha256": "7b49b8691b89e959b50701489058f6ffc95f747f6b0d9e3eda9f54e754b86678"
+  },
   "find_set/complete": {
     "ogg_sha256": "199646dcfeaeab7de544fc0e195f798fd9d4b5707c0a0262eb07f11094bc57e1",
     "pcm_sha256": "5fd04159166e678cbc18ced43ff047fabc657e7549cbce626c058450e06655dd"
@@ -151,9 +159,29 @@
     "ogg_sha256": "23273eb44910a45f9cc86c8d0519cf9fce7ac95ffd1a3f230dc1d696e9e6536d",
     "pcm_sha256": "35c1d36780da83797f2336baafbb782458582703ea375e6f36f39738f3852494"
   },
+  "layer/grain_soak": {
+    "ogg_sha256": "c56e03fd902ddcfb829a52aba5c725f7565b36f9bc1ea65876d7b79a9677e52e",
+    "pcm_sha256": "3b215f62751e7628988cf96dce7fe7618c0d972b5929f6cd6949b793c78a424e"
+  },
+  "layer/grain_squeeze": {
+    "ogg_sha256": "34ee3e14d19a6fea75036a19dfc696a05792dce296375d3db35a6f836cebc45f",
+    "pcm_sha256": "07480f77cdce8203751b50ab94a4a6b549c5321109e47c01b94c359350157b07"
+  },
+  "layer/grain_tighten": {
+    "ogg_sha256": "914985126781c5529b02d594317330fdcebf1addce00ed32cc0d7924781109a4",
+    "pcm_sha256": "cff74b61023913748fcb4a9d20843ff13624c86a7993dfa8f7c90fe2a0a4e5cf"
+  },
+  "layer/rock_shatter": {
+    "ogg_sha256": "5916e2e74040b511f6c6ed121d4719a16dab9ec3e66f9ef1d0a3c9599521ca2c",
+    "pcm_sha256": "b27f9aad4ae638dc96d2d1903ffe385d6f804fcc68d4b41da4579b57cf939e96"
+  },
   "layer/roof_bolt": {
     "ogg_sha256": "7ebf1fdd386f95b2a0ac1819579f5510cb1bb728e692113cda16d7ac3eade6b3",
     "pcm_sha256": "540212af2c2bf0ebbf26a58888794d83a7c60ce4c7816668cf610054036a757e"
+  },
+  "layer/roof_creak": {
+    "ogg_sha256": "7ba9ebad454be0d8afc0847296f2ef9853ccc4a30239bd0b6b3129d6c1ec11e8",
+    "pcm_sha256": "b63d332d29f9fd5a55c8ed54cddd13323aaf58a9499546b29aea1f36b0f31c29"
   },
   "light/out": {
     "ogg_sha256": "6aa9a07140549886461e6366bbf1a96009107126cf8e7ca7d16783a7908352ad",

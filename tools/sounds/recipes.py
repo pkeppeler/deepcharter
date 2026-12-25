@@ -1161,6 +1161,113 @@ def suit_critical():
     return dsp.normalize(_same(out), 0.64)
 
 
+def cargo_jettison():
+    """A stack or a hold let go (#2448): the bay's flap falls open on its stop, and the load tumbles out over the sill and lands loose."""
+    rng = random.Random(2448)
+    out = [0.0] * dsp.seconds(1.15)
+    flap = dsp.seconds(0.35)
+    _place(out, 0.0, _tick(rng, 0.03, 1500, 0.005), 0.6)
+    _place(out, 0.04, _thump(rng, flap, 120, 0.05), 0.9)
+    _place(out, 0.04, dsp.times(_brass(flap, 265, ((1.0, 1.0, 0.06), (1.53, 0.7, 0.045), (2.9, 0.35, 0.025))), _soft(flap, 0.001)), 0.55)
+    # The load: knocks on the sill at first, then on the ground, each lower and further apart.
+    at = 0.14
+    for n in range(11):
+        level = 0.75 - 0.05 * n
+        _place(out, at, _stone(rng, rng.uniform(180, 420), 0.022), level)
+        if n < 5:
+            ring = dsp.seconds(0.15)
+            _place(out, at, dsp.times(_brass(ring, rng.uniform(520, 700), STEEL_BIN), _soft(ring, 0.001)), 0.3 * level)
+        at += 0.035 + 0.006 * n + 0.03 * rng.random()
+    return _world(dsp.fade(out, 0.002, 0.0), 0.25, 0.15, level=0.6)
+
+
+def _strain(seed, length, freqs, rates, crack_at):
+    """Rock and timber under load, close by (#2448): stick-slip pulses rung by a sliding band and its body an octave down, dry, with a
+    crack at each of `crack_at` seconds. It climbs to its end, so it reads as something about to go."""
+    rng = random.Random(seed)
+    count = dsp.seconds(length)
+    phase = 0.0
+    pulses = []
+    for rate in dsp.ramp(count, *rates):
+        phase += rate * (0.7 + 0.6 * rng.random()) / RATE
+        pulses.append(0.0)
+        if phase >= 1.0:
+            phase -= 1.0
+            pulses[-1] = 0.5 + 0.5 * rng.random()
+    slide = dsp.ramp(count, *freqs)
+    ring = dsp.plus(dsp.filt(pulses, "bp", slide, 9), dsp.scale(dsp.filt(pulses, "bp", [f / 2 for f in slide], 6), 0.8))
+    ring = dsp.scale(ring, 1 / dsp.peak(ring))
+    out = dsp.times(ring, [0.35 + 0.65 * i / count for i in range(count)])
+    for at in crack_at:
+        _place(out, at, _stone(rng, 260, 0.014), 0.7)
+        _place(out, at, _tick(rng, 0.03, 1700, 0.005), 0.6)
+    return dsp.fade(out, 0.01, 0.12)
+
+
+def roof_creak():
+    """The roof about to come down (#2448), three seconds before it does: a warning, so it is close, dry and climbing, and it cracks
+    three times. The layer's own far creak (`layer_1_creak`) sags and rings in a room."""
+    return _world(dsp.shape(_strain(2449, 1.7, (230, 420), (26, 60), (0.55, 1.05, 1.4)), 2.0), 0.25, 0.12, level=0.62)
+
+
+def rock_shatter():
+    """A rock from the roof breaking on a person (#2448): one hard knock, split at once, and its pieces scattering."""
+    rng = random.Random(2450)
+    out = [0.0] * dsp.seconds(0.75)
+    count = dsp.seconds(0.4)
+    _place(out, 0.0, _thump(rng, count, 115, 0.05), 1.0)
+    split = dsp.filt(dsp.noise(rng, count), "bp", 1100, 0.8)
+    _place(out, 0.0, _hit(split, 0.03, 0.001), 1.2)
+    _stones(rng, out, [0.03 + 0.5 * math.pow(rng.random(), 1.5) for _ in range(26)], (350, 1500), 0.014, lambda at: 0.6 * (1 - at / 0.7))
+    return _world(dsp.fade(out, 0.001, 0.0), 0.25, 0.15, level=0.6)
+
+
+def grain_tighten():
+    """The grained crust half a second before it flexes (#2448): two quick dry cracks of fibre and a short rising strain. A warning, over
+    before the squeeze it warns of."""
+    rng = random.Random(2451)
+    out = _strain(2452, 0.42, (420, 700), (50, 120), (0.02, 0.13))
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.2), 170, 0.03), 0.5)
+    return _world(dsp.shape(out, 3.0), 0.12, 0.1, level=0.5)
+
+
+def grain_squeeze():
+    """The grain flexes shut (#2448): a deep fibrous groan bearing in, and a dull crunch at its height."""
+    rng = random.Random(2453)
+    out = dsp.scale(_strain(2454, 0.8, (260, 130), (90, 30), (0.3,)), 0.8)
+    _place(out, 0.0, _sub(dsp.seconds(0.7), 95, 48, 0.2, 0.03), 0.9)
+    crunch = dsp.filt(dsp.noise(rng, dsp.seconds(0.3)), "lp", 700, 0.7)
+    _place(out, 0.28, _hit(crunch, 0.06, 0.01), 1.6)
+    return _world(out, 0.25, 0.15, level=0.46)
+
+
+def grain_soak():
+    """Water or lava taken up by the grain (#2448): a short dry draught in, and three bubbles going under."""
+    rng = random.Random(2455)
+    out = [0.0] * dsp.seconds(0.5)
+    count = dsp.seconds(0.38)
+    draw = dsp.filt(dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 900, 320), 1.6), "lp", 1800, 0.7)
+    _place(out, 0.0, dsp.times(draw, dsp.swell(count, 1.3)), 1.4)
+    for at, freq in ((0.08, 420), (0.17, 330), (0.27, 250)):
+        _place(out, at, _bubble(freq, 0.02, 0.7), 0.4)
+    return _world(out, 0.15, 0.12, level=0.4)
+
+
+def drill_skate():
+    """The bit skating across the grain (#2448): steel chattering on something it cannot bite, twice a second. Dry and rough, a tooth
+    skipping, with no squeal held long enough to be a tone."""
+    rng = random.Random(2456)
+    out = [0.0] * dsp.seconds(0.42)
+    for n in range(9):
+        at = 0.036 * n + 0.008 * rng.random()
+        tooth = dsp.seconds(0.06)
+        level = 0.9 - 0.05 * n
+        bit = _brass(tooth, rng.uniform(820, 980), ((1.0, 1.0, 0.012), (2.37, 0.7, 0.009), (4.1, 0.4, 0.005)))
+        _place(out, at, dsp.times(bit, _soft(tooth, 0.001)), 0.6 * level)
+        _place(out, at, _tick(rng, 0.04, 2300, 0.007), 0.8 * level)
+    return _world(out, 0.12, 0.1, level=0.55)
+
+
 RECIPES = {
     "pod/cab_leak": cab_leak,
     "pod/air_low": air_low,
@@ -1234,6 +1341,13 @@ RECIPES = {
     "pod/crash": hull_crash,
     "suit/warning": suit_warning,
     "suit/critical": suit_critical,
+    "cargo/jettison": cargo_jettison,
+    "layer/roof_creak": roof_creak,
+    "layer/rock_shatter": rock_shatter,
+    "layer/grain_tighten": grain_tighten,
+    "layer/grain_squeeze": grain_squeeze,
+    "layer/grain_soak": grain_soak,
+    "drill/skate": drill_skate,
 }
 
 # Recipes the game plays at a place in the world: written as mono Vorbis, because Minecraft attenuates and pans mono sounds only. Their
@@ -1276,6 +1390,13 @@ MONO = frozenset(
         "pod/crash",
         "suit/warning",
         "suit/critical",
+        "cargo/jettison",
+        "layer/roof_creak",
+        "layer/rock_shatter",
+        "layer/grain_tighten",
+        "layer/grain_squeeze",
+        "layer/grain_soak",
+        "drill/skate",
     }
 )
 

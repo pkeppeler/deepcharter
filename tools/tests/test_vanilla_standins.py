@@ -16,7 +16,6 @@ MIN_REASON_WORDS = 3
 # The (event, vanilla id) pairs still left. Take one out with its line. Never add or change one: make the sound.
 LEFT = frozenset(
     {
-        ("cargo.jettison", "minecraft:entity.item.pickup"),
         ("creature.alarm_drone", "minecraft:block.beacon.ambient"),
         ("creature.death", "minecraft:particle.soul_escape"),
         ("creature.drifter_burst", "minecraft:entity.puffer_fish.blow_out"),
