@@ -102,12 +102,17 @@ def read_part(path: str, text: str) -> dict:
     return out
 
 
+def differing_keys(path: str, old: str, new: str) -> set[str]:
+    """What differs between two texts of one biome file, the UNREAD entries aside."""
+    before, after = read_part(path, old), read_part(path, new)
+    return {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
+
+
 def compare_biome(path: str, old: str, new: str) -> None:
     """Return when the change to one biome file is one no generating chunk reads, else raise Void."""
-    before, after = read_part(path, old), read_part(path, new)
-    differ = sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))
+    differ = differing_keys(path, old, new)
     if differ:
-        raise semantic_diff.Void(f"{path}: `{differ[0]}` differs, which is not on the list of tools/cost_inert.py")
+        raise semantic_diff.Void(f"{path}: `{min(differ)}` differs, which is not on the list of tools/cost_inert.py")
 
 
 def classify(old: str, new: str, only: list[str]) -> str:

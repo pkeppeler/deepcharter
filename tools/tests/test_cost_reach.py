@@ -30,6 +30,7 @@ GEN = f"{MAIN}/deepcharter/worldgen"
 JAVA = "src/main/java/io/github/pkeppeler/deepcharter"
 ALL = {"campaign_surface", "campaign_layer_1", "campaign_layer_2"}
 L1 = {"campaign_layer_1"}
+ORE_CHANGE = {f"{GEN}/feature/ore.json": {"changed": 1}}  # an ore of layer 1 alone
 
 
 def bands_source(**extra):
@@ -152,9 +153,7 @@ class ReachTest(unittest.TestCase):
         base = {**self.base_files, ravine: {"state": "deepcharter:rubble"}, f"{GEN}/block_state_provider/rubble.json": {}}
         for path in (ravine, f"{GEN}/block_state_provider/rubble.json"):
             with self.subTest(path):
-                found = self.reach({path: {"changed": 1}}, base=base)
-                self.assertEqual({w for w, (is_reached, _) in found.items() if is_reached}, ALL)
-                self.assertIn("vanilla carves every world from the biome at y 0", found["campaign_layer_2"][1])
+                self.every("vanilla carves every world from the biome at y 0", {path: {"changed": 1}}, base=base)
 
     def test_a_biome_that_differs_beyond_its_features_reaches_every_band(self):
         path = f"{GEN}/biome/one.json"
@@ -209,18 +208,17 @@ class ReachTest(unittest.TestCase):
         blue = {"effects": {"water_color": "#0000ff"}, "attributes": {"minecraft:visual/fog_color": "#0000ff"}}
         old = self.base_files[two]
         base = {**self.base_files, two: {**old, **plain}, twin: plain}
-        ore = {f"{GEN}/feature/ore.json": {"changed": 1}}
         colours = {two: {**old, **blue}, twin: blue}
-        self.assertEqual(self.reached({**ore, **colours}, base=base), L1)
+        self.assertEqual(self.reached({**ORE_CHANGE, **colours}, base=base), L1)
         # A colour and the biome's own features: its band too.
         self.assertEqual(
-            self.reached({**ore, **colours, two: {**blue, "features": []}}, base=base),
+            self.reached({**ORE_CHANGE, **colours, two: {**blue, "features": []}}, base=base),
             {"campaign_layer_1", "campaign_layer_2"},
         )
         # A twin, or a biome, that differs in more than colours.
-        self.every("no window's world", {**ore, **colours, twin: {**blue, "features": [["deepcharter:ores"]]}}, base=base)
-        self.every("no window's world", {**ore, **colours, twin: {**blue, "temperature": 1}}, base=base)
-        self.every("`temperature` differs", {**ore, **colours, two: {**old, **blue, "temperature": 1}}, base=base)
+        self.every("no window's world", {**ORE_CHANGE, **colours, twin: {**blue, "features": [["deepcharter:ores"]]}}, base=base)
+        self.every("no window's world", {**ORE_CHANGE, **colours, twin: {**blue, "temperature": 1}}, base=base)
+        self.every("`temperature` differs", {**ORE_CHANGE, **colours, two: {**old, **blue, "temperature": 1}}, base=base)
         # Colours alone owe no pair at all; one run anyway is of every band.
         self.every("nothing narrows it", colours, base=base)
 
@@ -261,7 +259,6 @@ class ReachTest(unittest.TestCase):
         )
 
     def test_code_and_what_the_walk_cannot_place_reach_every_band(self):
-        layer1 = {f"{GEN}/feature/ore.json": {"changed": 1}}
         for path, why in {
             f"{JAVA}/layer/gen/FloodFeature.java": "code that generation runs",
             f"{JAVA}/pod/mixin/PodMixin.java": "a mixin",
@@ -280,17 +277,16 @@ class ReachTest(unittest.TestCase):
         }.items():
             with self.subTest(path):
                 text = self.base_files.get(path, "") + "// more\n" if path == c.COST_TEST else "{}"
-                self.every(why, {**layer1, path: text})
+                self.every(why, {**ORE_CHANGE, path: text})
 
     def test_what_no_chunk_reads_reaches_nothing_beside_a_band(self):
-        layer1 = {f"{GEN}/feature/ore.json": {"changed": 1}}
         for path in (
             f"{JAVA}/pod/Pod.java", "docs/x.md", "src/lang/en_us/pod.json", "gradle/server-test-weights.txt",
             f"{MAIN}/deepcharter/loot_table/crate.json", f"{MAIN}/deepcharter/tags/item/ores.json",
             f"{MAIN}/deepcharter/structure/colony/gate.nbt", "src/gametest/java/x/PodTest.java",
         ):
             with self.subTest(path):
-                self.assertEqual(self.reached({**layer1, path: "{}"}), L1)
+                self.assertEqual(self.reached({**ORE_CHANGE, path: "{}"}), L1)
 
     def test_a_change_that_generates_nothing_is_measured_whole(self):
         self.every("nothing narrows it", {"docs/x.md": "x"})
@@ -314,7 +310,7 @@ class ReachTest(unittest.TestCase):
         ):
             with self.subTest(source):
                 base = {**self.base_files, dimension: {"type": "x:y", "generator": {"biome_source": source}}}
-                self.assertEqual(self.reached({f"{GEN}/feature/ore.json": {"changed": 1}}, base=base), ALL)
+                self.assertEqual(self.reached(ORE_CHANGE, base=base), ALL)
 
     def test_the_unbuilt_biome_counts_for_a_window_with_rows_of_none(self):
         source = bands_source(layers=bands_source()["layers"][:1])
@@ -323,10 +319,9 @@ class ReachTest(unittest.TestCase):
         self.assertEqual(self.reached({f"{GEN}/biome/unbuilt.json": {"features": [[]]}}, base=base), {"campaign_layer_2"})
 
     def test_a_feature_that_moves_in_its_step_reaches_every_band_and_a_new_line_does_not(self):
-        ore = {f"{GEN}/feature/ore.json": {"changed": 1}}
         steps = self.base_files[c.STEPS]
-        self.assertEqual(self.reached({**ore, c.STEPS: steps + "10\t0\tdeepcharter:more\n"}), L1)
-        self.every("reseeds", {**ore, c.STEPS: steps.replace("6\t0", "6\t1")})
+        self.assertEqual(self.reached({**ORE_CHANGE, c.STEPS: steps + "10\t0\tdeepcharter:more\n"}), L1)
+        self.every("reseeds", {**ORE_CHANGE, c.STEPS: steps.replace("6\t0", "6\t1")})
 
     def test_a_window_only_the_branch_has_is_reached_with_the_measuring(self):
         more = self.base_files[c.COST_TEST] + '            new Window(X, "campaign_layer_3", "campaign_layer_3_floor"));\n'
@@ -339,7 +334,7 @@ class ReachTest(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, clean_env(Path(repo)), clear=True))
         self.git("init", "-q")
         old = self.commit(self.base_files)
-        new = self.commit({**self.base_files, f"{GEN}/feature/ore.json": {"changed": 1}})
+        new = self.commit({**self.base_files, **ORE_CHANGE})
         for named, status, text in (("layer_1", 0, ""), ("surface layer_1", 0, ""), ("surface", 1, "layer_1 (")):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
