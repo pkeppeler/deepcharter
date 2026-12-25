@@ -137,7 +137,7 @@ public class ScanMarksPointerClientTest implements FabricClientGameTest {
                         .blockPosition());
         CrewMapScene.mate(context, singleplayer, "Quartermaster_XL", pod.offset(0, -12, -20));
         WaypointScene.fit(singleplayer, ComponentTrack.MAP_CREW);
-        CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true));
+        CrewMapScene.awaitFitted(context, new MapFeatures(true, true, true, true, false));
         // Down both sides of the scan, just off it, each with the longest name there is.
         WaypointScene.give(
                 context,
