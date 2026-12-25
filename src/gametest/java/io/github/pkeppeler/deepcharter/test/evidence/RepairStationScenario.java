@@ -1,12 +1,14 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.RepairStationClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import java.util.Locale;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -15,6 +17,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.TeleportTransition;
@@ -60,7 +63,9 @@ public class RepairStationScenario extends EvidenceScenario {
                                     .getServer()
                                     .computeOnServer(server -> scene.pod().hull()));
             hold(context);
-            RepairStationClientTest.clickRow(context, "BUY DYNAMITE $120");
+            // The explosives are the Company Store's counter (#2205); the rest of the shop is the station's.
+            open(context, scene.store());
+            RepairStationClientTest.clickRow(context, buy(context, Consumable.DYNAMITE));
             ClientWait.until(
                     context,
                     "one dynamite carried",
@@ -68,7 +73,8 @@ public class RepairStationScenario extends EvidenceScenario {
                     () -> singleplayer.getServer().computeOnServer(server -> carried(server, Consumable.DYNAMITE))
                             + " dynamite");
             hold(context);
-            RepairStationClientTest.clickRow(context, "BUY MATTER TRANSMITTER $2,600");
+            open(context, scene.station());
+            RepairStationClientTest.clickRow(context, buy(context, Consumable.MATTER_TRANSMITTER));
             ClientWait.until(
                     context,
                     "one matter transmitter carried",
@@ -139,6 +145,21 @@ public class RepairStationScenario extends EvidenceScenario {
             }
             screenshot(context, "arrived");
         }
+    }
+
+    private static void open(ClientGameTestContext context, BlockPos terminal) {
+        context.setScreen(() -> null);
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(terminal)));
+        ClientWait.screen(context, RepairStationScreen.class);
+    }
+
+    /** The label of the row that sells {@code consumable}, at its own price. */
+    private static String buy(ClientGameTestContext context, Consumable consumable) {
+        String name = context.computeOnClient(client -> new ItemStack(RepairRegistry.item(consumable))
+                .getHoverName()
+                .getString()
+                .toUpperCase(Locale.ROOT));
+        return "BUY " + name + " $" + Money.format(consumable.price());
     }
 
     private static int carried(MinecraftServer server, Consumable consumable) {

@@ -95,7 +95,7 @@ public class NanobotTiersScenario extends EvidenceScenario {
     /** The SUPPLIES tab scrolled to the three nanobot rows, the MK 3 row focused so its spec line shows. */
     private void shopRows(ClientGameTestContext context, Scene scene, int width, String still) {
         context.setScreen(() -> null);
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.station())));
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.store())));
         ClientWait.screen(context, RepairStationScreen.class);
         RepairStationScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
