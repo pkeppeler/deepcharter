@@ -32,8 +32,8 @@ import org.slf4j.LoggerFactory;
  * into the unbuilt depth and from the surface into layer 1, the latter also from a pod's seat; water at the top of
  * layer 1; the Drowned Road's water from over and under it, on foot and from a pod; a lit pool and spill at every
  * depth and one in layer 1's own rock; and the view under water at the surface and in every layer. Each still's middle is logged as
- * {@code [fog-edges] <name>: <colour>}, so two runs compare by number.
- */
+ * depth and one in layer 1's own rock; and the view under water at the surface and in every layer. Each still's middle
+ * is logged as {@code [fog-edges] <name>: <colour>}, so two runs compare by number.
 public class FogEdgesScenario extends EvidenceScenario {
     private static final Logger LOGGER = LoggerFactory.getLogger(FogEdgesScenario.class);
     private static final int X = 7_000;
