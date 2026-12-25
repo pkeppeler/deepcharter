@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
@@ -218,19 +220,31 @@ public class ScanMarksScenario extends EvidenceScenario {
                         !ClientSession.screen(client, ExploredViewScreen.class).loading());
     }
 
-    /** Puts the pointer on the vault's arrow, the small fill of its colour. */
+    /** Puts the pointer on the middle of the vault's mark: the small fills of its colour. */
     private static void pointAtVault(ClientGameTestContext context) {
         double[] at = context.computeOnClient(client -> {
             ExploredViewScreen map = ClientSession.screen(client, ExploredViewScreen.class);
             int colour = ScannerLook.current().finds().vaultMarkColor();
-            ClientChecks.Box box = DrawnText.frame(map, -1, -1).fills().stream()
+            List<ClientChecks.Box> fills = DrawnText.frame(map, -1, -1).fills().stream()
                     .filter(fill -> fill.color() == colour)
                     .map(DrawnText.Fill::box)
                     .filter(fill -> fill.width() <= 3 && fill.height() <= 3)
-                    .findFirst()
-                    .orElseThrow(() -> new AssertionError("no vault mark to point at"));
+                    .toList();
+            require(!fills.isEmpty(), "no vault mark to point at");
+            int x = (fills.stream().mapToInt(ClientChecks.Box::x).min().orElseThrow()
+                            + fills.stream()
+                                    .mapToInt(ClientChecks.Box::right)
+                                    .max()
+                                    .orElseThrow())
+                    / 2;
+            int y = (fills.stream().mapToInt(ClientChecks.Box::y).min().orElseThrow()
+                            + fills.stream()
+                                    .mapToInt(box -> box.y() + box.height())
+                                    .max()
+                                    .orElseThrow())
+                    / 2;
             int scale = client.getWindow().getGuiScale();
-            return new double[] {(box.x() + 0.5) * scale, (box.y() + 0.5) * scale};
+            return new double[] {(x + 0.5) * scale, (y + 0.5) * scale};
         });
         context.getInput().setCursorPos(at[0], at[1]);
         context.waitTicks(3);
