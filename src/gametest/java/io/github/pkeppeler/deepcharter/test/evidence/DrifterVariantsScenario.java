@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
+import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -212,7 +213,8 @@ public class DrifterVariantsScenario extends EvidenceScenario {
             drifter.setNoAi(true);
             drifter.setNoGravity(true);
             drifter.setVariant(variant);
-            drifter.setPos(feet);
+            // As it was before the box stood round the body (#1212), so that the stills compare.
+            drifter.setPos(feet.add(0, DrifterTuning.DEFAULT.body(variant).hang(), 0));
             drifter.setYRot(0f);
             drifter.setYHeadRot(0f);
             level.addFreshEntity(drifter);

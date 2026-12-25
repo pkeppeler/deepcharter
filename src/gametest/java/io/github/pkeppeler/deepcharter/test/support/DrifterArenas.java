@@ -36,6 +36,28 @@ public final class DrifterArenas {
         return new BlockPos(FIRST_SLOT_X, FLOOR_Y, FIRST_SLOT_X + index * SLOT_Z_SPACING);
     }
 
+    /** The room at {@code origin} alone, empty. */
+    public static void hollow(ServerLevel level, BlockPos origin) {
+        RoomCarver.carve(
+                level,
+                origin.offset(-HALF - 1, BORE_DEPTH, -HALF - 1),
+                origin.offset(HALF + 1, HEIGHT, HALF + 1),
+                Blocks.STONE.defaultBlockState());
+        RoomCarver.carve(
+                level,
+                origin.offset(-HALF, 0, -HALF),
+                origin.offset(HALF, HEIGHT - 1, HALF),
+                Blocks.AIR.defaultBlockState());
+    }
+
+    /** A drifter with its feet at {@code feet}, put in {@code level}. */
+    public static Drifter drifter(ServerLevel level, Vec3 feet) {
+        Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, level);
+        drifter.setPos(feet);
+        level.addFreshEntity(drifter);
+        return drifter;
+    }
+
     /** A room with a pod and a pilot aboard; a pod is a Mole at the room's east end. */
     public record Arena(ServerLevel level, BlockPos origin, PodEntity pod, MockPlayer pilot) {
         public static Arena build(GameTestHelper helper, ServerLevel level, BlockPos origin) {
@@ -45,16 +67,7 @@ public final class DrifterArenas {
         /** As above, with a pod of {@code type}: a Prospector has a second seat. */
         public static Arena build(
                 GameTestHelper helper, ServerLevel level, BlockPos origin, EntityType<PodEntity> type) {
-            RoomCarver.carve(
-                    level,
-                    origin.offset(-HALF - 1, BORE_DEPTH, -HALF - 1),
-                    origin.offset(HALF + 1, HEIGHT, HALF + 1),
-                    Blocks.STONE.defaultBlockState());
-            RoomCarver.carve(
-                    level,
-                    origin.offset(-HALF, 0, -HALF),
-                    origin.offset(HALF, HEIGHT - 1, HALF),
-                    Blocks.AIR.defaultBlockState());
+            hollow(level, origin);
             PodEntity pod = TestEntities.create(type, level);
             pod.setPos(Vec3.atBottomCenterOf(origin.east(HALF - 1)));
             level.addFreshEntity(pod);
@@ -70,10 +83,7 @@ public final class DrifterArenas {
 
         /** A drifter with its feet at {@code feet}, in the room's air, put in the level. */
         public Drifter drifter(Vec3 feet) {
-            Drifter drifter = TestEntities.create(CreatureRegistry.DRIFTER, level);
-            drifter.setPos(feet);
-            level.addFreshEntity(drifter);
-            return drifter;
+            return DrifterArenas.drifter(level, feet);
         }
 
         /** The point {@code dx} blocks east, {@code up} over the floor and {@code dz} blocks south of the room's middle, as feet. */
