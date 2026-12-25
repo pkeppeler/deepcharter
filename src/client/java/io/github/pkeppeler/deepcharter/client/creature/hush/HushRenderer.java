@@ -148,9 +148,8 @@ public final class HushRenderer {
             HushLook tuned = HushLook.current();
             int color;
             if (glow) {
-                double alpha = tuned.veinRest() + slope * tuned.veinFold() + GLOW[at];
-                color = ARGB.color(
-                        (float) Math.min(1, alpha), tuned.vein()); // colour-ok: the theme's colour with alpha
+                float alpha = (float) Math.min(1, tuned.veinRest() + slope * tuned.veinFold() + GLOW[at]);
+                color = ARGB.color(alpha, tuned.vein()); // colour-ok: the theme's colour with alpha
             } else {
                 int block = level.getBrightness(LightLayer.BLOCK, BlockPos.containing(x, y + camera.y - 2, z));
                 double shade = tuned.skinRest() * (1 - tuned.foldShade() * slope)
