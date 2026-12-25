@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
@@ -32,6 +33,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -810,6 +812,15 @@ public class PodDrillTest {
         });
     }
 
+    /** Ticks for a mock to read the sounds of the tick a slab gave way on (it reads a tick behind). */
+    private static final int SOUND_READ_TICKS = 2;
+
+    private static long oreDrops(MockPlayer pilot, PodEntity pod) {
+        return pilot.soundsHeardFrom(pod).stream()
+                .filter(DeepSound.CARGO_COLLECT.event().location()::equals)
+                .count();
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void oreGoesToCargoAndStoneIsDestroyed(GameTestHelper helper) {
         int x = 3384;
@@ -823,6 +834,7 @@ public class PodDrillTest {
         level.setBlock(
                 new BlockPos(x, floor - 1, Z), OreBlocks.of(OreType.EINSTEINIUM).defaultBlockState(), 3);
         Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-ore", SPRINT);
+        int[] bored = {0};
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent()) {
                 return;
@@ -843,6 +855,14 @@ public class PodDrillTest {
             if (pod.cargoUsed() != 2) {
                 throw failure(helper, "the synced cargo count is %d, expected 2", pod.cargoUsed());
             }
+            if (bored[0]++ < SOUND_READ_TICKS) {
+                return;
+            }
+            expect(
+                    helper,
+                    oreDrops(rig.pilot, pod) == 1,
+                    "a slab with two ores should drop into the bin once, the pilot heard %s",
+                    rig.pilot.soundsHeardFrom(pod));
             pod.discard();
             helper.succeed();
         });
@@ -864,6 +884,7 @@ public class PodDrillTest {
                 }
             }
         });
+        int[] bored = {0};
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent()) {
                 return;
@@ -885,6 +906,14 @@ public class PodDrillTest {
                         slots,
                         kept);
             }
+            if (bored[0]++ < SOUND_READ_TICKS) {
+                return;
+            }
+            expect(
+                    helper,
+                    oreDrops(rig.pilot, pod) == 0,
+                    "ore a full bay loses drops into no bin, the pilot heard %s",
+                    rig.pilot.soundsHeardFrom(pod));
             pod.discard();
             helper.succeed();
         });

@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -451,6 +452,69 @@ public class PodHazardCuesTest {
             } finally {
                 rig.finish();
             }
+        });
+    }
+
+    /** #1700: a hold's worth of ore, forty slabs, drops into the bin forty times, and no two drops sound alike. */
+    @GameTest(maxTicks = 40)
+    public void fortyOresDropFortyTimesAndNoTwoAlike(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, 0);
+        helper.runAfterDelay(10, () -> {
+            for (int i = 0; i < 40; i++) {
+                PodEvents.ORE_KEPT.invoker().onOreKept(rig.pod);
+            }
+            helper.runAfterDelay(5, () -> {
+                try {
+                    List<Float> pitches = rig.pilot.entitySoundsFrom(rig.pod).stream()
+                            .filter(sound -> sound.id().equals(id("cargo.collect")))
+                            .map(MockPlayer.EntitySound::pitch)
+                            .toList();
+                    expect(
+                            helper,
+                            pitches.size() == 40
+                                    && Set.copyOf(pitches).size() == 40
+                                    && pitches.stream().allMatch(pitch -> pitch > 0.9f && pitch < 1.1f),
+                            "forty ores should drop at forty pitches near 1, the pilot heard %s",
+                            pitches);
+                    helper.succeed();
+                } finally {
+                    rig.finish();
+                }
+            });
+        });
+    }
+
+    /** #1700: the crash tells the size of the hit: a harder one is louder and lower. */
+    @GameTest(maxTicks = 40)
+    public void aHarderCrashSoundsLouderAndLower(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, 0);
+        helper.runAfterDelay(10, () -> {
+            for (float share : new float[] {0.05f, 0.5f}) {
+                PodCues.hurtHull(
+                        rig.pod,
+                        HullCause.HARD_LANDING,
+                        share * rig.pod.maxHull(),
+                        shown -> Component.translatable(LANDING_KEY, shown),
+                        DeepSound.POD_CRASH,
+                        ParticleTypes.POOF,
+                        1);
+            }
+            helper.runAfterDelay(5, () -> {
+                try {
+                    List<MockPlayer.EntitySound> heard = rig.pilot.entitySoundsFrom(rig.pod);
+                    expect(
+                            helper,
+                            heard.size() == 2
+                                    && heard.get(0).volume() < heard.get(1).volume()
+                                    && heard.get(0).pitch() > heard.get(1).pitch(),
+                            "a scrape, then a hit of half the hull, should sound quieter and higher, then louder"
+                                    + " and lower, the pilot heard %s",
+                            heard);
+                    helper.succeed();
+                } finally {
+                    rig.finish();
+                }
+            });
         });
     }
 

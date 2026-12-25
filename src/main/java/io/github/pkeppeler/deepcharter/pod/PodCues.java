@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
@@ -37,11 +38,20 @@ public final class PodCues {
     public static void init() {
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::overloaded);
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::noBrake);
+        PodEvents.ORE_KEPT.register(PodCues::oreKept);
+    }
+
+    /** One drop in the bin for each slab whose ore the hold kept (#1700); ore a full hold loses makes no sound. */
+    private static void oreKept(PodEntity pod) {
+        float spread = PodCuesTuning.DEFAULT.orePitchSpread();
+        float pitch = 1f + spread * (2f * pod.getRandom().nextFloat() - 1f);
+        pod.level().playSound(null, pod, DeepSound.CARGO_COLLECT.event(), SoundSource.NEUTRAL, 1f, pitch);
     }
 
     /**
      * Damages the hull and, when the damage rounds to 1 or more, tells every seated player ({@code message} of the
-     * rounded damage) and sounds and shows it at the pod. Riders are read first: a lethal hit ejects them.
+     * rounded damage) and sounds and shows it at the pod. Riders are read first: a lethal hit ejects them. The crash
+     * sound tells the size of the hit: lower and louder the more of the hull it took (#1700).
      *
      * @param burst the particles at the pod's middle, with their count
      */
@@ -69,7 +79,13 @@ public final class PodCues {
                 player.sendOverlayMessage(line);
             }
         }
-        level.playSound(null, pod, sound.event(), SoundSource.NEUTRAL, 1f, 1f);
+        boolean crash = sound == DeepSound.POD_CRASH;
+        float weight = PodCuesTuning.DEFAULT.crashWeight(damage / pod.maxHull());
+        float volume = crash ? Mth.lerp(weight, PodCuesTuning.DEFAULT.crashLightVolume(), 1f) : 1f;
+        float pitch = crash
+                ? Mth.lerp(weight, PodCuesTuning.DEFAULT.crashLightPitch(), PodCuesTuning.DEFAULT.crashHeavyPitch())
+                : 1f;
+        level.playSound(null, pod, sound.event(), SoundSource.NEUTRAL, volume, pitch);
         Vec3 middle = pod.getBoundingBox().getCenter();
         level.sendParticles(burst, middle.x, middle.y, middle.z, burstCount, 0.5, 0.5, 0.5, 0.02);
     }
@@ -131,7 +147,7 @@ public final class PodCues {
         // action-bar: deepcharter.pod.no_brake
         pilot.sendOverlayMessage(noBrakeLine(load));
         TOLD_NO_BRAKE.put(pod, pod.level().getGameTime());
-        // The overload's chime, lower: a load warning, not the hull alarm (the hull is whole until the drop).
+        // The overload's thud, lower: a load warning, not the hull alarm (the hull is whole until the drop).
         SoundPackets.playTo(pilot, DeepSound.CARGO_FULL, SoundSource.NEUTRAL, PodCuesTuning.DEFAULT.noBrakePitch());
     }
 
