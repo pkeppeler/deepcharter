@@ -352,11 +352,14 @@ public class LimpetTest {
                     // The next is no longer the first.
                     HullSpot next = PodLimpets.free(dive.pod).getFirst();
                     PodLimpets.settle(dive.pod, next);
-                    dive.crew.forEach(mock -> expectTold(helper, mock, "limpet_settles"));
                     expect(
                             helper,
                             PodLimpets.of(dive.pod).grips().getLast().cracksAt() == TUNING.crackSeconds(),
                             "a crew that knows them gets the usual time");
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    into[0].crew.forEach(mock -> expectTold(helper, mock, "limpet_settles"));
                     end(into).run();
                 });
     }
