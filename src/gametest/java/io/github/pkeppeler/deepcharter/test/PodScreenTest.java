@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -288,6 +289,55 @@ public class PodScreenTest {
                 scene.player().getInventory().clearContent();
                 menu.broadcastChanges();
             }
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /** #2482: the screen refuses a loose part as the click on the pod does, and a fitted void part drops at the pod. */
+    @GameTest
+    public void aLoosePartIsRefusedInTheScreenAndGoesOverAVoidPart(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        try {
+            MinecraftServer server = helper.getLevel().getServer();
+            CharterId other = new CharterId(UUID.randomUUID());
+            PodMenu menu = open(helper, scene.player(), scene.pod());
+            int slot = menu.partSlot(ComponentTrack.DRILL).index;
+            for (ItemStack refused : List.of(
+                    ComponentItems.mint(server, ComponentTrack.DRILL, 1, other),
+                    ComponentItems.mint(server, ComponentTrack.DRILL, 3, scene.charter()))) {
+                menu.setCarried(refused.copy());
+                click(menu, scene.player(), slot, ContainerInput.PICKUP);
+                expect(
+                        helper,
+                        menu.refusal().isPresent()
+                                && !menu.getCarried().isEmpty()
+                                && PodComponents.partOf(scene.pod(), ComponentTrack.DRILL)
+                                        .isEmpty(),
+                        "%s should be refused and kept, refusal %s",
+                        ComponentItems.labelOf(refused),
+                        menu.refusal());
+            }
+            ItemStack theirs = ComponentItems.mint(server, ComponentTrack.DRILL, 1, other);
+            PartLabel voided = ComponentItems.labelOf(theirs).orElseThrow();
+            PodComponents.installAndDropReplaced(scene.pod(), theirs);
+            menu.broadcastChanges();
+            menu.setCarried(ComponentItems.mint(server, ComponentTrack.DRILL, 1, scene.charter()));
+            click(menu, scene.player(), slot, ContainerInput.PICKUP);
+            List<ItemEntity> lying = helper.getLevel()
+                    .getEntitiesOfClass(ItemEntity.class, new AABB(scene.pod().blockPosition()).inflate(3));
+            expect(
+                    helper,
+                    menu.getCarried().isEmpty()
+                            && PodComponents.partOf(scene.pod(), ComponentTrack.DRILL, scene.charter())
+                                    .isPresent()
+                            && lying.size() == 1
+                            && ComponentItems.labelOf(lying.getFirst().getItem())
+                                    .equals(Optional.of(voided)),
+                    "the void part should drop at the pod, got %s",
+                    lying);
+            lying.forEach(ItemEntity::discard);
             helper.succeed();
         } finally {
             scene.clean();

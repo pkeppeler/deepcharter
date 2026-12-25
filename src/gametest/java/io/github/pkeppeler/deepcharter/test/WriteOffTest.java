@@ -59,6 +59,7 @@ import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
@@ -1112,6 +1113,35 @@ public class WriteOffTest {
                     charterOf(helper, leaver).debt() == LossTuning.DEFAULT.restoredAt(500),
                     "the new charter owes what the restore would have cost, owes %s",
                     charterOf(helper, leaver).debt());
+        });
+    }
+
+    /** #2482: another charter's part drops with the scrap, but the line does not promise the scrapper a part. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aScrapWithOnlyAVoidPartPromisesNoPart(GameTestHelper helper) {
+        scene(helper, "Void Scrapper", scene -> {
+            PodEntity mole = scene.mole();
+            ItemStack theirs =
+                    ComponentItems.mint(server(helper), ComponentTrack.DRILL, 1, new CharterId(UUID.randomUUID()));
+            PodComponents.installAndDropReplaced(mole, theirs);
+            scene.lose(mole, 0);
+            mole.setPos(scene.home());
+            expectDone(
+                    helper,
+                    act(scene.director().player(), scene.console(), HangarTerminal.SCRAP_WRECK),
+                    "scrapping the wreck");
+            expect(
+                    helper,
+                    scene.view(scene.director()).lost().isEmpty()
+                            && TerminalNotices.collect(
+                                            server(helper),
+                                            scene.director().player(),
+                                            Optional.of(charterOf(helper, scene.director())),
+                                            scene.console())
+                                    .stream()
+                                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                            && contents.getKey().equals("deepcharter.hangar.scrapped_bare")),
+                    "the line should say only that the hold is in the pack");
         });
     }
 

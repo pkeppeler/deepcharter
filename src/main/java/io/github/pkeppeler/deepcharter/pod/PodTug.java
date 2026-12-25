@@ -71,8 +71,8 @@ public final class PodTug {
     }
 
     /**
-     * Server only: the tug leaves the world for good (it docks, or is lost). What it carries drops where it stands
-     * ({@link #spill}), the pods it tows come off the cable, and it is removed at the end of this server tick, so the
+     * Server only: the tug leaves the world for good (it docks, or is lost). What it carries and its fitted tank
+     * drop where it stands ({@link #spill}), the pods it tows come off the cable, and it is removed at the end of this server tick, so the
      * listeners still running on it this tick see it whole. Its riders are the caller's.
      */
     public static void retire(PodEntity tug, PodReason why) {
@@ -96,7 +96,7 @@ public final class PodTug {
 
     /**
      * Server only: the hangar takes a parked, empty tug back (#2271). Its tow cable goes with it, so that a tug paid
-     * back leaves nothing to keep; whatever else it carries drops where it stood. It is removed at once, so its place
+     * back leaves nothing to keep; whatever else it carries, and its fitted tank, drop where it stood. It is removed at once, so its place
      * is free in the same tick.
      */
     public static void takeBack(PodEntity tug) {
@@ -136,9 +136,11 @@ public final class PodTug {
     /**
      * Server only: what the tug carries, its hold, its fuel slot and its stores, dropped where it stands, before it
      * leaves the world for good (it docks, or is lost), so nothing a player put in it vanishes. Unreadable cargo is
-     * left alone, as the cargo's own load refused it.
+     * left alone, as the cargo's own load refused it. A fitted part drops too (#2482): it was paid for, and fits
+     * another pod.
      */
     private static void spill(PodEntity tug) {
+        PodComponents.dropParts(tug);
         List<ItemStack> spilled = PodStores.takeAll(tug, HoldReason.SPILLED);
         for (ItemStack stack : spilled) {
             tug.level().addFreshEntity(new ItemEntity(tug.level(), tug.getX(), tug.getY() + 0.5, tug.getZ(), stack));

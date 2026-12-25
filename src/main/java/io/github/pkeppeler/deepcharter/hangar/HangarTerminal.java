@@ -501,12 +501,9 @@ public final class HangarTerminal {
         if (Wrecks.packHasNoRecipient(server, wreck, holder)) {
             return refuse("pack_owner_away");
         }
-        boolean dropped = false;
-        for (ComponentTrack track : ComponentTrack.values()) {
-            Optional<PartLabel> part = PodComponents.partOf(wreck, track);
-            part.ifPresent(label -> PodComponents.dropPart(wreck, track, label));
-            dropped |= part.isPresent();
-        }
+        // A void part drops too, but the line promises only what this charter can fit.
+        boolean dropped = PodComponents.dropParts(wreck).stream()
+                .anyMatch(label -> label.charter().equals(charter.id()));
         handBackPack(server, wreck, holder);
         Wrecks.salvage(context.player(), wreck);
         // The salvage took the hold, hopper and rack. What is left goes to the scrapper too: the fuel slot, and what a

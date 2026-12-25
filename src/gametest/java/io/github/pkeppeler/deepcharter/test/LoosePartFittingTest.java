@@ -7,8 +7,10 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
@@ -333,6 +336,36 @@ public class LoosePartFittingTest {
                 litresAfter,
                 damage,
                 damageAfter);
+    }
+
+    /** A tug leaves the world by two doors, and its fitted tank drops at both. */
+    @GameTest
+    public void aTugTakenBackDropsItsTank(GameTestHelper helper) {
+        aTugLeaving(helper, PodTug::takeBack);
+    }
+
+    @GameTest
+    public void aTugThatDocksOrIsLostDropsItsTank(GameTestHelper helper) {
+        aTugLeaving(helper, tug -> PodTug.retire(tug, PodReason.LOST));
+    }
+
+    private static void aTugLeaving(GameTestHelper helper, Consumer<PodEntity> leave) {
+        Scene scene = Scene.of(helper);
+        try {
+            PodEntity tug = scene.pod(PodRegistry.TUG, scene.charter());
+            ItemStack tank = scene.part(ComponentTrack.FUEL_TANK, 1, scene.charter());
+            PartLabel label = ComponentItems.labelOf(tank).orElseThrow();
+            expect(helper, scene.use(tug, tank).consumesAction(), "a tank part goes on a tug");
+            leave.accept(tug);
+            expect(
+                    helper,
+                    scene.lying(tug, ComponentTrack.FUEL_TANK).equals(List.of(label)),
+                    "the tank should lie where the tug was, got %s",
+                    scene.lying(tug, ComponentTrack.FUEL_TANK));
+        } finally {
+            scene.clean();
+        }
+        helper.succeed();
     }
 
     /** A dead player's click fits nothing. */

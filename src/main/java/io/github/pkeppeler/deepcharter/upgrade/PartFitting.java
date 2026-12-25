@@ -35,7 +35,7 @@ import net.minecraft.world.phys.EntityHitResult;
  * tier, which drops at the pod. A part of another charter fits nothing.
  */
 public final class PartFitting {
-    /** Why a unit would not fit. */
+    /** Why a unit or a loose part would not fit. */
     public enum Refusal {
         /** The saved charters are of a version this build cannot read, so nobody's ownership can be checked. */
         CHARTERS_UNREADABLE,
