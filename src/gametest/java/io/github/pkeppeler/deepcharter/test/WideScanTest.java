@@ -36,7 +36,8 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Server GameTests for #2291 (ADR 0238): the explored map takes two sheets at right angles from a tier 4 scanner and
- * the whole box round the pod from a tier 5 one, and no scan costs a tick more than its limit.
+ * the whole box round the pod from a tier 5 one, and no scan costs a tick more than its limit. A scan ends with the
+ * ride or with its scanner, and the box leaves a Tally's echo out.
  */
 public class WideScanTest {
     /**
@@ -161,8 +162,8 @@ public class WideScanTest {
     /**
      * Tier 5 reads what lies in no sheet, and tells gas, finds and lava apart there. All of it lies in the first cubes
      * of the pilot's first box, so this never waits for a box to end: how long one takes depends on how many share the
-     * budget. What a later look shows is held by {@link #aBlockPutBackShowsWithTheNextBox}, and that one follows by the
-     * tests of many pods.
+     * budget. What a later box shows is held by {@link #aBlockPutBackShowsWithTheNextBox}, on a probe; that a ridden
+     * pod does get its next box is held by the tests of many pods.
      */
     @GameTest(maxTicks = 1200)
     public void tierFiveReadsAllRoundThePod(GameTestHelper helper) {

@@ -9,6 +9,14 @@ import net.minecraft.server.level.ServerLevel;
 public final class TestLaterStart {
     private TestLaterStart() {}
 
+    /** The record of a late start whose crew has its Badger already. */
+    public static StartData badgerHandedOut() {
+        StartData data = new StartData();
+        data.begin(Stage.LAYER_4, 1);
+        data.setBadger();
+        return data;
+    }
+
     public static void pave(ServerLevel level, BlockPos mouth, int width) {
         StageShaft.pave(level, new StageShaft.Step.Rim(mouth, width));
     }
