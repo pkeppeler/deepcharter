@@ -27,13 +27,13 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Evidence scenario "handbook-task-cue" for #1413: a new player's handbook, open on chapter 1's map in the default
- * window, with the mouse away and then on the second step. The steps a click opens carry a chevron and light under the
- * mouse; chapter 2's map, only previewed, carries neither. Then, for #1425, the index card of a made-up step at rest and
- * with the mouse on its first item's icon: the item carries the same chevron and lights the same way. The step asks for three
- * items with long counts, one an any-of slot, so the items wrap and every chevron stays on the card. Last, at
- * GUI scale 4, where the window has no room for the catalogue, the chevron is in disabled ink, and the mouse on the
- * item shows why instead of lighting it. The screenshot does not show the system cursor, so the pointing hand is not
- * in the stills.
+ * window, with the mouse away and then on the second step. The steps a click opens carry a chevron and light under
+ * the mouse; chapter 2's map, only previewed, carries neither. Then, for #1425, the index card of a made-up step at
+ * rest and with the mouse on its first item's icon: the item carries the same chevron and lights the same way. The
+ * step asks for three items with long counts, one an any-of slot, so the items wrap and every chevron stays on the
+ * card. Last, at GUI scale 4, where the window has no room for the catalogue, the chevron is in disabled ink, and the
+ * mouse on the item shows why instead of lighting it. The screenshot does not show the system cursor, so the pointing
+ * hand is not in the stills.
  */
 public class HandbookTaskCueScenario extends EvidenceScenario {
     private static final int GUI_SCALE = 2;
