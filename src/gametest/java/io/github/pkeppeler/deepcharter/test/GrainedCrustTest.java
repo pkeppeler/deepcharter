@@ -718,7 +718,7 @@ public class GrainedCrustTest {
     /** #2448: the crumble is the squeeze's own sound: on one pulse the two would sum to more than the hull alarm. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aBlockThatCrumblesBesideASqueezedPersonSoundsOnceWithTheSqueeze(GameTestHelper helper) {
-        int x = 5280;
+        int x = 5340;
         ServerLevel level = room(helper, x);
         pad(level, x);
         MockPlayer person = MockPlayers.join(helper, "grain-crumble");

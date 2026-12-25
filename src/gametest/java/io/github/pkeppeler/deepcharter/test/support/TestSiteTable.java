@@ -222,7 +222,9 @@ final class TestSiteTable {
         claim("FungalHollowsTest", 3, 368, 543, 368, 543);
 
         row("GrainedCrustTest", 1, 4591, 4609, 40, 11, 6191, 6209);
-        row("GrainedCrustTest", 1, 5071, 5089, 40, 6, 6191, 6209);
+        row("GrainedCrustTest", 1, 5071, 5089, 40, 5, 6191, 6209);
+        // Not at 5280 or 5400: a test parks a player there, out of earshot.
+        claim("GrainedCrustTest", 1, 5331, 5349, 6191, 6209);
 
         // One strip per layer: its rooms stand 20 to 100 columns apart along z 7700.
         claim("HandBreakTest", 1, 7696, 10414, 7695, 7705);
