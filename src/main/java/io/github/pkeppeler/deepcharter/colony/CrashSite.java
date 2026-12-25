@@ -11,7 +11,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.IntBinaryOperator;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
@@ -19,12 +22,14 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * Where the crashed supply lander and the derrick mast lie (#471): in the yard, off to one side of the Haul Road, on
  * the flattest ground there is for them. Only a world whose colony was built with them has one.
  *
+ * @param level    the level it lies in
  * @param foot     the ground block under the lander's foot
  * @param mirrored whether it lies north of the road, mirrored, so the side that shows what it is faces the road
  * @param areas    the ground it stands on, as boxes of columns at the ground's height
  */
-public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas) {
+public record CrashSite(ResourceKey<Level> level, BlockPos foot, boolean mirrored, List<BoundingBox> areas) {
     static final Codec<CrashSite> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                    Level.RESOURCE_KEY_CODEC.fieldOf("level").forGetter(CrashSite::level),
                     BlockPos.CODEC.fieldOf("foot").forGetter(CrashSite::foot),
                     Codec.BOOL.fieldOf("mirrored").forGetter(CrashSite::mirrored),
                     BoundingBox.CODEC.listOf().fieldOf("areas").forGetter(CrashSite::areas))
@@ -96,7 +101,14 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
         return areas.stream().anyMatch(area -> area.intersects(pos.getX(), pos.getZ(), pos.getX(), pos.getZ()));
     }
 
-    /** Whether {@code pos} is in the wreck's own space: over its ground, and not in a cave under it. */
+    /** The crash site if it lies in {@code level}: its columns run through every other level too. */
+    public static Optional<CrashSite> in(ServerLevel level) {
+        return of(level.getServer()).filter(site -> site.level().equals(level.dimension()));
+    }
+
+    /**
+     * Whether {@code pos}, in its level, is in the wreck's own space: over its ground, and not in a cave under it.
+     */
     public boolean holds(BlockPos pos) {
         return covers(pos) && pos.getY() >= foot.getY() - DEPTH;
     }
@@ -136,12 +148,18 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
      * the road. Empty when there is none, which a pad far from the world's origin, where the ring is, can bring
      * about.
      *
+     * @param level  the level the pad is in
      * @param graded the pad and the land graded round it
      * @param road   the Z of the road's middle
      * @param ground the height of the ground at a column: as graded in {@code graded}, natural past it
      */
     public static Optional<CrashSite> choose(
-            CrashSitePlan plan, BlockPos centre, BoundingBox graded, int road, IntBinaryOperator ground) {
+            CrashSitePlan plan,
+            ResourceKey<Level> level,
+            BlockPos centre,
+            BoundingBox graded,
+            int road,
+            IntBinaryOperator ground) {
         Map<Long, Integer> heights = new HashMap<>();
         IntBinaryOperator read =
                 (x, z) -> heights.computeIfAbsent(BlockPos.asLong(x, 0, z), key -> ground.applyAsInt(x, z));
@@ -153,7 +171,7 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
             for (int dx = -reach / FOOT_STEP * FOOT_STEP; dx <= 0; dx += FOOT_STEP) {
                 for (int dz = 0; dz <= reach; dz += FOOT_STEP) {
                     BlockPos foot = centre.offset(dx, 0, dz * side);
-                    List<BoundingBox> areas = at(plan, foot, side).areas();
+                    List<BoundingBox> areas = at(plan, level, foot, side).areas();
                     if (!fits(edge, foot, centre) || areas.stream().anyMatch(area -> onto(graded, area))) {
                         continue;
                     }
@@ -167,7 +185,7 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
                     cost += IN_SIGHT * (1 - inSight(standing, centre, road, read));
                     if (cost < best && leaves(graded, areas, standing.getY(), read)) {
                         best = cost;
-                        chosen = Optional.of(at(plan, standing, side));
+                        chosen = Optional.of(at(plan, level, standing, side));
                     }
                 }
             }
@@ -217,8 +235,9 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
 
     /** The site with its foot at {@code foot}, on the side of the road {@code side} says: 1 south, -1 north. */
     // test-seam: CrashedLanderTest lays one out where it builds it
-    public static CrashSite at(CrashSitePlan plan, BlockPos foot, int side) {
+    public static CrashSite at(CrashSitePlan plan, ResourceKey<Level> level, BlockPos foot, int side) {
         return new CrashSite(
+                level,
                 foot,
                 side < 0,
                 plan.areas().stream()

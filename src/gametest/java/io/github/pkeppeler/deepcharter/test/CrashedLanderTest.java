@@ -36,12 +36,14 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
@@ -110,7 +112,7 @@ public class CrashedLanderTest {
 
     /** What a salvage crate holds, and so all a wreck may give. */
     private static final Set<String> SALVAGE = Set.of(
-            "minecraft:oak_planks",
+            "deepcharter:salvage_timber",
             "minecraft:stick",
             "minecraft:redstone",
             "deepcharter:salvage_cloth",
@@ -256,7 +258,8 @@ public class CrashedLanderTest {
     private static CrashSite placedClear(GameTestHelper helper, Land land, int seed) {
         CrashSitePlan plan = plan(helper);
         BlockPos centre = land.centre();
-        Optional<CrashSite> chosen = CrashSite.choose(plan, centre, land.graded(), centre.getZ() + ROAD, land.ground());
+        Optional<CrashSite> chosen =
+                CrashSite.choose(plan, Level.OVERWORLD, centre, land.graded(), centre.getZ() + ROAD, land.ground());
         expect(helper, chosen.isPresent(), "seed %s has no place for the lander", seed);
         CrashSite site = chosen.orElseThrow();
         int half = ColonyTuning.DEFAULT.padSize() / 2;
@@ -349,7 +352,7 @@ public class CrashedLanderTest {
         CrashSitePlan plan = plan(helper);
         Map<String, Double> whole = new TreeMap<>();
         Map<Block, Integer> counts = new HashMap<>();
-        blocks(helper, plan, CrashSite.at(plan, BlockPos.ZERO, 1)).values().stream()
+        blocks(helper, plan, CrashSite.at(plan, Level.OVERWORLD, BlockPos.ZERO, 1)).values().stream()
                 .filter(CrashedLanderTest::ofTheWreck)
                 .forEach(state -> counts.merge(state.getBlock(), 1, Integer::sum));
         counts.forEach((block, count) ->
@@ -402,7 +405,7 @@ public class CrashedLanderTest {
     private static void standsAndFalls(GameTestHelper helper, int z, int side) {
         ServerLevel level = helper.getLevel();
         CrashSitePlan plan = plan(helper);
-        CrashSite site = CrashSite.at(plan, new BlockPos(SITE_X, GROUND, z), side);
+        CrashSite site = CrashSite.at(plan, level.dimension(), new BlockPos(SITE_X, GROUND, z), side);
         BoundingBox box = BoundingBox.encapsulatingBoxes(site.areas()).orElseThrow();
         List<BlockPos> chunks = new ArrayList<>();
         int bank = ColonyTuning.DEFAULT.haulRoadBank() + 1;
@@ -523,24 +526,23 @@ public class CrashedLanderTest {
                     helper,
                     !far.getPos().equals(level.getChunkAt(post).getPos()),
                     "the stair is in one chunk"); // sync-load: awaited above
+            // All in this tick: the game saves a changed chunk on its own after a while, however long a tick takes.
+            LanderBlocks.settle(level.getServer());
             far.tryMarkSaved();
             mock.player().setGameMode(GameType.SURVIVAL);
             mock.player().gameMode.destroyBlock(stair.getFirst());
-            helper.runAfterDelay(2, () -> {
-                List<BlockPos> left = stair.stream()
-                        .filter(pos -> far.getPos().equals(ChunkPos.containing(pos)))
-                        .filter(pos -> LanderBlocks.is(level.getBlockState(pos)))
-                        .toList();
-                expect(helper, left.contains(end), "the far end is down already");
-                expect(helper, far.isUnsaved(), "a stop now would not save that the far end is falling");
-                CompoundTag saved = SerializableChunkData.copyOf(level, far).write();
-                Set<BlockPos> falling = new HashSet<>();
-                Objects.requireNonNull(SerializableChunkData.parse(level, level.palettedContainerFactory(), saved))
-                        .packedTicks()
-                        .blocks()
-                        .forEach(tick -> falling.add(tick.pos()));
-                expect(helper, falling.containsAll(left), "of %s only %s would go on falling", left, falling);
-            });
+            LanderBlocks.settle(level.getServer());
+            expect(helper, far.isUnsaved(), "a stop now would not save that the far end is falling");
+            List<BlockPos> left = stair.stream()
+                    .filter(pos -> far.getPos().equals(ChunkPos.containing(pos)))
+                    .toList();
+            CompoundTag saved = SerializableChunkData.copyOf(level, far).write();
+            Set<BlockPos> falling = new HashSet<>();
+            Objects.requireNonNull(SerializableChunkData.parse(level, level.palettedContainerFactory(), saved))
+                    .packedTicks()
+                    .blocks()
+                    .forEach(tick -> falling.add(tick.pos()));
+            expect(helper, falling.containsAll(left), "of %s only %s would go on falling", left, falling);
             helper.runAfterDelay(FALL_TICKS, () -> {
                 List<BlockPos> hanging = stair.stream()
                         .filter(pos -> LanderBlocks.is(level.getBlockState(pos)))
@@ -596,7 +598,7 @@ public class CrashedLanderTest {
                     .getLevel()
                     .getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(3))
                     .stream()
-                    .filter(drop -> id(drop.getItem()).equals("minecraft:oak_planks"))
+                    .filter(drop -> id(drop.getItem()).equals("deepcharter:salvage_timber"))
                     .mapToInt(drop -> drop.getItem().getCount())
                     .sum();
             expect(
@@ -627,34 +629,115 @@ public class CrashedLanderTest {
         });
     }
 
-    /** Crates by themselves come down where the wreck lies, and stay as a player stacked them anywhere else. */
+    /** Crates by themselves come down where the wreck lies. */
     @GameTest
-    public void aCrateAloneFallsAtTheCrashSiteAndStaysInAPlayersStack(GameTestHelper helper) {
-        BlockPos stack = new BlockPos(1, 1, 3);
-        BlockPos wreck = new BlockPos(5, 1, 3);
-        for (BlockPos foot : List.of(stack, wreck)) {
-            helper.setBlock(foot.below(), SurfaceBlocks.REGOLITH_ROCK);
-            helper.setBlock(foot, SurfaceBlocks.SALVAGE_CRATE);
-            helper.setBlock(foot.above(), SurfaceBlocks.SALVAGE_CRATE);
-        }
+    public void aCrateAloneFallsAtTheCrashSite(GameTestHelper helper) {
+        aStackOfCrates(helper, site(helper, helper.getLevel().dimension(), 0), true);
+    }
+
+    /** Anywhere else they stay as a player stacked them: beside the site, under it, or in the same columns elsewhere. */
+    @GameTest
+    public void aCrateAloneStaysBesideTheCrashSite(GameTestHelper helper) {
+        CrashSite away = site(helper, helper.getLevel().dimension(), 0);
+        aStackOfCrates(
+                helper,
+                new CrashSite(
+                        away.level(),
+                        away.foot().east(9),
+                        false,
+                        List.of(new BoundingBox(away.foot().east(9)))),
+                false);
+    }
+
+    @GameTest
+    public void aCrateAloneStaysInACaveUnderTheCrashSite(GameTestHelper helper) {
+        aStackOfCrates(helper, site(helper, helper.getLevel().dimension(), 8), false);
+    }
+
+    @GameTest
+    public void aCrateAloneStaysInAnotherLevel(GameTestHelper helper) {
+        aStackOfCrates(helper, site(helper, Level.NETHER, 0), false);
+    }
+
+    /** A site of one column, its foot {@code up} over the bottom of the test's. */
+    private static CrashSite site(GameTestHelper helper, ResourceKey<Level> level, int up) {
+        BlockPos foot = helper.absolutePos(new BlockPos(3, up, 3));
+        return new CrashSite(level, foot, false, List.of(new BoundingBox(foot)));
+    }
+
+    /** Breaks the lower of two crates with the world's crash site at {@code site}, and sees whether the upper falls. */
+    private static void aStackOfCrates(GameTestHelper helper, CrashSite site, boolean falls) {
+        BlockPos lower = new BlockPos(3, 1, 3);
+        helper.setBlock(lower.below(), SurfaceBlocks.REGOLITH_ROCK);
+        helper.setBlock(lower, SurfaceBlocks.SALVAGE_CRATE);
+        helper.setBlock(lower.above(), SurfaceBlocks.SALVAGE_CRATE);
         MinecraftServer server = helper.getLevel().getServer();
-        CrashSiteData here = CrashSiteData.TYPE.constructor().get();
-        BlockPos at = helper.absolutePos(wreck.below());
-        here.choose(new CrashSite(at, false, List.of(BoundingBox.fromCorners(at, at))));
-        WorldData.with(server, CrashSiteData.TYPE, here, () -> {
-            breakByHand(helper, stack);
-            breakByHand(helper, wreck);
+        CrashSiteData data = CrashSiteData.TYPE.constructor().get();
+        data.choose(site);
+        WorldData.with(server, CrashSiteData.TYPE, data, () -> {
+            breakByHand(helper, lower);
             LanderBlocks.settle(server);
         });
         helper.runAfterDelay(10, () -> {
-            expect(helper, !helper.getBlockState(stack.above()).isAir(), "a player's stack came down");
-            expect(helper, helper.getBlockState(wreck.above()).isAir(), "a crate of the wreck hangs");
+            boolean fell = helper.getBlockState(lower.above()).isAir();
+            expect(helper, fell == falls, "with the crash site at %s the upper crate fell: %s", site.foot(), fell);
+            helper.succeed();
+        });
+    }
+
+    /** What comes down has given its salvage already: many rolls of each kind of it give nothing, by any hand. */
+    @GameTest
+    public void aBlockThatIsComingDownGivesNothingMore(GameTestHelper helper) {
+        List<Block> kinds = List.of(LanderBlocks.HULL, LanderBlocks.STRUT, LanderBlocks.CANOPY);
+        BlockPos post = new BlockPos(1, 1, 3);
+        helper.setBlock(post.below(), SurfaceBlocks.REGOLITH_ROCK);
+        helper.setBlock(post, SurfaceBlocks.SALVAGE_CRATE);
+        for (int i = 0; i < kinds.size(); i++) {
+            helper.setBlock(post.offset(i, 1, 0), kinds.get(i));
+        }
+        breakByHand(helper, post);
+        LanderBlocks.settle(helper.getLevel().getServer());
+        for (int i = 0; i < kinds.size(); i++) {
+            BlockPos at = helper.absolutePos(post.offset(i, 1, 0));
+            BlockState state = helper.getLevel().getBlockState(at);
+            expect(helper, state.is(kinds.get(i)), "%s is gone already", kinds.get(i));
+            // The rarest of them gives something once in about a hundred rolls.
+            for (int roll = 0; roll < 3000; roll++) {
+                List<ItemStack> again = Block.getDrops(state, helper.getLevel(), at, null).stream()
+                        .filter(drop -> !drop.isEmpty())
+                        .toList();
+                expect(helper, again.isEmpty(), "a falling %s gives %s again", kinds.get(i), again);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A crate a player sets down where one was still due to come down is theirs: it stands, and gives its salvage. */
+    @GameTest
+    public void aCrateSetDownWhereOneWasDueStands(GameTestHelper helper) {
+        BlockPos post = new BlockPos(3, 1, 3);
+        BlockPos due = post.offset(0, 1, 0);
+        helper.setBlock(post.below(), SurfaceBlocks.REGOLITH_ROCK);
+        helper.setBlock(post, SurfaceBlocks.SALVAGE_CRATE);
+        helper.setBlock(due, SurfaceBlocks.SALVAGE_CRATE);
+        helper.setBlock(due.above(), LanderBlocks.HULL);
+        breakByHand(helper, post);
+        LanderBlocks.settle(helper.getLevel().getServer());
+        breakByHand(helper, due);
+        helper.setBlock(due, SurfaceBlocks.SALVAGE_CRATE);
+        // A prop of the player's own, so that nothing but the old tick could take it.
+        helper.setBlock(post, SurfaceBlocks.REGOLITH_ROCK);
+        BlockPos at = helper.absolutePos(due);
+        List<ItemStack> drops = Block.getDrops(helper.getLevel().getBlockState(at), helper.getLevel(), at, null);
+        expect(helper, !drops.isEmpty(), "the new crate would give nothing");
+        helper.runAfterDelay(10, () -> {
+            expect(helper, helper.getBlockState(due).is(SurfaceBlocks.SALVAGE_CRATE), "the new crate is gone");
             helper.succeed();
         });
     }
 
     private static void breakByHand(GameTestHelper helper, BlockPos pos) {
-        MockPlayer mock = MockPlayers.join(helper, "hand-" + pos.getX());
+        MockPlayer mock = MockPlayers.join(helper, "hand-" + pos.getY());
         mock.player().setGameMode(GameType.SURVIVAL);
         mock.player().gameMode.destroyBlock(helper.absolutePos(pos));
     }

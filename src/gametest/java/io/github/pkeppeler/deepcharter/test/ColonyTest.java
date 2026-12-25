@@ -1057,6 +1057,7 @@ public class ColonyTest {
                             BlockPos centre = colony.center();
                             CrashSite across = CrashSite.at(
                                     plan,
+                                    level.dimension(),
                                     site.foot()
                                             .offset(
                                                     0,

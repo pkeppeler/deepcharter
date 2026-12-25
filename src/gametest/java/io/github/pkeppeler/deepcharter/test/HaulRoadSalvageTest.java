@@ -29,6 +29,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -67,6 +68,7 @@ public class HaulRoadSalvageTest {
         CrashSiteData data = CrashSiteData.TYPE.constructor().get();
         BlockPos middle = PAD.atY(y);
         data.choose(new CrashSite(
+                Level.OVERWORLD,
                 middle,
                 false,
                 List.of(BoundingBox.fromCorners(middle.offset(-SPREAD, 0, -2), middle.offset(SPREAD, 0, 2)))));

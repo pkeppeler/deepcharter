@@ -34,6 +34,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
@@ -176,7 +178,7 @@ final class LanderFall {
      */
     private static boolean isTheWreck(ServerLevel level, List<BlockPos> part) {
         return part.stream().anyMatch(pos -> LanderBlocks.is(level.getBlockState(pos)))
-                || CrashSite.of(level.getServer())
+                || CrashSite.in(level)
                         .filter(site -> site.holds(part.getFirst()))
                         .isPresent();
     }
@@ -210,7 +212,7 @@ final class LanderFall {
         Optional<CrashSite> hull = Optional.empty();
         if (fresh.size() >= CRASH_BLOCKS) {
             level.playSound(null, middle(fresh), DeepSound.LANDER_FALL.event(), SoundSource.BLOCKS, CRASH_VOLUME, 1);
-            hull = CrashSite.of(level.getServer()).filter(site -> site.atTheLander(middle(fresh)));
+            hull = CrashSite.in(level).filter(site -> site.atTheLander(middle(fresh)));
         } else {
             SoundEvent breaks = level.getBlockState(first).getSoundType().getBreakSound();
             level.playSound(null, first, breaks, SoundSource.BLOCKS, 1, 1);
@@ -239,6 +241,10 @@ final class LanderFall {
 
     /** Lets {@code drop} fall straight down on to its heap. */
     private static void pour(ServerLevel level, BlockPos over, ItemStack drop) {
+        // As Block.popResource does, which would throw it about.
+        if (drop.isEmpty() || !level.getGameRules().get(GameRules.BLOCK_DROPS)) {
+            return;
+        }
         RandomSource random = level.getRandom();
         double x = over.getX() + 0.5 + (random.nextDouble() - 0.5) * HEAP_WIDTH;
         double z = over.getZ() + 0.5 + (random.nextDouble() - 0.5) * HEAP_WIDTH;
@@ -275,6 +281,11 @@ final class LanderFall {
         Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
         return origin != null
                 && params.getLevel().getBlockTicks().hasScheduledTick(BlockPos.containing(origin), state.getBlock());
+    }
+
+    /** A block set where one was still due to come down is not that one: it stands, and has its salvage to give. */
+    static void setDown(ServerLevel level, BlockPos pos) {
+        level.getBlockTicks().clearArea(new BoundingBox(pos));
     }
 
     /**

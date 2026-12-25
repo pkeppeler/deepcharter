@@ -352,6 +352,7 @@ public final class ColonyBuilder {
         BoundingBox graded = new BoundingBox(minX, 0, minZ, minX + margins.sizeX() - 1, 0, minZ + margins.sizeZ() - 1);
         Optional<CrashSite> chosen = CrashSite.choose(
                 plan,
+                level.dimension(),
                 centre,
                 graded,
                 road,
