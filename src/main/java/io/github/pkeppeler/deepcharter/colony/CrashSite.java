@@ -121,7 +121,7 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
                 for (int dz = 0; dz <= reach; dz += FOOT_STEP) {
                     BlockPos foot = centre.offset(dx, 0, dz * side);
                     List<BoundingBox> areas = at(plan, foot, side).areas();
-                    if (!fits(edge, foot, centre) || areas.stream().anyMatch(graded::intersects)) {
+                    if (!fits(edge, foot, centre) || areas.stream().anyMatch(area -> onto(graded, area))) {
                         continue;
                     }
                     int[] under = under(areas, read);
@@ -207,6 +207,11 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
             }
         }
         return true;
+    }
+
+    /** Whether {@code area} takes a column of {@code graded}, whatever the height of either. */
+    private static boolean onto(BoundingBox graded, BoundingBox area) {
+        return graded.intersects(area.minX(), area.minZ(), area.maxX(), area.maxZ());
     }
 
     /**
