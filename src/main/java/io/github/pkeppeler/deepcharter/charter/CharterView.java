@@ -6,8 +6,8 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 /**
- * What one player's client knows of their charter. It has no player's UUID: a client learns names and totals, not who else
- * is online.
+ * What one player's client knows of their charter. It has no player's UUID: a client learns names and totals, not who
+ * else is online.
  *
  * @param row      the holder of this charter's own row on the accounts sidebar, so a client can tell whether its money
  *                 is on screen there (#2266)
