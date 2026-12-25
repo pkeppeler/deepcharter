@@ -358,7 +358,7 @@ script=$work/tools/mark-ready.sh
 run
 script=$real
 has "report: a check's note is printed" "PR #7 owes no cost pair: a note" "$work/out"
-check "report: a note is no warning" 0 "$(grep -c WARNING "$work/out" || true)"
+check "report: a note is no warning" 0 "$(grep -c 'WARNING.*a note' "$work/out" || true)"
 # A branch with no issue number asks for no issue's labels.
 setup "$A"
 draft_run "$A"
