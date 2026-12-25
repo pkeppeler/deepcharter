@@ -28,7 +28,8 @@ import org.jspecify.annotations.Nullable;
  * <p>The colour is a function of height alone, at the contacts' rows before any contour noise moves them, so it is a
  * nominal colour: a layer 1 column whose contact is moved by a few rows is a few rows off it, which the eye cannot tell
  * on a drift this long. A rock outside its own layer's rows (one a player placed, the green shale in layer 1's floor
- * gradient and in layer 3's top beds) has its home colour, its own zone's. Ore takes the colour of its host rock, and
+ * gradient and in layer 3's top beds) has its home colour, its own zone's. Layer 3's lining is drawn in the Garden's
+ * basalt and not in grey, so its tint is the {@link #columnCast} over that. Ore takes the colour of its host rock, and
  * so does the item of a tinted rock ({@code HOME_TINT} in {@code tools/layer_concepts/make.py} holds the same numbers,
  * and a test holds the two equal).
  */
@@ -175,16 +176,43 @@ public final class RockTint {
     /**
      * The tint of {@code state} at height {@code y}: for a tinted rock, or an ore in one, its layer's colour at
      * {@code y} in that layer's rows, whichever of the layer's rocks it is (a column's shift puts a rock outside its
-     * nominal rows), and its home colour elsewhere; {@link #NEUTRAL} for any other block.
+     * nominal rows), and its home colour elsewhere; {@link #columnCast} for layer 3's lining; {@link #NEUTRAL} for any
+     * other block.
      */
     public static int of(BlockState state, int y) {
         Block rock = rockOf(state);
+        if (rock == LayerBlocks.COLUMNAR_BASALT) {
+            return columnCast(y);
+        }
         Profile profile = profileOf(rock);
         if (profile == null) {
             return NEUTRAL;
         }
         Band band = profile.band();
         return y >= band.minY() && y <= band.maxY() ? profile.colour(y) : home(rock);
+    }
+
+    /**
+     * The colour that turns layer 3's columns, drawn in the Garden's basalt, into that of the zone at height {@code y}:
+     * the core's tint there over its home tint, with the brightest channel left whole. The lining a cavern has and the
+     * columns a shaft shows take the same one, so the two read as one rock (#2485).
+     */
+    public static int columnCast(int y) {
+        int zone = of(LayerBlocks.BASALT_CORE.defaultBlockState(), y);
+        int home = home(LayerBlocks.BASALT_CORE);
+        float most = 0f;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            most = Math.max(most, ratio(zone, home, shift));
+        }
+        int cast = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            cast |= Math.round(ratio(zone, home, shift) / most * 0xFF) << shift;
+        }
+        return cast;
+    }
+
+    private static float ratio(int zone, int home, int shift) {
+        return (float) ((zone >> shift) & 0xFF) / ((home >> shift) & 0xFF);
     }
 
     /**
