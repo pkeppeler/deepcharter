@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
@@ -64,10 +63,7 @@ public class PodScreenSwapScenario extends EvidenceScenario {
             int id = FittedPods.stage(context, singleplayer, PodRegistry.BADGER);
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                if (!(player.level().getEntity(id) instanceof PodEntity pod)) {
-                    throw new AssertionError("no pod " + id + " on the server");
-                }
-                ScannerPods.fit(server, player, pod, ComponentTrack.DRILL, 1);
+                ScannerPods.fit(server, player, pod(player, id), ComponentTrack.DRILL, 1);
                 ItemStack unit = new ItemStack(PartUnits.unit(ComponentTrack.DRILL));
                 unit.set(PartUnits.UNIT_TIER, new UnitTier(2));
                 player.getInventory().add(unit);
@@ -127,14 +123,10 @@ public class PodScreenSwapScenario extends EvidenceScenario {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             PodEntity pod = pod(player, id);
-            CharterId other = Charters.charterOfOrThrow(server, new UUID(0L, 1L))
-                    .map(Charter::id)
-                    .orElseGet(() -> {
-                        Charters.found(server, new UUID(0L, 1L), "Another Charter");
-                        return Charters.charterOfOrThrow(server, new UUID(0L, 1L))
-                                .orElseThrow()
-                                .id();
-                    });
+            UUID stranger = new UUID(0L, 1L);
+            Charters.found(server, stranger, "Another Charter");
+            CharterId other =
+                    Charters.charterOfOrThrow(server, stranger).orElseThrow().id();
             PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.DRILL, 1, other));
             player.getInventory().clearContent();
             player.getInventory().add(new ItemStack(PartUnits.unit(ComponentTrack.DRILL)));

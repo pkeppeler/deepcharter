@@ -230,10 +230,12 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
                 refused = why;
             }
         }
-        if (fits || ruleSlots.isEmpty()) {
-            return refused.isPresent() || !fits ? refused : noRoom(stack);
+        if (fits) {
+            return refused.or(() -> noRoom(stack));
         }
-        return Optional.of(ruleSlots.getFirst().rule().unfit().apply(stack));
+        return ruleSlots.isEmpty()
+                ? Optional.empty()
+                : Optional.of(ruleSlots.getFirst().rule().unfit().apply(stack));
     }
 
     private static boolean hasRoom(RuleSlot slot, ItemStack stack) {

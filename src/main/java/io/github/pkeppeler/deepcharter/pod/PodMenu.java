@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.pod;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.menu.MirrorContainer;
 import io.github.pkeppeler.deepcharter.menu.SlotRule;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
@@ -876,12 +875,10 @@ public final class PodMenu extends SlottedMenu {
 
     /** Server only: fits the unit over the part in its slot, and says what became of that part. */
     private void swap(Server own, ComponentTrack track, int tier) {
-        CharterId charter = Charters.charterOfOrThrow(
-                        own.player().level().getServer(), own.player().getUUID())
-                .orElseThrow()
-                .id();
+        // The slot's rule passed, so the pod is registered to the player's charter.
+        CharterId owner = PodComponents.registration(own.pod()).orElseThrow().owner();
         // A part that does not count for the owner is another charter's, void here: fitting drops it at the pod.
-        boolean dropped = PodComponents.partOf(own.pod(), track, charter).isEmpty();
+        boolean dropped = PodComponents.partOf(own.pod(), track, owner).isEmpty();
         PartFitting.fit(own.player(), own.pod(), track, tier);
         refresh();
         Component name = Component.translatable("item.deepcharter.part_" + track.id());

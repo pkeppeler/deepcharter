@@ -533,13 +533,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                     font, Component.translatable("screen.deepcharter.pod.offhand", swap), mouseX, mouseY);
         }
         ItemStack carried = menu.getCarried();
-        if (hovered != null
-                && PartUnits.trackOf(carried)
-                        .map(track -> menu.partSlot(track) == hovered)
-                        .orElse(false)) {
-            replaces(carried)
-                    .ifPresent(line -> graphics.setTooltipForNextFrame(font, ghostTooltip(font, line), mouseX, mouseY));
-        }
+        PartUnits.trackOf(carried)
+                .filter(track -> menu.partSlot(track) == hovered)
+                .flatMap(track -> replaces(carried))
+                .ifPresent(line -> graphics.setTooltipForNextFrame(font, ghostTooltip(font, line), mouseX, mouseY));
         if (hovered != null) {
             List<FormattedCharSequence> tip = emptySlotTooltip(hovered);
             if (!tip.isEmpty()) {
