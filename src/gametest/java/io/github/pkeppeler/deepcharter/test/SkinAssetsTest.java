@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,6 +29,12 @@ import net.minecraft.resources.Identifier;
  * resource files a skin replaces. A texture in another namespace is a pack's business, not this mod's.
  */
 public class SkinAssetsTest {
+    /**
+     * Particles that draw nothing, as the game's own emitters: the client strews {@code spore_mote} from this one, so a
+     * file for it would restyle nothing.
+     */
+    private static final Set<String> EMITTERS = Set.of("spore_gas");
+
     @GameTest
     public void everyPodLookHasItsFiles(GameTestHelper helper) throws IOException {
         for (Chassis chassis : Chassis.drawn()) {
@@ -68,7 +75,18 @@ public class SkinAssetsTest {
                 ours.add(id);
             }
         }
+        for (String emitter : EMITTERS) {
+            if (!ours.contains(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, emitter))) {
+                throw failure(helper, "the emitter %s is not a registered particle", emitter);
+            }
+            if (SkinAssetsTest.class.getResource("/assets/deepcharter/particles/%s.json".formatted(emitter)) != null) {
+                throw failure(helper, "particles/%s.json restyles nothing: that particle is not drawn", emitter);
+            }
+        }
         for (Identifier id : ours) {
+            if (EMITTERS.contains(id.getPath())) {
+                continue;
+            }
             JsonObject description =
                     json(helper, "/assets/%s/particles/%s.json".formatted(id.getNamespace(), id.getPath()));
             if (!description.has("textures")
