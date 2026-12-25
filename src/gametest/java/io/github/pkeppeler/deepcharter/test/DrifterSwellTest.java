@@ -284,13 +284,24 @@ public class DrifterSwellTest {
         ServerLevel level = helper.getLevel();
         BlockPos origin = DrifterArenas.slot(FIRST_SLOT + 13);
         Swelling[] scene = {null};
+        long[] leftAt = {-1};
         TestTicks.each(helper, () -> {
             if (scene[0] == null) {
                 return;
             }
             Drifter drifter = scene[0].drifter();
             expect(helper, !drifter.hasBurst(), "it burst with nobody at it");
-            if (drifter.swellTicks() == QUIET_AT) {
+            if (leftAt[0] >= 0) {
+                int due = TUNING.armTicks() - QUIET_AT + LOOK_LAG;
+                expect(
+                        helper,
+                        helper.getTick() - leftAt[0] <= due,
+                        "left alone at a swell of %s it is at %s after %s ticks",
+                        QUIET_AT,
+                        drifter.swellTicks(),
+                        due);
+            } else if (drifter.swellTicks() == QUIET_AT) {
+                leftAt[0] = helper.getTick();
                 scene[0].person().teleportTo(level, scene[0].arena().at(4, 0, 5), 0f, 0f);
             }
             if (drifter.swellTicks() == TUNING.armTicks()) {
