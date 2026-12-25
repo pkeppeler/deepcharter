@@ -1,5 +1,6 @@
 """Tests tools/stable_floats.py, and that generated files can be the same bytes on every platform (#2191). The generators
 themselves run under tools/tests/libm_nudge.py in their own tests."""
+import ast
 import math
 import re
 import subprocess
@@ -19,9 +20,6 @@ import stable_floats  # noqa: E402
 SOURCES = ("drifter.py", "drifter_forms/*.py")
 # What IEEE 754 or the arithmetic fixes to the last digit, so the nudge leaves it.
 EXACT = ("ceil", "degrees", "floor", "inf", "pi", "radians", "sqrt")
-# A power that calls libm past the nudge: `**` with an exponent that is not a whole number literal, or the built-in pow. It
-# does not see a float base raised to a large whole number, which libm may also round either way.
-PAST_THE_NUDGE = re.compile(r"\*\*(?! *\d+(?![\d.]))|(?<![.\w])pow\(")
 # Hand-kept files that hold such numbers: no generator writes them.
 HAND_KEPT = {
     "src/gametest/resources/data/deepcharter/worldgen/noise_settings/campaign_sample.json",
@@ -36,6 +34,42 @@ HAND_KEPT = {
 RAW_FLOAT = re.compile(r"\d\.\d{10}")
 
 
+def past_the_nudge(text: str) -> list[str]:
+    """The powers in the Python source `text` that call libm past the nudge: every `**`, `**=` and built-in `pow` but one whose
+    exponent is written as a whole number (`x ** 2`), which the arithmetic fixes for whole numbers and which was allowed for
+    floats before this read the syntax. `2 ** n` fails too: nothing says that `n` is a whole number and not below zero. `pow`
+    with a modulus is whole-number arithmetic. It does not see a float base raised to a large whole number, which libm may
+    also round either way."""
+    found = []
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            exponent = node.right
+        elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Pow):
+            exponent = node.value
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "pow" and len(node.args) != 3:
+            exponent = node.args[1] if len(node.args) == 2 else None
+        else:
+            continue
+        if not (isinstance(exponent, ast.Constant) and type(exponent.value) is int):
+            found.append(ast.unparse(node))
+    return found
+
+
+class Powers(unittest.TestCase):
+    def test_stars_that_are_not_powers_and_a_pow_in_a_comment_pass(self):
+        self.assertEqual([], past_the_nudge("def f(**kwargs):\n    return {**kwargs, **kwargs}, dict(**kwargs)  # not pow(2, 0.5)\n"))
+
+    def test_a_fractional_power_fails_however_it_is_written(self):
+        for source in ("x ** (1 / 3)", "x **= 0.5", "pow(x, 0.5)", "x ** 2.0", "x ** -1", "2 ** n", "pow(*pair)"):
+            with self.subTest(source=source):
+                self.assertEqual([source], past_the_nudge(source))
+
+    def test_a_whole_number_written_as_the_exponent_passes(self):
+        for source in ("x ** 2", "x **= 2", "pow(x, 2)", "pow(x, n, 7)", "math.pow(x, 0.5)"):
+            with self.subTest(source=source):
+                self.assertEqual([], past_the_nudge(source))
+
+
 class Sources(unittest.TestCase):
     def test_the_nudge_reaches_every_math_call_of_the_generators(self):
         for pattern in SOURCES:
@@ -44,7 +78,7 @@ class Sources(unittest.TestCase):
                 with self.subTest(path=path.name):
                     self.assertNotIn("from math import", text, "call math.name, so the nudge reaches it")
                     self.assertFalse(set(re.findall(r"\bmath\.(\w+)", text)) - set(libm_nudge.NUDGED) - set(EXACT))
-                    self.assertFalse(PAST_THE_NUDGE.findall(text), "use math.pow for any power but a whole number literal")
+                    self.assertFalse(past_the_nudge(text), "use math.pow for any power but a whole number literal")
 
 
 class Committed(unittest.TestCase):
