@@ -56,6 +56,10 @@ def shown(dollars: int) -> str:
     return f"${dollars:,}"
 
 
+def dollars(figure: str) -> int:
+    return int(figure[1:].replace(",", ""))
+
+
 def trade_in_share(java: str) -> float:
     found = re.search(r"DEFAULT = new UpgradeTuning\(\s*defaultTracks\(\),\s*([\d.]+),", java)
     if not found:
@@ -76,17 +80,17 @@ class Prices:
             tier = TIER.fullmatch(name)
             # Only a part is traded in: a suit tier's line is its list price.
             if tier and tier.group(1) in parts:
-                net = int(figures(rest)[0][1:].replace(",", ""))
+                net = dollars(figures(rest)[0])
                 tiers = self.tracks.setdefault(tier.group(1), {})
                 number = int(tier.group(2))
                 tiers[number] = net + int(tiers.get(number - 1, 0) * share)
-            elif figures(rest):
-                self.lines[name] = figures(rest)
+            elif amounts := figures(rest):
+                self.lines[name] = amounts
         outpost = re.search(r"^income outpost: pays (\d+)% ", snapshot, re.MULTILINE)
         if not self.tracks or not outpost:
             raise AssertionError(f"{SNAPSHOT} has no upgrade line or no outpost line: this check reads the wrong words")
         self.outpost = {
-            name: shown(int(sale[0][1:].replace(",", "")) * int(outpost.group(1)) // 100)
+            name: shown(dollars(sale[0]) * int(outpost.group(1)) // 100)
             for name, sale in self.lines.items()
             if name.startswith(("ore ", "find "))
         }
@@ -103,7 +107,7 @@ class Prices:
             f"price fuse {thing.removesuffix('_fuse')}",
             f"upgrade {thing} restore",
         ]
-        return [name for name in dict.fromkeys(wanted) if name in self.lines]
+        return [name for name in wanted if name in self.lines]
 
 
 def track_of(node: dict, by_id: dict[str, dict]) -> tuple[str, int] | None:
@@ -128,9 +132,11 @@ def problems(nodes: list[dict], prices: Prices, priced: dict[str, list[str]], no
     }
     for node in nodes:
         name = node["id"]
-        lines = [line for cover in node.get("covers", []) for line in prices.names(cover)] + priced.get(name, [])
-        right = {price: line for line in dict.fromkeys(lines) for price in prices.lines.get(line, [])}
+        covered = [line for cover in node.get("covers", []) for line in prices.names(cover)]
+        lines = list(dict.fromkeys(covered + priced.get(name, [])))
+        right = {price: line for line in lines for price in prices.lines.get(line, [])}
         track = track_of(node, by_id)
+        tiers = prices.tracks.get(track[0], {}) if track else {}
         at = track[1] if track else 0
         said = figures(f"{node['title']} {node['summary']}")
         # Only beside the colony's price: alone, 80% of a new price can round to the old one.
@@ -139,15 +145,15 @@ def problems(nodes: list[dict], prices: Prices, priced: dict[str, list[str]], no
             if figure in right:
                 used_lines.add((name, right[figure]))
                 continue
-            tier = prices.tracks.get(track[0], {}).get(at) if track else None
+            tier = tiers.get(at)
             if tier is not None and figure == shown(tier):
                 at += 1
             elif (name, figure) in marks:
                 used_marks.add((name, figure))
-            elif track and figure in [shown(price) for number, price in prices.tracks.get(track[0], {}).items() if track[1] <= number < at]:
+            elif track and figure in [shown(price) for number, price in tiers.items() if track[1] <= number < at]:
                 found.append(f"node {name} says {figure} twice: a track's node names the price of each tier once, in order")
             else:
-                known = [f"{line} {' or '.join(prices.lines.get(line, []))}" for line in dict.fromkeys(lines)]
+                known = [f"{line} {' or '.join(prices.lines.get(line, []))}" for line in lines]
                 if track:
                     known.append(f"{track[0]} tier {at} {shown(tier)}" if tier is not None else f"{track[0]} has no tier {at}")
                     at += 1

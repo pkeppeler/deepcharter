@@ -58,7 +58,7 @@ The page is generated and redeployed by itself when `docs/feature-map/**` change
 ## Gates
 
 - `tools/tests/test_feature_map.py` (CI `tool-tests`, pre-push): the map validates (unique ids, edges, refs and headings, icons, statuses, stills are `pr-media` paths), the outputs render, and neither output is tracked.
-- `tools/tests/test_map_prices.py` (CI `tool-tests`, pre-push): every `$` figure in a title, a summary or a ladder's description is a price of what the node covers, read from `balance/snapshot.txt`. A part's figure is its list price; the snapshot has the price with the tier below traded in, and the test puts that back. A node that covers no priced thing names its snapshot line in the file's `PRICED`; a figure that is no price gets its reason in `NOT_PRICES`.
+- `tools/tests/test_map_prices.py` (CI `tool-tests`, pre-push): every `$` figure in a title, a summary or a ladder's description is a price of what the node covers (a part's is its list price), read from `balance/snapshot.txt`.
 - `FeatureMapCoverageTest` (server GameTest): the registered game and the map's `covers` agree.
 - `tools/merge-pr.sh`, two rules, both skipped by a body line `No map change: <reason>` at the start of a line:
   - a PR labelled `gameplay` must change `docs/feature-map/map.json`;
