@@ -646,7 +646,13 @@ public class OreProcessorClientTest implements FabricClientGameTest {
      * is named. At both widths the row stays clear of the title, with the longest serial.
      */
     private static void marksARackOverItsSize(ClientGameTestContext context, BlockPos processor) {
-        String serial = "PROSPECTOR-0001";
+        marksARackOverItsSize(context, processor, "PROSPECTOR-0001", "P-0001");
+        marksARackOverItsSize(context, processor, "MOLE-0003", "MOLE-0003");
+    }
+
+    /** @param narrow the serial as the row has it at 320 wide */
+    private static void marksARackOverItsSize(
+            ClientGameTestContext context, BlockPos processor, String serial, String narrow) {
         for (boolean over : new boolean[] {true, false}) {
             ProcessorView.Bricks bricks = new ProcessorView.Bricks(
                     48, 72, over ? Optional.of(new ProcessorView.OverRack(serial, 48, 24)) : Optional.empty(), 36 * 64);
@@ -679,8 +685,10 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     boolean amber = row.color() == CrtTuning.current().refusalColor();
                     require(amber == over, "'" + line + "' in the refusals' colour: " + amber);
                     require(
-                            over ? line.contains(serial) && line.contains("48/24") : line.contains("48/72"),
-                            "a rack over its size is named with its count, the row reads '" + line + "'");
+                            over
+                                    ? line.startsWith(width == 320 ? narrow : serial) && line.contains("RACK 48/24")
+                                    : line.contains("RACK 48/72"),
+                            "a rack over its size is named with its labelled count, the row reads '" + line + "'");
                     require(
                             row.box().x() > head.box().right() && row.box().right() <= screen.width,
                             "'" + line + "' at " + row.box() + " leaves the title " + head.box() + " and the screen of "
