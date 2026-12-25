@@ -20,8 +20,8 @@ is_cost_path() {
 }
 
 # shallow_cost_note: in a shallow clone (a cloud session's), print that the cost check may fetch the whole history first
-# (cost_pr_untouched). tools/mark-ready.sh and tools/merge-batch.sh print it before they capture the checks' output, so
-# that the wait is not taken for a hang.
+# (cost_pr_untouched). Each tool that runs the cost check prints it before the checks,
+# so that the wait is not taken for a hang.
 shallow_cost_note() {
   [[ $(git rev-parse --is-shallow-repository 2>/dev/null) == true ]] || return 0
   echo "this clone is shallow: a worldgen PR's cost check may fetch the whole history first, which can take minutes, once per clone"

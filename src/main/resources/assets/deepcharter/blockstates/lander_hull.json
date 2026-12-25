@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "look=pale": {
+      "model": "deepcharter:block/colony/lander_hull_pale"
+    },
+    "look=red": {
+      "model": "deepcharter:block/colony/lander_hull_red"
+    },
+    "look=sooty": {
+      "model": "deepcharter:block/colony/lander_hull_sooty"
+    },
+    "look=scorched": {
+      "model": "deepcharter:block/colony/lander_hull_scorched"
+    },
+    "look=hazard": {
+      "model": "deepcharter:block/colony/lander_hull_hazard"
+    },
+    "look=frame": {
+      "model": "deepcharter:block/colony/lander_hull_frame"
+    },
+    "look=porthole": {
+      "model": "deepcharter:block/colony/lander_hull_porthole"
+    },
+    "look=lamp": {
+      "model": "deepcharter:block/colony/lander_hull_lamp"
+    }
+  }
+}
