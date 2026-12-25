@@ -817,9 +817,9 @@ public final class ExploredViewScreen extends Screen {
     }
 
     /**
-     * How far off a heard contact at {@code pos} lies from what {@code pane} shows, as words; empty where the view holds
-     * it. Where the pane frames the scan, it is how far beside the scan's plane, as the plain view says it, however the
-     * cut has moved.
+     * How far off a heard contact at {@code pos} lies from what {@code pane} shows, as words; empty where the view
+     * holds it. Where the pane frames the scan, it is how far beside the scan's plane, as the plain view says it, even
+     * with the cut moved.
      */
     private Optional<Component> heardOff(Pane pane, BlockPos pos) {
         MapPlane plane = pane.plane();

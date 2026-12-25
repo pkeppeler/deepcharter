@@ -46,8 +46,8 @@ public record ScanMarks(List<Point> points, List<Gap> gaps, List<Line> lines) {
      * @param sideUnknown whether {@code pos} is only how far ahead and how deep the thing is, not how far to the side:
      *     no view gives its distance from the pod
      * @param pastScan whether {@code pos} is ahead of, behind, over or under all the cells the scan reads, so no view
-     *     gives its distance or depth: the scanner only points that way. Never so of a heard contact, which the listener
-     *     places itself
+     *     gives its distance or depth: the scanner only points that way. Never so of a heard contact, which the
+     *     listener places itself
      */
     public record Point(Kind kind, BlockPos pos, boolean sideUnknown, boolean pastScan, Component name) {}
 
