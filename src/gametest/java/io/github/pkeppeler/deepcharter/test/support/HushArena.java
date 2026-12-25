@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
@@ -119,6 +120,18 @@ public final class HushArena {
         level.addFreshEntity(pod);
         pods.add(pod);
         return pod;
+    }
+
+    /** Seats {@code pilot} in {@code pod}. */
+    public void board(MockPlayer pilot, PodEntity pod) {
+        Failures.expect(helper, pilot.player().startRiding(pod), "the pilot boards");
+    }
+
+    /** A decoy that sounds at {@code dx}, {@code dz} for {@code lasting} ticks and pulls from anywhere in the hall. */
+    public Vec3 decoy(double dx, double dz, int lasting) {
+        Vec3 place = at(dx, dz);
+        DrawSources.addDecoy(level, place, 40, level.getGameTime() + lasting);
+        return place;
     }
 
     /** A survival player on the floor at {@code dx}, {@code dz}. */

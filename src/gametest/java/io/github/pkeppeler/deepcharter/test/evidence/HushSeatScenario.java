@@ -5,9 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
-import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
@@ -27,7 +25,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -81,12 +78,7 @@ public class HushSeatScenario extends EvidenceScenario {
                     throw new AssertionError("the pilot should board");
                 }
                 mate[0] = MockPlayers.join(server, "Dace", player.level(), place.add(1.5, 0, -4.5));
-                PodEntity wreck = player.level()
-                        .getEntitiesOfClass(
-                                PodEntity.class,
-                                AABB.ofSize(middle, 8, 8, 8),
-                                found -> found.chassis().equals(Chassis.BADGER))
-                        .getFirst();
+                PodEntity wreck = HushScenario.wreck(player.level(), middle);
                 badger = wreck.getUUID();
                 // SHORTCUT: the wreck is half cut, and the Hush awake, as the crew's blows would have it.
                 PodGrowth.set(wreck, new PodGrowth.State(20, true));
@@ -108,7 +100,7 @@ public class HushSeatScenario extends EvidenceScenario {
                     context,
                     game,
                     "it comes down on the pod",
-                    wreck -> lobe(wreck).depth() > 14);
+                    wreck -> HushScenario.lobe(wreck).depth() > 14);
             pitch(context, -30);
             film(context, 5);
             screenshot(context, "hush-seat-2-it-comes-down");
@@ -134,10 +126,6 @@ public class HushSeatScenario extends EvidenceScenario {
                     .runOnServer(server -> Objects.requireNonNull(mate[0], "the second player joined")
                             .leave());
         }
-    }
-
-    private static HushShape.Lobe lobe(PodEntity wreck) {
-        return Hush.lobe(wreck).orElse(HushShape.Lobe.NONE);
     }
 
     private static void pitch(ClientGameTestContext context, float degrees) {

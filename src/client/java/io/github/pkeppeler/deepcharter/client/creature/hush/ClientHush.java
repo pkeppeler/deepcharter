@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.creature.hush.HushRipplePayload;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.creature.hush.HushStatePayload;
+import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,12 +41,10 @@ public final class ClientHush {
         Ripple(HushRipplePayload from) {
             x = from.x();
             z = from.z();
-            strength = Mth.clamp(from.loud() / LOUDEST, 0.15, 1);
+            // Full strength at a decoy's loudness.
+            strength = Mth.clamp(from.loud() / HushTuning.DEFAULT.noise().decoy(), 0.15, 1);
         }
     }
-
-    /** The loudness that ripples the skin at full strength: a decoy's. */
-    private static final double LOUDEST = 60;
 
     private static final class Moving {
         HushShape.Lobe before;

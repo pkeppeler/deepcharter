@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -90,8 +89,8 @@ public final class HushRenderer {
         if (!HushShape.inQuiet(level, Mth.floor(camera.y))) {
             return;
         }
-        Optional<LayerChain.Band> band = LayerChain.layerAt(level, Mth.floor(camera.y));
-        double rest = HushShape.restHeight(band.orElseThrow());
+        double rest = HushShape.restHeight(
+                LayerChain.layerAt(level, Mth.floor(camera.y)).orElseThrow());
         float partial = context.levelState().worldPartialTicks;
         RenderType skinType = RenderTypes.entityTranslucentEmissive(texture(""));
         if (isInView(context.levelState().cameraRenderState.cullFrustum, camera, rest, ClientHush.lobes(partial))) {

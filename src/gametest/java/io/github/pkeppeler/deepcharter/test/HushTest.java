@@ -89,8 +89,12 @@ public class HushTest {
 
     private static boolean told(MockPlayer person, String key) {
         String line = Component.translatable("creature.deepcharter." + key).getString();
-        return person.actionBarMessages().stream().anyMatch(m -> m.getString().equals(line))
+        return onActionBar(person, line)
                 || person.chatMessages().stream().anyMatch(m -> m.getString().equals(line));
+    }
+
+    private static boolean onActionBar(MockPlayer person, String line) {
+        return person.actionBarMessages().stream().anyMatch(m -> m.getString().equals(line));
     }
 
     private static CharterId found(MockPlayer person) {
@@ -187,9 +191,7 @@ public class HushTest {
                     walker[0] = arena.person("HushLurer", 10, 0);
                     // One more under it would ask for more than this one charge; one in the zone above does not.
                     arena.personAbove("HushOver", -8, 0);
-                    decoy[0] = arena.at(-10, 0);
-                    DrawSources.addDecoy(
-                            arena.level(), decoy[0], 40, arena.level().getGameTime() + DOWN_TICKS);
+                    decoy[0] = arena.decoy(-10, 0, DOWN_TICKS);
                     arena.wake();
                 },
                 arena -> {
@@ -217,14 +219,13 @@ public class HushTest {
                                 arena.lobe().depth() == 0,
                                 "the charge should have sent it up: %s",
                                 arena.lobe());
+                        String recoils = Component.translatable(
+                                        "creature.deepcharter.hush_recoils",
+                                        TUNING.nerve().recoilTicks() / 20)
+                                .getString();
                         expect(
                                 helper,
-                                walker[0].actionBarMessages().stream()
-                                        .anyMatch(m -> m.getString()
-                                                .equals(Component.translatable(
-                                                                "creature.deepcharter.hush_recoils",
-                                                                TUNING.nerve().recoilTicks() / 20)
-                                                        .getString())),
+                                onActionBar(walker[0], recoils),
                                 "the crew is told that it recoils, they read %s",
                                 walker[0].actionBarMessages());
                         DrawSources.removeDecoy(arena.level(), decoy[0]);
@@ -246,7 +247,7 @@ public class HushTest {
                 arena -> {
                     pod[0] = arena.pod(PodRegistry.POD, 9, 0);
                     pilot[0] = arena.person("HushPilot", 9, 3);
-                    expect(helper, pilot[0].player().startRiding(pod[0]), "the pilot boards");
+                    arena.board(pilot[0], pod[0]);
                     arena.wake();
                 },
                 arena -> {
@@ -511,7 +512,7 @@ public class HushTest {
                     }
                     for (int i = 0; i < 2; i++) {
                         PodEntity pod = arena.pod(PodRegistry.POD, -9, 5 - 10 * i);
-                        expect(helper, four.get(i).player().startRiding(pod), "the pilot boards");
+                        arena.board(four.get(i), pod);
                     }
                     arena.wake();
                 },
@@ -574,7 +575,7 @@ public class HushTest {
                     wreck[0].setHull(0f);
                     PodTowing.attach(pod[0], wreck[0]);
                     pilot[0] = arena.person("HushFlyer", 8, 4);
-                    expect(helper, pilot[0].player().startRiding(pod[0]), "the pilot boards");
+                    arena.board(pilot[0], pod[0]);
                     arena.wake();
                 },
                 arena -> {
@@ -698,8 +699,7 @@ public class HushTest {
             arena.pace(walker.player(), 8, 0);
             walker.player().setHealth(walker.player().getMaxHealth());
             if (since == 5) {
-                DrawSources.addDecoy(
-                        arena.level(), arena.at(-10, 0), 40, arena.level().getGameTime() + DOWN_TICKS);
+                arena.decoy(-10, 0, DOWN_TICKS);
             } else if (since > 5 && !Hush.isHeld(walker.player())) {
                 expect(helper, since < 60, "it took %d ticks to go", since);
                 arena.succeed();
@@ -740,8 +740,7 @@ public class HushTest {
                 arena -> {
                     parked[0] = arena.pod(PodRegistry.POD, -9, 0);
                     arena.person("HushWitness", 10, 0);
-                    DrawSources.addDecoy(
-                            arena.level(), arena.at(-9, 1), 40, arena.level().getGameTime() + DOWN_TICKS);
+                    arena.decoy(-9, 1, DOWN_TICKS);
                     arena.wake();
                 },
                 arena -> {
@@ -770,8 +769,7 @@ public class HushTest {
                 18,
                 arena -> {
                     watcher[0] = arena.person("HushWatcher", 10, 0);
-                    DrawSources.addDecoy(
-                            arena.level(), arena.at(-9, 0), 40, arena.level().getGameTime() + 3 * DOWN_TICKS);
+                    arena.decoy(-9, 0, 3 * DOWN_TICKS);
                     arena.wake();
                 },
                 arena -> {
@@ -806,8 +804,7 @@ public class HushTest {
                 19,
                 arena -> {
                     watcher[0] = arena.person("HushCaller", 0, 6);
-                    DrawSources.addDecoy(
-                            arena.level(), arena.at(-9, 0), 40, arena.level().getGameTime() + DOWN_TICKS);
+                    arena.decoy(-9, 0, DOWN_TICKS);
                     arena.wake();
                 },
                 arena -> {
@@ -821,10 +818,7 @@ public class HushTest {
                                 "it should go to the blast, not the decoy: %s from %s",
                                 arena.lobe(),
                                 arena.at(0, 0));
-                        expect(
-                                helper,
-                                watcher[0].actionBarMessages().isEmpty() || !told(watcher[0], "hush_recoils"),
-                                "a blast that far off does not hurt it");
+                        expect(helper, !told(watcher[0], "hush_recoils"), "a blast that far off does not hurt it");
                         arena.succeed();
                     }
                 });
@@ -850,7 +844,7 @@ public class HushTest {
                     tower[0] = arena.pod(PodRegistry.POD, 0, 4);
                     // Someone of no charter at the keys: it is the pod's owner who is marked, wherever they are.
                     pilot[0] = arena.person("HushTower", 4, 4);
-                    expect(helper, pilot[0].player().startRiding(tower[0]), "the pilot boards");
+                    arena.board(pilot[0], tower[0]);
                     PodComponents.register(tower[0], charter[0]);
                     arena.wake();
                     PodTowing.attach(tower[0], arena.badger());
@@ -884,10 +878,9 @@ public class HushTest {
                     }
                     for (int i = 0; i < 3; i++) {
                         PodEntity pod = arena.pod(PodRegistry.POD, -2 + 6 * i, 10);
-                        expect(helper, crew.get(i).player().startRiding(pod), "the pilot boards");
+                        arena.board(crew.get(i), pod);
                     }
-                    DrawSources.addDecoy(
-                            arena.level(), arena.at(-9, 0), 40, arena.level().getGameTime() + DOWN_TICKS);
+                    arena.decoy(-9, 0, DOWN_TICKS);
                     arena.wake();
                 },
                 arena -> {

@@ -113,7 +113,7 @@ final class HushFight {
     /** What a passive listener hears of it: the tip, while it moves. */
     Optional<PodListening.Voice> voice(ServerLevel in) {
         return in.dimension().equals(level) && moving
-                ? Optional.of(new PodListening.Voice(badgerId, KIND, new Vec3(x, rest - depth, z)))
+                ? Optional.of(new PodListening.Voice(badgerId, KIND, tip()))
                 : Optional.empty();
     }
 
@@ -140,8 +140,12 @@ final class HushFight {
 
     /** Those the fight is with: everyone but spectators in the Quiet and within its hearing of {@code badger}. */
     static List<ServerPlayer> crowd(ServerLevel level, PodEntity badger) {
+        return crowd(level, badger.position());
+    }
+
+    private static List<ServerPlayer> crowd(ServerLevel level, Vec3 badger) {
         return level.players().stream()
-                .filter(player -> !player.isSpectator() && isUnder(level, badger.position(), player))
+                .filter(player -> !player.isSpectator() && isUnder(level, badger, player))
                 .toList();
     }
 
@@ -181,8 +185,17 @@ final class HushFight {
     /** The fight is over or unloads: whoever watched sees the skin at rest. */
     void vanish(ServerLevel level) {
         HushSync.lobe(level, badgerId, new HushShape.Lobe(x, z, 0));
-        held.keySet().forEach(id -> release(level, id, true));
-        held = new HashMap<>();
+        releaseAll(level, true);
+    }
+
+    private void releaseAll(ServerLevel level, boolean tells) {
+        held.keySet().forEach(id -> release(level, id, tells));
+        held.clear();
+    }
+
+    /** Where the blunt end of the lobe hangs. */
+    private Vec3 tip() {
+        return new Vec3(x, rest - depth, z);
     }
 
     private double rest(ServerLevel level) {
@@ -277,12 +290,17 @@ final class HushFight {
             DrawSources.removeDecoy(level, lure);
             lure = null;
             smothered = 0;
-            Component line = Component.translatable("creature.deepcharter.hush_smothers");
-            for (ServerPlayer player : level.players()) {
-                if (isUnder(level, badgerAt, player)) {
-                    // action-bar: creature.deepcharter.hush_smothers
-                    player.sendOverlayMessage(line);
-                }
+            tellUnder(level, Component.translatable("creature.deepcharter.hush_smothers"));
+        }
+    }
+
+    /** Puts {@code line} on the action bar of everyone under it, spectators too. */
+    private void tellUnder(ServerLevel level, Component line) {
+        for (ServerPlayer player : level.players()) {
+            if (isUnder(level, badgerAt, player)) {
+                // action-bar: creature.deepcharter.hush_smothers
+                // action-bar: creature.deepcharter.hush_recoils creature.deepcharter.hush_flinches
+                player.sendOverlayMessage(line);
             }
         }
     }
@@ -301,48 +319,21 @@ final class HushFight {
                     || !seen.add(body)) {
                 continue;
             }
+            if (body instanceof PodEntity pod && Wrecks.isWreck(pod)) {
+                continue;
+            }
             double reach = HushTuning.DEFAULT.tipRadius() + body.getBbWidth() / 2;
             double away = Math.hypot(body.getX() - x, body.getZ() - z);
             double over = tip - body.getBoundingBox().maxY;
-            boolean pod = body instanceof PodEntity;
-            if (pod && Wrecks.isWreck((PodEntity) body)) {
-                continue;
-            }
             if (depth > 1 && away <= reach && over <= TOUCH && rest > body.getY()) {
-                Held before = held.get(body.getUUID());
-                Held after = before == null
-                        ? new Held(ticksBefore(body.getUUID(), now), body.position())
-                        : new Held(before.ticks() + 1, before.at());
-                still.put(body.getUUID(), after);
-                if (before == null || after.ticks() % TELL_AGAIN_TICKS == 0) {
-                    tell(body, pod ? "hush_holds_pod" : "hush_holds");
-                }
-                if (before == null) {
-                    SpacedSounds.play(
-                            level,
-                            body.position(),
-                            DeepSound.CREATURE_HUSH_HOLD,
-                            SoundSource.HOSTILE,
-                            1,
-                            1,
-                            HushSound.HOLD.ticksAt(1));
-                }
-                crush(level, body, after.ticks());
+                still.put(body.getUUID(), grasp(level, body, now));
             } else if (depth > 1
                     && over > TOUCH
                     && over < WARN_BLOCKS
                     && away <= reach + HushTuning.DEFAULT.aimBlocks()
                     && now - warned.getOrDefault(player.getUUID(), now - WARN_AGAIN_TICKS) >= WARN_AGAIN_TICKS) {
                 warned.put(player.getUUID(), now);
-                tell(body, pod ? "hush_over_pod" : "hush_over_you");
-                SpacedSounds.play(
-                        level,
-                        new Vec3(x, tip, z),
-                        DeepSound.CREATURE_HUSH_LOWER,
-                        SoundSource.HOSTILE,
-                        HushSync.OVERHEAD,
-                        1,
-                        HushSound.LOWER.ticksAt(1));
+                warn(level, body);
             }
         }
         for (UUID id : held.keySet()) {
@@ -355,6 +346,41 @@ final class HushFight {
             }
         }
         held = still;
+    }
+
+    /** One tick of its hold on {@code body}: the first closes on it, and a crush comes when one is due. */
+    private Held grasp(ServerLevel level, Entity body, long now) {
+        Held before = held.get(body.getUUID());
+        Held after = before == null
+                ? new Held(ticksBefore(body.getUUID(), now), body.position())
+                : new Held(before.ticks() + 1, before.at());
+        if (before == null || after.ticks() % TELL_AGAIN_TICKS == 0) {
+            tell(body, body instanceof PodEntity ? "hush_holds_pod" : "hush_holds");
+        }
+        if (before == null) {
+            SpacedSounds.play(
+                    level,
+                    body.position(),
+                    DeepSound.CREATURE_HUSH_HOLD,
+                    SoundSource.HOSTILE,
+                    1,
+                    1,
+                    HushSound.HOLD.ticksAt(1));
+        }
+        crush(level, body, after.ticks());
+        return after;
+    }
+
+    private void warn(ServerLevel level, Entity body) {
+        tell(body, body instanceof PodEntity ? "hush_over_pod" : "hush_over_you");
+        SpacedSounds.play(
+                level,
+                tip(),
+                DeepSound.CREATURE_HUSH_LOWER,
+                SoundSource.HOSTILE,
+                HushSync.OVERHEAD,
+                1,
+                HushSound.LOWER.ticksAt(1));
     }
 
     /**
@@ -437,20 +463,8 @@ final class HushFight {
         if (PodCharge.reachShare(volume, body, tuning.reachBlocks()) <= 0) {
             return false;
         }
-        int pods = 0;
-        int people = 0;
-        Set<Entity> bodies = new HashSet<>();
-        for (ServerPlayer player : level.players()) {
-            if (!player.isSpectator() && isUnder(level, badgerAt, player) && bodies.add(player.getRootVehicle())) {
-                if (player.getRootVehicle() instanceof PodEntity) {
-                    pods++;
-                } else {
-                    people++;
-                }
-            }
-        }
         if (now - lastStruck > tuning.steadyTicks()) {
-            nerve = tuning.whole(pods, people);
+            nerve = wholeNerve(level);
         }
         lastStruck = now;
         nerve -= 1;
@@ -460,13 +474,12 @@ final class HushFight {
             lastStruck = Long.MIN_VALUE / 2;
         }
         wanted = null;
-        held.keySet().forEach(id -> release(level, id, false));
-        held = new HashMap<>();
+        releaseAll(level, false);
         float loud = driven ? HushSync.OVERHEAD : HushSync.FLINCH;
         float pitch = driven ? 1 : 1.4f;
         SpacedSounds.play(
                 level,
-                new Vec3(x, rest - depth, z),
+                tip(),
                 DeepSound.CREATURE_HUSH_RECOIL,
                 SoundSource.HOSTILE,
                 loud,
@@ -475,13 +488,18 @@ final class HushFight {
         Component line = driven
                 ? Component.translatable("creature.deepcharter.hush_recoils", tuning.recoilTicks() / TICKS_PER_SECOND)
                 : Component.translatable("creature.deepcharter.hush_flinches", Mth.ceil(nerve));
-        for (ServerPlayer player : level.players()) {
-            if (isUnder(level, badgerAt, player)) {
-                // action-bar: creature.deepcharter.hush_recoils creature.deepcharter.hush_flinches
-                player.sendOverlayMessage(line);
-            }
-        }
+        tellUnder(level, line);
         return true;
+    }
+
+    /** The charges that drive it off from all that is under it now: each pod once, and each person on foot. */
+    private double wholeNerve(ServerLevel level) {
+        List<Entity> bodies = crowd(level, badgerAt).stream()
+                .map(Entity::getRootVehicle)
+                .distinct()
+                .toList();
+        int pods = (int) bodies.stream().filter(PodEntity.class::isInstance).count();
+        return HushTuning.DEFAULT.nerve().whole(pods, bodies.size() - pods);
     }
 
     private static void tell(Entity body, String key) {

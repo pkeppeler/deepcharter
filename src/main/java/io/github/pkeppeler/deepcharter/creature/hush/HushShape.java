@@ -63,11 +63,11 @@ public final class HushShape {
         return up + swell - 1.5;
     }
 
-    static double tendonX(int i, int j) {
+    private static double tendonX(int i, int j) {
         return (i + 0.5 + JITTER * 2 * (hash(i, j, 1) - 0.5)) * SPACING;
     }
 
-    static double tendonZ(int i, int j) {
+    private static double tendonZ(int i, int j) {
         return (j + 0.5 + JITTER * 2 * (hash(i, j, 2) - 0.5)) * SPACING;
     }
 

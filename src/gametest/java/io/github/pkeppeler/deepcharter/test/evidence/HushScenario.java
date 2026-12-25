@@ -100,11 +100,7 @@ public class HushScenario extends EvidenceScenario {
             player.getInventory().clearContent();
             player.setHealth(player.getMaxHealth());
             ServerLevel level = player.level();
-            PodEntity wreck = level.getEntitiesOfClass(
-                            PodEntity.class,
-                            AABB.ofSize(middle, 8, 8, 8),
-                            pod -> pod.chassis().equals(Chassis.BADGER))
-                    .getFirst();
+            PodEntity wreck = wreck(level, middle);
             if (!PodGrowth.holds(wreck)) {
                 throw new AssertionError("the shrine's wreck should be grown in");
             }
@@ -157,6 +153,19 @@ public class HushScenario extends EvidenceScenario {
         return Vec3.atLowerCornerOf(BadgerShrine.at(site, 0, floor, 0));
     }
 
+    /** The Badger's wreck on the shrine whose middle is {@code middle}. */
+    static PodEntity wreck(ServerLevel level, Vec3 middle) {
+        return level.getEntitiesOfClass(
+                        PodEntity.class,
+                        AABB.ofSize(middle, 8, 8, 8),
+                        pod -> pod.chassis().equals(Chassis.BADGER))
+                .getFirst();
+    }
+
+    static HushShape.Lobe lobe(PodEntity wreck) {
+        return Hush.lobe(wreck).orElse(HushShape.Lobe.NONE);
+    }
+
     private void rest(ClientGameTestContext context, TestSingleplayerContext game) {
         screenshot(context, "hush-1-at-rest-over-the-shrine");
         hold(context, 20);
@@ -175,10 +184,12 @@ public class HushScenario extends EvidenceScenario {
         look(game, at(0.5, 4.6), middle.add(0, 2, 0));
         hold(context, 20);
         // It cuts, and goes on cutting under what comes down: the lesson, once.
-        until(context, game, "it is over the cutter", (player, wreck) -> player.attack(wreck), wreck -> {
-            HushShape.Lobe lobe = Hush.lobe(wreck).orElse(HushShape.Lobe.NONE);
-            return lobe.depth() > 14;
-        });
+        until(
+                context,
+                game,
+                "it is over the cutter",
+                (player, wreck) -> player.attack(wreck),
+                wreck -> lobe(wreck).depth() > 14);
         look(game, at(0.5, 4.6), middle.add(0.5, 14, 2));
         hold(context, 5);
         screenshot(context, "hush-3-it-comes-down-on-the-noise");
@@ -258,7 +269,7 @@ public class HushScenario extends EvidenceScenario {
 
     /** Whether the skin is drawn down west of the wreck, where the decoys are thrown, and not over the player. */
     private boolean isOnDecoy(PodEntity wreck) {
-        HushShape.Lobe lobe = Hush.lobe(wreck).orElse(HushShape.Lobe.NONE);
+        HushShape.Lobe lobe = lobe(wreck);
         return lobe.x() < middle.x - 6 && lobe.depth() > 18;
     }
 

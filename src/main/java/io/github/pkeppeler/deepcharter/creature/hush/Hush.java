@@ -194,13 +194,14 @@ public final class Hush {
         if (!(entity instanceof PodEntity pod) || !PodGrowth.holds(pod) || player.isSpectator()) {
             return InteractionResult.PASS;
         }
-        if (player instanceof ServerPlayer person && person.isPassenger()) {
-            person.sendOverlayMessage(Component.translatable("creature.deepcharter.hush_get_out"));
-        } else if (player instanceof ServerPlayer person) {
-            long now = person.level().getGameTime();
-            Long last = LAST_CUT.get(person.getUUID());
-            if (last == null || now - last >= HushTuning.DEFAULT.growth().cutTicks() || now < last) {
-                LAST_CUT.put(person.getUUID(), now);
+        if (player instanceof ServerPlayer person) {
+            if (person.isPassenger()) {
+                person.sendOverlayMessage(Component.translatable("creature.deepcharter.hush_get_out"));
+            } else if (HushEar.isDue(
+                    LAST_CUT,
+                    person.getUUID(),
+                    person.level().getGameTime(),
+                    HushTuning.DEFAULT.growth().cutTicks())) {
                 cut(person, pod);
             }
         }

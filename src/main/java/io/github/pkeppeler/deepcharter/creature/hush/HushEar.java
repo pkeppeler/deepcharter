@@ -13,7 +13,6 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -92,12 +91,22 @@ final class HushEar {
                 || !HushShape.inQuiet(level, pos.getY())) {
             return;
         }
-        long now = level.getGameTime();
-        Long last = LAST_DIG.get(player.getUUID());
-        if (last == null || now - last >= DIG_TICKS || now < last) {
-            LAST_DIG.put(player.getUUID(), now);
+        if (isDue(LAST_DIG, player.getUUID(), level.getGameTime(), DIG_TICKS)) {
             echo(level, top(player), HushTuning.DEFAULT.noise().dig(), DIG_TICKS);
         }
+    }
+
+    /**
+     * Whether {@code every} ticks have passed at {@code now} since {@code who} was last counted in {@code last}, or the
+     * game time has gone back. If so, they are counted now.
+     */
+    static boolean isDue(Map<UUID, Long> last, UUID who, long now, int every) {
+        Long counted = last.get(who);
+        if (counted != null && now - counted < every && now >= counted) {
+            return false;
+        }
+        last.put(who, now);
+        return true;
     }
 
     /** What sounds in {@code level} now, echoes among them. Decoys are not: {@link DrawSources}. */
@@ -158,19 +167,13 @@ final class HushEar {
                 noises.add(made);
             }
         }
-        Iterator<Map.Entry<UUID, Step>> steps = STEPS.entrySet().iterator();
-        while (steps.hasNext()) {
-            if (now - steps.next().getValue().when() > HushTuning.DEFAULT.patienceTicks()) {
-                steps.remove();
-            }
-        }
+        STEPS.values().removeIf(step -> now - step.when() > HushTuning.DEFAULT.patienceTicks());
         if (noises.isEmpty()) {
             LIVE.remove(level.dimension());
         } else {
             LIVE.put(level.dimension(), noises);
         }
-        if (now % (RIPPLE_LOOKS * HushTuning.DEFAULT.lookTicks()) == 0
-                && !level.players().isEmpty()) {
+        if (now % (RIPPLE_LOOKS * HushTuning.DEFAULT.lookTicks()) == 0) {
             noises.forEach(noise -> HushSync.ripple(level, noise));
             noises.stream().max(Comparator.comparingDouble(Noise::loud)).ifPresent(noise -> beat(level, noise));
             for (Vec3 decoy : DrawSources.sounding(level)) {
