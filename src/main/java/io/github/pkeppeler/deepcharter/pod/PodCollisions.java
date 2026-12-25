@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
@@ -229,8 +228,7 @@ public final class PodCollisions {
                     HullCause.COLLISION,
                     damage,
                     shown -> Component.translatable("deepcharter.pod.collision", metres, safe, shown),
-                    DeepSound.POD_CRASH,
-                    PodCues.HitSound.BY_SIZE,
+                    PodCues.HitSound.CRASH,
                     ParticleTypes.CRIT,
                     16);
         }

@@ -40,10 +40,10 @@ public final class PodCues {
     /** The pods whose full hold has said so, until there is room again. Ephemeral as well. Server thread only. */
     private static final Set<PodEntity> TOLD_FULL = Collections.newSetFromMap(new WeakHashMap<>());
 
-    /** How a hit sounds: always the same, or louder and lower the more of the hull it took (#1700). */
+    /** How a hit sounds: a crash louder and lower the more of the hull it took (#1700), a blast always the same. */
     public enum HitSound {
-        FIXED,
-        BY_SIZE
+        CRASH,
+        BLAST
     }
 
     private PodCues() {}
@@ -95,8 +95,7 @@ public final class PodCues {
             HullCause cause,
             float damage,
             IntFunction<Component> message,
-            DeepSound sound,
-            HitSound loudness,
+            HitSound sound,
             ParticleOptions burst,
             int burstCount) {
         if (!(pod.level() instanceof ServerLevel level)) {
@@ -115,13 +114,20 @@ public final class PodCues {
                 player.sendOverlayMessage(line);
             }
         }
-        boolean bySize = loudness == HitSound.BY_SIZE;
-        float weight = PodCuesTuning.DEFAULT.crashWeight(damage / pod.maxHull());
-        float volume = bySize ? Mth.lerp(weight, PodCuesTuning.DEFAULT.crashLightVolume(), 1f) : 1f;
-        float pitch = bySize
-                ? Mth.lerp(weight, PodCuesTuning.DEFAULT.crashLightPitch(), PodCuesTuning.DEFAULT.crashHeavyPitch())
-                : 1f;
-        level.playSound(null, pod, sound.event(), SoundSource.NEUTRAL, volume, pitch);
+        switch (sound) {
+            case CRASH -> {
+                PodCuesTuning tuning = PodCuesTuning.DEFAULT;
+                float weight = tuning.crashWeight(damage / pod.maxHull());
+                level.playSound(
+                        null,
+                        pod,
+                        DeepSound.POD_CRASH.event(),
+                        SoundSource.NEUTRAL,
+                        Mth.lerp(weight, tuning.crashLightVolume(), 1f),
+                        Mth.lerp(weight, tuning.crashLightPitch(), tuning.crashHeavyPitch()));
+            }
+            case BLAST -> level.playSound(null, pod, DeepSound.POD_EXPLOSION.event(), SoundSource.NEUTRAL, 1f, 1f);
+        }
         Vec3 middle = pod.getBoundingBox().getCenter();
         level.sendParticles(burst, middle.x, middle.y, middle.z, burstCount, 0.5, 0.5, 0.5, 0.02);
     }

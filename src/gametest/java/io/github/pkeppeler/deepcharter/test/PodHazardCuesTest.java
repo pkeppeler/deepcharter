@@ -14,7 +14,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -530,8 +529,7 @@ public class PodHazardCuesTest {
                         HullCause.HARD_LANDING,
                         share * rig.pod.maxHull(),
                         shown -> Component.translatable(LANDING_KEY, shown),
-                        DeepSound.POD_CRASH,
-                        PodCues.HitSound.BY_SIZE,
+                        PodCues.HitSound.CRASH,
                         ParticleTypes.POOF,
                         1);
             }
@@ -565,8 +563,7 @@ public class PodHazardCuesTest {
                         HullCause.GAS_BLAST,
                         0.3f,
                         shown -> Component.translatable(GAS_KEY, shown),
-                        DeepSound.POD_EXPLOSION,
-                        PodCues.HitSound.FIXED,
+                        PodCues.HitSound.BLAST,
                         ParticleTypes.SNEEZE,
                         1);
                 if (Math.abs(before - rig.pod.hull() - 0.3f) > 1e-4f) {

@@ -293,7 +293,7 @@ class CabSoundTest(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
 class OwnCuesTest(unittest.TestCase):
-    """#1700: the sounds that took the place of note blocks and other vanilla stand-ins. Each starts and ends at silence, stays off full scale
+    """#1700: the cues of the hold, the pod, the terminals and the suit. Each starts and ends at silence, stays off full scale
     in its file, sits at its neighbours' level, and is told apart from what it can play beside. Loudness is the loudest 0.4 s of one play, in
     LUFS, as played: the file, times its sounds.json volume, times the volume of the call."""
 
