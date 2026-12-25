@@ -185,6 +185,7 @@ public class OperatorLauncherClientTest implements FabricClientGameTest {
                 context,
                 item + " in the client's hand",
                 client -> ClientSession.player(client).getMainHandItem().is(RepairRegistry.item(item)));
+        context.waitTicks(1); // tick-wait: the panel reads the hand once a tick
     }
 
     /** A lone operator reads the pod's own gauges, and at both sizes nothing of the cockpit lies on the panel. */
