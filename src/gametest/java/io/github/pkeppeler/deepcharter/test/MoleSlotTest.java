@@ -388,8 +388,8 @@ public class MoleSlotTest {
     }
 
     /**
-     * #2499: a scrap destroys a pod, so it asks first. One press, an old client's bare press, a confirming press with no
-     * ask and the second click of a double click all leave the wreck.
+     * #2499: a scrap destroys a pod, so it asks first. One press, an old client's bare press, a confirming press with
+     * no ask and the second click of a double click all leave the wreck.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aScrapThatWasNotAskedAboutScrapsNothing(GameTestHelper helper) {

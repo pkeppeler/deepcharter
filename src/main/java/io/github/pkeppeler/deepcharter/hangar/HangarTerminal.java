@@ -62,8 +62,8 @@ import net.minecraft.world.phys.Vec3;
  * ({@link Scrap}), to give up a lost pod ({@link WriteOff}), to move a charter's parts to its bigger pod ({@link
  * #MOVE_PARTS}), and to paint a parked pod ({@link #PAINT_POD}, #1601). Only the paint, the scrap and the
  * write-off take an argument, the paint's id and the pod's, which the server checks; every other action takes none, so
- * the client sends nothing else the server must trust. The console is a pod terminal ({@link PodPick}): the pod it paints is the one its
- * pod switch names.
+ * the client sends nothing else the server must trust. The console is a pod terminal ({@link PodPick}): the pod it
+ * paints is the one its pod switch names.
  *
  * <p>An action does every check, and everything that can throw or refuse, before it takes money or the catalyst: a
  * refusal changes nothing. The catalyst and money go last.
