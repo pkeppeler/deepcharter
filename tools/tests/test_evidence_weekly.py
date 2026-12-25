@@ -213,11 +213,59 @@ class OneFailureHidesNoOtherTest(unittest.TestCase):
             results, _ = self.play(script, deadline=time.time() + 4)
         self.assertEqual(["pass", "not-run", "not-run"], [results[n]["status"] for n in "abc"])
 
+    def test_a_bad_exit_after_only_passes_is_listed_and_fails_no_scenario(self):
+        script = "".join(map(passes, "abc")) + "echo 'java.lang.IllegalStateException: no shutdown'; exit 2"
+        results, _ = self.play(lambda _names: script)
+        self.assertEqual({"pass"}, {r["status"] for r in results.values()})
+        text, all_passed = weekly.summary(list("abc"), results, "u")
+        self.assertFalse(all_passed)
+        self.assertIn("3 of 3 scenarios passed, 0 failed", text)
+        self.assertIn("## A client that ended badly", text)
+        self.assertIn("after a, b, c: exit status 2: IllegalStateException: no shutdown", text.replace("java.lang.", ""))
+
+    def test_a_bad_exit_that_a_failure_explains_is_not_listed_again(self):
+        results, _ = self.play(first_client(passes("a") + fails("b") + "exit 1"))
+        self.assertEqual([], [n for n, r in results.items() if "bad_exit" in r])
+
     def test_a_build_that_fails_leaves_every_scenario_not_run_and_is_not_repeated(self):
         results, launches = self.play(lambda _names: "echo '* What went wrong:'; echo 'Compilation failed'; exit 1")
         self.assertEqual({"not-run"}, {r["status"] for r in results.values()})
         self.assertEqual("What went wrong: Compilation failed", results["a"]["line"])
         self.assertEqual(1, len(launches))
+
+
+class NoLineIsLostTest(unittest.TestCase):
+    """The reader thread appends to the log while the watch reads it."""
+
+    def test_a_line_that_arrives_while_the_watch_settles_is_read_by_the_next_feed(self):
+        lines = ["EVIDENCE START a", "EVIDENCE PASS a"]
+        settled = []
+
+        def on_outcome(name, status, _line, _seconds):
+            settled.append((name, status))
+            if status == "pass":
+                lines.append("java.lang.AssertionError: Client gametest A did not finish on the title screen. Screen X")
+
+        watch = weekly.Watch(float("inf"), float("inf"), False, {"a": "A"}, on_outcome)
+        watch.feed(lines, 0, 0)
+        watch.feed(lines, 1, 1)
+        self.assertEqual([("a", "pass"), ("a", "fail")], settled)
+
+    def test_a_line_that_arrives_between_the_last_feed_and_the_kill_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            flag = Path(tmp) / "killing"
+            script = says("EVIDENCE START a") + f"while [ ! -e '{flag}' ]; do sleep 0.1; done; " + says("EVIDENCE PASS a") + "sleep 60"
+            launch = type("Play", (Scripted,), {"script": staticmethod(lambda _names: script), "launches": []})
+            kill = weekly.kill_launch
+
+            def late(marker):
+                flag.touch()
+                time.sleep(2)
+                kill(marker)
+
+            with mock.patch.object(weekly, "Launch", launch), mock.patch.object(weekly, "kill_launch", late), mock.patch.object(weekly, "LAUNCH_SECONDS", 0):
+                results = weekly.run(["a"], {"a": "A"}, Path(tmp) / "results-1.json", Path(tmp) / "logs", time.time() + 3, final=True)
+        self.assertEqual("pass", results["a"]["status"])
 
 
 class ReportTest(unittest.TestCase):

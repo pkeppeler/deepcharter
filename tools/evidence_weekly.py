@@ -156,7 +156,9 @@ class Launch:
         simple = ",".join(sorted(self.classes[n] for n in self.names))
         return ["./gradlew", "runClientGameTest", "-x", "deleteGameTestRunDir", *os.environ.get("SKIP_COMPILE", "").split(), f"-PclientTests={simple}"]
 
-    def run(self, limit: float, deadline: float, final: bool, on_outcome) -> tuple[int, str]:
+    def run(self, limit: float, deadline: float, final: bool, on_outcome) -> tuple[int, str, str]:
+        """Returns how many scenarios started, why the client was killed or '', and how a client that ended by itself ended badly
+        or ''."""
         marker = f"{os.getpid()}-{time.monotonic_ns()}"
         env = os.environ | {
             "DEEPCHARTER_EVIDENCE": ",".join(self.names),
@@ -193,9 +195,14 @@ class Launch:
                     os.killpg(process.pid, signal.SIGKILL)
                 process.wait()
                 reader.join(EXIT_GRACE)
+                # What the client said while it was being ended. Why it was ended stays.
+                state.feed(lines, time.monotonic(), time.time())
             process.stdout.close()
         state.close(lines, why, process.returncode, time.monotonic())
-        return state.started, why
+        bad = ""
+        if not why and process.returncode:
+            bad = clean(f"exit status {process.returncode}: {first_error(lines)}".rstrip(": "))
+        return state.started, why, bad
 
 
 class Watch:
@@ -218,7 +225,9 @@ class Watch:
 
     def feed(self, lines: list[str], now: float, wall: float) -> str:
         """Takes the new lines; returns why the launch must be killed, or ''."""
-        for index in range(self.seen, len(lines)):
+        # The reader thread appends while this reads: what is past `end` is the next call's.
+        end = len(lines)
+        for index in range(self.seen, end):
             if NO_BACKEND in lines[index]:
                 return NO_BACKEND
             after = _AFTER.search(lines[index])
@@ -238,7 +247,7 @@ class Watch:
                 self.current = None
                 if kind == "FAIL":
                     self.failed_at = now
-        self.seen = len(lines)
+        self.seen = end
         if wall >= self.deadline:
             return "deadline"
         if self.failed_at is not None and now - self.failed_at > EXIT_GRACE:
@@ -279,8 +288,11 @@ def run(names: list[str], classes: dict[str, str], out: Path, log_dir: Path, dea
     while pending and time.time() + LAUNCH_SECONDS < deadline:
         number += 1
         order: list[str] = []
+        failed: list[str] = []
 
         def settle(name: str, status: str, line: str, seconds: float) -> None:
+            if status != "pass":
+                failed.append(name)
             if name not in order:
                 order.append(name)
             results[name] = {"status": status, "line": line, "seconds": round(seconds), "attempt": attempt}
@@ -293,7 +305,11 @@ def run(names: list[str], classes: dict[str, str], out: Path, log_dir: Path, dea
             write()
 
         log = log_dir / f"client-{number}.log"
-        started, why = Launch(list(pending), classes, log).run(limit, deadline, final, settle)
+        started, why, bad = Launch(list(pending), classes, log).run(limit, deadline, final, settle)
+        # A client that ended badly with every scenario it ran passing: record-evidence.sh fails such a run, but no one of them did.
+        if bad and not failed:
+            for name in order:
+                results[name]["bad_exit"] = bad
         if not started:
             # Nothing started: a second launch would fail the same way.
             if why == NO_BACKEND:
@@ -338,8 +354,11 @@ def leftovers(expected: list[str], results: dict[str, dict]) -> list[str]:
 def summary(expected: list[str], results: dict[str, dict], run_url: str) -> tuple[str, bool]:
     """The issue's text, and whether every expected scenario passed."""
     failed, slow, missing = [], [], []
+    ended_badly: dict[str, list[str]] = {}
     for name in sorted(expected):
         result = results.get(name)
+        if result and result.get("bad_exit"):
+            ended_badly.setdefault(clean(result["bad_exit"]), []).append(name)
         if result is None:
             missing.append((name, "no result from its job"))
         elif result.get("status") != "pass":
@@ -348,7 +367,13 @@ def summary(expected: list[str], results: dict[str, dict], run_url: str) -> tupl
     passed = len(expected) - len(failed) - len(slow) - len(missing)
     text = f"{passed} of {len(expected)} scenarios passed, {len(failed)} failed, {len(slow)} ran out of time, {len(missing)} did not run."
     text += f"\n\nRun: {run_url}\n"
-    sections = (("Failed", failed, BODY_LIMIT // 2), ("Ran out of time", slow, BODY_LIMIT // 6), ("Not run", missing, BODY_LIMIT // 4))
+    launches = [(f"after {', '.join(names)}", line) for line, names in ended_badly.items()]
+    sections = (
+        ("Failed", failed, BODY_LIMIT // 2),
+        ("Ran out of time", slow, BODY_LIMIT // 6),
+        ("Not run", missing, BODY_LIMIT // 4),
+        ("A client that ended badly, though the scenarios it ran passed", launches, BODY_LIMIT // 12),
+    )
     for heading, rows, room in sections:
         if not rows:
             continue
@@ -363,7 +388,7 @@ def summary(expected: list[str], results: dict[str, dict], run_url: str) -> tupl
         text += f"\n## {heading}\n\n```\n" + "\n".join(kept) + "\n```\n"
     if failed or slow:
         text += "\nReproduce one with `tools/record-evidence.sh <scenario>`.\n"
-    return text, not failed and not slow and not missing
+    return text, not failed and not slow and not missing and not ended_badly
 
 
 def gh(args: list[str], body: dict | None = None) -> str:

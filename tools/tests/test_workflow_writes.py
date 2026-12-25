@@ -1,15 +1,24 @@
 """What a re-run or a hand start of a workflow must not do (#2394): leave an artifact upload that a second attempt cannot replace,
 so that its report reads the first attempt's, or write to the repository from a branch as though it were main.
 
-The standard library only: a job is a key at two spaces under `jobs:`, a step an item of its `steps:`, as the files here keep."""
+The standard library only: a job is a key at two spaces under `jobs:`, a step an item of its `steps:`, as the files here keep.
+The limit of the check: it asks that a job that may write holds a test for main, not that every write is behind it. An `if:` on one
+step, or one widened with `||`, passes, and a workflow that names no permissions takes the repository's default, which is not seen."""
 import re
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
-WRITES = re.compile(r"^\s+(issues|contents|pull-requests):\s*write\b", re.M)
-STARTS = re.compile(r"^  (schedule|workflow_dispatch):", re.M)
+# A token scope set to write, in a block or in the inline map, or every scope at once.
+WRITES = re.compile(r"^\s+[\w-]+:\s*write\s*(#.*)?$|^\s*permissions:\s*(write-all\b|\{[^}]*:\s*write\b)", re.M)
+_EVENT = r"(schedule|workflow_dispatch)\b"
+# `on:` as a map, a block list, an inline list or one word.
+STARTS = re.compile(rf"""^  (- )?{_EVENT}|^["']?on["']?:\s*(\[[^\]]*\b)?{_EVENT}""", re.M)
 MAIN = "refs/heads/main"
+# The two ways to ask for main: an `if:`, or the shell test a report step makes.
+GUARD = re.compile(r"""^\s+if:.*\bgithub\.ref == 'refs/heads/main'|\[\[ \$GITHUB_REF == refs/heads/main \]\]""", re.M)
 # Scheduled or hand-started workflows that may write from any ref, each with why.
 ANY_REF = {
     "record-evidence.yml": "it publishes one PR's media to pr-media, from a label on that PR or a dispatch that names it",
@@ -29,7 +38,7 @@ def unguarded_writes(name: str, text: str) -> list[str]:
         f"{name} job {job} may write, on a schedule or a hand start, with no {MAIN} condition"
         for job, body in jobs(text).items()
         if (WRITES.search(body) or (WRITES.search(head) and "permissions:" not in body))
-        and MAIN not in "\n".join(line for line in body.splitlines() if not line.lstrip().startswith("#"))
+        and not GUARD.search("\n".join(line for line in body.splitlines() if not line.lstrip().startswith("#")))
     ]
 
 
@@ -43,7 +52,7 @@ def stale_uploads(name: str, text: str) -> list[str]:
 
 
 def files() -> list[Path]:
-    return sorted([*REPO.glob(".github/workflows/*.yml"), *REPO.glob(".github/actions/*/action.yml")])
+    return sorted([*REPO.glob(".github/workflows/*.y*ml"), *REPO.glob(".github/actions/*/action.y*ml")])
 
 
 class RealTreeTest(unittest.TestCase):
@@ -62,11 +71,49 @@ class RealTreeTest(unittest.TestCase):
 class ScanTest(unittest.TestCase):
     HEAD = "on:\n  workflow_dispatch:\n"
 
+    JOB = "jobs:\n  a:\n    permissions:\n      issues: write\n    steps:\n      # only refs/heads/main\n      - run: x\n"
+
     def test_a_write_with_no_condition_fails(self):
-        text = self.HEAD + "jobs:\n  a:\n    permissions:\n      issues: write\n    steps:\n      # only refs/heads/main\n      - run: x\n"
+        text = self.HEAD + self.JOB
         self.assertEqual(1, len(unguarded_writes("w.yml", text)))
-        self.assertEqual([], unguarded_writes("w.yml", text.replace("run: x", "run: '[[ $GITHUB_REF == refs/heads/main ]]'")))
         self.assertEqual([], unguarded_writes("w.yml", text.replace("workflow_dispatch", "push")))
+
+    def test_only_an_equals_test_for_main_is_a_condition(self):
+        text = self.HEAD + self.JOB
+        for passing in ("run: '[[ $GITHUB_REF == refs/heads/main ]]'", "run: x\n        if: github.ref == 'refs/heads/main'"):
+            self.assertEqual([], unguarded_writes("w.yml", text.replace("run: x", passing)), passing)
+        for failing in ("run: '[[ $GITHUB_REF != refs/heads/main ]]'", "run: x\n        if: github.ref != 'refs/heads/main'", "run: echo refs/heads/main"):
+            self.assertEqual(1, len(unguarded_writes("w.yml", text.replace("run: x", failing))), failing)
+
+    def test_every_form_of_a_write_is_seen(self):
+        for permissions in (
+            "    permissions: write-all\n",
+            "    permissions: {contents: read, issues: write}\n",
+            "    permissions:\n      actions: write\n",
+            "    permissions:\n      pages: write # deploys\n",
+            "    permissions:\n      id-token: write\n",
+        ):
+            text = self.HEAD + "jobs:\n  a:\n" + permissions + "    steps:\n      - run: x\n"
+            self.assertEqual(1, len(unguarded_writes("w.yml", text)), permissions)
+        self.assertEqual([], unguarded_writes("w.yml", self.HEAD + "jobs:\n  a:\n    permissions: {contents: read}\n"))
+
+    def test_every_form_of_a_hand_or_scheduled_start_is_seen(self):
+        for head in (
+            "on: workflow_dispatch\n",
+            "on: [push, workflow_dispatch]\n",
+            "on:\n  - push\n  - schedule\n",
+            "on:\n  schedule:\n    - cron: x\n",
+            '"on": [schedule]\n',
+        ):
+            self.assertEqual(1, len(unguarded_writes("w.yml", head + self.JOB)), head)
+
+    def test_a_yaml_file_is_scanned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".github/workflows/w.yaml"
+            path.parent.mkdir(parents=True)
+            path.write_text(self.HEAD + self.JOB)
+            with mock.patch(f"{__name__}.REPO", Path(tmp)):
+                self.assertEqual([path], files())
 
     def test_a_workflow_wide_write_reaches_a_job_with_no_permissions_of_its_own(self):
         text = self.HEAD + "permissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - run: x\n"
