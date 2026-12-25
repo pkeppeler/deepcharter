@@ -232,8 +232,8 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
 
     /**
      * A block that leaves part of its cell open leaves out the face it has against the core, a full cube to it, and the
-     * core closes it: at each side of the core, the same faces, in the neighbour's own tint and light (#2494). The lining hides nothing, so its neighbour
-     * draws its own and the lining none.
+     * core closes it: at each side of the core, the same faces, in the neighbour's own tint and light (#2494). The
+     * lining hides nothing, so its neighbour draws its own and the lining none.
      */
     private static void closesItsNeighbours(ClientGameTestContext context, BlockPos at, List<String> faults) {
         int leftOut = context.computeOnClient(client -> {
