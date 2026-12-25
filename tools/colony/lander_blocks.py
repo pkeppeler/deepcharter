@@ -46,15 +46,21 @@ def _strut(shape: str, paint: str, heavy: bool) -> Model:
     return Model(textures, [Box((lo, lo, 8 - long), (hi, hi, 8 + long), {"*": "#side"}, rotation=turn)], ambient_occlusion=False)
 
 
+def _fold(at: float, height: float, half: float, faces: dict) -> Box:
+    """A fold of cloth right across the block: a bar on its edge, so its two sides slope up to a ridge."""
+    return Box((at - half, height - half, 0), (at + half, height + half, 16), faces, rotation=(0, 0, 45), pivot=(at, height, 8))
+
+
 def _canopy(colour: str, lie: str) -> Model:
-    """Cloth lying flat; in a low heap, one fold slumped over another; or in a pile that a heap lies on."""
+    """Cloth lying flat; in a low heap of two folds; or in a pile that a heap lies on."""
     textures = {"cloth": f"{TEX}canopy_{colour}", "hem": f"{TEX}canopy_{colour}_hem", "particle": f"{TEX}canopy_{colour}"}
     faces = {"up": "#cloth", "down": "#cloth", "*": "#hem"}
+    cloth = {"*": "#cloth"}
     if lie == "flat":
         return Model(textures, [Box((0, 0, 0), (16, 1, 16), faces, cull=True)])
-    if lie == "pile":
-        return Model(textures, [Box((0, 0, 0), (16, 9, 16), faces), Box((1, 9, 2), (15, 16, 15), faces)])
-    return Model(textures, [Box((0, 0, 0), (16, 4, 16), faces), Box((1, 4, 3), (15, 7, 16), faces), Box((3, 7, 5), (12, 10, 13), faces)])
+    under = 8 if lie == "pile" else 0
+    return Model(textures, [Box((0, 0, 0), (16, under + 1.5, 16), faces),
+                            _fold(5.5, under + 2, 4, cloth), _fold(12, under + 1, 3, cloth)])
 
 
 def files() -> tuple[dict[str, dict], dict[str, dict]]:
