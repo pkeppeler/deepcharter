@@ -250,7 +250,7 @@ g commit -qm gate-dep
 g checkout -q gate
 cat >"$e2e/bin/gh" <<SH
 #!/usr/bin/env bash
-printf '7\t%s\n8\t%s\n' "$(g rev-parse pr7)" "$(g rev-parse pr8)"
+printf '7\t%s\tfalse\n8\t%s\tfalse\n9\t%s\ttrue\n' "$(g rev-parse pr7)" "$(g rev-parse pr8)" "$(g rev-parse pr8)"
 SH
 chmod +x "$e2e/bin/gh"
 rc=0
@@ -271,6 +271,11 @@ if [[ $pr8 == *"WOULD FAIL"*"checkRealGate: bad.txt breaks the real gate"* && $o
   pass "a real gate failure is still the open PR's"
 else
   fail "a real gate failure is still the open PR's (got: $out)"
+fi
+if [[ $out == *"not swept (draft): #9"$'\n'* && $out != *"--- PR #9"* ]]; then
+  pass "a draft is named as not swept, and not swept"
+else
+  fail "a draft is named as not swept, and not swept (got: $out)"
 fi
 if [[ $rc -eq 2 && $out == *"Sweep incomplete: no body line."* ]]; then pass "a sweep error leaves no body line"; else fail "a sweep error leaves no body line (rc=$rc)"; fi
 rc=0

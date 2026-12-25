@@ -1,0 +1,208 @@
+{
+  "variants": {
+    "heavy=true,paint=steel,run=y": {
+      "model": "deepcharter:block/colony/lander_strut_straight_steel"
+    },
+    "heavy=true,paint=steel,run=z": {
+      "model": "deepcharter:block/colony/lander_strut_straight_steel",
+      "x": 90
+    },
+    "heavy=true,paint=steel,run=x": {
+      "model": "deepcharter:block/colony/lander_strut_straight_steel",
+      "x": 90,
+      "y": 90
+    },
+    "heavy=true,paint=steel,run=up_north": {
+      "model": "deepcharter:block/colony/lander_strut_rising_steel"
+    },
+    "heavy=true,paint=steel,run=up_east": {
+      "model": "deepcharter:block/colony/lander_strut_rising_steel",
+      "y": 90
+    },
+    "heavy=true,paint=steel,run=up_south": {
+      "model": "deepcharter:block/colony/lander_strut_rising_steel",
+      "y": 180
+    },
+    "heavy=true,paint=steel,run=up_west": {
+      "model": "deepcharter:block/colony/lander_strut_rising_steel",
+      "y": 270
+    },
+    "heavy=true,paint=steel,run=south_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_steel"
+    },
+    "heavy=true,paint=steel,run=north_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_steel",
+      "y": 90
+    },
+    "heavy=false,paint=steel,run=y": {
+      "model": "deepcharter:block/colony/lander_strut_straight_steel_thin"
+    },
+    "heavy=false,paint=steel,run=z": {
+      "model": "deepcharter:block/colony/lander_strut_straight_steel_thin",
+      "x": 90
+    },
+    "heavy=false,paint=steel,run=x": {
+      "model": "deepcharter:block/colony/lander_strut_straight_steel_thin",
+      "x": 90,
+      "y": 90
+    },
+    "heavy=false,paint=steel,run=up_north": {
+      "model": "deepcharter:block/colony/lander_strut_rising_steel_thin"
+    },
+    "heavy=false,paint=steel,run=up_east": {
+      "model": "deepcharter:block/colony/lander_strut_rising_steel_thin",
+      "y": 90
+    },
+    "heavy=false,paint=steel,run=up_south": {
+      "model": "deepcharter:block/colony/lander_strut_rising_steel_thin",
+      "y": 180
+    },
+    "heavy=false,paint=steel,run=up_west": {
+      "model": "deepcharter:block/colony/lander_strut_rising_steel_thin",
+      "y": 270
+    },
+    "heavy=false,paint=steel,run=south_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_steel_thin"
+    },
+    "heavy=false,paint=steel,run=north_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_steel_thin",
+      "y": 90
+    },
+    "heavy=true,paint=red,run=y": {
+      "model": "deepcharter:block/colony/lander_strut_straight_red"
+    },
+    "heavy=true,paint=red,run=z": {
+      "model": "deepcharter:block/colony/lander_strut_straight_red",
+      "x": 90
+    },
+    "heavy=true,paint=red,run=x": {
+      "model": "deepcharter:block/colony/lander_strut_straight_red",
+      "x": 90,
+      "y": 90
+    },
+    "heavy=true,paint=red,run=up_north": {
+      "model": "deepcharter:block/colony/lander_strut_rising_red"
+    },
+    "heavy=true,paint=red,run=up_east": {
+      "model": "deepcharter:block/colony/lander_strut_rising_red",
+      "y": 90
+    },
+    "heavy=true,paint=red,run=up_south": {
+      "model": "deepcharter:block/colony/lander_strut_rising_red",
+      "y": 180
+    },
+    "heavy=true,paint=red,run=up_west": {
+      "model": "deepcharter:block/colony/lander_strut_rising_red",
+      "y": 270
+    },
+    "heavy=true,paint=red,run=south_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_red"
+    },
+    "heavy=true,paint=red,run=north_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_red",
+      "y": 90
+    },
+    "heavy=false,paint=red,run=y": {
+      "model": "deepcharter:block/colony/lander_strut_straight_red_thin"
+    },
+    "heavy=false,paint=red,run=z": {
+      "model": "deepcharter:block/colony/lander_strut_straight_red_thin",
+      "x": 90
+    },
+    "heavy=false,paint=red,run=x": {
+      "model": "deepcharter:block/colony/lander_strut_straight_red_thin",
+      "x": 90,
+      "y": 90
+    },
+    "heavy=false,paint=red,run=up_north": {
+      "model": "deepcharter:block/colony/lander_strut_rising_red_thin"
+    },
+    "heavy=false,paint=red,run=up_east": {
+      "model": "deepcharter:block/colony/lander_strut_rising_red_thin",
+      "y": 90
+    },
+    "heavy=false,paint=red,run=up_south": {
+      "model": "deepcharter:block/colony/lander_strut_rising_red_thin",
+      "y": 180
+    },
+    "heavy=false,paint=red,run=up_west": {
+      "model": "deepcharter:block/colony/lander_strut_rising_red_thin",
+      "y": 270
+    },
+    "heavy=false,paint=red,run=south_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_red_thin"
+    },
+    "heavy=false,paint=red,run=north_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_red_thin",
+      "y": 90
+    },
+    "heavy=true,paint=pale,run=y": {
+      "model": "deepcharter:block/colony/lander_strut_straight_pale"
+    },
+    "heavy=true,paint=pale,run=z": {
+      "model": "deepcharter:block/colony/lander_strut_straight_pale",
+      "x": 90
+    },
+    "heavy=true,paint=pale,run=x": {
+      "model": "deepcharter:block/colony/lander_strut_straight_pale",
+      "x": 90,
+      "y": 90
+    },
+    "heavy=true,paint=pale,run=up_north": {
+      "model": "deepcharter:block/colony/lander_strut_rising_pale"
+    },
+    "heavy=true,paint=pale,run=up_east": {
+      "model": "deepcharter:block/colony/lander_strut_rising_pale",
+      "y": 90
+    },
+    "heavy=true,paint=pale,run=up_south": {
+      "model": "deepcharter:block/colony/lander_strut_rising_pale",
+      "y": 180
+    },
+    "heavy=true,paint=pale,run=up_west": {
+      "model": "deepcharter:block/colony/lander_strut_rising_pale",
+      "y": 270
+    },
+    "heavy=true,paint=pale,run=south_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_pale"
+    },
+    "heavy=true,paint=pale,run=north_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_pale",
+      "y": 90
+    },
+    "heavy=false,paint=pale,run=y": {
+      "model": "deepcharter:block/colony/lander_strut_straight_pale_thin"
+    },
+    "heavy=false,paint=pale,run=z": {
+      "model": "deepcharter:block/colony/lander_strut_straight_pale_thin",
+      "x": 90
+    },
+    "heavy=false,paint=pale,run=x": {
+      "model": "deepcharter:block/colony/lander_strut_straight_pale_thin",
+      "x": 90,
+      "y": 90
+    },
+    "heavy=false,paint=pale,run=up_north": {
+      "model": "deepcharter:block/colony/lander_strut_rising_pale_thin"
+    },
+    "heavy=false,paint=pale,run=up_east": {
+      "model": "deepcharter:block/colony/lander_strut_rising_pale_thin",
+      "y": 90
+    },
+    "heavy=false,paint=pale,run=up_south": {
+      "model": "deepcharter:block/colony/lander_strut_rising_pale_thin",
+      "y": 180
+    },
+    "heavy=false,paint=pale,run=up_west": {
+      "model": "deepcharter:block/colony/lander_strut_rising_pale_thin",
+      "y": 270
+    },
+    "heavy=false,paint=pale,run=south_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_pale_thin"
+    },
+    "heavy=false,paint=pale,run=north_east": {
+      "model": "deepcharter:block/colony/lander_strut_flat_pale_thin",
+      "y": 90
+    }
+  }
+}

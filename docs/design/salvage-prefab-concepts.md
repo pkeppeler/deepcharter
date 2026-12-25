@@ -2,7 +2,9 @@
 
 Issue [#1214](https://github.com/pkeppeler/deepcharter/issues/1214), PR [#1215](https://github.com/pkeppeler/deepcharter/pull/1215). A look round for [#471](https://github.com/pkeppeler/deepcharter/issues/471), the wrecked prefabs that give scrap when broken. This round only shows what a wreck could be. How a wreck loots, how often it spawns and how it renews are not decided here: #471 decides them after the pick.
 
-**Picked:** A, with B's mast: the downed lander, with the derrick's fallen lattice mast lying nearby. The user's feedback, verbatim: "they need to look more like the thing they are supposed to look like. I think they're 70% of the way there." That is the bar for the #471 build: the lander must read unmistakably as a crashed lander, and the mast as a derrick mast.
+**Picked:** A, with B's mast: the downed lander, with the derrick's fallen lattice mast lying nearby. The user's feedback, verbatim: "they need to look more like the thing they are supposed to look like. I think they're 70% of the way there." That was the bar for the #471 build: the lander must read unmistakably as a crashed lander, and the mast as a derrick mast.
+
+**Built** in #471, drawn anew for the night sky: [the crashed lander](mechanics.md#the-crashed-lander-471-a).
 
 ## What the round is
 
@@ -81,6 +83,6 @@ A long train along a curve of buckled track, about 50 blocks from the last car t
 | **Aerial** | **Range** |
 | ![c-aerial](https://github.com/pkeppeler/deepcharter/blob/pr-media/1215/c-aerial.png?raw=true) | ![c-range](https://github.com/pkeppeler/deepcharter/blob/pr-media/1215/c-range.png?raw=true) |
 
-## Where it comes from
+## Where it came from
 
-`tools/colony/wrecks.py` makes the three pieces from a seeded generator (`--check` is the drift gate, `tools/tests/test_wrecks.py` its tests), in the gametest pack only: `src/gametest/resources/data/deepcharter-test/structure/salvage_prefab_concepts/`, with one layout file beside it that says where each piece's ground is, what stands for scale and where the cameras look. Nothing reaches a player's world. The scenario `salvage-prefab-concepts` finds open ground in the yard, levels it into the plain, places each piece, and shoots it (`tools/record-evidence.sh salvage-prefab-concepts`). #471 moves the winning piece to main data.
+A seeded generator made the three pieces for the gametest pack, and a scenario, `salvage-prefab-concepts`, shot them; PR #1215 holds both.
