@@ -313,7 +313,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             row += PITCH;
         }
         int noteY = row;
-        for (String line : note(offer)) {
+        for (String line : note(offer, tierWidth)) {
             texts.add(new Text(line, tierX, noteY));
             noteY += font.lineHeight;
         }
@@ -451,7 +451,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         offer.nextLine().ifPresent(next -> lines.addAll(wrap(next, tierWidth)));
         int rows = offer.rows().size() + (offer.lockLine().isPresent() ? 1 : 0);
         int rowsTop = listTop() + lines.size() * lineStep() + TEXT_GAP;
-        return new Column(lines, rowsTop, rowsTop + rows * PITCH + note(offer).size() * font.lineHeight);
+        return new Column(
+                lines, rowsTop, rowsTop + rows * PITCH + note(offer, tierWidth).size() * font.lineHeight);
     }
 
     /**
@@ -794,7 +795,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
      * with no note (#712: the heat shield's pack-first order), and none for a pod that cannot take the track, since it
      * speaks of a part this pod cannot have (#1028).
      */
-    private List<String> note(TrackOffer offer) {
+    private List<String> note(TrackOffer offer, int tierWidth) {
         List<String> lines = new ArrayList<>();
         upgrade()
                 .flatMap(shown -> shown.shutBuildingFor(offer.track()))
@@ -803,7 +804,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                                 building.title().getString().toUpperCase(Locale.ROOT))
                         .getString()));
         lines.addAll(partNote(offer));
-        return lines;
+        return lines.stream()
+                .flatMap(line -> wrap(Component.literal(line), tierWidth).stream())
+                .toList();
     }
 
     private static List<String> partNote(TrackOffer offer) {

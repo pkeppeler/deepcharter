@@ -1914,7 +1914,7 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 **Open questions.**
 - If every crate of a world is broken, the world has no iron. 160 against 26 is a long way off, and [#470](#renewable-salvage-470-a) answers it: the ore processor presses a pod's spoil into crates.
 - Should a crate be a container that can be opened and left, so that a charter can leave salvage for another? Today it breaks into a loot table and is gone.
-- A wrecked prefab that drops salvage (the issue's other source) is not built; crates in patches stand in for it.
+- The issue's other source, a wrecked prefab that drops salvage, is [the crashed lander](#the-crashed-lander-471-a).
 
 ## Renewable salvage (#470, A)
 
@@ -1994,6 +1994,30 @@ Since #2206 pressing crates and fusing spoil into brick are the Brickworks' serv
 **Knobs.** `SurfaceTuning.lotCrates` (24), `lotPatchCrates` (8), `lotSpread` (4), `lotRerolls` (16), and `yardInner` and `yardOuter`, which a test holds equal to `yard.json`.
 
 **Open questions.** Should the lot's crates be marked as the player's for a while? Today they are shared stock like the rest of the yard, as the co-op rule asks.
+
+## The crashed lander (#471, A)
+
+**Problem.** The yard is crates on bare ground. Nothing in it is worth a look from the road, and the wrecked prefab #245 asked for was never built. The user picked a downed supply lander with a derrick's mast fallen beside it, and asked that each look like what it is ([salvage-prefab-concepts.md](salvage-prefab-concepts.md)).
+
+**What it is.** One a world, in the yard, off to one side of the Haul Road: a pale lander with a red nose, leaning over a snapped leg at the end of the trench it ploughed, one leg in the air. Its skin is torn open beside the hatch and peels outward with the bay's light behind it, and soot runs up from the hatch between clean plates. Its parachute lies beside it, bundled where its lines come down. Its windows, the light on its nose and the bay still burn, over the crates left on the deck. The mast lies along the road beside it, stepping in to its crown wheel. Where it stands and why it is not worldgen: [ADR 0252](../adr/0252-the-crashed-lander-is-set-down-by-the-colonys-build-and-breaks-by-hand.md).
+
+**The ladder** is the crates': by hand only, and no step of the opening asks for it. It breaks with bare hands, faster with a pickaxe. A break takes the panel round it. When nothing joined to a part stands on the ground any more, that part comes down from the top over about a second: one of 60 blocks or more with a crash heard 64 blocks off, a smaller one with the sound of one break. When it is the hull that falls, its salvage lands in three heaps on open ground on the road's side of the foot, and one of its lamps lands lit beside them, so nobody searches a black furrow for black scrap. Any other part drops its salvage where it was. One leg, strut or parachute line holds up all that is joined to it, so to fell the hull a crew cuts every one. Whoever stands on it falls with it, and only the fall hurts them. The readout names the plates and struts and says that they break by hand.
+
+**What it gives**, on average, worked out from the loot tables (`CrashedLanderTest` rolls them and holds the metal between a patch's and a lot's):
+
+| | Scrap iron | Scrap copper | Redstone | Salvage timber | Cloth |
+|---|---|---|---|---|---|
+| A crate patch (8 crates) | 8 | 8 | 4 | 16 | 4 |
+| **The whole wreck** (8 of its blocks are crates) | 18.8 | 13.4 | 7.2 | 16 | 9 |
+| A player's lot (24 crates) | 24 | 24 | 12 | 48 | 12 |
+
+No money, fuel, fuse or pod part. Its crates are the yard's own, so they also hold about 8 sticks between them and may hold a ration or, rarely, a wax cylinder.
+
+**Trade-offs.** It is shared stock, as the crates are: whoever strips it leaves none for the next charter, and it never comes back. It is the most metal in one place in the yard, for some dozens of breaks and a walk off the road.
+
+**Knobs.** `loot_table/blocks/lander_hull.json`, `lander_strut.json` and `lander_canopy.json`; the panel's reach (`LanderFall.PANEL_REACH`), how fast a part comes down (`TICKS_A_ROW`) and how much of it is seen to fall (`FALLS_EVERY`); the weights in `CrashSite`; the shape in `tools/colony/lander.py`.
+
+**Open questions.** Should a second one lie farther out for a crew that finds the first stripped? Nothing in the handbook names it today, on purpose.
 
 ## Metal from the dig (#1959, A)
 
@@ -2175,7 +2199,7 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 
 **Now against remembered (A).** The scan of now is drawn over the map at full brightness, in a thin frame named `LIVE SCAN`, just as the cockpit shows it, a Tally's echo included. What is only remembered is darker. Farther out than a pixel a block the frame is too small to see and has no name. A view the scan does not lie in shows the line where it crosses. **Its marks (#2160, A).** A find is known only along the scan's plane, so it is in the scan's own view and from above, never in the view across it; the vault, which may lie far beside the plane, only in the scan's own view. Past the frame they are arrows. A heard contact has a real place and is marked there in every view, hollow with how far off where the view is not cut through it. A gap is in the upright views whose cut holds it. Inside the frame every scanned cell stays as it is. Open space the player remembers beside the scan's plane, within the cut, is an edge line over the scan's rock with its distance (`3 M NORTH`). It comes with Map memory and never covers an ore. Space past the cut shows there with Map outlines. While the frame is drawn every distance is from the scan's plane, also when the player has moved the cut.
 
-**Which label goes where (A).** A distance is written only where its own outline is by it and no other's is, the nearest tunnel's first, off the scan's frame where it can be and never over a find, gas or lava the scan shows. One past the frame has a tick from it to its tunnel, broken where it would cross an ore or a warning, so it is not read as the frame's own. A tunnel with no such place, or whose distance is written already, has none. The frame's name is written first, over its top left corner and in the frame's colour, and is always there while the frame is in view.
+**Which label goes where (A).** A distance is written only where its own outline is by it and no other's is, the nearest tunnel's first, off the scan's frame where it can be and never over a find, gas or lava the scan shows. One past the frame has a tick from it to its tunnel, broken where it would cross an ore or a warning, so it is not read as the frame's own. A tunnel with no such place, or whose distance is written already, has none. The frame's name is written first, over its top left corner and in the frame's colour, and is there while the frame is in view at a block a cell; farther out it is left off.
 
 **A pod that is elsewhere (A).** When the pod is not in the level or cut shown, its mark is hollow and dim and says how far off it is: `POD 48 M UP`, `POD 24 M SOUTH`. Outlines are named the same way, by compass.
 
@@ -4136,7 +4160,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 **Knobs.** `Chassis.BADGER` (seats, cap, size), `BadgerTuning.drillTimeShare`, `HangarTuning.restoreCosts` ("badger"), `BadgerShrine` (`MIN_RADIUS`, `MAX_RADIUS`, the offering), the shrine's layout in `BadgerShrineFeature`, the look in `tools/pod_concepts.py` and `pod/badger.json`.
 
 **Open questions.**
-- The shrine is not on the wreck locator until its chunk has loaded once, like any wreck, and no Note leads to it yet. A lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat.
+- No Note leads to the shrine yet: a lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat. Until then the wreck locator is what finds it ([The wreck locator](#the-wreck-locator-1676-user-decision-and-a)).
 - Until #920 the wreck is reachable with no boss fight.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
@@ -4168,19 +4192,24 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Problem.** A wreck could be found only by searching, by a Note's pencil path (the story Prospector) or by luck. The sonar pings ore, gas, caves and movement, not wrecks. At the friends playtest the operator could not find a Prospector wreck in Prospector's Run, and players lose their own wrecked Moles once the chat line that said where scrolls away.
 
-**The part.** A pod part, the wreck locator, on its own track (`ComponentTrack.LOCATOR`). Its panel sits beside the scanner: in the cockpit, left of the scanner's bezel under the Ribbon; on the plain HUD, left of the scanner's map (top right when the pod has no scanner). Open, it shows a dial whose needle points to the nearest wreck (up is the way the pod faces, marked by a green tick), the compass point and the metres across to it (NE 25 m), and how many metres down or up it lies (DOWN 10 m, one block to one metre per #1604). Folded, it is a title tab. Its key (N by default) folds and opens it, and the title names the key as the player has bound it (`WRECK [N]`). With nothing in reach it says NO WRECK and its reach (IN 128 m). Everyone aboard sees it, as everyone aboard sees the scanner.
+**The part.** A pod part, the wreck locator, on its own track (`ComponentTrack.LOCATOR`). Its panel sits beside the scanner: in the cockpit, left of the scanner's bezel under the Ribbon; on the plain HUD, left of the scanner's map (top right when the pod has no scanner). Open, it shows a dial whose needle points to the nearest wreck (up is the way the pod faces, marked by a green tick), the compass point and the metres across to it (NE 25 m), and how many metres down or up it lies (DOWN 10 m, one block to one metre per #1604). Folded, it is a title tab. Its key (N by default) folds and opens it, and the title names the key as the player has bound it (`WRECK [N]`). With nothing in reach it says NO SIGNAL and its reach (IN 128 m). Everyone aboard sees it, as everyone aboard sees the scanner.
 
-**The ladder (user decision, 2026-11-28).**
-- Tier 1, a crafted unit (iron, copper and redstone, like the bootstrap parts): finds the charter's own wrecks within 128 blocks.
-- Tier 2, $750 at the upgrade terminal: finds any charter's wreck, and the unowned Prospectors of the wreck sites, within 256 blocks.
-- The story Prospector, PROSPECTOR-0002, is never located: the Notes still lead to it, so its finding stays a story and not a straight line.
-- Mastery: none yet. The rescue tug (#1627) is the natural next rung, a pod that tows to what the locator points at.
+**The ladder (user decisions, 2026-11-28 and 2026-12-24).**
+- Tier 1, $400 at the upgrade terminal (sold, not crafted, since #2195): finds the nearest wreck that is the charter's own or nobody's, within 128 blocks. A charter that is gone or dormant owns nothing.
+- Tier 2, $1,500 at the upgrade terminal: finds any wreck within 256 blocks and says what is in its hold.
+- Neither points to PROSPECTOR-0002, which the Notes lead to, nor to the wreck on the pod's own cable.
+- Mastery: none yet. The rescue tug (#1627) is the natural next rung.
 
-**What it reads.** Only wrecks the server already has. Loaded wrecks are read live (a towed wreck is never pointed at where it used to be). A wreck whose chunk is not loaded is read from where it was last seen (`WreckSightings`, saved): noted when it is made and each time it enters a level (a wreck site's Prospector the moment its chunk is drawn), and again when its chunk unloads; forgotten when it is restored or leaves the world for good (scrapped, written off, or moved to another level, where it is noted anew). It never loads a chunk to look. Range is straight-line from the pod's block. A reading is taken once a second and synced with the pod.
+**What it reads.** It never loads a chunk.
+- Loaded wrecks are read live.
+- A wreck that is not loaded is read where it was last seen, with its hold as it was then (`WreckSightings`, saved). A restore, a scrap or a write-off forgets it.
+- A wreck site nobody has generated is placed from the world's seed (`UnvisitedWrecks`). It counts only while the site's chunk has never been finished: a loaded chunk has, and for another the saved chunk's status is read off the server thread, once. So a Prospector that was towed, restored or given up is not found where the seed put it. No new saved state, and it holds for worlds made before. A reading costs up to about 0.2 ms, once a second per locator.
+- The Badger's shrine is placed from the seed too, under the same rule: its column is exact, and its height is read off the generator's noise, a few rows from where the shrine's floor is laid. So a crew with tier 2 can find it before anyone has been there. The panel says NO SIGNAL, never that there is no wreck.
 
 **What it says, and to whom (review, cycle 1).**
-- No power (a stranded pod, out of fuel) reads NO POWER / NO READING, never NO WRECK: an unpowered pod took no reading, which is not "nothing in reach".
-- Tier 1 says NO OWN WRECK when none of the charter's wrecks is in reach, since a stranger's may be.
+- No power (a stranded pod, out of fuel) reads NO POWER / NO READING, never NO SIGNAL: an unpowered pod took no reading, which is not "nothing in reach".
+- A found wreck reads YOURS, UNOWNED or OTHER CREW in words, not only colour, and under it MOLE, PROSPECTOR or BADGER when the kind is known. A wreck whose saved parts cannot be read is OTHER CREW. Of two equally near, the one at the lower block position is pointed to.
+- Tier 2's hold lines name the two best kinds (ore by what it sells for, then anything else by count), then `+N MORE KINDS`, or HOLD EMPTY, or HOLD UNKNOWN for a wreck never seen. The hold is the bay, the hopper and the rack: what a salvage gives anyone, not the crew's packs. A long name wraps.
 - A wreck on this pod's own cable is skipped: it is the one being brought home, so the needle points to the next.
 - A short high ping (the scanner's ping sound at pitch 1.6, above the sonar's) plays at the pod when a reading first finds a wreck, if anyone is aboard. Otherwise the panel is passive.
 - On foot there is no panel: the locator is a pod part, and the suit has no instrument for it.
@@ -4188,13 +4217,12 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **Scale.** A reading walks every wreck noted in the pod's level, once a second per locator. That is cheap at tens or hundreds of wrecks; a world with thousands would want the sightings indexed by level and region.
 
-**Trade-offs.** A component slot and the unit's metal at tier 1; $750 at tier 2, between the tier 2 scanner and the sounder's tier 2, since one salvaged hold pays it back. The panel takes a corner of the view, which its key folds away. It points but does not path: the way down to a wreck is still dug.
+**Trade-offs.** A component slot, $400 at tier 1 and $1,500 at tier 2. The panel takes a corner of the view, which its key folds away. It points but does not path: the way down to a wreck is still dug.
 
-**Knobs.** `WreckTuning.locatorRanges` (128, 256), `locatorOwnOnlyTiers` (1: tier 1 finds only the charter's own), `locatorScanTicks` (20); the tier 2 price in `UpgradeTuning`; the panel's look in `theme/scanner.json` (`locator…`).
+**Knobs.** `WreckTuning.locatorRanges` (128, 256), `locatorOwnAndUnownedTiers` (1), `locatorScanTicks` (20); the tier 2 price in `UpgradeTuning`; the panel's look in `theme/scanner.json` (`locator…`).
 
 **Open questions.**
 - Should the hangar console show where a wrecked Mole lies, with no part? The locator answers this for a pilot within 128 m; a charter with no locator still has only the chat line.
-- Tier 2 finds every wreck site's Prospector within 256 m, which makes them salvage targets. If that makes salvage too easy, tier 2 could find only wrecks whose chunks were ever entered.
 
 ## Pod paint (#1601, user decision and A)
 
