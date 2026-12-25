@@ -38,6 +38,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -68,7 +69,7 @@ public final class WriteOff {
     /** The first press of each player. Forgotten when the server stops; a lapsed one is ignored. */
     private static final Map<UUID, Armed> ARMED = new HashMap<>();
 
-    /** What a player's last write-off did, and the game time. */
+    /** What a player's last write-off or scrap did, and the game time. */
     private record Done(Component line, long at) {}
 
     private static final Map<UUID, Done> DONE = new HashMap<>();
@@ -97,6 +98,13 @@ public final class WriteOff {
                     ? List.of(done.line())
                     : List.of();
         });
+    }
+
+    /** Keeps {@code line} on the page of the console {@code player} has open, as good news, for a short while. */
+    static void say(MinecraftServer server, ServerPlayer player, MutableComponent line) {
+        DONE.put(
+                player.getUUID(),
+                new Done(TerminalNotices.good(line), server.overworld().getGameTime()));
     }
 
     /** Records a loaded wreck of a crew at the depth it lies now. Cheap for every other pod. Never throws. */
@@ -420,16 +428,15 @@ public final class WriteOff {
                 .orElseGet(() -> Component.translatable(
                         "deepcharter.chassis." + pod.chassis().id()));
         boolean inBay = place.get().inBay();
-        DONE.put(
-                player.getUUID(),
-                new Done(
-                        TerminalNotices.good(Component.translatable(
-                                inBay
-                                        ? "screen.deepcharter.hangar.write_off.done"
-                                        : "screen.deepcharter.hangar.write_off.done_before_bay",
-                                given,
-                                bare)),
-                        now));
+        say(
+                server,
+                player,
+                Component.translatable(
+                        inBay
+                                ? "screen.deepcharter.hangar.write_off.done"
+                                : "screen.deepcharter.hangar.write_off.done_before_bay",
+                        given,
+                        bare));
         player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(price)));
         SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
         tellCrew(server, player, charter.id(), given, pod.depth(), price, bare, inBay);

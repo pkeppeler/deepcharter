@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.hangar;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
@@ -380,7 +381,7 @@ public final class TowJob {
                 && untouched(server, job, wreck.get());
     }
 
-    // Where it was laid, with nothing put in it, on no cable and with no player near.
+    // Where it was laid, with nothing put in or fitted to it, on no cable and with no player near.
     private static boolean untouched(MinecraftServer server, TowJobData.Job job, PodEntity wreck) {
         return job.spot()
                         .flatMap(spot -> TowJobSite.of(server, spot))
@@ -389,6 +390,10 @@ public final class TowJob {
                         .isPresent()
                 // Nothing in any store, so letting her go destroys nothing.
                 && PodStores.isEmpty(wreck)
+                // Parts that cannot be read count as fitted.
+                && Versioned.readable(wreck, PodComponents.STATE)
+                        .filter(state -> state.parts().isEmpty())
+                        .isPresent()
                 && PodTowing.tower(wreck).isEmpty()
                 && !wreck.level().hasNearbyAlivePlayer(wreck.getX(), wreck.getY(), wreck.getZ(), HELD_BY_A_VISITOR);
     }
@@ -609,6 +614,7 @@ public final class TowJob {
         for (ItemStack stowed : PodStores.takeAll(wreck, HoldReason.TAKEN_BACK)) {
             wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
         }
+        PodComponents.dropParts(wreck);
         Pods.remove(wreck, PodReason.TAKEN_BACK);
         tellCharter(
                 server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty.dollars())));

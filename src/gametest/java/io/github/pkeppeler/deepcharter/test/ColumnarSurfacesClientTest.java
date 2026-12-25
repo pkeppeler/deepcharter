@@ -2,10 +2,12 @@ package io.github.pkeppeler.deepcharter.test;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.RockTint;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene;
+import io.github.pkeppeler.deepcharter.test.support.ColumnarScene.Pair;
 import io.github.pkeppeler.deepcharter.test.support.ColumnarScene.Wall;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.io.IOException;
@@ -14,16 +16,24 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,8 +44,9 @@ import org.slf4j.LoggerFactory;
  * and two blocks thick, the core a drill leaves between two shafts, blocks that meet only along an edge, and columns
  * beside ore and a placed block, and rock behind still and flowing lava and behind glass, dry, flooded, and by
  * ambient light. The wall with a block taken out is the control. A floor, a roof and the core a shaft lays open show
- * columns that run on from block to block, in its zone's colour, one inside the rock draws nothing, and one beside
- * buried lava draws its cube's face.
+ * columns that run on from block to block, one inside the rock draws nothing, and one beside buried lava draws its
+ * cube's face. The core and the generated lining have one colour in each zone (#2485), and beside slabs, stairs and
+ * other partial blocks the core shows no more of what is behind them than the lining does (#2494).
  */
 public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarSurfacesClientTest.class);
@@ -45,6 +56,13 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static final int CUBE_FACE = 1;
     /** The sides of a column; two of them lie along an axis and four are slanted. */
     private static final int SIX_SIDES = 6;
+    /** The least red of a pixel that counts as the lit backdrop's. */
+    private static final int LIT = 30;
+    /**
+     * The same in the lining's still, which the core's is held against: lower, since a torch's light flickers by a step
+     * from one still to the next and would tip a pixel at the limit over it in one of them alone.
+     */
+    private static final int LIT_IN_REFERENCE = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -58,20 +76,23 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
             ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
             server.runOnServer(minecraftServer ->
                     ColumnarScene.room(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner));
-            ClientChecks.withHudHidden(context, () -> {
+            // No particles: a torch's flame and smoke cover other pixels of the backdrop in every still.
+            ClientChecks.withHudHidden(context, ParticleStatus.MINIMAL, () -> {
                 List<String> faults = new ArrayList<>();
                 server.runCommand("tick freeze"); // the lava stays as it is laid
                 for (Wall wall : Wall.values()) {
                     leaks(context, server, corner, wall, "", faults);
                 }
                 server.runCommand("tick unfreeze");
+                nothingShowsThroughPartialBlocks(context, server, corner, faults);
                 leaks(context, server, corner, Wall.MIXED, FLOODED, faults);
                 server.runCommand("effect give @a minecraft:night_vision infinite 0 true");
                 leaks(context, server, corner, Wall.COLUMNS_ONE_DEEP, "-night-vision", faults);
                 control(context, server, corner);
                 shaftShowsColumns(context, server, corner, faults);
                 floorsAndRoofsShowColumns(context, server, corner, faults);
-                shaftKeepsItsZonesColour(context, server, corner, faults);
+                rockHasItsZonesColour(context, server, corner, faults);
+                closesItsNeighbours(context, corner.offset(4, 3, 3), faults);
                 ClientChecks.require(faults.isEmpty(), "layer 3's rock: " + String.join("; ", faults));
             });
         }
@@ -87,18 +108,24 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         server.runOnServer(minecraftServer -> ColumnarScene.wall(
                 TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, wall, how.equals(FLOODED)));
         for (int view = 0; view < VIEWS; view++) {
-            if (view == 0) {
-                ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
-            } else {
-                ColumnarScene.turn(
-                        context, server, ColumnarScene.eye(corner, view), ColumnarScene.target(corner, view));
-            }
+            stand(context, server, corner, view);
             String name = "columnar-" + wall.name().toLowerCase(Locale.ROOT) + how + "-" + view;
-            int seen = magenta(context.takeScreenshot(name));
+            int seen = magenta(context.takeScreenshot(name), LIT).cardinality();
             LOGGER.info("[columnar] {}: {} pixels of the backdrop", name, seen);
             if (seen > 0) {
                 faults.add(name + " shows " + seen + " pixels of what is behind the wall");
             }
+        }
+    }
+
+    /** Puts the camera at a wall's still {@code view}; the first waits for the wall just laid to reach the client. */
+    private static void stand(ClientGameTestContext context, TestServerContext server, BlockPos corner, int view) {
+        Vec3 eye = ColumnarScene.eye(corner, view);
+        Vec3 target = ColumnarScene.target(corner, view);
+        if (view == 0) {
+            ColumnarScene.look(context, server, eye, target);
+        } else {
+            ColumnarScene.turn(context, server, eye, target);
         }
     }
 
@@ -144,37 +171,134 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
         }
     }
 
-    /** A shaft's columns in the Spore Fields have the zone's cast, green over red and blue; the Garden's have none. */
-    private static void shaftKeepsItsZonesColour(
+    /**
+     * A shaft's columns and the generated lining beside them have one colour in every zone: none of their own in the
+     * Garden, green over red and blue in the Spore Fields, and red over blue in the Quiet, whose grey is warmer than
+     * the basalt.
+     */
+    private static void rockHasItsZonesColour(
             ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
-        BlockPos garden = corner.offset(4, 3, 7);
-        BlockPos spores = server.computeOnServer(minecraftServer -> {
-            var level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
-            BlockPos at = corner.atY(ColumnarScene.sporeFields(level));
-            ColumnarScene.fill(level, at.offset(-1, -1, -1), at.offset(1, 1, 1), Blocks.AIR);
-            ColumnarScene.fill(level, at, at, LayerBlocks.BASALT_CORE);
-            return at;
+        for (int zone = ColumnarScene.GARDEN; zone <= ColumnarScene.QUIET; zone++) {
+            int in = zone;
+            BlockPos core = server.computeOnServer(minecraftServer -> {
+                var level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
+                BlockPos at = corner.offset(4, 0, 4).atY(ColumnarScene.middleRow(level, in) + 2);
+                ColumnarScene.fill(level, at.offset(-1, -1, -1), at.offset(2, 1, 1), Blocks.AIR);
+                ColumnarScene.fill(level, at, at, LayerBlocks.BASALT_CORE);
+                ColumnarScene.fill(level, at.east(), at.east(), LayerBlocks.COLUMNAR_BASALT);
+                return at;
+            });
+            ClientWait.until(context, "the rock of zone " + zone + " on the client", client -> {
+                var level = ClientLight.clientLevel(client);
+                return level.getBlockState(core).is(LayerBlocks.BASALT_CORE)
+                        && level.getBlockState(core.east()).is(LayerBlocks.COLUMNAR_BASALT)
+                        && level.getBlockState(core.above()).isAir();
+            });
+            Set<Integer> dug = Set.copyOf(context.computeOnClient(client -> ColumnarScene.colours(client, core)));
+            Set<Integer> lined =
+                    Set.copyOf(context.computeOnClient(client -> ColumnarScene.colours(client, core.east())));
+            LOGGER.info("[columnar] zone {}: dug rock {}, lining {}", zone, hex(dug), hex(lined));
+            if (dug.size() != 1 || !dug.equals(lined)) {
+                faults.add("in zone " + zone + " dug rock is tinted " + hex(dug) + " and the lining beside it "
+                        + hex(lined));
+            }
+            int bits = context.computeOnClient(client -> {
+                BlockState lining = LayerBlocks.COLUMNAR_BASALT.defaultBlockState();
+                BlockTintSource tint = client.getBlockColors().getTintSource(lining, 0);
+                return tint == null ? 0 : tint.colorInWorld(lining, ClientLight.clientLevel(client), core.east());
+            });
+            if (bits != ARGB.opaque(RockTint.columnCast(core.getY()))) {
+                faults.add("the bits that fly off zone " + zone + "'s lining are tinted " + Integer.toHexString(bits));
+            }
+            for (int colour : dug) {
+                int red = (colour >> 16) & 0xFF;
+                int green = (colour >> 8) & 0xFF;
+                int blue = colour & 0xFF;
+                boolean right = switch (zone) {
+                    case ColumnarScene.GARDEN -> (colour & 0xFFFFFF) == 0xFFFFFF;
+                    case ColumnarScene.SPORE_FIELDS -> green >= 0xF0 && red < green * 0.8 && blue < green * 0.8;
+                    default -> red >= 0xF0 && green < red && blue < green;
+                };
+                if (!right) {
+                    faults.add("zone " + zone + "'s columns are tinted " + Integer.toHexString(colour));
+                }
+            }
+        }
+    }
+
+    private static List<String> hex(Set<Integer> colours) {
+        return colours.stream().map(Integer::toHexString).sorted().toList();
+    }
+
+    /**
+     * A block that leaves part of its cell open leaves out the face it has against the core, a full cube to it, and the
+     * core closes it: at each side of the core, the same faces, in the neighbour's own tint and light (#2494). The
+     * lining hides nothing, so its neighbour draws its own and the lining none.
+     */
+    private static void closesItsNeighbours(ClientGameTestContext context, BlockPos at, List<String> faults) {
+        int leftOut = context.computeOnClient(client -> {
+            int faces = 0;
+            int darkest = Integer.MAX_VALUE;
+            for (BlockState beside : ColumnarScene.partials()) {
+                for (Direction side : Direction.values()) {
+                    for (Block rock : List.of(LayerBlocks.BASALT_CORE, LayerBlocks.COLUMNAR_BASALT)) {
+                        Pair pair = new Pair(at, rock.defaultBlockState(), beside, side);
+                        List<String> missing = pair.leftOut(client);
+                        List<String> closed = pair.closed(client);
+                        faces += missing.size();
+                        darkest = Math.min(darkest, LightCoordsUtil.block(pair.light(client)));
+                        if (!missing.equals(closed)) {
+                            faults.add(rock + " with " + beside + " at its " + side + " draws " + closed
+                                    + " for the faces left out there, " + missing);
+                        }
+                    }
+                }
+            }
+            if (darkest == 0) {
+                faults.add("the cells round the core are dark, so its faces' light was not checked");
+            }
+            return faces;
         });
-        ClientWait.until(
-                context,
-                "the Spore Fields' core on the client",
-                client -> ClientLight.clientLevel(client).getBlockState(spores).is(LayerBlocks.BASALT_CORE)
-                        && ClientLight.clientLevel(client)
-                                .getBlockState(spores.above())
-                                .isAir());
-        for (int colour : context.computeOnClient(client -> ColumnarScene.colours(client, garden))) {
-            if ((colour & 0xFFFFFF) != 0xFFFFFF) {
-                faults.add("a Garden shaft's columns are tinted " + Integer.toHexString(colour));
-                break;
+        LOGGER.info("[columnar] partial blocks leave out {} faces against a core", leftOut);
+        ClientChecks.require(leftOut > 0, "no neighbour of a core leaves out a face, so nothing was checked");
+    }
+
+    /** Beside slabs, stairs and other partial blocks a core shows no more of the backdrop than the lining does. */
+    private static void nothingShowsThroughPartialBlocks(
+            ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
+        List<BitSet> lined =
+                partialsWall(context, server, corner, LayerBlocks.COLUMNAR_BASALT, "lining", LIT_IN_REFERENCE);
+        List<BitSet> core = partialsWall(context, server, corner, LayerBlocks.BASALT_CORE, "core", LIT);
+        for (int view = 0; view < VIEWS; view++) {
+            BitSet through = (BitSet) core.get(view).clone();
+            through.andNot(lined.get(view));
+            LOGGER.info(
+                    "[columnar] partial blocks, view {}: {} pixels of the backdrop by the lining, {} more by the core",
+                    view,
+                    lined.get(view).cardinality(),
+                    through.cardinality());
+            if (!through.isEmpty()) {
+                faults.add("partial blocks beside the core show " + through.cardinality()
+                        + " pixels of the backdrop in view " + view + " that they do not beside the lining");
             }
         }
-        for (int colour : context.computeOnClient(client -> ColumnarScene.colours(client, spores))) {
-            int green = (colour >> 8) & 0xFF;
-            if (green < 0xF0 || ((colour >> 16) & 0xFF) > green * 0.8 || (colour & 0xFF) > green * 0.8) {
-                faults.add("a Spore Fields shaft's columns are tinted " + Integer.toHexString(colour));
-                break;
-            }
+    }
+
+    private static List<BitSet> partialsWall(
+            ClientGameTestContext context,
+            TestServerContext server,
+            BlockPos corner,
+            Block rock,
+            String name,
+            int least) {
+        server.runOnServer(minecraftServer ->
+                ColumnarScene.partialsWall(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, rock));
+        List<BitSet> seen = new ArrayList<>();
+        for (int view = 0; view < VIEWS; view++) {
+            stand(context, server, corner, view);
+            seen.add(magenta(context.takeScreenshot("columnar-partials-" + name + "-" + view), least));
         }
+        return seen;
     }
 
     /** A floor and a roof show their columns' flanks down the grooves, not only their flat ends over a dark body. */
@@ -204,23 +328,23 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
             ColumnarScene.fill(level, corner.offset(4, 3, 7), corner.offset(4, 3, 7), Blocks.AIR);
         });
         ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
-        int seen = magenta(context.takeScreenshot("columnar-control"));
+        int seen = magenta(context.takeScreenshot("columnar-control"), LIT).cardinality();
         ClientChecks.require(seen > 200, "a wall with a hole in it shows only " + seen + " pixels of the backdrop");
     }
 
     /** The pixels of the backdrop's colour: red and blue well over green, which no rock of the layer is. */
-    private static int magenta(Path screenshot) {
+    private static BitSet magenta(Path screenshot, int least) {
         try (InputStream in = Files.newInputStream(screenshot);
                 NativeImage image = NativeImage.read(in)) {
-            int seen = 0;
+            BitSet seen = new BitSet();
             for (int y = 0; y < image.getHeight(); y++) {
                 for (int x = 0; x < image.getWidth(); x++) {
                     int argb = image.getPixel(x, y);
                     int red = (argb >> 16) & 0xFF;
                     int green = (argb >> 8) & 0xFF;
                     int blue = argb & 0xFF;
-                    if (red > 30 && red > green * 1.7 && blue > green * 1.7) {
-                        seen++;
+                    if (red > least && red > green * 1.7 && blue > green * 1.7) {
+                        seen.set(y * image.getWidth() + x);
                     }
                 }
             }

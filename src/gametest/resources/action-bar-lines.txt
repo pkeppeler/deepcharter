@@ -229,6 +229,10 @@ message.deepcharter.light_tower.status  30 | 6.0 | 6.0
 # Part fitting
 message.deepcharter.upgrade.fitting.fitted  @item.deepcharter.part_locator | 6
 message.deepcharter.upgrade.fitting.refusal.*  @item.deepcharter.part_locator
+message.deepcharter.upgrade.fitting.refusal.needs_part  @item.deepcharter.part_map_outlines | 1 | 2 | @item.deepcharter.part_map_above
+message.deepcharter.upgrade.fitting.refusal.not_better  @item.deepcharter.part_coolant | 2 | 3
+message.deepcharter.upgrade.fitting.swapped  @item.deepcharter.part_coolant | 3 | 2
+message.deepcharter.upgrade.fitting.swapped_at_feet  @item.deepcharter.part_coolant | 3 | 2
 message.deepcharter.upgrade.fitting.refusal.no_navigator_seat  @item.deepcharter.part_listener
 message.deepcharter.upgrade.fitting.refusal.needs_tier_below  @item.deepcharter.part_locator | 2 | 3
 message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.part_locator | 2 | 3
@@ -259,9 +263,9 @@ deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermiu
 deepcharter.hangar.refusal.missing_catalyst.prospector  1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.missing_money_and_catalyst.badger  8,000 | 1 | @item.deepcharter.fermium
 deepcharter.hangar.refusal.missing_money_and_catalyst.prospector  2,500 | 1 | @item.deepcharter.einsteinium
-deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 24 | 2 | 2
+deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 2 | 2
 deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | MOLE-0042
-deepcharter.hangar.refusal.move_too_many  15 | 24
+deepcharter.hangar.refusal.move_too_many  15
 deepcharter.hangar.refusal.not_your_wreck  PROSPECTOR-0042
 deepcharter.hangar.refusal.paint_same  PROSPECTOR-0042 | @deepcharter.pod.paint.cobalt
 deepcharter.hangar.painted  PROSPECTOR-0042 | @deepcharter.pod.paint.cobalt | 2,500
@@ -280,6 +284,7 @@ deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.
 deepcharter.hangar.restored  100
 deepcharter.hangar.restored_with  2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.scrapped
+deepcharter.hangar.scrapped_bare
 deepcharter.hangar.write_off_armed  30
 deepcharter.hangar.written_off  2,000
 message.deepcharter.repair.bad_amount
