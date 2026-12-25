@@ -149,36 +149,11 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
     }
 
     /**
-     * One pass of a shift-click from the inventory over {@code slots}, in order: onto the stacks started there, or
-     * into the empty ones.
-     */
-    protected record Pass(List<RuleSlot> slots, boolean started) {
-        /** Public, so a menu of another package can make one. */
-        public Pass {}
-    }
-
-    /**
-     * The passes a shift-click from the inventory makes: by default the started stacks, then the empty slots, of all
-     * typed slots as they were added.
-     */
-    protected List<Pass> shiftClickPasses() {
-        return List.of(new Pass(ruleSlots, true), new Pass(ruleSlots, false));
-    }
-
-    /**
      * What to say of a shift-click of {@code stack} that moves nothing though no slot it fits refuses it: nothing, by
      * default, as a full chest says nothing.
      */
     protected Optional<Component> noRoom(ItemStack stack) {
         return Optional.empty();
-    }
-
-    /**
-     * Whether a shift-click from the inventory reaches {@code slot}: by default an {@link #active} one. A menu that
-     * pages its slots also lets it reach those of the pages not shown.
-     */
-    protected boolean reached(RuleSlot slot) {
-        return active(slot);
     }
 
     @Override
@@ -243,7 +218,7 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
         Optional<Component> refused = Optional.empty();
         boolean fits = false;
         for (RuleSlot slot : ruleSlots) {
-            if (!routes(slot, stack) || !reached(slot)) {
+            if (!routes(slot, stack) || !slot.isActive()) {
                 continue;
             }
             fits = true;
@@ -296,23 +271,21 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Moves what it can of {@code stack} into the typed slots it fits, in the {@link #shiftClickPasses}. A slot not
-     * {@link #reached} or that refuses the stack gains nothing: vanilla's merge pass asks neither. True when anything
-     * moved.
+     * Moves what it can of {@code stack} into the typed slots it fits: onto those that hold the same item first, then
+     * into empty ones, each in order. A slot that is not {@link #active} or refuses the stack gains nothing:
+     * vanilla's merge pass asks neither. True when anything moved.
      */
     private boolean toRuleSlots(ItemStack stack) {
         boolean moved = false;
-        for (Pass pass : shiftClickPasses()) {
-            for (RuleSlot slot : pass.slots()) {
+        for (boolean merging : new boolean[] {true, false}) {
+            for (RuleSlot slot : ruleSlots) {
                 if (stack.isEmpty()) {
                     break;
                 }
                 if (routes(slot, stack)
-                        && reached(slot)
+                        && slot.isActive()
                         && slot.mayPlace(stack)
-                        && (pass.started()
-                                ? ItemStack.isSameItemSameComponents(slot.getItem(), stack)
-                                : !slot.hasItem())) {
+                        && (!merging || ItemStack.isSameItemSameComponents(slot.getItem(), stack))) {
                     moved |= moveItemStackTo(stack, slot.index, slot.index + 1, false);
                 }
             }

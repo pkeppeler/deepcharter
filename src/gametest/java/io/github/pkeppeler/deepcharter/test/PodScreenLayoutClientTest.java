@@ -323,7 +323,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         });
     }
 
-    /** What the message line says of a swapped part, and of a stack on a page not shown, at their widest. */
+    /** What the message line says of a swapped part, at its widest. */
     private static List<Component> messageLines(Minecraft client) {
         Component part = widest(
                 client,
@@ -334,12 +334,6 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("screen.deepcharter.pod.swapped", part, 5, 4));
         lines.add(Component.translatable("screen.deepcharter.pod.swapped_void", part));
-        for (String reason : List.of("wreck_short", "overflow_short", "rack_overflow_short")) {
-            lines.add(Component.translatable(REFUSALS + reason)
-                    .append(" ")
-                    .append(Component.translatable("screen.deepcharter.pod.to_hold_page", 4)));
-        }
-        lines.add(Component.translatable("screen.deepcharter.pod.to_hold_page_tab", 4));
         return lines;
     }
 

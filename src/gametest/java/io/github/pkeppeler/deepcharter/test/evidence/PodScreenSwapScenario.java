@@ -1,9 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
-import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
@@ -18,14 +16,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "pod-screen-shift-click" for #2412: a Badger whose hold page 1 is full takes a shift-clicked stack
- * on page 2 and says so, in the narrow window too, then the page is turned to it; then a tier 2 drill unit is
- * shift-clicked onto the fitted tier 1 drill, swaps in and is said. Stills of each step.
+ * Evidence scenario "pod-screen-swap" for #2412: a tier 2 drill unit's tooltip says what it replaces; shift-clicked onto
+ * the fitted tier 1 drill it swaps in and the message line says so, in the narrow window too. Stills of each step.
  */
-public class PodScreenShiftClickScenario extends EvidenceScenario {
+public class PodScreenSwapScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int TYPING_FRAMES = 60;
     private static final int HOLD_FRAMES = 12;
@@ -40,7 +36,7 @@ public class PodScreenShiftClickScenario extends EvidenceScenario {
 
     @Override
     protected String name() {
-        return "pod-screen-shift-click";
+        return "pod-screen-swap";
     }
 
     @Override
@@ -59,39 +55,19 @@ public class PodScreenShiftClickScenario extends EvidenceScenario {
                     throw new AssertionError("no pod " + id + " on the server");
                 }
                 ScannerPods.fit(server, player, pod, ComponentTrack.DRILL, 1);
-                for (int i = 0; i < PodMenu.HOLD_WINDOW; i++) {
-                    pod.cargo().setAt(pod, HoldReason.BY_HAND, i, new ItemStack(Items.STICK, 64));
-                }
                 ItemStack unit = new ItemStack(PartUnits.unit(ComponentTrack.DRILL));
                 unit.set(PartUnits.UNIT_TIER, new UnitTier(2));
-                player.getInventory().add(new ItemStack(Items.TORCH, 16));
                 player.getInventory().add(unit);
             });
             PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
             typeOut(context, () -> screen.typewriter().done());
-            still(context, "page-one-full");
-
-            shiftClick(context, screen, SlotClicks.inventorySlot(context, screen, Items.TORCH));
-            still(context, "stowed-on-page-two");
-            context.getInput().resizeWindow(NARROW_WIDTH, NARROW_HEIGHT);
-            ClientWait.until(
-                    context,
-                    "the narrow layout",
-                    client -> !screen.shows(screen.getMenu().holdSlot(0)));
-            resizedStill(context, "narrow-stowed-on-page-two");
-            context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
-            ClientWait.until(
-                    context,
-                    "the wide layout",
-                    client -> screen.shows(screen.getMenu().holdSlot(0)));
-            context.clickScreenButton(">");
-            ClientWait.until(context, "page 2", client -> screen.getMenu().page() == 1);
+            still(context, "tier-one-fitted");
+            Slot unit = SlotClicks.inventorySlot(context, screen, PartUnits.unit(ComponentTrack.DRILL));
+            SlotClicks.hover(context, screen, unit);
+            still(context, "tooltip-says-what-it-replaces");
+            SlotClicks.shiftClick(context, screen, unit);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-            still(context, "page-two");
-
-            shiftClick(
-                    context, screen, SlotClicks.inventorySlot(context, screen, PartUnits.unit(ComponentTrack.DRILL)));
             ClientWait.until(
                     context,
                     "the tier 2 drill in its slot",
@@ -101,18 +77,18 @@ public class PodScreenShiftClickScenario extends EvidenceScenario {
                             .map(label -> label.tier() == 2)
                             .orElse(false));
             still(context, "tier-two-drill-swapped-in");
+            context.getInput().resizeWindow(NARROW_WIDTH, NARROW_HEIGHT);
+            ClientWait.until(
+                    context,
+                    "the narrow layout",
+                    client -> !screen.shows(screen.getMenu().holdSlot(0)));
+            resizedStill(context, "narrow-swap-line");
+            context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
+            ClientWait.until(
+                    context,
+                    "the wide layout",
+                    client -> screen.shows(screen.getMenu().holdSlot(0)));
             context.setScreen(() -> null);
         }
-    }
-
-    private void shiftClick(ClientGameTestContext context, PodScreen screen, Slot slot) {
-        SlotClicks.hover(context, screen, slot);
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
-        SlotClicks.shiftClick(context, screen, slot);
-        context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-        context.waitTicks(10);
     }
 }

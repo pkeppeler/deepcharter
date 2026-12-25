@@ -44,8 +44,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A window whose content is narrower than all that side by side (#2365) gets a narrow layout with two views over the
  * pack, each with its tab beside it: {@link View#PARTS} and {@link View#CARGO}. It moves the client's slots and nothing
- * else, so the menu, its hold page and every click are the same in both layouts. A shift-click into a slot out of
- * sight, of the view not shown or a hold page not on show, is said on the message line ({@link #moved}).
+ * else, so the menu, its hold page and every click are the same in both layouts. A shift-click into a slot of the view
+ * not shown is said on the message line ({@link #moved}).
  */
 public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int SLOT = PodMenu.SLOT_SIZE;
@@ -123,10 +123,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private @Nullable CrtButton next;
     private @Nullable CrtButton partsTab;
     private @Nullable CrtButton cargoTab;
-    /** What the server said a shift-click put into a slot out of sight, until the next click or view. */
+    /** What the server said a click moved, until the next click or view. */
     private @Nullable Component note;
-    /** The slot {@link #note} is about. */
-    private int noteSlot;
+    /** Whether {@link #note} is of a swapped part, which both layouts say; a move is said in the narrow one. */
+    private boolean swapNote;
 
     public PodScreen(PodMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, Component.translatable("screen.deepcharter.pod.intro"), new TypewriterSound());
@@ -149,20 +149,14 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     }
 
     /**
-     * The server put something into menu slot {@code slot}, as {@code line} says: said while the slot is out of sight,
-     * in the narrow layout's other view or on a hold page not shown. {@link PodMovedPayload#ANY_SLOT} is said whatever
-     * is in view.
+     * The server put a shift-click into menu slot {@code slot}, as {@code line} says: said if it is out of view. A
+     * swapped part ({@link PodMovedPayload#ANY_SLOT}) is said whatever is in view.
      */
     void moved(int slot, Component line) {
-        if (slot == PodMovedPayload.ANY_SLOT || !inSight(menu.getSlot(slot))) {
+        if (slot == PodMovedPayload.ANY_SLOT || !shows(menu.getSlot(slot))) {
             note = line;
-            noteSlot = slot;
+            swapNote = slot == PodMovedPayload.ANY_SLOT;
         }
-    }
-
-    /** Whether {@code slot} is drawn now: of the view shown, and of the hold page shown. */
-    private boolean inSight(Slot slot) {
-        return shows(slot) && slot.isActive();
     }
 
     @Override
@@ -172,41 +166,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     }
 
     private boolean noteShown() {
-        if (note == null || menu.refusal().isPresent()) {
-            return false;
-        }
-        if (noteSlot == PodMovedPayload.ANY_SLOT) {
-            return true;
-        }
-        // The loose-ore warning outranks a line about another hold page.
-        return !inSight(menu.getSlot(noteSlot)) && !(onAnotherPage(noteSlot) && looseOreAboard());
-    }
-
-    /** Whether menu slot {@code slot} is a hold slot of a page not shown. */
-    private boolean onAnotherPage(int slot) {
-        Slot at = menu.getSlot(slot);
-        return menu.isHold(at) && at.getContainerSlot() / PodMenu.HOLD_WINDOW != menu.page();
-    }
-
-    /** What the note says. In the narrow parts view no page number shows, so there a hold page points to its tab. */
-    private String noteText() {
-        Component line = Objects.requireNonNull(note, "a note to say");
-        if (narrow && view == View.PARTS && noteSlot != PodMovedPayload.ANY_SLOT && onAnotherPage(noteSlot)) {
-            int page = menu.getSlot(noteSlot).getContainerSlot() / PodMenu.HOLD_WINDOW + 1;
-            line = Component.translatable("screen.deepcharter.pod.to_hold_page_tab", page);
-        }
-        return line.getString();
-    }
-
-    /** A reason and where the rest went, when both are to be said: a full store, or a wreck's fuel slot. */
-    @Override
-    protected String refusalText(Component refusal) {
-        boolean elsewhere = note != null && noteSlot != PodMovedPayload.ANY_SLOT && onAnotherPage(noteSlot);
-        return elsewhere ? refusal.getString() + " " + noteText() : refusal.getString();
-    }
-
-    private boolean looseOreAboard() {
-        return menu.seated() && packHoldsOre();
+        // No line hides the loose-ore warning.
+        return (narrow || swapNote) && note != null && menu.refusal().isEmpty() && !looseOreShown();
     }
 
     /** Whether what {@code part} holds is drawn now: the wide layout draws both. */
@@ -229,13 +190,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         for (int i = 0; i < PodLining.rackSlots(); i++) {
             place(menu.rackSlot(i), View.PARTS, new Spot(PodMenu.FUEL_X + i * SLOT, NARROW_RACK_Y));
         }
-        for (Slot slot : menu.slots) {
-            if (menu.isHold(slot)) {
-                int window = slot.getContainerSlot() % PodMenu.HOLD_WINDOW;
-                int x = PACK_X + window % PodMenu.HOLD_COLUMNS * SLOT;
-                int y = PodMenu.PARTS_Y + window / PodMenu.HOLD_COLUMNS * SLOT;
-                place(slot, View.CARGO, new Spot(x, y));
-            }
+        for (int i = 0; i < PodMenu.HOLD_WINDOW; i++) {
+            int x = PACK_X + i % PodMenu.HOLD_COLUMNS * SLOT;
+            place(menu.holdSlot(i), View.CARGO, new Spot(x, PodMenu.PARTS_Y + i / PodMenu.HOLD_COLUMNS * SLOT));
         }
         for (int i = 0; i < PodLining.HOPPER_SLOTS; i++) {
             int x = NARROW_STORES_X + i % NARROW_STORES_COLUMNS * SLOT;
@@ -343,7 +300,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
 
     /** Whether the message line says what loose ore costs: from a seat, with ore in the pack and no refusal to show. */
     private boolean looseOreShown() {
-        return menu.refusal().isEmpty() && !noteShown() && looseOreAboard();
+        return menu.seated() && menu.refusal().isEmpty() && packHoldsOre();
     }
 
     @Override
@@ -470,7 +427,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                     tuning.phosphorColor());
         }
         if (noteShown()) {
-            String said = noteText().toUpperCase(Locale.ROOT);
+            String said = Objects.requireNonNull(note, "shown").getString().toUpperCase(Locale.ROOT);
             wrappedText(graphics, said, topPos + messageTop(), tuning.phosphorColor());
         }
         if (looseOreShown()) {

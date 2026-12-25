@@ -7,7 +7,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
-import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -44,7 +44,7 @@ import net.minecraft.world.item.Items;
  * Client GameTest for #2365, on a real window resized under the open pod screen: the same clicks with the real cursor
  * leave the server's pod the same in the wide layout and in the narrow one (shift-clicks into the hold, the hopper and
  * back, and a stack put on the hold's second page), and a resize either way moves no item, the one on the cursor
- * included. It also holds what the screen says of a shift-click into the view or the hold page not shown.
+ * included. It also holds what the narrow layout says of a shift-click into the view not shown.
  */
 public class PodScreenNarrowClientTest implements FabricClientGameTest {
     /** The default window, and the smallest, both at GUI scale 2. */
@@ -68,7 +68,7 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
             String narrow = clicked(context, singleplayer, true);
             require(wide.equals(narrow), "the same clicks should leave the same pod: wide " + wide + ", " + narrow);
             saysWhatWentOutOfView(context, singleplayer);
-            saysWhichPageTookTheStack(context, singleplayer);
+            saysWhatASwapUsedUp(context, singleplayer);
         }
     }
 
@@ -298,68 +298,52 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #2412: with page 1 full, a shift-click lands on page 2, which the message line names in either layout while the
-     * page is not on show: by its tab where no page number shows, and after the reason when a wreck's fuel slot passed
-     * the stack by. A swapped part is said by a click and by a shift-click, in either layout.
+     * #2412: a part swapped by a shift-click or by a click is said in either layout, its slot in view or not. With ore
+     * in a seated pilot's pack the loose-ore warning stays in its place.
      */
-    private static void saysWhichPageTookTheStack(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    private static void saysWhatASwapUsedUp(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         clearPack(singleplayer);
         int id = FittedPods.stage(context, singleplayer, PodRegistry.BADGER);
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = player(server);
-            PodEntity pod = PodScreenLayoutClientTest.pod(player, id);
-            for (int i = 0; i < PodMenu.HOLD_WINDOW; i++) {
-                pod.cargo().setAt(pod, HoldReason.BY_HAND, i, new ItemStack(Items.STICK, 64));
-            }
-        });
         PodScreen screen = FittedPods.openScreen(context, singleplayer, id);
-        Component toPageTwo = Component.translatable("screen.deepcharter.pod.to_hold_page", 2);
-        Component toTab = Component.translatable("screen.deepcharter.pod.to_hold_page_tab", 2);
+        Component swapped = Component.translatable(
+                "screen.deepcharter.pod.swapped", Component.translatable("item.deepcharter.part_drill"), 2, 1);
         for (boolean narrow : new boolean[] {false, true}) {
             resize(context, screen, narrow);
-            give(context, singleplayer, screen, Items.TORCH);
-            shiftFromPack(context, singleplayer, screen, Items.TORCH);
-            says(context, screen, narrow ? toTab : toPageTwo);
             for (boolean shift : new boolean[] {false, true}) {
-                swapsAndSaysSo(context, singleplayer, screen, id, shift);
+                swapsIn(context, singleplayer, screen, id, shift);
+                says(context, screen, swapped);
             }
         }
-        context.clickScreenButton("CARGO");
-        turnPage(context, singleplayer, screen, ">", 1);
-        saysNot(context, screen, toPageTwo);
-        require(
-                context.computeOnClient(
-                        client -> screen.getMenu().holdSlot(0).getItem().getCount() == 2),
-                "page 2 should show both torches in its first slot");
-        turnPage(context, singleplayer, screen, "<", 0);
         resize(context, screen, false);
+        PodScreenLayoutClientTest.close(context);
 
         singleplayer.getServer().runOnServer(server -> {
-            PodEntity pod = PodScreenLayoutClientTest.pod(player(server), id);
-            pod.damageHull(pod.maxHull());
+            ServerPlayer player = player(server);
+            player.startRiding(PodScreenLayoutClientTest.pod(player, id));
         });
         ClientWait.until(
                 context,
-                "the wreck on the client",
-                client -> ClientSession.player(client).level().getEntity(id) instanceof PodEntity pod
-                        && Wrecks.isWreck(pod));
-        give(context, singleplayer, screen, Items.COAL);
-        shiftFromPack(context, singleplayer, screen, Items.COAL);
+                "the pilot seated",
+                client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
+        PodScreen seated = FittedPods.openScreen(context, singleplayer, id);
+        give(context, singleplayer, seated, GOLDIUM);
+        swapsIn(context, singleplayer, seated, id, true);
         says(
                 context,
-                screen,
-                Component.translatable("deepcharter.pod.screen.refusal.wreck_short")
-                        .append(" ")
-                        .append(toPageTwo));
+                seated,
+                Component.translatable(
+                        "screen.deepcharter.pod.loose", Math.round(LooseOreTuning.DEFAULT.weightFactor())));
+        saysNot(context, seated, swapped);
         PodScreenLayoutClientTest.close(context);
-        singleplayer
-                .getServer()
-                .runOnServer(server ->
-                        PodScreenLayoutClientTest.pod(player(server), id).discard());
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            player.stopRiding();
+            PodScreenLayoutClientTest.pod(player, id).discard();
+        });
     }
 
     /** A tier 2 drill unit over a fitted tier 1 drill, by a shift-click or by a click of the unit on the slot. */
-    private static void swapsAndSaysSo(
+    private static void swapsIn(
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
             PodScreen screen,
@@ -395,11 +379,6 @@ public class PodScreenNarrowClientTest implements FabricClientGameTest {
                     screen,
                     context.computeOnClient(client -> screen.getMenu().partSlot(ComponentTrack.DRILL)));
         }
-        says(
-                context,
-                screen,
-                Component.translatable(
-                        "screen.deepcharter.pod.swapped", Component.translatable("item.deepcharter.part_drill"), 2, 1));
     }
 
     private static Component fitted(String part) {

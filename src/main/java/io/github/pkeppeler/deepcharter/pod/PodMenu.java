@@ -24,7 +24,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
@@ -65,8 +64,8 @@ import org.jspecify.annotations.Nullable;
  *       room. The gauge reads the tank.</li>
  *   <li><b>Hopper and rack.</b> The blocks the drill mined, which take only {@code deepcharter:waste_rock} up to the
  *       hopper's limit, and slag brick up to the rack's (#2274). Both are the {@link PodLining} state itself, so the
- *       drill, the processor and two open screens act on the same stacks. A shift-click from the pack fills them
- *       before an empty hold slot, and Q dumps under the pod.</li>
+ *       drill, the processor and two open screens act on the same stacks. A shift-click from the pack tries them before
+ *       the hold, and Q dumps under the pod.</li>
  *   <li><b>Hold.</b> {@link PodCargo}'s slots, a page at a time; anything moves in and out as with a chest, as far as
  *       the cargo bay's size. The slots are the hold itself, not a copy, so two open screens share them. Q on a stack
  *       dumps it under the pod ({@link PodDump}). Ore moves as any item does; in the pack it is loose ore, which costs
@@ -81,12 +80,6 @@ public final class PodMenu extends SlottedMenu {
     public static final int HOLD_WINDOW = 36;
 
     public static final int HOLD_COLUMNS = 9;
-    /**
-     * The hold slots the menu has, a page of them on show (#2412): every one is in the menu, so the client has the
-     * whole hold and predicts a shift-click as the server makes it. More than the largest cargo bay, and than what a
-     * bay that shrank can still hold.
-     */
-    public static final int HOLD_SLOTS = 4 * HOLD_WINDOW;
     /** Part slots in each row. */
     public static final int PART_COLUMNS = 7;
     /**
@@ -144,9 +137,7 @@ public final class PodMenu extends SlottedMenu {
     /** The data slot of the hold's size, as the server sends it. */
     public static final int CAPACITY = 0;
 
-    /** The data slot of how many hold slots the hold's contents reach. */
-    public static final int REACH_SLOTS = 1;
-
+    private static final int REACH_SLOTS = 1;
     private static final int OCCUPIED = 2;
     private static final int FUEL_TENTHS = 3;
     private static final int TANK_TENTHS = 4;
@@ -191,7 +182,7 @@ public final class PodMenu extends SlottedMenu {
 
     private final Map<ComponentTrack, RuleSlot> partSlots = new EnumMap<>(ComponentTrack.class);
     private final RuleSlot fuelSlot;
-    private final RuleSlot[] holdSlots = new RuleSlot[HOLD_SLOTS];
+    private final RuleSlot[] holdSlots = new RuleSlot[HOLD_WINDOW];
     private final Container strongbox;
     private final RuleSlot[] strongboxSlots = new RuleSlot[PodStrongbox.SLOTS];
     private final Container hopper;
@@ -234,7 +225,7 @@ public final class PodMenu extends SlottedMenu {
             this.data = new ServerData(own);
         } else {
             this.fuel = new SimpleContainer(1);
-            this.hold = new SimpleContainer(HOLD_SLOTS);
+            this.hold = new SimpleContainer(HOLD_WINDOW);
             this.strongbox = new SimpleContainer(PodStrongbox.SLOTS);
             this.hopper = new SimpleContainer(PodLining.HOPPER_SLOTS);
             this.rack = new SimpleContainer(PodLining.rackSlots());
@@ -261,10 +252,9 @@ public final class PodMenu extends SlottedMenu {
         for (int i = 0; i < rackSlots.length; i++) {
             rackSlots[i] = addRuleSlot(rack, i, RACK_X + i * SLOT_SIZE, RACK_Y, rackRule(i));
         }
-        for (int i = 0; i < HOLD_SLOTS; i++) {
-            int window = i % HOLD_WINDOW;
-            int x = HOLD_X + window % HOLD_COLUMNS * SLOT_SIZE;
-            int y = INVENTORY_Y + window / HOLD_COLUMNS * SLOT_SIZE;
+        for (int i = 0; i < HOLD_WINDOW; i++) {
+            int x = HOLD_X + i % HOLD_COLUMNS * SLOT_SIZE;
+            int y = INVENTORY_Y + i / HOLD_COLUMNS * SLOT_SIZE;
             holdSlots[i] = addRuleSlot(hold, i, x, y, holdRule(i));
         }
         for (int i = 0; i < PodStrongbox.SLOTS; i++) {
@@ -363,10 +353,10 @@ public final class PodMenu extends SlottedMenu {
         return offhandSlot;
     }
 
-    /** Hold slot {@code window} of the page shown, counted from the top left. */
+    /** Hold slot {@code index} of the page shown, counted from the top left. */
     // test-seam: a test clicks a hold slot by its place on the page, as the player sees it; the screen draws all slots
-    public RuleSlot holdSlot(int window) {
-        return holdSlots[page() * HOLD_WINDOW + window];
+    public RuleSlot holdSlot(int index) {
+        return holdSlots[index];
     }
 
     /** Strongbox slot {@code index} (#1878), counted from the left. */
@@ -470,7 +460,7 @@ public final class PodMenu extends SlottedMenu {
 
     /** How many pages the hold takes, at least one. */
     public int pages() {
-        return Math.clamp((shown() + HOLD_WINDOW - 1) / HOLD_WINDOW, 1, HOLD_SLOTS / HOLD_WINDOW);
+        return Math.max(1, (shown() + HOLD_WINDOW - 1) / HOLD_WINDOW);
     }
 
     /** The litres in the tank, in tenths. */
@@ -739,12 +729,15 @@ public final class PodMenu extends SlottedMenu {
         return Optional.empty();
     }
 
-    private SlotRule holdRule(int index) {
-        return SlotRule.of(stack -> true, stack -> Component.empty()).checked(stack -> holdRefusal(index));
+    private SlotRule holdRule(int window) {
+        return SlotRule.of(stack -> true, stack -> Component.empty()).checked(stack -> holdRefusal(window));
     }
 
-    /** Why hold slot {@code index} takes nothing now: past the bay's size, a full bay, or no hold to put it in. */
-    private Optional<Component> holdRefusal(int index) {
+    /**
+     * Why hold slot {@code window} of the page takes nothing now: past the bay's size, a full bay, or no hold to put it
+     * in.
+     */
+    private Optional<Component> holdRefusal(int window) {
         if (server.isPresent()) {
             PodEntity own = server.get().pod();
             if (own.isRemoved()) {
@@ -754,29 +747,18 @@ public final class PodMenu extends SlottedMenu {
                 return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.hold_unreadable"));
             }
         }
-        if (index >= capacity()) {
+        if (holdIndex(window) >= capacity()) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.past_the_bay", capacity()));
         }
-        // Counted from the slots, which a predicted click has already changed, not from the synced count.
-        if (hold.getItem(index).isEmpty() && filled(hold) >= capacity()) {
+        if (hold.getItem(window).isEmpty() && occupied() >= capacity()) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.hold_full", capacity()));
         }
         return Optional.empty();
     }
 
-    private static int filled(Container container) {
-        int filled = 0;
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            if (!container.getItem(i).isEmpty()) {
-                filled++;
-            }
-        }
-        return filled;
-    }
-
-    /** Whether hold slot {@code slot} is on the page shown. */
-    private boolean onPage(Slot slot) {
-        return slot.getContainerSlot() / HOLD_WINDOW == page();
+    /** The hold slot that slot {@code window} of the page shows. */
+    private int holdIndex(int window) {
+        return page() * HOLD_WINDOW + window;
     }
 
     /** Whether the screen was opened from a seat, so the pack's ore is loose ore. */
@@ -841,53 +823,16 @@ public final class PodMenu extends SlottedMenu {
         return Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good");
     }
 
-    /**
-     * A shift-click from the pack (#2412): first onto what is started in the fuel, hopper and rack slots and on the hold
-     * page shown, then into those slots while empty, then onto what is started on the other pages, then into empty slots
-     * of the page shown and last of the others. So what lies on a page out of sight takes nothing from an empty slot
-     * with a job.
-     */
-    @Override
-    protected List<Pass> shiftClickPasses() {
-        List<RuleSlot> jobs = ruleSlots().stream().filter(slot -> !isHold(slot)).toList();
-        List<RuleSlot> shown = ruleSlots().stream()
-                .filter(slot -> isHold(slot) && onPage(slot))
-                .toList();
-        List<RuleSlot> others = ruleSlots().stream()
-                .filter(slot -> isHold(slot) && !onPage(slot))
-                .toList();
-        return List.of(
-                new Pass(Stream.concat(jobs.stream(), shown.stream()).toList(), true),
-                new Pass(jobs, false),
-                new Pass(others, true),
-                new Pass(shown, false),
-                new Pass(others, false));
-    }
-
     /** A full hold says so, as a click on an empty slot of it does. */
     @Override
     protected Optional<Component> noRoom(ItemStack stack) {
-        return PartUnits.trackOf(stack).isEmpty() && filled(hold) >= capacity()
+        return PartUnits.trackOf(stack).isEmpty() && occupied() >= capacity()
                 ? Optional.of(Component.translatable("deepcharter.pod.screen.refusal.hold_full", capacity()))
                 : Optional.empty();
     }
 
-    @Override
-    protected boolean reached(RuleSlot slot) {
-        return isHold(slot) ? slot.getContainerSlot() < shown() : super.reached(slot);
-    }
-
-    /** A double click gathers from the page on show, as it did when the menu had no other hold slot. */
-    @Override
-    public boolean canTakeItemForPickAll(ItemStack carried, Slot slot) {
-        return !(isHold(slot) && !onPage(slot)) && super.canTakeItemForPickAll(carried, slot);
-    }
-
     /**
-     * No click acts on a hold slot of a page not shown: vanilla's shift double-click sends one for each matching slot
-     * of the menu.
-     *
-     * <p>A unit put on a filled part slot, by a click, a number key or a shift-click from the pack, fits over the part
+     * A unit put on a filled part slot, by a click, a number key or a shift-click from the pack, fits over the part
      * there by the rules of using it on the pod, or is refused with their reason (#2412). The vanilla rules would do
      * nothing: the slot is locked.
      */
@@ -897,9 +842,6 @@ public final class PodMenu extends SlottedMenu {
             return false;
         }
         Slot clicked = slots.get(index);
-        if (isHold(clicked) && !onPage(clicked)) {
-            return true;
-        }
         ItemStack unit = switch (input) {
             case PICKUP -> getCarried();
             case SWAP ->
@@ -967,7 +909,7 @@ public final class PodMenu extends SlottedMenu {
         if (isStrongbox(slot)) {
             return strongboxShown();
         }
-        return !isHold(slot) || (onPage(slot) && slot.getContainerSlot() < shown());
+        return !isHold(slot) || holdIndex(slot.getContainerSlot()) < shown();
     }
 
     // ---- changes ----
@@ -1022,40 +964,30 @@ public final class PodMenu extends SlottedMenu {
             kept = null;
         }
         int toHold = countOf(hold, sent) - held;
-        boolean outOfSight = server.isPresent()
-                && !before.isEmpty()
-                && tellMoved(server.get().player(), before);
+        if (server.isPresent() && !before.isEmpty()) {
+            tellMoved(server.get().player(), before);
+        }
         // A shift-click past a store's limit, or fuel a wreck's slot passes by, goes on to the hold: say so, on the
         // server, which tells the client.
         if (server.isEmpty() || toHold <= 0) {
             return;
         }
-        // With the rest on a page out of sight, the reason is short: the screen writes the page after it.
-        @Nullable String reason = null;
         if (sent.is(PodFuelItems.TAG) && pod.map(Wrecks::isWreck).orElse(false)) {
-            reason = outOfSight ? "deepcharter.pod.screen.refusal.wreck_short" : null;
-            if (!outOfSight) {
-                tell(player, PodFuel.wreckRefusal());
-            }
+            tell(player, PodFuel.wreckRefusal());
         } else if (SlagBrick.isWasteRock(sent)
                 && hopperShown()
                 && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()) {
-            reason = "deepcharter.pod.screen.refusal." + (outOfSight ? "overflow_short" : "overflow");
+            tell(player, Component.translatable("deepcharter.pod.screen.refusal.overflow"));
         } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= PodLiningTuning.DEFAULT.brickCapacity()) {
-            reason = "deepcharter.pod.screen.refusal." + (outOfSight ? "rack_overflow_short" : "rack_overflow");
-        }
-        if (reason != null) {
-            tell(player, Component.translatable(reason));
+            tell(player, Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
         }
     }
 
     /**
-     * Tells the client where the click put something, from what each typed slot held {@code before} it: the first hold
-     * page not on show, or else the first slot that gained in the order the menu has them. A click that filled none
-     * says nothing, nor does a swapped part here: {@link #swap} says it. True when something went to a page not on show.
+     * Tells the client the first typed slot that gained something since {@code before}, in the order a shift-click
+     * tries them. A click that filled none says nothing, nor does a swapped part here: {@link #swap} says it.
      */
-    private boolean tellMoved(ServerPlayer player, List<ItemStack> before) {
-        Optional<RuleSlot> first = Optional.empty();
+    private void tellMoved(ServerPlayer player, List<ItemStack> before) {
         for (int i = 0; i < before.size(); i++) {
             RuleSlot slot = ruleSlots().get(i);
             ItemStack now = slot.getItem();
@@ -1064,19 +996,10 @@ public final class PodMenu extends SlottedMenu {
             if (!now.isEmpty()
                     && (!same || now.getCount() > was.getCount())
                     && !(slot.container == parts && !was.isEmpty())) {
-                if (isHold(slot) && !onPage(slot)) {
-                    Component line = Component.translatable(
-                            "screen.deepcharter.pod.to_hold_page", slot.getContainerSlot() / HOLD_WINDOW + 1);
-                    sendMoved(player, slot.index, line);
-                    return true;
-                }
-                if (first.isEmpty()) {
-                    first = Optional.of(slot);
-                }
+                movedLine(slot, now).ifPresent(line -> sendMoved(player, slot.index, line));
+                return;
             }
         }
-        first.ifPresent(slot -> movedLine(slot, slot.getItem()).ifPresent(line -> sendMoved(player, slot.index, line)));
-        return false;
     }
 
     /** What to say of a shift-click that put {@code now} in {@code slot}. */
@@ -1125,7 +1048,7 @@ public final class PodMenu extends SlottedMenu {
                 PodDump.dumpStrongboxSlot(own, slot.getContainerSlot(), count);
             }
         } else if (own.cargo().isReadable()) {
-            PodDump.dumpSlot(own, slot.getContainerSlot(), count);
+            PodDump.dumpSlot(own, holdIndex(slot.getContainerSlot()), count);
         }
     }
 
@@ -1225,19 +1148,25 @@ public final class PodMenu extends SlottedMenu {
      * i}. It hands out the hold's own stacks, so a click changes the hold and nothing else; a pod that is gone shows
      * nothing.
      */
-    private record HoldView(PodEntity owner) implements Container {
+    private final class HoldView implements Container {
+        private final PodEntity owner;
+
+        HoldView(PodEntity owner) {
+            this.owner = owner;
+        }
+
         private boolean gone() {
             return owner.isRemoved();
         }
 
         @Override
         public int getContainerSize() {
-            return HOLD_SLOTS;
+            return HOLD_WINDOW;
         }
 
         @Override
         public boolean isEmpty() {
-            for (int i = 0; i < HOLD_SLOTS; i++) {
+            for (int i = 0; i < HOLD_WINDOW; i++) {
                 if (!getItem(i).isEmpty()) {
                     return false;
                 }
@@ -1246,28 +1175,30 @@ public final class PodMenu extends SlottedMenu {
         }
 
         @Override
-        public ItemStack getItem(int index) {
-            return gone() ? ItemStack.EMPTY : owner.cargo().liveStackAt(index);
+        public ItemStack getItem(int window) {
+            return gone() ? ItemStack.EMPTY : owner.cargo().liveStackAt(holdIndex(window));
         }
 
         @Override
-        public ItemStack removeItem(int index, int count) {
-            return gone() ? ItemStack.EMPTY : owner.cargo().removeAt(owner, HoldReason.BY_HAND, index, count);
+        public ItemStack removeItem(int window, int count) {
+            return gone()
+                    ? ItemStack.EMPTY
+                    : owner.cargo().removeAt(owner, HoldReason.BY_HAND, holdIndex(window), count);
         }
 
         @Override
-        public ItemStack removeItemNoUpdate(int index) {
-            ItemStack there = getItem(index);
+        public ItemStack removeItemNoUpdate(int window) {
+            ItemStack there = getItem(window);
             if (!there.isEmpty()) {
-                owner.cargo().setLiveAt(owner, HoldReason.BY_HAND, index, ItemStack.EMPTY);
+                owner.cargo().setLiveAt(owner, HoldReason.BY_HAND, holdIndex(window), ItemStack.EMPTY);
             }
             return there;
         }
 
         @Override
-        public void setItem(int index, ItemStack stack) {
+        public void setItem(int window, ItemStack stack) {
             if (!gone() && owner.cargo().isReadable()) {
-                owner.cargo().setLiveAt(owner, HoldReason.BY_HAND, index, stack);
+                owner.cargo().setLiveAt(owner, HoldReason.BY_HAND, holdIndex(window), stack);
             }
         }
 
