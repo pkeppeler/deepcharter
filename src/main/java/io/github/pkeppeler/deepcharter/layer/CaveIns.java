@@ -349,7 +349,6 @@ public final class CaveIns {
     public static void hangBolt(ServerLevel level, BlockPos roof) {
         BlockPos cell = roof.below();
         level.setBlock(cell, LayerBlocks.ROOF_BOLT.defaultBlockState(), Block.UPDATE_ALL);
-        // PLACEHOLDER sound until the sound pass.
-        level.playSound(null, cell, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1.0F, 0.8F);
+        level.playSound(null, cell, DeepSound.CAVE_IN_BOLT.event(), SoundSource.BLOCKS);
     }
 }

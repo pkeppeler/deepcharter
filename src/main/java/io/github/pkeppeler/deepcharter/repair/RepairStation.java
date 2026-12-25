@@ -181,7 +181,7 @@ public final class RepairStation {
         } else {
             EngineSoot.service(pod, quote.get().litres());
         }
-        Consumables.play(pod, DeepSound.REPAIR_NANOBOTS);
+        Consumables.play(pod, DeepSound.REPAIR_SCRAPE);
         return Optional.empty();
     }
 

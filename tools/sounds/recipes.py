@@ -649,10 +649,11 @@ def _tick(rng, length, band, tau):
     return dsp.times(dsp.filt(dsp.noise(rng, count), "bp", band, 2.0), dsp.decay(count, tau))
 
 
-def _world(out, tail, wet):
-    """A creature's sound at a place: a small room, the same signal in both channels (MONO below)."""
+def _world(out, tail, wet, level=0.7):
+    """A sound at a place: a small room, the same signal in both channels (MONO below). A mono file comes out 3 dB over its recipe
+    (ffmpeg adds the two channels), so at 0.7 its peak is at full scale."""
     roomed = dsp.fade(dsp.reverb(out, tail, wet), 0.0, tail / 2)
-    return dsp.normalize(Clip(roomed, list(roomed)), 0.7)
+    return dsp.normalize(Clip(roomed, list(roomed)), level)
 
 
 # A worn desk bell: its partials are a little out of true, as an old brass bell's are.
@@ -935,6 +936,229 @@ def air_low():
     return dsp.normalize(dsp.widen(dsp.fade(out, 0.0, 0.1), 4), 0.6)
 
 
+# The bin's plate: a thin steel tray, its partials far out of tune and gone in a few hundredths of a second.
+STEEL_BIN = ((1.0, 1.0, 0.045), (1.58, 0.6, 0.035), (2.83, 0.4, 0.022), (4.1, 0.2, 0.012))
+
+
+def _ore_drop(seed, bin_hz, stone_hz, bounce):
+    """A piece of ore dropping into the hold's steel bin (#1700): the stone's knock, the tray's short ring, and one smaller bounce
+    `bounce` seconds later."""
+    rng = random.Random(seed)
+    out = [0.0] * dsp.seconds(0.3)
+    ring = dsp.seconds(0.2)
+    for at, level in ((0.0, 1.0), (bounce, 0.4)):
+        _place(out, at, dsp.times(_brass(ring, bin_hz, STEEL_BIN), _soft(ring, 0.001)), 0.6 * level)
+        _place(out, at, _stone(rng, stone_hz, 0.012), 0.8 * level)
+    return dsp.normalize(_same(dsp.fade(dsp.filt(out, "lp", 4500, 0.7), 0.0, 0.08)), 0.6)
+
+
+def ore_drop_1():
+    return _ore_drop(1700, 640, 310, 0.075)
+
+
+def ore_drop_2():
+    return _ore_drop(1701, 700, 270, 0.092)
+
+
+def ore_drop_3():
+    return _ore_drop(1702, 590, 340, 0.064)
+
+
+def ore_drop_4():
+    return _ore_drop(1703, 665, 290, 0.108)
+
+
+def cargo_full():
+    """More load than the rotor can lift (#1700): the weight comes down on its stop, a dull thud on timber and steel, and the frame
+    creaks once under it. A stop, not an alarm: no pitch held, nothing bright."""
+    rng = random.Random(1704)
+    out = [0.0] * dsp.seconds(0.55)
+    count = dsp.seconds(0.4)
+    _place(out, 0.0, dsp.times(_thump(rng, count, 105, 0.07), _soft(count, 0.002)), 1.0)
+    _place(out, 0.0, dsp.times(_brass(count, 236, ((1.0, 1.0, 0.07), (1.49, 0.7, 0.05), (2.6, 0.35, 0.03))), _soft(count, 0.002)), 0.5)
+    _place(out, 0.13, _creak(1705, 0.35, (420, 300), (60, 30), 6).left[: dsp.seconds(0.4)], 0.35)
+    return dsp.normalize(_same(dsp.fade(dsp.filt(out, "lp", 1100, 0.7), 0.0, 0.12)), 0.62)
+
+
+def roof_bolt():
+    """A roof bolt driven home (#1700): the rod scrapes up its hole, two blows seat it, the second shorter and higher as the rock takes
+    hold, and the plate rattles still."""
+    rng = random.Random(1706)
+    out = [0.0] * dsp.seconds(0.75)
+    count = dsp.seconds(0.14)
+    scrape = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 900, 1700), 2.0), dsp.swell(count, 1.0))
+    _place(out, 0.0, scrape, 0.5)
+    blow = dsp.seconds(0.4)
+    for at, freq, level in ((0.14, 410, 1.0), (0.33, 465, 0.85)):
+        rod = _brass(blow, freq, ((1.0, 1.0, 0.05), (2.76, 0.6, 0.035), (5.4, 0.25, 0.018)))
+        _place(out, at, dsp.times(rod, _soft(blow, 0.001)), 0.6 * level)
+        _place(out, at, _thump(rng, blow, 130, 0.035), 0.8 * level)
+    for at, level in ((0.4, 0.25), (0.45, 0.16), (0.49, 0.1)):
+        _place(out, at, _tick(rng, 0.04, 1500, 0.006), level)
+    return _world(out, 0.3, 0.2, level=0.6)
+
+
+def scanner_ping():
+    """The sonar's ping (#1700): the transducer's relay closes, one plain tone goes out, sagging a little as it dies, and the rock
+    hands a fainter copy back. One tone and its echo, where the return gauge's chime is two struck bells."""
+    rng = random.Random(1707)
+    out = [0.0] * dsp.seconds(1.3)
+    _place(out, 0.0, _tick(rng, 0.03, 1300, 0.005), 0.35)
+    count = dsp.seconds(0.9)
+    sag = [905 - 25 * i / count for i in range(count)]
+    phases = dsp.phase_of(sag)
+    tone = _hit([math.sin(p) + 0.18 * math.sin(2 * p) for p in phases], 0.16, 0.006)
+    _place(out, 0.02, tone, 0.8)
+    _place(out, 0.44, dsp.filt(tone, "lp", 900, 0.7), 0.22)
+    return _world(dsp.fade(out, 0.002, 0.0), 0.5, 0.25, level=0.33)
+
+
+def ui_confirm():
+    """A terminal takes note (#1700): a relay pulls in, its contact settles, and one low, soft tone of the terminal's voice (`_blips`)
+    answers. One tone, where a purchase climbs three."""
+    rng = random.Random(1708)
+    out = [0.0] * dsp.seconds(0.32)
+    _place(out, 0.0, _tick(rng, 0.03, 1500, 0.005), 1.0)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.12), 190, 0.02), 0.45)
+    _place(out, 0.035, _tick(rng, 0.03, 2100, 0.003), 0.45)
+    count = dsp.seconds(0.2)
+    tone = dsp.fade([math.tanh(2 * v) for v in dsp.sine(count, 523.25)], 0.008, 0.12)
+    _place(out, 0.07, tone, 0.3)
+    return dsp.normalize(_same(dsp.fade(dsp.filt(out, "lp", 3500, 0.7), 0.002, 0.03)), 0.35)
+
+
+def transmission_incoming():
+    """A transmission comes in (#1700): the tape reel's relay drops, the carrier hisses up, and a teleprinter's two tones chatter
+    a line of it. Longer than Hal's click and hum, and busy where his is still."""
+    rng = random.Random(1709)
+    out = [0.0] * dsp.seconds(0.95)
+    _place(out, 0.0, _tick(rng, 0.04, 1200, 0.008), 1.0)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.15), 150, 0.03), 0.5)
+    count = dsp.seconds(0.85)
+    hiss = dsp.fade(dsp.filt(dsp.noise(rng, count), "bp", 1400, 0.8), 0.06, 0.2)
+    _place(out, 0.05, hiss, 0.16)
+    # Eighteen marks and spaces, 36 ms each. The phase runs on through a change of tone, so none clicks.
+    marks = "101101001011001101"
+    unit = dsp.seconds(0.036)
+    freqs = [620.0 if marks[i // unit] == "1" else 790.0 for i in range(len(marks) * unit)]
+    keyed = dsp.fade([math.tanh(1.5 * math.sin(p)) for p in dsp.phase_of(freqs)], 0.015, 0.05)
+    _place(out, 0.16, keyed, 0.3)
+    _place(out, 0.88, _tick(rng, 0.04, 1500, 0.005), 0.5)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 3000, 0.7), 0.002, 0.02), 5), 0.25)
+
+
+def pad_ride():
+    """The pad's ride (#1700): clamps close on the pod, a winding motor hauls up to speed and is let go, the air brake dumps, and the
+    clamps open. Machinery from end to end. It is heard where the ride starts and where it ends."""
+    rng = random.Random(1710)
+    out = [0.0] * dsp.seconds(1.7)
+    clamp = dsp.seconds(0.35)
+    jaw = dsp.times(_brass(clamp, 300, ((1.0, 1.0, 0.07), (2.3, 0.6, 0.045), (3.9, 0.35, 0.03))), _soft(clamp, 0.001))
+    for at, level in ((0.0, 0.8), (0.09, 0.6), (1.42, 0.5)):
+        _place(out, at, jaw, 0.6 * level)
+        _place(out, at, _thump(rng, clamp, 85, 0.05), level)
+    # The motor: a buzz of low harmonics climbing for a second, its gear teeth growling, cut as the clutch lets go.
+    count = dsp.seconds(1.15)
+    climb = [60 + 150 * math.pow(min(1.0, i / dsp.seconds(0.95)), 1.6) for i in range(count)]
+    phases = dsp.phase_of(climb)
+    motor = [math.sin(p) + 0.6 * math.sin(2 * p) + 0.45 * math.sin(3 * p) + 0.3 * math.sin(5 * p) for p in phases]
+    teeth = [0.7 + 0.3 * math.sin(p / 4) for p in phases]
+    load = [min(1.0, i / dsp.seconds(0.5)) for i in range(count)]
+    _place(out, 0.12, dsp.fade(dsp.times(dsp.times(motor, teeth), load), 0.02, 0.18), 0.32)
+    # The air brake.
+    gust = dsp.seconds(0.45)
+    air = dsp.filt(dsp.filt(dsp.noise(rng, gust), "hp", 900, 0.7), "lp", 3200, 0.7)
+    _place(out, 1.08, _hit(air, 0.11, 0.015), 0.6)
+    return _world(dsp.fade(out, 0.002, 0.0), 0.4, 0.2, level=0.6)
+
+
+def refuel():
+    """Fuel going in (#1700): the nozzle knocks into the filler neck, a hand pump throws four strokes with the fuel slopping after each,
+    and the nozzle clicks off."""
+    rng = random.Random(1711)
+    out = [0.0] * dsp.seconds(1.65)
+    neck = dsp.seconds(0.2)
+    spout = dsp.times(_brass(neck, 480, ((1.0, 1.0, 0.03), (2.6, 0.5, 0.02), (4.7, 0.25, 0.012))), _soft(neck, 0.001))
+    _place(out, 0.0, spout, 0.6)
+    _place(out, 0.0, _thump(rng, neck, 160, 0.03), 0.6)
+    for stroke in range(4):
+        at = 0.16 + 0.3 * stroke
+        count = dsp.seconds(0.28)
+        surge = dsp.filt(dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 380, 720), 1.1), "lp", 1600, 0.7)
+        _place(out, at, dsp.times(surge, dsp.swell(count, 1.2)), 1.5)
+        _place(out, at, _thump(rng, dsp.seconds(0.15), 120, 0.035), 0.45)
+        for _ in range(5):
+            slop = _bubble(rng.uniform(220, 520), rng.uniform(0.014, 0.026), rng.uniform(1.2, 1.6))
+            _place(out, at + rng.uniform(0.08, 0.28), slop, rng.uniform(0.15, 0.35))
+    _place(out, 1.45, _tick(rng, 0.04, 1700, 0.006), 0.9)
+    _place(out, 1.45, spout, 0.25)
+    return _world(dsp.fade(out, 0.002, 0.0), 0.25, 0.12, level=0.6)
+
+
+def nanobots():
+    """Hull nanobots at work (#1700): a swarm of small tools, picks, files and ratchets, on thin plate. They come on, crowd in and thin
+    out. No single blow stands out, so it is never one hammer on an anvil."""
+    rng = random.Random(1712)
+    length = 1.3
+    out = [0.0] * dsp.seconds(length)
+    for _ in range(85):
+        at = (rng.random() + rng.random()) / 2 * (length - 0.12)
+        level = rng.uniform(0.25, 0.6)
+        _place(out, at, _tick(rng, 0.03, rng.uniform(1100, 3000), rng.uniform(0.002, 0.005)), level)
+        tap = dsp.seconds(0.05)
+        plate = _brass(tap, rng.uniform(700, 1900), ((1.0, 1.0, 0.009), (2.4, 0.4, 0.005)))
+        _place(out, at, dsp.times(plate, _soft(tap, 0.001)), level * 0.4)
+    # Two ratchets run through the swarm.
+    for start, gap, band in ((0.22, 0.027, 1500), (0.7, 0.033, 1250)):
+        for tooth in range(10):
+            _place(out, start + gap * tooth, _tick(rng, 0.02, band, 0.003), 0.45)
+    return _world(dsp.filt(out, "lp", 4500, 0.7), 0.2, 0.15, level=0.43)
+
+
+def hull_crash():
+    """The hull taking a blow (#1700): plate buckles with a deep, dead boom, the frame groans out of tune, and what was loose in the
+    cab rattles down. `PodCues` plays it lower and louder the harder the hit."""
+    rng = random.Random(1713)
+    out = [0.0] * dsp.seconds(1.1)
+    count = dsp.seconds(0.9)
+    _place(out, 0.0, _sub(count, 120, 48, 0.12, 0.002), 1.0)
+    crunch = dsp.filt(dsp.noise(rng, count), "lp", 1300, 0.7)
+    _place(out, 0.0, _hit(crunch, 0.045, 0.001), 1.6)
+    plate = _brass(count, 172, ((1.0, 1.0, 0.16), (1.41, 0.8, 0.13), (2.23, 0.6, 0.1), (3.37, 0.4, 0.07), (5.13, 0.25, 0.04)))
+    buckle = [0.75 + 0.25 * v for v in dsp.sine(count, 27)]
+    _place(out, 0.004, dsp.times(dsp.times(plate, buckle), _soft(count, 0.002)), 0.5)
+    for n in range(9):
+        at = 0.14 + 0.07 * n + 0.04 * rng.random()
+        level = 0.3 * (1 - n / 10)
+        _place(out, at, _tick(rng, 0.03, rng.uniform(900, 2200), 0.005), level)
+        _place(out, at, _stone(rng, rng.uniform(240, 600), 0.01), level * 0.7)
+    return _world(dsp.shape(dsp.scale(out, 0.5), 2.5), 0.4, 0.2, level=0.64)
+
+
+def _rasp():
+    """One rasp of the reed in the helmet, thin and dry (#1700). Smaller than the cab's buzzers, and one reed where theirs are two that
+    grate."""
+    count = dsp.seconds(0.16)
+    phases = dsp.phase_of([520.0] * count)
+    reed = [math.tanh(4 * (math.sin(p) + 0.5 * math.sin(2 * p) + 0.4 * math.sin(3 * p))) for p in phases]
+    chopped = dsp.times(reed, [0.75 + 0.25 * v for v in dsp.sine(count, 62)])
+    return dsp.fade(dsp.filt(dsp.filt(chopped, "hp", 420, 0.7), "lp", 3800, 0.7), 0.004, 0.04)
+
+
+def suit_warning():
+    """The suit's reserve runs low (#1700): one rasp."""
+    return dsp.normalize(_same(_rasp()), 0.62)
+
+
+def suit_critical():
+    """The suit's reserve is nearly gone (#1700): two rasps close together. `SuitTicker` plays it once a second, and drawn out and low when
+    the reserve is spent."""
+    out = [0.0] * dsp.seconds(0.37)
+    for at in (0.0, 0.2):
+        _place(out, at, _rasp(), 1.0)
+    return dsp.normalize(_same(out), 0.64)
+
+
 RECIPES = {
     "pod/cab_leak": cab_leak,
     "pod/air_low": air_low,
@@ -993,6 +1217,21 @@ RECIPES = {
     "creature/retained_dread_loop": retained_dread_loop,
     "find_set/place": find_set_place,
     "find_set/complete": find_set_complete,
+    "cargo/collect_1": ore_drop_1,
+    "cargo/collect_2": ore_drop_2,
+    "cargo/collect_3": ore_drop_3,
+    "cargo/collect_4": ore_drop_4,
+    "cargo/full": cargo_full,
+    "layer/roof_bolt": roof_bolt,
+    "scanner/ping": scanner_ping,
+    "ui/confirm": ui_confirm,
+    "transmission/incoming": transmission_incoming,
+    "terminal/pad_ride": pad_ride,
+    "fuel/refuel": refuel,
+    "repair/nanobots": nanobots,
+    "pod/crash": hull_crash,
+    "suit/warning": suit_warning,
+    "suit/critical": suit_critical,
 }
 
 # Recipes the game plays at a place in the world: written as mono Vorbis, because Minecraft attenuates and pans mono sounds only. Their
@@ -1021,6 +1260,20 @@ MONO = frozenset(
         "town/breaker",
         "town/lamps",
         "ambient/layer_1_creak",
+        "cargo/collect_1",
+        "cargo/collect_2",
+        "cargo/collect_3",
+        "cargo/collect_4",
+        "cargo/full",
+        "layer/roof_bolt",
+        "scanner/ping",
+        "ui/confirm",
+        "terminal/pad_ride",
+        "fuel/refuel",
+        "repair/nanobots",
+        "pod/crash",
+        "suit/warning",
+        "suit/critical",
     }
 )
 

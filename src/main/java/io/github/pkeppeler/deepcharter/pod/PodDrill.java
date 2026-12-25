@@ -326,6 +326,9 @@ public final class PodDrill {
                 } else {
                     OreRegistry.typeOf(state.getBlock()).ifPresent(ore -> {
                         if (pod.cargo().isReadable()) {
+                            if (pod.cargoUsed() >= stats.cargoSlots()) {
+                                PodCues.oreLost(pod);
+                            }
                             pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(ore));
                         } else {
                             pod.cargo().logDiscardedOre(pod);

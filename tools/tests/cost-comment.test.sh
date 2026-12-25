@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests the comment-only exemption of the cost gate (check_cost_pair in tools/lib/pr-body-checks.sh, #2219, ADR 0247) over
+# Tests the exemptions of the cost gate (check_cost_pair in tools/lib/pr-body-checks.sh): comment-only Java (#2219, ADR 0247)
+# and biome keys no generating chunk reads (#2442, tools/cost_inert.py), over
 # real git: a bare "origin" with refs/pull/7/head, a clone, a PR branch whose worldgen changes are comments, code, a rename,
-# a deleted or added file, JSON, or something tools/semantic_diff.py cannot parse. A stub gh answers the compare. Never
+# a deleted or added file, JSON, biomes, or something tools/semantic_diff.py cannot parse. A stub gh answers the compare. Never
 # talks to GitHub.
 # Usage: tools/tests/cost-comment.test.sh
 set -euo pipefail
@@ -82,6 +83,7 @@ gate() {
     check_cost_pair 2>&1
   ) || rc=$?
 }
+line() { echo "Cost pair ($measured): every band within, 10 pairs against ${base:0:12}"; }
 allowed() { if [[ $rc -eq 0 ]]; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi; }
 refused() { # refused <name> <part of the reason>
   if [[ $rc -eq 1 && $out == *"$2"* ]]; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi
@@ -222,8 +224,78 @@ gate "" "$fill"
 refused "a tool that answers nothing: asks for the run" "did not answer 'comment-only'"
 tools=$real_tools
 
+# --- biome keys no generating chunk reads (#2442) ---
+biome=src/main/resources/data/deepcharter/worldgen/biome/b.json
+# biome_json <water colour> <feature> [<extra attribute>]
+biome_json() {
+  printf '{"attributes": {"minecraft:visual/fog_color": "%s"%s}, "effects": {"water_color": "%s"}, "features": [["%s"]]}\n' \
+    "$1" "${3:-}" "$1" "$2"
+}
+git checkout -q -B biomes "$base" && mkdir -p "$(dirname "$biome")" && biome_json '#111111' a >"$biome" && git add -A && git commit -qm biome
+git push -qf origin biomes:main
+plain=$base
+base=$(git rev-parse HEAD)
+note="NOTE: PR #7 owes no cost pair"
+noted() { if [[ $rc -eq 0 && $out == "$note"*"$biome"*"does not read"* && $out != *$'\n'* ]]; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi; }
+
+branch && biome_json '#222222' a >"$biome" && publish
+gate "" "$biome"
+noted "biome: a colour change owes no line and says so in one line"
+
+branch && printf '{"features": [["a"]],\n "effects": {"water_color": "#111111"},\n "attributes": {"minecraft:visual/fog_color": "#111111"}}\n' >"$biome" && publish
+gate "" "$biome"
+noted "biome: a reordered file owes no line"
+
+branch && biome_json '#222222' a >"$biome" && comment "$fill" && publish
+gate "" "$biome" "$fill"
+noted "biome: a colour change beside comment-only Java owes no line"
+
+branch && biome_json '#111111' b >"$biome" && publish
+gate "" "$biome"
+refused "biome: a feature change asks for the run" "\`features\` differs"
+
+branch && biome_json '#222222' b >"$biome" && publish
+gate "" "$biome"
+refused "biome: a colour and a feature change ask for the run" "\`features\` differs"
+
+branch && biome_json '#111111' a ', "minecraft:gameplay/natural_mob_spawns": {}' >"$biome" && publish
+gate "" "$biome"
+refused "biome: an attribute off the list asks for the run" "natural_mob_spawns\` differs"
+
+branch && biome_json '#222222' a >"${biome%b.json}new.json" && publish
+gate "" "${biome%b.json}new.json"
+refused "biome: an added biome asks for the run" "added, removed, renamed"
+
+branch && git rm -q "$biome" && publish
+gate "" "$biome"
+refused "biome: a removed biome asks for the run" "added, removed, renamed"
+
+branch && git mv "$biome" "${biome%b.json}c.json" && publish
+gate "" "$biome:${biome%b.json}c.json"
+refused "biome: a renamed biome asks for the run" "added, removed, renamed"
+
+branch && printf '{"features": [\n' >"$biome" && publish
+gate "" "$biome"
+refused "biome: unreadable JSON asks for the run" "unreadable JSON"
+
+branch && biome_json '#222222' a >"$biome" && printf '{"a": 2}\n' >"$data" && publish
+gate "" "$biome"
+refused "biome: another worldgen file GitHub's list leaves out still counts" "not a Java file"
+
+branch && code "$fill" && publish
+measured=$head
+biome_json '#222222' a >"$biome" && publish after
+echo "$biome" >"$COMPARE"
+gate "$(line)" "$fill" "$biome"
+note="NOTE: PR #7 needs no new cost pair for the changes since $measured"
+noted "after the run: a colour commit keeps the measurement, and says so"
+biome_json '#222222' b >"$biome" && publish later
+gate "$(line)" "$fill" "$biome"
+refused "after the run: a feature commit voids it" "changed after it"
+base=$plain
+git push -qf origin "$base:main" && git fetch -q origin
+
 # --- commits after the measured sha ---
-line() { echo "Cost pair ($measured): every band within, 10 pairs against ${base:0:12}"; }
 branch && code "$fill" && publish
 measured=$head
 comment "$fill" && publish after
