@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.IntBinaryOperator;
+import java.util.function.IntConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,6 +36,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -148,10 +150,10 @@ public class CrashedLanderTest {
         return LanderBlocks.is(state) || state.is(SurfaceBlocks.SALVAGE_CRATE);
     }
 
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE)
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = SEEDS + 10)
     public void everySeedHasAPlaceInTheYardClearOfTheRoadThePadAndTheTown(GameTestHelper helper) {
-        int seenWell = 0;
-        for (int seed = 0; seed < SEEDS; seed++) {
+        int[] seenWell = {0};
+        forEachSeed(helper, SEEDS, seed -> {
             Land land = Land.of(helper.getLevel(), seed, Optional.empty());
             CrashSite site = placedClear(helper, land, seed);
             int stretch = seenFrom(site, land.centre(), land.ground());
@@ -162,24 +164,30 @@ public class CrashedLanderTest {
                     stretch,
                     mostOff(land, site));
             expect(helper, stretch >= LEAST_SEEN, "seed %s: only %s blocks of road have it in sight", seed, stretch);
-            seenWell += stretch >= SEEN_FOR ? 1 : 0;
+            seenWell[0] += stretch >= SEEN_FOR ? 1 : 0;
+        });
+        helper.runAfterDelay(SEEDS + 1, () -> {
+            expect(helper, seenWell[0] >= SEEDS / 2, "only %s of %s seeds show it for long", seenWell[0], SEEDS);
+            helper.succeed();
+        });
+    }
+
+    /** A seed a tick: each takes about a second, which every test of the batch would wait for at once. */
+    private static void forEachSeed(GameTestHelper helper, int seeds, IntConsumer body) {
+        for (int i = 0; i < seeds; i++) {
+            int seed = i;
+            helper.runAfterDelay(1 + seed, () -> body.accept(seed));
         }
-        expect(helper, seenWell >= SEEDS / 2, "only %s of %s seeds show it to a walker for long", seenWell, SEEDS);
-        helper.succeed();
     }
 
     /** The widest margin a pad is graded, on every side at once, still leaves it a place, in sight or not. */
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE)
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = SEEDS + 10)
     public void theWidestMarginStillLeavesItAPlaceClearOfTheMargin(GameTestHelper helper) {
         ColonyEdge.Side side =
                 new ColonyEdge.Side(ColonyTuning.DEFAULT.edgeMarginCap(), ColonyTuning.DEFAULT.edgeWobble());
-        for (int seed = 0; seed < SEEDS / 2; seed++) {
-            placedClear(
-                    helper,
-                    Land.of(helper.getLevel(), seed, Optional.of(new ColonyEdge.Margins(side, side, side, side))),
-                    seed);
-        }
-        helper.succeed();
+        Optional<ColonyEdge.Margins> widest = Optional.of(new ColonyEdge.Margins(side, side, side, side));
+        forEachSeed(helper, SEEDS / 2, seed -> placedClear(helper, Land.of(helper.getLevel(), seed, widest), seed));
+        helper.runAfterDelay(SEEDS / 2 + 1, helper::succeed);
     }
 
     /**
@@ -600,6 +608,55 @@ public class CrashedLanderTest {
             expect(helper, planks >= round && planks <= 3 * round, "%s crates gave %s planks", round, planks);
             helper.succeed();
         });
+    }
+
+    /** A crate can be the last thing a part of the hull stands on, and the hull does not hang when it goes. */
+    @GameTest
+    public void theHullComesDownWhenTheCrateUnderItGoes(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(3, 0, 3), SurfaceBlocks.REGOLITH_ROCK);
+        helper.setBlock(new BlockPos(3, 1, 3), SurfaceBlocks.SALVAGE_CRATE);
+        for (int x = 3; x < 6; x++) {
+            helper.setBlock(new BlockPos(x, 2, 3), LanderBlocks.HULL);
+        }
+        breakByHand(helper, new BlockPos(3, 1, 3));
+        helper.runAfterDelay(10, () -> {
+            for (int x = 3; x < 6; x++) {
+                expect(helper, helper.getBlockState(new BlockPos(x, 2, 3)).isAir(), "the hull hangs at %s", x);
+            }
+            helper.succeed();
+        });
+    }
+
+    /** Crates by themselves come down where the wreck lies, and stay as a player stacked them anywhere else. */
+    @GameTest
+    public void aCrateAloneFallsAtTheCrashSiteAndStaysInAPlayersStack(GameTestHelper helper) {
+        BlockPos stack = new BlockPos(1, 1, 3);
+        BlockPos wreck = new BlockPos(5, 1, 3);
+        for (BlockPos foot : List.of(stack, wreck)) {
+            helper.setBlock(foot.below(), SurfaceBlocks.REGOLITH_ROCK);
+            helper.setBlock(foot, SurfaceBlocks.SALVAGE_CRATE);
+            helper.setBlock(foot.above(), SurfaceBlocks.SALVAGE_CRATE);
+        }
+        MinecraftServer server = helper.getLevel().getServer();
+        CrashSiteData here = CrashSiteData.TYPE.constructor().get();
+        BlockPos at = helper.absolutePos(wreck.below());
+        here.choose(new CrashSite(at, false, List.of(BoundingBox.fromCorners(at, at))));
+        WorldData.with(server, CrashSiteData.TYPE, here, () -> {
+            breakByHand(helper, stack);
+            breakByHand(helper, wreck);
+            LanderBlocks.settle(server);
+        });
+        helper.runAfterDelay(10, () -> {
+            expect(helper, !helper.getBlockState(stack.above()).isAir(), "a player's stack came down");
+            expect(helper, helper.getBlockState(wreck.above()).isAir(), "a crate of the wreck hangs");
+            helper.succeed();
+        });
+    }
+
+    private static void breakByHand(GameTestHelper helper, BlockPos pos) {
+        MockPlayer mock = MockPlayers.join(helper, "hand-" + pos.getX());
+        mock.player().setGameMode(GameType.SURVIVAL);
+        mock.player().gameMode.destroyBlock(helper.absolutePos(pos));
     }
 
     /** One break takes the panel round it and no more, and the rest, which still stands, stays. */

@@ -74,6 +74,9 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
     /** The road's levelled ground either side of its middle, from which its banks rise a block a column. */
     private static final int ROAD_HALF = 5;
 
+    /** The furrow is dug no deeper than this under the foot. */
+    private static final int DEPTH = 5;
+
     /** The heaps of a fallen hull's salvage: this far east of its foot, and this far toward the road. */
     private static final List<Integer> HEAPS_EAST = List.of(-3, 0, 3);
 
@@ -91,6 +94,11 @@ public record CrashSite(BlockPos foot, boolean mirrored, List<BoundingBox> areas
     /** Whether the column of {@code pos} is ground the wreck stands on. */
     public boolean covers(BlockPos pos) {
         return areas.stream().anyMatch(area -> area.intersects(pos.getX(), pos.getZ(), pos.getX(), pos.getZ()));
+    }
+
+    /** Whether {@code pos} is in the wreck's own space: over its ground, and not in a cave under it. */
+    public boolean holds(BlockPos pos) {
+        return covers(pos) && pos.getY() >= foot.getY() - DEPTH;
     }
 
     /**

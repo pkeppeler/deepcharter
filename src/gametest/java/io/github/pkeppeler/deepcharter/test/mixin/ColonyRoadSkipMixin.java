@@ -18,7 +18,7 @@ public abstract class ColonyRoadSkipMixin {
             method = {"haulRoadPlan", "crashSitePlan"},
             at = @At("HEAD"),
             cancellable = true)
-    private static void deepcharter$leaveTheRoadOut(CallbackInfoReturnable<Optional<?>> cir) {
+    private static void deepcharter$leaveTheRoadAndTheLanderOut(CallbackInfoReturnable<Optional<?>> cir) {
         if (System.getProperty("fabric.client.gametest") != null && !HaulRoadPins.built) {
             cir.setReturnValue(Optional.empty());
         }

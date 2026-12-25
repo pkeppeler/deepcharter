@@ -37,6 +37,14 @@ final class SalvageCrateBlock extends HorizontalDirectionalBlock {
                 .setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
+    /** A crate can be the last thing that holds up a part of the crashed lander. */
+    @Override
+    protected void affectNeighborsAfterRemoval(
+            BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        LanderFall.disturbed(level, pos);
+    }
+
     /** Only {@link LanderFall} schedules one: a crate in the crashed lander comes down with it. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {

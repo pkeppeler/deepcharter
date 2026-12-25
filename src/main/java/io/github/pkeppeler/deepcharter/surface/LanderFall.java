@@ -93,7 +93,7 @@ final class LanderFall {
         ServerLifecycleEvents.SERVER_STOPPING.register(LanderFall::settle);
     }
 
-    /** A block of the wreck went from {@code pos}: what it held up is looked at when the tick ends. */
+    /** A block of the wreck, or a crate, went from {@code pos}: what it held up is looked at when the tick ends. */
     static void disturbed(ServerLevel level, BlockPos pos) {
         DISTURBED
                 .computeIfAbsent(level.dimension(), key -> new LinkedHashSet<>())
@@ -137,9 +137,11 @@ final class LanderFall {
         Set<BlockPos> seen = new HashSet<>();
         for (BlockPos from : gone) {
             for (BlockPos next : around(from)) {
-                if (LanderBlocks.is(level.getBlockState(next)) && !seen.contains(next)) {
+                if (partOfTheWreck(level.getBlockState(next)) && !seen.contains(next)) {
                     List<BlockPos> part = joined(level, next, seen);
-                    if (part.size() < MOST_BLOCKS && part.stream().noneMatch(pos -> stands(level, pos))) {
+                    if (part.size() < MOST_BLOCKS
+                            && isTheWreck(level, part)
+                            && part.stream().noneMatch(pos -> stands(level, pos))) {
                         letGo(level, part);
                     }
                 }
@@ -166,6 +168,17 @@ final class LanderFall {
             }
         }
         return part;
+    }
+
+    /**
+     * Whether {@code part} is of the lander or the mast. Crates by themselves are only where the wreck came down:
+     * anywhere else they are a player's own or the yard's, and stay as they were stacked.
+     */
+    private static boolean isTheWreck(ServerLevel level, List<BlockPos> part) {
+        return part.stream().anyMatch(pos -> LanderBlocks.is(level.getBlockState(pos)))
+                || CrashSite.of(level.getServer())
+                        .filter(site -> site.holds(part.getFirst()))
+                        .isPresent();
     }
 
     private static boolean partOfTheWreck(BlockState state) {
