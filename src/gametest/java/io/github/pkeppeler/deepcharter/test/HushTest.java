@@ -933,17 +933,17 @@ public class HushTest {
                 arena -> {
                     digger[0] = arena.person("HushDigger", 9, 0);
                     pod[0] = arena.pod(PodRegistry.PROSPECTOR, -9, 0);
-                    arena.level().setBlockAndUpdate(arena.floor().offset(10, 0, 0), Blocks.STONE.defaultBlockState());
+                    arena.level().setBlockAndUpdate(arena.floor().offset(10, 0, 0), Blocks.DIRT.defaultBlockState());
                     arena.wake();
                 },
                 arena -> {
                     switch (arena.ticks()) {
                         case 100 -> {
                             expect(helper, arena.lobe().depth() == 0, "nothing sounds yet: %s", arena.lobe());
-                            digger[0]
-                                    .player()
-                                    .gameMode
-                                    .destroyBlock(arena.floor().offset(10, 0, 0));
+                            BlockPos block = arena.floor().offset(10, 0, 0);
+                            // Dirt: no hand breaks rock down here.
+                            boolean broken = digger[0].player().gameMode.destroyBlock(block);
+                            expect(helper, broken, "the digger breaks the dirt");
                         }
                         case 130 -> {
                             depth[0] = arena.lobe().depth();
