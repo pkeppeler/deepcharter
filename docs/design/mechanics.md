@@ -4510,7 +4510,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **The part.** The upgrade terminal sells the slag rack (`brick_rack`) for $600: 48 bricks in two slots of 24, where the stock rack has one. A Mole takes it. The ore processor fills it like the stock one, so all 32 bricks of a full hopper go to the pod and none to the pack.
 
-**Why one tier.** A second adds mostly weight, and about 20 minutes to layer 2: [ADR 0258](../adr/0258-the-larger-slag-rack-has-one-tier-because-a-second-only-adds-weight.md).
+**Why one tier.** A second only adds weight, and 25 minutes or more to layer 2: [ADR 0258](../adr/0258-the-larger-slag-rack-has-one-tier-because-a-second-only-adds-weight.md).
 
 **Trade-off.** Each brick weighs 0.2, so a full larger rack weighs 9.6, about as much as the ore a stock Mole can lift. A pilot can carry fewer.
 
