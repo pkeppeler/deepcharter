@@ -273,7 +273,7 @@ class Motion(unittest.TestCase):
                 self.assertEqual(flare, sorted(flare[:top]) + sorted(flare[top:], reverse=True), "one flash at the pop")
 
     def test_the_swell_starts_at_rest_and_only_grows(self):
-        for ident, bone in (("jellyfish", "bell"), ("sac", "body"), ("chain", "link_0")):
+        for ident, bone in (("jellyfish", "bell"), ("sac", "body"), ("chain", "root")):
             with self.subTest(form=ident):
                 swell = animation(ident, "swell")
                 self.assertEqual(3.0, swell["animation_length"], "the three seconds of the tell")
@@ -457,14 +457,17 @@ class ChainMotion(unittest.TestCase):
             self.assertLess(max(abs(middle[0]), abs(middle[2])), box.width / 4, str(layers))
             self.assertLess(abs(middle[1] - box.hang - box.height / 2), box.height / 4, str(layers))
 
-    def test_the_chain_lights_up_link_by_link_from_the_head(self):
-        halos = [animation("chain", "swell")["bones"][f"halo_{i}"]["scale"] for i in self.LINKS]
-        half = [min(float(t) for t, v in halo.items() if v[0] > (1 + chain.FLARED) / 2) for halo in halos]
-        self.assertEqual(sorted(half), half)
-        self.assertGreater(half[-1] - half[0], 1.2, "it is seen to run down the chain")
-        self.assertGreater(halos[0]["0.300"][0], 1.0, "the head shows it at once")
-        sizes = [v[0] for _, v in sorted(animation("chain", "swell")["bones"]["link_7"]["scale"].items())]
-        self.assertEqual(sorted(sizes), sizes)
+    def test_a_bulge_of_light_runs_down_the_chain_from_the_head(self):
+        swell = animation("chain", "swell")["bones"]
+        for part, (most, left) in (("link", chain.LINK), ("halo", chain.HALO)):
+            sizes = [{float(t): v[0] for t, v in swell[f"{part}_{i}"]["scale"].items()} for i in self.LINKS]
+            crests = [max(held, key=held.get) for held in sizes]
+            self.assertEqual(sorted(crests), crests, f"{part}: link after link")
+            self.assertGreater(crests[-1] - crests[0], 1.5, "it is seen to run")
+            self.assertGreater(sizes[0][0.3], 1.0, "the head shows it at once")
+            for i in self.LINKS:
+                self.assertGreater(max(sizes[i].values()), kit.lerp(1, most, 0.8), f"{part} {i} swells as it passes")
+                self.assertAlmostEqual(left, sizes[i][3.0], delta=0.01, msg=f"{part} {i} is a light of its own at the end")
 
     def test_a_swollen_chain_reaches_no_further_than_a_third_past_its_rest(self):
         held = {name: bone for name, bone in bones("chain").items() if not name.startswith("halo_")}

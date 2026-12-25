@@ -196,7 +196,9 @@ public class DrifterClientTest implements FabricClientGameTest {
         Vec3 box = server.computeOnServer(minecraftServer -> {
             Drifter drifter = TestEntities.require(level(minecraftServer), id, Drifter.class);
             drifter.hurtServer(
-                    level(minecraftServer), level(minecraftServer).damageSources().explosion(null, null), 100f);
+                    level(minecraftServer),
+                    level(minecraftServer).damageSources().explosion(null, null),
+                    100f);
             require(drifter.hasBurst(), "the chain did not burst when it was shot");
             return drifter.position();
         });

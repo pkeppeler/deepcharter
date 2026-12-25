@@ -32,12 +32,11 @@ FEELER_RUNS = (9.0, 8.5, 7.0)
 FEELER_WIDTHS = (1.4, 1.05, 0.8)
 # Drawn, the chain runs straight back and a little down from its head.
 TAUT = kit.unit((0.0, -0.3, 1.0))
-# How much wider and flatter than at rest a full swell curls the chain, so that it reaches no further for being larger;
-# and how large it makes the whole, and each link and each halo in it.
-CURL = 0.18
-GROWN = 1.12
-SWOLLEN = 1.23
-FLARED = 1.25
+# How large a full swell makes the whole chain; and the size each link and each halo in it grows to as the light passes,
+# and the one it keeps.
+GROWN = 1.2
+LINK = (1.28, 1.06)
+HALO = (1.5, 1.1)
 FEELER_TURNS = ((0.85, 0.55, 0.15), (0.55, 0.3, -0.25), (-0.15, -0.8, -0.7))
 
 
@@ -238,14 +237,12 @@ def swung(way, aside, up):
     return (math.cos(pitch) * math.sin(yaw), math.sin(pitch), math.cos(pitch) * math.cos(yaw))
 
 
-def ways(pull=0.0, wave=None, curl=0.0):
-    """The way each link runs on: at rest, `pull` of the way to taut, or in an S that is `curl` wider and flatter. `wave`
-    is the moment of a turn, degrees aside and degrees up: it starts at the head, is one whole chain long and swings
-    wider towards the tail."""
+def ways(pull=0.0, wave=None):
+    """The way each link runs on: at rest, or `pull` of the way to taut. `wave` is the moment of a turn, degrees aside and
+    degrees up: it starts at the head, is one whole chain long and swings wider towards the tail."""
     held = []
     for i in range(BULBS):
         way = kit.unit(tuple(kit.lerp(a, b, pull) for a, b in zip(run_on(i)[0], TAUT)))
-        way = kit.unit((way[0] * (1 + curl), way[1] * (1 - curl), way[2]))
         if wave:
             u, aside, up = wave
             phase, wide = 2 * math.pi * (u - i / BULBS), 0.45 + 0.55 * i / (BULBS - 1)
@@ -307,34 +304,31 @@ def animations(period, pull, aside, up, bob, flap):
     return kit.animation(period, bones)
 
 
-def lit(t, i):
-    """How far link i has lit up and swollen at t of the swell: one after another, from the head to the tail."""
-    # The head shows it from the first tick.
-    return kit.smooth((t - 0.085 * i) / 0.4) if i else min(1.0, t / 0.4)
+def lit(t, i, most, left):
+    """The size of link i, or of its halo, at t of the swell: a bulge of light runs down the chain, from the head, which
+    shows it from the first tick. A link grows to `most` as it passes and keeps `left`, so that at the end each is a light
+    of its own."""
+    start = 0.09 * i
+    up = kit.smooth((t - start) / 0.2) if i else min(1.0, t / 0.2)
+    return kit.lerp(kit.lerp(1, most, up), left, kit.smooth((t - start - 0.2) / 0.17))
 
 
 def swell():
-    """The wave stops and the chain recoils into a tighter curl; then link after link swells and its halo flares, from
-    the head down, while the whole of it grows a little."""
+    """The wave stops and the chain recoils into its S; then light runs down it, link after link, while the whole of it
+    grows."""
     seconds = kit.SWELL_SECONDS
-
-    def held(t):
-        return ways(curl=CURL * (0.6 * kit.smooth(t / 0.15) + 0.4 * t))
-
     bones = {
         kit.LOOPS: {"scale": kit.keys(seconds, lambda t: (1 - kit.smooth(t / 0.1),) * 3)},
-        "root": {
-            "position": kit.keys(seconds, lambda t: centred(held(t))),
-            "scale": kit.keys(seconds, lambda t: (kit.lerp(1, GROWN, kit.swelling(t)),) * 3),
-        },
-        "veil": {"rotation": kit.keys(seconds, lambda t: (22 * lit(t, 0), 0, 0))},
+        "root": {"scale": kit.keys(seconds, lambda t: (kit.lerp(1, GROWN, kit.swelling(t)),) * 3)},
+        "veil": {"rotation": kit.keys(seconds, lambda t: (22 * kit.smooth(t), 0, 0))},
     }
     for i in range(BULBS):
-        bones[f"bulb_{i}"] = {"rotation": kit.keys(seconds, lambda t, i=i: turned(i, held(t)))}
-        bones[f"link_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (kit.lerp(1, SWOLLEN, lit(t, i)),) * 3)}
-        bones[f"halo_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (kit.lerp(1, FLARED, lit(t, i)),) * 3)}
+        # It only has to be named for its loop to be stilled.
+        bones[f"bulb_{i}"] = {"rotation": kit.keys(seconds, lambda t: (0, 0, 0))}
+        bones[f"link_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (lit(t, i, *LINK),) * 3)}
+        bones[f"halo_{i}"] = {"scale": kit.keys(seconds, lambda t, i=i: (lit(t, i, *HALO),) * 3)}
     for name, sign, _ in feelers():
-        bones[name] = {"rotation": kit.keys(seconds, lambda t, s=sign: (-14 * lit(t, 0), 0, -14 * s * lit(t, 0)))}
+        bones[name] = {"rotation": kit.keys(seconds, lambda t, s=sign: (-7 * kit.smooth(t), 0, -7 * s * kit.smooth(t)))}
     return kit.swell(bones)
 
 
