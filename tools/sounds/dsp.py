@@ -38,7 +38,7 @@ class Clip:
 
 
 def _pcm(value):
-    # A normalized peak lands half way between two steps, where the last digit libm rounds would pick the step.
+    # A normalized peak can land half way between two steps, where the last digit libm rounds would pick the step.
     pcm = round(stable(value * 32767))
     return 32767 if pcm > 32767 else -32767 if pcm < -32767 else pcm
 
