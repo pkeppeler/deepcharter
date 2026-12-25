@@ -69,7 +69,9 @@ public final class PadCountdown {
     static void start(ServerPlayer player, PadTravel.Plan.Trip trip, Supplier<PadTravel.Plan> again) {
         Entity traveller = trip.traveller();
         COUNTS.put(player.getUUID(), new Count(traveller, trip.departFrom(), again));
-        sound((ServerLevel) traveller.level(), traveller.position(), DeepSound.TOWN_BREAKER);
+        Vec3 at = traveller.position();
+        ((ServerLevel) traveller.level())
+                .playSound(null, at.x, at.y, at.z, DeepSound.TOWN_BREAKER.event(), SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
     /** True while {@code player} is counting. */
@@ -179,9 +181,5 @@ public final class PadCountdown {
     private static void tell(Count count, Component line) {
         // action-bar: message.deepcharter.pad.count
         PadTravel.riders(count.traveller).toList().forEach(person -> person.sendOverlayMessage(line));
-    }
-
-    private static void sound(ServerLevel level, Vec3 at, DeepSound sound) {
-        level.playSound(null, at.x, at.y, at.z, sound.event(), SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 }
