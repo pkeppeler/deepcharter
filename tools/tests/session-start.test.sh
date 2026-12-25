@@ -6,6 +6,7 @@
 # worktree-agent-* branch line, the one-line warning for a handoff that breaks the rules, the new-playtest-issues line,
 # and the stalled-work lines (orphaned branches, stale drafts, a stale handoff; #1852) inside the hook's time budget.
 # Usage: tools/tests/session-start.test.sh
+# repo-lint: not-run its hook cases take about 55 s
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"
@@ -264,9 +265,8 @@ check "no note when every read succeeds" no "$(has 'mergeability not read')"
 out=$(LIMITS_JSON='{}' OPEN_MODE=fail run_hook)
 check "open PR fetch failure is noted" yes "$(has '(could not fetch PRs)')"
 
-# The playtest line: the count of playtest-feedback issues past the skill's marker. The marker is read from the skill.
+# The playtest line: the count of playtest-feedback issues past the skill's marker. The marker is read from the skill (playtest-marker.test.sh checks it).
 marker=$(sed -n 's/^Learned through playtest-feedback issue: #\([0-9][0-9]*\).*/\1/p' "$root/.claude/skills/player-experience/SKILL.md")
-check "the skill carries a marker the hook can read" yes "$([[ $marker =~ ^[0-9]+$ ]] && echo yes || echo no)"
 out=$(LIMITS_JSON='{}' PLAYTEST_OUT=3 run_hook)
 check "new playtest issues get one line" yes "$(has '3 new playtest issues: run /refresh-player-experience')"
 out=$(LIMITS_JSON='{}' PLAYTEST_OUT=1 run_hook)
