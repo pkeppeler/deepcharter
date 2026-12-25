@@ -88,6 +88,7 @@ public class ScanMarksScenario extends EvidenceScenario {
             try {
                 open(context, ScannerViewScreen.class);
                 screenshot(context, "scan-marks-plain");
+                frame(context);
                 close(context);
                 singleplayer.getServer().runOnServer(server -> {
                     ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -108,6 +109,7 @@ public class ScanMarksScenario extends EvidenceScenario {
                                 .loading());
                 context.waitTicks(10);
                 screenshot(context, "scan-marks-map");
+                frame(context);
                 context.runOnClient(client -> {
                     ExploredViewScreen map = ClientSession.screen(client, ExploredViewScreen.class);
                     map.enlarge(2);
@@ -115,6 +117,7 @@ public class ScanMarksScenario extends EvidenceScenario {
                 });
                 context.waitTicks(10);
                 screenshot(context, "scan-marks-map-side");
+                frame(context);
                 close(context);
             } finally {
                 release();

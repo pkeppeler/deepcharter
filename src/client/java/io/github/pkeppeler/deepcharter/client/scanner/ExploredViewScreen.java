@@ -793,20 +793,20 @@ public final class ExploredViewScreen extends Screen {
      * bottom edge, as part of it.
      */
     private void liveLines(Pane pane, MapLabels labels, ScanMarks marks) {
-        Optional<ScreenRectangle> extent = scanExtent(pane)
-                .filter(box -> box.overlaps(new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height())));
-        if (pane.plane() != large || extent.isEmpty()) {
+        ScreenRectangle view = new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height());
+        // The part of the scan that is in view, so that a line stays by it however far the map is zoomed in.
+        ScreenRectangle seen = scanExtent(pane).map(view::intersection).orElse(null);
+        if (pane.plane() != large || seen == null) {
             return;
         }
-        int under = extent.get().bottom() + 2 * CLEAR;
-        int inside = extent.get().bottom() - LINE;
+        int under = seen.bottom() + 2 * CLEAR;
+        int inside = seen.bottom() - LINE;
         for (int i = 0; i < marks.lines().size(); i++) {
             ScanMarks.Line line = marks.lines().get(i);
             int width = labels.width(line.text());
-            int first = Math.clamp(
-                    extent.get().left() + 1, pane.left() + 1, Math.max(pane.left() + 1, pane.right() - width - 1));
-            int last = Math.clamp(
-                    extent.get().right() - width, pane.left() + 1, Math.max(pane.left() + 1, pane.right() - width - 1));
+            int room = Math.max(pane.left() + 1, pane.right() - width - 1);
+            int first = Math.clamp(seen.left() + 1, pane.left() + 1, room);
+            int last = Math.clamp(seen.right() - width, pane.left() + 1, room);
             int step = i * LINE;
             if (Stream.of(
                             new ScreenPosition(first, under + step),
@@ -814,7 +814,7 @@ public final class ExploredViewScreen extends Screen {
                             new ScreenPosition(first, inside - step),
                             new ScreenPosition(last, inside - step))
                     .noneMatch(spot -> labels.place(line.text(), spot.x(), spot.y(), line.colour()))) {
-                labels.force(line.text(), first, under + step);
+                labels.write(line.text(), first, inside - step, line.colour());
             }
         }
     }
