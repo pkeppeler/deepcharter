@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.ClientLevelMapAccess;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.ClientPacketListenerAccess;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.MinecraftSeamAccess;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.SeamAcceptPayload;
 import io.github.pkeppeler.deepcharter.layer.SeamChunkPayload;
@@ -29,7 +30,6 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -125,7 +125,7 @@ public final class SeamClient {
         ClientPlayNetworking.registerGlobalReceiver(
                 SeamSwapPayload.TYPE, (payload, context) -> swap(context.client(), payload));
         ClientTickEvents.END_CLIENT_TICK.register(SeamClient::drain);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientDisconnect.onLeave("seam", () -> {
             release();
             preparedDimension = null;
             adopting = null;
