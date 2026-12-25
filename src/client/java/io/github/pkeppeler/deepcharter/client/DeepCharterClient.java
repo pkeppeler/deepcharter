@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.fuel.FuelClientInit;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookClientInit;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarClientInit;
 import io.github.pkeppeler.deepcharter.client.layer.LayerClientInit;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.market.MarketClientInit;
 import io.github.pkeppeler.deepcharter.client.ore.OreClientInit;
 import io.github.pkeppeler.deepcharter.client.outpost.OutpostClientInit;
@@ -35,6 +36,7 @@ public class DeepCharterClient implements ClientModInitializer {
     // new part never edits this class.
     @Override
     public void onInitializeClient() {
+        ClientDisconnect.init();
         BeamClientInit.init();
         CharterClientInit.init();
         ColonyClientInit.init();

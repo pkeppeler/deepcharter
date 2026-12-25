@@ -1,10 +1,10 @@
 package io.github.pkeppeler.deepcharter.client.colony;
 
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetTuning;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetsSyncPayload;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.multiplayer.ClientLevel;
 
@@ -19,7 +19,7 @@ public final class ClientFindSets {
 
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(FindSetsSyncPayload.TYPE, (payload, context) -> last = payload);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> last = FindSetsSyncPayload.NONE);
+        ClientDisconnect.onLeave("find sets", () -> last = FindSetsSyncPayload.NONE);
     }
 
     /** What the scanner adds in {@code level}: the perk, and the vault when it is in this level. */

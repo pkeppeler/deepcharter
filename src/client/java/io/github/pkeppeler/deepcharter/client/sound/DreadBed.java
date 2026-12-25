@@ -1,11 +1,11 @@
 package io.github.pkeppeler.deepcharter.client.sound;
 
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.DreadLevel;
 import io.github.pkeppeler.deepcharter.sound.SoundTuning;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
@@ -30,7 +30,7 @@ public final class DreadBed {
 
     public static void init() {
         ClientTickEvents.START_CLIENT_TICK.register(DreadBed::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientDisconnect.onLeave("dread bed", () -> {
             playing = null;
             heldTicks = 0;
         });

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.handbook;
 
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeUnlocks;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.handbook.HandbookSyncPayload;
 import io.github.pkeppeler.deepcharter.handbook.NotesSyncPayload;
 import io.github.pkeppeler.deepcharter.handbook.ObjectivePayload;
@@ -9,7 +10,6 @@ import io.github.pkeppeler.deepcharter.handbook.OpenNotePayload;
 import io.github.pkeppeler.deepcharter.handbook.PencilSyncPayload;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import java.util.List;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.resources.Identifier;
 
@@ -33,7 +33,7 @@ public final class HandbookClientRegistry {
         ClientPlayNetworking.registerGlobalReceiver(
                 OpenNotePayload.TYPE,
                 (payload, context) -> HandbookScreen.openNoteFromWorld(context.client(), payload.note()));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientDisconnect.onLeave("handbook", () -> {
             ClientHandbook.forget();
             ObjectiveHud.forget();
             HandbookMemory.forgetSession();
