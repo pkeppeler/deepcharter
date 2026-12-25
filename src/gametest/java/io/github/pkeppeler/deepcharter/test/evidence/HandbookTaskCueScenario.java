@@ -89,8 +89,7 @@ public class HandbookTaskCueScenario extends EvidenceScenario {
                     ZOOM_WIDTH,
                     ZOOM_HEIGHT);
 
-            // No step of chapter 1 asks for a counted item since #2218, so the card is read off the made-up chapter
-            // below.
+            // Since #2218 no step of chapter 1 asks for a counted item, so read the made-up chapter's card.
             HandbookScreen wrap = show(context, wrappingPages(), 1);
             Box count = context.computeOnClient(client -> DrawnText.of(wrap).stream()
                     .filter(drawn -> drawn.text().matches("\\d+/\\d+"))

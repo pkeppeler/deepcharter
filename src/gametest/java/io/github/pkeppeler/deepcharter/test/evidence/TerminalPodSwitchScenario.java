@@ -7,8 +7,12 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.TerminalPodSwitchClientTest;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
+import java.util.List;
+import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -36,6 +40,7 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             TerminalPodSwitchClientTest.Scene scene =
                     singleplayer.getServer().computeOnServer(TerminalPodSwitchClientTest::setUp);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
@@ -55,14 +60,13 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
 
             // The pick is the player's active pod: the repair station and the upgrade terminal serve it too, at the
             // default GUI and the smallest.
-            String picked = scene.farName() + "  2/2 >";
             for (int width : WIDTHS) {
                 open(context, scene.station(), RepairStationScreen.class, width);
-                TerminalPodSwitchClientTest.awaitSwitch(context, picked);
+                awaitPicked(context, scene.farName());
                 hold(context);
                 screenshot(context, "repair-station-" + width);
                 open(context, scene.upgrade(), UpgradeScreen.class, width);
-                TerminalPodSwitchClientTest.awaitSwitch(context, picked);
+                awaitPicked(context, scene.farName());
                 hold(context);
                 screenshot(context, "upgrade-terminal-" + width);
             }
@@ -73,6 +77,18 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
             screenshot(context, "ore-processor-holds");
             context.setScreen(() -> null);
         }
+    }
+
+    /** Waits until the switch names {@code pod}, the second of two: a narrow screen's switch leaves the count out. */
+    private static void awaitPicked(ClientGameTestContext context, String pod) {
+        List<String> labels = List.of(pod + "  2/2 >", pod + " >");
+        ClientWait.until(
+                context,
+                "the pod switch naming " + pod,
+                client -> client.gui.screen() != null
+                        && ClientChecks.buttons(Objects.requireNonNull(client.gui.screen())).stream()
+                                .anyMatch(button ->
+                                        labels.contains(button.getMessage().getString())));
     }
 
     /** Opens the terminal at {@code pos} at a GUI of {@code width} by {@link #HEIGHT}, the cursor off the window. */

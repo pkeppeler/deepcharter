@@ -99,9 +99,8 @@ public class UpgradeTierRulesScenario extends EvidenceScenario {
                 hold(context);
                 screenshot(context, "prospector-engine-" + width);
             }
-            // #1507: the scanner's tier 4 row names its price before the refusal (the chassis that takes it, or none
-            // yet), the
-            // gain names its reach, and the note says which tiers wait for a chassis.
+            // #1507: the scanner's tier 4 row names its price before the refusal, and the gain names its reach.
+            // The note says which tiers wait for a chassis.
             for (int width : WIDTHS) {
                 UpgradeScreen screen = open(context, scene, width);
                 context.clickScreenButton("SCANNER  T2");
