@@ -4181,7 +4181,7 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **What it does.** From the operator's seat a right click with an explosive in hand fires it along the operator's view (`ChargeLauncher`). It flies as a thrown thing does, sticks to the first floor or wall and is a loose charge from there ([Explosives without a resting pod](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)): the same site, 2 second fuse, blast and cave-in as a dropped one, and the same things spared (the grained crust, lava, anything built). Ore in the blast is lost, as in every blast. Charges come from the operator's own pack at the store's prices.
 
-**The aim.** The panel names the charge in hand and how many are in the pack, and says READY with the distance, RELOADING, or why the shot would be refused. A mark stands in the view where the charge would land. The server makes the same sum when the button is pressed, so what the panel says is what happens, and a refused shot keeps the charge:
+**The aim.** The panel names the charge in hand and how many are in the pack, and says READY with the distance, RELOADING, or why the shot would be refused. A mark stands in the view where the charge would land. The server makes the same sum when the button is pressed, so what the panel says is what happens, and a refused shot keeps the charge. The one difference: the server also refuses a landing in a chunk that does not tick yet, which the panel cannot know. The launcher's reach lies inside the lowest simulation distance, so that is only a chunk still loading:
 
 | The panel says | When | The cure, on the panel and in the bar |
 |---|---|---|

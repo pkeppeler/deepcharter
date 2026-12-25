@@ -191,7 +191,7 @@ final class TestSiteTable {
 
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
 
-        row("ChargeLauncherTest", 1, 41015, 41065, 64, 19, 5375, 5425);
+        row("ChargeLauncherTest", 1, 41015, 41065, 64, 20, 5375, 5425);
 
         row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
 

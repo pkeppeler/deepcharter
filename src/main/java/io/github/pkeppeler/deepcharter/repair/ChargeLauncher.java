@@ -145,7 +145,7 @@ public final class ChargeLauncher {
                     level.clip(new ClipContext(at, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, operator));
             boolean lands = hit.getType() == HitResult.Type.BLOCK;
             Vec3 end = lands ? hit.getLocation() : next;
-            EntityHitResult struck = strike == null ? struck(level, pod, operator, at, end, margin(tick)) : null;
+            EntityHitResult struck = strike == null ? struck(level, pod, operator, at, end, margin(tick + 1)) : null;
             if (struck != null) {
                 if (!PodCharge.isCreature(struck.getEntity())) {
                     return new Aim(struck.getLocation(), false, Optional.of(Refusal.IN_THE_WAY));
@@ -195,10 +195,12 @@ public final class ChargeLauncher {
     }
 
     /**
-     * How near a flight passes something and strikes it, {@code tick} ticks out ({@code ProjectileUtil.computeMargin}).
+     * How near a flight passes something and strikes it in its {@code age}th tick, from 1 ({@code
+     * ProjectileUtil.computeMargin}). As it grows, a step can start inside the margin of what the last one just missed,
+     * and vanilla then finds no strike: the charge flies on through, and the aim says so.
      */
-    private static float margin(int tick) {
-        return Math.clamp((tick - 2) / MARGIN_TICKS, 0f, STRIKE_MARGIN);
+    private static float margin(int age) {
+        return Math.clamp((age - 2) / MARGIN_TICKS, 0f, STRIKE_MARGIN);
     }
 
     private static ChargeSite site(Consumable charge, BlockHitResult hit) {

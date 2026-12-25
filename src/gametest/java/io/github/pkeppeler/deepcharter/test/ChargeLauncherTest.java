@@ -44,6 +44,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -328,6 +329,10 @@ public class ChargeLauncherTest {
                         List.of("launch_too_close", "launch_roof", "charge_no_company_rock_hand", "not_piloting")) {
                     expectLine(helper, room.thrower(), repairLine(why));
                 }
+                expectLine(
+                        helper,
+                        room.thrower(),
+                        repairLine("launch_no_target", Math.round(LauncherTuning.DEFAULT.reachBlocks())));
                 expect(helper, room.kits().isEmpty(), "a refused shot fires nothing");
                 pod[0].discard();
                 helper.succeed();
@@ -350,6 +355,16 @@ public class ChargeLauncherTest {
                     helper,
                     !ChargeUse.use(operator, Consumable.HULL_NANOBOTS).consumesAction(),
                     "the operator mends no hull from the launcher");
+            // From one corner the room is longer than the reach: a lob to the other is still in the air there.
+            pod[0].setPos(Vec3.atLowerCornerOf(room.cell(-20, 0, POD_Z)));
+            pod[0].positionRider(operator);
+            refused(
+                    helper,
+                    room,
+                    pod[0],
+                    Consumable.DYNAMITE,
+                    operator.getEyePosition().add(44, 14, 40),
+                    ChargeLauncher.Refusal.NO_TARGET);
         });
     }
 
@@ -702,7 +717,7 @@ public class ChargeLauncherTest {
                 room(6),
                 room -> {
                     pod[0] = operate(helper, room);
-                    drifter[0] = drifter(room, Vec3.atBottomCenterOf(room.cell(0, 1, -2)));
+                    drifter[0] = drifter(room, Vec3.atBottomCenterOf(room.cell(0, 1, -3)));
                 },
                 room -> {
                     ServerPlayer operator = room.thrower().player();
@@ -734,6 +749,51 @@ public class ChargeLauncherTest {
                     }
                     expect(helper, room.ticks() <= 5 + 2 * LAND_BUDGET_TICKS, "the charge is still about");
                 });
+    }
+
+    /**
+     * The panel's word on a strike holds at every distance: a flight strikes a creature exactly when the aim says so.
+     * Each shot is flown here tick by tick, at a creature a little farther off than the last, over more than the length
+     * of a flight's step.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theAimSaysAStrikeExactlyWhenTheFlightStrikes(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        ThrowRoom.start(helper, room(19), room -> pod[0] = operate(helper, room), room -> {
+            if (room.ticks() != 5) {
+                return;
+            }
+            ServerPlayer operator = room.thrower().player();
+            List<String> wrong = new ArrayList<>();
+            int strikes = 0;
+            for (int step = 0; step < 90; step++) {
+                Mob target = TestEntities.mob(EntityTypes.ZOMBIE, room.level());
+                target.setNoAi(true);
+                target.setPos(Vec3.atBottomCenterOf(room.cell(0, 0, -5)).add(0, 0, step * 0.05));
+                room.level().addFreshEntity(target);
+                float health = target.getHealth();
+                lookAt(operator, target.getBoundingBox().getCenter().add(0, 0.5, 0));
+                boolean said = ChargeLauncher.aim(pod[0], operator, Consumable.DYNAMITE)
+                        .strikes();
+                expect(helper, ChargeUse.use(operator, Consumable.DYNAMITE).consumesAction(), "shot %s fires", step);
+                ThrownKitEntity kit = room.kits().getFirst();
+                while (target.getHealth() == health && !kit.landed() && kit.tickCount < LAND_BUDGET_TICKS) {
+                    kit.tickCount++;
+                    kit.tick();
+                }
+                boolean struck = target.getHealth() < health;
+                if (struck != said) {
+                    wrong.add("shot " + step + " struck: " + struck);
+                }
+                strikes += struck ? 1 : 0;
+                kit.discard();
+                target.discard();
+            }
+            expect(helper, wrong.isEmpty(), "the aim said otherwise of %s", wrong);
+            expect(helper, strikes > 80, "nearly every shot at a creature strikes it, %s did", strikes);
+            pod[0].discard();
+            helper.succeed();
+        });
     }
 
     /** A blast pops a drifter in its reach and leaves one out of it, by the distance rule a hull has. */
@@ -823,7 +883,7 @@ public class ChargeLauncherTest {
                         }
                     }
                 }
-                drifter[0] = drifter(room, Vec3.atBottomCenterOf(room.cell(3, 0, 0)));
+                drifter[0] = drifter(room, Vec3.atBottomCenterOf(room.cell(2, 0, 0)));
                 Vec3 middle = Vec3.atLowerCornerOf(room.cell(0, 0, 0));
                 switch (use.way()) {
                     case AT_REST, DROPPED -> {
