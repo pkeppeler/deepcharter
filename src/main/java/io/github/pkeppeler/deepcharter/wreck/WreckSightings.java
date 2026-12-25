@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -216,6 +217,10 @@ public final class WreckSightings extends SavedData {
 
     /** Notes the place of {@code pod}, a loaded wreck, as it is now. Never throws. Server thread. */
     public static void note(ServerLevel level, PodEntity pod) {
+        // One given up is off the map, though it may lie there until its pilot is back for their pack.
+        if (PodEvents.WRITTEN_OFF.invoker().isWrittenOff(pod)) {
+            return;
+        }
         readable(level.getServer()).ifPresent(data -> {
             Sighting before = data.state.orThrow().get(pod.getUUID());
             Sighting seen = before == null
@@ -225,6 +230,11 @@ public final class WreckSightings extends SavedData {
                 data.setDirty();
             }
         });
+    }
+
+    /** Takes the wreck {@code pod}, loaded or not, off the map. Never throws. Server thread. */
+    public static void forget(MinecraftServer server, UUID pod) {
+        readable(server).ifPresent(data -> data.forget(pod));
     }
 
     private void forget(UUID pod) {

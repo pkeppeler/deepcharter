@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.SuitState.Mode;
 import java.util.HashSet;
 import java.util.Optional;
@@ -26,7 +27,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.Level;
@@ -215,10 +215,10 @@ public final class SuitTicker {
             }
         }
         if (tierNow == RED || (tierNow == AMBER && (int) Math.ceil(leftNow) % AMBER_BEEP_SECONDS == 0)) {
-            beep(player, tierNow == RED ? 1.8f : 1.2f);
+            beep(player, tierNow == RED ? DeepSound.SUIT_CRITICAL : DeepSound.SUIT_WARNING, 1.2f);
         }
         if (tierNow == SPENT && tier != SPENT) {
-            beep(player, 0.6f);
+            beep(player, DeepSound.SUIT_CRITICAL, 0.6f);
         }
         return told;
     }
@@ -233,9 +233,8 @@ public final class SuitTicker {
         return secondsLeft <= tuning.warnSeconds() ? AMBER : 0;
     }
 
-    private static void beep(ServerPlayer player, float pitch) {
-        // PLACEHOLDER sound until the sound pass: a note block's pling, at the player.
-        player.level().playSound(null, player, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.6f, pitch);
+    private static void beep(ServerPlayer player, DeepSound sound, float pitch) {
+        player.level().playSound(null, player, sound.event(), SoundSource.PLAYERS, 1f, pitch);
     }
 
     /**

@@ -92,6 +92,7 @@ final class TestSiteTable {
         claim("BoltDriverTest", 1, 4509, 4530, 7396, 7404);
         claim("BoltDriverTest", 1, 3261, 3314, 7396, 7404);
         claim("BoltDriverTest", 1, 4605, 4632, 7396, 7404);
+        row("BoltDriverTest", 1, 4349, 4370, 32, 3, 7396, 7404);
 
         claim("BreachCrossingTest", 1, 1199, 1201, 1199, 1201);
         claim("BreachCrossingTest", 1, 1399, 1401, 1399, 1401);
@@ -804,6 +805,9 @@ final class TestSiteTable {
         exempt("TerminalFrameworkTest", pastStructure);
         exempt("UpgradeTerminalTest", pastStructure);
         exempt("FoundingMoleHangarTest", spawn);
+        exempt("WriteOffTest", spawn);
+        claim("WriteOffTest", 0, 171008, 171023, 171008, 171023);
+        claim("WriteOffTest", 0, 171328, 171343, 171008, 171023);
         exempt("GateBreakerTest", spawn);
         exempt("HangarHatchTest", spawn);
         claim("HangarHatchTest", 0, 170000, 170031, 170000, 170015);

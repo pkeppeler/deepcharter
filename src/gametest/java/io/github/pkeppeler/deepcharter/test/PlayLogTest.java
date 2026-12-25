@@ -17,7 +17,6 @@ import io.github.pkeppeler.deepcharter.fuel.FuelCan;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrders;
@@ -30,7 +29,6 @@ import io.github.pkeppeler.deepcharter.playlog.Line;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogData;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogFile;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
@@ -436,15 +434,11 @@ public class PlayLogTest {
 
             miner.player().stopRiding();
             HullLosses.take(second, HullCause.HARD_LANDING, 10_000f);
-            HangarEvents.RESTORED.invoker().onRestored(server, miner.player(), second);
+            HangarEvents.LOSS_PAID.invoker().onLossPaid(server, second.getUUID(), HangarEvents.WayBack.RESTORED, 260);
             PodEntity restored = boarded(stage, miner);
             from = size(stage);
             PlayLog.poll(server);
-            has(
-                    stage,
-                    one(stage, from, "back"),
-                    "{\"outcome\":\"restored\",\"dollars\":"
-                            + HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money() + "}");
+            has(stage, one(stage, from, "back"), "{\"outcome\":\"restored\",\"dollars\":260}");
 
             miner.player().stopRiding();
             HullLosses.take(restored, HullCause.LAVA, 10_000f);

@@ -19,6 +19,7 @@ BANNED = (
     f"# fixture\nSoundEvents.GENERIC_EXPLODE  {REASON}\nSoundEvents.MUSIC_BIOME_*  {REASON}\nSoundEvents.MUSIC_GAME  {REASON}\nMusics.*  {REASON}\n"
     f".explode(  {REASON}\nSoundEvents.AMBIENT_CAVE  {REASON}\n"
     f"minecraft:music.*  {REASON}\nminecraft:ambient.*  {REASON}\nminecraft:entity.generic.explode  {REASON}\n"
+    f"SoundEvents.NOTE_BLOCK_*  {REASON}\nminecraft:block.note_block.*  {REASON}\n"
 )
 
 
@@ -70,6 +71,7 @@ BAD = {
     "an ambient sound": (files("    var s = SoundEvents.AMBIENT_CAVE;"), 2, "SoundEvents.AMBIENT_CAVE"),
     "a marker with no reason": (files("    var s = SoundEvents.GENERIC_EXPLODE; // vanilla-ok:"), 2, "SoundEvents.GENERIC_EXPLODE"),
     "a marker two statements away": (files("    // vanilla-ok: for the first only\n    var a = 1;\n    var s = SoundEvents.GENERIC_EXPLODE;"), 4, "SoundEvents.GENERIC_EXPLODE"),
+    "a note block": (files(PLAY % "SoundEvents.NOTE_BLOCK_PLING.value()"), 3, "SoundEvents.NOTE_BLOCK_*"),
     "a later line": (files("    int x = 0;\n    var s = SoundEvents.MUSIC_GAME;"), 3, "SoundEvents.MUSIC_GAME"),
     "a static import": (
         {"Sounds.java": "import static net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE;\nclass Sounds {}\n", LIST: BANNED}, 1, "SoundEvents.GENERIC_EXPLODE"),
@@ -85,6 +87,7 @@ BAD_DATA = {
     "the explosion id": (data("minecraft:entity.generic.explode"), 2, "minecraft:entity.generic.explode"),
     "a music id": (data("minecraft:music.game"), 2, "minecraft:music.*"),
     "an ambient id": (data("minecraft:ambient.cave"), 2, "minecraft:ambient.*"),
+    "a note block id": (data("minecraft:block.note_block.bell"), 2, "minecraft:block.note_block.*"),
     "a nested id": (
         {"dimension_type.json": '{\n  "attributes": {\n    "mood": {\n      "sound": "minecraft:ambient.cave"\n    }\n  }\n}\n', LIST: BANNED},
         4, "minecraft:ambient.*"),

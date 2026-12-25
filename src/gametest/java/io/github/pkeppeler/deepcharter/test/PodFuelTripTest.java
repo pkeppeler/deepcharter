@@ -115,7 +115,7 @@ public class PodFuelTripTest {
 
     /**
      * (#1596) The same litres last 70% of the time in every activity, and the tank ladder is flatter: 10, 13, 17, 25,
-     * 36, 50 and 70 L (#2267 made tiers 3 and up bigger), so tier 2 no longer makes fuel a non-issue.
+     * 36, 50 and 70 L, so tier 2 no longer makes fuel a non-issue.
      */
     @GameTest
     public void theSameLitresLastSeventyPercentAsLongAndTheTankLadderIsFlatter(GameTestHelper helper) {

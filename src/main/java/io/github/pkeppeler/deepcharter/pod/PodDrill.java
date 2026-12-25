@@ -326,6 +326,9 @@ public final class PodDrill {
                 } else {
                     OreRegistry.typeOf(state.getBlock()).ifPresent(ore -> {
                         if (pod.cargo().isReadable()) {
+                            if (pod.cargoUsed() >= stats.cargoSlots()) {
+                                PodCues.oreLost(pod);
+                            }
                             ItemStack mined = OreRegistry.stack(ore);
                             pod.cargo().tryAdd(pod, HoldReason.MINED, mined);
                             // A full hold shows on the gauge; one over its bay's size needs more than a slot freed.

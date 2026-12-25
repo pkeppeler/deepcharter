@@ -6,9 +6,9 @@ are replaced by the recipe's args. Every mistake (an unknown colour, op, templat
 loud and names the recipe.
 """
 import json
+import math
 import re
 from dataclasses import dataclass
-from math import ceil, isqrt, sqrt
 from pathlib import Path
 from typing import Callable
 
@@ -500,7 +500,7 @@ def op_cluster(canvas: Canvas, layer: dict, ctx: Context) -> None:
             gx = height.get((x + 1, y), 0.0) - height.get((x - 1, y), 0.0)
             gy = height.get((x, y + 1), 0.0) - height.get((x, y - 1), 0.0)
             nx, ny = -gx * depth, -gy * depth
-            lit[(x, y)] = (nx * LIGHT[0] + ny * LIGHT[1] + LIGHT[2]) / sqrt(nx * nx + ny * ny + 1) + 0.25 * h
+            lit[(x, y)] = (nx * LIGHT[0] + ny * LIGHT[1] + LIGHT[2]) / math.sqrt(nx * nx + ny * ny + 1) + 0.25 * h
         for (x, y), value in lit.items():
             below_right = (x + 1, y) not in height or (x, y + 1) not in height
             above_left = (x - 1, y) not in height or (x, y - 1) not in height
@@ -549,7 +549,7 @@ def _clump(layer: dict, rng: Rng, size: int, margin: int) -> dict[tuple[int, int
                     if abs(dx) >= r or abs(dy) >= r:
                         continue
                     d2 = (dx * dx + dy * dy) / (r * r)
-                    h = sqrt(1 - d2) if d2 < 1 else 0.0
+                    h = math.sqrt(1 - d2) if d2 < 1 else 0.0
                 if h > best:
                     best = h
             if best > 0:
@@ -569,7 +569,7 @@ def _rings(height: dict[tuple[int, int], float], count: int) -> list[set[tuple[i
             if spot not in height and nearest.get(spot, d2 + 1) > d2:
                 nearest[spot] = d2
     for spot, d2 in nearest.items():
-        rings[ceil(sqrt(d2)) - 1].add(spot)
+        rings[math.ceil(math.sqrt(d2)) - 1].add(spot)
     return rings
 
 
@@ -709,7 +709,7 @@ def op_rings(canvas: Canvas, layer: dict, ctx: Context) -> None:
     for x, y in _cells(layer, ctx):
         dx, dy = 2 * x + 1 - size, 2 * y + 1 - size
         hashed = ((x * 73856093) ^ (y * 19349663) ^ (layer["seed"] * 83492791)) % (2 * layer["jitter"] + 1)
-        reach = isqrt(dx * dx + dy * dy) + hashed - layer["jitter"]
+        reach = math.isqrt(dx * dx + dy * dy) + hashed - layer["jitter"]
         for radius, colour in bands:
             if reach <= radius:
                 canvas.put(x, y, colour)
@@ -876,9 +876,9 @@ def op_halo(canvas: Canvas, layer: dict, ctx: Context) -> None:
         raise RecipeError(f"{ctx.where}: halo radius and power must be above 0")
     mid = (ctx.size - 1) / 2
     for x, y in _cells(layer, ctx):
-        d = sqrt((x - mid) ** 2 + (y - mid) ** 2)
+        d = math.sqrt((x - mid) ** 2 + (y - mid) ** 2)
         if d < radius:
-            canvas.over(x, y, (r, g, b, round(peak * (1 - d / radius) ** power)))
+            canvas.over(x, y, (r, g, b, round(peak * math.pow(1 - d / radius, power))))
 
 
 def op_trace(canvas: Canvas, layer: dict, ctx: Context) -> None:

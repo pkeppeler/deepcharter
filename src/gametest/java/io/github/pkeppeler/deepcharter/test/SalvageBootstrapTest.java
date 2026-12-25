@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.outpost.BurstBreaks;
 import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -32,6 +33,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -41,6 +43,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -434,7 +437,7 @@ public class SalvageBootstrapTest {
                     .orElseThrow(() -> helper.assertionException("%s: no furnace recipe takes %s", forWhat, what));
             int needed = recipe.value().cookingTime() * times;
             while (needed > 0) {
-                Item fuel = Stream.of(item("stalk_planks"), Items.OAK_PLANKS)
+                Item fuel = Stream.of(item("stalk_planks"), item("salvage_timber"))
                         .filter(candidate -> count(candidate) > 0)
                         .findFirst()
                         .orElseThrow(() -> helper.assertionException("%s: nothing left to burn", forWhat));
@@ -452,10 +455,58 @@ public class SalvageBootstrapTest {
     }
 
     /**
-     * The first crafting goals from salvage and stalks only. A new player has no tree, no ore and no tool: three stalks, some regolith
-     * rock from the ground, and the drops of {@value #CRATES_FOR_FIRST_GOALS} crates (each from its real loot table, a fixed seed). They craft
-     * with the game's real recipes: planks, sticks, a crafting table, the stone tools, a furnace, charcoal, a torch and
-     * a lantern. Nothing in the bag comes from a vanilla tree or ore. No handbook step asks for any of it since #2218.
+     * Salvage timber is planks to the recipes that take any (#472): the first crafts need no stalk. The pieces vanilla
+     * makes of oak planks alone are not made of it.
+     */
+    @GameTest
+    public void salvageTimberMakesWhatAnyPlanksMakeAndNoOakPieces(GameTestHelper helper) {
+        Bag bag = new Bag(helper.getLevel());
+        Item timber = item("salvage_timber");
+        for (int board = 0; board < 16; board++) {
+            bag.add(new ItemStack(timber));
+        }
+        bag.craft(helper, "sticks", 1, 2, timber, timber);
+        bag.craft(helper, "a crafting table", 2, 2, timber, timber, timber, timber);
+        bag.craft(helper, "a chest", 3, 3, timber, timber, timber, timber, Items.AIR, timber, timber, timber, timber);
+        // Vanilla's button, pressure plate, slab, trapdoor, stairs, door, fence, gate, boat and sign shapes.
+        for (List<String> rows : List.of(
+                List.of("#"),
+                List.of("##"),
+                List.of("###"),
+                List.of("###", "###"),
+                List.of("#  ", "## ", "###"),
+                List.of("##", "##", "##"),
+                List.of("#|#", "#|#"),
+                List.of("|#|", "|#|"),
+                List.of("# #", "###"),
+                List.of("###", "###", " | "))) {
+            expectNoRecipe(helper, rows, timber);
+        }
+        helper.succeed();
+    }
+
+    /** Fails if the grid {@code rows} (one string a row: '#' the plank, '|' a stick, ' ' empty) makes a thing. */
+    private static void expectNoRecipe(GameTestHelper helper, List<String> rows, Item plank) {
+        List<ItemStack> grid = rows.stream()
+                .flatMap(row -> row.chars().mapToObj(cell -> switch (cell) {
+                    case '#' -> new ItemStack(plank);
+                    case '|' -> new ItemStack(Items.STICK);
+                    default -> ItemStack.EMPTY;
+                }))
+                .toList();
+        ServerLevel level = helper.getLevel();
+        CraftingInput input = CraftingInput.of(rows.getFirst().length(), rows.size(), grid);
+        level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level).ifPresent(recipe -> {
+            throw helper.assertionException("salvage timber as %s made %s", rows, recipe.id());
+        });
+    }
+
+    /**
+     * The first crafting goals from salvage and stalks only. A new player has no tree, no ore and no tool: three
+     * stalks, some regolith rock from the ground, and the drops of {@value #CRATES_FOR_FIRST_GOALS} crates (each from
+     * its real loot table, a fixed seed). They craft with the game's real recipes: planks, sticks, a crafting table,
+     * the stone tools, a furnace, charcoal, a torch and a lantern. Nothing in the bag comes from a vanilla tree or
+     * ore. No handbook step asks for any of it since #2218.
      */
     @GameTest(maxTicks = 200)
     public void aNewPlayerMakesToolsAndLightFromSalvageAndStalksAlone(GameTestHelper helper) {
@@ -579,7 +630,7 @@ public class SalvageBootstrapTest {
     /** A world's chunks, loot and saved progress name these ids, so a rename is a decision (ADR 0047): each is pinned by its literal. */
     @GameTest
     public void theIdsThatWorldsAndLootNameArePinned(GameTestHelper helper) {
-        for (String path : List.of("salvage_crate", "fungal_stalk", "stalk_planks")) {
+        for (String path : List.of("salvage_crate", "fungal_stalk", "stalk_planks", "salvage_timber")) {
             Identifier id = Identifier.fromNamespaceAndPath("deepcharter", path);
             if (!BuiltInRegistries.BLOCK.containsKey(id) || !BuiltInRegistries.ITEM.containsKey(id)) {
                 throw helper.assertionException("%s should be a block and an item", id);
@@ -588,6 +639,12 @@ public class SalvageBootstrapTest {
         for (String path : List.of("scrap_iron", "scrap_copper", "salvage_cloth")) {
             if (!BuiltInRegistries.ITEM.containsKey(Identifier.fromNamespaceAndPath("deepcharter", path))) {
                 throw helper.assertionException("deepcharter:%s should be an item", path);
+            }
+        }
+        BlockState timber = block("salvage_timber").defaultBlockState();
+        for (TagKey<Block> tag : List.of(BlockTags.MINEABLE_WITH_AXE, BurstBreaks.EATS)) {
+            if (!timber.is(tag)) {
+                throw helper.assertionException("deepcharter:salvage_timber should be in %s", tag.location());
             }
         }
         var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);

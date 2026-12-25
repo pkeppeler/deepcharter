@@ -56,13 +56,11 @@ public record LossTuning(List<Point> givenUp, double towedShare) {
     }
 
     /** What giving up a wreck that lies {@code depth} metres down puts on the charter's debt, in dollars. */
-    // test-seam: the proposal of #2267; the hangar console charges it once the user has agreed to the amounts
     public long givenUpAt(int depth) {
         return Math.round(exactAt(depth) / GIVEN_UP_STEP) * GIVEN_UP_STEP;
     }
 
     /** What the hangar asks to restore a pod the crew had already, wrecked {@code depth} metres down, in dollars. */
-    // test-seam: the proposal of #2267; the hangar console charges it once the user has agreed to the amounts
     public long restoredAt(int depth) {
         double restore = exactAt(depth) * towedShare - HangarTuning.DEFAULT.tugPrice();
         return Math.max(RESTORE_STEP, Math.round(restore / RESTORE_STEP) * RESTORE_STEP);

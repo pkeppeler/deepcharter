@@ -23,7 +23,10 @@ A changed file whose change reaches no test runs `Graph.nearby_tests` instead (t
 
 This is a static over-approximation of who calls what, by name: a member name two files share counts for both. What it cannot see is
 behaviour the game drives through a hub (a tick in PodEntity that calls a changed class): that, and anything else it misses, the batch's
-full suites catch before the change lands (ADR 0116)."""
+full suites catch before the change lands (ADR 0116).
+
+Every walk over a set of files is sorted: the file a chain says it was reached from, and the order the seeds are walked in, would otherwise
+vary with Python's hash seed."""
 import difflib
 import functools
 import hashlib
@@ -352,9 +355,9 @@ class Graph:
             only_tests = path in tests_only or path in self.hubs and (path not in seeds or path in seed_done)
             seed_done.add(path)
             source = self.sources[path]
-            for test in self.key_referrers.get(path, ()):
+            for test in sorted(self.key_referrers.get(path, ())):
                 offer(test, frozenset(), depth, path)
-            for referrer in self.referred_by[path]:
+            for referrer in sorted(self.referred_by[path]):
                 if only_tests and referrer not in self.leaves:
                     continue
                 inherits = bool(self.sources[referrer].supertypes & source.declared)
@@ -385,7 +388,7 @@ class Graph:
     def referrers_of_name(self, name: str) -> dict[str, frozenset[str] | None]:
         """What a deleted file's name reaches: each file that uses the name, resolved or not, to its members that do."""
         users = {p for p, s in self.sources.items() if name in s.simple or any(n.rsplit(".", 1)[-1] == name for n, _, _ in s.imports)}
-        return {p: found for p in users if (found := self.names_of(p, {name})) is WHOLE or found}
+        return {p: found for p in sorted(users) if (found := self.names_of(p, {name})) is WHOLE or found}
 
     def changed_line_targets(self, path: str, old: str | None, new: str | None) -> dict[str, frozenset[str] | None]:
         """What the lines a change added or removed in `path` name, resolved in `path`'s own scope: a handler or renderer registered, or
@@ -404,7 +407,7 @@ class Graph:
         simple, qualified = _names(body)
         used = members_of.tokens(body)
         found: dict[str, frozenset[str] | None] = {}
-        for target in self.resolve(source, simple, qualified) - {path}:
+        for target in sorted(self.resolve(source, simple, qualified) - {path}):
             members = self.members(target)
             if target not in self.hubs:
                 found[target] = WHOLE

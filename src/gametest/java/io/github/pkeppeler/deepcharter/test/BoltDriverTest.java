@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -59,6 +60,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
@@ -503,6 +505,20 @@ public class BoltDriverTest {
                                 "the driver says what it did: set, already held, not rock; got %s",
                                 setter.actionBarMessages());
                     }
+                    Vec3 hung = Vec3.atCenterOf(corridor.roof(5).below());
+                    long driven = setter.soundsHeardAtPlaces().stream()
+                            .filter(sound -> sound.id()
+                                            .equals(DeepSound.CAVE_IN_BOLT
+                                                    .event()
+                                                    .location())
+                                    && sound.at().closerThan(hung, 1))
+                            .count();
+                    if (driven != 1) {
+                        throw failure(
+                                helper,
+                                "one bolt set should be driven home once, the setter heard %s",
+                                setter.soundsHeardAtPlaces());
+                    }
                     helper.succeed();
                 }
                 return;
@@ -706,6 +722,169 @@ public class BoltDriverTest {
                 helper.succeed();
             }
         });
+    }
+
+    /** The rows of a bore 3 tall, as every pod bores one: air from the floor, and the roof over them. */
+    private static void raise(Corridor corridor) {
+        RoomCarver.carve(
+                corridor.level(),
+                corridor.floor(0).above(2),
+                corridor.floor(corridor.length() - 1).above(2),
+                Blocks.AIR.defaultBlockState());
+    }
+
+    /** Grows growth over every column a cave-in at {@code along} reads, in rows {@code from} to 2 of a raised bore. */
+    private static void grow(Corridor corridor, int along, int from) {
+        BlockPos.betweenClosed(
+                        corridor.floor(along - CAVE_IN.stretchRadius()).above(from),
+                        corridor.floor(along + CAVE_IN.stretchRadius()).above(2))
+                .forEach(cell ->
+                        corridor.level().setBlock(cell, LayerBlocks.OVERGROWTH.defaultBlockState(), Block.UPDATE_ALL));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void growthAgainstTheCeilingHoldsTheRoofAndACutLeavesItLooseAndBoltable(GameTestHelper helper) {
+        Corridor corridor = corridor(helper, LENGTH, 36);
+        raise(corridor);
+        int filled = 3;
+        int hung = 10;
+        grow(corridor, filled, 0);
+        grow(corridor, hung, 2);
+        ServerLevel level = corridor.level();
+        BlockPos roof = corridor.floor(hung).above(3);
+        BlockPos growth = roof.below();
+        MockPlayer walker = walker(helper, corridor, "bolt-growth", hung, EAST);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, corridor.ready().isPresent(), "the corridor is not ticking yet"))
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            CaveIns.looseRoof(level, corridor.floor(filled)).isEmpty(),
+                            "a bore filled with growth has no loose roof");
+                    CaveIns.shake(level, corridor.floor(filled));
+                    CaveIns.blasted(level, point(corridor.stand(hung)), Optional.empty());
+                    arm(walker.player(), 2);
+                    // The click lands on the growth: it hides the rock.
+                    setBolt(walker.player(), growth);
+                })
+                .thenIdle(CAVE_IN.warnTicks() + MESSAGE_TICKS)
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            level.getBlockState(roof).is(Blocks.STONE)
+                                    && level.getBlockState(
+                                                    corridor.floor(filled).above(3))
+                                            .is(Blocks.STONE),
+                            "the roof that growth holds stands through a blast");
+                    expect(
+                            helper,
+                            !told(walker, "deepcharter.layer.cave_in_warn"),
+                            "no cave-in warns under a roof that growth holds");
+                    expect(
+                            helper,
+                            told(walker, "message.deepcharter.repair.bolt_growth") && bolts(walker.player()) == 2,
+                            "a bolt under growth is refused, says why and costs nothing, the driver said %s",
+                            walker.actionBarMessages());
+                    level.destroyBlock(growth, false);
+                    level.destroyBlock(corridor.floor(filled).above(2), false);
+                    expect(
+                            helper,
+                            CaveIns.looseRoof(level, corridor.floor(hung)).contains(roof),
+                            "the roof over cut growth is loose");
+                    expect(
+                            helper,
+                            CaveIns.looseRoof(level, corridor.floor(filled))
+                                    .contains(corridor.floor(filled).above(3)),
+                            "the roof over a cut into a filled bore is loose");
+                    setBolt(walker.player(), roof);
+                    expect(
+                            helper,
+                            level.getBlockState(growth).is(LayerBlocks.ROOF_BOLT),
+                            "the cut cell takes a bolt, it holds %s",
+                            level.getBlockState(growth));
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void growthCutWhileTheRoofCreaksExposesRockThatFallsWithIt(GameTestHelper helper) {
+        Corridor corridor = corridor(helper, LENGTH, 37);
+        raise(corridor);
+        ServerLevel level = corridor.level();
+        BlockPos roof = corridor.floor(8).above(3);
+        BlockPos growth = roof.below();
+        level.setBlock(growth, LayerBlocks.OVERGROWTH.defaultBlockState(), Block.UPDATE_ALL);
+        walker(helper, corridor, "bolt-growth-creak", 6, EAST);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, corridor.ready().isPresent(), "the corridor is not ticking yet"))
+                .thenExecute(() -> {
+                    List<BlockPos> loose = CaveIns.looseRoof(level, corridor.floor(6));
+                    expect(
+                            helper,
+                            !loose.isEmpty() && !loose.contains(roof),
+                            "the test wants a loose roof beside one that growth holds, got %s",
+                            loose);
+                    CaveIns.blasted(level, point(corridor.stand(6)), Optional.empty());
+                })
+                .thenIdle(CAVE_IN.warnTicks() / 2)
+                .thenExecute(() -> level.destroyBlock(growth, false))
+                .thenIdle(CAVE_IN.warnTicks())
+                .thenExecute(() -> expect(
+                        helper,
+                        !level.getBlockState(roof).is(Blocks.STONE),
+                        "rock that a cut exposed during the creak falls with it"))
+                .thenSucceed();
+    }
+
+    /** Hangs a film under {@code roof}. It takes itself away at its next check, so click it in the same tick. */
+    private static BlockPos film(ServerLevel level, BlockPos roof) {
+        BlockPos cell = roof.below();
+        level.setBlock(
+                cell,
+                LayerBlocks.OVERGROWTH_VENEER
+                        .defaultBlockState()
+                        .setValue(MultifaceBlock.getFaceProperty(Direction.UP), true),
+                Block.UPDATE_ALL);
+        return cell;
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aClickOnAFilmBoltsTheRockBehindIt(GameTestHelper helper) {
+        Corridor corridor = corridor(helper, LENGTH, 38);
+        ServerLevel level = corridor.level();
+        MockPlayer walker = walker(helper, corridor, "bolt-film", 6, EAST);
+        BlockPos rock = corridor.roof(3);
+        BlockPos built = corridor.roof(10);
+        level.setBlock(built, Blocks.GLASS.defaultBlockState(), Block.UPDATE_ALL);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, corridor.ready().isPresent(), "the corridor is not ticking yet"))
+                .thenExecute(() -> {
+                    arm(walker.player(), 2);
+                    BlockPos onRock = film(level, rock);
+                    setBolt(walker.player(), onRock);
+                    expect(
+                            helper,
+                            level.getBlockState(onRock).is(LayerBlocks.ROOF_BOLT) && bolts(walker.player()) == 1,
+                            "a film under rock takes a bolt in its cell and spends one, it holds %s with %s bolts",
+                            level.getBlockState(onRock),
+                            bolts(walker.player()));
+                    BlockPos onGlass = film(level, built);
+                    setBolt(walker.player(), onGlass);
+                    expect(
+                            helper,
+                            level.getBlockState(onGlass).is(LayerBlocks.OVERGROWTH_VENEER)
+                                    && bolts(walker.player()) == 1,
+                            "a film under a built block takes no bolt and spends none, it holds %s with %s bolts",
+                            level.getBlockState(onGlass),
+                            bolts(walker.player()));
+                })
+                .thenIdle(MESSAGE_TICKS)
+                .thenExecute(() -> expect(
+                        helper,
+                        told(walker, "message.deepcharter.repair.bolt_not_rock"),
+                        "a film under a built block reads as not rock, the driver said %s",
+                        walker.actionBarMessages()))
+                .thenSucceed();
     }
 
     @GameTest(maxTicks = MAX_TICKS)

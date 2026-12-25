@@ -306,7 +306,7 @@ public final class WreckLocator {
                         pod.getX(),
                         pod.getY(),
                         pod.getZ(),
-                        DeepSound.SCANNER_PING.event(),
+                        DeepSound.SCANNER_LOCATOR.event(),
                         SoundSource.NEUTRAL,
                         FOUND_VOLUME,
                         FOUND_PITCH);

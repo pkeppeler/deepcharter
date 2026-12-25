@@ -140,9 +140,28 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
         return true;
     }
 
+    /**
+     * A click this menu settles itself, refusal and all, before the shared rules judge it: true when it did, and then
+     * nothing else happens. No click, by default.
+     */
+    protected boolean settles(int index, int button, ContainerInput input, Player player) {
+        return false;
+    }
+
+    /**
+     * What to say of a shift-click of {@code stack} that moves nothing though no slot it fits refuses it: nothing, by
+     * default, as a full chest says nothing.
+     */
+    protected Optional<Component> noRoom(ItemStack stack) {
+        return Optional.empty();
+    }
+
     @Override
     public void clicked(int index, int button, ContainerInput input, Player player) {
         refusal = Optional.empty();
+        if (settles(index, button, input, player)) {
+            return;
+        }
         Optional<Component> why = refusalOf(index, button, input, player);
         if (why.isPresent()) {
             tell(player, why.get());
@@ -211,10 +230,12 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
                 refused = why;
             }
         }
-        if (fits || ruleSlots.isEmpty()) {
-            return refused;
+        if (fits) {
+            return refused.or(() -> noRoom(stack));
         }
-        return Optional.of(ruleSlots.getFirst().rule().unfit().apply(stack));
+        return ruleSlots.isEmpty()
+                ? Optional.empty()
+                : Optional.of(ruleSlots.getFirst().rule().unfit().apply(stack));
     }
 
     private static boolean hasRoom(RuleSlot slot, ItemStack stack) {

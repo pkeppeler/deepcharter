@@ -10,6 +10,8 @@ Amended 2026-11-30 (#1805): the field repair kit (#1608) is closed as not planne
 
 Amended 2026-12-06 (#1951): `assemble_mole` may take one argument, the UUID of an online crewmate on the presser's roster who holds no place, and then fills that crewmate's place with the parts from the presser's pack; without it, it fills the presser's own. The rule of one Mole a player is unchanged. The lines below that say the action takes no arguments and fills the pressing player's place describe the action without that argument.
 
+Amended 2026-12-24 (#2419, [ADR 0250](0250-a-lost-pod-is-priced-by-the-depth-it-was-lost-at.md)): a write-off is priced by depth, and any member can give up a pod of the crew's that holds no place.
+
 Amends [ADR 0021](0021-the-hangar-is-a-terminal-and-its-repair-founds-the-mole.md): the hangar's `buy_mole` action, the refurbished Mole and its prices are retired. [ADR 0028](0028-chapters-one-to-five-complete-from-the-events-that-own-the-deed.md) credits "Repair the Mole" to the new `assemble_mole` action instead. User decisions of 2026-11-27 on issue #1595.
 
 ## Decision

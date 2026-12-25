@@ -57,7 +57,7 @@ public class SalvageClothScenario extends EvidenceScenario {
                     new ItemStack(cloth),
                     new ItemStack(item("scrap_iron"), 2),
                     new ItemStack(item("scrap_copper"), 2),
-                    new ItemStack(Items.OAK_PLANKS, 3),
+                    new ItemStack(item("salvage_timber"), 3),
                     new ItemStack(Items.STICK, 2),
                     new ItemStack(Items.REDSTONE));
             singleplayer.getServer().runOnServer(server -> {

@@ -350,6 +350,16 @@ script=$real
 check "report: a crashed check does not stop the ready call" "0 1" "$rc $(count_of "$READY")"
 has "report: a crashed check is named" "could not check check_demo" "$work/out"
 check "report: a crashed check is no pass" 0 "$(grep -c 'checks pass' "$work/out" || true)"
+# A check that passes with a note (a biome change that owes no cost pair, #2442): said, and no warning.
+# shellcheck disable=SC2016 # the stub expands $pr, not this script
+printf '\ncheck_demo() { echo "NOTE: PR #$pr owes no cost pair: a note"; }\n' >>"$work/tools/lib/pr-body-checks.sh"
+setup "$A"
+draft_run "$A"
+script=$work/tools/mark-ready.sh
+run
+script=$real
+has "report: a check's note is printed" "PR #7 owes no cost pair: a note" "$work/out"
+check "report: a note is no warning" 0 "$(grep -c 'WARNING.*a note' "$work/out" || true)"
 # A branch with no issue number asks for no issue's labels.
 setup "$A"
 draft_run "$A"

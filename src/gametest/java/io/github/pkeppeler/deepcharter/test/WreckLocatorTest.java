@@ -750,6 +750,39 @@ public class WreckLocatorTest {
         });
     }
 
+    /** #1700: a wreck that comes into reach pings once for a rider, by the locator's own event and not the sonar's. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + READ_TICKS + 40)
+    public void aWreckThatComesIntoReachPingsOnceForTheRider(GameTestHelper helper) {
+        int x = 4400;
+        BlockPos offset = new BlockPos(20, 0, 0);
+        MockPlayer owner = owner(helper);
+        ServerLevel level = TestLayers.level(helper, 1);
+        FarChunks.awaitAllEntityTicking(
+                helper, level, List.of(new BlockPos(x, FEET, Z), new BlockPos(x, FEET, Z).offset(offset)), () -> {
+                    PodEntity pod = locating(helper, level, x, 1, owner);
+                    // Only now: on foot in the rock while the chunks loaded, the owner would suffocate.
+                    owner.teleportTo(level, pod.position(), 0f, 0f);
+                    if (!owner.player().startRiding(pod)) {
+                        throw failure(helper, "the owner should board the pod");
+                    }
+                    PodEntity lost = wreck(level, x, offset, charterOf(helper, owner));
+                    helper.runAfterDelay(READ_TICKS, () -> {
+                        List<String> pings = owner.soundsHeardAtPlaces().stream()
+                                .filter(sound -> sound.at().closerThan(pod.position(), 2))
+                                .map(sound -> sound.id().getPath())
+                                .filter(path -> path.startsWith("scanner."))
+                                .toList();
+                        owner.leave();
+                        pod.discard();
+                        lost.discard();
+                        if (!pings.equals(List.of("scanner.locator"))) {
+                            throw failure(helper, "a wreck in reach should ping as the locator once, heard %s", pings);
+                        }
+                        helper.succeed();
+                    });
+                });
+    }
+
     @GameTest
     public void theTiersHaveTheirPrices(GameTestHelper helper) {
         long one = UpgradeTuning.DEFAULT.price(ComponentTrack.LOCATOR, 1);
