@@ -30,11 +30,16 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -54,114 +59,164 @@ public class HangarPodReachTest {
     private static final int EDGE = 20;
 
     @GameTest(environment = "deepcharter-test:hangar_pod_reach", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
-    public void theConsolePaintsAndOffersAMoleOnEveryPlace(GameTestHelper helper) {
-        inTheHangar(helper, (level, anchor, console) -> {
-            List<Vec3> places = places(level, anchor, Chassis.MOLE);
+    public void theConsolePaintsAndOffersAMoleOnEveryPlaceAndInTheMiddleOfTheBay(GameTestHelper helper) {
+        inTheHangar(helper, scene -> {
+            List<Vec3> places = new ArrayList<>(places(scene.level(), scene.anchor(), Chassis.MOLE));
             expect(
                     helper,
-                    places.stream().anyMatch(place -> place.x - anchor.getX() > BEFORE_BAY - 6),
+                    places.stream().anyMatch(place -> place.x - scene.anchor().getX() > BEFORE_BAY - 6),
                     "no place before the door is among %s",
                     places);
-            MockPlayer pilot = member(helper, "BayPainter");
-            CharterId charter = charterOf(helper, pilot).id();
-            stand(helper, pilot, console);
+            // Under the hatch: no place, and where a tow sets a pod down.
+            places.add(Vec3.atBottomCenterOf(scene.anchor()));
             List<String> problems = new ArrayList<>();
             for (Vec3 place : places) {
-                PodEntity mole = pod(level, PodRegistry.POD, place, charter);
+                PodEntity mole = scene.pod(PodRegistry.POD, place);
                 HullPaint paint = other(mole);
-                Optional<TerminalRefusal> switched = select(pilot, console, mole);
-                Optional<TerminalRefusal> refused = paint(pilot, console, paint);
+                Optional<TerminalRefusal> switched = select(scene, mole);
+                Optional<TerminalRefusal> refused = paint(scene, paint);
                 if (switched.isPresent()
                         || refused.isPresent()
                         || !PodCoat.paintOf(mole).equals(Optional.of(paint))) {
-                    problems.add(place.subtract(Vec3.atBottomCenterOf(anchor)) + " from the anchor: switch " + switched
-                            + ", paint " + refused);
+                    problems.add(place.subtract(Vec3.atBottomCenterOf(scene.anchor())) + " from the anchor: switch "
+                            + switched + ", paint " + refused);
                 }
                 mole.discard();
             }
-            pilot.leave();
             expect(helper, problems.isEmpty(), "%s", String.join("\n", problems));
         });
     }
 
     @GameTest(environment = "deepcharter-test:hangar_pod_reach", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
-    public void theConsoleTakesNoPodPastTheFarthestPlace(GameTestHelper helper) {
-        inTheHangar(helper, (level, anchor, console) -> {
-            Vec3 middle = Vec3.atCenterOf(console);
-            Vec3 farthest = Chassis.drawn().stream()
-                    .flatMap(chassis -> places(level, anchor, chassis).stream())
+    public void theConsoleTakesNoPodThatStandsBehindBelowOrAboveTheBay(GameTestHelper helper) {
+        inTheHangar(helper, scene -> {
+            Vec3 middle = Vec3.atBottomCenterOf(scene.anchor());
+            Map<String, Vec3> off = Map.of(
+                    "behind the hangar", Vec3.atBottomCenterOf(scene.console().north(11)),
+                    "in the rock below", middle.add(0, -11, 0),
+                    "at roof level", middle.add(0, 10, 0));
+            List<String> problems = new ArrayList<>();
+            off.forEach((where, at) -> {
+                PodEntity mole = scene.pod(PodRegistry.POD, at);
+                PartLabel drill = fit(helper, scene, mole);
+                HullPaint paint = other(mole);
+                boolean switched = select(scene, mole).isEmpty();
+                boolean painted = paint(scene, paint).isEmpty();
+                PodEntity prospector = scene.pod(PodRegistry.PROSPECTOR, middle);
+                boolean moved = move(scene).isEmpty();
+                if (switched
+                        || moved
+                        || painted
+                        || PodCoat.paintOf(mole).equals(Optional.of(paint))
+                        || !PodComponents.partOf(mole, ComponentTrack.DRILL).equals(Optional.of(drill))) {
+                    problems.add("the console takes a pod " + where);
+                }
+                mole.discard();
+                prospector.discard();
+            });
+            expect(helper, problems.isEmpty(), "%s", String.join("\n", problems));
+        });
+    }
+
+    @GameTest(environment = "deepcharter-test:hangar_pod_reach", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void theConsoleTakesNoPodPastTheFarthestPlaceAndMovesPartsFromOneOnIt(GameTestHelper helper) {
+        inTheHangar(helper, scene -> {
+            Vec3 middle = Vec3.atCenterOf(scene.console());
+            Vec3 farthest = places(scene.level(), scene.anchor(), Chassis.MOLE).stream()
                     .max(Comparator.comparingDouble(middle::distanceTo))
                     .orElseThrow(() -> failure(helper, "the hangar has no free place"));
-            Vec3 past = middle.add(farthest.subtract(middle).scale(1 + 1 / middle.distanceTo(farthest)));
-            MockPlayer pilot = member(helper, "FarPainter");
-            CharterId charter = charterOf(helper, pilot).id();
-            stand(helper, pilot, console);
-            PodEntity mole = pod(level, PodRegistry.POD, past, charter);
+            // Past every chassis's place and still within the 24 blocks Move Parts once had.
+            PodEntity mole = scene.pod(PodRegistry.POD, farthest.add(3, 0, 0));
+            PartLabel drill = fit(helper, scene, mole);
             HullPaint paint = other(mole);
-            expectRefused(helper, select(pilot, console, mole), "a switch to a pod past the farthest place");
-            expectRefused(helper, paint(pilot, console, paint), "painting a pod past the farthest place");
+            expectRefused(helper, select(scene, mole), "a switch to a pod past the farthest place");
+            expectRefused(helper, paint(scene, paint), "painting a pod past the farthest place");
             expect(
                     helper,
                     !PodCoat.paintOf(mole).equals(Optional.of(paint)),
                     "a pod past the farthest place took paint");
-            PodEntity prospector = pod(level, PodRegistry.PROSPECTOR, Vec3.atBottomCenterOf(anchor), charter);
-            expectRefused(
+            PodEntity prospector = scene.pod(PodRegistry.PROSPECTOR, Vec3.atBottomCenterOf(scene.anchor()));
+            expectRefused(helper, move(scene), "a move from a pod past the farthest place");
+            expect(
                     helper,
-                    Terminals.act(pilot.player(), console, HangarTerminal.MOVE_PARTS, new CompoundTag()),
-                    "a move from a pod past the farthest place");
+                    PodComponents.partOf(mole, ComponentTrack.DRILL).equals(Optional.of(drill))
+                            && PodComponents.partOf(prospector, ComponentTrack.DRILL)
+                                    .isEmpty(),
+                    "a part moved from past the farthest place");
+            // The farthest place is before the door.
             mole.setPos(farthest);
-            expectDone(helper, select(pilot, console, mole), "a switch to a pod on the farthest place");
-            mole.discard();
-            prospector.discard();
-            pilot.leave();
+            expectDone(helper, move(scene), "a move from a pod before the door");
+            expect(
+                    helper,
+                    PodComponents.partOf(prospector, ComponentTrack.DRILL).equals(Optional.of(drill)),
+                    "the part did not move from the pod before the door");
         });
     }
 
     /** ADR 0213: the derelict stays in the bay for as long as no town issue takes it, and is nobody's pod (#2439). */
     @GameTest(environment = "deepcharter-test:hangar_pod_reach", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void theConsoleOffersOnlyTheChartersOwnPods(GameTestHelper helper) {
-        inTheHangar(helper, (level, anchor, console) -> {
-            List<Vec3> places = places(level, anchor, Chassis.MOLE);
-            PodEntity derelict = TestEntities.create(PodRegistry.POD, level);
-            derelict.setPos(places.getFirst());
+        inTheHangar(helper, scene -> {
+            List<Vec3> places = places(scene.level(), scene.anchor(), Chassis.MOLE);
+            PodEntity derelict = scene.stray(places.getFirst());
             derelict.setHull(0f);
-            level.addFreshEntity(derelict);
-            MockPlayer pilot = member(helper, "OwnPods");
-            CharterId charter = charterOf(helper, pilot).id();
-            stand(helper, pilot, console);
+            expect(helper, served(scene).isEmpty(), "with no pod of the charter the console serves %s", served(scene));
+            expectRefused(helper, select(scene, derelict), "a switch to the derelict");
+            expectRefused(helper, paint(scene, HullPaint.RUST), "painting with only the derelict in the bay");
+            PodEntity mole = scene.pod(PodRegistry.POD, places.getLast());
             expect(
                     helper,
-                    served(helper, pilot, console).isEmpty(),
-                    "with no pod of the charter the console serves %s",
-                    served(helper, pilot, console));
-            expectRefused(helper, select(pilot, console, derelict), "a switch to the derelict");
-            expectRefused(helper, paint(pilot, console, HullPaint.RUST), "painting with only the derelict in the bay");
-            PodEntity mole = pod(level, PodRegistry.POD, places.getLast(), charter);
-            expect(
-                    helper,
-                    served(helper, pilot, console).equals(Optional.of(mole)),
+                    served(scene).equals(Optional.of(mole)),
                     "beside the derelict the console serves %s, not the pilot's Mole",
-                    served(helper, pilot, console));
-            expectRefused(helper, select(pilot, console, derelict), "a switch to the derelict beside an own Mole");
-            mole.discard();
-            derelict.discard();
-            pilot.leave();
+                    served(scene));
+            expectRefused(helper, select(scene, derelict), "a switch to the derelict beside an own Mole");
         });
     }
 
-    private static Optional<PodEntity> served(GameTestHelper helper, MockPlayer pilot, BlockPos console) {
+    private static Optional<PodEntity> served(Scene scene) {
         return PodPick.served(
-                pilot.player(),
-                console,
-                Charters.readableCharterOf(server(helper), pilot.player().getUUID()));
+                scene.pilot().player(),
+                scene.console(),
+                Charters.readableCharterOf(
+                        scene.level().getServer(), scene.pilot().player().getUUID()));
     }
 
-    private interface Body {
-        void run(ServerLevel level, BlockPos anchor, BlockPos console);
+    /** A drill part on {@code pod}, which a move to a Prospector would take. */
+    private static PartLabel fit(GameTestHelper helper, Scene scene, PodEntity pod) {
+        PodComponents.install(pod, ComponentItems.mint(server(helper), ComponentTrack.DRILL, 2, scene.charter()));
+        return PodComponents.partOf(pod, ComponentTrack.DRILL).orElseThrow();
+    }
+
+    /** A pilot at the powered console, and the pods of one case: all leave however the case ends. */
+    private record Scene(
+            ServerLevel level,
+            BlockPos anchor,
+            BlockPos console,
+            MockPlayer pilot,
+            CharterId charter,
+            List<PodEntity> made) {
+        /** A pod nobody owns. */
+        PodEntity stray(Vec3 at) {
+            return add(PodRegistry.POD, at);
+        }
+
+        PodEntity pod(EntityType<PodEntity> type, Vec3 at) {
+            PodEntity pod = add(type, at);
+            PodComponents.register(pod, charter);
+            return pod;
+        }
+
+        private PodEntity add(EntityType<PodEntity> type, Vec3 at) {
+            PodEntity pod = TestEntities.create(type, level);
+            pod.setPos(at);
+            level.addFreshEntity(pod);
+            made.add(pod);
+            return pod;
+        }
     }
 
     /** Runs {@code body} in one tick in the colony's powered hangar, once every place's chunk ticks. */
-    private static void inTheHangar(GameTestHelper helper, Body body) {
+    private static void inTheHangar(GameTestHelper helper, Consumer<Scene> body) {
         ServerLevel level = server(helper).overworld();
         BlockPos anchor = hangarAnchor(helper);
         List<BlockPos> corners = Arrays.asList(
@@ -173,9 +228,18 @@ public class HangarPodReachTest {
         FarChunks.awaitAllEntityTicking(helper, level, corners, () -> {
             BlockPos console =
                     HangarConsole.find(server(helper)).orElseThrow(() -> failure(helper, "the hangar has no console"));
-            WorldData.swap(server(helper))
-                    .with(TownPower.TYPE, TownPowers.on())
-                    .run(() -> body.run(level, anchor, console));
+            MockPlayer pilot = member(helper, "BayPilot");
+            Scene scene = new Scene(
+                    level, anchor, console, pilot, charterOf(helper, pilot).id(), new ArrayList<>());
+            stand(helper, pilot, console);
+            try {
+                WorldData.swap(server(helper))
+                        .with(TownPower.TYPE, TownPowers.on())
+                        .run(() -> body.accept(scene));
+            } finally {
+                scene.made().forEach(PodEntity::discard);
+                pilot.leave();
+            }
             helper.succeed();
         });
     }
@@ -192,14 +256,6 @@ public class HangarPodReachTest {
         return found;
     }
 
-    private static PodEntity pod(ServerLevel level, EntityType<PodEntity> type, Vec3 at, CharterId charter) {
-        PodEntity pod = TestEntities.create(type, level);
-        pod.setPos(at);
-        level.addFreshEntity(pod);
-        PodComponents.register(pod, charter);
-        return pod;
-    }
-
     /** A paint the pod does not wear. */
     private static HullPaint other(PodEntity pod) {
         return Arrays.stream(HullPaint.values())
@@ -208,15 +264,19 @@ public class HangarPodReachTest {
                 .orElseThrow();
     }
 
-    private static Optional<TerminalRefusal> select(MockPlayer pilot, BlockPos console, PodEntity pod) {
+    private static Optional<TerminalRefusal> select(Scene scene, PodEntity pod) {
         CompoundTag args = new CompoundTag();
         args.putString(PodPick.POD_KEY, pod.getUUID().toString());
-        return Terminals.act(pilot.player(), console, PodPick.SELECT, args);
+        return Terminals.act(scene.pilot().player(), scene.console(), PodPick.SELECT, args);
     }
 
-    private static Optional<TerminalRefusal> paint(MockPlayer pilot, BlockPos console, HullPaint paint) {
+    private static Optional<TerminalRefusal> paint(Scene scene, HullPaint paint) {
         CompoundTag args = new CompoundTag();
         args.putString(HangarTerminal.PAINT_KEY, paint.id());
-        return Terminals.act(pilot.player(), console, HangarTerminal.PAINT_POD, args);
+        return Terminals.act(scene.pilot().player(), scene.console(), HangarTerminal.PAINT_POD, args);
+    }
+
+    private static Optional<TerminalRefusal> move(Scene scene) {
+        return Terminals.act(scene.pilot().player(), scene.console(), HangarTerminal.MOVE_PARTS, new CompoundTag());
     }
 }

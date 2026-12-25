@@ -702,17 +702,28 @@ public final class Hangar {
     }
 
     /**
-     * How far from the console at {@code console} a pod may stand and be the console's to paint, to offer on its pod
-     * switch and to move parts to or from: as far as the farthest place of the bay or before its door (#2439).
+     * Where a pod may stand and be the console's at {@code console}, to paint, to offer on its pod switch and to move
+     * parts to or from (#2439): a flat box over the places of the bay and one over those before its door, each as high
+     * above and below the floor as {@link #inBay} allows. The boxes hold the middle of the bay, which is no place.
      */
-    static double podReach(ServerLevel level, BlockPos console) {
+    static List<AABB> podAreas(ServerLevel level, BlockPos console) {
         BlockPos anchor = console.subtract(CONSOLE_OFFSET);
-        Vec3 middle = Vec3.atCenterOf(console);
         return Stream.of(anchor, anchor.offset(BEFORE_BAY, 0, 0))
-                .flatMap(at -> Chassis.drawn().stream().flatMap(chassis -> places(level, at, chassis).stream()))
-                .mapToDouble(middle::distanceTo)
-                .max()
-                .orElseThrow();
+                .map(middle -> {
+                    AABB held = Chassis.drawn().stream()
+                            .flatMap(chassis ->
+                                    places(level, middle, chassis).stream().map(place -> boxAt(place, chassis)))
+                            .reduce(AABB::minmax)
+                            .orElseThrow();
+                    return new AABB(
+                            held.minX,
+                            middle.getY() - BAY_HEIGHT,
+                            held.minZ,
+                            held.maxX,
+                            middle.getY() + BAY_HEIGHT,
+                            held.maxZ);
+                })
+                .toList();
     }
 
     /**

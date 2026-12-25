@@ -168,18 +168,17 @@ public final class Terminals {
      * picks from it.
      */
     public static List<PodEntity> parkedPods(Level level, BlockPos pos) {
-        return parkedWithin(level, pos, TerminalTuning.DEFAULT.parkedRadius());
+        double radius = TerminalTuning.DEFAULT.parkedRadius();
+        // entity-query: 8 blocks round a terminal the player stands within reach of (and the client's own world), so
+        // the chunks are entity-ticking
+        return nearestFirst(
+                pos,
+                level.getEntitiesOfClass(PodEntity.class, new AABB(pos).inflate(radius), pod -> isParkedAt(pod, pos)));
     }
 
-    /** As {@link #parkedPods(Level, BlockPos)}, out to {@code radius}. */
-    private static List<PodEntity> parkedWithin(Level level, BlockPos pos, double radius) {
+    private static List<PodEntity> nearestFirst(BlockPos pos, List<PodEntity> pods) {
         Vec3 centre = Vec3.atCenterOf(pos);
-        // entity-query: at most the 17 blocks of the hangar's reach round a terminal the player stands within reach
-        // of (and the client's own world), so the chunks are entity-ticking
-        return level
-                .getEntitiesOfClass(
-                        PodEntity.class, new AABB(pos).inflate(radius), pod -> isParkedWithin(pod, pos, radius))
-                .stream()
+        return pods.stream()
                 .sorted(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(centre)))
                 .toList();
     }
@@ -189,10 +188,7 @@ public final class Terminals {
      * blocks of its middle, and neither flying nor drilling.
      */
     public static boolean isParkedAt(PodEntity pod, BlockPos pos) {
-        return isParkedWithin(pod, pos, TerminalTuning.DEFAULT.parkedRadius());
-    }
-
-    private static boolean isParkedWithin(PodEntity pod, BlockPos pos, double radius) {
+        double radius = TerminalTuning.DEFAULT.parkedRadius();
         return !pod.flying()
                 && !pod.drilling()
                 && pod.position().distanceToSqr(Vec3.atCenterOf(pos)) <= radius * radius;
@@ -221,12 +217,32 @@ public final class Terminals {
      * unowned pod parked nearer never hides the player's own.
      */
     public static List<PodEntity> parkedPods(ServerLevel level, BlockPos pos, Optional<Charter> charter) {
-        return parkedPods(level, pos, charter, TerminalTuning.DEFAULT.parkedRadius());
+        return usable(parkedPods(level, pos), charter);
     }
 
-    /** As {@link #parkedPods(ServerLevel, BlockPos, Optional)}, out to {@code radius}. */
-    static List<PodEntity> parkedPods(ServerLevel level, BlockPos pos, Optional<Charter> charter, double radius) {
-        return parkedWithin(level, pos, radius).stream()
+    /**
+     * As {@link #parkedPods(ServerLevel, BlockPos, Optional)}, for a terminal that serves the pods standing in {@code
+     * areas} in place of those round it.
+     */
+    static List<PodEntity> parkedPods(ServerLevel level, BlockPos pos, Optional<Charter> charter, List<AABB> areas) {
+        AABB round = areas.stream().reduce(AABB::minmax).orElseThrow();
+        // entity-query: the hangar's areas, within 24 blocks of a console the player stands within reach of, so the
+        // chunks are entity-ticking
+        return usable(
+                nearestFirst(
+                        pos,
+                        level.getEntitiesOfClass(
+                                PodEntity.class,
+                                round,
+                                pod -> !pod.flying()
+                                        && !pod.drilling()
+                                        && areas.stream().anyMatch(area -> area.contains(pod.position())))),
+                charter);
+    }
+
+    /** The pods of {@code parked} that {@code charter} may use, its own first. */
+    private static List<PodEntity> usable(List<PodEntity> parked, Optional<Charter> charter) {
+        return parked.stream()
                 .filter(pod -> PodComponents.mayAccess(pod, charter))
                 .sorted(Comparator.comparing(
                         pod -> PodComponents.ownerCharter(pod).isEmpty()))

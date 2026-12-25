@@ -28,6 +28,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Which parked pod a pod terminal serves a player (#1657): the fuel pump fills it, the repair station mends and fits
@@ -75,10 +76,10 @@ public final class PodPick {
     /** Each player's active pod, by player UUID. Server thread only. */
     private static final Map<UUID, UUID> ACTIVE = new HashMap<>();
 
-    /** How far from itself a terminal of a type serves a parked pod. */
+    /** Where a parked pod must stand for a terminal of a type to serve it: with its position in one of these. */
     @FunctionalInterface
     public interface Reach {
-        double blocks(ServerLevel level, BlockPos terminal);
+        List<AABB> areas(ServerLevel level, BlockPos terminal);
     }
 
     private static final Map<Identifier, Reach> REACHES = new HashMap<>();
@@ -112,7 +113,7 @@ public final class PodPick {
     }
 
     /**
-     * As {@link #register(TerminalType)}, for a terminal that serves pods as far as {@code reach} says and never serves
+     * As {@link #register(TerminalType)}, for a terminal that serves the pods in {@code reach} and never serves
      * or offers one that does not pass {@code only}.
      */
     public static void registerWithReach(
@@ -153,13 +154,14 @@ public final class PodPick {
                 pick(player, parked, pods).map(Entity::getUUID));
     }
 
-    /** The pods parked at the terminal at {@code pos}, as far as its type reaches, that {@code charter} may use. */
+    /** The pods parked at the terminal at {@code pos}, where its type reaches, that {@code charter} may use. */
     private static List<PodEntity> parked(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
-        double radius = player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
-                        && REACHES.containsKey(terminal.type().id())
-                ? REACHES.get(terminal.type().id()).blocks(player.level(), pos)
-                : TerminalTuning.DEFAULT.parkedRadius();
-        return Terminals.parkedPods(player.level(), pos, charter, radius);
+        Reach reach = player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
+                ? REACHES.get(terminal.type().id())
+                : null;
+        return reach == null
+                ? Terminals.parkedPods(player.level(), pos, charter)
+                : Terminals.parkedPods(player.level(), pos, charter, reach.areas(player.level(), pos));
     }
 
     /** The pods of {@code parked} the terminal at {@code pos} may serve at all. */
