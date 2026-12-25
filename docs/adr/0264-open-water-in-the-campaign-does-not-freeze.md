@@ -9,7 +9,7 @@ status: accepted
 ## What 26.3 does
 
 - `Biome.shouldFreeze` asks for the biome's temperature at a height over `LevelReader.getSeaLevel()`. More than 17 blocks over it, the temperature falls by 0.00125 a block.
-- The campaign's sea level is its `min_y` of -2032 ([ADR 0029](0029-layers-are-y-bands-of-one-tall-campaign-world.md)), so at Y 64 a biome of 0.5 reads about -2.
+- The campaign's sea level is its `min_y` of -2032 ([ADR 0029](0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md)), so at Y 64 a biome of 0.5 reads about -2.
 
 ## Decision
 
