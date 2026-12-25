@@ -27,10 +27,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Evidence scenario "fog-edges" (#1201, #1213): stills of where a fog used to brighten. Every layer's hall with and
- * without night vision, the camera falling from the last layer into the unbuilt depth and from the surface into layer
- * 1 under night vision, water at the top of layer 1, and the Drowned Road's water from over and under it, on foot and
- * from a pod. Each still's middle is logged as {@code [fog-edges] <name>: <colour>}, so two runs compare by number.
+ * Evidence scenario "fog-edges" (#1201, #1213): stills of where a fog used to brighten and of every water tint. It shows
+ * each layer's hall with and without night vision; the camera falling under night vision from the last layer into the
+ * unbuilt depth and from the surface into layer 1, the latter also from a pod's seat; water at the top of layer 1; the
+ * Drowned Road's water from over and under it, on foot and from a pod; a lit pool and spill at every depth and one in
+ * layer 1's own rock; and the view under water at the surface. Each still's middle is logged as
+ * {@code [fog-edges] <name>: <colour>}, so two runs compare by number.
  */
 public class FogEdgesScenario extends EvidenceScenario {
     private static final Logger LOGGER = LoggerFactory.getLogger(FogEdgesScenario.class);
