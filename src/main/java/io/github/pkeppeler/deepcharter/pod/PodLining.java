@@ -42,7 +42,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -101,7 +100,7 @@ public final class PodLining {
     public static final int MOST_RACK_SLOTS = rackSlots(rackSize(ComponentTrack.BRICK_RACK.maxTier()));
 
     /** How many slots a rack of {@code size} bricks has. */
-    private static int rackSlots(int size) {
+    static int rackSlots(int size) {
         int perSlot = PodLiningTuning.DEFAULT.bricksPerSlot();
         return (size + perSlot - 1) / perSlot;
     }
@@ -116,32 +115,10 @@ public final class PodLining {
         return rackSize(PodComponents.effectiveTier(pod, ComponentTrack.BRICK_RACK));
     }
 
-    /**
-     * How many of the rack's slots there are to see with a rack of {@code size}: its own, and any past them that still
-     * hold brick from a larger one.
-     */
-    static int shownRackSlots(int size, Container rack) {
-        int shown = rackSlots(size);
-        for (int i = shown; i < rack.getContainerSize(); i++) {
-            if (!rack.getItem(i).isEmpty()) {
-                shown = i + 1;
-            }
-        }
-        return shown;
-    }
-
-    /**
-     * Whether {@code bricks} are more than a rack of {@code size} holds: a larger rack was moved to another pod. As a
-     * hold over its bay's size does ({@link PodCargo#isOver(int, int)}), it keeps them all and takes none until it
-     * fits.
-     */
-    public static boolean isRackOver(int bricks, int size) {
-        return bricks > size;
-    }
-
     /** What a rack over its size says in place of "full": what it takes, what it holds and how many have to go. */
     public static Component rackOverLine(int bricks, int size) {
-        return Component.translatable("deepcharter.pod.screen.refusal.rack_over", size, bricks, bricks - size + 1);
+        return Component.translatable(
+                "deepcharter.pod.screen.refusal.rack_over", size, bricks, PodCargo.toGo(bricks, size));
     }
 
     /**
@@ -151,8 +128,7 @@ public final class PodLining {
      *
      * @param hopper  the mined blocks in the spoil hopper, a stack or an empty stack for each slot, at least
      *                {@link #HOPPER_SLOTS}
-     * @param rack    the slag brick in the rack, likewise, at least
-     *                {@link #MOST_RACK_SLOTS}
+     * @param rack    the slag brick in the rack, likewise, at least {@link #MOST_RACK_SLOTS}
      * @param used    bricks laid by the hand lining in progress, or by the last lining or liner ring
      * @param working the pilot is lining: the pod holds still
      * @param dry     the last lining stopped for want of brick; shown until the pod is lining again

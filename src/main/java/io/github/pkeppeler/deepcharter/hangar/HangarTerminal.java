@@ -629,14 +629,15 @@ public final class HangarTerminal {
                                     from.cargo().occupied(), PodStats.of(from).cargoSlots())));
         }
         // The same for a rack moved off a pod with more brick than its stock rack takes (#2311).
+        int rackSize = PodLining.rackSize(from);
         PodLining.readable(from)
                 .map(PodLining.State::bricks)
-                .filter(bricks -> PodLining.isRackOver(bricks, PodLining.rackSize(from)))
+                .filter(bricks -> PodCargo.isOver(bricks, rackSize))
                 .ifPresent(bricks -> context.player()
                         .sendSystemMessage(Component.translatable(
                                 "deepcharter.hangar.moved.rack_over",
                                 fromSerial,
-                                PodLining.rackOverLine(bricks, PodLining.rackSize(from)))));
+                                PodLining.rackOverLine(bricks, rackSize))));
         // A strongbox moves as a part, but what is in its slots stays in the pod it left (#1878): say so, in chat, as
         // the line names no part.
         boolean strongboxMoved = moved.stream().anyMatch(move -> move.track() == ComponentTrack.STRONGBOX);

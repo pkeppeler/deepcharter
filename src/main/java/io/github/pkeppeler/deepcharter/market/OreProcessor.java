@@ -285,9 +285,10 @@ public final class OreProcessor {
         for (PodEntity pod : parked) {
             Optional<PodLining.State> state = PodLining.readable(pod);
             if (state.isPresent()) {
+                int size = PodLining.rackSize(pod);
                 racked += state.get().bricks();
-                rackSize += PodLining.rackSize(pod);
-                over |= PodLining.isRackOver(state.get().bricks(), PodLining.rackSize(pod));
+                rackSize += size;
+                over |= PodCargo.isOver(state.get().bricks(), size);
             }
         }
         return new ProcessorView.Bricks(

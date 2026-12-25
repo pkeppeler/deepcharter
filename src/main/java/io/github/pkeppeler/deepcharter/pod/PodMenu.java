@@ -421,9 +421,23 @@ public final class PodMenu extends SlottedMenu {
         return pod.map(PodLining::rackSize).orElseGet(() -> PodLining.rackSize(0));
     }
 
-    /** Whether the rack holds more than it takes ({@link PodLining#isRackOver}). */
+    /**
+     * Whether the rack holds more than it takes: a larger rack was moved to another pod. As a hold over its bay's size
+     * does ({@link PodCargo#isOver(int, int)}), it keeps them all and takes none until it fits.
+     */
     public boolean rackOver() {
-        return PodLining.isRackOver(bricks(), rackSize());
+        return PodCargo.isOver(bricks(), rackSize());
+    }
+
+    /** How many of the rack's slots there are to see: its own, and any past them that hold brick from a larger one. */
+    private int shownRackSlots() {
+        int shown = PodLining.rackSlots(rackSize());
+        for (int i = shown; i < rack.getContainerSize(); i++) {
+            if (!rack.getItem(i).isEmpty()) {
+                shown = i + 1;
+            }
+        }
+        return shown;
     }
 
     private static int count(Container container) {
@@ -921,7 +935,7 @@ public final class PodMenu extends SlottedMenu {
             return hopperShown();
         }
         if (slot.container == rack) {
-            return rackShown() && slot.getContainerSlot() < PodLining.shownRackSlots(rackSize(), rack);
+            return rackShown() && slot.getContainerSlot() < shownRackSlots();
         }
         if (isStrongbox(slot)) {
             return strongboxShown();

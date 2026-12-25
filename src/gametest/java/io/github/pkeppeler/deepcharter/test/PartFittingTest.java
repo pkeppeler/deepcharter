@@ -573,8 +573,7 @@ public class PartFittingTest {
                         scene.player().getMainHandItem());
             }
             // A part that a scrapped wreck drops, of any track (#2311): it stays in the hand and goes on no pod. Issue
-            // #2482 is to
-            // change this, and then this part of the test goes.
+            // #2482 is to change this, and then this part of the test goes.
             for (ComponentTrack track : ComponentTrack.values()) {
                 ItemStack part =
                         ComponentItems.mint(helper.getLevel().getServer(), track, 1, charterOf(helper, scene.player()));

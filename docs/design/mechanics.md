@@ -4461,7 +4461,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Problem.** The pod kept spoil as a number and showed a readout. The user asked twice for real blocks that move like any inventory (#1649, #2274).
 
-- **The stores are stacks.** The pod screen has 12 hopper slots (two rows of 6, right of the parts) and the rack's slot (one for each 24 bricks, so a [larger rack](#the-larger-slag-rack-2311-a) has more). The hopper takes only `deepcharter:waste_rock` blocks, 64 in all in any mix; the rack takes only slag brick, 24. A drag, a shift-click and Q work as on the hold. A shift-click from the pack tries the hopper or rack first, onto its own kind before an empty slot, and passes what they do not take to the hold; past the hopper's limit the screen says so.
+- **The stores are stacks.** The pod screen has 12 hopper slots (two rows of 6, right of the parts) and the rack's slot (one for each 24 bricks, so a [larger rack](#the-larger-slag-rack-2311-a) has more). The hopper takes only `deepcharter:waste_rock` blocks, 64 in all in any mix; the rack takes only slag brick. A drag, a shift-click and Q work as on the hold. A shift-click from the pack tries the hopper or rack first, onto its own kind before an empty slot, and passes what they do not take to the hold; past the hopper's limit the screen says so.
 - **The drill keeps the block it broke** (stone, not cobblestone). Over the limit, or with a new kind of rock and no slot free, the rock is lost as before; a loss for want of a slot, under the limit, is told to the pilot once. 12 slots are more than a run's kinds of rock.
 - **The Brickworks takes from the hopper's slots in order**, any mix: 2 blocks a brick, and a crate's price as before.
 - **Weight.** A mined block weighs 0.1 and a slag brick 0.2 aboard a pod: in the hopper, the rack, the hold and a rider's pack, so moving one to the pack never makes the pod lighter with its pilot aboard. On foot neither weighs anything, so the opening is no slower. The pod screen's MASS line counts the hopper and rack with the hold, as flight does.
@@ -4477,7 +4477,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **The part.** The upgrade terminal sells the slag rack (`brick_rack`) for $600: 48 bricks in two slots of 24, where the stock rack has one. A Mole takes it. The ore processor fills it like the stock one, so all 32 bricks of a full hopper go to the pod and none to the pack.
 
-**Why one tier.** 48 bricks let a hull take 16 to 27% more harm in layer 2. A second tier is worth 0 to 10% for its bricks, because a hopper makes 32 a dive, and its weight delays layer 3 by over an hour. The numbers are in [ADR 0258](../adr/0258-the-larger-slag-rack-has-one-tier-because-a-second-only-adds-weight.md).
+**Why one tier.** A second only adds weight: [ADR 0258](../adr/0258-the-larger-slag-rack-has-one-tier-because-a-second-only-adds-weight.md).
 
 **Trade-off.** Each brick weighs 0.2, so a full larger rack weighs 9.6, about as much as the ore a stock Mole can lift. A pilot can carry fewer.
 

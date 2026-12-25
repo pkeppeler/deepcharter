@@ -55,7 +55,6 @@ final class Hazards {
                 && Buy.USE_BRICK.stream().anyMatch(part -> PodComponents.effectiveTier(pod, part) > 0);
         this.racked = racked;
         bricks = brickMade ? Math.min(racked, PodLining.rackSize(pod)) : 0;
-
         quenches = PodCoolant.capacity(pod);
         hull.hit(1, pilot.get(Assumption.HULL_LOST));
     }
