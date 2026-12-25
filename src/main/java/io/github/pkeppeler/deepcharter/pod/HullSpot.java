@@ -93,6 +93,6 @@ public enum HullSpot {
 
     /** "THE LEFT SIDE", for a panel. */
     public Component place() {
-        return Component.translatable("hud.deepcharter.pod.limpet_spot." + name().toLowerCase(Locale.ROOT));
+        return Component.translatable("deepcharter.pod.hull_spot." + name().toLowerCase(Locale.ROOT));
     }
 }

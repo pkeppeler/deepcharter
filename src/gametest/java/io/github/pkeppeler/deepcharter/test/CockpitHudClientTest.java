@@ -26,8 +26,10 @@ import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.HullAlarm;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSprint;
@@ -324,7 +326,16 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "low_fuel_can",
                         "no_fuel_can",
                         "no_fuel_bring",
-                        "drowning")
+                        "drowning",
+                        "limpets_crack",
+                        "limpets_hold",
+                        "limpets_leak",
+                        "limpets_press",
+                        "limpets_dry",
+                        "limpets_heating",
+                        "limpets_fix_arm",
+                        "limpets_fix_hot",
+                        "limpets_fix_dry")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .collect(Collectors.toSet());
         if (!alerts.equals(expected)) {
@@ -332,7 +343,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
                             + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
-                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab and fuel to put in: got "
+                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull and fuel to put in: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.spoil", 0, 0), 0);
@@ -1640,6 +1651,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         // The longest alarm: a fresh kill's whole ring, in seconds as the readout rounds them.
         int alarmSeconds = Math.ceilDiv(DrifterTuning.DEFAULT.alarm().ticks(), 20);
         PodLiningTuning lining = PodLiningTuning.DEFAULT;
+        PodLimpetTuning limpetTuning = PodLimpetTuning.DEFAULT;
+        int limpets = HullSpot.values().length;
+        int hot = limpetTuning.heatSeconds().get(1);
         List<PodStatusHud.Line> alerts = List.of(
                 line("burning"),
                 line("overloaded"),
@@ -1680,7 +1694,17 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("no_fuel_carried", "Right Shift"),
                 line("low_fuel_can", "Right Shift"),
                 line("no_fuel_can", "Right Shift"),
-                line("no_fuel_bring"));
+                line("no_fuel_bring"),
+                // Every spot of the hull taken (#921), and the longest wait for each.
+                line("limpets_crack", limpets, limpetTuning.firstCrackSeconds()),
+                line("limpets_hold", limpets),
+                line("limpets_leak", limpets),
+                line("limpets_press", limpets),
+                line("limpets_dry", limpetTuning.drySeconds()),
+                line("limpets_heating", hot, hot),
+                line("limpets_fix_arm"),
+                line("limpets_fix_hot", hot),
+                line("limpets_fix_dry"));
         List<PodStatusHud.Line> notes = List.of(
                 line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
                 line("liner", 3),
