@@ -4242,16 +4242,18 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 |---|---|
 | A step (none for one who sneaks or stands) | 6 |
 | A sprint | 18 |
+| A block broken by hand | 24, for a second |
 | A pod under its pilot's hand | 26 |
 | A cut at the growth | 30 |
 | A pod that tows | 44 |
 | A drill | 50 |
 | A decoy, a tether's winch | 60, and before all of these |
+| A sonar ping | 90, for 3 s: over all but a decoy and a charge |
 | A charge | 100, looked for over 8 s, and before a decoy |
 
 Each block across the floor from the tip takes 0.4 off. It goes to the loudest that is left, faster the louder it is: at a decoy's loudness 5.6 blocks a second across and 3.4 down, at a step's about 40% of that. Rock over a noise stops it: it comes down onto the rock.
 
-**What it does.** Its tip holds what it reaches. A person is slowed to a crawl, and after a second and a half loses 1.5 health a second; a pod is pinned, and loses 3% of its hull a second. It lets go when it has heard nothing for 2.5 seconds: stand still, or take your hands off the controls. It says so, and hears nothing for three seconds more, so that the freed can get away. A pod it let go of, or was driven off, in the air is set down slowly until it lands or climbs, so hands off never costs a fall. Nothing is lost before it has said "It is over you", with its sound, and closed.
+**What it does.** Its tip holds what it reaches. A person is slowed to a crawl, and after a second and a half loses 1.5 health a second (a step out of its reach and back within two seconds buys no new wait); a pod is pinned, and loses 3% of its hull a second. It lets go when it has heard nothing for 2.5 seconds: stand still, or take your hands off the controls. It says so, and hears nothing for three seconds more, so that the freed can get away. A pod it let go of, or was driven off, in the air is set down slowly until it lands or climbs, so hands off never costs a fall. Nothing is lost before it has said "It is over you", with its sound, and closed.
 
 **The ladder.**
 1. By hand: silence. Sneak, stand still, let go of the keys.
@@ -4260,13 +4262,13 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 
 **The Badger grown in.** Eight strands run from the wreck up into the skin. Each takes 5 blows on the wreck, from anyone on foot, one every three quarters of a second for each person. A grown-in wreck takes no line (`PodTowing.Refusal.GROWN_IN`). The first cut wakes the Hush.
 
-**Once for a charter.** Whether it is awake and how much is cut are the wreck's own saved state (`PodGrowth`), and the charters that are done with it are the world's (`HushData`). So whoever dies, leaves or logs out, whatever pod is wrecked under it, and however often the server stops, the same wreck lies there, as cut as it was, for that charter or the next. It ends when the Badger leaves the Quiet, up or down: every charter with someone within 72 blocks, and the tower's, is done with it. A world whose Badger left the shrine before this, or was handed out by a later start, has no growth and wakes nothing.
+**Once for a charter.** Whether it is awake and how much is cut are the wreck's own saved state (`PodGrowth`), and the charters that are done with it are the world's (`HushData`). So whoever dies, leaves or logs out, whatever pod is wrecked under it, and however often the server stops, the same wreck lies there, as cut as it was, for that charter or the next. It ends when the Badger leaves the Quiet, up or down: every charter with someone in the Quiet within 72 blocks of it, and the tower's, is done with it. A world whose Badger left the shrine before this, or was handed out by a later start, has no growth and wakes nothing.
 
-**Scaling.** One charge drives it off one person with one pod. Each pod past the first asks half a charge more and each person on foot past the first a quarter, both counted to 8.
+**Scaling.** One charge drives it off one person with one pod. It counts who is in the Quiet, not a crew in the Spore Fields above. Each pod past the first asks half a charge more and each person on foot past the first a quarter, both counted to 8.
 
 **Trade-offs.** The cuts are loud and take 30 seconds alone; decoys cost $25 each and buy about 15 seconds. Silence costs air: a stock suit lasts about a minute and a half in the Quiet, and a pod's seat fills it in 12 seconds. Leaving is up through the skin, so the tow has to be timed against a recoil or a decoy.
 
-**Pacing.** *Measured*: `HushSoloTest` plays it with one mock player, a Prospector and store goods alone, every step through the item or the pod's keys: 45 seconds, 3 decoys and 1 charge ($140), nothing lost. That player never misses, never looks for anything and starts beside the wreck. *Modelled*: a person needs two to three times that, near the three minutes and $230 the thrown kit was priced for ([The thrown kit](#the-thrown-kit-985-a)).
+**Pacing.** *Measured*: `HushSoloTest` plays it with one mock player, a Prospector and store goods alone. It cuts, throws, hooks the tether and flies by the items and the pod's keys, but the test teleports it between those places instead of walking it there: 45 seconds, 3 decoys and 1 charge ($140), nothing lost. That player never misses, never looks for anything and starts beside the wreck. *Modelled*: a person needs two to three times that, near the three minutes and $230 the thrown kit was priced for ([The thrown kit](#the-thrown-kit-985-a)).
 
 **Knobs.** `HushTuning`; the look in `theme/hush.json` and `tools/hush.py`; the sounds in `tools/sounds/recipes.py` (`hush_*`).
 
