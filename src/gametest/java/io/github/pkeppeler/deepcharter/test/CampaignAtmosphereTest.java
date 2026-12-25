@@ -217,11 +217,7 @@ public class CampaignAtmosphereTest {
             ServerLevel level = helper.getLevel();
             Set<EnvironmentAttribute<?>> driven = timelineAttributes(level);
             expect(helper, !driven.isEmpty(), "the type runs no timeline that sets an attribute");
-            List<Holder<Biome>> surface =
-                    new ArrayList<>(source(level).possibleBiomes().stream().toList());
-            surface.removeAll(undergroundBiomes(helper, level));
-            expect(helper, surface.size() >= 4, "the surface has %s biomes, wanted at least 4", surface.size());
-            for (Holder<Biome> biome : surface) {
+            for (Holder<Biome> biome : surfaceBiomes(helper, level)) {
                 for (EnvironmentAttribute<?> attribute : driven) {
                     // Gameplay attributes are not in the mixin's layer: a biome's false patrol flag is `and`ed
                     // in (#915).
@@ -352,8 +348,8 @@ public class CampaignAtmosphereTest {
     public void everyBiomeSetsADarkWaterFogTheEyesCannotLift(GameTestHelper helper) {
         whenUnbuiltDepthLoaded(helper, () -> {
             ServerLevel level = helper.getLevel();
-            List<Holder<Biome>> under = undergroundBiomes(helper, level);
-            for (Holder<Biome> holder : surfaceBiomes(helper, level)) {
+            List<Holder<Biome>> surface = surfaceBiomes(helper, level);
+            for (Holder<Biome> holder : surface) {
                 darkWaterFog(helper, holder);
             }
             List<Holder<Biome>> topToBottom = new ArrayList<>();
@@ -362,7 +358,7 @@ public class CampaignAtmosphereTest {
                     .forEach(layer -> topToBottom.addAll(layer.biomes()));
             expect(helper, !topToBottom.isEmpty(), "the sample level places no layer biome");
             topToBottom.add(unbuiltBiome(helper, level));
-            for (Holder<Biome> holder : under) {
+            for (Holder<Biome> holder : topToBottom) {
                 Biome biome = holder.value();
                 darkWaterFog(helper, holder);
                 expect(
@@ -381,8 +377,8 @@ public class CampaignAtmosphereTest {
                         waterEnd,
                         airEnd);
             }
-            for (Holder<Biome> surface : surfaceBiomes(helper, level)) {
-                sharesAZeroChannel(helper, surface, topToBottom.getFirst());
+            for (Holder<Biome> holder : surface) {
+                sharesAZeroChannel(helper, holder, topToBottom.getFirst());
             }
             for (int i = 1; i < topToBottom.size(); i++) {
                 sharesAZeroChannel(helper, topToBottom.get(i - 1), topToBottom.get(i));

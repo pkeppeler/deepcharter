@@ -4403,7 +4403,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Night vision (A).** It helps you see built layers and does nothing for the dark. It lights rock and ore as far as the fog lets you see, and leaves every fog under the surface as it looks without it. The surface keeps vanilla's night vision. No layer looks different without it. The rule and the options weighed: [ADR 0248](../adr/0248-a-biome-says-how-much-of-night-visions-fog-lift-it-keeps.md).
 
-**Water (A).** The surface's water fog is Topsoil Claims' `#1d1700`; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four keep their hues and are lighter, so the flow shows in the lamps (the Drowned Deep's table).
+**Water (A).** The surface's water fog is Topsoil Claims' `#1d1700`; its blue at 0 carries into the blend. Every biome tints its own water blocks, toward its rock or its fog, lighter than the fog so a pool still reads as water in the lamps. None keeps vanilla's `#3f76e4`. Layer 4's four tints are in the Drowned Deep's table.
 
 | Where | Water tint |
 |---|---|
@@ -4417,7 +4417,5 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 | the Spore Fields | `#3c746c` |
 | the Garden | `#44607e` |
 | the unbuilt depth | `#101418` |
-
-**A new biome** states a water fog with a channel at 0 (shared with the biomes above and below it) and a water tint, and under the surface sets `deepcharter:visual/night_vision_fog_lift` to 0.0. `CampaignAtmosphereTest` fails one that does not.
 
 **Tuning knobs.** Each biome's `effects.water_color`, `water_fog_color` and `night_vision_fog_lift` (1 gives vanilla's haze back).
