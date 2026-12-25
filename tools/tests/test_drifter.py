@@ -21,7 +21,7 @@ FORMS = tuple(drifter.FORMS)
 BRIGHT_SHARE = 0.12
 # The most bones, cubes and faces drawn at rest a form may have, about a quarter over what each has, so that it stays cheap
 # to draw: a frame pays for each face.
-BUDGET = {"jellyfish": (52, 198, 585), "sac": (54, 375, 720), "chain": (20, 80, 315)}
+BUDGET = {"jellyfish": (52, 198, 585), "sac": (54, 380, 1055), "chain": (20, 80, 315)}
 
 
 def bones(ident):
@@ -135,7 +135,7 @@ class Look(unittest.TestCase):
 
     def test_the_sac_is_what_the_brief_names(self):
         held = bones("sac")
-        slabs = [cube for cube in held["bag"]["cubes"] if cube.faces == ("north", "south")]
+        slabs = [cube for cube in held["bag"]["cubes"] if cube.faces[:2] == ("north", "south")]
         self.assertAlmostEqual(1.8 * BLOCK, reach(slabs, 0), delta=0.35 * BLOCK, msg="about 1.8 blocks across")
         self.assertEqual(24, len(held["gills"]["cubes"]), "a ring of gills and a shorter ring inside it")
         self.assertEqual(18, sum(1 for name in held if name.startswith("thread_")), "six threads of three segments")

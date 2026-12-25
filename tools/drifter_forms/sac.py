@@ -29,7 +29,7 @@ BOTTOM_REACH = 18.0
 FLOOR = 8.6
 SLAB = 1.6
 # The most a slab may differ from the next, in pixels, for it to be taller than a thin one.
-STEP = 0.75
+STEP = 0.4
 SHOULDER = 11.0
 LEAN = (5.2, 1.6)
 BONE = (236, 231, 214)
@@ -300,26 +300,9 @@ def add_petals(model):
             )
 
 
-def cap_painter(centre, radius, paint):
-    """The top and bottom of a slab: a square whose corners are cut away to the slab's polygon."""
-
-    def cut(t):
-        off = max(
-            (t.x - centre[0]) * math.sin(math.pi * k / STRIPS) + (t.z - centre[1]) * math.cos(math.pi * k / STRIPS)
-            for k in range(2 * STRIPS)
-        )
-        return paint(t) if off <= radius * math.cos(math.pi / 2 / STRIPS) else ((0, 0, 0, 0), None)
-
-    return cut
-
-
-def add_slab(model, centre, y, height, radius, paint, density):
-    """A slab as `kit.disc` builds it, its sides the ends of the strips, but its caps one face each."""
-    for strip in kit.disc(centre, y, height, radius, STRIPS, paint, density):
-        model.add("bag", replace(strip, faces=("north", "south"), uv={}))
-    corner = (centre[0] - radius, y, centre[1] - radius)
-    paint = cap_painter(centre, radius, paint)
-    model.add("bag", Cube(corner, (2 * radius, height, 2 * radius), paint, density=2.0, faces=("up", "down")))
+def covers(over, under):
+    """Whether one slab, as (its middle, its radius), hides the whole of the cap of another that it lies on."""
+    return under[1] + math.dist(over[0], under[0]) <= over[1] * math.cos(math.pi / 2 / STRIPS)
 
 
 def slab_height(y, top):
@@ -336,20 +319,27 @@ def slab_height(y, top):
 
 
 def add_slabs(model):
-    y = FLOOR
     top = CENTRE + SHOULDER
-    while y < top:
-        height = slab_height(y, top)
-        mid = y + height / 2
-        add_slab(model, body_centre(mid), y, height, profile(mid), paint_skin, 2.0)
-        y += height
+    floors = [FLOOR]
+    while floors[-1] < top:
+        floors.append(floors[-1] + slab_height(floors[-1], top))
+    slabs = []
+    for y, over in zip(floors, floors[1:]):
+        mid = (y + over) / 2
+        slabs.append((body_centre(mid), profile(mid)))
+    nothing = ((0.0, 0.0), 0.0)
+    for k, (centre, radius) in enumerate(slabs):
+        below, above = slabs[k - 1] if k else nothing, slabs[k + 1] if k + 1 < len(slabs) else nothing
+        hidden = [face for face, beside in (("up", above), ("down", below)) if covers(beside, (centre, radius))]
+        for strip in kit.disc(centre, floors[k], floors[k + 1] - floors[k], radius, STRIPS, paint_skin, 2.0, 1.0):
+            model.add("bag", replace(strip, faces=tuple(face for face in strip.faces if face not in hidden), uv={}))
     ring = body_centre(top)
     for i in range(8):
         heading = 45.0 * i
         centre = (ring[0] + 4.1 * math.sin(math.radians(heading)), top + 0.9, ring[1] + 4.1 * math.cos(math.radians(heading)))
         model.add(
             "bag",
-            # Its underside lies in the bag, and its ends in the blocks beside it.
+            # Its underside lies in the bag.
             Cube(
                 (centre[0] - 2.0, centre[1] - 1.1, centre[2] - 1.1),
                 (4.0, 2.2, 2.2),
@@ -358,12 +348,12 @@ def add_slabs(model):
                 centre,
                 2.0,
                 0.5,
-                ("north", "south", "up"),
+                ("north", "south", "east", "west", "up"),
             ),
         )
     # The rim hides its sides.
-    corner = (ring[0] - 3.9, top - 0.5, ring[1] - 3.9)
-    model.add("bag", Cube(corner, (7.8, 0.9, 7.8), cap_painter(ring, 3.9, paint_dimple), density=2.0, faces=("up",)))
+    for strip in kit.disc(ring, top - 0.5, 0.9, 3.9, 4, paint_dimple, 2.0, 2.0):
+        model.add("bag", replace(strip, faces=("up",), uv={}))
 
 
 def shown(ridge, out):
@@ -389,7 +379,8 @@ def add_veins(model):
             cm = ((c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2)
             centre = (cm[0] + rm * math.sin(heading), (y0 + y1) / 2, cm[1] + rm * math.cos(heading))
             axis = (c1[0] - c0[0] + math.sin(heading) * (r1 - r0), y1 - y0, c1[1] - c0[1] + math.cos(heading) * (r1 - r0))
-            run = kit.length(axis)
+            # Each runs a little into the next: its ends are not drawn, and the bend between two would gape.
+            run = kit.length(axis) + 0.6
             out = (math.sin(heading), 0.0, math.cos(heading))
             ridge = Cube((centre[0] - 0.5, centre[1] - run / 2, centre[2] - 0.4), (1.0, run, 0.8), paint_ridge, kit.aim(axis), centre, 2.0)
             model.add("bag", replace(ridge, faces=shown(ridge, out), uv={}))

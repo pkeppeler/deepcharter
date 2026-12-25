@@ -67,7 +67,7 @@ public final class DrifterPuffs {
     }
 
     /** Whether it breathes: not while it swells, nor once it has burst. */
-    static boolean breathes(DrifterRenderState state) {
+    private static boolean breathes(DrifterRenderState state) {
         return state.swell == 0f && state.burst == 0f;
     }
 
