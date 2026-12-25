@@ -12,7 +12,9 @@ import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -139,6 +141,10 @@ public class PodUpgradeScenario extends EvidenceScenario {
             context.waitTicks(TICKS_PER_FRAME); // tick-wait: the clip is cut at fixed frames
             frame(context);
         }
+        // The screen opens on the first track of the list.
+        context.clickScreenButton("DRILL  T" + (tier - 1));
+        ClientWait.until(
+                context, "the drill track chosen", client -> UpgradeShown.isChosen(screen, ComponentTrack.DRILL));
         hold(context, singleplayer, scene);
         String buy = context.computeOnClient(client -> label(screen, "BUY TIER " + tier));
         screenshot(context, "terminal-buy-drill");
