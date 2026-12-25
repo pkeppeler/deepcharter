@@ -150,7 +150,8 @@ def cap():
 
     def feeler(bone, at):
         x, y, z = at
-        bone.box(x - 0.5, y - 1, z - 4, x + 0.5, y, z, "rim")
+        # Folded, it lies along the sole: a hair off its plane too.
+        bone.box(x - 0.5, y - 0.96875, z - 4, x + 0.5, y + 0.03125, z, "rim")
 
     _arms(model, 8, 3, feeler)
     return model

@@ -4216,9 +4216,19 @@ Only cracks that leave the seals short cost hull, so a tier 5 hull shrugs off on
 **Off again.** The readout names the way nearest to hand.
 
 - **The operator's arm.** From the Badger's operator's seat the attack button sends it: 1 s to the limpet that has been on longest, 2 s until it can go again, at no cost. While there is one on the hull the operator's panel is the arm's: how many, which side the arm takes next, the button, and a mark on it. With none, the panel and the button are as they were.
-- **Leave the water,** and all of them let go after 3 s. Any pod can: water never rises in layer 4, so the shaft a pod came down by is dry, and a pod climbs at twice a limpet's pace.
-- **A hot hull.** With a radiator fitted, a sprint runs the engine's heat out through the plates and all of them let go: after 8, 6, 5, 4 and 3 s for tiers 1 to 5. The stock radiator cannot. It burns what a sprint burns and nothing more.
+- **Stop drilling** while one is still on its way: after 10 s it gives up. That works in every zone, with any pod.
 - **A hand on foot** has one off the hull in one pull. From a seat it is out of reach.
+- **Leave the water,** and all of them let go after 3 s. Water never rises in layer 4, but it runs down a bore, so a pod's shaft is dry only down to the first cavern it opened. Measured in 80 bores through real terrain (`CaveSurvey.air`), for a stock engine, unladen, at 7 blocks a second:
+
+| Zone | Rows of a bore that are wet | Rows up to dry air (10th, 50th, 90th of 100) | Climb |
+|---|---|---|---|
+| The Seep | 77% | 5, 25, 45 | 1, 4, 6 s |
+| The Drowned Road | all | 56, 81, 107 | 8, 12, 15 s |
+| Black Water | all | 120, 145, 171 | 17, 21, 24 s |
+| The Basin | all | 184, 208, 232 | 26, 30, 33 s |
+
+  So the readout names it only where open water leads straight up to air within 48 rows, and how far that is. Elsewhere it says to get out and pull.
+- **A hot hull.** With a radiator fitted, a sprint runs the engine's heat out through the plates and all of them let go: after 8, 6, 5, 4 and 3 s for tiers 1 to 5. The stock radiator cannot. It burns what a sprint burns and nothing more.
 
 **On foot.** One on its way to a pod turns to a person in the water within 5 blocks, and a block dug by hand under water counts as 2 s of drilling. It sits on the front of the suit, where they can look down at it. After 4 s it cracks the suit's seal and the suit drains twice as fast; the gauge says why. Three pulls of their own hand have it off, one of a crewmate's, or leaving the water, or getting into a pod.
 
@@ -4232,15 +4242,19 @@ Only cracks that leave the seals short cost hull, so a tier 5 hull shrugs off on
 
 **The look.** `tools/limpet.py` holds three looks (a ridged cone, a barnacle, a five-armed star) that share every name the code uses, so another is one word in it and a run. The cone ships: it is the one that reads as a lump of the rock until it moves.
 
-**What they cost a dive.** The balance model meets them (`Hazards.limpets`, `BalanceModelTest`). Its best pod drills for about half a minute of a dive in layer 4, so the first numbers, 20 s of grace and one every two minutes, would have let nearly every dive pass with none. With these a dive draws 0.5 of them in the Seep and 0.8 to 0.95 below it. The model takes each as sealed on and shed at its knock, so it costs time and a little fuel, and no hull:
+**What they cost a dive.** The balance model meets them (`Hazards.limpets`, `BalanceModelTest`). Its best pod drills for about half a minute of a dive in layer 4, so the first numbers, 20 s of grace and one every two minutes, would have let nearly every dive pass with none. With these a dive draws 0.5 of them in the Seep and 0.8 to 0.95 below it. The model has each waited out with no radiator, and sprinted off with one, so it costs time and a little fuel, and no hull:
 
 | One player, best main parts | Before | With limpets | Pay a minute |
 |---|---|---|---|
-| No radiator: they climb half a zone out of the water | 167 to 193 s a dive, $10,700 to $18,000 | 3.0 to 4.4 s more, less than $1 | 1.7 to 2.2% less |
+| No radiator: they stop the drill 10 s for each | 167 to 193 s a dive, $10,700 to $18,000 | 2.9 to 4.3 s more, less than $1 | 1.7 to 2.2% less |
 | Radiator tier 2 | 193 to 223 s, $13,900 to $24,700 | 2.4 to 3.6 s more, $1 | 1.2 to 1.6% less |
 | Radiator tier 4 | 217 to 277 s, $16,600 to $36,500 | 1.9 to 3.7 s more, $1 | 0.9 to 1.4% less |
 
-Everything of layer 4 is bought a minute later: 329 minutes for one player, not 328, and 321 for a crew of four with a pod each, not 320. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. Who leaves one on pays more: 100 hull in about a minute, once it presses.
+Everything of layer 4 is bought a minute later: 329 minutes for one player, not 328, and 321 for a crew of four with a pod each, not 320. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. The averages hide that nine dives in ten turn back early there: a dive in the Basin that goes its whole length meets 0.95 of them and gives 10 s for each, about 5% of its time. Only a pod that bores without a pause pays more, 22 s of waiting for each minute of drilling in the Basin, and no dive of the model does that.
+
+**Left alone.** On a stock Mole, the weakest pod there is, `LimpetTest` measures 125 s from the knock to the wreck with one limpet and 81 s with three that knock at once, 30 s more for a crew's first. The gauges name a cure from the knock on, so all of it is left to act in. That Mole's cab leaks at this depth with no limpet too, so its crew has its own air to think of first.
+
+**Two pods.** A limpet goes for the pod whose drill drew it, and only to a person in the water within 5 blocks instead. A pod with nobody in it draws none and gets none, even when it is the nearer.
 
 **Decisions (A).**
 - The arm takes the limpet that has been on longest and needs no aim. From the chase view a limpet is behind the pod's own hull as often as not, so an aim would ask for a camera and not a decision. The operator's choice is the seat, the moment and the order against a shot.
