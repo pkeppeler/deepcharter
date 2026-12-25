@@ -36,7 +36,7 @@ import org.joml.Vector3fc;
  * A long, narrow pool in rock for a biome that states a water fog colour (#2496), with the camera under its water
  * between two walls about two blocks off, looking along it to water past the fog's end. The surface's pool is open to
  * the night sky; the others are closed rock, in layer 1. One pool stands for every biome of its kind: each biome is
- * painted over the camera in turn. {@code UnderwaterFogClientTest} asserts that the far water is no brighter than the
+ * painted over the camera in turn. {@code UnderwaterPoolClientTest} asserts that the far water is no brighter than the
  * walls in the surface's biomes and Topsoil Claims, and the {@code underwater-fog} scenario shows the same pools, so
  * the two cannot drift.
  */
