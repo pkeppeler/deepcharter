@@ -1,12 +1,12 @@
 package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.ui.HoveredItemScreen;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheetPayload;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.Minecraft;
@@ -49,7 +49,7 @@ public final class SpecSheetOpener {
                 (payload, context) ->
                         BuiltInRegistries.ITEM.getOptional(payload.item()).ifPresent(SpecSheetOpener::offered));
         ClientTickEvents.END_CLIENT_TICK.register(SpecSheetOpener::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientDisconnect.onLeave("spec sheets", () -> {
             WAITING.clear();
             latest = null;
         });
