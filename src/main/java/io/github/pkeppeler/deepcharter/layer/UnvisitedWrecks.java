@@ -37,7 +37,7 @@ public final class UnvisitedWrecks {
 
     private static final int FALLBACK_FLOOR = 6;
 
-    /** One server's shrine floors: the noise does not change while it runs. A sample that ends late writes into the old one. */
+    /** One server's shrine floors. A sample that ends after the server stopped writes into the old one. */
     private static final class Floors {
         final Map<ResourceKey<Level>, Integer> found = new HashMap<>();
         final Set<ResourceKey<Level>> sampling = new HashSet<>();
