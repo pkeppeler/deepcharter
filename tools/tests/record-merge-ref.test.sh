@@ -2,6 +2,7 @@
 # Tests tools/record-merge-ref.sh (#2490) with a real git merge ref on a local origin, a stub gh for the API and a stub
 # sleep, and that record-evidence.yml checks out only the sha it picks.
 # Usage: tools/tests/record-merge-ref.test.sh
+# repo-lint
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"
