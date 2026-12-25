@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredSection;
+import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import it.unimi.dsi.fastutil.bytes.ByteList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
@@ -16,6 +17,7 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 
 /**
@@ -128,6 +130,22 @@ public final class XrayMine {
 
     private void pack(long section, short[] cells) {
         packed.put(section, ExploredProbe.packed(cells));
+    }
+
+    /** What the numbers in the cubes stand for, from 1 on, for a map that holds this mine. */
+    public static List<Reading> readings() {
+        List<Reading> readings = new ArrayList<>(List.of(
+                new Reading(Reading.Kind.ROCK, Blocks.STONE.defaultBlockState()),
+                Reading.OPEN,
+                Reading.VISITED,
+                ExploredProbe.lava(),
+                Reading.VISITED));
+        for (int ore = 0; ore < ORES; ore++) {
+            readings.add(new Reading(Reading.Kind.ORE, Blocks.GOLD_ORE.defaultBlockState()));
+        }
+        readings.add(new Reading(Reading.Kind.GAS, Blocks.AIR.defaultBlockState()));
+        readings.add(new Reading(Reading.Kind.FIND, Blocks.GOLD_BLOCK.defaultBlockState()));
+        return readings;
     }
 
     public int cubes() {

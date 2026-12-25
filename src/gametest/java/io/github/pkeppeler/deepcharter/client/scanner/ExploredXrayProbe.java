@@ -1,10 +1,15 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayFaults;
+import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMine;
 import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayModel;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredCubesPayload;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -66,6 +71,20 @@ public final class ExploredXrayProbe {
     /** Has the map be of the level {@code level}, as a change of level does. */
     public static void showLevel(ResourceKey<Level> level) {
         ClientExplored.show(level);
+    }
+
+    /** Adds {@code mine} to what the client holds of the player's map, as if the server had sent it. */
+    public static void learn(ResourceKey<Level> level, XrayMine mine) {
+        int before = ClientExplored.readings() - 1;
+        List<ExploredCubesPayload.Cube> cubes = new ArrayList<>();
+        for (long section : mine.sections()) {
+            short[] cells = mine.cube(section).orElseThrow().get();
+            for (int i = 0; i < cells.length; i++) {
+                cells[i] = (short) (cells[i] == 0 ? 0 : cells[i] + before);
+            }
+            cubes.add(new ExploredCubesPayload.Cube(section, ExploredProbe.packed(cells)));
+        }
+        ClientExplored.receive(new ExploredCubesPayload(level, XrayMine.readings(), cubes, false));
     }
 
     /** Tilts the view by {@code degrees}, to look farther down. */

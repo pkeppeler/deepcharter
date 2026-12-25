@@ -339,7 +339,7 @@ public final class ExploredViewScreen extends Screen {
             case VIEW -> {
                 if (in3d
                         && ScanMarks.current()
-                                .filter(ExploredViewScreen::isVaultInScan)
+                                .filter(ExploredViewScreen::isVaultMarked)
                                 .isPresent()) {
                     // The 3D view has sent the player here for the vault: only the scan's own view, cut at it, has it.
                     ScanSlice scanned = scan().orElseThrow();
@@ -941,7 +941,13 @@ public final class ExploredViewScreen extends Screen {
         keepIconsClear(pane, labels);
         labels.keepClear(crosshairBox(pane, look));
         if (!isTitleWhole(pane)) {
-            labels.force(facing("label"), pane.left() + 2 * CLEAR, pane.top() + 2 * CLEAR);
+            Component facing = facing("label");
+            int top = pane.top() + 2 * CLEAR;
+            // An icon in the one corner sends it to the other.
+            if (!labels.place(facing, pane.left() + 2 * CLEAR, top)
+                    && !labels.place(facing, pane.right() - 2 * CLEAR - labels.width(facing), top)) {
+                labels.force(facing, pane.left() + 2 * CLEAR, top);
+            }
         }
         surface(graphics, pane, labels);
         post(graphics, pane);
@@ -951,6 +957,7 @@ public final class ExploredViewScreen extends Screen {
         if (minecraft.debugEntries.isOverlayVisible()) {
             labels.force(Component.literal(xray.stats().line()), pane.left(), pane.bottom());
         }
+        pod().ifPresent(pod -> podName(pane, labels, look, pod));
         waypoints(graphics, pane, labels, look);
         crewmates(graphics, pane, labels, look);
         podMark(graphics, pane, labels, look);
@@ -1023,7 +1030,7 @@ public final class ExploredViewScreen extends Screen {
         }
         drawn.forEach(mark -> labels.keepClear(mark.box()));
         List<ScanMarks.Line> lines = new ArrayList<>(marks.lines());
-        if (isVaultInScan(marks)) {
+        if (isVaultMarked(marks)) {
             lines.add(new ScanMarks.Line(
                     Component.translatable("screen.deepcharter.explored.vault_flat"),
                     ScanMarks.colour(ScanMarks.Kind.VAULT)));
@@ -1043,9 +1050,9 @@ public final class ExploredViewScreen extends Screen {
         return (int) Math.clamp(camera.pixelsABlock(place, pane.height()) / 2, GAP_HALF, GAP_MOST);
     }
 
-    /** Whether the scan's own view marks the vault among the scan's cells, which the 3D view cannot. */
-    private static boolean isVaultInScan(ScanMarks marks) {
-        return marks.points().stream().anyMatch(point -> point.kind() == ScanMarks.Kind.VAULT && !point.pastScan());
+    /** Whether the scan's own view has a mark or an arrow for the vault, which the 3D view cannot have. */
+    private static boolean isVaultMarked(ScanMarks marks) {
+        return marks.points().stream().anyMatch(point -> point.kind() == ScanMarks.Kind.VAULT);
     }
 
     /** The edge of the cells the scan reads, on which its arrows stand. */
@@ -1691,6 +1698,25 @@ public final class ExploredViewScreen extends Screen {
         return Component.translatable("screen.deepcharter.explored.pod_away", plane.offset(off));
     }
 
+    /** The pod's name in 3D with its depth, of all names the first to find its place. */
+    private void podName(Pane pane, MapLabels labels, ScannerLook look, PodEntity pod) {
+        ScreenRectangle mark = podAt(pane, pod);
+        if (!pane.contains(mark.left(), mark.top())) {
+            return;
+        }
+        Component name = Component.translatable(
+                "screen.deepcharter.explored.pod_depth",
+                depth(pod.blockPosition().getY()));
+        int beside = look.explored().crosshairBoxPixels() + 2 * CLEAR;
+        int row = mark.top() + mark.height() / 2 - LETTERS / 2;
+        for (int y : new int[] {row, row + LINE, row - LINE}) {
+            if (labels.place(name, mark.right() + beside, y, look.podColor())
+                    || labels.place(name, mark.left() - beside - labels.width(name), y, look.podColor())) {
+                return;
+            }
+        }
+    }
+
     /** The pod: solid where the view shows the place it is in, hollow with the way to it where it is elsewhere. */
     private void podMark(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look) {
         if (pod().isEmpty()) {
@@ -1701,15 +1727,6 @@ public final class ExploredViewScreen extends Screen {
             // Between tunnels of nearly its own colour: it has a dark edge and its name.
             graphics.outline(mark.left() - 1, mark.top() - 1, mark.width() + 2, mark.height() + 2, look.frameColor());
             graphics.fill(mark.left(), mark.top(), mark.right(), mark.bottom(), look.podColor());
-            Component name = Component.translatable(
-                    "screen.deepcharter.explored.pod_depth",
-                    depth(pod().get().blockPosition().getY()));
-            int beside = look.explored().crosshairBoxPixels() + 2 * CLEAR;
-            int row = mark.top() + mark.height() / 2 - LETTERS / 2;
-            if (pane.contains(mark.left(), mark.top())
-                    && !labels.place(name, mark.right() + beside, row, look.podColor())) {
-                labels.place(name, mark.left() - beside - labels.width(name), row, look.podColor());
-            }
             return;
         }
         int off = offCut(pane.plane(), pod().get().blockPosition());

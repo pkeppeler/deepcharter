@@ -225,7 +225,7 @@
   "item.deepcharter.part_map_crew": "Crew map part",
   "deepcharter.upgrade.track.map_xray": "MAP X-RAY",
   "item.deepcharter.part_map_xray": "Map x-ray part",
-  "screen.deepcharter.upgrade.about.map_xray": "YOUR EXPLORED MINE IN 3D ON THE MAP, TO TURN AND ZOOM. NEEDS MAP ABOVE.",
+  "screen.deepcharter.upgrade.about.map_xray": "YOUR EXPLORED MINE IN 3D ON THE MAP, TO TURN AND ZOOM. NOTHING NEW IS SCANNED. NEEDS MAP ABOVE.",
   "screen.deepcharter.upgrade.about.map_crew": "SHOWS CREWMATES, THEIR GROUND AND SHARED WAYPOINTS. THEY SHARE WITHOUT IT. SEEN FROM ITS SEATS; SHARED WAYPOINTS ON FOOT TOO. NEEDS MAP OUTLINES.",
   "screen.deepcharter.upgrade.stat.return_warning": "CHIMES AHEAD OF THE MARK BY"
 }

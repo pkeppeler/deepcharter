@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredXrayProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.scanner.xray.XrayMine;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -36,11 +37,13 @@ import io.github.pkeppeler.deepcharter.test.support.XrayMapScene;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -234,9 +237,34 @@ public class XrayViewScenario extends EvidenceScenario {
                 frame(context);
             }
         }
+        moreOfTheWhole(context, map, vein);
         context.runOnClient(client -> ExploredXrayProbe.refuse(map));
         shot(context, "10-cannot-be-drawn");
         XrayMapScene.closeMap(context);
+    }
+
+    /** The gap under the pod from close, a waypoint under the pointer, and a larger mine, made up, from far out. */
+    private void moreOfTheWhole(ClientGameTestContext context, ExploredViewScreen map, BlockPos vein) {
+        context.runOnClient(client -> map.show3d(false));
+        context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(5);
+        BlockPos pod =
+                context.computeOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                        .blockPosition());
+        context.runOnClient(client -> map.show3d(true));
+        look(context, map, pod.below(12), 7);
+        shot(context, "12-the-gap-from-roof-to-floor");
+        look(context, map, vein, 5);
+        ScreenRectangle at = context.computeOnClient(client -> map.onScreen(vein));
+        ClientCursor.moveTo(context, at.left() + 0.5, at.top() + 0.5);
+        shot(context, "13-a-waypoint-under-the-pointer");
+        ClientCursor.moveTo(context, 0, 0);
+        XrayMine mine = XrayMine.of(4, 2, 3, false);
+        context.runOnClient(client ->
+                ExploredXrayProbe.learn(Objects.requireNonNull(client.level).dimension(), mine));
+        look(context, map, new BlockPos(X, -XrayMine.DEPTH / 2, 100), 0);
+        XrayMapScene.drawn(context, map);
+        shot(context, "14-a-larger-mine-from-far-out");
     }
 
     /** Puts {@code middle} in the middle, at a step of the flat views' zoom, and shows 3D again if it was shown. */

@@ -2268,7 +2268,7 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 
 **Which ore shows (A).** O, or its button: all, only what lies within about 8 M of open space (the first choice), or none. Gas and finds show with each. From afar ore and gas fade, so that the tunnels read; a find shows from any distance. The pointer names no ore that is not shown. The choice stays for the next visit.
 
-**The scan's marks (A).** A find in the scan and what the fossil sensor hears stand at their true places, and a find past the scan is an arrow at the scan's edge. A gap under the pod is the two edges of its column, with a bar where its floor was found. The vault is not in 3D: how far to the side it lies is not known, so no place there would be true. A line says to look at the flat map when one is in the scan.
+**The scan's marks (A).** A find in the scan and what the fossil sensor hears stand at their true places, and a find past the scan is an arrow at the scan's edge. A gap under the pod is the two edges of its column, with a bar where its floor was found. The vault is not in 3D: how far to the side it lies is not known, so no place there would be true. While the scanner points at one, a line says to look at the flat map, and X then shows the scan's own view.
 
 **Trade-offs.** It shows nothing that the flat views do not know, and of the live scan only its marks.
 

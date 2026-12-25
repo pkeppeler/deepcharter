@@ -117,7 +117,8 @@ public class XrayScanMarksClientTest implements FabricClientGameTest {
         String text = XrayMapScene.text(context, map);
         require(text.contains("VOID " + ScanMarksScenario.FALL), "the fall is not named: " + text);
         noVault(context, map, "past the scan");
-        require(!text.contains(VAULT_LINE), "the line on the vault is for one in the scan: " + text);
+        require(text.contains(VAULT_LINE), "nothing says where a vault past the scan is to be seen: " + text);
+        theLineOnTheVaultLeadsToIt(context, map);
         ScanMarksScenario.moveVault(context, singleplayer, ScanMarksScenario.VAULT_INSIDE);
         noVault(context, map, "inside the scan");
         allLinesFitTheSmallestGui(context, map);
