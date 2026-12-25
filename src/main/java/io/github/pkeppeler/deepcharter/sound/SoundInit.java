@@ -18,5 +18,6 @@ public final class SoundInit {
         PhonographReadout.init();
         TerminalSounds.init();
         HymnMoments.init();
+        SpacedSounds.init();
     }
 }
