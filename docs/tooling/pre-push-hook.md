@@ -6,11 +6,7 @@
 
 CI skips drafts, so a source file that breaks a repo-wide shell lint was first seen when it stopped a merge batch (#2447). `tools/repo-lints.sh` runs the shell tests that judge the repo's own files, in parallel, on every push the hook checks, a docs-only one too. A failure prints `FAIL repo lint <test file>:` and that test's output, which names the file at fault.
 
-A test says what it is in its header comment; `tools/repo-lints.sh --list` prints them all:
-
-- `# repo-lint`: the hook runs it.
-- `# repo-lint: needs <command>...`: the hook runs it, and skips it with a warning where a command is missing.
-- `# repo-lint: not-run <reason>`: it reads repo files, but the hook does not run it (real Gradle builds, too slow). CI does.
+A test says in its header comment whether the hook runs it: the header of `tools/repo-lints.sh` gives the `# repo-lint` forms, and `tools/repo-lints.sh --list` prints each marked test.
 
 `tools/tests/test_repo_lints.py` fails a shell test that reads the repo's own files and has no marker. Its docstring says how it judges that and what it cannot see.
 

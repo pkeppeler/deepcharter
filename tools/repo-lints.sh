@@ -97,17 +97,17 @@ deadline=$((SECONDS + limit))
 for i in "${!names[@]}"; do
   echo "repo lint ${names[$i]}" >&2
   while kill -0 "${pids[$i]}" 2>/dev/null && ((SECONDS < deadline)); do sleep 0.1; done
+  how=
   if kill -0 "${pids[$i]}" 2>/dev/null; then
     stop_lint "${pids[$i]}"
     sleep 1
     stop_lint "${pids[$i]}" KILL
-    echo "FAIL repo lint ${names[$i]}: still running after $limit s, stopped. Its output so far:"
-    cat "$logs/${names[$i]##*/}"
-    failed=1
-  elif ! wait "${pids[$i]}"; then
-    echo "FAIL repo lint ${names[$i]}:"
-    cat "$logs/${names[$i]##*/}"
-    failed=1
+    how=" still running after $limit s, stopped. Its output so far:"
+  elif wait "${pids[$i]}"; then
+    continue
   fi
+  echo "FAIL repo lint ${names[$i]}:$how"
+  cat "$logs/${names[$i]##*/}"
+  failed=1
 done
 exit "$failed"

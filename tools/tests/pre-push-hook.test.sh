@@ -90,6 +90,7 @@ lint_runs() { wc -l <"$work/calls.lints" 2>/dev/null | tr -d ' ' || echo 0; }
 out_has() { grep -qF -- "$1" "$work/out" && echo yes || echo no; }
 rm -f "$work/calls.lints"
 check "a passing repo lint does not block, and runs once" "0:7:1" "$(run_hook "refs/heads/b $sha refs/heads/b $zero$nl"):$(lint_runs)"
+check "each lint is named as it is waited on" "yes" "$(out_has 'repo lint tools/tests/fixture-lint.test.sh')"
 check "a failing repo lint blocks, gradle not reached" "1:3" "$(STUB_FAIL=lint run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
 check "the failure names the lint" "yes" "$(out_has 'FAIL repo lint tools/tests/fixture-lint.test.sh:')"
 check "the failure shows the lint's own message" "yes" "$(out_has 'FAIL src/A.java: add the missing call')"
@@ -112,6 +113,8 @@ check "the skip is warned, naming the lint and the command" "yes" \
 check "a needed command that is there runs the lint" "1:3" "$(with_other '# repo-lint: needs bash')"
 check "an unreadable marker blocks and names the test" "1:3:yes" \
   "$(with_other '# repo-lint: sometimes'):$(out_has 'FAIL repo lint tools/tests/other.test.sh: unreadable marker')"
+check "two markers in one test block and name it" "1:3:yes" \
+  "$(with_other $'# repo-lint: not-run it starts Gradle\n# repo-lint'):$(out_has 'other.test.sh: more than one')"
 rm "$other"
 mv "$work/tools/tests/fixture-lint.test.sh" "$work/fixture-lint.aside"
 check "no marked test at all blocks: nothing was checked" "1:3:yes" \
@@ -126,13 +129,6 @@ for pair in "a b" "b a"; do
 done
 check "the lints run in parallel" "0:7" "$(run_hook "refs/heads/b $sha refs/heads/b $zero$nl")"
 rm "$work/tools/tests/a.test.sh" "$work/tools/tests/b.test.sh"
-
-check "two markers in one test block and name it" "1:3:yes" \
-  "$(with_other $'# repo-lint: not-run it starts Gradle\n# repo-lint'):$(out_has 'other.test.sh: more than one')"
-rm "$other"
-rm -f "$work/calls.lints"
-run_hook "refs/heads/b $sha refs/heads/b $zero$nl" >/dev/null
-check "each lint is named as it is waited on" "yes" "$(out_has 'repo lint tools/tests/fixture-lint.test.sh')"
 
 # A lint that hangs: stopped at the limit with what it started, or when the run is stopped.
 printf '#!/usr/bin/env bash\n# repo-lint\nsleep 30 &\necho $! >"%s/sleeper"\nwait\n' "$work" >"$other"
