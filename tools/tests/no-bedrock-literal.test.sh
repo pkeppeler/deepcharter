@@ -2,6 +2,7 @@
 # Lint (#1136): bedrock's blast resistance is read from Blocks.BEDROCK.getExplosionResistance(), never typed, so a Minecraft change to
 # it reaches every unbreakable block. Scans the .java files under src/ for a 3_600_000 / 3600000 / 3.6E6 number on a line that also
 # holds `strength(` or `ExplosionResistance`; the same number elsewhere (a millisecond constant) is not a blast resistance.
+# repo-lint
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

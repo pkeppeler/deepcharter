@@ -579,6 +579,7 @@ for n in "$@"; do
   if ((rc == 0)); then
     if [[ $out =~ PREFLIGHT\ OK:\ PR\ \#$n\ at\ ([0-9a-f]+) ]]; then
       pf_head[$n]=${BASH_REMATCH[1]}
+      grep '^NOTE: ' <<<"$out" || true
       passing+=("$n")
     else
       refused+=("#$n (the preflight did not name the head it judged)")
