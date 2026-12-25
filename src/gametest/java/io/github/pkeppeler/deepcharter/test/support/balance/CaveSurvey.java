@@ -38,7 +38,6 @@ public final class CaveSurvey {
      */
     public static final List<Integer> GROUNDS = List.of(2800, 3400, 4000, 4600, 5200);
     /** The chunks from one patch of a ground to the next along x. */
-
     public static final int PATCH_STEP = 40;
     /** Chunks along a side of a patch. */
     public static final int PATCH_CHUNKS = 4;
@@ -67,8 +66,8 @@ public final class CaveSurvey {
         List<FarChunks.At> chunks = new ArrayList<>();
         for (int patch = 0; patch < PATCHES; patch++) {
             int first = firstChunk + patch * PATCH_STEP;
-            chunks.addAll(FarChunks.rect(
-                    level, first, firstChunk, first + PATCH_CHUNKS - 1, firstChunk + PATCH_CHUNKS - 1));
+            chunks.addAll(
+                    FarChunks.rect(level, first, firstChunk, first + PATCH_CHUNKS - 1, firstChunk + PATCH_CHUNKS - 1));
         }
         return chunks;
     }
