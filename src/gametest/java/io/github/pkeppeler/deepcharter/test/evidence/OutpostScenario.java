@@ -39,7 +39,7 @@ public class OutpostScenario extends EvidenceScenario {
     private static final float FACE_NORTH = 180f;
     private static final float LOOK_DOWN = 35f;
     private static final int DROP_FRAME_LIMIT = 80;
-    private static final int BORE_DEPTH = 6;
+    private static final int BORE_DEPTH = 2;
 
     @Override
     protected String name() {

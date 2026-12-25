@@ -81,8 +81,8 @@ public final class TownPowers {
     }
 
     /**
-     * The town as a crew has it with every fuse in: powered, every building open, its shutters and lamps drawn. The one
-     * call for a client test or an evidence scenario that uses a terminal, whichever building it stands in.
+     * The town as a crew has it with every fuse in: powered, every building open, its shutters and lamps drawn. For a
+     * terminal inside a building, in a client test or an evidence scenario; {@link #switchOn} serves the others.
      */
     public static void wakeTown(MinecraftServer server) {
         switchOn(server);
