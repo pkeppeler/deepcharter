@@ -748,7 +748,7 @@ public final class ExploredViewScreen extends Screen {
     }
 
     /**
-     * The {@link ScanMarks} in {@code pane}, each at its true place or left out. A find has a place in the scan's plane,
+     * The {@link ScanMarks} in {@code pane}, each at its true place or left out. A find is placed in the scan's plane,
      * so it is in the scan's own view and from above; the vault, which may lie far beside the plane, only in the first.
      * Past the scan they are arrows at its edge. A heard contact has a real place and is drawn there in every view,
      * hollow and with how far off it is where the view is not cut through it. A gap is drawn where the cut holds it.
