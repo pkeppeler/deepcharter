@@ -226,6 +226,7 @@ public class FuseBoxTest {
         UpgradeView awake = new UpgradeView(Optional.empty(), false, List.of());
         for (ComponentTrack track : ComponentTrack.values()) {
             boolean needs = track == ComponentTrack.SPOIL_HOPPER
+                    || track == ComponentTrack.BRICK_RACK
                     || track == ComponentTrack.LINER
                     || track == ComponentTrack.HEAT_SHIELD;
             expect(
