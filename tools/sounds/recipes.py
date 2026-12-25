@@ -1554,7 +1554,7 @@ def alarm_drone():
     swarm = dsp.filt(dsp.noise(rng, count), "bp", 700, 3)
     mix = [a + b + 0.35 * c + 0.5 * d for a, b, c, d in zip(*voices, swarm)]
     soft = dsp.filt(dsp.times(mix, dsp.swell(count, 1.4)), "lp", 1500, 0.7)
-    return dsp.normalize(dsp.widen(dsp.fade(dsp.reverb(soft, 0.8, 0.3), 0.01, 0.4), 13), 0.47)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.reverb(soft, 0.8, 0.3), 0.01, 0.4), 13), 0.42)
 
 
 def transmission_menace():
@@ -1583,7 +1583,7 @@ def transmission_menace():
     _place(out, 0.1, dsp.fade(carrier, 0.15, 0.4), 0.22)
     hiss = dsp.fade(dsp.filt(dsp.noise(rng, count), "bp", 1400, 0.8), 0.06, 0.3)
     _place(out, 0.05, hiss, 0.13)
-    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 2600, 0.7), 0.002, 0.05), 7), 0.35)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 2600, 0.7), 0.002, 0.05), 7), 0.56)
 
 
 RECIPES = {

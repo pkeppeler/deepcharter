@@ -84,8 +84,8 @@
     "pcm_sha256": "f8d85fa56167ce63c18fd101d1ef1884bce8e3d42327eb9af8f4bfcfcf3e4f24"
   },
   "creature/alarm_drone": {
-    "ogg_sha256": "4d5ad300855189fc3866d3db36d214add3e562b313fac23be4b26b820648b774",
-    "pcm_sha256": "e28b7b7db7e8a464f496821c56b5f5862a5a98ee08f2a3ab47bea76ca82d7c4e"
+    "ogg_sha256": "15abf62f802a64bb679276d96d8be5ccd0c7807f466611555f43b26f38eb2d2b",
+    "pcm_sha256": "9f9f352d3f2aaa19f3d90ad6af02160924e6148d278015ac0df93e97126e6795"
   },
   "creature/drifter_burst": {
     "ogg_sha256": "c4a3def0b352c3df890b9a719abefb29ac51fdef4f0f8538f4c48218fe8b3f3f",
@@ -348,8 +348,8 @@
     "pcm_sha256": "dc245f34835732f609ba5b273b8b6cc415580a918a51e9533b8dd1145dc31253"
   },
   "transmission/menace": {
-    "ogg_sha256": "1699d2215d9783b8933ce609643c991582af7e946b55fec1f7558dc048e38af5",
-    "pcm_sha256": "6ba17e05ede7d70a29502e78b01fde55019afe94ec7739ef19af485b53b26150"
+    "ogg_sha256": "a02a9575a4e74293e9a2ede295e2150675b88aa7f0c5444a5c307df8f3058b70",
+    "pcm_sha256": "cfaaf3ac9178f08ad08d534a27323d9fc351398466b631b3965dcf5b9dad6574"
   },
   "ui/confirm": {
     "ogg_sha256": "c46db0bfacbfcad23c924d4c1f543bcd047e14423587f650eddb8db8690a929b",

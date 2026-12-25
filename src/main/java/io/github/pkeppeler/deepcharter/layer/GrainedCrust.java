@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -138,7 +139,9 @@ public final class GrainedCrust {
             return;
         }
         HullLosses.take(pod, HullCause.CRUST_SQUEEZE, LayerTuning.DEFAULT.grainSqueezeHull());
-        level.playSound(null, pod, DeepSound.GRAIN_SQUEEZE.event(), SoundSource.NEUTRAL, 1.0F, 1.0F);
+        if (level instanceof ServerLevel server) {
+            squeezeSound(server, pod, SoundSource.NEUTRAL);
+        }
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable("deepcharter.layer.grain_squeeze_pod"));
         }
@@ -160,10 +163,15 @@ public final class GrainedCrust {
             }
             if (pulse) {
                 player.hurtServer(level, level.damageSources().cramming(), LayerTuning.DEFAULT.grainSqueezeDamage());
-                level.playSound(null, player, DeepSound.GRAIN_SQUEEZE.event(), SoundSource.PLAYERS, 1.0F, 1.0F);
+                squeezeSound(level, player, SoundSource.PLAYERS);
                 player.sendOverlayMessage(Component.translatable("deepcharter.layer.grain_squeeze_foot"));
             }
         }
+    }
+
+    /** The pulse squeezes everyone in the crust in one tick: those who stand together hear it once. */
+    private static void squeezeSound(ServerLevel level, Entity squeezed, SoundSource source) {
+        SpacedSounds.play(level, squeezed, DeepSound.GRAIN_SQUEEZE, source, SpacedSounds.ONCE_A_TICK);
     }
 
     /**
@@ -171,9 +179,8 @@ public final class GrainedCrust {
      * before it hurts. The animated texture is flavour only: it is not tied to the world clock.
      */
     private static void warn(Level level, Entity squeezed) {
-        // The entity's own sound packet, so that the crew or the player hears it.
-        level.playSound(null, squeezed, DeepSound.GRAIN_TIGHTEN.event(), SoundSource.NEUTRAL, 1.0F, 1.0F);
         if (level instanceof ServerLevel server) {
+            SpacedSounds.play(server, squeezed, DeepSound.GRAIN_TIGHTEN, SoundSource.NEUTRAL, SpacedSounds.ONCE_A_TICK);
             server.sendParticles(
                     ParticleTypes.ASH,
                     squeezed.getX(),

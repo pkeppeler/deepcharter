@@ -25,8 +25,10 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -202,6 +204,8 @@ public class GrainedCrustTest {
         BlockPos pocket = new BlockPos(x + 6, FLOOR + 1, Z + 4);
         box(level, x + 5, x + 7, FLOOR, FLOOR + 2, Z + 3, Z + 5, LayerBlocks.GRAINED_CRUST);
         level.setBlock(pocket, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        MockPlayer listener = MockPlayers.join(helper, "grain-listener");
+        listener.teleportTo(level, new Vec3(x - 2, FLOOR, Z + 0.5), 0f, 0f);
         Arrival<Boolean> ready = ready(helper, level, x);
         long[] pulseAt = {-1};
         TestTicks.each(helper, () -> {
@@ -242,6 +246,10 @@ public class GrainedCrustTest {
             if (!drops.isEmpty()) {
                 throw failure(helper, "a crumbled block must drop nothing, found %s", drops);
             }
+            long heard = heardAt(listener, DeepSound.GRAIN_CRUMBLE, Vec3.atCenterOf(against));
+            if (heard != 1) {
+                throw failure(helper, "two blocks that crumble on one pulse sound once, heard %d", heard);
+            }
             helper.succeed();
         });
     }
@@ -253,6 +261,8 @@ public class GrainedCrustTest {
         box(level, x + 4, x + 5, FLOOR, FLOOR + 10, Z - ROOM, Z + ROOM, LayerBlocks.GRAINED_CRUST);
         int waterZ = Z - 6;
         int lavaZ = Z + 6;
+        MockPlayer listener = MockPlayers.join(helper, "grain-soak");
+        listener.teleportTo(level, new Vec3(x - 4, FLOOR, Z + 0.5), 0f, 0f);
         Arrival<Boolean> ready = ready(helper, level, x);
         long[] readyAt = {-1};
         int[] stayed = new int[2 * ROOM + 1];
@@ -282,7 +292,13 @@ public class GrainedCrustTest {
             }
             boolean waterFlowed = level.getFluidState(waterWitness).is(Fluids.FLOWING_WATER);
             boolean lavaFlowed = level.getFluidState(lavaWitness).is(Fluids.FLOWING_LAVA);
-            if (waterFlowed && lavaFlowed && level.getGameTime() > readyAt[0] + FLUID_SETTLE_TICKS) {
+            long poured = level.getGameTime() - readyAt[0];
+            if (waterFlowed && lavaFlowed && poured > FLUID_SETTLE_TICKS) {
+                long heard = heardAt(listener, DeepSound.GRAIN_SOAK, new Vec3(x + 3, FLOOR, waterZ));
+                // Water flows back every few ticks, along a row of cells: all of it within reach is one sound a second.
+                if (heard < 1 || heard > poured / 20 * 2 + 2) {
+                    throw failure(helper, "the crust soaked for %d ticks and was heard %d times", poured, heard);
+                }
                 helper.succeed();
             }
         });
@@ -657,6 +673,48 @@ public class GrainedCrustTest {
         });
     }
 
+    /** #2448: the pulse squeezes everyone in one tick, and copies of a sound add up. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void twoPeopleInTheCrustHearOneWarningAndOneSqueezeEachPulse(GameTestHelper helper) {
+        int x = 5240;
+        ServerLevel level = room(helper, x);
+        pad(level, x);
+        List<MockPlayer> people =
+                List.of(MockPlayers.join(helper, "grain-pair-one"), MockPlayers.join(helper, "grain-pair-two"));
+        Arrival<Boolean> ready = new Arrival<>("the room", "the far chunk ticks");
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(x, FLOOR, Z), () -> {
+            for (int i = 0; i < people.size(); i++) {
+                people.get(i).player().setGameMode(GameType.SURVIVAL);
+                people.get(i).teleportTo(level, new Vec3(x - 0.5 + 2 * i, FLOOR, Z + 0.5), 0f, 0f);
+            }
+            ready.set(true);
+        });
+        Identifier squeeze = DeepSound.GRAIN_SQUEEZE.event().location();
+        TestTicks.each(helper, () -> {
+            if (!ready.isPresent()) {
+                return;
+            }
+            boolean done = true;
+            for (MockPlayer person : people) {
+                for (Identifier sound : List.of(WARNING, squeeze)) {
+                    List<Long> at = new ArrayList<>();
+                    for (int i = 0; i < person.soundsHeard().size(); i++) {
+                        if (person.soundsHeard().get(i).equals(sound)) {
+                            at.add(person.soundTicks().get(i));
+                        }
+                    }
+                    if (Set.copyOf(at).size() != at.size()) {
+                        throw failure(helper, "%s was heard twice in one tick, at %s", sound, at);
+                    }
+                    done &= at.size() >= 2;
+                }
+            }
+            if (done) {
+                helper.succeed();
+            }
+        });
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void rightClickingAChestWithABlockDoesNotSpendTheExplanation(GameTestHelper helper) {
         int x = 5120;
@@ -730,6 +788,14 @@ public class GrainedCrustTest {
     /** A 7 x 7 pad of grained crust for the floor, where a pod or a player can stand. */
     private static void pad(ServerLevel level, int x) {
         box(level, x - 3, x + 3, FLOOR - 1, FLOOR - 1, Z - 3, Z + 3, LayerBlocks.GRAINED_CRUST);
+    }
+
+    /** How often {@code player} heard {@code sound} from within a room's reach of {@code at}. */
+    private static long heardAt(MockPlayer player, DeepSound sound, Vec3 at) {
+        return player.soundsHeardAtPlaces().stream()
+                .filter(heard -> heard.id().equals(sound.event().location())
+                        && heard.at().distanceTo(at) < ROOM)
+                .count();
     }
 
     /** True once the far chunk of the room ticks entities and its scheduled block ticks run. */

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -34,6 +35,9 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
  * (A scheduled tick that is already set cannot be moved earlier, so a wait for the pulse would hold a fluid back as well.)
  */
 public final class GrainedCrustBlock extends Block {
+    /** Water against the crust flows back every few ticks and is taken up again: that sounds once a second. */
+    private static final int SOAK_GAP_TICKS = 20;
+
     private static final BooleanProperty CHANGED_DOWN = BooleanProperty.create("changed_down");
     private static final BooleanProperty CHANGED_UP = BooleanProperty.create("changed_up");
     private static final BooleanProperty CHANGED_NORTH = BooleanProperty.create("changed_north");
@@ -130,7 +134,7 @@ public final class GrainedCrustBlock extends Block {
     private static void absorb(ServerLevel level, BlockPos at) {
         // removeBlock would put the fluid back: it sets the block's own fluid in place of it.
         level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-        level.playSound(null, at, DeepSound.GRAIN_SOAK.event(), SoundSource.BLOCKS);
+        SpacedSounds.play(level, at, DeepSound.GRAIN_SOAK, SoundSource.BLOCKS, SOAK_GAP_TICKS);
         level.sendParticles(
                 ParticleTypes.SMOKE, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 6, 0.25, 0.25, 0.25, 0.01);
     }
@@ -139,6 +143,6 @@ public final class GrainedCrustBlock extends Block {
     private static void crumble(ServerLevel level, BlockPos at) {
         GrainedCrust.explainCrumble(level, at);
         level.destroyBlock(at, false);
-        level.playSound(null, at, DeepSound.GRAIN_CRUMBLE.event(), SoundSource.BLOCKS);
+        SpacedSounds.play(level, at, DeepSound.GRAIN_CRUMBLE, SoundSource.BLOCKS, SpacedSounds.ONCE_A_TICK);
     }
 }

@@ -86,6 +86,48 @@ def blackout_crackle():
     return 1.0, float(re.search(r"float HIGH_PITCH = ([\d.]+)f;", text)[1])
 
 
+MAIN = REPO / "src/main/java/io/github/pkeppeler/deepcharter"
+
+
+def tuned(path, record, name):
+    """The value a tuning record's DEFAULT gives the parameter `name`, read from its source."""
+    text = (MAIN / path).read_text()
+    names = [part.split()[-1] for part in re.sub(r"<[^>]*>", "", re.search(rf"record {record}\((.*?)\)\s*\{{", text, re.S)[1]).split(",")]
+    values = re.search(rf"{record} DEFAULT\s*=\s*new {record}\((.*?)\);", text, re.S)[1].split(",")
+    assert len(names) == len(values), f"{record}: {len(names)} parameters and {len(values)} values"
+    return float(values[names.index(name)].strip().rstrip("fF").replace("_", ""))
+
+
+def constant(path, name):
+    return int(re.search(rf"int {name} = (\d+);", path.read_text())[1])
+
+
+@functools.cache
+def repeat_ticks():
+    """The shortest interval, in ticks, at which the game starts each sound that a tick repeats, read from the tuning."""
+    beep = CLIENT / "pod/LowFuelBeep.java"
+    theme = json.loads((REPO / "src/main/resources/assets/deepcharter/theme/cockpit.json").read_text())
+    brick = float(re.search(r"new Tier\(([\d.]+)f", (MAIN / "pod/PodHeatShieldTuning.java").read_text())[1])
+    slab = int(re.search(r"PodSounderTuning DEFAULT\s*=.*?,\s*(\d+)\);", (MAIN / "pod/PodSounderTuning.java").read_text(), re.S)[1])
+    return {
+        "cave_in.creak": tuned("layer/CaveInTuning.java", "CaveInTuning", "creakTicks"),
+        "grain.soak": constant(MAIN / "layer/GrainedCrustBlock.java", "SOAK_GAP_TICKS"),
+        "drill.skate": constant(MAIN / "layer/GrainedCrust.java", "SQUEAL_TICKS"),
+        "tool.winch": tuned("pod/TetherTuning.java", "TetherTuning", "noiseInterval"),
+        "tool.decoy": tuned("repair/ThrownKitTuning.java", "Decoy", "pulseTicks"),
+        "tool.bolt_shot": tuned("repair/BoltDriverTuning.java", "BoltDriverTuning", "fireCooldownTicks"),
+        "pod.hull_burning": tuned("layer/LayerTuning.java", "LayerTuning", "lavaCueTicks"),
+        "pod.glaze_burn": 20 * brick / tuned("layer/LayerTuning.java", "LayerTuning", "lavaHullPerSecond"),
+        "pod.seep_hiss": slab,
+        "pod.signal_crackle": theme["decayCueFastTicks"] / 2,
+        "creature.alarm_drone": tuned("creature/DrifterTuning.java", "Alarm", "droneTicks"),
+        "creature.drifter_hiss": 20,
+        "fuel.low": constant(beep, "SLOW_INTERVAL_TICKS"),
+        "alarm.fuel_critical": constant(beep, "FAST_INTERVAL_TICKS"),
+        "alarm.hull_critical": constant(MAIN / "pod/HullAlarm.java", "FAST_TICKS"),
+    }
+
+
 class CommittedSoundsTest(unittest.TestCase):
     def test_every_committed_sound_matches_its_recipe(self):
         # With libm moved up and down, as another platform's may round: both runs have to make the committed samples.
@@ -546,12 +588,37 @@ class OwnCuesTest(unittest.TestCase):
                 for other in others:
                     self.assertGreater(self.as_called(warning), self.as_called(other), other)
 
-    def test_a_sound_that_repeats_is_over_before_the_next(self):
-        # The winch and the skate every 10 ticks; the hull in lava every 15; the decoy every 20 (TetherTuning, GrainedCrust, LayerTuning, ThrownKitTuning).
-        for name, ticks in (("tool/winch", 10), ("drill/skate", 10), ("tool/decoy", 20)):
-            self.assertLessEqual(ticks_played(name), ticks, name)
-        # The burn runs on under the next one, so the hull never stops sounding in lava.
-        self.assertGreater(ticks_played("pod/hull_burning"), 15)
+    @classmethod
+    @functools.cache
+    def repeated(cls, name, volume, pitch, ticks):
+        """The loudest 0.4 s and the true peak of a file started again every `ticks`, as the game mixes it: until five starts have summed."""
+        starts = max(6, math.ceil(ticks_played(name) / pitch / ticks) + 5)
+        copies = "".join(f"[c{i}]" for i in range(starts))
+        delayed = ";".join(f"[c{i}]adelay={500 + round(50 * ticks * i)}:all=1[d{i}]" for i in range(starts))
+        mixed = "".join(f"[d{i}]" for i in range(starts)) + f"amix=inputs={starts}:normalize=0:duration=longest,apad=pad_dur=0.6,ebur128=peak=true"
+        tuned = f"[0:a]aresample={recipes.RATE},asetrate={round(recipes.RATE * pitch)},aresample=48000,volume={min(volume, 1.0)},asplit={starts}{copies}"
+        report = subprocess.run(
+            ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(soundgen.OUT / f"{name}.ogg"), "-filter_complex", f"{tuned};{delayed};{mixed}", "-f", "null", "-"],
+            check=True, capture_output=True, text=True,
+        ).stderr
+        loudest = max(float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report))
+        return loudest, float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", report)[-1])
+
+    def test_a_sound_that_repeats_does_not_pile_up_on_itself(self):
+        # Each at the shortest interval its tuning gives. The roof's creak, every 10 ticks, once summed to more than the hull alarm (#2448).
+        hull = self.as_called(self.HULL_ALARM)
+        for event, ticks in repeat_ticks().items():
+            [entry] = self.entries(event)
+            volume, pitch = self.CALLS[event] if event in self.CALLS else (ui_volumes()[event], 1.0)
+            loudest, peak = self.repeated(self.name(entry), volume * entry.get("volume", 1.0), pitch * entry.get("pitch", 1.0), ticks)
+            with self.subTest(event=event, ticks=ticks):
+                if ticks_played(self.name(entry)) / pitch > ticks:  # Runs on under the next. A shorter one only fits the 0.4 s twice.
+                    self.assertLess(loudest, self.as_called(event) + 1.5)
+                self.assertLess(loudest, hull + 0.5)
+                self.assertLess(peak, 0.0)
+
+    def test_the_hull_never_stops_sounding_in_lava(self):
+        self.assertGreater(ticks_played("pod/hull_burning"), repeat_ticks()["pod.hull_burning"])
 
     def test_a_swelling_drifters_hiss_holds_and_climbs(self):
         # Drifter plays it once a second as it swells, at pitch 0.7 up to 1.4: over the drill at both ends, and never cut far short of the next.

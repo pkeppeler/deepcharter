@@ -1,0 +1,62 @@
+package io.github.pkeppeler.deepcharter.sound;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Sounds that many people or blocks set off at once, played once for all who hear them (#2448): copies of one sound add
+ * up, so four people warned in one tick would each hear four warnings, as loud as an alarm.
+ */
+public final class SpacedSounds {
+    /** The gap that drops only the copies of one tick. */
+    public static final int ONCE_A_TICK = 1;
+
+    /** A sound this near one that still counts is a copy of it: half of how far a sound carries. */
+    private static final double REACH = 8;
+
+    private record Played(ResourceKey<Level> level, DeepSound sound, Vec3 at, int until) {}
+
+    private static final List<Played> PLAYED = new ArrayList<>();
+
+    private SpacedSounds() {}
+
+    static void init() {
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> PLAYED.clear());
+    }
+
+    /** Plays {@code sound} in the middle of {@code at}, unless it played near there within {@code gap} ticks. */
+    public static void play(ServerLevel level, BlockPos at, DeepSound sound, SoundSource source, int gap) {
+        if (due(level, Vec3.atCenterOf(at), sound, gap)) {
+            level.playSound(null, at, sound.event(), source);
+        }
+    }
+
+    /** As the other, at {@code from}, and moving with it. */
+    public static void play(ServerLevel level, Entity from, DeepSound sound, SoundSource source, int gap) {
+        if (due(level, from.position(), sound, gap)) {
+            level.playSound(null, from, sound.event(), source, 1f, 1f);
+        }
+    }
+
+    private static boolean due(ServerLevel level, Vec3 at, DeepSound sound, int gap) {
+        int now = level.getServer().getTickCount();
+        PLAYED.removeIf(played -> now >= played.until());
+        for (Played played : PLAYED) {
+            if (played.sound() == sound
+                    && played.level().equals(level.dimension())
+                    && played.at().distanceToSqr(at) <= REACH * REACH) {
+                return false;
+            }
+        }
+        PLAYED.add(new Played(level.dimension(), sound, at, now + gap));
+        return true;
+    }
+}

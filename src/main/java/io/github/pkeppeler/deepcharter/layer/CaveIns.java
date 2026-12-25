@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -50,6 +51,9 @@ public final class CaveIns {
     private static final Map<ResourceKey<Level>, List<FallingBlockEntity>> FALLING = new HashMap<>();
     /** A cave-in started within this many blocks of one that is already coming is the same cave-in. */
     private static final int SAME_PLACE_BLOCKS = 2;
+
+    /** A person under a corner is hit by up to four rocks at once: they sound as one. */
+    private static final int SHATTER_GAP_TICKS = 10;
     /** A rock's next step down is at most this far: gravity twice over, so a rock is caught before it reaches a person, never after. */
     private static final double STEP_DOWN = 0.08;
 
@@ -111,6 +115,7 @@ public final class CaveIns {
             return;
         }
         pending.add(new Pending(feet.immutable(), level.getGameTime() + CaveInTuning.DEFAULT.warnTicks()));
+        shedDust(level, feet);
         creak(level, feet);
         tellNear(level, feet, "deepcharter.layer.cave_in_warn");
     }
@@ -211,7 +216,10 @@ public final class CaveIns {
         return false;
     }
 
-    /** One tick of every cave-in in {@code level}: a creak every {@link CaveInTuning#cueTicks()}, the fall (or the all-clear) at its time, and rock still falling. */
+    /**
+     * One tick of every cave-in in {@code level}: dust every {@link CaveInTuning#cueTicks()}, one more creak, the fall
+     * (or the all-clear) at its time, and rock still falling.
+     */
     private static void tick(ServerLevel level) {
         List<Pending> pending = PENDING.get(level.dimension());
         if (pending != null && !pending.isEmpty()) {
@@ -222,7 +230,12 @@ public final class CaveIns {
                 if (now >= cave.fallsAt()) {
                     each.remove();
                     fall(level, cave.feet());
-                } else if ((cave.fallsAt() - now) % CaveInTuning.DEFAULT.cueTicks() == 0) {
+                    continue;
+                }
+                if ((cave.fallsAt() - now) % CaveInTuning.DEFAULT.cueTicks() == 0) {
+                    shedDust(level, cave.feet());
+                }
+                if (cave.fallsAt() - now == CaveInTuning.DEFAULT.creakTicks()) {
                     creak(level, cave.feet());
                 }
             }
@@ -248,18 +261,19 @@ public final class CaveIns {
                 .toList();
     }
 
-    /** The roof creaks and sheds dust over the stretch. */
-    private static void creak(ServerLevel level, BlockPos feet) {
+    /** The loose roof of the stretch sheds dust. */
+    private static void shedDust(ServerLevel level, BlockPos feet) {
         for (BlockPos at : looseRoof(level, feet)) {
             level.sendParticles(
                     ParticleTypes.ASH, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 3, 0.3, 0.05, 0.3, 0.01);
         }
-        List<ServerPlayer> under = underRoof(level, feet);
-        for (ServerPlayer player : under) {
-            level.playSound(null, player, DeepSound.CAVE_IN_CREAK.event(), SoundSource.BLOCKS, 1.0F, 1.0F);
-        }
-        if (under.isEmpty()) {
-            level.playSound(null, feet, DeepSound.CAVE_IN_CREAK.event(), SoundSource.BLOCKS);
+    }
+
+    /** The roof creaks, once for everyone near, in the middle of the stretch. A roof that bolts hold is silent. */
+    private static void creak(ServerLevel level, BlockPos feet) {
+        if (!looseRoof(level, feet).isEmpty()) {
+            SpacedSounds.play(
+                    level, feet, DeepSound.CAVE_IN_CREAK, SoundSource.BLOCKS, CaveInTuning.DEFAULT.creakTicks());
         }
     }
 
@@ -313,7 +327,8 @@ public final class CaveIns {
                     0.3,
                     0.3,
                     0.05);
-            level.playSound(null, rock.blockPosition(), DeepSound.CAVE_IN_SHATTER.event(), SoundSource.BLOCKS);
+            SpacedSounds.play(
+                    level, rock.blockPosition(), DeepSound.CAVE_IN_SHATTER, SoundSource.BLOCKS, SHATTER_GAP_TICKS);
             rock.discard();
             return true;
         }

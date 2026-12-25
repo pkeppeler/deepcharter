@@ -55,7 +55,9 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -635,7 +637,7 @@ public class BoltDriverTest {
                                 CAVE_IN.warnTicks());
                     }
                 }
-                if (!under.soundsHeard().contains(CREAK)) {
+                if (creaks(under, corridor.floor(7)) == 0) {
                     throw failure(helper, "the roof creaks before it falls, and nobody under it heard it");
                 }
             }
@@ -678,6 +680,79 @@ public class BoltDriverTest {
                 helper.succeed();
             }
         });
+    }
+
+    /** How many creaks {@code person} has heard from the cave-in over {@code feet}. */
+    private static long creaks(MockPlayer person, BlockPos feet) {
+        return person.soundsHeardAtPlaces().stream()
+                .filter(sound ->
+                        sound.id().equals(CREAK) && sound.at().distanceTo(Vec3.atCenterOf(feet)) < COLLAPSE_EARSHOT)
+                .count();
+    }
+
+    /** #2448: copies of the creak add up to more than the hull alarm: a cave-in creaks twice, whoever is under it. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCaveInOverTwoPeopleCreaksOnceAtItsStartAndOnceMore(GameTestHelper helper) {
+        Corridor corridor = corridor(helper, LENGTH, 39);
+        MockPlayer one = walker(helper, corridor, "bolt-creak-one", 6, EAST);
+        MockPlayer two = walker(helper, corridor, "bolt-creak-two", 8, EAST);
+        long[] startedAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (!corridor.ready().isPresent() || helper.getTick() < SPAWN_PROTECTION_TICKS) {
+                return;
+            }
+            ServerLevel level = corridor.level();
+            BlockPos middle = corridor.floor(7);
+            if (startedAt[0] < 0) {
+                if (warnings(one) == 0) {
+                    level.addFreshEntity(new Shaker(level, middle));
+                    startedAt[0] = level.getGameTime();
+                }
+                return;
+            }
+            long elapsed = level.getGameTime() - startedAt[0];
+            int again = CAVE_IN.warnTicks() - CAVE_IN.creakTicks();
+            for (MockPlayer person : List.of(one, two)) {
+                // The shaker ticks a tick after its start at most, and a mock reads a sound a tick or two late.
+                if (elapsed == again - 2) {
+                    expect(
+                            helper,
+                            creaks(person, middle) == 1,
+                            "the start of a cave-in is one creak, %s heard %d",
+                            person.player().getPlainTextName(),
+                            creaks(person, middle));
+                }
+                if (elapsed == CAVE_IN.warnTicks() + 5) {
+                    expect(
+                            helper,
+                            creaks(person, middle) == 2,
+                            "a cave-in creaks twice in all, %s heard %d",
+                            person.player().getPlainTextName(),
+                            creaks(person, middle));
+                }
+            }
+            if (elapsed == CAVE_IN.warnTicks() + 5) {
+                expect(helper, !corridor.standing(7), "the roof should have fallen, or this was no cave-in");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Shakes the roof from an entity's tick, as a charge does, which comes before the cave-ins' own tick. */
+    private static final class Shaker extends ItemEntity {
+        private final BlockPos feet;
+
+        Shaker(ServerLevel level, BlockPos feet) {
+            super(level, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, new ItemStack(Items.STICK));
+            this.feet = feet;
+            setNeverPickUp();
+        }
+
+        @Override
+        public void tick() {
+            CaveIns.shake((ServerLevel) level(), feet);
+            discard();
+        }
     }
 
     @GameTest(maxTicks = MAX_TICKS)

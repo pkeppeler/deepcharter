@@ -656,7 +656,7 @@ Already marked placeholder in code or issues:
 - **Pod status HUD:** `client/pod/PodStatusHud.java:19`: "Plain text readout of the ridden pod; the real HUD design comes later"
 - **Transmission texts:** `src/lang/en_us/transmission.json:10-27`: every body of T01 to T18 starts "[PLACEHOLDER Txx: the lore session writes this text]"
 - ~~**All sounds and music**~~ Done in #249, #1700 and #2448: every sound event the mod plays is ours; blocks still make Minecraft's own sounds when they are broken, placed or walked on (their `SoundType`); the layers' music slots are silent, and a private audio pack (#57) may still replace what it maps
-- **Text, sounds and models in general:** `docs/PLAYING.md:45`: "only the surface and layers 1 and 2 exist, with placeholder text, sounds and models. The lore and the creatures are unfinished."
+- **Text, sounds and models in general:** `docs/PLAYING.md:45`: "only the surface and layers 1 and 2 exist, with placeholder text and models. The lore and the creatures are unfinished."
 - **Handbook chapter text test fixtures:** `src/gametest/.../evidence/HandbookScreenScenario.java` uses "PLACEHOLDER:" chapter titles; the shipped chapters do not
 
 ---
