@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredXrayProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
@@ -27,6 +28,8 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestPacks;
+import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
+import io.github.pkeppeler.deepcharter.test.support.XrayMapScene;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
@@ -164,10 +167,38 @@ public class ScanMarksScenario extends EvidenceScenario {
                 pointAtVault(context);
                 resizedStill(context, "scan-marks-vault-inside");
                 close(context);
+                inThreeD(context, singleplayer);
             } finally {
                 release();
             }
         }
+    }
+
+    /** The same marks with the x-ray (#2292), which has no place for the vault. */
+    private void inThreeD(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        WaypointScene.fit(singleplayer, ComponentTrack.MAP_XRAY);
+        ClientWait.until(
+                context,
+                "the x-ray on the client's pod",
+                client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                        && MapFeatures.of(pod).xray());
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(10);
+        open(context, ExploredViewScreen.class);
+        awaitWholeMap(context);
+        ExploredViewScreen map = XrayMapScene.current(context);
+        context.runOnClient(client -> {
+            map.enlarge(1);
+            map.zoomTo(OPENING_SCALE + 2);
+        });
+        XrayMapScene.show(context, map);
+        resizedStill(context, "scan-marks-3d");
+        moveVault(context, singleplayer, VAULT_INSIDE);
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(10);
+        resizedStill(context, "scan-marks-3d-small");
+        context.runOnClient(client -> ExploredXrayProbe.forgetHowItWasLeft());
+        close(context);
     }
 
     /** Waits out the transmissions that founding and boarding fire. */

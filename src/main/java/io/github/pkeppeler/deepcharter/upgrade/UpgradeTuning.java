@@ -220,6 +220,7 @@ public record UpgradeTuning(
         // The crew map (#2290, the user's price): one pilot's buy shows them the whole crew's exploring. It
         // costs what a Prospector's restore does, which a pilot in a Mole buys first.
         tracks.put(ComponentTrack.MAP_CREW, new Tiers(List.of(0f, 1f), List.of(0L, 2500L)));
+        tracks.put(ComponentTrack.MAP_XRAY, new Tiers(List.of(0f, 1f), List.of(0L, 50_000L)));
         return tracks;
     }
 }

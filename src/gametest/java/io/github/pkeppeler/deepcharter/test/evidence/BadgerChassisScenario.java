@@ -52,14 +52,17 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Evidence scenario "badger-chassis" for #2164. First the Badger's shrine in the Quiet, as the world generates it: the
- * overgrown wreck, the kneeling shapes round it, and the offering and prayer cards before its drill. Then a charter
- * restores a Badger wreck at the hangar console for $8,000 and 1 Fermium, and the restored pod is shown from the
- * front, the side and three quarters. Last, three players ride it: two mocks pilot and navigate and the real client,
- * third aboard, operates, with the operator's panel on its screen.
+ * Evidence scenario "badger-chassis" for #2164. First the Badger's shrine in the Quiet, as the world generates it:
+ * the overgrown wreck, the kneeling shapes round it, and the offering and prayer cards before its drill. Then a
+ * charter restores a Badger wreck at the hangar console at its price in money and Fermium, and the restored pod is
+ * shown from the front, the side and three quarters. Last, three players ride it: two mocks pilot and navigate and
+ * the real client, third aboard, operates, with the operator's panel on its screen.
  */
 public class BadgerChassisScenario extends EvidenceScenario {
-    private static final int SETTLE_TICKS = 80;
+    /** The first view of the shrine, whose chunks have just been generated and sent. */
+    private static final int FIRST_SETTLE_TICKS = 80;
+
+    private static final int SETTLE_TICKS = 40;
     private static final int TICKS_PER_FRAME = 3;
     private static final int ORBIT_FRAMES = 12;
     private static final double ORBIT_RADIUS = 7;
@@ -68,10 +71,9 @@ public class BadgerChassisScenario extends EvidenceScenario {
     private static final int FLOOR_Y = SKY_SLAB_Y;
     private static final int ROOM_RADIUS = 10;
     private static final int ROOM_HEIGHT = 9;
-    /** Chat lines (the join messages) stay on screen for 10 seconds. */
-    private static final int CHAT_FADE_TICKS = 220;
 
-    private static final long PRICE = 8_000;
+    private static final long PRICE =
+            HangarTuning.DEFAULT.restoreCost(Chassis.BADGER).money();
     private static final int TYPING_FRAMES = 30;
     /** Far off the window, so no tooltip covers a still. */
     private static final double OFF_SCREEN = -10_000;
@@ -122,7 +124,7 @@ public class BadgerChassisScenario extends EvidenceScenario {
                         singleplayer,
                         middle.add(ORBIT_RADIUS * Math.cos(angle), 2.5, ORBIT_RADIUS * Math.sin(angle)),
                         middle);
-                context.waitTicks(i == 0 ? SETTLE_TICKS : TICKS_PER_FRAME);
+                context.waitTicks(i == 0 ? FIRST_SETTLE_TICKS : TICKS_PER_FRAME);
                 if (i == 0) {
                     screenshot(context, "badger-shrine-three-quarters");
                 }
@@ -142,10 +144,10 @@ public class BadgerChassisScenario extends EvidenceScenario {
     }
 
     /**
-     * At the colony's hangar console: a Badger wreck in reach, the restore button's tooltip naming what a Badger is, a
-     * press refused for want of Fermium, and a press with one Fermium that restores it as BADGER-0001. SHORTCUT: the
-     * founding Mole is repaired from the server, and the charter is granted $8,000 and the Fermium, as if earned. The
-     * founding's welcome transmission is put away before each still.
+     * At the colony's hangar console: a Badger wreck in reach, the restore button's tooltip naming what a Badger
+     * is, a press refused for want of Fermium, and a press with one Fermium that restores it as BADGER-0001.
+     * SHORTCUT: the founding Mole is repaired from the server, and the charter is granted its price and the
+     * Fermium, as if earned. The founding's welcome transmission is put away before each still.
      */
     private void hangar(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
@@ -416,7 +418,8 @@ public class BadgerChassisScenario extends EvidenceScenario {
                 ClientWait.until(context, "the operator's panel", OperatorHud::shown);
                 context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
                 EvidencePins.handsHidden = true;
-                context.waitTicks(CHAT_FADE_TICKS); // tick-wait: the join lines fade from chat before the still
+                dismissTransmission(context); // the join lines are in chat
+                context.waitTicks(70); // tick-wait: the dismount hint fades before the still
                 context.runOnClient(client -> client.gui.toastManager().clear());
                 screenshot(context, "three-abreast-the-operators-panel");
                 frame(context);

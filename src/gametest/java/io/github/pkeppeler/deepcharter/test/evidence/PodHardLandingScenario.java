@@ -70,6 +70,9 @@ public class PodHardLandingScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SURVIVAL);
+                // Weightless until seated: a pilot who falls while the client arrives dies on the floor, and the pod
+                // is boarded by a corpse.
+                player.setNoGravity(true);
                 player.teleportTo(
                         TestLayers.level(server, 1),
                         X + 0.5,
@@ -135,6 +138,7 @@ public class PodHardLandingScenario extends EvidenceScenario {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 TestEntities.vehicle(player).discard();
                 player.setLastClientInput(Input.EMPTY);
+                player.setNoGravity(true);
                 // arrived-ok: back up the same shaft, in the chunk the player has held since the arrived wait above
                 player.teleportTo(
                         TestLayers.level(server, 1),
@@ -191,6 +195,7 @@ public class PodHardLandingScenario extends EvidenceScenario {
             if (!player.startRiding(pod)) {
                 throw new AssertionError("the player could not mount the pod");
             }
+            player.setNoGravity(false);
         });
     }
 
