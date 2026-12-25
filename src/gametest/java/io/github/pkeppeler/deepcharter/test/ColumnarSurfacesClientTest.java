@@ -1,0 +1,153 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientLight;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ColumnarScene;
+import io.github.pkeppeler.deepcharter.test.support.ColumnarScene.Wall;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Client GameTest for #504: nothing shows through layer 3's rock. A wall of it stands across a room whose far side is
+ * lit magenta, and no pixel of that colour may reach the camera, straight on or along the wall: generated columns one
+ * and two blocks thick, the core a drill leaves between two shafts, blocks that meet only along an edge, and columns
+ * beside ore and a placed block, dry, flooded, and by ambient light. The wall with a block taken out is the control. The
+ * core a shaft lays open shows columns, and one inside the rock draws nothing.
+ */
+public class ColumnarSurfacesClientTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarSurfacesClientTest.class);
+    private static final int VIEWS = 3;
+    private static final String FLOODED = "-flooded";
+    /** The faces of a plain cube seen from one side. */
+    private static final int CUBE_FACE = 1;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            ClientWait.until(
+                    context, "the player in the world", client -> client.player != null && client.level != null);
+            TestServerContext server = singleplayer.getServer();
+            BlockPos corner = server.computeOnServer(
+                    minecraftServer -> ColumnarScene.corner(TestLayers.level(minecraftServer, ColumnarScene.LAYER)));
+            ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
+            server.runOnServer(minecraftServer ->
+                    ColumnarScene.room(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner));
+            ClientChecks.withHudHidden(context, () -> {
+                List<String> faults = new ArrayList<>();
+                for (Wall wall : Wall.values()) {
+                    leaks(context, server, corner, wall, "", faults);
+                }
+                leaks(context, server, corner, Wall.MIXED, FLOODED, faults);
+                server.runCommand("effect give @a minecraft:night_vision infinite 0 true");
+                leaks(context, server, corner, Wall.COLUMNS_ONE_DEEP, "-night-vision", faults);
+                control(context, server, corner);
+                shaftShowsColumns(context, server, corner, faults);
+                ClientChecks.require(faults.isEmpty(), "layer 3's rock: " + String.join("; ", faults));
+            });
+        }
+    }
+
+    private static void leaks(
+            ClientGameTestContext context,
+            TestServerContext server,
+            BlockPos corner,
+            Wall wall,
+            String how,
+            List<String> faults) {
+        server.runOnServer(minecraftServer -> ColumnarScene.wall(
+                TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner, wall, how.equals(FLOODED)));
+        for (int view = 0; view < VIEWS; view++) {
+            if (view == 0) {
+                ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
+            } else {
+                ColumnarScene.turn(
+                        context, server, ColumnarScene.eye(corner, view), ColumnarScene.target(corner, view));
+            }
+            String name = "columnar-" + wall.name().toLowerCase(Locale.ROOT) + how + "-" + view;
+            int seen = magenta(context.takeScreenshot(name));
+            LOGGER.info("[columnar] {}: {} pixels of the backdrop", name, seen);
+            if (seen > 0) {
+                faults.add(name + " shows " + seen + " pixels of what is behind the wall");
+            }
+        }
+    }
+
+    /** The core between two shafts is drawn as columns, and the core inside the rock not at all. */
+    private static void shaftShowsColumns(
+            ClientGameTestContext context, TestServerContext server, BlockPos corner, List<String> faults) {
+        BlockPos middle = corner.offset(4, 3, 7);
+        server.runOnServer(minecraftServer -> {
+            var level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
+            ColumnarScene.fill(level, middle.offset(-1, -1, 0), middle.offset(1, 1, 2), LayerBlocks.BASALT_CORE);
+        });
+        ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
+        int open = context.computeOnClient(client -> faces(client, middle));
+        int buried = context.computeOnClient(client -> faces(client, middle.offset(0, 0, 1)));
+        LOGGER.info("[columnar] core open to a shaft: {} faces, core inside the rock: {}", open, buried);
+        if (open <= CUBE_FACE) {
+            faults.add("the core a shaft lays open is drawn as a plain cube (" + open + " face)");
+        }
+        if (buried != 0) {
+            faults.add("a core inside the rock draws " + buried + " faces");
+        }
+    }
+
+    private static int faces(Minecraft client, BlockPos pos) {
+        var level = ClientLight.clientLevel(client);
+        return ColumnarScene.facesAt(client, level, pos, level.getBlockState(pos));
+    }
+
+    /** A wall with one block out shows the backdrop, so a wall that shows none is closed and not merely dark. */
+    private static void control(ClientGameTestContext context, TestServerContext server, BlockPos corner) {
+        server.runOnServer(minecraftServer -> {
+            var level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
+            ColumnarScene.wall(level, corner, Wall.COLUMNS_ONE_DEEP, false);
+            ColumnarScene.fill(level, corner.offset(4, 3, 7), corner.offset(4, 3, 7), Blocks.AIR);
+        });
+        ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
+        int seen = magenta(context.takeScreenshot("columnar-control"));
+        ClientChecks.require(seen > 200, "a wall with a hole in it shows only " + seen + " pixels of the backdrop");
+    }
+
+    /** The pixels of the backdrop's colour: red and blue well over green, which no rock of the layer is. */
+    private static int magenta(Path screenshot) {
+        try (InputStream in = Files.newInputStream(screenshot);
+                NativeImage image = NativeImage.read(in)) {
+            int seen = 0;
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    int argb = image.getPixel(x, y);
+                    int red = (argb >> 16) & 0xFF;
+                    int green = (argb >> 8) & 0xFF;
+                    int blue = argb & 0xFF;
+                    if (red > 30 && red > green * 1.7 && blue > green * 1.7) {
+                        seen++;
+                    }
+                }
+            }
+            return seen;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}
