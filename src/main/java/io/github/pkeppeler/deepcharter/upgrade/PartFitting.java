@@ -25,8 +25,9 @@ import net.minecraft.world.phys.EntityHitResult;
 /**
  * Fits a part by hand: a unit (see {@link PartUnits}) or a part item that lies loose (a scrapped wreck drops its parts,
  * #2482). Using one on a pod of the player's own charter installs it, stamped for the charter, and uses it up. A unit
- * takes the next serial; a part keeps its label. A new hull refills the hull and a new tank the tank, as a purchase
- * does. It is an entity-use event, like the fuel and the tow cable, so {@code PodEntity.interact} stays the mount's.
+ * takes the next serial; a part keeps its label. A unit's new hull refills the hull and its new tank the tank, as a
+ * purchase does. A loose part carries nothing in: the pod keeps its litres, up to the new tank's size, and its damage.
+ * It is an entity-use event, like the fuel and the tow cable, so {@code PodEntity.interact} stays the mount's.
  *
  * <p>Every check comes before the change, so a refused use changes nothing and keeps the item. A unit climbs the ladder
  * as a sale does, and uses up the part under it (#1661). A part item was paid for already, so it goes over any lower
@@ -222,7 +223,10 @@ public final class PartFitting {
             // A unit over the tier below trades that part in, as the terminal's sale does (#1653).
             PodComponents.install(pod, stack);
         }
-        UpgradeTerminal.refill(pod, track);
+        // A loose part may have been on a pod before, so filling it again would make fuel and repairs from nothing.
+        if (part.label().isEmpty()) {
+            UpgradeTerminal.refill(pod, track);
+        }
         Pods.became(pod, PodReason.FITTED);
         UpgradeEvents.FITTED.invoker().onFitted(server, player, pod, track, part.tier());
         return dropped;

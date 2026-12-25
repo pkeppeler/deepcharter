@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
@@ -285,37 +286,58 @@ public class LoosePartFittingTest {
     }
 
     /**
-     * A tank part fills the pod it goes on. It cannot go back and forth to fill two pods: once fitted it comes off only
-     * under a better part, and then it is worse than what that pod holds.
+     * A loose part carries nothing in: the tank keeps its litres and the hull its damage, on a first fit, over a worse
+     * part, and on a pod that Move Parts has taken back to stock. A part that came and went fills nothing.
      */
     @GameTest
-    public void aPartCannotGoBackAndForthToFillTwoPods(GameTestHelper helper) {
+    public void aLoosePartCarriesNoFuelOrRepairIn(GameTestHelper helper) {
         Scene scene = Scene.of(helper);
         try {
-            PodEntity first = scene.mole();
-            PodEntity second = scene.mole();
-            ItemStack tank = scene.part(ComponentTrack.FUEL_TANK, 1, scene.charter());
-            PartLabel label = ComponentItems.labelOf(tank).orElseThrow();
-            first.setFuel(10f);
-            scene.use(first, tank);
-            expect(helper, first.fuel() > 10f, "fitting a tank fills it, as a unit does");
-            scene.use(first, scene.part(ComponentTrack.FUEL_TANK, 2, scene.charter()));
-            second.setFuel(10f);
-            scene.use(second, ComponentItems.stackOf(ComponentTrack.FUEL_TANK, label));
-            expect(helper, second.fuel() > 10f, "the dropped tank fills the second pod once");
-            first.setFuel(10f);
-            refused(
-                    helper,
-                    scene,
-                    first,
-                    ComponentItems.stackOf(ComponentTrack.FUEL_TANK, label),
-                    "the old tank back on the first pod",
-                    PartFitting.Refusal.ALREADY_FITTED);
-            expect(helper, first.fuel() == 10f, "a refused part fills nothing, fuel %s", first.fuel());
+            PodEntity mole = scene.mole();
+            PodEntity prospector = scene.pod(PodRegistry.PROSPECTOR, scene.charter());
+            for (ComponentTrack track : List.of(ComponentTrack.FUEL_TANK, ComponentTrack.HULL)) {
+                drain(mole);
+                ItemStack first = scene.part(track, 1, scene.charter());
+                PartLabel worse = ComponentItems.labelOf(first).orElseThrow();
+                kept(helper, scene, mole, first, "the tier 1 " + track.id());
+                drain(mole);
+                kept(helper, scene, mole, scene.part(track, 2, scene.charter()), "the tier 2 " + track.id());
+                PodComponents.moveBetterParts(mole, prospector, scene.charter());
+                expect(
+                        helper,
+                        PodComponents.partOf(mole, track).isEmpty(),
+                        "Move Parts should leave the Mole with its stock %s",
+                        track);
+                drain(mole);
+                kept(helper, scene, mole, ComponentItems.stackOf(track, worse), "the refitted tier 1 " + track.id());
+            }
         } finally {
             scene.clean();
         }
         helper.succeed();
+    }
+
+    private static void drain(PodEntity pod) {
+        pod.setFuel(20f);
+        pod.setHull(pod.maxHull() - 6f);
+    }
+
+    /** Fits {@code part} and checks that the pod holds the same litres and has the same damage as before. */
+    private static void kept(GameTestHelper helper, Scene scene, PodEntity pod, ItemStack part, String what) {
+        float litres = pod.fuel() * PodStats.of(pod).tankLitres();
+        float damage = pod.maxHull() - pod.hull();
+        expect(helper, scene.use(pod, part).consumesAction(), "%s should fit", what);
+        float litresAfter = pod.fuel() * PodStats.of(pod).tankLitres();
+        float damageAfter = pod.maxHull() - pod.hull();
+        expect(
+                helper,
+                Math.abs(litresAfter - litres) < 0.01f && Math.abs(damageAfter - damage) < 0.01f,
+                "%s should carry nothing in: litres %s to %s, damage %s to %s",
+                what,
+                litres,
+                litresAfter,
+                damage,
+                damageAfter);
     }
 
     /** A dead player's click fits nothing. */

@@ -4055,9 +4055,10 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 
 **Problem.** A scrap dropped the wreck's parts, and nothing took them: only a unit fitted by hand, no terminal buys a part, and Move Parts works between two standing pods.
 
-**The rule.** A part item fits by use on a pod, or in the pod screen, by the rules of a unit: stamped for your charter, on a pod your charter owns, within the chassis' cap. It keeps its serial. A hull part fills the hull and a tank part the tank. Two differences from a unit:
+**The rule.** A part item fits by use on a pod, or in the pod screen, by the rules of a unit: stamped for your charter, on a pod your charter owns, within the chassis' cap. It keeps its serial. Three differences from a unit:
 
 - **It may skip tiers.** The charter climbed the ladder when it bought the part, and the lower tiers were traded in (#1661). Asking for the tier below would leave every tier 2 part as dead as before. Move Parts skips tiers too.
+- **A loose part carries nothing in.** The pod keeps its litres, up to the new tank's size, and the damage it has taken, as with Move Parts. A part may have been on a pod before, so a fill would make fuel and repairs from nothing. A unit and a purchase still fill.
 - **The part it replaces drops.** A unit uses the old part up; a loose part is the charter's own property changing pods, as with Move Parts, so nothing vanishes. An equal or better part is refused.
 
 A dropped part, from a scrap or a swap, does not despawn. Lava and the void still take it. A stock part is no item: a scrap drops one part at most for each track that had one fitted.
@@ -4072,8 +4073,6 @@ A dropped part, from a scrap or a swap, does not despawn. Lava and the void stil
 | Tow, scrap, hand the parts to a second pod | $100 | $100 | $100 | $100 | on that pod |
 
 The last row is the one new gain. The player who lost the Mole has none, and the rest of the bill is due only when they buy one again; it goes with them to another charter, and the parts stay the old charter's. Nothing sells a part, so no money comes in by this door, and no price moves.
-
-**A fill in the field.** A stored tank or hull part fills the pod it goes on, as a unit does. It cannot loop: a fitted part comes off only under a better one, which then refuses it.
 
 ## The hangar hatch (#2279, A)
 
