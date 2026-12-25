@@ -8,11 +8,19 @@
 
 A part's output is printed only when it fails, as one block, followed by a `FAIL tools/tests/<file>: <test>` line for each failed test. A worker that is killed or exits early, a part still running after 900 s (`DEEPCHARTER_TOOL_TEST_SECONDS`; it is stopped with everything it started), a file with no test in it and a run with no file at all each fail and say which. Ctrl-C, TERM, HUP and Ctrl-\ end every worker.
 
-**Workers.** As many as the cores the process may use (`DEEPCHARTER_TOOL_TEST_JOBS`): 4 in a cloud container, 8 on the user's Mac. A worker is one core of Python or ffmpeg and a few hundred MB, so 8 fit the Mac's 16 GB. The limit is for the machine, not the run: each part holds one of that many file locks (`/tmp/deepcharter-tool-test-slots-<uid>/`), so two hooks at once share the cores, and the second one waits for a free slot and says so. It gives up after 30 minutes with none. A Gradle build beside them is not counted: it has its own lock, and the two then share the cores. Some tests start programs side by side themselves (`tools/tests/libm_nudge.py`), so the load can pass the core count for a while.
+**Workers.** As many as the cores the process may use (`DEEPCHARTER_TOOL_TEST_JOBS`): 4 in a cloud container, 8 on the user's Mac. A worker is one core of Python or ffmpeg and a few hundred MB, so 8 fit the Mac's 16 GB. The limit is for the machine, not the run: each part holds one of that many file locks (`/tmp/deepcharter-tool-test-slots-<uid>/`), so two hooks at once share the cores, and the second one waits for a free slot and says so. It gives up after 30 minutes with none. A Gradle build beside them is not counted: it has its own lock, and the two then share the cores. Neither is the shellcheck that runs beside them. Some tests start programs side by side themselves (`tools/tests/libm_nudge.py`), so the load can pass the core count for a while.
 
 **Left out.** When every pushed path is prose (under `docs/`, or `*.md`), a test that cannot reach any of them is not run, and the hook names it. `tools/tool_test_reads.py` decides from each test's own code; its header says what makes a test run and what it cannot see ([ADR 0257](../adr/0257-the-pre-push-hook-leaves-out-a-tool-test-only-when-a-change-of-prose-cannot-reach-it.md)). `tools/py tools/tool_test_reads.py <path>...` prints the verdict for every file with its reason. Any other change, and a range whose base cannot be read, runs them all. CI runs all of them.
 
-**Times** (MEASURE).
+**Times.** The whole hook on a cloud container (4 cores, 16 GB, Linux), three runs each on 2026-12-25, before and after #2454:
+
+| Push | Before (s) | After (s) |
+|---|---|---|
+| Docs only | 509, 524, 533 | 70, 67, 73 |
+| One Java file | 1046, 742, 692 | 438, 342, 301 |
+| One tool | 479, 504, 511 | 192, 177, 182 |
+
+The first Java run of each set followed a change of sources in the measuring worktree, so Gradle had more to redo (5 minutes of it in the first "before" run, on a new worktree). Not measured on the Mac. The parts are balanced by the weights of a CI runner, so here one of the four runs about 70 s longer than the others on a full run.
 
 ## Repo lints
 
