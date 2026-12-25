@@ -20,6 +20,9 @@ from stable_floats import dumps, stable
 
 # The signs between this file's rotations and the numbers in the model file.
 EMIT = (-1, 1, 1)
+# The same for a bone's keyframes, seen in the engine (#1212): it mirrors the model's x, so it takes the file's x turn
+# negated and its z turn as this file's, negated.
+TURN = (-1, 1, -1)
 FACES = ("north", "south", "east", "west", "up", "down")
 PAD = 1
 
@@ -79,11 +82,28 @@ def aim_twisted(axis, twist):
     """The turn (rx, ry, rz) that carries the +y axis of a cube onto `axis` after the cube has been twisted `twist`
     degrees about +y: a second box twisted 45 degrees on the first makes an octagonal prism along the axis."""
     ax, ay, az = aim(axis)
-    m = matmul(rotation_matrix(ax, ay, az), rotation_matrix(0.0, twist, 0.0))
+    return euler(matmul(rotation_matrix(ax, ay, az), rotation_matrix(0.0, twist, 0.0)))
+
+
+def euler(m):
+    """The turn (rx, ry, rz) in degrees of a rotation matrix: `rotation_matrix` the other way round."""
     ry = math.asin(max(-1.0, min(1.0, -m[2][0])))
     if abs(m[2][0]) > 1 - 1e-9:
         return (math.degrees(math.atan2(-m[1][2], m[1][1])), math.degrees(ry), 0.0)
     return (math.degrees(math.atan2(m[2][1], m[2][2])), math.degrees(ry), math.degrees(math.atan2(m[1][0], m[0][0])))
+
+
+def outward(heading, degrees):
+    """The keyframe that swings a bone that hangs straight down `degrees` out towards `heading` (in degrees, as a cube's
+    yaw), in the signs of the model file; less than 0 swings it in."""
+    x, z = -math.cos(math.radians(heading)), math.sin(math.radians(heading))
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    turn = euler((
+        (c + x * x * (1 - c), -z * s, x * z * (1 - c)),
+        (z * s, c, -x * s),
+        (x * z * (1 - c), x * s, c + z * z * (1 - c)),
+    ))
+    return tuple(turn[i] * TURN[i] for i in range(3))
 
 
 def matmul(a, b):
@@ -181,6 +201,15 @@ def cells(x, y, z, seed):
     return first, second
 
 
+@dataclass(frozen=True)
+class Box:
+    """The box a form is hit in, in blocks, and how much of the model hangs below it: `DrifterTuning.Body`."""
+
+    width: float
+    height: float
+    hang: float
+
+
 @dataclass
 class Texel:
     """Where a texel lies: its place in model space at rest, the way the face looks, and where it is on its
@@ -214,8 +243,6 @@ class Cube:
     cap_density: float = None
     faces: tuple = field(default=None)
     uv: dict = field(default_factory=dict)
-    # Set from the model (#1204): only the sac lays its faces out as GeckoLib does, until #1320 moves the other forms.
-    engine_uv: bool = False
 
     def __post_init__(self):
         self.origin, self.size = stable((self.origin, self.size))
@@ -258,27 +285,10 @@ class Cube:
         return max(1, round(across * density)), max(1, round(down * density))
 
     def face_point(self, face, fu, fv):
-        """The place on a face at (fu, fv), before the cube is turned, and the way the face looks."""
-        ox, oy, oz = self.origin
-        w, h, d = self.size
-        if self.engine_uv:
-            return self.engine_point(face, fu, fv)
-        if face == "north":
-            return (ox + w * (1 - fu), oy + h * (1 - fv), oz), (0, 0, -1)
-        if face == "south":
-            return (ox + w * fu, oy + h * (1 - fv), oz + d), (0, 0, 1)
-        if face == "east":
-            return (ox + w, oy + h * (1 - fv), oz + d * (1 - fu)), (1, 0, 0)
-        if face == "west":
-            return (ox, oy + h * (1 - fv), oz + d * fu), (-1, 0, 0)
-        if face == "up":
-            return (ox + w * fu, oy + h, oz + d * fv), (0, 1, 0)
-        return (ox + w * fu, oy, oz + d * (1 - fv)), (0, -1, 0)
-
-    def engine_point(self, face, fu, fv):
-        """`face_point` as GeckoLib lays a face out, found by baking a cube through its loader (#1204). The loader
-        negates the model's x, so the north and south faces run the other way along x, the up and down faces
-        run the other way along z, and the file's "east" face is the one at the low x and "west" at the high x."""
+        """The place on a face at (fu, fv), before the cube is turned, and the way the face looks, as GeckoLib lays a
+        face out, found by baking a cube through its loader (#1204). The loader negates the model's x, so the north and
+        south faces run the other way along x, the up and down faces run the other way along z, and the file's "east"
+        face is the one at the low x and "west" at the high x."""
         ox, oy, oz = self.origin
         w, h, d = self.size
         if face == "north":
@@ -293,16 +303,20 @@ class Cube:
             return (ox + w * fu, oy + h, oz + d * (1 - fv)), (0, 1, 0)
         return (ox + w * fu, oy, oz + d * fv), (0, -1, 0)
 
-    def emit(self):
-        body = {"origin": list(self.origin), "size": list(self.size)}
+    def emit(self, drop):
+        body = {"origin": lowered(self.origin, drop), "size": list(self.size)}
         if self.rotation != (0.0, 0.0, 0.0):
-            body["pivot"] = list(self.pivot)
+            body["pivot"] = lowered(self.pivot, drop)
             body["rotation"] = [round(self.rotation[i] * EMIT[i], 3) for i in range(3)]
         body["uv"] = {
             face: {"uv": [self.uv[face][0], self.uv[face][1]], "uv_size": [self.uv[face][2], self.uv[face][3]]}
             for face in self.faces
         }
         return body
+
+
+def lowered(point, drop):
+    return [point[0], point[1] - drop, point[2]]
 
 
 class Canvas:
@@ -319,18 +333,19 @@ class Canvas:
 
 
 class Model:
-    def __init__(self, ident, size, bounds, engine_uv=False):
+    def __init__(self, ident, size, bounds, drop=0.0):
+        """`drop` is how far the whole model is written below where it is built, in pixels: the box a drifter is hit in
+        stands on y 0 and is its body, and what trails hangs below it."""
+        self.drop = drop
         self.ident = ident
         self.size = size
         self.bounds = bounds
-        self.engine_uv = engine_uv
         self.bones = {}
 
     def bone(self, name, parent, pivot):
         self.bones[name] = {"parent": parent, "pivot": pivot, "cubes": []}
 
     def add(self, bone, cube):
-        cube.engine_uv = self.engine_uv
         self.bones[bone]["cubes"].append(cube)
 
     def _layout(self):
@@ -389,9 +404,9 @@ class Model:
             body = {"name": name}
             if bone["parent"]:
                 body["parent"] = bone["parent"]
-            body["pivot"] = list(bone["pivot"])
+            body["pivot"] = lowered(bone["pivot"], self.drop)
             if bone["cubes"]:
-                body["cubes"] = [cube.emit() for cube in bone["cubes"]]
+                body["cubes"] = [cube.emit(self.drop) for cube in bone["cubes"]]
             bones.append(body)
         return {
             "format_version": "1.12.0",
@@ -426,9 +441,77 @@ def animation(period, bones):
     return {"loop": True, "animation_length": period, "bones": bones}
 
 
-def animations_json(ident, idle, drawn):
-    body = {
-        "format_version": "1.8.0",
-        "animations": {f"animation.drifter_{ident}.idle": idle, f"animation.drifter_{ident}.drawn": drawn},
+def keys(length, values):
+    """Keyframes of a motion that runs once in `length` seconds: `values(t)` at even steps of t from 0 to 1."""
+    steps = 10
+    return {
+        f"{length * step / steps:.3f}": [round(stable(v), 4) + 0.0 for v in values(step / steps)]
+        for step in range(steps + 1)
     }
+
+
+def once(length, bones):
+    """A motion the renderer reads at the moment the drifter's state says (`DrifterMotion`), so it runs on no clock."""
+    return {"loop": "hold_on_last_frame", "animation_length": length, "bones": bones}
+
+
+# The swell lasts the three seconds the server counts (`DrifterTuning.armTicks`), the burst the ten ticks of the husk.
+SWELL_SECONDS = 3.0
+BURST_SECONDS = 0.5
+# The bone with nothing to draw whose scale is the form's light: how strong the glowmask is, how strong the flare on top
+# of it, and how solid the skin.
+GLOW = "glow"
+# How many times over the glowmask is drawn on top of itself at the height of the flare: the masks are faint, and the
+# Hollows' haze eats most of what is drawn once.
+FLARE = 2.5
+
+
+def swelling(t):
+    """How far the swell has come at t, from 0 to 1: seen from its first moment, and faster towards the end."""
+    return 0.5 * t + 0.5 * t * t
+
+
+def swell(bones):
+    return once(SWELL_SECONDS, {**bones, GLOW: {"scale": keys(SWELL_SECONDS, lambda t: (1, FLARE * swelling(t), 1))}})
+
+
+def fading(values, t):
+    """The line through the points (moment, value) of `values`, read at t."""
+    for (t0, a), (t1, b) in zip(values, values[1:]):
+        if t <= t1:
+            return lerp(a, b, (t - t0) / (t1 - t0))
+    return values[-1][1]
+
+
+def burst(bones):
+    """One flash at the pop, then the light goes out before the skin does."""
+    light = ((0, 1), (0.6, 1), (1, 0))
+    flare = ((0, 0), (0.1, FLARE), (0.4, 0.6 * FLARE), (0.8, 0), (1, 0))
+    skin = ((0, 1), (0.6, 1), (1, 0))
+    return once(
+        BURST_SECONDS,
+        {**bones, GLOW: {"scale": keys(BURST_SECONDS, lambda t: tuple(fading(line, t) for line in (light, flare, skin)))}},
+    )
+
+
+def flicker():
+    """What the flare of a swell is multiplied by: three uneven beats in a second and a half, so never more than three
+    flashes in any one second."""
+    beats = {"0.0": 0.55, "0.2": 1.0, "0.45": 0.5, "0.75": 0.95, "0.95": 0.45, "1.2": 0.85, "1.5": 0.55}
+    return animation(1.5, {GLOW: {"scale": {time: [1.0, value, 1.0] for time, value in beats.items()}}})
+
+
+def plain_swell(bone):
+    """A stand-in until a form has its own (#1205, #1206): it grows and flares."""
+    return swell({bone: {"scale": keys(SWELL_SECONDS, lambda t: (1 + 0.32 * swelling(t),) * 3)}})
+
+
+def plain_burst(bone):
+    """A stand-in until a form has its own: it flies wide and fades."""
+    return burst({bone: {"scale": keys(BURST_SECONDS, lambda t: (1 + 0.4 * smooth(1.5 * t),) * 3)}})
+
+
+def animations_json(ident, idle, drawn, swell, burst):
+    held = {"idle": idle, "drawn": drawn, "swell": swell, "burst": burst, "flicker": flicker()}
+    body = {"format_version": "1.8.0", "animations": {f"animation.drifter_{ident}.{name}": a for name, a in held.items()}}
     return dumps(body, indent="\t")

@@ -48,7 +48,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "m2-hangar" for #77 and #1595: the derelict Mole stands dark in the colony hangar. The Company
  * issues it to the founder as MOLE-0001. A second Mole is refused, and a wreck keeps the place. The wreck is written
- * off for debt and a bare Mole arrives at once. Last, a Prospector wreck is restored for $2,500 and one Einsteinium,
+ * off for debt and a bare Mole arrives at once. Last, a Prospector wreck is restored for its price and one Einsteinium,
  * the one its bay's locker holds (#1679), and the Mole's parts move to it (#1681).
  */
 public class HangarScenario extends EvidenceScenario {
