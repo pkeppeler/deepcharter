@@ -26,6 +26,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -66,7 +67,8 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
             ColumnarScene.look(context, server, ColumnarScene.eye(corner, 0), ColumnarScene.target(corner, 0));
             server.runOnServer(minecraftServer ->
                     ColumnarScene.room(TestLayers.level(minecraftServer, ColumnarScene.LAYER), corner));
-            ClientChecks.withHudHidden(context, () -> {
+            // No particles: a torch's flame and smoke cover other pixels of the backdrop in every still.
+            ClientChecks.withHudHidden(context, ParticleStatus.MINIMAL, () -> {
                 List<String> faults = new ArrayList<>();
                 server.runCommand("tick freeze"); // the lava stays as it is laid
                 for (Wall wall : Wall.values()) {
