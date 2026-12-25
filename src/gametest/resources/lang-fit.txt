@@ -93,7 +93,7 @@ no-panel CrtScreen              the base of the terminal screens, which draws no
 no-panel CrtMenuScreen          the base of the pod screen, whose lines wrap
 no-panel TerminalScreen         a greeting that wraps and an account line, held by the 320 pass
 no-panel OreProcessorScreen     the 320 pass opens all four sheets; DebtMoneyClientTest holds the sell buttons' split lines
-no-panel RepairStationScreen    the 320 pass opens both tabs
+no-panel RepairStationScreen    the 320 pass opens both tabs; RepairStationFitClientTest holds the hull line of a parked pod
 no-panel RecordsScreen          the 320 pass fills it with the longest names and figures
 no-panel TransmissionLogScreen  the 320 pass opens every transmission, whose text wraps
 no-panel PadScreen              the 320 pass fills it with the longest names and fares
