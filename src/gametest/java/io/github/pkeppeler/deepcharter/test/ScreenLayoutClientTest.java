@@ -34,6 +34,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtMenuScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
@@ -585,13 +586,18 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             AboutTip.Rect rect = page.refusalRoom();
             Box room = new Box(rect.x(), rect.y(), rect.width(), rect.height());
             List<Drawn> now = DrawnText.of(screen);
-            List<Drawn> refusal =
-                    now.stream().filter(line -> !text.contains(line)).toList();
+            // The write-off's terms move down, so there the refusal is what its room holds in its colour.
+            boolean moves = screen instanceof HangarWriteOffScreen;
+            int colour = CrtTuning.current().refusalColor();
+            List<Drawn> refusal = now.stream()
+                    .filter(line -> !text.contains(line)
+                            && (!moves || (line.color() == colour && ClientChecks.overlaps(line.box(), room))))
+                    .toList();
             if (refusal.isEmpty() || !refusal.stream().allMatch(line -> contains(room, line.box()))) {
                 problems.add(at + "not in its room " + room + " alone: " + refusal);
             }
             now.stream()
-                    .filter(line -> text.contains(line) && ClientChecks.overlaps(line.box(), room))
+                    .filter(line -> !refusal.contains(line) && ClientChecks.overlaps(line.box(), room))
                     .forEach(line -> problems.add(at + "'" + line.shortText() + "' is in the refusal's room"));
             widgets.stream()
                     .filter(widget -> ClientChecks.overlaps(widget, room))

@@ -399,7 +399,8 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
     /** PADS sits at the end of the account line, which moves down as the intro types out. */
     private void placePads(Rows rows) {
         if (padsButton != null) {
-            padsButton.setY(rows.account() - (BUTTON_HEIGHT - font.lineHeight) / 2);
+            // Beside a one-line intro its top edge would stand in the refusal's room.
+            padsButton.setY(Math.max(rows.account() - (BUTTON_HEIGHT - font.lineHeight) / 2, refusalBottom() + 1));
         }
     }
 

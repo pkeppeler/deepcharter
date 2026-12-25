@@ -96,7 +96,9 @@ public abstract class TerminalViewScreen extends CrtScreen {
     }
 
     private int refusalTop() {
-        return contentTop(margin) + font.lineHeight + BELOW_HEADER + noticeHeight();
+        int notices = noticeHeight();
+        // A pixel more under a notice, so that the two lines' halos stay apart.
+        return contentTop(margin) + font.lineHeight + BELOW_HEADER + (notices > 0 ? notices + 1 : 0);
     }
 
     /** The y under the refusal's room. */
