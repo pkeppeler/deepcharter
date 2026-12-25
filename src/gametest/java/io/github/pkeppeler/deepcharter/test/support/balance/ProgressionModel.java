@@ -578,8 +578,8 @@ public final class ProgressionModel {
 
     /**
      * What of {@code wanted} brings the pod a worthwhile step closer to {@link Ready} for the next layer. Empty when
-     * the pod is ready, when no part does, while the pod is not the next layer's chassis, and in a layer where the pilot
-     * cannot know yet ({@link Assumption#MENDS_FROM_LAYER}).
+     * the pod is ready, when no part does, while the pod is not the next layer's chassis, and in a layer where the
+     * pilot cannot know yet ({@link Assumption#MENDS_FROM_LAYER}).
      */
     private List<Buy> mending(Pod pod, List<Buy> wanted) {
         int next = pod.layer() + 1;
