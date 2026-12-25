@@ -208,6 +208,8 @@ public class HangarClientTest implements FabricClientGameTest {
                         context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
                 context.runOnClient(client -> screen.resize(size[0], size[1]));
                 for (HangarView.Lost pod : List.of(mole, badger, prospector, mole)) {
+                    // A refusal is left behind when the page turns, so each pod's press is answered again.
+                    context.runOnClient(client -> answer(screen, HangarViews.losing(all, Optional.empty()), answer));
                     List<String> parts = new ArrayList<>(says.get(pod));
                     // With an answer of the console over them, these give way on the smallest GUI.
                     if (answer.isEmpty()) {
@@ -317,6 +319,12 @@ public class HangarClientTest implements FabricClientGameTest {
 
     /** The write-off page as the server's {@code answer} to a press leaves it. */
     private static HangarWriteOffScreen opened(HangarView losses, List<Component> answer) {
+        HangarWriteOffScreen screen = new HangarWriteOffScreen(view(losses));
+        answer(screen, losses, answer);
+        return screen;
+    }
+
+    private static void answer(HangarWriteOffScreen screen, HangarView losses, List<Component> answer) {
         boolean refused = answer.stream()
                 .anyMatch(line -> line.getContents() instanceof TranslatableContents text
                         && text.getKey().contains(".refusal."));
@@ -326,9 +334,7 @@ public class HangarClientTest implements FabricClientGameTest {
                 Optional.<TerminalFeature>of(losses),
                 refused ? List.of() : answer,
                 PodChoice.NONE);
-        HangarWriteOffScreen screen = new HangarWriteOffScreen(view);
         screen.take(refused ? view.refusing(answer.getFirst()) : view);
-        return screen;
     }
 
     private static HangarView.Lost lost(

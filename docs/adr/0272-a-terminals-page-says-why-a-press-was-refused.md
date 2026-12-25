@@ -1,0 +1,21 @@
+---
+status: accepted
+---
+
+# A terminal's page says why a press was refused
+
+[#2431](https://github.com/pkeppeler/deepcharter/issues/2431): the server told a refusal on the action bar, which the terminal's own page covers, so the button looked dead. The pads and the write-off had a second way to register an action that showed it. Every other action had to remember to use it.
+
+## Decision
+
+- **The view that answers a press carries the refusal** (`TerminalView.refusal`). `Terminals.act` fills it for every refusal that leaves the page something to show: the action's own handler, no power, a shut building, an unknown action. There is one `TerminalActions.register`, and an action asks for nothing. A check that belongs to every terminal returns its line from `Terminals.run` and needs no packet of its own.
+- **`TerminalViewScreen` is the base class of every page and draws the line itself**: in the refusal colour, on up to two rows right under the header, in place of the greeting. No button moves. The line goes with the next answer that refuses nothing, or when the page turns. The write-off page has terms and no greeting, so its text starts lower while a refusal stands.
+- **A refusal that ends the page closes it** (`TerminalClosedPayload`): out of reach, no terminal, no charter, unreadable data. The line is on the action bar, which is then in view.
+- **The action bar still gets every line.** It is what a player reads who closed the page before the answer came. Such an answer opens no page.
+- **Rejected: a line among the view's notices.** Notices push the page down, and a page that is opened from another kept a refusal that was no longer true.
+- **Rejected: a packet of its own for the line.** The page has to show the state that refused the press too, and two packets can arrive with a frame between them.
+
+## Consequences
+
+- `ScreenLayoutClientTest` refuses a press on every terminal page at three sizes, and fails if a button moves or anything else stands in the line's room. `ActionBarFitClientTest` holds every line of the action bar to the two rows, so a new refusal is measured without a list.
+- A press that works costs one byte more in the view, and no packet.
