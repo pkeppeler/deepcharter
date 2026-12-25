@@ -238,16 +238,13 @@ public class BadgerChassisScenario extends EvidenceScenario {
             screenshot(context, "badger-restored-badger-0001");
             frame(context);
 
-            // The console's pod switch steps to the restored pod: BADGER-0001, in the charter's paint.
+            // The console's pod switch names the restored pod, the nearest of the two: BADGER-0001, in its paint.
             openConsole(context, console);
-            String mole = context.computeOnClient(
+            boolean names = context.computeOnClient(
                     client -> ClientChecks.visibleWidgets(ClientSession.screen(client, HangarScreen.class)).stream()
                             .map(widget -> widget.getMessage().getString())
-                            .filter(label -> label.contains("1/2"))
-                            .findFirst()
-                            .orElseThrow(() -> new AssertionError("the console has no pod switch")));
-            context.clickScreenButton(mole);
-            context.waitTicks(10); // tick-wait: the server's new view reaches the screen
+                            .anyMatch(label -> label.startsWith("BADGER-0001") && label.contains("1/2")));
+            ClientChecks.require(names, "the console's pod switch names another pod than BADGER-0001");
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
             screenshot(context, "badger-0001-on-the-console");
             frame(context);
