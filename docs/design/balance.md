@@ -30,7 +30,7 @@ What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the
   - For a stock Mole the top zone still pays best. Parts are what open the way down.
   - It is the typical pilot's order. For one who takes one ore in four the top still pays best: $239, $217, $228.
   - It is an average over 25 starts. A stretch with few caves pays less.
-  - Layer 2 below its first zone pays a Mole that has only just got there $96 in Shift Change and $126 in Prospectors Run. A Prospector ready for layer 3 finds $325 and $444, against $287 in the Deep Claim.
+  - Layer 2 below its first zone pays a Mole that has only just got there $96 in Shift Change and $126 in Prospectors Run. A Prospector ready for layer 3 finds $325 and $444, against $283 in the Deep Claim.
 - **Prices move the pace almost in proportion.** `BalanceModelTest` logs what dearer layer 1 parts would do.
 
 ## How close it is to real play
