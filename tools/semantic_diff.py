@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Decide whether a commit changes only comments (#1640, ADR 0118).
 
-Usage: tools/py tools/semantic_diff.py <old rev> <new rev>
+Usage: tools/py tools/semantic_diff.py <old rev> <new rev> [<path>...]
+
+With paths, only those are judged, each taken literally, and each must differ between the revisions: the cost gate asks
+about a PR's worldgen files this way (#2219, ADR 0247). Without, every path that differs is judged.
 
 Exit 0 and one line on stdout (`comment-only`, or `no-op` when no path differs) when every path that differs between
 the two revisions is a `.java` file whose code is untouched. Exit 1 and the reason on stderr otherwise, and on anything
-it cannot read: the check fails closed. tools/lib/pass-carry.sh calls it for each commit after a passed one.
+it cannot read: the check fails closed. tools/lib/pass-carry.sh calls it for each commit after a passed one,
+tools/lib/pr-body-checks.sh for worldgen files.
 
 "Code untouched" means: with every comment replaced by nothing, the lines of the file are equal byte for byte, ignoring
 only lines that are wholly blank or wholly comment, before and after. So a comment rewrap, added or deleted comment
@@ -161,9 +165,10 @@ def git_bytes(*args: str) -> bytes:
     return done.stdout
 
 
-def changed_paths(old: str, new: str) -> list[tuple[str, str, str]]:
+def changed_paths(old: str, new: str, only: list[str]) -> list[tuple[str, str, str]]:
     """(path, old blob, new blob) for every path that differs; raises Void on anything but a plain content change."""
-    raw = git_bytes("diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--no-ext-diff", old, new).split(b"\0")
+    args = ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--no-ext-diff", old, new, "--"]
+    raw = git_bytes(*args, *(f":(top,literal){path}" for path in only)).split(b"\0")
     out = []
     i = 0
     while i + 1 < len(raw) and raw[i]:
@@ -177,8 +182,11 @@ def changed_paths(old: str, new: str) -> list[tuple[str, str, str]]:
     return out
 
 
-def classify(old: str, new: str) -> str:
-    paths = changed_paths(old, new)
+def classify(old: str, new: str, only: list[str]) -> str:
+    paths = changed_paths(old, new, only)
+    unchanged = sorted(set(only) - {path for path, _, _ in paths})
+    if unchanged:
+        raise Void(f"{unchanged[0]}: does not differ between the two revisions, though it is listed as changed")
     for path, old_blob, new_blob in paths:
         try:
             old_text = git_bytes("cat-file", "blob", old_blob).decode("utf-8")
@@ -190,11 +198,11 @@ def classify(old: str, new: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
+    if len(argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2
     try:
-        print(classify(argv[1], argv[2]))
+        print(classify(argv[1], argv[2], argv[3:]))
     except (Void, ValueError) as err:
         print(f"semantic change: {err}", file=sys.stderr)
         return 1

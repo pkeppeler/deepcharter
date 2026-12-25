@@ -13,7 +13,7 @@ import java.util.Map;
  * <li>what a pilot sees in a cave, in the survey: {@link CaveWalk#GIVE_UP}, {@link CaveWalk#REACH},
  * {@link CaveWalk#CAVE_PLACES}, {@link CaveWalk#ENOUGH};
  * <li>which parts they want and when: {@link Buy#PART_FROM_LAYER}, {@link Buy#FIRST} (also {@link Buy#CORE}) and each
- * {@link Buy#fromLayer};
+ * {@link Buy#fromLayer}, and that the next chassis comes before a part of the same price ({@link ProgressionModel});
  * <li>which chassis works which layer: {@link CaveSurvey#podOf};
  * <li>how they weigh ores against each other: {@link Luck#LOOK}.
  * </ul>

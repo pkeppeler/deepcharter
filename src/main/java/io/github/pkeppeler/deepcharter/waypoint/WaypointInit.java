@@ -6,5 +6,6 @@ public final class WaypointInit {
 
     public static void init() {
         Waypoints.register();
+        CrewWaypoints.register();
     }
 }

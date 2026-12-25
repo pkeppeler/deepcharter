@@ -59,6 +59,14 @@ public final class WaypointScene {
                         == places.size());
     }
 
+    /** Lets {@code player}, who has none, place waypoints. Server thread. */
+    public static void open(ServerPlayer player) {
+        player.setAttached(
+                WaypointState.TYPE,
+                Versioned.of(
+                        new WaypointState(true, 1, List.of(), Optional.empty(), Optional.empty(), Optional.empty())));
+    }
+
     /** Fits {@code track} to the pod the player sits in. */
     public static void fit(TestSingleplayerContext singleplayer, ComponentTrack track) {
         singleplayer.getServer().runOnServer(server -> {

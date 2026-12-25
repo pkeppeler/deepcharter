@@ -189,6 +189,9 @@ public final class PodCargo {
         requireOwnServerPod(pod);
         requireReadable(pod);
         ItemStack left = scrap.copy();
+        if (occupied() > PodStats.of(pod).cargoSlots()) {
+            return left;
+        }
         for (ItemStack stack : slots) {
             if (left.isEmpty()) {
                 break;

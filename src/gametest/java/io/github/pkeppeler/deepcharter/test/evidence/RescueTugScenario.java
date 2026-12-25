@@ -164,7 +164,7 @@ public class RescueTugScenario extends EvidenceScenario {
                     client -> upgradeScreen.typewriter().done());
             still(context, "a-tug-at-the-upgrade-terminal-at-320");
             // #1717: with a tier 2 tank, the tier 3 row's price takes a separator, and at 320 the row reads
-            // "BUY T3  $1,125  HOLDS 15.4 L".
+            // "BUY T3  $3,525  HOLDS 17.5 L".
             TerminalView tierTwo = new TerminalView(
                     console,
                     TerminalTypes.UPGRADE_TERMINAL.id(),

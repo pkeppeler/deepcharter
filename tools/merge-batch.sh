@@ -95,12 +95,16 @@ source "$root/tools/lib/adr.sh"
 source "$root/tools/lib/generated-paths.sh"
 # shellcheck source=lib/branch-delete.sh
 source "$root/tools/lib/branch-delete.sh"
+# shellcheck source=lib/cost-paths.sh
+source "$root/tools/lib/cost-paths.sh"
 
 merged=()
 dropped=()
 refused=()
 stopped=
 not_attempted=()
+near_deadline=()
+batch_heads=() # "<batch pr> <head sha>" of every batch opened, for the deadline warnings read before the summary
 build_seq=0
 # Chains: chain_prev[n] is the nearest listed PR (preflight-refused ones too) whose head is an ancestor of n's head
 # (n's branch merged it); chain_head[n] is the head sha read when the chains were found.
@@ -418,6 +422,29 @@ prepare_landing() {
   drop_land_wt
 }
 
+# note_near_deadline <batch pr> <head sha>: adds to near_deadline each client shard of that head whose action warned that it
+# passed 80% of the seconds its job deadline left the tests, a re-run's earlier attempt included, so a shard can be added
+# twice and the summary drops the repeat (#2403). Advisory: a read that fails is said and stops nothing. One read per shard,
+# so it runs after the landings: during one, main could move.
+note_near_deadline() {
+  local shards warned id name
+  if ! gh_list shards "repos/$repo/commits/$2/check-runs?filter=all&per_page=100" \
+    '.check_runs[] | select((.name | startswith("client-gametest-shard ")) and .conclusion != "skipped") | "\(.id) \(.name)"'; then
+    say "could not read the client shards of ${2:0:9}, so any deadline warning goes unlisted: $gh_list_err"
+    return 0
+  fi
+  # shellcheck disable=SC2154 # gh_list assigns shards by name
+  while read -r id name; do
+    [[ -n $id ]] || continue
+    if ! gh_list warned "repos/$repo/check-runs/$id/annotations?per_page=100" \
+      '.[] | select(.annotation_level == "warning" and (.message | startswith("Client GameTests passed 80%"))) | .message'; then
+      say "could not read every client shard's annotations on ${2:0:9}, so a deadline warning may go unlisted: $gh_list_err"
+      return 0
+    fi
+    [[ -z $warned ]] || near_deadline+=("shard ${name#client-gametest-shard } of batch #$1")
+  done <<<"$shards"
+}
+
 # process_group <pr>...: merge them as one batch, or split on red. Sets $stopped when the tool must stop.
 process_group() {
   local prs=("$@") stale_n=0 client_n=0 pending_n=0 settled half out rc sha verdict reason push_out
@@ -435,6 +462,7 @@ process_group() {
     say "batch $b_branch holds ${prs[*]/#/#}"
     open_batch_pr "${prs[@]}" || return 0
     sha=$b_sha
+    batch_heads+=("$bpr $sha")
     verdict=
     settled=0
     while [[ -z $verdict ]]; do
@@ -542,6 +570,8 @@ process_group() {
 
 # --- preflight ---
 passing=()
+note=$(shallow_cost_note)
+[[ -z $note ]] || say "$note"
 for n in "$@"; do
   say "preflight PR #$n"
   rc=0
@@ -566,12 +596,19 @@ if ((${#passing[@]} > 0)); then
   process_group "${ordered[@]}"
 fi
 
+for head_read in ${batch_heads[@]+"${batch_heads[@]}"}; do
+  note_near_deadline "${head_read% *}" "${head_read#* }"
+done
+
 echo "batch: summary"
 echo "  merged:  ${merged[*]:-none}"
 echo "  dropped: ${dropped[*]:-none}"
 echo "  refused: ${refused[*]:-none}"
 echo "  branches deleted: ${branches_deleted[*]:-none}"
 ((${#branches_left[@]} == 0)) || echo "  branches left (warning): ${branches_left[*]}"
+if ((${#near_deadline[@]} > 0)); then
+  echo "  client shards near their deadline (warning): $(printf '%s\n' "${near_deadline[@]}" | awk '!seen[$0]++ { printf "%s%s", sep, $0; sep = ", " }')"
+fi
 if [[ -n $stopped ]]; then
   echo "  stopped: $stopped"
   echo "  not attempted: ${not_attempted[*]:-none}"

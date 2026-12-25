@@ -19,7 +19,7 @@ public record FindSetTuning(
      * from the colony, a sideways bore of a few minutes in layer 2, and pays $2,250: five layer 2 runs of a Mole with
      * tier 2 parts from the outpost (FindSetsTest holds it to EarlyRunModel).
      */
-    public static final FindSetTuning DEFAULT = new FindSetTuning(80, 2, 96, 192, 2250L);
+    public static final FindSetTuning DEFAULT = new FindSetTuning(80, 2, 96, 192, 3400L);
 
     public FindSetTuning {
         if (momentTicks < 1 || perkRangeFactor < 1) {

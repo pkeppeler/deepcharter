@@ -45,7 +45,7 @@ public enum Consumable {
     // $160 is under three blasting charges ($180), the three it replaces in a thick stretch.
     SHAPED_CHARGE("shaped_charge", 175, Kind.CONSUMED, Use.PILOT_SEAT),
     // SPEC section 11: an expensive escape, about 2 layer-2 runs; the cargo drop is the rest of the cost.
-    QUANTUM_TELEPORTER("quantum_teleporter", 1_100, Kind.CONSUMED, Use.PILOT_SEAT),
+    QUANTUM_TELEPORTER("quantum_teleporter", 1_125, Kind.CONSUMED, Use.PILOT_SEAT),
     // SPEC section 11: a layer-3 item measured as about 4 layer-2 runs (3.6 from the outpost, #320; $1,650 since #963,
     // which made fuel cheaper and a run's net $455); the cargo drop is
     // the rest of the cost.
