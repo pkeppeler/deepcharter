@@ -1,7 +1,10 @@
 package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -12,25 +15,41 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A Drifter (#973, CREATURES.md section 5): a pod-sized spore bladder that drifts toward what is loud ({@link
- * Drifters}) and bursts into gas ({@link SporeClouds}) on touch or when a pod drills beside it, but only after {@link
- * DrifterTuning#armTicks()} of hearing a noise, so there is always a tell. A hit that pops it raises the alarm of its
+ * Drifters}) and bursts into gas ({@link SporeClouds}) on touch or when a pod drills beside it, but only once it has
+ * swelled for {@link DrifterTuning#armTicks()}, so there is always a tell. A hit that pops it raises the alarm of its
  * zone ({@link DrifterAlarm}); a burst of its own raises nothing. It is in the sonar's cave tag, so a ping reads it as
  * empty cave, and the passive listener hears it while it drifts at its drawn speed (#1028). It is not saved.
+ *
+ * <p><b>The swell</b> (#1212) is one count on the server ({@link #SWELL}), synced as it moves, so everyone near sees it
+ * at the same stage, also one who comes near half way through. It starts when the drifter hears a noise and something
+ * that would set it off is as near as it drifts in that time. It holds while the drifter hears nothing, and sinks back
+ * once the drifter is no longer drawn. It belongs to the drifter, not to the one it swells at, so whoever comes to a
+ * swollen one has {@link DrifterTuning#noticeTicks()} before it bursts on them; a blow that does not kill, a push or a
+ * target that gets away changes nothing. An unloaded drifter is gone, swollen or not.
+ *
+ * <p><b>The burst</b> lets the gas out once, at its first tick. What is left is a husk for {@link
+ * DrifterTuning#huskTicks()}, in which the client draws the body tearing: it does not think, move, hear or count, and
+ * nothing can touch, hit or be stopped by it.
  */
-public class Drifter extends Mob {
+public final class Drifter extends Mob {
     /** Whether the drifter is drawn to a noise now. Synced, for the client's pulse. */
     private static final EntityDataAccessor<Boolean> DRAWN =
             SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.BOOLEAN);
@@ -40,6 +59,15 @@ public class Drifter extends Mob {
      */
     private static final EntityDataAccessor<Integer> VARIANT =
             SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.INT);
+    /** Ticks it has swelled: 0 at rest, {@link DrifterTuning#armTicks()} when a touch bursts it. */
+    private static final EntityDataAccessor<Integer> SWELL =
+            SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.INT);
+    /** Ticks since it burst, from 1; 0 for one that has not. */
+    private static final EntityDataAccessor<Integer> BURST =
+            SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.INT);
+    /** Whether a swell of it would grow: it hears a noise, and none goes back. Synced, for the light of a held one. */
+    private static final EntityDataAccessor<Boolean> LIVE =
+            SynchedEntityData.defineId(Drifter.class, EntityDataSerializers.BOOLEAN);
     /** How much of the gap between its drift and the one it wants it closes each tick: it eases into a turn, it does not snap. */
     private static final double EASE = 0.1;
     /** Ticks between two new wander headings. */
@@ -52,6 +80,18 @@ public class Drifter extends Mob {
     private static final float HISS_VOLUME = 0.8f;
 
     private static final float HISS_VOLUME_DRAWN = 1.6f;
+    /** Ticks between two hisses of one that swells, so that whoever comes near hears it within a second. */
+    private static final int SWELL_HISS_TICKS = 20;
+    /** The hiss of a swell rises from this pitch, by as much as the second when it is full. */
+    private static final float SWELL_PITCH = 0.7f;
+
+    private static final float SWELL_PITCH_RISE = 0.7f;
+    /** The hiss of a swell that is held or goes back: softer than any of its other ones. */
+    private static final float HISS_VOLUME_HELD = 0.5f;
+    /** How much of the way from flickering to steady, or back, the client's light goes in a tick. */
+    private static final float STEADY_STEP = 0.2f;
+    /** How far below its height over the ground a drifter sinks before it rises again, in blocks. */
+    private static final double HANG_SLACK = 0.15;
 
     /** Where it drifts now, blocks a tick: the field is the intent, the entity's own movement is only what the game does with it. */
     private Vec3 drift = Vec3.ZERO;
@@ -59,8 +99,8 @@ public class Drifter extends Mob {
     private @Nullable Vec3 memory;
     /** The game time of the last noise it heard. */
     private long lastHeard = Long.MIN_VALUE / 2;
-    /** Ticks it has been drawn without a break. */
-    private int drawnTicks;
+    /** Whether its swell goes back: it was no longer drawn, and swells again only from nothing. Server only. */
+    private boolean sinking;
     /** Whether the person it is drawn to has been told that it comes. */
     private boolean cued;
     /** Ticks to the next hiss. */
@@ -69,9 +109,27 @@ public class Drifter extends Mob {
     private Vec3 wander = Vec3.ZERO;
 
     private int wanderIn;
+    /** {@link #SWELL} and {@link #BURST} at this tick and the last, for a smooth frame between them. Client only. */
+    private int swellNow;
+
+    private int swellBefore;
+    private int burstNow;
+    private int burstBefore;
+    /** How steady its light is, from 0 to 1, at this tick and the last. Client only. */
+    private float steadyNow;
+
+    private float steadyBefore;
+    /**
+     * Who is near enough for it to swell at, and for how many ticks they have been: a newcomer to a full one gets
+     * {@link DrifterTuning#noticeTicks} before it bursts on them. Server only.
+     */
+    private Map<UUID, Integer> near = Map.of();
+    /** Whether the one whose noise draws it has been told what its swell means. Server only. */
+    private boolean swellTold;
 
     public Drifter(EntityType<? extends Drifter> type, Level level) {
         super(type, level);
+        refreshDimensions();
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -86,6 +144,36 @@ public class Drifter extends Mob {
         super.defineSynchedData(builder);
         builder.define(DRAWN, false);
         builder.define(VARIANT, DrifterVariant.JELLYFISH.ordinal());
+        builder.define(SWELL, 0);
+        builder.define(BURST, 0);
+        builder.define(LIVE, false);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
+        super.onSyncedDataUpdated(accessor);
+        if (VARIANT.equals(accessor)) {
+            refreshDimensions();
+        } else if (BURST.equals(accessor)) {
+            blocksBuilding = !hasBurst();
+        }
+        if (level().isClientSide() && tickCount == 0) {
+            // As it comes into view, half swollen or not, it is drawn at the stage it is at, with nothing to catch up.
+            swellNow = swellBefore = swellTicks();
+            burstNow = burstBefore = entityData.get(BURST);
+            steadyNow = steadyBefore = entityData.get(LIVE) ? 0f : 1f;
+        }
+    }
+
+    /** The box of its form, not the entity type's, which is the room any form needs. */
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        DrifterTuning.Body body = body();
+        return EntityDimensions.scalable((float) body.width(), (float) body.height());
+    }
+
+    private DrifterTuning.Body body() {
+        return DrifterTuning.DEFAULT.body(variant());
     }
 
     /** Makes it drawn to {@code place} as it appears, so a drifter the spawner places comes to the drill. */
@@ -109,7 +197,59 @@ public class Drifter extends Mob {
         return entityData.get(DRAWN);
     }
 
-    /** Drifts toward the noise it hears, or on; bursts when it is armed and touched. */
+    /** How far it has swelled, from 0 to 1, between the client's last two ticks. Client only. */
+    public float swell(float partialTick) {
+        return Mth.lerp(partialTick, swellBefore, swellNow) / DrifterTuning.DEFAULT.armTicks();
+    }
+
+    /** Ticks since it burst, between the client's last two ticks; 0 for one that has not. Client only. */
+    public float burstAge(float partialTick) {
+        return Mth.lerp(partialTick, burstBefore, burstNow);
+    }
+
+    /** How steady the light of its swell is, from 0 while it grows to 1 once it is held. Client only. */
+    public float steady(float partialTick) {
+        return Mth.lerp(partialTick, steadyBefore, steadyNow);
+    }
+
+    /** Ticks it has swelled, of the {@link DrifterTuning#armTicks()} it takes; both sides. */
+    public int swellTicks() {
+        return entityData.get(SWELL);
+    }
+
+    /** Whether it has swelled and does not go on: it hears nothing, or its swell goes back whatever it hears. */
+    public boolean isHeld() {
+        return swellTicks() > 0 && !entityData.get(LIVE);
+    }
+
+    /** Whether it has burst, and only its torn body is left. */
+    public boolean hasBurst() {
+        return entityData.get(BURST) > 0;
+    }
+
+    @Override
+    public void tick() {
+        if (level().isClientSide()) {
+            swellBefore = swellNow;
+            swellNow = swellTicks();
+            burstBefore = burstNow;
+            burstNow = entityData.get(BURST);
+            steadyBefore = steadyNow;
+            steadyNow = Mth.approach(steadyNow, entityData.get(LIVE) ? 0f : 1f, STEADY_STEP);
+        }
+        if (!hasBurst()) {
+            super.tick();
+        } else if (!level().isClientSide()) {
+            int age = entityData.get(BURST);
+            if (age >= DrifterTuning.DEFAULT.huskTicks()) {
+                discard();
+            } else {
+                entityData.set(BURST, age + 1);
+            }
+        }
+    }
+
+    /** Drifts toward the noise it hears, or on; bursts when it is swollen and touched. */
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
@@ -130,16 +270,13 @@ public class Drifter extends Mob {
             }
         }
         boolean drawn = memory != null && level.getGameTime() - lastHeard <= tuning.calmTicks();
-        // The tell counts only the ticks a noise is heard: a drifter that has just lost its noise is on its way past,
-        // and bursts at nothing.
-        drawnTicks = heard.isPresent() ? drawnTicks + 1 : drawn ? drawnTicks : 0;
         if (drawn != isDrawn()) {
             entityData.set(DRAWN, drawn);
         }
         steer(level, drawn, tuning);
-        if (heard.isPresent()
-                && drawnTicks >= tuning.armTicks()
-                && (Drifters.touched(level, this) || besideMachine(heard.get(), tuning))) {
+        swell(level, heard, drawn, tuning);
+        entityData.set(LIVE, heard.isPresent() && !sinking);
+        if (heard.isPresent() && swellTicks() >= tuning.armTicks() && setOff(level, heard.get(), tuning)) {
             pop(level, false);
             return;
         }
@@ -147,12 +284,58 @@ public class Drifter extends Mob {
     }
 
     /**
-     * True when {@code noise} is an outpost's machine and the drifter has drifted up to it: within {@link
-     * DrifterTuning#drilledBeside} of the machine's block, as close as a pod's drill sets it off.
+     * Moves the swell by a tick. It counts only the ticks a noise is heard: a drifter that has just lost its noise is
+     * on its way past, and bursts at nothing.
      */
-    private boolean besideMachine(Drifters.Noise noise, DrifterTuning tuning) {
+    private void swell(ServerLevel level, Optional<Drifters.Noise> heard, boolean drawn, DrifterTuning tuning) {
+        Map<UUID, Integer> were = near;
+        near = Drifters.within(level, this, tuning.swellBlocks()).stream()
+                .collect(Collectors.toMap(Entity::getUUID, one -> were.getOrDefault(one.getUUID(), 0) + 1));
+        int swell = swellTicks();
+        sinking = swell > 0 && (sinking || !drawn);
+        if (sinking) {
+            entityData.set(SWELL, Math.max(0, swell - tuning.sinkPerTick()));
+        } else if (heard.isPresent()
+                && swell < tuning.armTicks()
+                && (swell > 0 || !near.isEmpty() || atMachine(heard.get(), tuning.swellBlocks(), tuning))) {
+            entityData.set(SWELL, swell + 1);
+            if (swell == 0) {
+                hissIn = 0;
+                tellOfTheSwell(level, heard.get());
+            }
+        }
+    }
+
+    /** Tells the one whose noise draws it what the swell means and how to end it, once for this drifter. */
+    private void tellOfTheSwell(ServerLevel level, Drifters.Noise noise) {
+        if (!swellTold && level.getPlayerByUUID(noise.listener()) instanceof ServerPlayer person) {
+            swellTold = true;
+            // action-bar: creature.deepcharter.swell_pod creature.deepcharter.swell_foot
+            // action-bar: creature.deepcharter.swell_outpost
+            person.sendOverlayMessage(Component.translatable(
+                    switch (noise.kind()) {
+                        case DRILL -> "creature.deepcharter.swell_pod";
+                        case STEPS -> "creature.deepcharter.swell_foot";
+                        case MACHINE -> "creature.deepcharter.swell_outpost";
+                    }));
+        }
+    }
+
+    /**
+     * Whether something sets it off now: someone it touches who has had their notice, or the machine it was drawn to.
+     */
+    private boolean setOff(ServerLevel level, Drifters.Noise noise, DrifterTuning tuning) {
+        return Drifters.within(level, this, 0).stream()
+                        .anyMatch(one -> near.getOrDefault(one.getUUID(), 0) >= tuning.noticeTicks())
+                || atMachine(noise, 0, tuning);
+    }
+
+    /**
+     * Whether {@code noise} is an outpost's machine, and it is within {@code margin} blocks of bursting at its block.
+     */
+    private boolean atMachine(Drifters.Noise noise, double margin, DrifterTuning tuning) {
         return noise.kind() == Drifters.Kind.MACHINE
-                && getBoundingBox().inflate(tuning.drilledBeside()).contains(noise.pos());
+                && getBoundingBox().inflate(tuning.drilledBeside() + margin).contains(noise.pos());
     }
 
     /** The person whose noise draws it hears and reads it before it arrives: seconds of tell. True once someone has been told. */
@@ -191,7 +374,10 @@ public class Drifter extends Mob {
             Vec3 to = DrawSources.noiseTarget(level, centre, memory).subtract(centre);
             want = to.lengthSqr() < 1.0e-4 ? Vec3.ZERO : to.normalize().scale(tuning.driftSpeed());
         } else {
-            if (wanderIn-- <= 0 || horizontalCollision || verticalCollision) {
+            // Under a low roof it lies against the rock, carried by what keeps it over the ground: that is no reason to
+            // turn, unless it was going that way.
+            boolean intoRock = verticalCollision && (verticalCollisionBelow ? wander.y < 0 : wander.y > 0);
+            if (wanderIn-- <= 0 || horizontalCollision || intoRock) {
                 wanderIn = WANDER_TICKS;
                 double angle = random.nextDouble() * Math.PI * 2;
                 wander = new Vec3(Math.cos(angle), (random.nextDouble() - 0.5) * 0.4, Math.sin(angle))
@@ -200,15 +386,45 @@ public class Drifter extends Mob {
             }
             want = wander;
         }
+        want = overTheGround(level, want);
         drift = drift.add(want.subtract(drift).scale(EASE));
         setDeltaMovement(drift);
+    }
+
+    /**
+     * {@code want}, but no lower than its form hangs over the ground, so that the bell of a jellyfish comes at a
+     * person's height and only the ends of its tendrils drag. Against a wall it goes where it wants: the way on may be
+     * low.
+     */
+    private Vec3 overTheGround(ServerLevel level, Vec3 want) {
+        double hang = body().hang();
+        if (horizontalCollision || level.noBlockCollision(this, below(hang))) {
+            return want;
+        }
+        boolean low = !level.noBlockCollision(this, below(hang - HANG_SLACK));
+        return new Vec3(want.x, Math.max(want.y, low ? DrifterTuning.DEFAULT.driftSpeed() : 0), want.z);
+    }
+
+    /** The box from {@code blocks} under its own to its own bottom. */
+    private AABB below(double blocks) {
+        AABB box = getBoundingBox();
+        return new AABB(box.minX, box.minY - blocks, box.minZ, box.maxX, box.minY, box.maxZ);
     }
 
     private void hiss(ServerLevel level, boolean drawn, DrifterTuning tuning) {
         if (hissIn-- > 0) {
             return;
         }
+        float swell = swellTicks() / (float) tuning.armTicks();
+        float volume = drawn ? HISS_VOLUME_DRAWN : HISS_VOLUME;
+        float pitch = 0.9f + random.nextFloat() * 0.2f;
         hissIn = tuning.hissTicks() / 2 + random.nextInt(tuning.hissTicks() / 2 + 1);
+        if (swell > 0) {
+            boolean held = isHeld();
+            volume = held ? HISS_VOLUME_HELD : HISS_VOLUME_DRAWN;
+            pitch = held ? SWELL_PITCH : SWELL_PITCH + SWELL_PITCH_RISE * swell;
+            hissIn = SWELL_HISS_TICKS;
+        }
         level.playSound(
                 null,
                 getX(),
@@ -216,8 +432,8 @@ public class Drifter extends Mob {
                 getZ(),
                 DeepSound.CREATURE_DRIFTER_HISS.event(),
                 SoundSource.HOSTILE,
-                drawn ? HISS_VOLUME_DRAWN : HISS_VOLUME,
-                0.9f + random.nextFloat() * 0.2f);
+                volume,
+                pitch);
         level.sendParticles(
                 ParticleTypes.SPORE_BLOSSOM_AIR,
                 getX(),
@@ -230,10 +446,13 @@ public class Drifter extends Mob {
                 0.0);
     }
 
-    /** Bursts into gas where it floats: with {@code killed}, a hit did it and the zone's alarm rings; a burst on touch raises nothing. */
+    /**
+     * Bursts into gas where it floats, and leaves its husk: with {@code killed}, a hit did it and the zone's alarm
+     * rings; a burst on touch raises nothing.
+     */
     private void pop(ServerLevel level, boolean killed) {
         Vec3 middle = position().add(0, getBbHeight() / 2, 0);
-        SporeClouds.release(level, middle);
+        SporeClouds.release(level, middle, body().gasRadius());
         level.playSound(
                 null,
                 getX(),
@@ -256,7 +475,8 @@ public class Drifter extends Mob {
         if (killed) {
             DrifterAlarm.raise(level, getBlockY());
         }
-        discard();
+        setDeltaMovement(Vec3.ZERO);
+        entityData.set(BURST, 1);
     }
 
     /** It bursts, and the zone's alarm rings. */
@@ -269,13 +489,43 @@ public class Drifter extends Mob {
         }
     }
 
-    /** Only a person's hand, a projectile and an explosion pop it; what the world does to it, a fall and fire included, does not. */
+    /** One that died without a hit, its health set to 0 by a command, is just gone; a husk goes by its own count. */
+    @Override
+    protected void tickDeath() {
+        if (!level().isClientSide()) {
+            discard();
+        }
+    }
+
+    /** A husk is not alive to anything that asks: the zone's cap, a ping, the listener, an arrow. */
+    @Override
+    public boolean isAlive() {
+        return super.isAlive() && !hasBurst();
+    }
+
+    /** Nothing aims at a husk, so a hand or an arrow goes through it. */
+    @Override
+    public boolean isPickable() {
+        return super.isPickable() && !hasBurst();
+    }
+
+    /** The game's cap on monsters leaves out what a rule of its own keeps: a husk takes no other monster's place. */
+    @Override
+    public boolean requiresCustomPersistence() {
+        return super.requiresCustomPersistence() || hasBurst();
+    }
+
+    /**
+     * Only a person's hand, a projectile and an explosion pop it; what the world does to it, a fall and fire included,
+     * does not. Nothing hurts a husk.
+     */
     @Override
     public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
-        return !(source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-                || source.is(DamageTypeTags.IS_PROJECTILE)
-                || source.is(DamageTypeTags.IS_EXPLOSION)
-                || source.getEntity() instanceof Player);
+        return hasBurst()
+                || !(source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                        || source.is(DamageTypeTags.IS_PROJECTILE)
+                        || source.is(DamageTypeTags.IS_EXPLOSION)
+                        || source.getEntity() instanceof Player);
     }
 
     @Override
