@@ -19,10 +19,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for #1201, in the campaign level past the fog's end. Under the surface night vision changes the fog by
- * no more than the render rounds, in the middle of the first and the last layer and where the camera blends the last
- * layer into the unbuilt depth; over the surface it still brightens it. {@code NightVisionFadeClientTest} reads the way
- * between them.
+ * Client GameTest for #1201, in the campaign level past the fog's end. Under the surface night vision changes the fog
+ * by no more than the render rounds, in the middle of the first and the last layer and where the camera blends the
+ * last layer into the unbuilt depth; over the surface it still brightens it. {@code NightVisionFadeClientTest} reads
+ * the way between them.
  */
 public class NightVisionFogClientTest implements FabricClientGameTest {
     private static final int X = 9_000;
