@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.pod;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.theme.TowChainLook;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -12,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -68,7 +68,10 @@ public final class TowChainRenderer {
 
     public static void init() {
         LevelRenderEvents.COLLECT_SUBMITS.register(TowChainRenderer::submit);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> CHAINS.clear());
+        ClientDisconnect.onLeave("tow chain", () -> {
+            CHAINS.clear();
+            PODS.clear();
+        });
     }
 
     private static @Nullable RenderType renderType;

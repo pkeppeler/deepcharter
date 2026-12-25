@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.beam;
 
+import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.theme.BeamLook;
 import io.github.pkeppeler.deepcharter.client.theme.BeamStyle;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
@@ -7,7 +8,6 @@ import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -43,7 +43,7 @@ public final class FloodlightBeams {
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(FloodlightBeams::tick);
         LevelRenderEvents.COLLECT_SUBMITS.register(FloodlightBeams::submit);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> lamps = new ArrayList<>());
+        ClientDisconnect.onLeave("floodlight beams", () -> lamps = new ArrayList<>());
     }
 
     private static void tick(Minecraft client) {
