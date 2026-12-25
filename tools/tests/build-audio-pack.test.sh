@@ -57,6 +57,17 @@ for id in $ids; do
 done
 check "every real map id has a placeholder in sounds.json (missing:${missing:- none})" "$([[ -z $missing ]] && echo 0 || echo 1)"
 
+# The tool reads a caption from the event's own line, so every event of the shipped file has to be on one.
+one_line_each() {
+  "$py" -c '
+import json, re, sys
+text = open(sys.argv[1]).read()
+events = json.loads(text)
+lines = {m[1]: json.loads(m[2]) for m in re.finditer(r"^\s*\"([^\"]+)\": (\{.*\}),?$", text, re.M)}
+sys.exit(0 if lines == events else 1)' "$sounds_json"
+}
+ok "each event of the shipped sounds.json is on one line" one_line_each
+
 # A throwaway repo that ignores /private/, holding a copy of the tool and a synthetic map.
 repo=$work/repo
 mkdir -p "$repo/tools" "$repo/sounds"
@@ -78,7 +89,15 @@ test.single   a.mp3
 test.variants b.wav c.mp3
 MAP
 
-build() { AUDIO_SRC=$repo/sounds AUDIO_MAP=$repo/map.txt "$script" "$@"; }
+cat >"$repo/sounds.json" <<'JSON'
+{
+	"testing.single": { "sounds": [{ "name": "x" }], "subtitle": "subtitles.wrong" },
+	"test.single": { "sounds": [{ "name": "x" }], "subtitle": "subtitles.test.single" },
+	"test.variants": { "sounds": [{ "name": "x" }] }
+}
+JSON
+
+build() { AUDIO_SRC=$repo/sounds AUDIO_MAP=$repo/map.txt AUDIO_SOUNDS=$repo/sounds.json "$script" "$@"; }
 out=$repo/private/audio
 pack=$out/deepcharter-audio-pack
 
@@ -100,10 +119,12 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 ok = (d["test.single"]["replace"] is True
       and d["test.single"]["sounds"] == ["deepcharter:test_single_1"]
+      and d["test.single"]["subtitle"] == "subtitles.test.single"
+      and "subtitle" not in d["test.variants"]
       and d["test.variants"]["sounds"] == ["deepcharter:test_variants_1", "deepcharter:test_variants_2"])
 sys.exit(0 if ok else 1)' "$pack_sounds"
 }
-ok "pack sounds.json replaces and lists every variant" check_sounds
+ok "pack sounds.json replaces, lists every variant and keeps the caption the mod has" check_sounds
 entries=$(unzip -Z1 "$out/deepcharter-audio-pack.zip")
 ok "zip has pack.mcmeta at its root" grep -qx 'pack.mcmeta' <<<"$entries"
 ok "zip has the oggs" grep -qx 'assets/deepcharter/sounds/test_single_1.ogg' <<<"$entries"
@@ -153,7 +174,7 @@ refuses "refuses when a tracked file sits at the pack path" 'git-ignored' "$repo
 fails "wrote no zip when the pack path was refused" test -e "$repo/private/packcase/deepcharter-audio-pack.zip"
 
 # Source problems.
-build_missing() { mkdir -p "$repo/empty"; AUDIO_SRC=$repo/empty AUDIO_MAP=$repo/map.txt "$script" "$repo/private/other"; }
+build_missing() { mkdir -p "$repo/empty"; AUDIO_SRC=$repo/empty AUDIO_MAP=$repo/map.txt AUDIO_SOUNDS=$repo/sounds.json "$script" "$repo/private/other"; }
 fails "refuses a map naming a missing source file" build_missing
 missing_msg=$(build_missing 2>&1 || true)
 ok "the missing source error names the file" grep -q 'a.mp3' <<<"$missing_msg"

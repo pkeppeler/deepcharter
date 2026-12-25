@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.TetherTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -730,6 +731,16 @@ public class TetherTest {
                     PodTether.setWinching(player, true);
                 }
                 if (room.age == 62) {
+                    expect(
+                            helper,
+                            person.soundsHeardAtPlaces().stream()
+                                    .anyMatch(sound -> sound.id()
+                                                    .equals(DeepSound.TOOL_WINCH
+                                                            .event()
+                                                            .location())
+                                            && sound.at().distanceTo(anchor) < 1),
+                            "the person on the line hears the winch haul, they heard %s",
+                            person.soundsHeardAtPlaces());
                     expect(helper, heardNear(room, inside), "a winch started again is loud again");
                     PodTether.unclip(player, PodTether.Unclipped.UNHOOKED);
                     expect(helper, !heardNear(room, inside), "a line that is unhooked is quiet at once");

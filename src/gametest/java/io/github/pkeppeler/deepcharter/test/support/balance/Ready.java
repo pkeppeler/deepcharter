@@ -27,6 +27,18 @@ record Ready(double haul, double spare, double wreck) {
                 && wreck <= pilot.get(Assumption.READY_WRECK);
     }
 
+    /** True when a figure that {@code was} short is as good as the layer asks, or a step closer that is worth it. */
+    boolean mends(Ready was, Pilot pilot) {
+        double least = pilot.get(Assumption.MENDS_BY);
+        return mends(was.haul, haul, pilot.get(Assumption.READY_HAUL), least)
+                || mends(was.spare, spare, pilot.get(Assumption.READY_TANK), least)
+                || mends(-was.wreck, -wreck, -pilot.get(Assumption.READY_WRECK), least);
+    }
+
+    private static boolean mends(double was, double is, double asked, double least) {
+        return was < asked && (is >= asked || is - was >= least * Math.abs(asked));
+    }
+
     /** A layer asks for its own chassis, whatever parts are on a smaller one. */
     static boolean chassisFits(Chassis chassis, int layer) {
         return layer <= CampaignBands.lastLayer()

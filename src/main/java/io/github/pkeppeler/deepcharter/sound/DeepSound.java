@@ -34,6 +34,8 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the cab starting to flood and its air running low, {@code pod.cab_leak} and {@code pod.air_low} (#2171)
  *   <li>an engine's soot scraped out, {@code repair.scrape}: the file of {@code repair.nanobots}, and the wreck
  *       locator's find, {@code scanner.locator}: the file of {@code scanner.ping}, each with its own subtitle (#1700)
+ *   <li>the grained crust, {@code grain.*}, and the drill skating on it, {@code drill.skate} (#2448)
+ *   <li>the tools in the hand, {@code tool.*}, and a stalk bursting, {@code stalk.collapse} (#2448)
  *   <li>the suit's warning as its reserve runs low, {@code suit.*} (#1700)
  * </ul>
  */
@@ -71,6 +73,7 @@ public enum DeepSound {
     CREATURE_RETAINED_DREAD("creature.retained_dread"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),
+    DRILL_SKATE("drill.skate"),
     DRILL_DYNAMITE("drill.dynamite"),
     DRILL_PLASTIC("drill.plastic"),
     CARGO_COLLECT("cargo.collect"),
@@ -84,8 +87,19 @@ public enum DeepSound {
     REPAIR_SCRAPE("repair.scrape"),
     BREACH_RUMBLE("breach.rumble"),
     CAVE_IN_COLLAPSE("cave_in.collapse"),
+    CAVE_IN_CREAK("cave_in.creak"),
+    CAVE_IN_SHATTER("cave_in.shatter"),
     LANDER_FALL("lander.fall"),
     CAVE_IN_BOLT("cave_in.bolt"),
+    GRAIN_TIGHTEN("grain.tighten"),
+    GRAIN_SQUEEZE("grain.squeeze"),
+    GRAIN_CRUMBLE("grain.crumble"),
+    GRAIN_SOAK("grain.soak"),
+    TOOL_WINCH("tool.winch"),
+    TOOL_BOLT_SHOT("tool.bolt_shot"),
+    TOOL_THROW("tool.throw"),
+    TOOL_DECOY("tool.decoy"),
+    STALK_COLLAPSE("stalk.collapse"),
     SCANNER_PING("scanner.ping"),
     SCANNER_LOCATOR("scanner.locator"),
     UI_TYPEWRITER("ui.typewriter"),
@@ -191,6 +205,7 @@ public enum DeepSound {
     CONTINUITY_NEEDLE("continuity.needle"),
     CONTINUITY_LAMP_OUT("continuity.lamp_out"),
     LIGHT_OUT("light.out"),
+    LIGHT_FLARE("light.flare"),
     LIGHT_FIZZLE("light.fizzle"),
     FIND_SET_PLACE("find_set.place"),
     FIND_SET_COMPLETE("find_set.complete"),

@@ -64,7 +64,14 @@ public enum Assumption {
     /** Over {@link #SPARE_TANK}, so that a wrong turn does not strand a pilot who is new to the layer. */
     READY_TANK(0.3, "share of the tank that a pod ready for a layer lands with"),
     /** One dive in twenty: about once in the time a layer takes. */
-    READY_WRECK(0.05, "chance of a wreck on a dive that a pod ready for the layer may run");
+    READY_WRECK(0.05, "chance of a wreck on a dive that a pod ready for the layer may run"),
+    /**
+     * From layer 2 on a pilot has been through a breach and knows what a deeper layer asks of a pod. In layer 1 they
+     * have not, and buy what is cheap. The report says what one who knows it from the first dive would give.
+     */
+    MENDS_FROM_LAYER(2, "first layer in which a pilot buys what their pod is short of for the next one"),
+    /** A figure that takes two parts to mend: a first step of this size is worth saving for, and a smaller is not. */
+    MENDS_BY(0.05, "least step towards what a layer asks that a pilot saves for, as a share of what it asks");
 
     private final double value;
     private final String meaning;
@@ -103,6 +110,16 @@ public enum Assumption {
             changed.putAll(values);
             changed.put(assumption, assumption.value * factor);
             return new Pilot(changed);
+        }
+
+        /** This pilot, who knows from the first dive what the next layer asks. */
+        public Pilot mendingFromLayerOne() {
+            return with(MENDS_FROM_LAYER, 1 / MENDS_FROM_LAYER.value);
+        }
+
+        /** True when they know in {@code layer} what the next one asks of a pod. */
+        boolean mendsIn(int layer) {
+            return layer >= Math.round(get(MENDS_FROM_LAYER));
         }
 
         double get(Assumption assumption) {
