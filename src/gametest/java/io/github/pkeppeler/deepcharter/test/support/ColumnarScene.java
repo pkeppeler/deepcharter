@@ -57,8 +57,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Staging for the look of layer 3's rock (#504), shared by {@code ColumnarSurfacesClientTest} and the {@code
- * columnar-surfaces} and {@code columnar-use} scenarios: a room cut by a wall of that rock with a bright backdrop
- * behind it, where any gap in the wall shows, the camera that looks at it, and the faces a place is drawn with.
+ * columnar-surfaces}, {@code columnar-use} and {@code columnar-zones} scenarios: a room cut by a wall of that rock with
+ * a bright backdrop behind it, where any gap in the wall shows, the camera that looks at it, and the faces a place is
+ * drawn with.
  */
 public final class ColumnarScene {
     private static final Logger LOGGER = LoggerFactory.getLogger(ColumnarScene.class);

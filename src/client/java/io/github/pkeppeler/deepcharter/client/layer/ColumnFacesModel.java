@@ -205,11 +205,7 @@ final class ColumnFacesModel implements BlockStateModel {
                         && pos.getY() <= CampaignBands.LAYER_3.maxY());
     }
 
-    /**
-     * Draws the face that the block at {@code side} of {@code pos} leaves out against this rock (#2494). The rock is a
-     * full cube to a slab or a stair beside it, but its body stands back, so down the groove one would look into the
-     * open end of that block.
-     */
+    /** Draws the face that the block at {@code side} of {@code pos} leaves out against this rock (#2494). */
     private static void neighboursFace(
             QuadEmitter emitter,
             BlockAndTintGetter level,

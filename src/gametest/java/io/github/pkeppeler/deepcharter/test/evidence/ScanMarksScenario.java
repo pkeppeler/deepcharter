@@ -37,7 +37,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -203,7 +202,7 @@ public class ScanMarksScenario extends EvidenceScenario {
     }
 
     /** Waits out the transmissions that founding and boarding fire. */
-    private static void quiet(ClientGameTestContext context) {
+    public static void quiet(ClientGameTestContext context) {
         for (int round = 0; round < 8; round++) {
             context.runOnClient(client -> TransmissionOverlay.reset());
             context.waitTicks(20); // tick-wait: the transmissions arrive over several seconds
@@ -230,12 +229,7 @@ public class ScanMarksScenario extends EvidenceScenario {
 
     /** Fits the parts that make the big view the remembered map, and waits for the client to have them. */
     public static void fitMapParts(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        fitMapParts(context, singleplayer.getServer());
-    }
-
-    /** As {@link #fitMapParts(ClientGameTestContext, TestSingleplayerContext)}. */
-    public static void fitMapParts(ClientGameTestContext context, TestServerContext world) {
-        world.runOnServer(server -> {
+        singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
             ScannerPods.mapParts(false).forEach(part -> ScannerPods.fit(server, player, pod, part, 1));

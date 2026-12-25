@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
-import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -64,7 +63,7 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 BlockPos corner = server.computeOnServer(minecraftServer ->
                         ColumnarScene.corner(TestLayers.level(minecraftServer, ColumnarScene.LAYER)));
                 for (int zone = 0; zone < ZONES.size(); zone++) {
-                    zone(context, server, corner, zone);
+                    zone(context, singleplayer, corner, zone);
                 }
                 contact(context, server, corner, ColumnarScene.GARDEN, 12);
                 contact(context, server, corner, ColumnarScene.SPORE_FIELDS, 16);
@@ -73,7 +72,8 @@ public class ColumnarZonesScenario extends EvidenceScenario {
         }
     }
 
-    private void zone(ClientGameTestContext context, TestServerContext server, BlockPos corner, int zone) {
+    private void zone(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos corner, int zone) {
+        TestServerContext server = singleplayer.getServer();
         String name = ZONES.get(zone);
         CaveWall cave = server.computeOnServer(minecraftServer -> {
             ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
@@ -113,13 +113,14 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 mouth.add(in.scale(5)).add(aside.scale(0.6)),
                 mouth.subtract(aside.scale(0.8)));
         if (zone != ColumnarScene.GARDEN) {
-            maps(context, server, name, cave);
+            maps(context, singleplayer, name, cave);
         }
     }
 
     /** The shaft and the cavern as a pod in the shaft's mouth scans them, and then as its map remembers them. */
     // seats-pod: the pod is added and boarded here, in a shaft that was lit for the stills before
-    private void maps(ClientGameTestContext context, TestServerContext server, String name, CaveWall cave) {
+    private void maps(ClientGameTestContext context, TestSingleplayerContext singleplayer, String name, CaveWall cave) {
+        TestServerContext server = singleplayer.getServer();
         BlockPos seat = cave.wall().relative(cave.way(), 4).below();
         server.runOnServer(minecraftServer -> {
             ServerLevel level = TestLayers.level(minecraftServer, ColumnarScene.LAYER);
@@ -152,17 +153,13 @@ public class ColumnarZonesScenario extends EvidenceScenario {
                 client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
         context.waitTicks(4 * ScannerTuning.DEFAULT.rescanTicks());
         screen(context, "scanner-" + name, ScannerViewScreen.class);
-        ScanMarksScenario.fitMapParts(context, server);
+        ScanMarksScenario.fitMapParts(context, singleplayer);
         screen(context, "map-" + name, ExploredViewScreen.class);
         ScannerHudTest.leavePod(context, server);
     }
 
     private void screen(ClientGameTestContext context, String name, Class<? extends Screen> view) {
-        for (int round = 0; round < 8; round++) {
-            context.runOnClient(client -> TransmissionOverlay.reset());
-            context.waitTicks(20); // tick-wait: the transmissions of founding and boarding arrive over several seconds
-        }
-        context.runOnClient(client -> client.gui.toastManager().clear());
+        ScanMarksScenario.quiet(context);
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.screen(context, view);
         if (view == ExploredViewScreen.class) {
