@@ -52,8 +52,12 @@ public class ColumnarSurfacesClientTest implements FabricClientGameTest {
     private static final int CUBE_FACE = 1;
     /** The sides of a column; two of them lie along an axis and four are slanted. */
     private static final int SIX_SIDES = 6;
-    /** Pixels two stills of one shape in two rocks may differ by along their edges. */
-    private static final int EDGE_PIXELS = 20;
+    /**
+     * Pixels of the backdrop the core's still may show and the lining's not. A clean pair shows none, but the core
+     * holds back light the lining lets through, so a dim pixel at an edge may count as the backdrop's colour in one of
+     * them alone. A face left open shows hundreds.
+     */
+    private static final int EDGE_PIXELS = 5;
 
     @Override
     public void runTest(ClientGameTestContext context) {
