@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.theme.WaypointLook;
 import io.github.pkeppeler.deepcharter.client.theme.WreckMarkerLook;
+import io.github.pkeppeler.deepcharter.client.theme.XrayLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
@@ -437,6 +438,32 @@ public class ThemeLooksTest {
                         3,
                         170),
                 WaypointLook.of(area("waypoint", null)));
+        expect(
+                helper,
+                "xray",
+                new XrayLook(
+                        0xFF050A06,
+                        0xFF7CFC9A,
+                        0xFFFFA34D,
+                        0xFFFF4A20,
+                        0x705C86B8,
+                        0x262E7A45,
+                        0x4C5C86B8,
+                        100,
+                        72,
+                        56,
+                        40,
+                        2,
+                        5,
+                        200,
+                        1.5,
+                        6,
+                        2.5,
+                        25,
+                        0xA0B8D8C0,
+                        0x80B8D8C0,
+                        0x5066C8FF),
+                XrayLook.of(area("xray", null)));
         expect(helper, "wreck_marker", new WreckMarkerLook(0xFFFF7A2A), WreckMarkerLook.of(area("wreck_marker", null)));
         helper.succeed();
     }
@@ -889,6 +916,7 @@ public class ThemeLooksTest {
         rejected(helper, () -> PanelLook.of(area("panel", "{ \"insetTop\": -1 }")), "insetTop");
         rejected(helper, () -> PanelLook.of(area("panel", "{ \"buttonAlign\": 2 }")), "buttonAlign");
         rejected(helper, () -> PanelLook.of(area("panel", "{ \"wallColor\": 5 }")), "wallColor");
+        rejected(helper, () -> XrayLook.of(area("xray", "{ \"markFullPixels\": 1.0 }")), "markFullPixels");
         helper.succeed();
     }
 
@@ -915,7 +943,8 @@ public class ThemeLooksTest {
                 "wreck_marker",
                 "waypoint",
                 "plinth",
-                "hush")) {
+                "hush",
+                "xray")) {
             areas.put(name, area(name, null));
         }
         return areas;

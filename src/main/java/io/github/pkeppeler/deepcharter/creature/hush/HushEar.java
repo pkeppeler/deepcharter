@@ -114,8 +114,8 @@ final class HushEar {
     }
 
     /**
-     * The skin over {@code noise} beats once: the louder the noise, the lower. One beat sounds at a time, so that a crew
-     * at work is no drum and what comes down is heard over it.
+     * The skin over {@code noise} beats once: the louder the noise, the lower. One beat sounds at a time, so that a
+     * crew at work is no drum and what comes down is heard over it.
      */
     private static void beat(ServerLevel level, Noise noise) {
         LayerChain.layerAt(level, (int) Math.floor(noise.pos().y)).ifPresent(band -> {
