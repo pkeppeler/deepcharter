@@ -39,7 +39,7 @@ class HushTextureTest(unittest.TestCase):
     def test_the_game_knows_how_long_each_sound_lasts(self):
         """HushSound's ticks keep a sound to itself until it is over, so each is at least its file's length."""
         source = (ROOT / JAVA / "HushSound.java").read_text()
-        ticks = dict(re.findall(r"CREATURE_HUSH_(\w+), (\d+)\)", source))
+        ticks = dict(re.findall(r"^    (\w+)\((\d+)\)[,;]", source, re.M))
         self.assertEqual(6, len(ticks))
         for name, said in ticks.items():
             lasts = 20 * len(recipes.render(f"creature/hush_{name.lower()}").left) / recipes.RATE

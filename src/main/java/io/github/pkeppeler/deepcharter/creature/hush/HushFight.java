@@ -9,6 +9,8 @@ import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -25,6 +27,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
@@ -315,7 +318,14 @@ final class HushFight {
                     tell(body, pod ? "hush_holds_pod" : "hush_holds");
                 }
                 if (before == null) {
-                    HushSync.sound(level, HushSound.HOLD, body.position(), 1, 1);
+                    SpacedSounds.play(
+                            level,
+                            body.position(),
+                            DeepSound.CREATURE_HUSH_HOLD,
+                            SoundSource.HOSTILE,
+                            1,
+                            1,
+                            HushSound.HOLD.ticksAt(1));
                 }
                 crush(level, body, after.ticks());
             } else if (depth > 1
@@ -325,7 +335,14 @@ final class HushFight {
                     && now - warned.getOrDefault(player.getUUID(), now - WARN_AGAIN_TICKS) >= WARN_AGAIN_TICKS) {
                 warned.put(player.getUUID(), now);
                 tell(body, pod ? "hush_over_pod" : "hush_over_you");
-                HushSync.sound(level, HushSound.LOWER, new Vec3(x, tip, z), HushSync.OVERHEAD, 1);
+                SpacedSounds.play(
+                        level,
+                        new Vec3(x, tip, z),
+                        DeepSound.CREATURE_HUSH_LOWER,
+                        SoundSource.HOSTILE,
+                        HushSync.OVERHEAD,
+                        1,
+                        HushSound.LOWER.ticksAt(1));
             }
         }
         for (UUID id : held.keySet()) {
@@ -363,7 +380,14 @@ final class HushFight {
         }
         if (tells) {
             tell(body, body instanceof PodEntity ? "hush_lets_go_pod" : "hush_lets_go");
-            HushSync.sound(level, HushSound.LET_GO, body.position(), 1, 1);
+            SpacedSounds.play(
+                    level,
+                    body.position(),
+                    DeepSound.CREATURE_HUSH_LET_GO,
+                    SoundSource.HOSTILE,
+                    1,
+                    1,
+                    HushSound.LET_GO.ticksAt(1));
         }
     }
 
@@ -438,13 +462,16 @@ final class HushFight {
         wanted = null;
         held.keySet().forEach(id -> release(level, id, false));
         held = new HashMap<>();
-        HushSync.sound(
+        float loud = driven ? HushSync.OVERHEAD : HushSync.FLINCH;
+        float pitch = driven ? 1 : 1.4f;
+        SpacedSounds.play(
                 level,
-                HushSound.RECOIL,
                 new Vec3(x, rest - depth, z),
-                // A flinch is the softer, so that the recoil which follows it is played over it.
-                driven ? HushSync.OVERHEAD : HushSync.OVERHEAD - 1,
-                driven ? 1 : 1.4f);
+                DeepSound.CREATURE_HUSH_RECOIL,
+                SoundSource.HOSTILE,
+                loud,
+                pitch,
+                HushSound.RECOIL.ticksAt(pitch));
         Component line = driven
                 ? Component.translatable("creature.deepcharter.hush_recoils", tuning.recoilTicks() / TICKS_PER_SECOND)
                 : Component.translatable("creature.deepcharter.hush_flinches", Mth.ceil(nerve));

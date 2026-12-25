@@ -7,6 +7,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -22,6 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
@@ -114,8 +117,8 @@ final class HushEar {
     }
 
     /**
-     * The skin over {@code noise} beats once: the louder the noise, the lower. One beat sounds at a time, so that a
-     * crew at work is no drum and what comes down is heard over it.
+     * The skin over {@code noise} beats once: the louder the noise, the lower. One beat sounds at a time near there, so
+     * that a crew at work is no drum and what comes down is heard over it.
      */
     private static void beat(ServerLevel level, Noise noise) {
         LayerChain.layerAt(level, (int) Math.floor(noise.pos().y)).ifPresent(band -> {
@@ -125,7 +128,14 @@ final class HushEar {
                             * Math.min(
                                     1, noise.loud() / HushTuning.DEFAULT.noise().decoy()));
             Vec3 at = new Vec3(noise.pos().x, y, noise.pos().z);
-            HushSync.sound(level, HushSound.RIPPLE, at, HushSync.OVERHEAD, pitch);
+            SpacedSounds.play(
+                    level,
+                    at,
+                    DeepSound.CREATURE_HUSH_RIPPLE,
+                    SoundSource.HOSTILE,
+                    HushSync.OVERHEAD,
+                    pitch,
+                    HushSound.RIPPLE.ticksAt(pitch));
         });
     }
 

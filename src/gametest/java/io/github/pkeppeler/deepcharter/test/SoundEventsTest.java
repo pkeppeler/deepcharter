@@ -108,6 +108,30 @@ public class SoundEventsTest {
             "pod.crash",
             "cave_in.bolt",
             "suit.warning",
+            "transmission.menace",
+            "creature.alarm_drone",
+            "creature.death",
+            "creature.hurt",
+            "pod.signal_lost",
+            "pod.signal_crackle",
+            "pod.seep_hiss",
+            "pod.glaze_burn",
+            "pod.lining_place",
+            "pod.hull_burning",
+            "stalk.collapse",
+            "light.flare",
+            "tool.decoy",
+            "tool.throw",
+            "tool.bolt_shot",
+            "tool.winch",
+            "drill.skate",
+            "grain.soak",
+            "grain.crumble",
+            "grain.squeeze",
+            "grain.tighten",
+            "cave_in.shatter",
+            "cave_in.creak",
+            "cargo.jettison",
             "suit.critical",
             "repair.scrape",
             "scanner.locator");
@@ -232,8 +256,10 @@ public class SoundEventsTest {
      * grip. So are a light going out and a fuse fizzling (#1937), {@code light.*}: the original has no flare,
      * no lamp that burns down and no fuse. Nor has it a fuse tin that turns up in the dig (#2193, {@code fuse.*}).
      * So is Hal keying his radio (#2203), {@code radio.*}: nobody talks to the pod in the original. So is the suit's
-     * warning (#1700), {@code suit.*}: nobody leaves the pod in it. So are
-     * soot scraped out ({@code repair.scrape}) and the wreck locator's find ({@code scanner.locator}): it has neither.
+     * warning (#1700), {@code suit.*}: nobody leaves the pod in it. So are soot scraped out ({@code repair.scrape})
+     * and the wreck locator's find ({@code scanner.locator}): it has neither. So are the grained crust's sounds
+     * (#2448, {@code grain.*}, {@code drill.skate}): it has no such rock. Nor has it a tool in the hand ({@code
+     * tool.*}) or a stalk to fell ({@code stalk.*}).
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
@@ -258,6 +284,10 @@ public class SoundEventsTest {
                 || path.startsWith("fuse.")
                 || path.startsWith("radio.")
                 || path.startsWith("suit.")
+                || path.startsWith("grain.")
+                || path.startsWith("tool.")
+                || path.startsWith("stalk.")
+                || path.equals("drill.skate")
                 || path.equals("repair.scrape")
                 || path.equals("scanner.locator");
     }

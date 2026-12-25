@@ -15,6 +15,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -32,6 +34,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -215,7 +218,16 @@ public final class Hush {
         HushEar.echo(level, HushEar.top(person), HushTuning.DEFAULT.noise().cut(), tuning.cutTicks() * 2);
         int standing = tuning.standing(after.cutsLeft());
         boolean parts = standing < tuning.standing(before.cutsLeft());
-        HushSync.sound(level, HushSound.STRAND, HushEar.top(badger), parts ? 1 : 0.4f, parts ? 1 : BLOW_PITCH);
+        float volume = parts ? 1 : 0.4f;
+        float pitch = parts ? 1 : BLOW_PITCH;
+        SpacedSounds.play(
+                level,
+                HushEar.top(badger),
+                DeepSound.CREATURE_HUSH_STRAND,
+                SoundSource.HOSTILE,
+                volume,
+                pitch,
+                HushSound.STRAND.ticksAt(pitch));
         flecks(level, person, badger);
         if (parts) {
             Component line = standing > 0
