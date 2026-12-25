@@ -502,10 +502,11 @@ public class SalvageBootstrapTest {
     }
 
     /**
-     * The first crafting goals from salvage and stalks only. A new player has no tree, no ore and no tool: three stalks, some regolith
-     * rock from the ground, and the drops of {@value #CRATES_FOR_FIRST_GOALS} crates (each from its real loot table, a fixed seed). They craft
-     * with the game's real recipes: planks, sticks, a crafting table, the stone tools, a furnace, charcoal, a torch and
-     * a lantern. Nothing in the bag comes from a vanilla tree or ore. No handbook step asks for any of it since #2218.
+     * The first crafting goals from salvage and stalks only. A new player has no tree, no ore and no tool: three
+     * stalks, some regolith rock from the ground, and the drops of {@value #CRATES_FOR_FIRST_GOALS} crates (each from
+     * its real loot table, a fixed seed). They craft with the game's real recipes: planks, sticks, a crafting table,
+     * the stone tools, a furnace, charcoal, a torch and a lantern. Nothing in the bag comes from a vanilla tree or
+     * ore. No handbook step asks for any of it since #2218.
      */
     @GameTest(maxTicks = 200)
     public void aNewPlayerMakesToolsAndLightFromSalvageAndStalksAlone(GameTestHelper helper) {
