@@ -374,23 +374,27 @@ public class LimpetTest {
         TestCleanups.onFinish(helper, () -> spawnMobs(helper, false));
         dive(helper, 14, PodRegistry.POD, Map.of(ComponentTrack.FUEL_TANK, 2), 1, into)
                 .thenExecute(() -> {
+                    spawnMobs(helper, true);
                     Limpets.seed(into[0].pod, RandomSource.create(luckySeed()));
                     into[0].pilot().setInput(SPRINT);
                     began[0] = helper.getTick();
                 })
                 .thenIdle(10)
                 .thenExecute(() -> expect(helper, into[0].pod.drilling(), "the pod should drill"))
-                .thenIdle(warm + 2 * LimpetTuning.DEFAULT.checkTicks())
-                .thenExecute(() -> {
-                    expect(helper, into[0].limpets().isEmpty(), "spawn_mobs is off, so none may come");
-                    into[0].pod.setPos(into[0].x + 0.5, FLOOR, Z + 0.5);
-                    spawnMobs(helper, true);
-                })
                 .thenWaitUntil(() -> expect(helper, !into[0].limpets().isEmpty(), "none has come yet"))
                 .thenExecute(() -> {
-                    spawnMobs(helper, false);
+                    Dive dive = into[0];
                     long took = helper.getTick() - began[0];
                     expect(helper, took > warm, "none comes in the first %s ticks, one came at %s", warm, took);
+                    spawnMobs(helper, false);
+                    dive.limpets().forEach(limpet -> limpet.discard());
+                    Limpets.seed(dive.pod, RandomSource.create(luckySeed()));
+                    dive.pod.setPos(dive.x + 0.5, FLOOR, Z + 0.5);
+                })
+                .thenIdle(2 * LimpetTuning.DEFAULT.checkTicks())
+                .thenExecute(() -> {
+                    expect(helper, into[0].pod.drilling(), "the pod should still drill");
+                    expect(helper, into[0].limpets().isEmpty(), "spawn_mobs is off, so none may come");
                     end(into).run();
                 });
     }
