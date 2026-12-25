@@ -190,15 +190,18 @@ public final class PodSeats {
      * Null with neither; on a client, null too for a pilot it has not loaded.
      */
     public static @Nullable Player onWatch(PodEntity pod) {
-        Entity pilot = atTheControls(pod);
-        if (pilot != null) {
-            return pilot instanceof Player player ? player : null;
-        }
-        return pod.getPassengers().size() == 1
-                        && order(pod).size() == 1
-                        && pod.getFirstPassenger() instanceof Player alone
-                ? alone
-                : null;
+        List<UUID> order = order(pod);
+        List<UUID> crew = crew(order, operator(pod, order));
+        // By the seats and not the first passenger: a client may see the navigator before it has loaded the pilot.
+        List<UUID> minding = crew.isEmpty() ? order : crew;
+        return minding.isEmpty()
+                ? null
+                : pod.getPassengers().stream()
+                        .filter(rider -> rider.getUUID().equals(minding.getFirst()))
+                        .filter(Player.class::isInstance)
+                        .map(Player.class::cast)
+                        .findFirst()
+                        .orElse(null);
     }
 
     /** What a rider's press of the seat button does now, or why it is refused. */
