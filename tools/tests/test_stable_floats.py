@@ -60,7 +60,7 @@ class Powers(unittest.TestCase):
         self.assertEqual([], past_the_nudge("def f(**kwargs):\n    return {**kwargs, **kwargs}, dict(**kwargs)  # not pow(2, 0.5)\n"))
 
     def test_a_fractional_power_fails_however_it_is_written(self):
-        for source in ("x ** (1 / 3)", "x **= 0.5", "pow(x, 0.5)", "x ** 2.0", "x ** -1", "2 ** n", "pow(*pair)"):
+        for source in ("x ** (1 / 3)", "x **= 0.5", "pow(x, 0.5)", "x ** 2.0", "x ** (-1)", "2 ** n", "pow(*pair)"):
             with self.subTest(source=source):
                 self.assertEqual([source], past_the_nudge(source))
 
