@@ -1,6 +1,5 @@
 # Evidence scenarios the weekly run leaves out (tools/evidence_weekly.py): `<scenario> <why>`. Every other one is in it.
 design-tour  takes about 30 minutes and a job stops at 5 (ADR 0115); it is run by hand before and after an art PR
-badger-chassis  measured 163 s, over the 150 s a job has for one scenario; stays until a first real run gives runner times
 arrival-road  measured 167 s, over the 150 s a job has for one scenario; stays until a first real run gives runner times
 drowned-tour  measured 160 s, over the 150 s a job has for one scenario; stays until a first real run gives runner times
 explored-map  measured 252 s, over the 150 s a job has for one scenario

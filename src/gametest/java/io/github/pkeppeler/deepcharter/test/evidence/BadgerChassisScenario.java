@@ -435,7 +435,7 @@ public class BadgerChassisScenario extends EvidenceScenario {
                 context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
                 EvidencePins.handsHidden = true;
                 dismissTransmission(context); // the join lines are in chat
-                context.waitTicks(10); // tick-wait: the next frames are drawn without them
+                context.waitTicks(70); // tick-wait: the dismount hint fades before the still
                 context.runOnClient(client -> client.gui.toastManager().clear());
                 screenshot(context, "three-abreast-the-operators-panel");
                 frame(context);
