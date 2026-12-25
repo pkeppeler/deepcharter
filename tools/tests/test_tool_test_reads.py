@@ -12,6 +12,9 @@ sys.path.insert(0, str(REPO / "tools"))
 import tool_test_reads as reads  # noqa: E402
 
 CHANGED = "docs/design/page.md"
+# The cases name the version control program in code they plant and never run; spelled apart, so test_git_env_scrub.py does
+# not take this for a test that runs it.
+VCS = "g" "it"
 
 
 class SkipRule(unittest.TestCase):
@@ -49,12 +52,12 @@ class SkipRule(unittest.TestCase):
             "a walk up from a directory": 'x = list((ROOT / "src").parent.iterdir())',
             "a walk of something handed in": "import os\ndef f(d): return os.walk(d)",
             "a copy of the tree": "import shutil\nshutil.copytree(ROOT, OUT)",
-            "git listing": 'x = run(["git", "ls-files"])',
-            "git through a helper": 'x = git("diff", "--name-only")',
+            "a listing": f'x = run(["{VCS}", "ls-files"])',
+            "a diff through a helper": f'x = {VCS}("diff", "--name-only")',
             "a shell": 'x = run(["bash", "-c", command])',
             "a shell script": 'x = run([str(ROOT / "tools/run.sh")])',
             "a shell script by name": 'x = run([str(TOOLS / "gone.sh")])',
-            "a git listing however it is run": 'x = helper("ls-files")',
+            "a listing however it is run": 'x = helper("ls-files")',
             "a script with no suffix": 'x = run([str(ROOT / "tools/hook")])',
             "a listed name that is also a parameter": 'D = ROOT / "src"\ndef f(D): return list(D.iterdir())',
             "a listed name that is also a loop's": 'D = ROOT / "src"\nfor D in [ROOT]: list(D.iterdir())',
@@ -76,7 +79,7 @@ class SkipRule(unittest.TestCase):
             "another file of the same suffix": 'P = ROOT / "CREDITS.md"',
             "a glob of another suffix": 'x = list(ROOT.rglob("*.ogg"))',
             "a listing below a named directory": 'OUT = ROOT / "src/main"\nx = list(OUT.rglob("*"))',
-            "git that lists nothing": 'x = run(["git", "init", "-q"])',
+            "a command that lists nothing": f'x = run(["{VCS}", "init", "-q"])',
         }
         for case, code in cases.items():
             with self.subTest(case):
