@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
@@ -50,23 +51,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -102,8 +107,14 @@ public class WreckLocatorTest {
      * A Mole at the site's middle with a locator of {@code tier} (0 for none), registered to {@code owner}'s charter.
      */
     private static PodEntity locating(GameTestHelper helper, ServerLevel level, int x, int tier, MockPlayer owner) {
+        return locatingAt(helper, level, new BlockPos(x, FEET, Z), tier, owner);
+    }
+
+    /** As {@link #locating}, at {@code at}. */
+    private static PodEntity locatingAt(
+            GameTestHelper helper, ServerLevel level, BlockPos at, int tier, MockPlayer owner) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
-        pod.setPos(x + 0.5, FEET, Z + 0.5);
+        pod.setPos(Vec3.atBottomCenterOf(at));
         pod.setNoGravity(true);
         level.addFreshEntity(pod);
         // A pod is owned by its first part's charter: a scanner for the pod with no locator.
@@ -118,8 +129,13 @@ public class WreckLocatorTest {
 
     /** A wrecked Mole at the offset from the site's middle, registered to {@code owner} (null for nobody's). */
     private static PodEntity wreck(ServerLevel level, int x, BlockPos offset, @Nullable CharterId owner) {
+        return wreckAt(level, new BlockPos(x, FEET, Z).offset(offset), owner);
+    }
+
+    /** As {@link #wreck}, at {@code at}. */
+    private static PodEntity wreckAt(ServerLevel level, BlockPos at, @Nullable CharterId owner) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
-        pod.setPos(x + offset.getX() + 0.5, FEET + offset.getY(), Z + offset.getZ() + 0.5);
+        pod.setPos(Vec3.atBottomCenterOf(at));
         pod.setNoGravity(true);
         if (owner != null) {
             PodComponents.register(pod, owner);
@@ -206,6 +222,72 @@ public class WreckLocatorTest {
                 || reading.dz() != offset.getZ()) {
             throw failure(helper, "the locator should point to the wreck at %s, it reads %s", offset, reading);
         }
+    }
+
+    /** #2565: the unrepaired derelict is already home while it stands in the hangar, loaded or only noted. */
+    @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
+    public void theDerelictIsAWreckToFindOnlyOutOfTheHangar(GameTestHelper helper) {
+        MockPlayer owner = owner(helper);
+        ServerLevel town = helper.getLevel().getServer().overworld();
+        // Blocks east of the bay's middle, on the street.
+        int street = 13;
+        boolean[] streetTicks = {false};
+        FarChunks.awaitEntityTicking(
+                helper,
+                town,
+                FoundingMoleHangarTest.hangarAnchor(helper).east(street),
+                () -> streetTicks[0] = true);
+        FoundingMoleHangarTest.inTheHangar(helper, () -> streetTicks[0], before -> {
+            MinecraftServer server = helper.getLevel().getServer();
+            BlockPos bay = FoundingMoleHangarTest.hangarAnchor(helper);
+            List<Entity> made = new ArrayList<>();
+            try {
+                // Both of the test's pods stand nearer to the locator than the world's own derelict, which the swapped
+                // record makes a wreck like any other.
+                PodEntity pod = locatingAt(helper, town, bay.above(3), 1, owner);
+                made.add(pod);
+                PodEntity derelict = wreckAt(town, bay.above(2), null);
+                made.add(derelict);
+                PodEntity own = wreckAt(town, bay.above(6), charterOf(helper, owner));
+                made.add(own);
+                BlockPos toOwn = own.blockPosition().subtract(pod.blockPosition());
+                WorldData.swap(server)
+                        .with(HangarData.TYPE, hangarNaming(derelict.getUUID()))
+                        .run(() -> {
+                            expectFound(helper, WreckLocator.locate(town, pod), toOwn);
+                            derelict.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                            expectFound(helper, WreckLocator.locate(town, pod), toOwn);
+                        });
+
+                PodEntity outsidePod = locatingAt(helper, town, bay.east(street).above(3), 1, owner);
+                made.add(outsidePod);
+                PodEntity outside = wreckAt(town, bay.east(street).above(2), null);
+                made.add(outside);
+                BlockPos toOutside = outside.blockPosition().subtract(outsidePod.blockPosition());
+                WorldData.swap(server)
+                        .with(HangarData.TYPE, hangarNaming(outside.getUUID()))
+                        .run(() -> {
+                            expectFound(helper, WreckLocator.locate(town, outsidePod), toOutside);
+                            outside.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                            expectFound(helper, WreckLocator.locate(town, outsidePod), toOutside);
+                        });
+            } finally {
+                // An unloaded pod leaves a sighting that a discard does not take off the map.
+                made.forEach(entity -> WreckSightings.forget(server, entity.getUUID()));
+                made.forEach(Entity::discard);
+            }
+            helper.succeed();
+        });
+    }
+
+    /** An unfounded hangar record that names {@code derelict}, as the saved form of an empty one with it set. */
+    private static HangarData hangarNaming(UUID derelict) {
+        CompoundTag saved = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, new HangarData())
+                        .getOrThrow())
+                .copy();
+        saved.store("derelict", UUIDUtil.CODEC, derelict);
+        return HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
     }
 
     // ---- what it reads: bearing and depth ----
