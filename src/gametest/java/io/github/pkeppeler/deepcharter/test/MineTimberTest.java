@@ -69,6 +69,9 @@ public class MineTimberTest {
                     .equals(was.getCollisionShape(level, at).bounds())) {
                 wrong.add(name + " is another size to walk into");
             }
+            if (mine.canOcclude() != was.canOcclude()) {
+                wrong.add(name + " hides other faces than the oak did");
+            }
             if (mine.getSoundType() != was.getSoundType()) {
                 wrong.add(name + " sounds of another thing");
             }

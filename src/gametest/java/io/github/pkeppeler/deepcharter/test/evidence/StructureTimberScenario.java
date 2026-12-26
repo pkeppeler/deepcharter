@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "structure-timber" (#2443): the timbering of every structure of layers 1 and 2 as the world
- * generates it, each from a fixed place in the structure's own axes by one level 12 lamp, with no night vision. It
+ * generates it, with a post and a beam from close by, each from a fixed place in the structure's own axes by one level 12 lamp, with no night vision. It
  * names no block of the timbering, so the same file shoots the oak on a checkout from before the change.
  */
 public class StructureTimberScenario extends EvidenceScenario {
@@ -59,15 +59,11 @@ public class StructureTimberScenario extends EvidenceScenario {
                                 at(site, 0.9, COLLAR - 0.9, 0.9),
                                 at(site, -2, COLLAR + 0.6, -1),
                                 at(site, 0, COLLAR - 1, 0));
-                    case GALLERY ->
-                        shoot(
-                                context,
-                                world,
-                                site,
-                                shot,
-                                at(site, -11, 1.7, 0.6),
-                                at(site, 0, 1.6, -0.1),
-                                at(site, -9, 1, 0));
+                    case GALLERY -> {
+                        Vec3 lamp = at(site, -9, 1, 0);
+                        shoot(context, world, site, shot, at(site, -11, 1.7, 0.6), at(site, 0, 1.6, -0.1), lamp);
+                        shoot(context, world, site, "post-close", at(site, -9.3, 1.8, 0), at(site, -8, 1.9, 1), lamp);
+                    }
                     case PUNCH_CLOCK ->
                         shoot(
                                 context,
@@ -77,15 +73,11 @@ public class StructureTimberScenario extends EvidenceScenario {
                                 at(site, 2.4, 2, 1.8),
                                 at(site, 5, 0.8, 0),
                                 at(site, 4, 2, 1));
-                    case RAILS ->
-                        shoot(
-                                context,
-                                world,
-                                site,
-                                shot,
-                                at(site, -28.5, 1.7, 0.8),
-                                at(site, -20, 1.7, -0.3),
-                                at(site, -26, 2, 0));
+                    case RAILS -> {
+                        Vec3 lamp = at(site, -26, 2, 0);
+                        shoot(context, world, site, shot, at(site, -28.5, 1.7, 0.8), at(site, -20, 1.7, -0.3), lamp);
+                        shoot(context, world, site, "beam-close", at(site, -26, 1.8, 0.2), at(site, -24, 1.7, 2), lamp);
+                    }
                     case KELLS_SHAFT ->
                         shoot(
                                 context,

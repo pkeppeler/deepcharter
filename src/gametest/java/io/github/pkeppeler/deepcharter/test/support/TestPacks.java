@@ -47,11 +47,6 @@ public final class TestPacks implements ModInitializer {
     /** The tow line as a braided steel cable (#508), the alternative to the mod's chain; it names the keys of {@code theme/tow.json} that change and redraws the texture. */
     public static final String TOW_CABLE_BRAID = "tow_cable_braid";
 
-    /** The mine's beam and post strapped with steel (#2443), a look of the pick round. */
-    public static final String TIMBER_STRAPPED = "timber_strapped";
-    /** The mine's beam and post as round, rough poles (#2443), the other look of the pick round. */
-    public static final String TIMBER_ROUND = "timber_round";
-
     /** Stone as one flat magenta texture (#537): the scanner must draw it, because the active pack's block textures drive the scanner's cells. */
     public static final String SCANNER_STONE_MAGENTA = "scanner_stone_magenta";
     /** Stone whose model names a texture the pack does not have (#537): the scanner falls back to the theme's flat colour for it. */
@@ -81,8 +76,6 @@ public final class TestPacks implements ModInitializer {
             COCKPIT_CAMERA_HOLD,
             SALVAGE_CRATE_B,
             TOW_CABLE_BRAID,
-            TIMBER_STRAPPED,
-            TIMBER_ROUND,
             SCANNER_STONE_MAGENTA,
             SCANNER_STONE_MISSING,
             READOUT_FLOOR

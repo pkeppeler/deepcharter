@@ -90,13 +90,7 @@ public final class SurfaceBlocks {
     public static final Block TIMBER_BEAM = registerWoodBlock(
             id("timber_beam"),
             key -> new RotatedPillarBlock(
-                    // PREVIEW (#2443): the round look has open corners; noOcclusion goes with the pick unless it is
-                    // that one.
-                    BlockBehaviour.Properties.of()
-                            .setId(key)
-                            .strength(2.0F)
-                            .sound(SoundType.WOOD)
-                            .noOcclusion()));
+                    BlockBehaviour.Properties.of().setId(key).strength(2.0F).sound(SoundType.WOOD)));
 
     /** The same wood as a slim prop, a fence to all that reads one (#2443): the uprights of its galleries. */
     public static final Block TIMBER_POST = registerWoodBlock(

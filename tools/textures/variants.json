@@ -45,16 +45,6 @@
       "palettes": [],
       "recipes": ["tools/textures/variants/tow_braid/recipes"],
       "pack": "src/gametest/resources/resourcepacks/tow_cable_braid"
-    },
-    "timber_strapped": {
-      "palettes": [],
-      "recipes": ["tools/textures/variants/timber_strapped/recipes"],
-      "pack": "src/gametest/resources/resourcepacks/timber_strapped"
-    },
-    "timber_round": {
-      "palettes": [],
-      "recipes": ["tools/textures/variants/timber_round/recipes"],
-      "pack": "src/gametest/resources/resourcepacks/timber_round"
     }
   }
 }
