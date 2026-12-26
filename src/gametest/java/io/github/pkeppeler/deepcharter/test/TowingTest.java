@@ -1015,12 +1015,12 @@ public class TowingTest {
     }
 
     @GameTest
-    public void aPodWhoseTowerIsGoneIsFreeButKeepsItsLink(GameTestHelper helper) {
+    public void aPodWhoseTowerIsAwayIsFreeButKeepsItsLink(GameTestHelper helper) {
         PodEntity tower = helper.spawn(PodRegistry.POD, new Vec3(3.5, 3, 3.5));
         PodEntity towed = helper.spawn(PodRegistry.POD, new Vec3(3.5, 3, 5.0));
         UUID towerId = tower.getUUID();
         PodTowing.attach(tower, towed);
-        tower.discard();
+        tower.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
         helper.runAfterDelay(3, () -> {
             try {
                 if (towed.noPhysics) {
@@ -1124,9 +1124,10 @@ public class TowingTest {
         PodEntity tower = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 1.5));
         PodEntity original = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 4.5));
         Entity loaded = reload(helper, original, attachments);
+        // From before it loads, which reads the cable too.
+        LogCapture logged = LogCapture.start(loaded.getUUID().toString());
         helper.getLevel().addFreshEntity(loaded);
         PodEntity towed = (PodEntity) loaded;
-        LogCapture logged = LogCapture.start(towed.getUUID().toString());
         helper.runAfterDelay(10, () -> {
             try {
                 if (!(towed.getAttached(PodTowing.STATE) instanceof Versioned.Unreadable<PodTowing.State>)) {
@@ -1300,7 +1301,7 @@ public class TowingTest {
     }
 
     @GameTest
-    public void aPodLeftInRockByALostTowerIsMovedIntoOpenSpace(GameTestHelper helper) {
+    public void aPodLeftInRockByATowerThatIsAwayIsMovedIntoOpenSpace(GameTestHelper helper) {
         fillRock(helper, Blocks.STONE);
         PodEntity tower = helper.spawn(PodRegistry.POD, ROCK_TOWER);
         PodEntity towed = helper.spawn(PodRegistry.POD, ROCK_POD);
@@ -1313,20 +1314,20 @@ public class TowingTest {
         PodTowing.attach(tower, towed);
         helper.runAfterDelay(3, () -> {
             towed.setPos(inRock);
-            tower.discard();
+            tower.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
             helper.runAfterDelay(3, () -> {
                 try {
                     if (!helper.getLevel().noCollision(towed, towed.getBoundingBox())) {
                         throw failure(
                                 helper,
-                                "a pod whose tower is lost should end in open space, it is at %s",
+                                "a pod whose tower is away should end in open space, it is at %s",
                                 towed.position());
                     }
                     if (rider.player().isInWall()) {
                         throw failure(helper, "the rider should not be suffocating in the rock");
                     }
                     if (!PodTowing.isTowed(towed)) {
-                        throw failure(helper, "the pod keeps its link while the tower is lost");
+                        throw failure(helper, "the pod keeps its link while the tower is away");
                     }
                     helper.succeed();
                 } finally {

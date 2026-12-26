@@ -244,8 +244,8 @@ public final class WreckLocator {
 
     /**
      * Whether a pod of another crew has {@code wreck} on its cable: that crew is bringing it in. A tower that is itself
-     * a wreck brings nothing in, and may keep the cable for good. A wreck that is not loaded has no cable on record, so
-     * it is not asked.
+     * a wreck brings nothing in, and may keep the cable for good. Of a wreck that is not loaded
+     * it is not asked: the pod that tows one brings it in only while both are loaded.
      */
     private static boolean onAnotherCrewsCable(MinecraftServer server, Optional<CharterId> own, PodEntity wreck) {
         return PodTowing.tower(wreck)

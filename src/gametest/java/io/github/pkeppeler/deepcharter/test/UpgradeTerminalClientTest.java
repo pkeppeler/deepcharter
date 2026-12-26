@@ -102,7 +102,13 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                             && !button(context, screen, "TIER 2  $1,000  NEEDS TIER 1 FIRST").active
                             && !button(context, screen, "TIER 3  $3,950  NEEDS A PROSPECTOR").active,
                     "tier 1 alone can be bought");
-            requireDrawn(context, screen, "SURVIVES HARDER HITS AND LANDINGS", "FITTED  STOCK PART");
+            requireDrawn(context, screen, "FITTED  STOCK PART");
+            require(
+                    button(context, screen, "BUY TIER 1  $500")
+                            .about()
+                            .map(line -> line.getString().equals("SURVIVES HARDER HITS AND LANDINGS"))
+                            .orElse(false),
+                    "the tier row says what the hull does in its tip");
 
             // The tier 1 hull and engine go in, as a purchase would; the screen reopens on the new view.
             singleplayer.getServer().runOnServer(server2 -> {
@@ -392,7 +398,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The lines the screen draws itself: the chosen track's description, fitted part, next gain and note. Client
+     * The lines the screen draws itself: the chosen track's fitted part, next gain and note. Client
      * thread.
      */
     private static List<String> drawn(UpgradeScreen screen) {
