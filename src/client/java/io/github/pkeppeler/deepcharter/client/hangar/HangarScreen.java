@@ -21,20 +21,17 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 /**
  * The online screen of the hangar console: buy a bare Mole for a player who has none (free when one is due), restore or
@@ -106,7 +103,7 @@ public final class HangarScreen extends TerminalViewScreen {
                         moveWidth,
                         BUTTON_HEIGHT,
                         move,
-                        button -> send(HangarTerminal.MOVE_PARTS))
+                        button -> press(button, HangarTerminal.MOVE_PARTS, new CompoundTag()))
                 // Moving parts pays nothing and costs nothing, so it is no ware; the row still says what it does.
                 .about(Component.translatable("screen.deepcharter.hangar.about.move_parts")));
         addRenderableWidget(new CrtButton(
@@ -158,7 +155,7 @@ public final class HangarScreen extends TerminalViewScreen {
         if (offers) {
             upper.add(rowButton(
                             Component.translatable("screen.deepcharter.hangar.take_job"),
-                            button -> send(TowJob.TAKE_JOB))
+                            button -> press(button, TowJob.TAKE_JOB, new CompoundTag()))
                     .about(Component.translatable("screen.deepcharter.hangar.about.take_job")));
         } else if (!wrecked) {
             // A wreck holds the player's one place, so only without one is there a new Mole to offer.
@@ -168,7 +165,7 @@ public final class HangarScreen extends TerminalViewScreen {
                             "screen.deepcharter.hangar.take_mole",
                             Money.format(HangarPrices.newMole(hangar.lastMole())));
             Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.TAKE_MOLE));
-            upper.add(rowButton(take, button -> send(HangarTerminal.TAKE_MOLE))
+            upper.add(rowButton(take, button -> press(button, HangarTerminal.TAKE_MOLE, new CompoundTag()))
                     .about(
                             hangar.lastMole() == 0
                                     ? about
@@ -184,14 +181,18 @@ public final class HangarScreen extends TerminalViewScreen {
                                 .map(wreck -> Component.translatable(
                                         "screen.deepcharter.hangar.restore", Money.format(wreck.dollars())))
                                 .orElseGet(() -> Component.translatable("screen.deepcharter.hangar.restore_none")),
-                        button -> send(HangarTerminal.RESTORE_WRECK))
+                        button -> press(
+                                button,
+                                hangar.restore().map(HangarView.Restore::pod),
+                                HangarTerminal.RESTORE_WRECK,
+                                new CompoundTag()))
                 .about(restoreAbout(hangar.restore())));
         upper.add(rowButton(
                         job.freeTug()
                                 ? Component.translatable("screen.deepcharter.hangar.buy_tug_free")
                                 : Component.translatable(
                                         "screen.deepcharter.hangar.buy_tug", Money.format(HangarPrices.tug())),
-                        button -> send(HangarTerminal.BUY_TUG))
+                        button -> press(button, HangarTerminal.BUY_TUG, new CompoundTag()))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.BUY_TUG))));
         // Each takes its label's width and an equal share of the room left.
         int labels = upper.stream()
@@ -355,10 +356,6 @@ public final class HangarScreen extends TerminalViewScreen {
                 + Math.max(welcomeLines, 1)
                         * (font.lineHeight + CrtTuning.current().lineSpacing());
         return welcomeBottom + GAP + font.lineHeight;
-    }
-
-    private void send(Identifier action) {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, new CompoundTag()));
     }
 
     /** The content area, which a row's tip stays inside. */

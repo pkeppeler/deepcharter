@@ -48,7 +48,7 @@ final class TestSiteTable {
         // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.
         claim("BadgerChassisTest", 3, -208, 207, -208, 207);
         // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.
-        claim("HushTest", 3, 17008, 17055, 17008, 17951);
+        claim("HushTest", 3, 17008, 17055, 17008, 18079);
         claim("HushSoloTest", 3, 17008, 17055, 16880, 16927);
 
         claim("PadLandingTest", 1, 8251, 8269, 9491, 9509);
@@ -206,11 +206,12 @@ final class TestSiteTable {
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
 
         // One room each, with the chunks round it that it waits for.
-        row("LimpetTest", 4, 26416, 26463, 64, 27, 30416, 30463);
+        row("LimpetTest", 4, 26416, 26463, 64, 28, 30416, 30463);
         // Over room 20, a flooded one in layer 3.
         claim("LimpetTest", 3, 27706, 27718, 30426, 30438);
 
         row("ChargeLauncherTest", 1, 41015, 41065, 64, 21, 5375, 5425);
+        row("LauncherRoundsTest", 1, 42975, 43025, 64, 12, 5375, 5425);
 
         row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
 
@@ -769,6 +770,7 @@ final class TestSiteTable {
         claim("TowingTest", 1, 15149, 15269, 15007, 15019);
         row("TowingTest", 1, 15294, 15328, 128, 3, 15102, 15120);
         claim("TowingTest", 1, 15358, 15392, 15102, 15120);
+        claim("TowingTest", 1, 16099, 16165, 15007, 15019);
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowRescueHintTest", 2, 120000, 120335, 120000, 120015);

@@ -56,7 +56,7 @@ public final class UpgradeTerminal {
     private UpgradeTerminal() {}
 
     static void register() {
-        TerminalActions.register(TerminalTypes.UPGRADE_TERMINAL, BUY, UpgradeTerminal::runBuy);
+        TerminalActions.registerOnPod(TerminalTypes.UPGRADE_TERMINAL, BUY, UpgradeTerminal::runBuy);
         TerminalFeatures.register(TerminalTypes.UPGRADE_TERMINAL, UpgradeView.STREAM_CODEC, UpgradeTerminal::view);
         PodPick.register(
                 TerminalTypes.UPGRADE_TERMINAL,
@@ -78,7 +78,7 @@ public final class UpgradeTerminal {
         if (track.isEmpty() || tier.isEmpty()) {
             return Optional.of(UpgradeRefusal.BAD_REQUEST.message());
         }
-        return buy(context.server(), context.player(), context.pos(), track.get(), tier.get());
+        return buy(context.server(), context.player(), context.pos(), context.pod(), track.get(), tier.get());
     }
 
     private static Optional<ComponentTrack> trackNamed(String id) {
@@ -88,14 +88,26 @@ public final class UpgradeTerminal {
     }
 
     /** Empty when done, or why it was refused, with nothing changed. The player must be on a charter. */
+    // test-seam: a buy on the served pod without a page's press, which the upgrade tests make
     public static Optional<Component> buy(
             MinecraftServer server, ServerPlayer player, BlockPos terminal, ComponentTrack track, int tier) {
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        return buy(server, player, terminal, PodPick.served(player, terminal, charter), track, tier);
+    }
+
+    private static Optional<Component> buy(
+            MinecraftServer server,
+            ServerPlayer player,
+            BlockPos terminal,
+            Optional<PodEntity> served,
+            ComponentTrack track,
+            int tier) {
         if (tier < 1 || tier > track.maxTier()) {
             return Optional.of(UpgradeRefusal.BAD_REQUEST.message());
         }
         Charter charter = Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
         PodEntity pod;
-        switch (parked(player, charter, terminal)) {
+        switch (parked(player, charter, terminal, served)) {
             case Parked.None _ -> {
                 return Optional.of(UpgradeRefusal.NO_POD.message());
             }
@@ -197,11 +209,10 @@ public final class UpgradeTerminal {
      * whose pod anyone may use: a part is stamped for the buyer and counts only for the owner, so one sold there would
      * be void ({@link PartFitting#check} refuses a unit by the same rule).
      */
-    private static Parked parked(ServerPlayer player, Charter charter, BlockPos terminal) {
+    private static Parked parked(ServerPlayer player, Charter charter, BlockPos terminal, Optional<PodEntity> served) {
         ServerLevel level = player.level();
         List<PodEntity> parked = Terminals.parkedPods(level, terminal);
-        Optional<PodEntity> ours =
-                PodPick.served(player, terminal, Optional.of(charter)).filter(pod -> takesPartsOf(pod, charter));
+        Optional<PodEntity> ours = served.filter(pod -> takesPartsOf(pod, charter));
         if (ours.isPresent()) {
             return new Parked.Ours(ours.get());
         }
@@ -217,7 +228,7 @@ public final class UpgradeTerminal {
                 .map(building ->
                         new UpgradeView.Fuse(building.id(), FuseSale.forSale(player.level(), charter, building)))
                 .toList();
-        return switch (parked(player, charter, terminal)) {
+        return switch (parked(player, charter, terminal, PodPick.served(player, terminal, Optional.of(charter)))) {
             case Parked.None _ -> new UpgradeView(Optional.empty(), false, fuses);
             case Parked.Foreign _ -> new UpgradeView(Optional.empty(), true, fuses);
             case Parked.Ours ours -> {

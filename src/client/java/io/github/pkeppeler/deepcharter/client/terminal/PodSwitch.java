@@ -12,7 +12,6 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Renderable;
@@ -166,6 +165,6 @@ public final class PodSwitch {
     private static void select(TerminalView view, PodChoice.Option pod) {
         CompoundTag args = new CompoundTag();
         args.putString(PodPick.POD_KEY, pod.id().toString());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), PodPick.SELECT, args));
+        TerminalScreens.press(new TerminalActionPayload(view.pos(), view.pods().selected(), PodPick.SELECT, args));
     }
 }

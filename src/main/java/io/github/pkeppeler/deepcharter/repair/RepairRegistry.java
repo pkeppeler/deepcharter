@@ -129,6 +129,7 @@ public final class RepairRegistry {
     }
 
     public static void register() {
+        ThrownKitEntity.init();
         RepairStation.register();
     }
 

@@ -24,7 +24,6 @@ import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
-import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
@@ -35,9 +34,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.CompoundTag;
@@ -299,12 +298,23 @@ public final class OreProcessorScreen extends TerminalViewScreen {
     private void addSellButton(int y, String key, List<String> lines, Identifier action) {
         Component label = Component.translatable(key);
         if (lines.size() == 1) {
-            addRenderableWidget(
-                    new CrtButton(contentLeft(MARGIN), y, leftWidth, BUTTON_HEIGHT, label, button -> sell(action)));
+            addRenderableWidget(new CrtButton(
+                    contentLeft(MARGIN),
+                    y,
+                    leftWidth,
+                    BUTTON_HEIGHT,
+                    label,
+                    button -> press(button, action, new CompoundTag())));
             return;
         }
-        addRenderableWidget(
-                new LinesButton(contentLeft(MARGIN), y, leftWidth, label, lines, 1, button -> sell(action)));
+        addRenderableWidget(new LinesButton(
+                contentLeft(MARGIN),
+                y,
+                leftWidth,
+                label,
+                lines,
+                1,
+                button -> press(button, action, new CompoundTag())));
     }
 
     /** The room a sell button needs for its best wording, or for its narrowest; 0 when neither shows a split. */
@@ -405,7 +415,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 contentRight(MARGIN) - rightColumn(),
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.fuse"),
-                button -> sell(OreProcessor.FUSE_SPOIL)));
+                button -> press(button, OreProcessor.FUSE_SPOIL, new CompoundTag())));
         // On the close button's row, between the two: the right column above it holds the prices, the heading and
         // the pager.
         int pressLeft = left + closeWidth + GAP;
@@ -415,7 +425,13 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 rightColumn() - GAP - pressLeft,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.press"),
-                button -> sell(OreProcessor.PRESS_CRATES)));
+                button -> press(button, OreProcessor.PRESS_CRATES, new CompoundTag())));
+    }
+
+    /** BACK leaves CLOSE under the pointer, so the second click of a double click on it does nothing (#2553). */
+    private void leaveSheet(Button back, Runnable to) {
+        spend(back);
+        to.run();
     }
 
     private void startWithdrawing() {
@@ -583,7 +599,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.back"),
-                button -> showPrices(false)));
+                button -> leaveSheet(button, () -> showPrices(false))));
     }
 
     /** Draws the price sheet's list, column by column, dearest first. */
@@ -705,7 +721,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.back"),
-                button -> stopWithdrawing()));
+                button -> leaveSheet(button, () -> stopWithdrawing())));
         listedHolds.clear();
         holdRows.clear();
         holds.beginLayout();
@@ -731,29 +747,29 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                     width,
                     BUTTON_HEIGHT,
                     Component.translatable(amounts.one()),
-                    button -> withdraw(hold.ore(), 1))));
+                    button -> withdraw(button, hold.ore(), 1))));
             addRenderableWidget(new CrtButton(
                     x + width + GAP,
                     y,
                     width,
                     BUTTON_HEIGHT,
                     Component.translatable(amounts.ten()),
-                    button -> withdraw(hold.ore(), 10)));
+                    button -> withdraw(button, hold.ore(), 10)));
             addRenderableWidget(new CrtButton(
                     x + 2 * (width + GAP),
                     y,
                     width,
                     BUTTON_HEIGHT,
                     Component.translatable(amounts.all()),
-                    button -> withdraw(hold.ore(), hold.count())));
+                    button -> withdraw(button, hold.ore(), hold.count())));
         }
     }
 
-    private void withdraw(OreType ore, int count) {
+    private void withdraw(Button button, OreType ore, int count) {
         CompoundTag args = new CompoundTag();
         args.putString(OreProcessor.ORE_KEY, ore.itemId().getPath());
         args.putInt(OreProcessor.COUNT_KEY, count);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), OreProcessor.WITHDRAW_ORE, args));
+        press(button, OreProcessor.WITHDRAW_ORE, args);
     }
 
     /**
@@ -835,7 +851,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.back"),
-                button -> showOrders(false)));
+                button -> leaveSheet(button, () -> showOrders(false))));
         int perPage = Math.max(1, rowsIn(backY - GAP - sheetRowsTop()));
         layoutOrderPage(sheetRowsTop(), perPage);
     }
@@ -885,7 +901,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                     Stream.concat(Stream.of(titleLine(entry), progressLine(entry)), split.stream())
                             .toList(),
                     !entry.done(),
-                    button -> deliver(entry.order()));
+                    button -> deliver(button, entry.order()));
             if (entry.order().repeatable()) {
                 row.setTooltip(Tooltip.create(Component.translatable("screen.deepcharter.processor.order_repeat_tip")));
             }
@@ -1067,14 +1083,10 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                         .getString();
     }
 
-    private void sell(Identifier action) {
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, new CompoundTag()));
-    }
-
-    private void deliver(WorkOrder order) {
+    private void deliver(Button button, WorkOrder order) {
         CompoundTag args = new CompoundTag();
         args.putString(WorkOrders.ORDER_KEY, order.id().toString());
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), WorkOrders.DELIVER, args));
+        press(button, WorkOrders.DELIVER, args);
     }
 
     /**
@@ -1103,7 +1115,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
         List<String> lines = withdrawLines();
         int y = underHeader();
         // The heading stands in the greeting's place, so it gives way to a refusal as it does; so on the order sheet.
-        for (String line : refused() ? List.<String>of() : CrtText.wrap(font, lines.getFirst(), contentWidth(MARGIN))) {
+        for (String line : saying() ? List.<String>of() : CrtText.wrap(font, lines.getFirst(), contentWidth(MARGIN))) {
             CrtDraw.glowText(graphics, font, line, contentLeft(MARGIN), y, tuning.phosphorColor());
             y += font.lineHeight + tuning.lineSpacing();
         }
@@ -1158,7 +1170,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
         }
         if (showingOrders()) {
             List<String> lines = orderLines();
-            if (!lines.isEmpty() && !refused()) {
+            if (!lines.isEmpty() && !saying()) {
                 CrtDraw.glowText(
                         graphics, font, lines.getFirst(), contentLeft(MARGIN), underHeader(), tuning.phosphorColor());
             }

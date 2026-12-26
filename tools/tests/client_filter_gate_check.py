@@ -4,6 +4,7 @@ Its fixture trees go through the scan of generateGametestModJson in one Gradle r
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py client_filter
 """
+import functools
 import json
 import subprocess
 import sys
@@ -20,11 +21,11 @@ import ci_shards  # noqa: E402
 PREFIX = "io.github.pkeppeler.deepcharter.test."
 
 FILES = {
-    "FixtureTest.java": "public class FixtureTest {\n    @GameTest\n    public void passes(GameTestHelper helper) {\n    }\n}\n",
+    "FixtureTest.java": gate_batch.SERVER_TEST.lstrip("\n"),
     "AlphaClientTest.java": "public class AlphaClientTest implements FabricClientGameTest {\n}\n",
     "BetaClientTest.java": "public class BetaClientTest implements FabricClientGameTest {\n}\n",
     "PodDrillClientTest.java": "public class PodDrillClientTest implements FabricClientGameTest {\n}\n",
-    "FixtureScenario.java": "public class FixtureScenario extends EvidenceScenario {\n}\n",
+    "FixtureScenario.java": gate_batch.CLIENT_SCENARIO.lstrip("\n"),
 }
 
 
@@ -77,8 +78,7 @@ SHARDS = {
 CASES.update(SHARDS)
 
 
-def outcome(label: str) -> gate_batch.Result:
-    return gate_batch.result(f"{__name__}/{label}")
+outcome = functools.partial(gate_batch.outcome, __name__)
 
 
 class ClientFilterTest(unittest.TestCase):

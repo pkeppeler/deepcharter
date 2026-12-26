@@ -31,7 +31,8 @@ import net.minecraft.world.phys.AABB;
  * The wreck locator (#1676), a pod part that points to the nearest wreck in its reach: where it bears and how far up or
  * down it lies. Tier 1 finds the wrecks of the pod's own charter and nobody's, tier 2 any, and says what is in its hold
  * (reaches in {@link WreckTuning}). It never points to the story Prospector, PROSPECTOR-0002, which the Notes lead to,
- * nor to the wreck on the pod's own cable, nor to one that is at home ({@link WreckEvents#AT_HOME}).
+ * nor to the wreck on the pod's own cable, nor to an unowned one on another crew's cable, nor to one that is at home
+ * ({@link WreckEvents#AT_HOME}).
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
  * were last seen, and the wreck sites and the Badger's shrine in ground nobody has visited, which the world's seed
@@ -120,13 +121,20 @@ public final class WreckLocator {
 
         /** The compass bearing to the wreck in whole degrees, clockwise from north (-z), 0 to 359. */
         public int bearingDegrees() {
-            return Math.floorMod((int) Math.round(bearing()), 360);
+            return bearingDegrees(dx, dz);
         }
 
-        /** The point of the eight-point compass the wreck bears on: N, NE, E, SE, S, SW, W or NW. */
-        public String compassPoint() {
+        private static int bearingDegrees(int dx, int dz) {
+            return Math.floorMod((int) Math.round(bearing(dx, dz)), 360);
+        }
+
+        /**
+         * The point of the eight-point compass that lies {@code dx} blocks east and {@code dz} south: N, NE, E, SE, S,
+         * SW, W or NW.
+         */
+        public static String compassPoint(int dx, int dz) {
             // Each point holds the 45 degrees centred on it: N from 338 to 22, NE from 23 to 67.
-            return POINTS[(bearingDegrees() * 2 + 45) / 90 % POINTS.length];
+            return POINTS[(bearingDegrees(dx, dz) * 2 + 45) / 90 % POINTS.length];
         }
 
         /**
@@ -135,10 +143,10 @@ public final class WreckLocator {
          */
         public double relativeDegrees(float yawDegrees) {
             double facing = yawDegrees + 180.0;
-            return Math.IEEEremainder(bearing() - facing, 360.0);
+            return Math.IEEEremainder(bearing(dx, dz) - facing, 360.0);
         }
 
-        private double bearing() {
+        private static double bearing(int dx, int dz) {
             return Math.toDegrees(Math.atan2(dx, -dz));
         }
     }
@@ -212,11 +220,13 @@ public final class WreckLocator {
                         own,
                         PodComponents.registration(wreck).map(PodComponents.Registration::owner),
                         WreckSightings.Sighting.unclaimable(wreck));
-                nearest.consider(
-                        wreck.blockPosition(),
-                        whose,
-                        Optional.of(wreck.chassis().id()),
-                        () -> WreckHold.of(wreck));
+                if (whose != Whose.NOBODY || !onAnotherCrewsCable(server, own, wreck)) {
+                    nearest.consider(
+                            wreck.blockPosition(),
+                            whose,
+                            Optional.of(wreck.chassis().id()),
+                            () -> WreckHold.of(wreck));
+                }
             }
         }
         WreckSightings.readable(server).ifPresent(sightings -> {
@@ -237,6 +247,23 @@ public final class WreckLocator {
             nearest.consider(site.at(), Whose.NOBODY, Optional.of(site.chassis().id()), () -> WreckHold.UNKNOWN);
         }
         return nearest.reading();
+    }
+
+    /**
+     * Whether a pod of another crew has {@code wreck} on its cable: that crew is bringing it in. A tower that is itself
+     * a wreck brings nothing in, and may keep the cable for good. A wreck that is not loaded has no cable on record, so
+     * it is not asked.
+     */
+    private static boolean onAnotherCrewsCable(MinecraftServer server, Optional<CharterId> own, PodEntity wreck) {
+        return PodTowing.tower(wreck)
+                .filter(tower -> !Wrecks.isWreck(tower)
+                        && whose(
+                                        server,
+                                        own,
+                                        PodComponents.registration(tower).map(PodComponents.Registration::owner),
+                                        false)
+                                == Whose.OTHER)
+                .isPresent();
     }
 
     /** A wreck whose saved parts cannot be read is not anyone's to take, so it is {@link Whose#OTHER}. */

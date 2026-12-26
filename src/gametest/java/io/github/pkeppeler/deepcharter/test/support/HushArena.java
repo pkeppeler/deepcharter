@@ -36,6 +36,8 @@ public final class HushArena {
 
     /** The halls there are. */
     private static final int HALLS = 8;
+    /** The index of the hall the launcher's tests (#2469) have to themselves: one more, past the shared ones. */
+    public static final int LAUNCHER_HALL = 1000;
     /** Ticks a hall rests between two tests, in which the last noise of the one is over ({@code Noise.blastTicks}). */
     private static final int QUIET_TICKS = HushTuning.DEFAULT.noise().blastTicks() + 20;
 
@@ -88,7 +90,7 @@ public final class HushArena {
         int y = Zones.span(TestLayers.band(level, HushShape.LAYER), HushShape.ZONE)
                         .low()
                 + ROWS_UP;
-        int hall = index % HALLS;
+        int hall = index == LAUNCHER_HALL ? HALLS : index % HALLS;
         BlockPos floor = new BlockPos(X, y, Z + hall * APART);
         List<BlockPos> chunks = new ArrayList<>();
         for (int dx = -1; dx <= 1; dx++) {

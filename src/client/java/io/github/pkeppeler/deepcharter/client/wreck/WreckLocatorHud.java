@@ -89,8 +89,8 @@ public final class WreckLocatorHud {
                     Component.translatable(KEY + "none"),
                     Component.translatable(KEY + "reach", WreckLocator.reach(pod)));
         }
-        Component point =
-                Component.translatable(KEY + "point." + reading.compassPoint().toLowerCase(Locale.ROOT));
+        Component point = Component.translatable(KEY + "point."
+                + WreckLocator.Reading.compassPoint(reading.dx(), reading.dz()).toLowerCase(Locale.ROOT));
         Component depth = reading.metresDown() > 0
                 ? Component.translatable(KEY + "down", reading.metresDown())
                 : reading.metresUp() > 0

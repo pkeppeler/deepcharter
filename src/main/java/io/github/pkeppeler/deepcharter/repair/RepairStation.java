@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
@@ -59,14 +60,14 @@ public final class RepairStation {
     private RepairStation() {}
 
     static void register() {
-        TerminalActions.register(
+        TerminalActions.registerOnPod(
                 TerminalTypes.REPAIR_STATION,
                 REPAIR,
                 context -> repair(context, context.args().getInt(HP_KEY)));
-        TerminalActions.register(
+        TerminalActions.registerOnPod(
                 TerminalTypes.REPAIR_STATION, REPAIR_TOTAL, context -> repair(context, Optional.of(Integer.MAX_VALUE)));
-        TerminalActions.register(TerminalTypes.REPAIR_STATION, SERVICE_ENGINE, RepairStation::serviceEngine);
-        TerminalActions.register(TerminalTypes.REPAIR_STATION, SCRAPE_FLUE, RepairStation::scrapeFlue);
+        TerminalActions.registerOnPod(TerminalTypes.REPAIR_STATION, SERVICE_ENGINE, RepairStation::serviceEngine);
+        TerminalActions.registerOnPod(TerminalTypes.REPAIR_STATION, SCRAPE_FLUE, RepairStation::scrapeFlue);
         TerminalActions.register(TerminalTypes.REPAIR_STATION, BUY, RepairStation::buy);
         TerminalActions.register(TerminalTypes.COMPANY_STORE, BUY, RepairStation::buy);
         TerminalActions.register(TerminalTypes.FUEL_PUMP, BUY, OutpostAccess.guarded(RepairStation::buy));
@@ -114,7 +115,7 @@ public final class RepairStation {
         if (requested.isEmpty() || requested.get() <= 0) {
             return Consumables.refusal("bad_amount");
         }
-        Optional<PodEntity> parked = parkedPod(context);
+        Optional<PodEntity> parked = context.pod();
         if (parked.isEmpty()) {
             return Consumables.refusal("no_pod");
         }
@@ -154,7 +155,7 @@ public final class RepairStation {
      * a wreck, unreadable soot, and an account short of one litre.
      */
     private static Optional<Component> serviceEngine(TerminalAction.Context context) {
-        Optional<PodEntity> parked = parkedPod(context);
+        Optional<PodEntity> parked = context.pod();
         Optional<Component> refused = engineRefusal(parked);
         if (refused.isPresent()) {
             return refused;
@@ -190,7 +191,7 @@ public final class RepairStation {
      * (the only place limp mode holds a pod), with no scrape already running.
      */
     private static Optional<Component> scrapeFlue(TerminalAction.Context context) {
-        Optional<PodEntity> parked = parkedPod(context);
+        Optional<PodEntity> parked = context.pod();
         Optional<Component> refused = engineRefusal(parked);
         if (refused.isPresent()) {
             return refused;
@@ -242,6 +243,10 @@ public final class RepairStation {
             return Optional.of(unpaid.get().message());
         }
         inventory.add(stack);
+        // Nothing on the pump's page shows the pack, where the station's and the store's shelves are one click away.
+        if (item.get() == Consumable.RESERVE_FUEL_TANK) {
+            Terminals.say(player, Component.translatable("message.deepcharter.fuel.reserve_bought"));
+        }
         RepairEvents.BOUGHT.invoker().onBought(context.server(), player, item.get());
         return Optional.empty();
     }
@@ -264,10 +269,5 @@ public final class RepairStation {
             room += Math.max(0, offhand.getMaxStackSize() - offhand.getCount());
         }
         return room;
-    }
-
-    /** The pod parked at the station that it serves the player ({@link PodPick#served}). */
-    private static Optional<PodEntity> parkedPod(TerminalAction.Context context) {
-        return PodPick.served(context.player(), context.pos(), context.charter());
     }
 }

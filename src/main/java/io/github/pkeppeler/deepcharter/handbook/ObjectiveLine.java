@@ -823,10 +823,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** Whether a wreck last at {@code wreck} lies where the hangar console restores it. */
         private boolean byTheConsole(Optional<GlobalPos> wreck) {
-            return Hangar.consolePos(server)
-                    .filter(console -> wreck.filter(where -> where.dimension() == Level.OVERWORLD
-                                    && Hangar.isHome(console, Vec3.atBottomCenterOf(where.pos())))
-                            .isPresent())
+            return wreck.filter(where -> Hangar.isByTheColonyConsole(server, where.dimension(), where.pos()))
                     .isPresent();
         }
 
@@ -861,7 +858,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             boolean atHand = mole.isPresent()
                     && rig.filter(pod -> towing
                                     ? pod.distanceTo(mole.get()) <= PodTowing.reach()
-                                    : PodTowing.refusal(pod, mole.get()).isEmpty())
+                                    : PodTowing.withinReach(pod, mole.get())
+                                            && PodTowing.refusal(pod, mole.get())
+                                                    .isEmpty())
                             .filter(pod -> player.level() == pod.level()
                                     && mole.get().level() == pod.level()
                                     && (player.distanceTo(pod) <= PodTowing.reach()
@@ -1182,7 +1181,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                             .filter(pod -> pod.level() == tug.level()
                                     && ((found.wreck() && found.tows())
                                             ? tug.distanceTo(pod) <= PodTowing.reach()
-                                            : PodTowing.refusal(tug, pod).isEmpty())
+                                            : PodTowing.withinReach(tug, pod)
+                                                    && PodTowing.refusal(tug, pod)
+                                                            .isEmpty())
                                     && (atTug || player.distanceTo(pod) <= PodTowing.reach()))
                             .isPresent())
                     .findFirst()

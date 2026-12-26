@@ -19,10 +19,12 @@ import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarKind;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.pod.SonarTuning;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -55,9 +57,6 @@ public final class Undertow {
     public static final int LAYER = 4;
 
     public static final int ZONE = 3;
-
-    /** The points of the compass from north on, as the wreck locator's keys name them. */
-    private static final List<String> POINTS = List.of("n", "ne", "e", "se", "s", "sw", "w", "nw");
 
     /** The lairs awake in each level. Server thread only. */
     private static final Map<ResourceKey<Level>, List<UndertowFight>> AWAKE = new HashMap<>();
@@ -188,7 +187,8 @@ public final class Undertow {
 
     /**
      * Whether what lies at {@code at} is not yet {@code taker}'s to take: their charter has not driven the Undertow
-     * down. Asking wakes it there and tells them why; where it is awake a little way off, that is where they must go.
+     * down. Asking wakes it there and tells them why; where it is awake a little way off, that is where they must go,
+     * and while one goes down it is said to, and the next to ask wakes it anew.
      * Nobody without a charter can take it, and it does not wake for them. What lies in the Basin and gates the upgrade
      * ladder asks this before it is broken or picked up.
      */
@@ -208,11 +208,15 @@ public final class Undertow {
             return true;
         }
         wake(level, at);
+        UndertowFight fight = awake(level).stream()
+                .min(Comparator.comparingDouble(one -> one.lair().distSqr(at)))
+                .orElseThrow();
+        if (fight.isSinking()) {
+            UndertowFight.tell(taker, Component.translatable("creature.deepcharter.undertow_sinking"));
+            return true;
+        }
         if (near(level, Vec3.atCenterOf(at)).isEmpty()) {
-            awake(level).stream()
-                    .map(UndertowFight::lair)
-                    .min(Comparator.comparingDouble(lair -> lair.distSqr(at)))
-                    .ifPresent(lair -> UndertowFight.tell(taker, elsewhere(at, lair)));
+            UndertowFight.tell(taker, elsewhere(at, fight.lair()));
             return true;
         }
         int pressure = DepthRatings.forLayer(LAYER).orElseThrow().of(RatingAxis.PRESSURE);
@@ -227,11 +231,11 @@ public final class Undertow {
     private static Component elsewhere(BlockPos from, BlockPos lair) {
         int dx = lair.getX() - from.getX();
         int dz = lair.getZ() - from.getZ();
-        int point = Math.floorMod(Math.round(Math.toDegrees(Math.atan2(dx, -dz)) / 45), POINTS.size());
+        String point = WreckLocator.Reading.compassPoint(dx, dz).toLowerCase(Locale.ROOT);
         return Component.translatable(
                 "creature.deepcharter.undertow_elsewhere",
                 Math.round(Math.hypot(dx, dz)),
-                Component.translatable("hud.deepcharter.wreck_locator.point." + POINTS.get(point)));
+                Component.translatable("hud.deepcharter.wreck_locator.point." + point));
     }
 
     /** The coils it has round {@code pod}; 0 for a pod it does not hold. Either side. */

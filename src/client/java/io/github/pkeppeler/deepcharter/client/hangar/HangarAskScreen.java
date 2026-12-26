@@ -53,8 +53,6 @@ abstract class HangarAskScreen extends TerminalViewScreen {
     private Optional<UUID> asking = Optional.empty();
 
     private boolean confirmLocked;
-    /** True from a press until its answer: a double click asks or confirms once. */
-    private boolean pressed;
     /** True when the server may hold a first press from this screen. */
     private boolean mayBeArmed;
     /** Where the line that says how long the second press may still come stands, over the buttons. */
@@ -109,7 +107,6 @@ abstract class HangarAskScreen extends TerminalViewScreen {
     @Override
     protected void update(TerminalView newer) {
         view = newer;
-        pressed = false;
         readAsked();
         rebuildWidgets();
     }
@@ -135,7 +132,7 @@ abstract class HangarAskScreen extends TerminalViewScreen {
         super.removed();
         if (mayBeArmed && !closedByServer() && ClientPlayNetworking.canSend(TerminalActionPayload.TYPE)) {
             mayBeArmed = false;
-            ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), cancel(), new CompoundTag()));
+            pressForEach(cancel(), new CompoundTag());
         }
     }
 
@@ -165,14 +162,13 @@ abstract class HangarAskScreen extends TerminalViewScreen {
         asking = Optional.of(pod);
         boolean confirms = asks(pod);
         confirmLocked = confirms && locked();
+        Identifier action = confirms ? second : first;
         CrtButton button =
                 new CrtButton(x, y, contentRight(MARGIN) - x, BUTTON_HEIGHT, confirms ? confirm : ask, self -> {
                     mayBeArmed = true;
-                    pressed = true;
-                    self.active = false;
-                    send(confirms ? second : first, pod);
+                    press(self, action, named(pod));
                 });
-        button.active = !confirmLocked && !pressed;
+        button.active = !confirmLocked && !awaits(action, named(pod));
         keep(Kept.ASK, button);
     }
 
@@ -180,10 +176,11 @@ abstract class HangarAskScreen extends TerminalViewScreen {
         kept.put(as, addRenderableWidget(button));
     }
 
-    private void send(Identifier action, UUID pod) {
+    /** The args of a press on {@code pod}. */
+    private static CompoundTag named(UUID pod) {
         CompoundTag args = new CompoundTag();
         args.store(HangarTerminal.POD_KEY, UUIDUtil.CODEC, pod);
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, args));
+        return args;
     }
 
     int lineHeight() {
@@ -201,7 +198,7 @@ abstract class HangarAskScreen extends TerminalViewScreen {
      * so they start under it.
      */
     int top() {
-        return refused() ? refusalBottom() + GAP : contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight();
+        return saying() ? refusalBottom() + GAP : contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight();
     }
 
     static String kind(Chassis chassis) {

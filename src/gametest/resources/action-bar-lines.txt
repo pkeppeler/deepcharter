@@ -70,6 +70,7 @@ creature.deepcharter.undertow_ping
 creature.deepcharter.undertow_pulls
 creature.deepcharter.undertow_pulls_pod
 creature.deepcharter.undertow_short
+creature.deepcharter.undertow_sinking
 creature.deepcharter.undertow_stirs
 creature.deepcharter.undertow_struck  27
 creature.deepcharter.undertow_swims
@@ -220,6 +221,13 @@ message.deepcharter.repair.hull_full
 message.deepcharter.repair.launch_fired  2
 message.deepcharter.repair.launch_in_the_way
 message.deepcharter.repair.launch_no_target  48
+message.deepcharter.repair.launch_no_target_water  30
+message.deepcharter.repair.launch_no_floor  48
+message.deepcharter.repair.launch_no_floor_water  30
+message.deepcharter.repair.launch_no_footing
+message.deepcharter.repair.launch_unready
+message.deepcharter.repair.launch_flare_away
+message.deepcharter.repair.launch_decoy_away  45
 message.deepcharter.repair.launch_get_clear  2
 message.deepcharter.repair.launch_roof
 message.deepcharter.repair.launch_too_close
@@ -232,6 +240,7 @@ message.deepcharter.repair.scrape_pod_left
 message.deepcharter.repair.tank_full
 message.deepcharter.repair.teleport_blocked
 message.deepcharter.repair.throw_from_seat
+message.deepcharter.repair.throw_or_fire_from_seat
 message.deepcharter.repair.thrown_charge_down  3
 message.deepcharter.repair.thrown_flare_drowned
 message.deepcharter.repair.wreck
@@ -326,13 +335,15 @@ deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.tug_docked_free
 deepcharter.hangar.tug_free  TUG-0042
 deepcharter.hangar.tug_over_bay  2
+deepcharter.hangar.tug_tow_stuck  9999
 deepcharter.hangar.tug_short  15.40 | 15.40 | Left Control
 deepcharter.hangar.tug_way_home  15.40 | 15.40 | Left Control
 deepcharter.hangar.refusal.write_off_sunk  1,131 | 12,500
 deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
+deepcharter.hangar.refusal.write_off_gone_named  PROSPECTOR-0042
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
-deepcharter.hangar.restored  100
-deepcharter.hangar.restored_with  2,500 | 1 | @item.deepcharter.einsteinium
+deepcharter.hangar.restored  PROSPECTOR-0042 | 100
+deepcharter.hangar.restored_with  PROSPECTOR-0042 | 2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.scrapped  PROSPECTOR-0042
 deepcharter.hangar.write_off_armed  30
 deepcharter.hangar.written_off  2,000
@@ -357,6 +368,7 @@ message.deepcharter.fuel.can_poured_last  10.0
 message.deepcharter.fuel.can_seated  Right Shift
 message.deepcharter.fuel.can_unreadable
 message.deepcharter.fuel.no_can
+message.deepcharter.fuel.reserve_bought
 message.deepcharter.fuel.cannot_pay  180
 message.deepcharter.fuel.coolant_full
 message.deepcharter.fuel.no_coolant_system
@@ -376,7 +388,7 @@ deepcharter.market.refusal.no_room_for_ore  @item.deepcharter.einsteinium
 deepcharter.market.fused  64 | 999 | 999
 deepcharter.market.order_completed  @deepcharter.market.work_order.founders_hands | 5,000
 deepcharter.market.order_delivered  64 | @item.deepcharter.einsteinium | 64
-deepcharter.market.pressed  64 | 999
+deepcharter.market.pressed  64 | 999 | 999
 deepcharter.market.sold  9999 | 999,999
 deepcharter.market.sold_finds  9999 | 99 | 999,999
 deepcharter.market.sold_finds_skipped  9999 | 99 | 999,999 | 3

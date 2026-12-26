@@ -152,6 +152,11 @@ final class UndertowFight {
         return lair;
     }
 
+    /** Whether it has been driven down, and is still on its way. */
+    boolean isSinking() {
+        return phase == Phase.SINKS;
+    }
+
     UndertowBody body() {
         return body;
     }
@@ -738,8 +743,8 @@ final class UndertowFight {
     }
 
     /**
-     * A phase has begun: each person is told what they can do about it, but for those who read it on the pod's gauges,
-     * over which the action bar would lie.
+     * A phase has begun: each person is told what they can do about it, but for those who read it on the pod's gauges
+     * already.
      */
     private void tellOf(List<ServerPlayer> crew, List<PodEntity> pods) {
         for (ServerPlayer player : crew) {
@@ -798,8 +803,8 @@ final class UndertowFight {
     }
 
     /**
-     * Tells {@code player} something in passing: on the action bar, but in the chat for one who reads the pod's gauges,
-     * since the bar would lie across the plate with their warnings.
+     * Tells {@code player} something in passing: on the action bar, but in the chat for one who reads the pod's gauges.
+     * Their eyes are on the plate, the bar has their own charge's countdown, and the chat keeps the count of blows.
      */
     static void tell(ServerPlayer player, Component line) {
         if (player.getVehicle() instanceof PodEntity pod && readsGauges(pod, player)) {
@@ -809,7 +814,7 @@ final class UndertowFight {
             // action-bar: creature.deepcharter.undertow_circles creature.deepcharter.undertow_swims
             // action-bar: creature.deepcharter.undertow_wall creature.deepcharter.undertow_guards
             // action-bar: creature.deepcharter.undertow_no_charter creature.deepcharter.undertow_elsewhere
-            // action-bar: creature.deepcharter.undertow_short
+            // action-bar: creature.deepcharter.undertow_short creature.deepcharter.undertow_sinking
             player.sendOverlayMessage(line);
         }
     }

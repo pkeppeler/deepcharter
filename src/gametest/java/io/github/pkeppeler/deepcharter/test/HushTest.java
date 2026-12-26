@@ -506,6 +506,88 @@ public class HushTest {
                 });
     }
 
+    /** Where the operator's pod stands in the hall, clear of the Badger in its middle, and where its round goes. */
+    private static final double GUNNER_DX = 9;
+
+    private static final double ROUND_DX = -9;
+    private static final double LANE_DZ = 10;
+
+    /**
+     * Seats {@code gunner} alone at the launcher of a Badger in {@code arena} and, once it rests, fires {@code round}
+     * down the lane. Returns where the panel said it lands on the tick it fires, else empty.
+     */
+    private static Optional<Vec3> fireAcross(
+            GameTestHelper helper, HushArena arena, MockPlayer gunner, PodEntity pod, Consumable round) {
+        ServerPlayer operator = gunner.player();
+        if (arena.ticks() == 10) {
+            expect(helper, PodSeats.swap(pod, operator) == PodSeats.Swap.TO_LAUNCHER, "it takes the launcher");
+        } else if (arena.ticks() == 12) {
+            operator.lookAt(EntityAnchorArgument.Anchor.EYES, arena.at(ROUND_DX, LANE_DZ));
+            ChargeLauncher.Aim aim = ChargeLauncher.aim(pod, operator, round);
+            expect(helper, aim.refusal().isEmpty(), "the shot should be allowed: %s", aim);
+            expect(helper, ChargeUse.use(operator, round).consumesAction(), "the %s should fire", round);
+            return Optional.of(aim.at());
+        }
+        return Optional.empty();
+    }
+
+    /** A decoy fired from a pod draws the awake Hush to where it lands, off the pod whose shot it heard first. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aFiredDecoyDrawsItAwayFromThePod(GameTestHelper helper) {
+        MockPlayer[] gunner = {null};
+        PodEntity[] pod = {null};
+        Vec3[] mark = {null};
+        HushArena.start(
+                helper,
+                HushArena.LAUNCHER_HALL,
+                arena -> {
+                    pod[0] = arena.pod(PodRegistry.BADGER, GUNNER_DX, LANE_DZ);
+                    gunner[0] = arena.person("HushGunner", GUNNER_DX, LANE_DZ);
+                    arena.board(gunner[0], pod[0]);
+                    arena.wake();
+                },
+                arena -> {
+                    fireAcross(helper, arena, gunner[0], pod[0], Consumable.THROWN_DECOY)
+                            .ifPresent(at -> mark[0] = at);
+                    if (mark[0] != null && arena.isOver(mark[0], 1.5) && arena.tipOverFloor() < 3) {
+                        DrawSources.removeDecoy(arena.level(), mark[0]);
+                        arena.succeed();
+                    }
+                    expect(
+                            helper,
+                            arena.ticks() < DOWN_TICKS,
+                            "it should come to the decoy, it is at %s",
+                            arena.lobe());
+                });
+    }
+
+    /** A shot from the launcher is a report: the skin over the muzzle ripples, whatever was fired. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aShotFromTheLauncherRipplesTheSkin(GameTestHelper helper) {
+        MockPlayer[] gunner = {null};
+        PodEntity[] pod = {null};
+        HushArena.start(
+                helper,
+                HushArena.LAUNCHER_HALL,
+                arena -> {
+                    pod[0] = arena.pod(PodRegistry.BADGER, GUNNER_DX, LANE_DZ);
+                    gunner[0] = arena.person("HushShot", GUNNER_DX, LANE_DZ);
+                    gunner[0].announceChannel(HushRipplePayload.TYPE);
+                    arena.board(gunner[0], pod[0]);
+                },
+                arena -> {
+                    fireAcross(helper, arena, gunner[0], pod[0], Consumable.THROWN_FLARE);
+                    Vec3 at = arena.at(GUNNER_DX, LANE_DZ);
+                    boolean rippled = gunner[0].payloadsOf(HushRipplePayload.class).stream()
+                            .anyMatch(ripple -> Math.hypot(ripple.x() - at.x, ripple.z() - at.z) < 4);
+                    if (rippled) {
+                        expect(helper, arena.ticks() >= 12, "nothing ripples it before the shot");
+                        arena.succeed();
+                    }
+                    expect(helper, arena.ticks() < 100, "the shot should ripple the skin");
+                });
+    }
+
     /** A saved growth this build cannot read holds nothing down and throws nowhere, and neither does the record. */
     @GameTest(maxTicks = MAX_TICKS)
     public void anUnreadableGrowthHoldsNothingAndThrowsNowhere(GameTestHelper helper) {

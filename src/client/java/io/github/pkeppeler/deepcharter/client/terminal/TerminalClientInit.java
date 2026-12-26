@@ -10,5 +10,6 @@ public final class TerminalClientInit {
     public static void init() {
         TerminalClientRegistry.register();
         SeatedTerminalUse.init();
+        TerminalPresses.init();
     }
 }

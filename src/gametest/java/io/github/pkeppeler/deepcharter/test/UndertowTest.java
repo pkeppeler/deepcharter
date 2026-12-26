@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.UndertowPool;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -658,13 +659,13 @@ public class UndertowTest {
                     Limpets.seed(pod[0], RandomSource.create(luckySeed()));
                     pod[0].setDrilling(true);
                     int ticks = LimpetTuning.DEFAULT.warmTicks() + LimpetTuning.DEFAULT.checkTicks();
-                    // On for this one tick, so that no other test of the batch is met by a mob.
+                    // On for this one tick, in which the test ends: no other test of the batch is met by a mob.
                     MinecraftServer server = pool.level().getServer();
+                    TestCleanups.onFinish(helper, () -> server.getGameRules().set(GameRules.SPAWN_MOBS, false, server));
                     server.getGameRules().set(GameRules.SPAWN_MOBS, true, server);
                     for (int tick = 0; tick < ticks; tick++) {
                         PodEvents.AFTER_TICK.invoker().afterTick(pod[0]);
                     }
-                    server.getGameRules().set(GameRules.SPAWN_MOBS, false, server);
                     pod[0].setDrilling(false);
                     int limpets = pool.level()
                             .getEntities(
@@ -698,6 +699,7 @@ public class UndertowTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void onceDrivenDownItNeverComesBackAtACrewThatWasAway(GameTestHelper helper) {
         MockPlayer[] pilot = {null};
+        MockPlayer[] next = {null};
         CharterId[] charter = {null};
         PodEntity[] pod = {null};
         int[] over = {-1};
@@ -726,6 +728,10 @@ public class UndertowTest {
                                         .computeIfAbsent(UndertowData.TYPE)
                                         .isAwakeAt(GlobalPos.of(pool.level().dimension(), pool.floor())),
                                 "from then on it is not saved as awake");
+                        // Another crew that reaches for what it lay round meanwhile.
+                        next[0] = pool.person("UndertowNext", 3, 3);
+                        pool.found(next[0]);
+                        expect(helper, Undertow.guards(next[0].player(), pool.floor()), "it is not theirs yet");
                         pilot[0].player().setGameMode(GameType.SPECTATOR);
                     }
                     if (over[0] < 0) {
@@ -733,6 +739,8 @@ public class UndertowTest {
                     }
                     int since = pool.ticks() - over[0];
                     if (since == 10) {
+                        expect(helper, told(next[0], "undertow_sinking"), "they are told that it is on its way down");
+                        next[0].leave();
                         pilot[0].player().setGameMode(GameType.SURVIVAL);
                     }
                     Does does = does(pod[0]);
@@ -772,6 +780,8 @@ public class UndertowTest {
                                         .isEmpty(),
                                 "none wakes a lair and a half off");
                         expect(helper, Undertow.guards(back[0].player(), beside), "it guards there too");
+                        BlockPos west = pool.floor().offset(-(int) (1.5 * TUNING.lairBlocks()), 0, 0);
+                        expect(helper, Undertow.guards(back[0].player(), west), "and on the other side");
                         expect(helper, does(pod[0]) == Does.STIRS, "it stirs, it %s", does(pod[0]));
                         Undertow.forget(pool.level(), middle);
                         expect(helper, pool.body().isEmpty() && does(pod[0]) == Does.NOTHING, "the server stops");
@@ -790,9 +800,11 @@ public class UndertowTest {
                                 .toList();
                         expect(
                                 helper,
-                                way.size() == 1
-                                        && way.getFirst().toString().startsWith("108 ")
-                                        && way.getFirst().toString().contains("point.w"),
+                                way.size() == 2
+                                        && way.stream()
+                                                .allMatch(one -> one.toString().startsWith("108 "))
+                                        && way.getFirst().toString().contains("point.w'")
+                                        && way.getLast().toString().contains("point.e'"),
                                 "they are told how far and which way it is awake, got %s",
                                 way);
                         pool.succeed();
@@ -875,8 +887,9 @@ public class UndertowTest {
     private static boolean aimsAt(PodEntity pod, ServerPlayer operator, Vec3 mark) {
         Aim to = Aim.from(operator.getEyePosition(), mark);
         operator.setYRot(to.yaw());
-        for (float up = 0; up < 60; up += 2) {
-            operator.setXRot(to.pitch() - up);
+        // From the floor before it up: a flat shot flies over where it lies, a short one needs an arc.
+        for (float up = -40; up < 60; up += 2) {
+            operator.setXRot(Math.min(90, to.pitch() - up));
             ChargeLauncher.Aim aim = ChargeLauncher.aim(pod, operator, Consumable.DYNAMITE);
             if (aim.refusal().isEmpty()
                     && aim.at().distanceTo(mark) < TUNING.will().blastReach() - 1) {

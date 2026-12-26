@@ -7,6 +7,7 @@ The markers are the shipped ones, unless a tree brings its own list. A dry run o
 Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py log
 """
+import functools
 import gzip
 import subprocess
 import unittest
@@ -103,8 +104,7 @@ CASES = {
 }
 
 
-def outcome(label: str) -> gate_batch.Result:
-    return gate_batch.result(f"{__name__}/{label}")
+outcome = functools.partial(gate_batch.outcome, __name__)
 
 
 # What only a line that means a fault is told: fix it, or list it.
