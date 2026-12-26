@@ -48,6 +48,21 @@ same "runs ./gradlew runGameTest" "$(cat "$work/args")" runGameTest
 same "runs from the repo root of the script" "$(cat "$work/cwd")" "$(cd "$repo" && pwd -P)"
 same "sets the filter and keeps the literal *" "$(opts)" "$(want 'pod_drill_test*')"
 
+run --reverse 'pod_drill_test*'
+check "--reverse succeeds" "$status"
+same "--reverse runs the suite in reverse name order" "$(cat "$work/args")" "runGameTest -PgametestOrder=reverse"
+same "--reverse keeps the filter" "$(opts)" "$(want 'pod_drill_test*')"
+
+rm -f "$work/args"
+run --reverse
+check "--reverse without a filter is a usage error" "$((status == 2 ? 0 : 1))"
+run 'pod_drill_test*' --reverse
+check "--reverse after the filter is a usage error" "$((status == 2 ? 0 : 1))"
+run --client --reverse
+check "--client takes no --reverse" "$((status == 2 ? 0 : 1))"
+started=0; [[ -e $work/args ]] && started=1
+check "a refused --reverse never starts gradle" "$started"
+
 run 'pod_drill_test_basic'
 same "full id is passed through" "$(opts)" "$(want pod_drill_test_basic)"
 
