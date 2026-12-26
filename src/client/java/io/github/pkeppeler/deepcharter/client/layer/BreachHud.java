@@ -77,11 +77,16 @@ public final class BreachHud {
                 });
     }
 
+    /** Where the altimeter stands on a GUI {@code guiWidth} x {@code guiHeight}, unshaken; empty when it is not drawn. */
+    public static Optional<HudKeepClear.Rect> altimeterBox(Minecraft client, int guiWidth, int guiHeight) {
+        return reading(client, guiWidth, guiHeight, new BreachEffects.Offset(0, 0))
+                .map(Reading::box);
+    }
+
     /** The altimeter, wherever the breach's shake can put it. */
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        reading(client, guiWidth, guiHeight, new BreachEffects.Offset(0, 0))
-                .ifPresent(reading ->
-                        into.add(reading.box().grow(BreachLook.current().jitterPixels())));
+        altimeterBox(client, guiWidth, guiHeight)
+                .ifPresent(box -> into.add(box.grow(BreachLook.current().jitterPixels())));
     }
 
     public static void extractAltimeter(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {

@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.client.theme.BreachLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -116,12 +117,7 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
                     true);
         });
         ClientWait.lightSettled(
-                context,
-                singleplayer.getServer(),
-                LimpetScene.LAYER,
-                LimpetScene.X,
-                LimpetScene.Z,
-                LimpetScene.HALF);
+                context, singleplayer.getServer(), LimpetScene.LAYER, LimpetScene.X, LimpetScene.Z, LimpetScene.HALF);
         ClientWait.arrived(context, singleplayer.getServer());
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -187,9 +183,7 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
         List<String> drawn = drawn(client).stream().map(DrawnText.Drawn::text).toList();
         List<String> lines =
                 readout(client).stream().map(line -> line.text().getString()).toList();
-        return drawn.equals(lines)
-                ? List.of()
-                : List.of(where + "the readout " + lines + " is drawn as " + drawn);
+        return drawn.equals(lines) ? List.of() : List.of(where + "the readout " + lines + " is drawn as " + drawn);
     }
 
     /**
@@ -203,6 +197,10 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
         HudKeepClear.Rect chat = ChatKeepsClear.showing(client, height).orElseThrow();
         List<HudKeepClear.Rect> parts = HudKeepClear.rects(client, width, height).stream()
                 .filter(part -> part.what().equals("altimeter") || part.what().equals("scanner panel"))
+                // The altimeter's rect holds the breach's shake too; here it stands still.
+                .map(part -> part.what().equals("altimeter")
+                        ? part.grow(-BreachLook.current().jitterPixels())
+                        : part)
                 .toList();
         List<String> problems = new ArrayList<>();
         List<DrawnText.Drawn> drawn = drawn(client);
@@ -214,12 +212,9 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
             if (box.right() > width || box.bottom() > height) {
                 problems.add(where + "\"" + text.text() + "\" at " + box + " leaves the screen");
             }
-            // An open chat leaves one row, beside the altimeter, which it is drawn over itself.
-            if (!(client.gui.screen() instanceof ChatScreen)) {
-                parts.stream()
-                        .filter(box::overlaps)
-                        .forEach(part -> problems.add(where + "\"" + text.text() + "\" is over " + part));
-            }
+            parts.stream()
+                    .filter(box::overlaps)
+                    .forEach(part -> problems.add(where + "\"" + text.text() + "\" is over " + part));
         }
         List<String> texts = drawn.stream().map(DrawnText.Drawn::text).toList();
         List<PodStatusHud.Line> ranked = readout(client).stream()
@@ -230,7 +225,8 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
         for (PodStatusHud.Line warning : ranked) {
             boolean shown = texts.contains(warning.text().getString());
             if (shown && left) {
-                problems.add(where + "\"" + warning.text().getString() + "\" shows while a more urgent one is left out");
+                problems.add(
+                        where + "\"" + warning.text().getString() + "\" shows while a more urgent one is left out");
             }
             left |= !shown;
         }
@@ -249,7 +245,8 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
     }
 
     private static String size(Minecraft client) {
-        return client.getWindow().getGuiScaledWidth() + " x " + client.getWindow().getGuiScaledHeight();
+        return client.getWindow().getGuiScaledWidth() + " x "
+                + client.getWindow().getGuiScaledHeight();
     }
 
     private static List<DrawnText.Drawn> drawn(Minecraft client) {
@@ -274,7 +271,8 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
 
     private static List<String> keys(Minecraft client) {
         return readout(client).stream()
-                .map(line -> line.text().getContents() instanceof TranslatableContents contents ? contents.getKey() : "")
+                .map(line ->
+                        line.text().getContents() instanceof TranslatableContents contents ? contents.getKey() : "")
                 .toList();
     }
 }
