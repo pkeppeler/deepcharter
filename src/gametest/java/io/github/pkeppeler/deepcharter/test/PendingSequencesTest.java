@@ -68,8 +68,8 @@ public class PendingSequencesTest {
     }
 
     /**
-     * Fails by design: it succeeds with its sequence unfinished. {@link #theRunnerFailsASuccessWithAnUnfinishedSequence}
-     * reads it.
+     * Fails by design: it succeeds with its sequence unfinished.
+     * {@link #theRunnerFailsASuccessWithAnUnfinishedSequence} reads it.
      */
     @GameTest(environment = ENVIRONMENT, required = false)
     public void subjectAnUnfinishedSequence(GameTestHelper helper) {
@@ -78,7 +78,7 @@ public class PendingSequencesTest {
         helper.succeed();
     }
 
-    /** The runner's own hook, end to end: nothing here calls the verdict, so the subject fails only through the hook. */
+    /** The runner's own hook, end to end: nothing here calls the verdict, so only the hook can fail the subject. */
     @GameTest(environment = ENVIRONMENT)
     public void theRunnerFailsASuccessWithAnUnfinishedSequence(GameTestHelper helper) {
         helper.succeedWhen(() -> {
