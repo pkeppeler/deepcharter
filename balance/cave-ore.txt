@@ -560,11 +560,11 @@ once geode_fields rows 27200
 once geode_fields bored 22208
 once geode_fields caves 141
 once geode_fields flown 24411
-once geode_fields gas bored 6766
+once geode_fields gas bored 6767
 once geode_fields gas taking 41
-once geode_fields lava bored 10158
+once geode_fields lava bored 10160
 once geode_fields lava taking 235
-once geode_fields lava blocks bored 16696
+once geode_fields lava blocks bored 16698
 once geode_fields lava blocks taking 240
 once geode_fields slabs taking 8306
 once geode_fields falls 125
@@ -583,7 +583,7 @@ once singing_halls gas bored 2535
 once singing_halls gas taking 540
 once singing_halls lava bored 2980
 once singing_halls lava taking 2852
-once singing_halls lava blocks bored 8562
+once singing_halls lava blocks bored 8558
 once singing_halls lava blocks taking 3773
 once singing_halls slabs taking 32140
 once singing_halls falls 380
