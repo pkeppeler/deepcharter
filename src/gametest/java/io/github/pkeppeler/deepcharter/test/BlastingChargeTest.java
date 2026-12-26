@@ -73,13 +73,12 @@ public class BlastingChargeTest {
      */
     private static void scene(
             GameTestHelper helper, int x, Consumer<ServerLevel> build, Consumer<PodEntity> afterSet, Verify verify) {
-        scene(helper, x, build, pod -> {}, afterSet, level -> {}, verify);
+        scene(helper, x, build, pod -> {}, afterSet, verify);
     }
 
     /**
      * As {@link #scene(GameTestHelper, int, Consumer, Consumer, Verify)}, with {@code beforeSet} run on the resting pod
-     * just before the charge is set, and {@code atBlast} on the tick the charge blows, after the pod's tick blasted and
-     * before a later tick lets a fluid flow into what it cleared (#1530).
+     * just before the charge is set.
      */
     private static void scene(
             GameTestHelper helper,
@@ -87,7 +86,6 @@ public class BlastingChargeTest {
             Consumer<ServerLevel> build,
             Consumer<PodEntity> beforeSet,
             Consumer<PodEntity> afterSet,
-            Consumer<ServerLevel> atBlast,
             Verify verify) {
         ServerLevel level = TestLayers.level(helper, 1);
         MockPlayer pilot = MockPlayers.join(helper, "charge-" + x);
@@ -111,17 +109,8 @@ public class BlastingChargeTest {
             }
         });
         int[] setAt = {-1};
-        boolean[] blown = {false};
         float[] hull = new float[1];
         TestTicks.each(helper, () -> {
-            // A test tick runs after the levels' fluid ticks and entity ticks, so the tick the Company rock under the
-            // pod is first seen gone is the blast's own: no fluid has moved since.
-            if (setAt[0] >= 0
-                    && !blown[0]
-                    && level.getBlockState(cell(x, -1, 0)).isAir()) {
-                blown[0] = true;
-                atBlast.accept(level);
-            }
             if (pod[0] == null || !pod[0].onGround()) {
                 return;
             }
@@ -149,7 +138,7 @@ public class BlastingChargeTest {
                 throw failure(helper, "the charge blew %d ticks early", TUNING.chargeFuseTicks() - burned);
             }
             if (burned >= TUNING.chargeFuseTicks() + 2) {
-                if (!blown[0]) {
+                if (!level.getBlockState(cell(x, -1, 0)).isAir()) {
                     throw failure(helper, "the fuse ran out and the Company rock under the pod is still there");
                 }
                 verify.check(helper, level, pod[0], pilot, hull[0]);
@@ -230,7 +219,9 @@ public class BlastingChargeTest {
                     level.setBlock(cell(x, -1, -1), Blocks.BEDROCK.defaultBlockState(), 2);
                     level.setBlock(cell(x - 1, -1, -1), LayerBlocks.BREACH_CRUST.defaultBlockState(), 2);
                     level.setBlock(cell(x - 1, -2, 0), LayerBlocks.GRAINED_CRUST.defaultBlockState(), 2);
-                    level.setBlock(cell(x, -2, -1), Blocks.LAVA.defaultBlockState(), 2);
+                    // Lava never flows up, and bedrock stands between: it cannot reach the pocket's cell (#1530).
+                    level.setBlock(cell(x, BOTTOM, 0), Blocks.LAVA.defaultBlockState(), 2);
+                    level.setBlock(cell(x, BOTTOM + 1, 0), Blocks.BEDROCK.defaultBlockState(), 2);
                     level.setBlock(
                             cell(x, -2, 0), HazardBlocks.GAS_POCKET.defaultBlockState(), 2); // a corner of the volume
                     level.setBlock(
@@ -238,9 +229,8 @@ public class BlastingChargeTest {
                 },
                 pod -> {},
                 pod -> pod.setPos(pod.getX() + FAR, pod.getY(), pod.getZ()),
-                // Read on the blast's tick: the lava beside the pocket may flow into its cell on any later one (#1530).
-                level -> expectAir(helper, level, cell(x, -2, 0), "the gas pocket goes with the blast"),
                 (helper2, level, pod, pilot, hull) -> {
+                    expectAir(helper2, level, cell(x, -2, 0), "the gas pocket goes with the blast");
                     ChargeUse.expectBlock(helper2, level, cell(x - 1, -2, -1), Blocks.OAK_PLANKS, "planks");
                     ChargeUse.expectBlock(helper2, level, cell(x - 1, -1, 0), SlagBrick.BLOCK, "a slag brick");
                     ChargeUse.expectBlock(helper2, level, cell(x, -1, -1), Blocks.BEDROCK, "bedrock");
@@ -248,7 +238,9 @@ public class BlastingChargeTest {
                             helper2, level, cell(x - 1, -1, -1), LayerBlocks.BREACH_CRUST, "breach crust");
                     ChargeUse.expectBlock(
                             helper2, level, cell(x - 1, -2, 0), LayerBlocks.GRAINED_CRUST, "grained crust (#1022)");
-                    ChargeUse.expectBlock(helper2, level, cell(x, -2, -1), Blocks.LAVA, "lava");
+                    ChargeUse.expectBlock(helper2, level, cell(x, BOTTOM, 0), Blocks.LAVA, "lava");
+                    ChargeUse.expectBlock(
+                            helper2, level, cell(x, BOTTOM + 1, 0), Blocks.BEDROCK, "bedrock over the lava");
                     ChargeUse.expectBlock(
                             helper2, level, cell(x + 1, -2, 0), Blocks.STONE, "a pocket in the blast vents no more");
                 });
@@ -294,7 +286,6 @@ public class BlastingChargeTest {
                     ChargeUse.refuseAtGuardThenClearIt(helper, pod, Consumable.BLASTING_CHARGE, guard[0]);
                 },
                 pod -> {},
-                level -> {},
                 (helper2, level, pod, pilot, hull) -> {
                     ChargeUse.expectSurvivedBlastAndDrop(helper2, pod, hull, guard[0], FLOOR + BOTTOM);
                 });
@@ -336,7 +327,6 @@ public class BlastingChargeTest {
                     ChargeUse.refuseAtGuardThenClearIt(helper, pod, Consumable.BLASTING_CHARGE, guard[0]);
                 },
                 pod -> {},
-                level -> {},
                 (helper2, level, pod, pilot, hull) -> {
                     // The ore's share is on no gauge, so the refusal names it (#1686).
                     String refusal = Component.translatable(
