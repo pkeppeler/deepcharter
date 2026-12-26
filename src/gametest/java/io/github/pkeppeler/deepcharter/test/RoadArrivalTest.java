@@ -34,6 +34,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoadLamps;
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -237,7 +238,7 @@ public class RoadArrivalTest {
         });
     }
 
-    @GameTest(environment = "deepcharter-test:road_pool", maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void nineCrewMembersAtThePoolEachGetANearlyDryMoleOfTheirOwn(GameTestHelper helper) {
         HaulRoad road = road(helper);
         ServerLevel level = server(helper).overworld();
@@ -322,7 +323,7 @@ public class RoadArrivalTest {
         throw failure(helper, "the Mole %s is not in the world", id);
     }
 
-    @GameTest(environment = "deepcharter-test:road_pool", maxTicks = MAX_TICKS)
+    @GameTest(environment = SharedEnvironments.ROAD_POOL, maxTicks = MAX_TICKS)
     public void theSpareFuelOfAPoolMoleComesWhenItsMoleReachesTheLitTown(GameTestHelper helper) {
         HaulRoad road = road(helper);
         ServerLevel level = server(helper).overworld();
