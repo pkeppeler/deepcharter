@@ -140,7 +140,7 @@ public final class Terminals {
                     SAID.remove(player);
                     // A page holds a button until its press is answered, so a press that failed is answered too.
                     try {
-                        sendView(player, pos, granted, TerminalView::silenced);
+                        sendView(player, pos, granted, view -> view.answering(Optional.empty()));
                     } catch (RuntimeException unsent) {
                         failed.addSuppressed(unsent);
                     }

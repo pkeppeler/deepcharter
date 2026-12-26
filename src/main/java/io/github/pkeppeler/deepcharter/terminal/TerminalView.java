@@ -136,9 +136,12 @@ public record TerminalView(
         return answering(Optional.of(said));
     }
 
-    /** This view with nothing said of the press: for a page other than the one that was pressed. */
+    /**
+     * This view for a page other than the one that was pressed: without what a done press said. A refusal stays, since
+     * that page covers the action bar.
+     */
     public TerminalView silenced() {
-        return answering(Optional.empty());
+        return answer instanceof Answer.Refused ? this : answering(Optional.empty());
     }
 
     /** This view as the answer to a press refused with {@code line}. */

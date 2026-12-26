@@ -70,6 +70,7 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
             aClosedPageLeavesItToTheActionBar(context, places);
             aPageOpenedSinceThePressDoesNotSayIt(context, places);
             anAnswerIsNotDrawnOnAPageThatPressedSince(context, places);
+            aRefusalStaysOnAPageOpenedSinceThePress(context, places);
             context.setScreen(() -> null);
         }
     }
@@ -129,6 +130,25 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
                 client -> actionBar(client).startsWith("Tug "),
                 client -> "the action bar says '" + actionBar(client) + "'");
         require(line(context).isEmpty(), "the page that pressed since says " + line(context));
+    }
+
+    /** A refusal comes to the page open at its answer, one opened since the press included: it covers the bar. */
+    private static void aRefusalStaysOnAPageOpenedSinceThePress(
+            ClientGameTestContext context, DoneScene.Places places) {
+        DoneScene.open(context, places.console());
+        context.runOnClient(client -> {
+            // No wreck is in reach now, so this is refused.
+            TerminalScreens.press(new TerminalActionPayload(
+                    places.console(), Optional.empty(), HangarTerminal.RESTORE_WRECK, new CompoundTag()));
+            TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
+            client.gui.setScreen(TerminalScreens.create(pressed.view()));
+        });
+        ClientWait.until(
+                context,
+                "the refusal on the page opened since",
+                client -> client.gui.screen() instanceof TerminalViewScreen open
+                        && open.refusal().isPresent(),
+                RefusalScene::said);
     }
 
     /** Presses {@code button}, and waits for {@code words} on the page, which the action bar does not get too. */

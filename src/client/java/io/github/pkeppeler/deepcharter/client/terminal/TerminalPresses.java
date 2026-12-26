@@ -41,7 +41,10 @@ final class TerminalPresses {
                 : UNANSWERED.removeFirst().page();
     }
 
-    /** A page was opened anew: what was sent from one before it holds no button of this one. */
+    /**
+     * A page was opened anew: what was sent from one before it holds no button of this one. No press can overtake this:
+     * no page asks for a terminal, which is opened from the world with no page up.
+     */
     static void opened() {
         UNANSWERED.clear();
     }
