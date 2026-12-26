@@ -248,8 +248,7 @@ public final class WreckLocator {
      */
     private static boolean onAnotherCrewsCable(ServerLevel level, Optional<CharterId> own, PodEntity wreck) {
         return PodTowing.towerId(wreck)
-                // entity-query: a tower that is not loaded has no crew to read, so the wreck is shown, and that gates
-                // nothing
+                // entity-query: a tower that is not loaded has no crew to read, and showing the wreck gates nothing
                 .map(level::getEntity)
                 .filter(tower -> tower instanceof PodEntity pod
                         && whose(
