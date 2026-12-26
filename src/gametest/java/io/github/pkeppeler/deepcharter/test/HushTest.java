@@ -985,31 +985,38 @@ public class HushTest {
     /** A step out of its reach and back buys no new grace: who does so again and again is crushed all the same. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aSlippedGripGoesOnFromWhereItWas(GameTestHelper helper) {
+        int stretch = TUNING.hold().graceTicks() * 2 / 3;
         int[] slips = {0};
-        boolean[] was = {true};
         int[] heldFor = {0};
-        // Asked each tick: a fed person heals again.
-        boolean[] hurt = {false};
+        int[] freeFor = {0};
+        boolean[] out = {false};
         whenHeld(helper, 23, "HushSlipper", (arena, walker, since) -> {
-            boolean held = Hush.isHeld(walker.player());
-            slips[0] += was[0] && !held ? 1 : 0;
-            was[0] = held;
-            arena.pace(walker.player(), 8, since % 26 < 20 ? 0 : 6);
-            hurt[0] |= walker.player().getHealth() < walker.player().getMaxHealth();
+            var person = walker.player();
+            boolean held = Hush.isHeld(person);
+            slips[0] += heldFor[0] > 0 && !held ? 1 : 0;
             heldFor[0] = held ? heldFor[0] + 1 : 0;
+            freeFor[0] = held ? 0 : freeFor[0] + 1;
+            // Out of its reach before the grace is over, and back as soon as it has slipped.
+            out[0] = held ? heldFor[0] >= stretch : out[0] && freeFor[0] < 3;
+            arena.pace(person, 8, out[0] ? 6 : 0);
+            expect(
+                    helper,
+                    heldFor[0] < TUNING.hold().graceTicks(),
+                    "no single hold may last the grace, this one is %d ticks",
+                    heldFor[0]);
             if (heldFor[0] >= 3) {
                 expect(
                         helper,
-                        walker.player().getAttributeValue(Attributes.MOVEMENT_SPEED) < 0.05f
-                                && !walker.player().hasEffect(OreRegistry.OVERBURDENED),
+                        person.getAttributeValue(Attributes.MOVEMENT_SPEED) < 0.05f
+                                && !person.hasEffect(OreRegistry.OVERBURDENED),
                         "the held are slow, %s, and are not told that it is a load",
-                        walker.player().getAttributeValue(Attributes.MOVEMENT_SPEED));
+                        person.getAttributeValue(Attributes.MOVEMENT_SPEED));
             }
-            if (since == 130) {
-                expect(helper, slips[0] >= 3, "it should have slipped off them %d times", slips[0]);
-                expect(helper, hurt[0], "five holds of 20 ticks should have hurt");
+            if (person.getHealth() < person.getMaxHealth()) {
+                expect(helper, slips[0] > 0, "it should have slipped off them before it hurt");
                 arena.succeed();
             }
+            expect(helper, since < 300, "after %d slips they are still unhurt", slips[0]);
         });
     }
 
