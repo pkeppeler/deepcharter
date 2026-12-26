@@ -372,7 +372,7 @@ public final class TransmissionHud {
         return width * height;
     }
 
-    /** Where every line of {@code panel} goes: the header and the body down from its top, the footer up from its bottom. */
+    /** Where each line of {@code panel} goes: header and body down from its top, the footer up from its bottom. */
     private static Lines lines(Font font, Panel panel) {
         CrtTuning tuning = CrtTuning.current();
         int padding = tuning.padding();

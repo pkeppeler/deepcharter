@@ -67,13 +67,12 @@ import org.jspecify.annotations.Nullable;
  * held item's name step aside where the panel has no other room. Once placed, the panel holds its place while it is
  * clear. The founding's welcome, t01, is the panel a new pilot meets first, and the longest of the opening ones.
  *
- * <p>#1128: every body the game ships lies inside its panel, header and footer included, and the panel leaves clear
- * every part of the HUD drawn in two scenes, on the narrow GUIs: on foot (vanilla's hotbar and status rows, the suit
- * gauge, the objective and waypoint lines, the altimeter) and in the pilot's seat of a Mole with a scanner (the
- * cockpit, the account line, the hotbar, the held item's name). Not drawn in either, so not checked: the sink plate, the
- * pod's status block, the second seat's sonar and the third seat's operator panel, the wreck locator, the block and
- * placement readouts, toasts, the charter sidebar and the top margin; nor vanilla's action bar row, titles, boss bar
- * and chat.
+ * <p>#1128: every body the game ships lies inside its panel, header and footer too, and the panel leaves clear every
+ * part of the HUD drawn in two scenes, on the narrow GUIs: on foot (vanilla's hotbar and status rows, the suit gauge,
+ * the objective and waypoint lines, the altimeter) and in the pilot's seat of a Mole with a scanner (the cockpit, the
+ * account line, the hotbar, the held item's name). Not drawn in either, so not checked: the sink plate, the pod's
+ * status block, the second seat's sonar and the third seat's operator panel, the wreck locator, the block and placement
+ * readouts, toasts, the charter sidebar and the top margin; nor vanilla's action bar row, titles, boss bar and chat.
  */
 public class TransmissionClearOfCockpitClientTest implements FabricClientGameTest {
     /** High in layer 1, far above the signal decay near its floor. */
