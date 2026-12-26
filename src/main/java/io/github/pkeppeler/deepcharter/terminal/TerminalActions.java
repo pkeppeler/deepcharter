@@ -42,7 +42,10 @@ public final class TerminalActions {
                 type, action, context -> PodPick.served(context.player(), context.pos(), context.charter()), handler);
     }
 
-    /** As {@link #registerOnPod(TerminalType, Identifier, TerminalAction)}, for a page that shows the pod {@code target} finds. */
+    /**
+     * As {@link #registerOnPod(TerminalType, Identifier, TerminalAction)}, for a page that shows the pod {@code target}
+     * finds.
+     */
     public static void registerOnPod(
             TerminalType type,
             Identifier action,
