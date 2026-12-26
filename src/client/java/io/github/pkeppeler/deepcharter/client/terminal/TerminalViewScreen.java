@@ -19,11 +19,12 @@ import net.minecraft.network.chat.Component;
  * A terminal's page. It takes a newer view of its terminal without being replaced, so a text field or a scroll
  * position in it survives the server's answer to an action.
  *
- * <p>It draws why a press was refused ({@link TerminalView#refusal}, #2431), since the page covers the action bar: in
- * the refusal colour, on up to {@link #REFUSAL_ROWS} rows right under the header, in place of the greeting, so that
- * nothing moves. It stands until the next answer that refuses nothing, or until the page turns ({@link #turnPage}).
- * Every page keeps that room: what it draws under the greeting starts at {@link #refusalBottom} or lower, and what it
- * draws itself in the greeting's place gives way while {@link #refused}.
+ * <p>It draws what the server says of a press, since the page covers the action bar: why it was refused
+ * ({@link TerminalView#refusal}, #2431) in the refusal colour, or what it did ({@link TerminalView#said}, #2534) in the
+ * page's own. The line stands on up to {@link #REFUSAL_ROWS} rows right under the header, in place of the greeting, so
+ * that nothing moves, until the next answer or until the page turns ({@link #turnPage}). Every page keeps that room:
+ * what it draws under the greeting starts at {@link #refusalBottom} or lower, and what it draws itself in the greeting's
+ * place gives way while {@link #saying}.
  */
 public abstract class TerminalViewScreen extends CrtScreen {
     /** The rows a refusal may take. */
@@ -36,6 +37,7 @@ public abstract class TerminalViewScreen extends CrtScreen {
     protected TerminalView view;
     private final int margin;
     private Optional<Component> refusal = Optional.empty();
+    private Optional<TerminalView.Said> done = Optional.empty();
     /** The row that was pressed, while the pointer stays on it: its tip keeps off the refusal. */
     private Optional<AboutTip.Rect> pressed = Optional.empty();
     /** True until the first frame after an answer, which notes the row under the pointer as the pressed one. */
@@ -79,6 +81,7 @@ public abstract class TerminalViewScreen extends CrtScreen {
     /** Shows {@code newer}, the server's answer. Only called after {@link #accepts} returned true. */
     public final void take(TerminalView newer) {
         refusal = newer.refusal();
+        done = newer.said();
         answered = true;
         update(newer);
     }
@@ -92,9 +95,10 @@ public abstract class TerminalViewScreen extends CrtScreen {
     /** The typewriter of the screen's text. A client test waits for it to finish before it reads the screen. */
     public abstract Typewriter typewriter();
 
-    /** Shows another sheet or entry of this page: what was refused on the last one is left behind. */
+    /** Shows another sheet or entry of this page: what was said on the last one is left behind. */
     protected final void turnPage() {
         refusal = Optional.empty();
+        done = Optional.empty();
         rebuildWidgets();
     }
 
@@ -104,8 +108,15 @@ public abstract class TerminalViewScreen extends CrtScreen {
         return refusal;
     }
 
-    protected final boolean refused() {
-        return refusal.isPresent();
+    /** Whether a line of the server's stands in the greeting's place. */
+    protected final boolean saying() {
+        return line().isPresent();
+    }
+
+    /** The line that stands, if one does: a refusal, or what a press did, in the form that fits the rows. */
+    // test-seam: the client tests read which line a page says without drawing a frame
+    public final Optional<Component> line() {
+        return refusal.or(() -> done.map(said -> refusalFit(said.page()).over() <= 0 ? said.page() : said.bar()));
     }
 
     /**
@@ -159,14 +170,14 @@ public abstract class TerminalViewScreen extends CrtScreen {
     /** The greeting, unless a refusal stands in its place: the text under it stays where it is. */
     @Override
     protected int drawTypewriter(GuiGraphicsExtractor graphics, Typewriter writer, int x, int y, int wrapWidth) {
-        return refused()
+        return saying()
                 ? typewriterBottom(writer, y, wrapWidth)
                 : super.drawTypewriter(graphics, writer, x, y, wrapWidth);
     }
 
     @Override
     protected final Optional<AboutTip.Rect> saidRoom() {
-        return refusal.map(line -> refusalRoom());
+        return line().map(line -> refusalRoom());
     }
 
     /** The row just pressed keeps its tip off the refusal; a row the player points at next may cover it. */
@@ -182,20 +193,17 @@ public abstract class TerminalViewScreen extends CrtScreen {
             pressed = answered ? pointed : Optional.empty();
             answered = false;
         }
-        refusal.ifPresent(line -> {
+        int colour = refusal.isPresent()
+                ? CrtTuning.current().refusalColor()
+                : CrtTuning.current().phosphorColor();
+        line().ifPresent(line -> {
             List<String> rows = refusalRows(line);
             Optional<Component> kept = rows.size() == 1 ? keptOfGreeting() : Optional.empty();
             // One row alone stands in the middle of the room, about where the greeting does.
             int y = refusalTop()
                     + (rows.size() == 1 && kept.isEmpty() ? (refusalBottom() - refusalTop() - font.lineHeight) / 2 : 0);
             for (String row : rows) {
-                CrtDraw.glowText(
-                        graphics,
-                        font,
-                        row,
-                        contentLeft(margin),
-                        y,
-                        CrtTuning.current().refusalColor());
+                CrtDraw.glowText(graphics, font, row, contentLeft(margin), y, colour);
                 y += font.lineHeight;
             }
             int below = y;

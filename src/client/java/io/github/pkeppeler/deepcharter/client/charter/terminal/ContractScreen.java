@@ -639,7 +639,7 @@ public final class ContractScreen extends TerminalViewScreen {
         }
         int textY = crewShown ? greetingY() : statusY();
         // The crew list's lines stand in the greeting's place, so they give way to a refusal as it does.
-        boolean givesWay = crewShown && refused();
+        boolean givesWay = crewShown && saying();
         if (!givesWay) {
             CrtDraw.glowText(
                     graphics, font, statusLine().getString(), contentLeft(MARGIN), textY, tuning.phosphorColor());

@@ -37,7 +37,8 @@ public final class TerminalScreens {
 
     /**
      * Shows {@code view}: updates the open screen if it accepts the view, or opens a new one. The answer to a press
-     * opens none: its page was closed meanwhile. Call on the client thread.
+     * opens none: its page was closed meanwhile, and what it says it did goes to the action bar. Call on the client
+     * thread.
      */
     static void show(TerminalView view) {
         Minecraft client = Minecraft.getInstance();
@@ -47,7 +48,13 @@ public final class TerminalScreens {
         }
         if (view.opens()) {
             client.gui.setScreen(create(view));
+            return;
         }
+        // action-bar: deepcharter.hangar.moved deepcharter.hangar.moved.back deepcharter.hangar.moved.capped
+        // action-bar: deepcharter.hangar.tug_bought deepcharter.hangar.tug_free deepcharter.hangar.restored
+        // action-bar: deepcharter.hangar.restored_with deepcharter.market.pressed
+        // action-bar: message.deepcharter.fuel.reserve_bought
+        view.said().ifPresent(said -> client.gui.hud.setOverlayMessage(said.bar(), false));
     }
 
     /** Closes the page of the terminal at {@code pos}, if it is open. Call on the client thread. */
