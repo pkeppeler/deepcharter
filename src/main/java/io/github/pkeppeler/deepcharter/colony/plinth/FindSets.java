@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
@@ -255,7 +256,7 @@ public final class FindSets {
     private static boolean gone(MinecraftServer server, GlobalPos pos) {
         ServerLevel level = server.getLevel(pos.dimension());
         return level != null
-                && level.isLoaded(pos.pos())
+                && LoadedBlocks.isLoaded(level, pos.pos())
                 && !(level.getBlockEntity(pos.pos()) instanceof PlinthBlockEntity);
     }
 

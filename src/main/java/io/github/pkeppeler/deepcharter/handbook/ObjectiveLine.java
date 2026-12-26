@@ -479,7 +479,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             ServerLevel level = server.overworld();
             // Every block's chunk, since the box may lie over more than one.
             return BlockPos.betweenClosedStream(road.veinBox())
-                    .allMatch(pos -> level.isLoaded(pos)
+                    .allMatch(pos -> LoadedBlocks.isLoaded(level, pos)
                             && OreRegistry.typeOf(level.getBlockState(pos).getBlock())
                                     .isEmpty());
         }

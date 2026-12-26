@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.scanner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -36,10 +37,34 @@ public record LoadedBlocks(Level level) implements BlockGetter {
         return isLoaded(level, pos);
     }
 
-    /** True when the chunk holding {@code pos} is loaded. */
+    /**
+     * True when the chunk holding {@code pos} is there to read now. It may answer no a moment before it answers yes, so
+     * code that acts once and never looks again asks {@link LateGround} instead.
+     */
     public static boolean isLoaded(Level level, BlockPos pos) {
-        return level.getChunkSource()
-                .hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        return isLoaded(level, SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+    }
+
+    /**
+     * As {@link #isLoaded(Level, BlockPos)}, for a chunk. On a server {@code hasChunk} and {@code Level.isLoaded} say
+     * yes as soon as a chunk is asked for, and the read that follows holds the server until the chunk is made (#2584).
+     * {@code getChunkNow} answers null off the server thread, so on a server this is for that thread only.
+     */
+    public static boolean isLoaded(Level level, int chunkX, int chunkZ) {
+        return level.getChunkSource().getChunkNow(chunkX, chunkZ) != null;
+    }
+
+    /** True when the chunk is asked for and not there to read yet, so {@link #isLoaded} will soon say yes. */
+    public static boolean isOnItsWay(Level level, int chunkX, int chunkZ) {
+        return level.getChunkSource().hasChunk(chunkX, chunkZ) && !isLoaded(level, chunkX, chunkZ);
+    }
+
+    /** True when any chunk over the block columns within {@code reach} of {@code center}, flat, {@link #isOnItsWay}. */
+    public static boolean isOnItsWay(Level level, BlockPos center, int reach) {
+        return ChunkPos.rangeClosed(
+                        ChunkPos.containing(center.offset(-reach, 0, -reach)),
+                        ChunkPos.containing(center.offset(reach, 0, reach)))
+                .anyMatch(chunk -> isOnItsWay(level, chunk.x(), chunk.z()));
     }
 
     /**

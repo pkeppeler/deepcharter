@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -54,7 +55,7 @@ final class HaulRoadEvents {
     private static void drawToolbox(ServerLevel level, HaulRoad road) {
         TownPower power = TownPower.get(level.getServer());
         BlockPos at = road.hauler().pos();
-        if (!power.isReadable() || !level.isLoaded(at)) {
+        if (!power.isReadable() || !new LoadedBlocks(level).canChange(at)) {
             return;
         }
         BlockState state = level.getBlockState(at);
@@ -102,9 +103,10 @@ final class HaulRoadEvents {
         if (Math.abs(player.getZ() - road.roadHead().pos().getZ()) > tuning.lampsAside()) {
             return;
         }
+        LoadedBlocks blocks = new LoadedBlocks(level);
         for (BlockPos lamp : road.lamps()) {
             double ahead = lamp.getX() - player.getX();
-            if (ahead < -tuning.lampsBehind() || ahead > tuning.lampsAhead() || !level.isLoaded(lamp)) {
+            if (ahead < -tuning.lampsBehind() || ahead > tuning.lampsAhead() || !blocks.canChange(lamp)) {
                 continue;
             }
             BlockState state = level.getBlockState(lamp);
@@ -123,9 +125,10 @@ final class HaulRoadEvents {
      */
     private static void fillVein(ServerLevel level, HaulRoad road, ServerPlayer player) {
         HaulRoadData data = HaulRoadData.get(level.getServer());
+        LoadedBlocks blocks = new LoadedBlocks(level);
         if (data.veined(player.getUUID())
                 || !player.blockPosition().closerThan(road.shaft(), HaulRoadTuning.DEFAULT.veinReach())
-                || !level.isLoaded(road.vein())
+                || !BlockPos.betweenClosedStream(road.veinBox()).allMatch(blocks::canChange)
                 || anyoneBelow(level, road.shaft())) {
             return;
         }

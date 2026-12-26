@@ -28,8 +28,11 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.test.support.BlockingLoads;
+import io.github.pkeppeler.deepcharter.test.support.BoltRoom;
 import io.github.pkeppeler.deepcharter.test.support.BoltRoom.Corridor;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LateChunk;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -83,6 +86,14 @@ public class BoltDriverTest {
     private static final BoltDriverTuning DRIVER = BoltDriverTuning.DEFAULT;
     private static final int LENGTH = 14;
     private static final int SPARE_SLOT = 40;
+    /** The corridor whose ground comes late. */
+    private static final int LATE_SLOT = 50;
+    /** The corridor whose ground goes and comes back while its roof creaks. */
+    private static final int LATE_FALL_SLOT = 52;
+    /** Ticks its chunk is held before the first try, doubled for each one after. */
+    private static final int SETTLE_FIRST = 50;
+    /** Wall-clock seconds for all its tries. */
+    private static final int LATE_FALL_SECONDS = 2 * FarChunks.WAIT_SECONDS;
 
     private static final float EAST = -90f;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 1200;
@@ -1222,6 +1233,99 @@ public class BoltDriverTest {
                                         level.getBlockState(cell));
                             }
                         }));
+    }
+
+    /** #2584: a person can be shaken where the ground is asked for and not there to read yet, as just after a trip. */
+    @GameTest(maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 1200)
+    public void aCaveInOverGroundThatIsOnItsWayIsNeitherWaitedForNorLost(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        BlockPos feet = BoltRoom.at(LATE_SLOT, 7);
+        BlockPos roof = feet.above(2);
+        int chunkX = feet.getX() >> 4;
+        int chunkZ = feet.getZ() >> 4;
+        boolean[] ticking = {false};
+        FarChunks.Deadline[] by = {null};
+        FarChunks.awaitEntityTicking(helper, level, feet, () -> ticking[0] = true);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(helper, ticking[0], "the corridor's chunk does not tick yet"))
+                .thenExecute(() -> {
+                    cut(level, LENGTH, LATE_SLOT);
+                    FarChunks.release(helper, level, chunkX, chunkZ);
+                    by[0] = FarChunks.deadline();
+                })
+                .thenWaitUntil(() -> {
+                    boolean gone = LateChunk.isGone(level, chunkX, chunkZ);
+                    by[0].await(helper, level, gone, () -> "the corridor's chunk was not let go");
+                    // await-ok: a throw in thenWaitUntil only asks again on the next tick
+                    expect(helper, gone, "the corridor's chunk is still in memory");
+                })
+                .thenExecute(() -> {
+                    LateChunk.ask(helper, level, chunkX, chunkZ);
+                    BlockingLoads.arm(helper.getBounds());
+                    CaveIns.shake(level, feet);
+                    List<BlockingLoads.Load> waits = BlockingLoads.disarm(helper.getBounds());
+                    expect(helper, waits.isEmpty(), "the shake held the server for %s", waits);
+                    by[0] = FarChunks.deadline();
+                })
+                .thenWaitUntil(() -> {
+                    boolean fell = level.getChunkSource().getChunkNow(chunkX, chunkZ) != null
+                            && !level.getBlockState(roof).is(Blocks.STONE);
+                    by[0].await(helper, level, fell, () -> "the roof over the shaken place never fell");
+                    // await-ok: a throw in thenWaitUntil only asks again on the next tick
+                    expect(helper, fell, "the roof over the shaken place still stands");
+                })
+                .thenSucceed();
+    }
+
+    /** #2584: its ground can also go and be asked for again while a roof creaks, as when people leave and return. */
+    @GameTest(maxTicks = 3 * FarChunks.AWAIT_BUDGET_TICKS + 1200)
+    public void aFallThatIsDueWhileItsGroundIsOnItsWayComesOnceItIsThere(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        BlockPos feet = BoltRoom.at(LATE_FALL_SLOT, 7);
+        int chunkX = feet.getX() >> 4;
+        int chunkZ = feet.getZ() >> 4;
+        boolean[] ticking = {false};
+        // The server lets the chunk go only once the ground round it has stopped generating, and that has to fit inside
+        // the warning. A round that misses it loses its cave-in, and the next holds the chunk longer first.
+        int[] settle = {SETTLE_FIRST};
+        long[] shakeAt = {-1};
+        long[] fallsAt = {-1};
+        boolean[] asked = {false};
+        FarChunks.Deadline by = FarChunks.deadline(LATE_FALL_SECONDS);
+        FarChunks.awaitEntityTicking(helper, level, feet, () -> ticking[0] = true);
+        TestTicks.each(helper, () -> {
+            by.await(
+                    helper,
+                    level,
+                    false,
+                    () -> "the roof that was due to fall never fell, asked for late: " + asked[0]);
+            boolean here = level.getChunkSource().getChunkNow(chunkX, chunkZ) != null;
+            long now = level.getGameTime();
+            if (asked[0]) {
+                if (here && !level.getBlockState(feet.above(2)).is(Blocks.STONE)) {
+                    helper.succeed();
+                }
+            } else if (fallsAt[0] >= 0) {
+                if (now == fallsAt[0] - 1 && LateChunk.isGone(level, chunkX, chunkZ)) {
+                    LateChunk.askAtTickStart(helper, level, chunkX, chunkZ);
+                    asked[0] = true;
+                } else if (now > fallsAt[0]) {
+                    FarChunks.force(helper, level, chunkX, chunkZ);
+                    fallsAt[0] = -1;
+                    shakeAt[0] = -1;
+                    settle[0] *= 2;
+                }
+            } else if (ticking[0] && here) {
+                if (shakeAt[0] < 0) {
+                    cut(level, LENGTH, LATE_FALL_SLOT);
+                    shakeAt[0] = now + settle[0];
+                } else if (now >= shakeAt[0]) {
+                    CaveIns.shake(level, feet);
+                    fallsAt[0] = now + CAVE_IN.warnTicks();
+                    FarChunks.release(helper, level, chunkX, chunkZ);
+                }
+            }
+        });
     }
 
     // A stop empties every cave-in of the server, so no other test may be running its own: this is a batch of its own.
