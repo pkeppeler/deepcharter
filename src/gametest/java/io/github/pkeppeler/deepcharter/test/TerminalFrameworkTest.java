@@ -281,13 +281,19 @@ public class TerminalFrameworkTest {
     @GameTest
     public void everyRefusalIsToldOnceOnThePageOrClosesIt(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        MockPlayer[] pressed = new MockPlayer[1];
+        MockPlayer[] pressed = new MockPlayer[2];
         BlockPos terminal = place(helper, TerminalTestTypes.POWERED, 0);
         unpowered(server, () -> {
             MockPlayer member = charterMember(helper, "Refused");
             pressed[0] = member;
             member.announceChannel(TerminalViewPayload.TYPE);
             member.announceChannel(TerminalClosedPayload.TYPE);
+            // A second player at the same terminal, who presses nothing.
+            MockPlayer beside = charterMember(helper, "Bystander");
+            pressed[1] = beside;
+            beside.announceChannel(TerminalViewPayload.TYPE);
+            beside.announceChannel(TerminalClosedPayload.TYPE);
+            stand(helper, beside, terminal, 2);
             CompoundTag none = new CompoundTag();
             stand(helper, member, terminal, 2);
             Terminals.act(member.player(), terminal, TerminalTestTypes.PING, none);
@@ -315,6 +321,10 @@ public class TerminalFrameworkTest {
             if (!bar.equals(refusals)) {
                 throw failure(helper, "the bar should tell each refusal once, got %s", member.actionBarMessages());
             }
+            if (!pressed[1].payloadsOf(TerminalViewPayload.class).isEmpty()
+                    || !pressed[1].payloadsOf(TerminalClosedPayload.class).isEmpty()) {
+                throw failure(helper, "only the one who pressed is answered, the other got a view or a closed page");
+            }
             List<TerminalView> views = member.payloadsOf(TerminalViewPayload.class).stream()
                     .map(TerminalViewPayload::view)
                     .toList();
@@ -329,6 +339,9 @@ public class TerminalFrameworkTest {
                 throw failure(helper, "each answer should carry its own refusal, got %s", told);
             }
             for (TerminalView view : views) {
+                if (view.opens()) {
+                    throw failure(helper, "the answer to a press opens no page, got %s", view);
+                }
                 if (!roundTrip(view).equals(view)) {
                     throw failure(helper, "the view should survive the wire, got %s", roundTrip(view));
                 }

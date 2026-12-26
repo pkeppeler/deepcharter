@@ -426,7 +426,8 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
             return new Rows(account, account + step, coolant - step, coolant, false);
         }
         int close = font.lineHeight + 1;
-        int top = intro + GAP / 2;
+        // Clear of the refusal's room, which starts lower under a notice.
+        int top = Math.max(intro + GAP / 2, refusalBottom() + 1);
         return new Rows(top, top + close, top, top + (1 + debtRows) * close, true);
     }
 

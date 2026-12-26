@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiPredicate;
+import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -69,7 +70,7 @@ public final class Terminals {
                 if (down.isPresent()) {
                     yield refuse(player, granted.type(), down.get());
                 }
-                sendView(player, pos, granted);
+                sendView(player, pos, granted, UnaryOperator.identity());
                 TerminalEvents.OPENED.invoker().onOpened(player.level().getServer(), granted.type(), player, pos);
                 yield Optional.empty();
             }
@@ -94,10 +95,11 @@ public final class Terminals {
             case Access.Granted granted -> {
                 Optional<Refused> refused = run(player, granted, pos, action, args);
                 if (refused.isPresent()) {
-                    sendView(player, pos, granted, Optional.of(refused.get().line()));
+                    Component line = refused.get().line();
+                    sendView(player, pos, granted, view -> view.refusing(line));
                     yield refuse(player, granted.type(), refused.get().reason());
                 }
-                sendView(player, pos, granted);
+                sendView(player, pos, granted, TerminalView::answering);
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);
                 yield Optional.empty();
             }
@@ -345,13 +347,9 @@ public final class Terminals {
                 : refusal.message();
     }
 
-    private static void sendView(ServerPlayer player, BlockPos pos, Access.Granted access) {
-        sendView(player, pos, access, Optional.empty());
-    }
-
-    /** Sends the terminal as it is now, as the answer to a press refused with {@code refusal} if any. */
+    /** Sends {@code player} the terminal as it is now, made by {@code as} into the answer it is. */
     private static void sendView(
-            ServerPlayer player, BlockPos pos, Access.Granted access, Optional<Component> refusal) {
+            ServerPlayer player, BlockPos pos, Access.Granted access, UnaryOperator<TerminalView> as) {
         if (ServerPlayNetworking.canSend(player, TerminalViewPayload.TYPE)) {
             MinecraftServer server = player.level().getServer();
             Optional<TerminalFeature> feature =
@@ -360,8 +358,7 @@ public final class Terminals {
             PodChoice pods =
                     PodPick.serves(access.type()) ? PodPick.choice(player, pos, access.charter()) : PodChoice.NONE;
             TerminalView view = new TerminalView(pos.immutable(), access.type().id(), feature, notices, pods);
-            ServerPlayNetworking.send(
-                    player, new TerminalViewPayload(refusal.map(view::refusing).orElse(view)));
+            ServerPlayNetworking.send(player, new TerminalViewPayload(as.apply(view)));
         }
     }
 }

@@ -68,10 +68,10 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
                 TerminalScreen page = ClientSession.screen(client, TerminalScreen.class);
                 page.resize(size[0], size[1]);
                 List<String> found = new ArrayList<>(problems(client, page::refusalFit));
-                Component ore = Component.translatable("item.deepcharter.einsteinium");
-                Component them = Component.translatable("screen.deepcharter.pad.carries_them", "W".repeat(16), ore);
+                Component mined = Component.translatable("item.deepcharter.fossil_hind_limb");
+                Component them = Component.translatable("screen.deepcharter.pad.carries_them", "W".repeat(16), mined);
                 for (Component line : List.of(
-                        Component.translatable("screen.deepcharter.pad.carries_you", ore),
+                        Component.translatable("screen.deepcharter.pad.carries_you", mined),
                         them,
                         Component.translatable("screen.deepcharter.pad.carries_more", them, 2))) {
                     tooWide("the pads' page", line, page::refusalFit).ifPresent(found::add);

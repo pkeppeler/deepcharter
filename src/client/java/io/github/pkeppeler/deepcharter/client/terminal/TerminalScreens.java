@@ -36,8 +36,8 @@ public final class TerminalScreens {
     }
 
     /**
-     * Shows {@code view}: updates the open screen if it accepts the view, or opens a new one. The answer to a refused
-     * press opens none: its page was closed meanwhile, and the action bar says why. Call on the client thread.
+     * Shows {@code view}: updates the open screen if it accepts the view, or opens a new one. The answer to a press
+     * opens none: its page was closed meanwhile. Call on the client thread.
      */
     static void show(TerminalView view) {
         Minecraft client = Minecraft.getInstance();
@@ -45,7 +45,7 @@ public final class TerminalScreens {
             open.take(view);
             return;
         }
-        if (view.refusal().isEmpty()) {
+        if (view.opens()) {
             client.gui.setScreen(create(view));
         }
     }
@@ -54,7 +54,8 @@ public final class TerminalScreens {
     static void close(BlockPos pos) {
         Minecraft client = Minecraft.getInstance();
         if (client.gui.screen() instanceof TerminalViewScreen open && open.isAt(pos)) {
-            open.onClose();
+            // Not onClose, which a page opened from another uses to go back.
+            client.gui.setScreen(null);
         }
     }
 

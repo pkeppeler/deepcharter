@@ -123,6 +123,15 @@ public final class HangarPaintScreen extends TerminalViewScreen {
         }
     }
 
+    /** The price of a repaint, of the status lines a refusal stands in place of. */
+    @Override
+    protected Optional<Component> keptOfGreeting() {
+        return offer() == HangarView.PaintOffer.REPAINT
+                ? Optional.of(Component.translatable(
+                        "screen.deepcharter.hangar.paint.price_kept", Money.format(HangarPrices.repaint())))
+                : Optional.empty();
+    }
+
     private HangarView.PaintOffer offer() {
         return view.feature(HangarView.class).map(HangarView::paint).orElse(HangarView.PaintOffer.NO_POD);
     }

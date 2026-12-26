@@ -96,7 +96,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
 
             aHazardMetPopsNothingOverTheRadio(context);
             goingToTownTakesTheRoadsWordsAway(context);
-            refusalsShowTheirMessage(context);
+            refusalsShowTheirMessage(context, two, real);
             foundByTypingAName(context);
             Charter charter = two.server()
                     .computeOnServer(
@@ -360,7 +360,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     }
 
     /** An empty name is refused by the server, and the screen shows why. */
-    private static void refusalsShowTheirMessage(ClientGameTestContext context) {
+    private static void refusalsShowTheirMessage(ClientGameTestContext context, TwoPlayerServer two, UUID real) {
         type(context, "");
         context.clickScreenButton("FOUND CHARTER");
         awaitState(context, open -> open.refusal().isPresent());
@@ -373,6 +373,15 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         require(
                 context.computeOnClient(client -> ContractShown.hasNoCharter(screen(context))),
                 "a refused founding leaves the player on no charter");
+        // Another player's news reaches the page as a state of its own, and says nothing about this press.
+        ContractState now = two.server().computeOnServer(server -> ContractTerminal.stateOf(server, real));
+        context.runOnClient(
+                client -> ClientSession.screen(client, ContractScreen.class).show(now));
+        // tick-wait: a refusal wiped late is wiped all the same
+        context.waitTicks(20);
+        require(
+                refusalShown(context).contains(expected),
+                "a new state wipes the refusal, the screen shows '" + refusalShown(context) + "'");
     }
 
     private static void foundByTypingAName(ClientGameTestContext context) {

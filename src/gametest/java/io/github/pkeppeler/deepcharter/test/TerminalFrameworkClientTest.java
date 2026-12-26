@@ -56,7 +56,7 @@ public class TerminalFrameworkClientTest implements FabricClientGameTest {
             onlineScreenOpensWithPower(context, singleplayer, scene);
             farRequestIsRefused(context, scene);
             customScreenUpdatesInPlace(context, scene);
-            aRefusalNeverOpensAPage(context, scene);
+            anAnswerNeverOpensAPage(context, scene);
             aRefusalThatEndsThePageClosesIt(context, singleplayer, scene);
         }
     }
@@ -159,17 +159,22 @@ public class TerminalFrameworkClientTest implements FabricClientGameTest {
         context.setScreen(() -> null);
     }
 
-    /** The player closed the page before the refusal came: it stays closed, and the action bar says why (#2431). */
-    private static void aRefusalNeverOpensAPage(ClientGameTestContext context, Scene scene) {
+    /** The player closed the page before the answer came: it stays closed, and the action bar says why (#2431). */
+    private static void anAnswerNeverOpensAPage(ClientGameTestContext context, Scene scene) {
+        int pings = TerminalTestTypes.pings();
         context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
         // The pump sells whole litres only, so this is refused by its handler.
         context.runOnClient(client ->
                 ClientPlayNetworking.send(new TerminalActionPayload(scene.pump(), FuelPump.BUY, new CompoundTag())));
         awaitBar(context, "message.deepcharter.fuel.bad_amount");
+        // One that works, answered as late: the same.
+        context.runOnClient(client -> ClientPlayNetworking.send(
+                new TerminalActionPayload(scene.open(), TerminalTestTypes.PING, new CompoundTag())));
+        ClientWait.until(context, "the ping run", () -> TerminalTestTypes.pings() > pings, () -> "no ping");
         context.waitTicks(REFUSAL_TICKS);
         require(
                 context.computeOnClient(client -> client.gui.screen() == null),
-                "a refused press must not open the page it came from again");
+                "the answer to a press must not open the page it came from again");
     }
 
     /** The terminal is gone at the press: its page closes, and the action bar, now in view, says why (#2431). */

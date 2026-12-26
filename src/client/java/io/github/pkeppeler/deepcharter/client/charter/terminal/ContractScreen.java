@@ -214,6 +214,12 @@ public final class ContractScreen extends TerminalViewScreen {
         return Math.max(1, (closeY - rowsTop() + ROW_PITCH - ROW_HEIGHT - 2) / ROW_PITCH);
     }
 
+    /** The crew list has no greeting. */
+    @Override
+    protected Optional<Component> keptOfGreeting() {
+        return crewShown ? Optional.empty() : super.keptOfGreeting();
+    }
+
     /** The y of the status line: the same distance below the top of the content as before the panel. */
     private int statusY() {
         return contentTop(MARGIN) + STATUS_Y - MARGIN;

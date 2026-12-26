@@ -936,12 +936,20 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 + GAP * 2;
     }
 
+    /** The other sheets have a heading in the greeting's place. */
+    @Override
+    protected Optional<Component> keptOfGreeting() {
+        return onMainSheet() ? super.keptOfGreeting() : Optional.empty();
+    }
+
+    private boolean onMainSheet() {
+        return !withdrawing() && !showingOrders() && !showingPrices();
+    }
+
     /** The view's risk line, which everything below it moves down by. The other sheets leave it out. */
     @Override
     protected int noticeHeight() {
-        return withdrawing() || showingOrders() || showingPrices()
-                ? 0
-                : TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+        return onMainSheet() ? TerminalNoticeLine.height(font, view, contentWidth(MARGIN)) : 0;
     }
 
     private int rightColumn() {

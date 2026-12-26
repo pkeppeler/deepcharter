@@ -130,6 +130,9 @@ public class RefusalOnScreenClientTest implements FabricClientGameTest {
                         && RefusalScene.drawn(client).stream().anyMatch(line -> line.endsWith("007"))
                         && RefusalScene.drawn(client).stream().anyMatch(line -> line.endsWith("A LITRE.")),
                 client -> "the page says " + RefusalScene.drawn(client));
+        // tick-wait: a page that rebuilds late, on its own tick, would wipe it only after the first frame
+        context.waitTicks(20);
+        RefusalScene.awaitRefusal(context, "Your inventory is full");
         // The next press that works clears it.
         server.runOnServer(world -> RefusalScene.player(world).getInventory().clearContent());
         RefusalScene.press(context, "TANK $");

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.terminal;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
@@ -29,6 +30,8 @@ public abstract class TerminalViewScreen extends CrtScreen {
     public static final int REFUSAL_ROWS = 2;
     /** From the header's text to the first row: clear of the header's rule. */
     private static final int BELOW_HEADER = 8;
+
+    private static final int BELOW_NOTICES = 4;
 
     protected TerminalView view;
     private final int margin;
@@ -92,11 +95,12 @@ public abstract class TerminalViewScreen extends CrtScreen {
     }
 
     /**
-     * What the greeting says that a press needs, such as a price: it stays on the second row while the refusal takes
-     * only the first.
+     * What the greeting says that a press needs: it stays on the second row while the refusal takes only the first. A
+     * greeting that says what the charter owes is kept whole; a page adds its own, such as a price.
      */
     protected Optional<Component> keptOfGreeting() {
-        return Optional.empty();
+        return AccountText.debtLine()
+                .filter(debt -> debt.getString().equals(typewriter().text()));
     }
 
     /** The room the lines under the header take on the sheet shown now ({@link TerminalNoticeLine}). */
@@ -106,8 +110,8 @@ public abstract class TerminalViewScreen extends CrtScreen {
 
     private int refusalTop() {
         int notices = noticeHeight();
-        // A pixel more under a notice, so that the two lines' halos stay apart.
-        return contentTop(margin) + font.lineHeight + BELOW_HEADER + (notices > 0 ? notices + 1 : 0);
+        // Air under a notice, which can be of the refusal's colour: the two are not one warning.
+        return contentTop(margin) + font.lineHeight + BELOW_HEADER + (notices > 0 ? notices + BELOW_NOTICES : 0);
     }
 
     /** The y under the refusal's room. */
