@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -233,7 +234,7 @@ public class BuildingTest {
     }
 
     /** The Pay Office's breaker, door and lights, in the colony the server built. */
-    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_POWER_CHUNK, maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void itsOwnFuseWakesThePayOfficeOnceForEveryCharter(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         MinecraftServer server = level.getServer();
@@ -324,7 +325,7 @@ public class BuildingTest {
     }
 
     /** Its lights wait for its own fuse, not the town's. */
-    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_POWER_CHUNK, maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void thePayOfficeStaysDarkInALitTown(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         MinecraftServer server = level.getServer();
@@ -471,7 +472,7 @@ public class BuildingTest {
      * A colony saved before a building existed does not have it: no breaker, no find, no sale, and what was open before
      * stays open while the town has power.
      */
-    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_POWER_CHUNK, maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void aColonyBuiltBeforeABuildingDoesNotHaveIt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         MinecraftServer server = level.getServer();
@@ -522,7 +523,7 @@ public class BuildingTest {
      * #2206: a town built before the Brickworks has no kiln house and no breaker for it. No fuse of its is due or sold,
      * and brick and crates, which it made before, stay at the ore processor while the town has power.
      */
-    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_POWER_CHUNK, maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void aTownBuiltBeforeTheBrickworksKeepsItsBrick(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         MinecraftServer server = level.getServer();
@@ -639,7 +640,7 @@ public class BuildingTest {
      * The Pay Office's house stood before its breaker, so in a colony saved without the building its lamps and glow are
      * the town's. A layout that does not say so leaves them out, as it must for a house that was never built.
      */
-    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    @GameTest(environment = SharedEnvironments.COLONY_POWER_CHUNK, maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void anOldHouseKeepsItsLampsOnTheTownsPower(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         MinecraftServer server = level.getServer();
