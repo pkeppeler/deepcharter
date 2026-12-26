@@ -263,7 +263,7 @@ public class LimpetClientTest implements FabricClientGameTest {
         ClientWait.until(context, "a clear hull", client -> on(client) == 0);
         context.waitTicks(SETTLE_TICKS); // tick-wait: the panel reads the hull once a tick
         require(
-                panel(context).stream().anyMatch(line -> line.contains("NO CHARGE LOADED")),
+                panel(context).stream().anyMatch(line -> line.contains("NOTHING LOADED")),
                 "the panel is the launcher's again: " + panel(context));
         require(markStrokes(context) == 0, "no mark is left with nothing to take");
     }
