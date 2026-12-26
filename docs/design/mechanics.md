@@ -4306,11 +4306,11 @@ No chassis built takes a hull past tier 4, so today the first crack always leaks
 
 | One player, best main parts | Before | With limpets | Pay a minute |
 |---|---|---|---|
-| No radiator: they stop the drill 10 s for each | 167 to 193 s a dive, $10,700 to $18,000 | 2.9 to 4.4 s more, less than $1 | 1.7 to 2.3% less |
-| Radiator tier 2 | 193 to 223 s, $13,900 to $24,700 | 2.4 to 3.8 s more, $1 | 1.2 to 1.7% less |
-| Radiator tier 4 | 217 to 277 s, $16,600 to $36,500 | 2.0 to 3.6 s more, $1 | 0.9 to 1.3% less |
+| No radiator: they stop the drill 10 s for each | 167 to 184 s a dive, $10,500 to $19,200 | 3.0 to 3.9 s more, less than $1 | 1.8 to 2.1% less |
+| Radiator tier 2 | 194 to 211 s, $13,400 to $26,200 | 2.4 to 3.7 s more, $1 | 1.2 to 1.7% less |
+| Radiator tier 4 | 217 to 276 s, $16,100 to $36,700 | 2.0 to 3.6 s more, $1 | 0.9 to 1.3% less |
 
-Everything of layer 4 is bought about a minute later: after 347 minutes for one player, not 346, and after 344 as before for a crew of four with a pod each. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. The averages hide that nine dives in ten turn back early there: a dive in the Basin that goes its whole length meets 0.92 of them and gives 10 s for each, about 5% of its time. Only a pod that bores without a pause pays more, 22 s of waiting for each minute of drilling in the Basin, and no dive of the model does that.
+Everything of layer 4 is bought about a minute later: after 345 minutes for one player, not 344, and after 347, not 346, for a crew of four with a pod each. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. The averages hide that nine dives in ten turn back early there: a dive in the Basin that goes its whole length meets 0.92 of them and gives 10 s for each, about 5% of its time. Only a pod that bores without a pause pays more, 22 s of waiting for each minute of drilling in the Basin, and no dive of the model does that.
 
 **Left alone.** On a stock Mole, the weakest pod there is, `LimpetTest` measures 124 s from the knock to the wreck with one limpet and 80 s with three that knock at once, 30 s more for a crew's first. The gauges name a cure from the knock on, so all of it is left to act in. That Mole's cab leaks at this depth with no limpet too, so its crew has its own air to think of first.
 
