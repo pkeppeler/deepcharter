@@ -359,7 +359,7 @@ public class ThemeLooksTest {
         expect(
                 helper,
                 "undertow",
-                new UndertowLook(0xFFFF7A2A, 0x80FF7A2A, 0x60FF7A2A, 0xFFFFE45C, 0xFFC9D2B4, 18, 11),
+                new UndertowLook(0xFFFF7A2A, 0x80FF7A2A, 0x60FF7A2A, 0xFFFFE45C, 0xFFC9D2B4, 24, 11),
                 UndertowLook.of(area("undertow", null)));
         expect(helper, "plinth", new PlinthLook(0xFFF0D184, 0xFFFFF4C8, 0.0145), PlinthLook.of(area("plinth", null)));
         expect(

@@ -2,15 +2,16 @@ package io.github.pkeppeler.deepcharter.creature.undertow;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Where the Undertow's body lies (#922): the points of its middle line, head first, each following the one before it as
- * a rope does. It has no entity and no blocks, and it passes through rock: nobody sees it but on sonar, and what it does
- * to a pod asks for open water of its own.
+ * Where the Undertow's body lies (#922): the points of its middle line, head first, each following the one before it
+ * as a rope does. It has no entity and no blocks, and it passes through rock: nobody sees it but on sonar, and what it
+ * does to a pod asks for open water of its own.
  */
 final class UndertowBody {
     /** Rows it stays off the floor and the roof of its waters. */
@@ -81,6 +82,11 @@ final class UndertowBody {
         radius += Mth.clamp(tuning.circle() - radius, -tuning.closing(), tuning.closing());
         angle += tuning.speed() / Math.max(radius, tuning.spacing());
         lead(onCircle(angle));
+    }
+
+    /** Lies down: each point goes to where {@code lying} says that it comes to rest. */
+    void lieDown(UnaryOperator<Vec3> lying) {
+        points.replaceAll(lying);
     }
 
     /** Sinks one tick's way, through the floor. */

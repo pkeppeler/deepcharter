@@ -4,9 +4,12 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -38,8 +41,11 @@ public final class UndertowPool {
     /** The most tests that share a hall, for a test's {@code maxTicks}. */
     public static final int MOST_TURNS = 5;
 
+    /** Rows of crust that {@link #crust} lays: a breach's. */
+    private static final int CRUST_ROWS = LayerTuning.DEFAULT.crustThickness();
+
     /** Rows of rock under the floor: more than a drill bores in a test. */
-    private static final int BED = 6;
+    public static final int BED = 6;
     /** How far over the Basin's lowest row the floor lies. */
     private static final int ROWS_UP = 10;
 
@@ -70,7 +76,7 @@ public final class UndertowPool {
         RoomCarver.carve(level, low, high, Blocks.WATER.defaultBlockState());
     }
 
-    /** Builds hall {@code index} once its chunks tick, runs {@code begin} in it, then {@code each} on every tick after. */
+    /** Builds hall {@code index} once its chunks tick, runs {@code begin} in it, then {@code each} every tick after. */
     public static void start(
             GameTestHelper helper, int index, Consumer<UndertowPool> begin, Consumer<UndertowPool> each) {
         ServerLevel level = TestLayers.level(helper, Undertow.LAYER);
@@ -139,6 +145,13 @@ public final class UndertowPool {
         return new Vec3(floor.getX() + dx, floor.getY(), floor.getZ() + dz);
     }
 
+    /** Lays the breach's crust under the hall's middle, for a pod's bore. */
+    public void crust() {
+        for (BlockPos cell : BlockPos.betweenClosed(floor.offset(-3, -CRUST_ROWS, -3), floor.offset(3, -1, 3))) {
+            level.setBlock(cell, LayerBlocks.BREACH_CRUST.defaultBlockState(), 2);
+        }
+    }
+
     /** A block of rock from the floor to the roof, over the columns given from the hall's middle. */
     public void pillar(int x1, int z1, int x2, int z2) {
         for (BlockPos cell : BlockPos.betweenClosed(floor.offset(x1, 0, z1), floor.offset(x2, HEIGHT, z2))) {
@@ -178,6 +191,13 @@ public final class UndertowPool {
     /** A person with a charter of their own, and that charter. */
     public CharterId found(MockPlayer person) {
         return TestCharters.found(helper, level.getServer(), person.player());
+    }
+
+    /** Fits {@code pod}, of {@code charter}, with the hull that holds the Basin's water off its crew, whole. */
+    public void sealed(PodEntity pod, CharterId charter) {
+        own(pod, charter);
+        PodComponents.install(pod, ComponentItems.mint(level.getServer(), ComponentTrack.HULL, 3, charter));
+        pod.setHull(pod.maxHull());
     }
 
     /** Registers {@code pod} to {@code charter}. */

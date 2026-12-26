@@ -73,19 +73,21 @@ public final class UndertowSilt {
         if (flow.equals(Vec3.ZERO)) {
             return;
         }
-        strew(client, level, flow);
+        strew(client, level, flow, signs.seconds() == 1);
         if (body == player && player.isInWater() && signs.does() != UndertowSigns.Does.DRIFTS) {
             player.addDeltaMovement(flow.scale(PUSH));
         }
     }
 
-    private static void strew(Minecraft client, ClientLevel level, Vec3 flow) {
+    private static void strew(Minecraft client, ClientLevel level, Vec3 flow, boolean near) {
         UndertowLook look = UndertowLook.current();
         RandomSource random = level.getRandom();
         Vec3 eye = client.gameRenderer.mainCamera().position();
         Vec3 speed = flow.scale(AHEAD);
         double full = flow.length() / UndertowTuning.DEFAULT.draw().pull();
-        int motes = (int) Math.min(MOST_MOTES, Math.ceil(look.siltMotes() * Math.max(1, full / 2)));
+        // Thickest in the last second before the water takes hold.
+        double share = near ? 1.6 : Math.max(1, full / 2);
+        int motes = (int) Math.min(MOST_MOTES, Math.ceil(look.siltMotes() * share));
         double reach = look.siltReach();
         for (int i = 0; i < motes; i++) {
             // Started upstream, so that they cross the view.

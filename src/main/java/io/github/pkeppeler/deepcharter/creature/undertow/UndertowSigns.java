@@ -52,7 +52,8 @@ public final class UndertowSigns {
      * @param does    what it does to them now
      * @param flow    the way the water goes and how fast, in blocks a tick; zero where it is still
      * @param coils   coils still round the pod
-     * @param seconds seconds until what {@code does} warns of: the first circle, the draw, the crush, the throw; 0 once it is here
+     * @param seconds seconds until what {@code does} warns of: the first circle, the draw, the crush, the throw; 0 once
+     *                it is here
      */
     public record Signs(Does does, Vec3 flow, int coils, int seconds) {
         public static final Signs NONE = new Signs(Does.NOTHING, Vec3.ZERO, 0, 0);

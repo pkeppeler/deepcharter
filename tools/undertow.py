@@ -16,7 +16,7 @@ from drifter_forms import kit  # noqa: E402
 FILE = Path(__file__).resolve().parent.parent / "src/main/resources/assets/deepcharter" / "textures/particle/silt.png"
 SIZE = 32
 # The rows a streak runs in, and how strong each is, in tenths.
-ROWS = {15: 10, 16: 5}
+ROWS = {15: 10, 16: 8}
 
 
 def silt():

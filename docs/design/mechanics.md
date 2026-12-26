@@ -3638,7 +3638,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **Crate caves.** Each zone tries for crate caves, with more places the more of it is water, since a cave needs solid rock round it, so each zone holds about as many as layers 2 and 3 do (21, 21, 17 and 23 deep crates in 36 chunks, `OrePlacementTest`). A crate cave is carved only in solid rock, and water is not, so every one is a dry, sealed room in the drowned rock until a bore opens it. Its crates roll `deep_layer_4.json`: layer 3's table with a survey slip in 50% and a tier 3 unit in 12%, since the unit ladders stop at tier 3.
 
-**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and no creatures: the limpets (#921) and the Undertow (#922) key on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
+**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and no creatures: the limpets (#921) key on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
 
 **Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
 
@@ -4248,6 +4248,62 @@ The drill is far cheaper: a stock drill burns 0.066 litres a second, so a Badger
 **Knobs.** `LauncherTuning` (speed 2 blocks a tick, reach 48 blocks, reload 1.5 s, strike 6), `RepairTuning.creatureDamage` (8). **Tests:** `ChargeLauncherTest`, `OperatorLauncherClientTest`, `OperatorSeatClientTest`.
 
 **Open question.** Whether water should be kinder to a charge in the Drowned Deep, once the limpets and the Undertow are there to fire at.
+
+## The Undertow (#922, A)
+
+**Problem.** Layer 4 had three crew seats and nothing that needed all three. CREATURES section 6 sets the Basin's boss there: a shape as wide as the cavern, seen only on sonar, that drags pods with its current and coils round them. It is the first fight for a whole crew, and it has to be one that a lone pilot can win as well.
+
+**What it is.** A line of 25 points, 60 blocks long, on the server and nowhere else: no entity, no blocks and nothing drawn in the world, as [ADR 0262](../adr/0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md) decides for the Hush. What a player has of it is the navigator's scope, the silt that goes with its water, its sounds and one line on the gauges.
+
+**It breathes.** One pass takes about 25 seconds, and goes on until it is driven down:
+
+| It | For | What happens | What the pod's gauges say |
+|---|---|---|---|
+| stirs | 10 s, on waking and when a crew comes back | nothing | THE DEEP WATER STIRS: 8 S |
+| circles | 8 s | it swims round the crew, about 20 blocks off; a mark set now goes stale | nothing |
+| lies still | 3 s | the silt drifts toward it | PULL IN 3 S: GET BEHIND ROCK |
+| draws | 10 s | the water carries every pod with open water between it and the mouth, at 1.8 blocks a second, within 26 blocks | PULLED IN: GET TO ROCK, OR SPRINT |
+| coils | until cut | a pod that reached its mouth is held; after 3 s it loses 2.5% of its hull a second | CRUSHED IN 3 S: HOLD (the drill key), then CUT THE COILS, 2 LEFT |
+| thrashes | 3 s and 1.5 s | a charge has hurt it: a warning, then the water throws pods outward at 9 blocks a second | THROWN IN 3 S: GET TO ROCK |
+
+In water a pod cruises at 2.4 blocks a second and sprints at 4.8, so hands off is a coil within 10 seconds, driving away wins slowly and a sprint wins fast.
+
+**Two rules answer all of it.** Rock between a pod and its mouth keeps the water off: a pillar, or the pod's own bore. And a drill that bites rock holds the pod fast. The gauges then say HELD FAST: THE WATER GOES BY.
+
+**Blows.** What drives it down is a blow, and there are two:
+- **A charge that bursts within 5 blocks of its body,** of any kind and from anyone. It then throws the water, so each hit asks the pilot to brace. Thrown more than 4 blocks into rock, a pod loses up to 8% of its hull; after a shorter run nothing.
+- **A pod that cuts itself out.** Three coils, 1.5 seconds of the drill key and 0.2 L each.
+
+It takes 6 blows with one pod there and 3 more for each pod beyond, counted to 8.
+
+**The seats.**
+- **Pilot:** reads the silt and the marks, keeps rock between, holds the drill key in a coil.
+- **Navigator:** a ping shows the body, with the last ping's outline faint behind it, so that two pings tell which way it goes. While it lies still, brackets beat round its mouth, and the one echo it gives is there to be marked.
+- **Operator:** fires at the mark.
+- **Alone, in any pod:** nobody pings, and nobody needs to. The silt shows where it lies. A lone pilot lets it coil and cuts out, or drops a charge where it closes in.
+
+**No cheap way out.** A coiled pod that is dry, switched off or left goes on being crushed for 6 seconds, longer than the 4.5 that cutting takes, and its release is no blow. Before a coil such a pod is dead to it: it draws and coils only a working pod with a player minding it. A person on foot is carried by the water and never coiled or hurt.
+
+**A tower and its tow.** It carries and coils the tower. What hangs on the cable follows on the line and is not taken itself.
+
+**What wakes it.**
+- **The Lymphium.** Whoever reaches for it before their charter has driven the Undertow down is refused, told why, and wakes it (`Undertow.guards`). It gates the ladder, not the descent.
+- **The breach.** A charter's first drilling of the Basin's crust wakes it, once ever. The bore shelters the pod, so it can always cross. No pod can bore that crust until a layer is built under it, so today only the Lymphium wakes it.
+- With nobody of a crew within 72 blocks in the Basin for a minute it sleeps, as far down as it was.
+
+**Once for a charter.** How far down it is, is saved for each charter (`UndertowData`), and so are the lairs in which it is awake. A crew that dies, leaves or stops the server finds both as they were, and is warned for 10 seconds before it does anything. Where two crews meet in one lair, a blow counts for each charter that is not done with it, on its own count, and it goes down when the last of them is done. A crew that is done with it is still carried and coiled there: that is co-op.
+
+**Decoys.** It hunts by noise: a decoy that sounds draws it off the pods, and it lies round the decoy, still, for 8 seconds, then smothers it.
+
+**Measured** (`UndertowTest`): a tick of its draw costs the server 12 to 24 microseconds with one pod and 19 to 30 with four, of the tick's 50,000. A pod whose pilot only starts to cut as the crush begins keeps over 85% of its hull.
+
+**Knobs.** `UndertowTuning`; the look in `theme/undertow.json` and `tools/undertow.py`; the sounds in `tools/sounds/recipes.py` (`undertow_*`).
+
+**Decisions (A).**
+- The breach wakes it once ever, not on every crossing, so it is no toll on the way down.
+- It lies still while it draws. A moving target nobody can see would be luck; a still one makes the navigator's mark true.
+- The silt shows at every particle setting, Minimal too: for a lone pilot it is the only thing that says where it lies.
+- Where a weak console has lost its warning plate that deep ([HUD signal decay](#hud-signal-decay-502-a)), the action bar says what the plate would.
 
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
 

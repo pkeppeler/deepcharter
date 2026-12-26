@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
@@ -39,8 +40,8 @@ import net.minecraft.world.phys.Vec3;
  * entity and no blocks: it is where {@link UndertowFight} says it is, a navigator's ping shows it, and its current and
  * its coils are all that touches a pod.
  *
- * <p>Two things wake it. A charter's first drilling of the Basin's crust does, once ever, so that crossing the breach is
- * no toll; and a hand on the Lymphium does, until that charter has driven it down ({@link #guards}). A lair that is
+ * <p>Two things wake it. A charter's first drilling of the Basin's crust does, once ever, so that crossing the breach
+ * is no toll; and a hand on the Lymphium does, until that charter has driven it down ({@link #guards}). A lair that is
  * awake is saved ({@link UndertowData}), so a restart finds it awake.
  */
 public final class Undertow {
@@ -60,6 +61,7 @@ public final class Undertow {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> AWAKE.clear());
         ServerTickEvents.END_LEVEL_TICK.register(Undertow::tick);
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, Undertow::hearTheBreach);
+        PodCharge.BLASTED.register(Undertow::blasted);
         SonarEvents.COLLECT.register(Undertow::echo);
         SonarEvents.PINGED.register(Undertow::picture);
     }
@@ -116,7 +118,9 @@ public final class Undertow {
         return true;
     }
 
-    private static void tick(ServerLevel level) {
+    /** One tick of every lair of {@code level}. */
+    // test-seam: a test measures what it costs
+    public static void tick(ServerLevel level) {
         for (UndertowFight fight : List.copyOf(awake(level))) {
             if (!fight.tick(level)) {
                 end(level, fight);
@@ -168,7 +172,7 @@ public final class Undertow {
     }
 
     /** A charge has gone off in {@code volume}: it hurts it where its body is near. */
-    public static void blasted(ServerLevel level, AABB volume) {
+    private static void blasted(ServerLevel level, AABB volume) {
         for (UndertowFight fight : List.copyOf(awake(level))) {
             if (fight.struckBy(level, volume)) {
                 return;

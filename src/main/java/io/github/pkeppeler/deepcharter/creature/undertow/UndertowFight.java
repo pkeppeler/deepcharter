@@ -61,6 +61,12 @@ final class UndertowFight {
     private static final int IDLE_DRAW_TICKS = 60;
     /** Ticks it lies on a decoy before the decoy is silent. */
     private static final int LURE_TICKS = 160;
+    /** Ticks between two looks for open water to a pod, once it has circled long enough. */
+    private static final int LOOK_TICKS = 10;
+    /** Blocks from the floor to its middle line where it lies. */
+    private static final double OVER_FLOOR = 2.5;
+    /** Blocks it looks for the floor under it. */
+    private static final int DEEPEST_FALL = 48;
     /** What a decoy's place is asked for with, when none sounds. */
     private static final Vec3 NOWHERE = new Vec3(0, Double.NEGATIVE_INFINITY, 0);
     /** Blocks it lifts a pod it takes, off the ground: a crewmate alone at the launcher is back at the controls. */
@@ -213,7 +219,7 @@ final class UndertowFight {
             }
             case CIRCLES -> {
                 body.circle(focus(level, crew, pods));
-                if (since >= tuning.circleTicks()) {
+                if (since >= tuning.circleTicks() && since % LOOK_TICKS == 0) {
                     lieStill(level, pods);
                 }
             }
@@ -274,8 +280,10 @@ final class UndertowFight {
         return DrawSources.noiseTarget(level, decoy, NOWHERE).equals(decoy);
     }
 
-    /** The circle is over: it lies round a decoy, or draws from the nearest thick part of its body with
-     * open water to a pod. */
+    /**
+     * The circle is over: it lies down round a decoy, or on the floor where the nearest thick part of its body has open
+     * water to a pod, and draws from there. With rock between it and every pod it swims on, and looks again soon.
+     */
     private void lieStill(ServerLevel level, List<PodEntity> pods) {
         if (lure != null) {
             body.coil(
@@ -285,27 +293,40 @@ final class UndertowFight {
             return;
         }
         LoadedBlocks blocks = new LoadedBlocks(level);
-        double reach = UndertowTuning.DEFAULT.draw().reach();
+        double nearest = UndertowTuning.DEFAULT.draw().reach();
         Vec3 best = null;
-        double nearest = reach;
         for (Vec3 point : body.thick()) {
+            Vec3 lying = onFloor(blocks, point);
             for (PodEntity pod : pods) {
                 Vec3 middle = pod.getBoundingBox().getCenter();
-                double away = point.distanceTo(middle);
-                if (away < nearest && isOpen(blocks, point, middle)) {
+                double away = lying.distanceTo(middle);
+                if (away < nearest && isOpen(blocks, lying, middle)) {
                     nearest = away;
-                    best = point;
+                    best = lying;
                 }
             }
         }
-        if (best == null) {
-            // Rock on every side of every pod: it goes round once more.
-            begin(Phase.CIRCLES);
-            return;
+        if (best != null) {
+            body.lieDown(point -> onFloor(blocks, point));
+            mouth = best;
+            UndertowSound.draw(level, mouth);
+            begin(Phase.DRAWS);
         }
-        mouth = best;
-        UndertowSound.draw(level, mouth);
-        begin(Phase.DRAWS);
+    }
+
+    /**
+     * Where its middle line lies over the rock under {@code point}: half its girth is sunk in the silt. A charge bursts
+     * where it lands, so what lies on the floor can be hit. A point in rock, or with none near under it, stays.
+     */
+    private static Vec3 onFloor(LoadedBlocks blocks, Vec3 point) {
+        BlockPos.MutableBlockPos at = BlockPos.containing(point).mutable();
+        for (int down = 0; down < DEEPEST_FALL; down++) {
+            if (!blocks.getBlockState(at).getCollisionShape(blocks, at).isEmpty()) {
+                return down == 0 ? point : new Vec3(point.x, at.getY() + 1 + OVER_FLOOR, point.z);
+            }
+            at.move(0, -1, 0);
+        }
+        return point;
     }
 
     /** Whether only water and air lie between {@code from} and {@code to}, both out of the rock. */
@@ -341,7 +362,7 @@ final class UndertowFight {
                 continue;
             }
             idle = 0;
-            Vec3 flow = across(mouth.subtract(pod.position())).scale(tuning.pull());
+            Vec3 flow = toMouth(pod).scale(tuning.pull());
             if (since < tuning.siltTicks()) {
                 signs.put(pod, flowing(pod, Does.DRIFTS, flow, seconds(tuning.siltTicks() - since)));
                 continue;
@@ -384,18 +405,24 @@ final class UndertowFight {
         return before.does() == does && since % FLOW_TICKS != 0 ? before : new Signs(does, flow, 0, seconds);
     }
 
+    /** The way to its mouth: across the floor for a pod that stands on it, and down as well for one that hovers. */
+    private Vec3 toMouth(PodEntity pod) {
+        Vec3 way = mouth.subtract(pod.getBoundingBox().getCenter());
+        return pod.onGround() ? across(way) : way.normalize();
+    }
+
     private static Vec3 across(Vec3 way) {
         return new Vec3(way.x, 0, way.z).normalize();
     }
 
     /**
-     * Carries {@code pod} by {@code flow} across the floor, one axis at a time, as far as rock lets it. Not {@code
-     * Entity.move}, which would forget that the pod stands on the ground. Never into lava or a chunk that is not loaded:
-     * there the water leaves it. True when rock stopped it.
+     * Carries {@code pod} by {@code flow}, one axis at a time, as far as rock lets it: {@code Entity.move} would forget
+     * that the pod stands on the ground. Never into lava or a chunk that is not loaded: there the water leaves it. True
+     * when rock stopped it.
      */
     private static boolean carry(ServerLevel level, PodEntity pod, Vec3 flow) {
         boolean stopped = false;
-        for (Vec3 step : new Vec3[] {new Vec3(flow.x, 0, 0), new Vec3(0, 0, flow.z)}) {
+        for (Vec3 step : new Vec3[] {new Vec3(flow.x, 0, 0), new Vec3(0, 0, flow.z), new Vec3(0, flow.y, 0)}) {
             if (step.equals(Vec3.ZERO)) {
                 continue;
             }
@@ -499,14 +526,25 @@ final class UndertowFight {
         return true;
     }
 
-    /** Whether a blast of {@code volume} is near enough to its body to hurt it; if so, it does. */
+    /**
+     * Whether a blast of {@code volume} is near enough to its body to reach it. It hurts it only while it lies still:
+     * one that swims slides off the blast, or a charge on any old mark would do, so long is its body.
+     */
     boolean struckBy(ServerLevel level, AABB volume) {
-        boolean open = switch (phase) {
-            case CIRCLES, DRAWS, COILS, LURED -> true;
-            case STIRS, THRASHES, SINKS -> false;
+        boolean still = switch (phase) {
+            case DRAWS, COILS, LURED -> true;
+            case STIRS, CIRCLES, THRASHES, SINKS -> false;
         };
-        if (!open || body.distanceTo(volume) > UndertowTuning.DEFAULT.will().blastReach()) {
+        if (body.distanceTo(volume) > UndertowTuning.DEFAULT.will().blastReach()) {
             return false;
+        }
+        if (!still) {
+            if (phase == Phase.CIRCLES) {
+                for (ServerPlayer player : crew(level)) {
+                    player.sendOverlayMessage(Component.translatable("creature.deepcharter.undertow_swims"));
+                }
+            }
+            return true;
         }
         Vec3 at = volume.getCenter();
         mouth = body.points().stream()

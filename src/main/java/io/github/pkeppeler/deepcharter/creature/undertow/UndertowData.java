@@ -23,9 +23,9 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * How far each charter has driven the Undertow down, and where it is awake (#922), saved with the world, so that a crew that dies, leaves or
- * stops the server finds it as far down as it was. A charter with no record has not met it. Data of another version
- * loads as unreadable and is written back unchanged.
+ * How far each charter has driven the Undertow down, and where it is awake (#922), saved with the world, so that a crew
+ * that dies, leaves or stops the server finds it as far down as it was. A charter with no record has not met it. Data
+ * of another version loads as unreadable and is written back unchanged.
  */
 public final class UndertowData extends SavedData {
     public static final int VERSION = 1;
@@ -115,7 +115,9 @@ public final class UndertowData extends SavedData {
                 .orElse(Record.NONE);
     }
 
-    static void update(MinecraftServer server, CharterId charter, UnaryOperator<Record> change) {
+    /** Changes what {@code charter} has done. */
+    // test-seam: a test of the end of a fight begins near it
+    public static void update(MinecraftServer server, CharterId charter, UnaryOperator<Record> change) {
         readable(server).ifPresent(data -> {
             Map<CharterId, Record> records = data.state.orThrow().records();
             Record before = records.getOrDefault(charter, Record.NONE);
@@ -125,6 +127,12 @@ public final class UndertowData extends SavedData {
                 data.setDirty();
             }
         });
+    }
+
+    /** Whether it is awake in the lair at {@code lair}. */
+    // test-seam: what a restart reads is a copy of this record, which no server holds
+    public boolean isAwakeAt(GlobalPos lair) {
+        return state.orThrow().awake().contains(lair);
     }
 
     /** The lairs in which it is awake. */

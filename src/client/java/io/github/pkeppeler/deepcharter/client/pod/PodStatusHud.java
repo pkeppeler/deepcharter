@@ -290,7 +290,9 @@ public final class PodStatusHud {
             case NOTHING -> Optional.empty();
             case STIRS -> Optional.of(Component.translatable(line + "stirs", signs.seconds()));
             case DRIFTS -> Optional.of(Component.translatable(line + "drifts", signs.seconds()));
-            case PULLS -> Optional.of(Component.translatable(line + "pulls"));
+            case PULLS ->
+                Optional.of(Component.translatable(
+                        line + "pulls", Component.keybind("key.sprint"), Component.keybind("key.forward")));
             case SHELTERED -> Optional.of(Component.translatable(line + "sheltered"));
             case COILS -> {
                 Component drill = Component.keybind("key.sprint");

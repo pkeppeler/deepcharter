@@ -152,11 +152,11 @@
   "label.deepcharter.pod.yours": "%s, yours",
   "hud.deepcharter.pod.undertow_stirs": "THE DEEP WATER STIRS: %s S",
   "hud.deepcharter.pod.undertow_drifts": "PULL IN %s S: GET BEHIND ROCK",
-  "hud.deepcharter.pod.undertow_pulls": "PULLED IN: GET TO ROCK, OR SPRINT",
+  "hud.deepcharter.pod.undertow_pulls": "PULLED IN: SPRINT AWAY, %s + %s",
   "hud.deepcharter.pod.undertow_sheltered": "HELD FAST: THE WATER GOES BY",
   "hud.deepcharter.pod.undertow_coils": "CRUSHED IN %s S: HOLD %s",
   "hud.deepcharter.pod.undertow_crushes": "CUT THE COILS, %s LEFT: HOLD %s",
   "hud.deepcharter.pod.undertow_dry": "NO POWER: IT LETS GO SOON",
-  "hud.deepcharter.pod.undertow_gathers": "THROWN IN %s S: GET TO ROCK",
+  "hud.deepcharter.pod.undertow_gathers": "THROWN IN %s S: GET BEHIND ROCK",
   "hud.deepcharter.pod.undertow_throws": "THE WATER THROWS THE POD"
 }

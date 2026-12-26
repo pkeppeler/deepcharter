@@ -27,6 +27,19 @@ creature.deepcharter.spores_foot
 creature.deepcharter.swell_foot
 creature.deepcharter.swell_outpost
 creature.deepcharter.swell_pod
+creature.deepcharter.undertow_coils
+creature.deepcharter.undertow_cut  Left Control
+creature.deepcharter.undertow_cut_free  27
+creature.deepcharter.undertow_fire
+creature.deepcharter.undertow_gathers
+creature.deepcharter.undertow_guards
+creature.deepcharter.undertow_ping
+creature.deepcharter.undertow_pulls
+creature.deepcharter.undertow_pulls_pod
+creature.deepcharter.undertow_stirs
+creature.deepcharter.undertow_struck  27
+creature.deepcharter.undertow_swims
+creature.deepcharter.undertow_wall
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten
 creature.deepcharter.tally_broken
