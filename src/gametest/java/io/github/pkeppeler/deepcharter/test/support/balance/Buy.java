@@ -217,10 +217,10 @@ sealed interface Buy {
     }
 
     /**
-     * (A) True while a pilot whose pod holds {@code tiers} leaves this part for later: the fifth cargo bay waits for the
-     * fifth engine, as its line in the terminal says, "HAULS MORE IF THE ENGINE LIFTS IT". Bought before it in layer 4
-     * the bay adds 0.1% of haul and takes 22% of survival. In effect a pilot then buys it in layer 5: nothing here shows
-     * that it pays in layer 4 with the engine in. No lower bay is regretted, so none waits.
+     * (A) True while a pilot whose pod holds {@code tiers} leaves this part for later: the fifth cargo bay waits for
+     * the fifth engine, as its line in the terminal says, "HAULS MORE IF THE ENGINE LIFTS IT". Bought before it in
+     * layer 4 the bay adds 0.1% of haul and takes 22% of survival. In effect a pilot then buys it in layer 5: nothing
+     * here shows that it pays in layer 4 with the engine in. No lower bay is regretted, so none waits.
      */
     default boolean waitsForItsEngine(Map<ComponentTrack, Integer> tiers) {
         return this instanceof Part part
