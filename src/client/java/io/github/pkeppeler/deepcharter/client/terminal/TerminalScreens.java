@@ -27,8 +27,8 @@ public final class TerminalScreens {
     private TerminalScreens() {}
 
     /**
-     * Sends a page's press. Every page presses through here, so that its answer's line is not drawn on a page opened
-     * since (#2534). Call on the client thread.
+     * Sends a page's press. Every page presses through here, so that what it did is not said on a page opened since
+     * (#2534). Call on the client thread.
      */
     public static void press(TerminalActionPayload press) {
         pressedOn = Optional.ofNullable(Minecraft.getInstance().gui.screen());
@@ -65,7 +65,7 @@ public final class TerminalScreens {
                 open.take(view);
                 return;
             }
-            open.take(view.silenced());
+            open.take(view.forAnotherPage());
         } else if (view.opens()) {
             client.gui.setScreen(create(view));
             return;

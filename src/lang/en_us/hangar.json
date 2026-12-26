@@ -24,7 +24,7 @@
   "screen.deepcharter.hangar.moved": "Moved to %s: %s",
   "screen.deepcharter.hangar.moved.back": ". Back to %s: %s",
   "screen.deepcharter.hangar.moved.capped": ". Over cap on %s: %s",
-  "screen.deepcharter.hangar.moved.short": "%s to %s",
+  "screen.deepcharter.hangar.moved.short": "Moved %s to %s",
   "screen.deepcharter.hangar.moved.back.short": ", %s back to %s",
   "screen.deepcharter.hangar.moved.capped.short": ". Over cap: %s on %s",
   "screen.deepcharter.hangar.moved.capped.both": ". Over cap: %s, on both pods",

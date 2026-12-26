@@ -69,6 +69,7 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
 
             aClosedPageLeavesItToTheActionBar(context, places);
             aPageOpenedSinceThePressDoesNotSayIt(context, places);
+            aPageOpenedSinceThePressStillSaysARefusal(context, places);
             context.setScreen(() -> null);
         }
     }
@@ -100,6 +101,19 @@ public class DoneOnScreenClientTest implements FabricClientGameTest {
         });
         awaitTugOnTheActionBar(context);
         require(line(context).isEmpty(), "the page opened since says " + line(context));
+    }
+
+    /** A refusal is not lost behind a page opened since the press: that page draws it, as it did before #2534. */
+    private static void aPageOpenedSinceThePressStillSaysARefusal(
+            ClientGameTestContext context, DoneScene.Places places) {
+        DoneScene.open(context, places.console());
+        context.runOnClient(client -> {
+            TerminalScreens.press(
+                    new TerminalActionPayload(places.console(), HangarTerminal.TAKE_MOLE, new CompoundTag()));
+            TerminalViewScreen pressed = (TerminalViewScreen) RefusalScene.screen(client);
+            client.gui.setScreen(TerminalScreens.create(pressed.view()));
+        });
+        RefusalScene.awaitRefusal(context, "You have a Mole");
     }
 
     private static void awaitTugOnTheActionBar(ClientGameTestContext context) {

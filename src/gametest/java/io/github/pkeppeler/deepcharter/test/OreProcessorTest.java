@@ -240,6 +240,12 @@ public class OreProcessorTest {
                 if (balance(server, player) != before + worth(OreType.IRONIUM) || second.cargoUsed() != 0) {
                     throw failure(helper, "the pod parked since should sell");
                 }
+                Terminals.open(player, processor);
+                expectKey(
+                        helper,
+                        NOTHING_TO_SELL,
+                        OreProcessor.sellCargo(context(server, player, processor)),
+                        "a press on a page opened anew");
             } finally {
                 first.discard();
                 if (second != null) {

@@ -130,9 +130,12 @@ public record TerminalView(
         return new TerminalView(pos, type, feature, notices, pods, new Answer.Done(said));
     }
 
-    /** This view with nothing said of the press: for a page other than the one that was pressed. */
-    public TerminalView silenced() {
-        return answering(Optional.empty());
+    /**
+     * This view for a page other than the one that was pressed. That page does not say what the press did, but it still
+     * says why it was refused: the action bar's line is behind it.
+     */
+    public TerminalView forAnotherPage() {
+        return refusal().isPresent() ? this : answering(Optional.empty());
     }
 
     /** This view as the answer to a press refused with {@code line}. */
