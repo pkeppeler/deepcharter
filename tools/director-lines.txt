@@ -1,0 +1,16 @@
+# The lang keys whose text names the Director, each with where the role acts (#860, #1560). tools/tests/test_director_lines.py
+# fails any other line that names them, and a line here that no lang line needs any more.
+# <key>  <reason of three words or more>
+
+# The role acts, or the line says who can do what the player cannot.
+deepcharter.charter.refusal.not_the_director  a refusal that says who may do it
+deepcharter.charter.revive.success  told to the player who just became Director
+screen.deepcharter.contract.status.applicant_waits  tells an applicant who answers them
+screen.deepcharter.contract.status.director  shown only to the Director, over their applications
+screen.deepcharter.contract.status.director_open  shown only to the Director, over their charter
+deepcharter.hangar.refusal.not_your_place  a refusal that says who may scrap it
+message.deepcharter.outpost.closed  says who can open the outposts
+
+# These two should speak of the crew: a charter is dormant when nobody is signed on. Reword them, then drop their lines.
+deepcharter.charter.refusal.charter_dormant  awaits rewording, means nobody is signed on
+deepcharter.charter.refusal.not_dormant  awaits rewording, means the charter has crew
