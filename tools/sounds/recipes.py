@@ -745,6 +745,29 @@ def find_set_complete():
     return _world(out, 0.9, 0.3)
 
 
+def tower_low():
+    """A light tower's warning that its tank runs low (#2512): a tired lamp relay stutters on the mast, then its buzzer sounds
+    two slow notes, the second lower and weaker. Soft and dull beside the cab's buzzers, so no pilot takes it for their own gauge."""
+    rng = random.Random(2512)
+    out = [0.0] * dsp.seconds(1.5)
+    for at, level in ((0.0, 1.0), (0.07, 0.5), (0.19, 0.8)):
+        _place(out, at, _tick(rng, 0.05, 1900, 0.005), 1.5 * level)
+    for at, freq, level in ((0.32, 294.0, 0.7), (0.82, 220.0, 0.4)):
+        note = dsp.filt([math.tanh(3 * v) for v in dsp.sine(dsp.seconds(0.38), freq)], "lp", 1600, 0.7)
+        _place(out, at, dsp.fade(note, 0.03, 0.1), level)
+    return _world(out, 0.3, 0.2, 0.17)
+
+
+def pad_count():
+    """One beat of a launch count from the loudspeaker on a pad (#2512): a short, flat beep through a small horn. The last beat of
+    a count is the same beep played higher."""
+    tone = [math.tanh(4 * v) for v in dsp.sine(dsp.seconds(0.16), 620.0)]
+    horn = dsp.filt(dsp.filt(tone, "hp", 450, 0.7), "lp", 2200, 0.7)
+    out = [0.0] * dsp.seconds(0.3)
+    _place(out, 0.0, dsp.fade(horn, 0.008, 0.02), 1.0)
+    return _world(out, 0.15, 0.15, 0.38)
+
+
 def return_chime():
     """The return gauge's point of no return (#1275): two strokes of a small brass bell, the second a fourth lower, dying in the cab.
 
@@ -1686,6 +1709,8 @@ RECIPES = {
     "tool/bolt_shot": bolt_shot,
     "tool/throw": kit_throw,
     "light/flare": flare_light,
+    "light/tower_low": tower_low,
+    "pad/count": pad_count,
     "tool/decoy": decoy_ring,
     "surface/stalk_cough": stalk_cough,
     "pod/hull_burning": hull_burning,
@@ -1755,6 +1780,8 @@ MONO = frozenset(
         "tool/bolt_shot",
         "tool/throw",
         "light/flare",
+        "light/tower_low",
+        "pad/count",
         "tool/decoy",
         "surface/stalk_cough",
         "pod/hull_burning",

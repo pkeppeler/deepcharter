@@ -73,6 +73,7 @@ import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -790,7 +791,19 @@ public class TowJobTest {
             long start = balance(helper, hauler);
             PodEntity home =
                     bringToTheBay(helper, wrecksOf(helper, idOf(helper, hauler)).getFirst());
+            // #2482: a part a member fitted to her on the way is theirs, and stays when she is taken.
+            CharterId charter = idOf(helper, hauler);
+            PodComponents.install(home, ComponentItems.mint(server(helper), ComponentTrack.DRILL, 1, charter));
+            PartLabel fitted = PodComponents.partOf(home, ComponentTrack.DRILL).orElseThrow();
             look(home);
+            List<ItemEntity> left = server(helper)
+                    .overworld()
+                    .getEntitiesOfClass(
+                            ItemEntity.class,
+                            new AABB(hangarAnchor(helper)).inflate(12),
+                            item -> ComponentItems.labelOf(item.getItem()).equals(Optional.of(fitted)));
+            expect(helper, left.size() == 1, "the part fitted to the job's wreck should be left, got %s", left);
+            left.forEach(Entity::discard);
             expect(
                     helper,
                     home.isRemoved() && balance(helper, hauler) - start == HangarTuning.DEFAULT.jobBounty(),
@@ -1191,6 +1204,19 @@ public class TowJobTest {
                                     helper, HoldLoads.add(wreck, OreRegistry.stack(OreType.IRONIUM)), "a stowed stack"),
                             false,
                             "something stowed in it");
+                    release(
+                            helper,
+                            presser,
+                            console,
+                            gone,
+                            wreck -> {
+                                // #2482: a member fitted a part to her where she lies and left.
+                                PodComponents.register(wreck, gone);
+                                PodComponents.install(
+                                        wreck, ComponentItems.mint(server(helper), ComponentTrack.DRILL, 1, gone));
+                            },
+                            false,
+                            "a part fitted to it");
                     MockPlayer near = member(helper, "JobNear");
                     near.teleportTo(site.level(), site.wreckPos().add(2, 0, 0), 0, 0);
                     release(helper, presser, console, gone, wreck -> {}, false, "a player near");

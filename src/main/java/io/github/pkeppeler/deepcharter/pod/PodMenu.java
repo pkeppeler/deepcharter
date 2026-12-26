@@ -189,7 +189,7 @@ public final class PodMenu extends SlottedMenu {
     private final Container hopper;
     private final Container rack;
     private final RuleSlot[] hopperSlots = new RuleSlot[PodLining.HOPPER_SLOTS];
-    private final RuleSlot[] rackSlots = new RuleSlot[PodLining.rackSlots()];
+    private final RuleSlot[] rackSlots = new RuleSlot[PodLining.MOST_RACK_SLOTS];
     private final Inventory pack;
     private final Slot offhandSlot;
 
@@ -222,14 +222,14 @@ public final class PodMenu extends SlottedMenu {
             this.hold = new HoldView(own);
             this.strongbox = new StrongboxView(own);
             this.hopper = new StoreView(own, false, PodLining.HOPPER_SLOTS);
-            this.rack = new StoreView(own, true, PodLining.rackSlots());
+            this.rack = new StoreView(own, true, PodLining.MOST_RACK_SLOTS);
             this.data = new ServerData(own);
         } else {
             this.fuel = new SimpleContainer(1);
             this.hold = new SimpleContainer(HOLD_WINDOW);
             this.strongbox = new SimpleContainer(PodStrongbox.SLOTS);
             this.hopper = new SimpleContainer(PodLining.HOPPER_SLOTS);
-            this.rack = new SimpleContainer(PodLining.rackSlots());
+            this.rack = new SimpleContainer(PodLining.MOST_RACK_SLOTS);
             this.data = new SimpleContainerData(DATA);
         }
         addDataSlots(data);
@@ -415,6 +415,33 @@ public final class PodMenu extends SlottedMenu {
                 || pack.hasAnyMatching(stack -> stack.is(SlagBrick.item()));
     }
 
+    /**
+     * The slag bricks the pod's rack holds when full. The server counts them; the client reads the parts of the pod it
+     * tracks, and takes the stock rack while it tracks none.
+     */
+    public int rackSize() {
+        return pod.map(PodLining::rackSize).orElseGet(() -> PodLining.rackSize(0));
+    }
+
+    /**
+     * Whether the rack holds more than it takes: a larger rack was moved to another pod. As a hold over its bay's size
+     * does ({@link PodCargo#isOver(int, int)}), it keeps them all and takes none until it fits.
+     */
+    public boolean rackOver() {
+        return PodCargo.isOver(bricks(), rackSize());
+    }
+
+    /** How many of the rack's slots there are to see: its own, and any past them that hold brick from a larger one. */
+    private int shownRackSlots() {
+        int shown = PodLining.rackSlots(rackSize());
+        for (int i = shown; i < rack.getContainerSize(); i++) {
+            if (!rack.getItem(i).isEmpty()) {
+                shown = i + 1;
+            }
+        }
+        return shown;
+    }
+
     private static int count(Container container) {
         int count = 0;
         for (int i = 0; i < container.getContainerSize(); i++) {
@@ -551,45 +578,36 @@ public final class PodMenu extends SlottedMenu {
         Component ghost = UpgradeTuning.DEFAULT.value(track, 0) > 0f
                 ? Component.translatable("screen.deepcharter.pod.stock", name)
                 : Component.translatable("screen.deepcharter.pod.none", name);
-        if (!track.hasUnit()) {
-            // The passive listener and the return gauge have no unit to drop here: the terminal fits them.
-            return SlotRule.of(
-                            stack -> false,
-                            stack -> Component.translatable("deepcharter.pod.screen.refusal.sold_part", name))
-                    .ghost(new ItemStack(ComponentItems.item(track)), ghost)
-                    .locking()
-                    .holdingOne();
-        }
-        ItemStack unit = new ItemStack(PartUnits.unit(track));
-        return SlotRule.of(stack -> PartUnits.trackOf(stack).equals(Optional.of(track)), stack -> wrongPart(track))
-                .checked(stack -> partRefusal(track, PartUnits.tierOf(stack)))
-                .ghost(unit, ghost)
+        // The passive listener, the return gauge and the map parts have no unit: only a loose part of theirs goes in.
+        ItemStack shown = new ItemStack(track.hasUnit() ? PartUnits.unit(track) : ComponentItems.item(track));
+        return SlotRule.of(
+                        stack -> PartFitting.Fittable.of(stack)
+                                .filter(part -> part.track() == track)
+                                .isPresent(),
+                        // Names neither the track nor the stack in hand, whose name a player can make any length.
+                        stack -> track.hasUnit()
+                                ? Component.translatable("deepcharter.pod.screen.refusal.not_a_unit")
+                                : Component.translatable("deepcharter.pod.screen.refusal.sold_part", name))
+                .checked(stack -> partRefusal(PartFitting.Fittable.of(stack).orElseThrow()))
+                .ghost(shown, ghost)
                 .locking()
                 .holdingOne();
     }
 
-    /** Names the unit the slot takes and not the stack in hand, whose name a player can make any length. */
-    private static Component wrongPart(ComponentTrack track) {
-        return Component.translatable(
-                "deepcharter.pod.screen.refusal.not_a_unit",
-                Component.translatable(PartUnits.unit(track).getDescriptionId()));
-    }
-
-    /** Why a unit of {@code track} cannot go in now: the server's fitting rules, or on the client what it can see. */
-    private Optional<Component> partRefusal(ComponentTrack track, int tier) {
+    /** Why {@code part} cannot go in now: the server's fitting rules, or on the client what it can see. */
+    private Optional<Component> partRefusal(PartFitting.Fittable part) {
         if (server.isPresent()) {
             Server own = server.get();
             if (own.pod().isRemoved()) {
                 return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
             }
-            return PartFitting.check(own.player(), own.pod(), track, tier).map(refusal -> refusal.message(track, tier));
+            return PartFitting.check(own.player(), own.pod(), part).map(refusal -> refusal.message(own.pod(), part));
         }
         // The client sees the pod's parts, owner and chassis: what the tiers refuse it says, the rest the server
         // decides and says.
         return pod.flatMap(seen -> PodComponents.registration(seen)
-                .flatMap(registration -> PartFitting.tierRefusal(
-                        seen, track, PodComponents.partOf(seen, track, registration.owner()), tier))
-                .map(refusal -> refusal.message(track, tier)));
+                .flatMap(registration -> PartFitting.tierRefusal(seen, part, registration.owner()))
+                .map(refusal -> refusal.message(seen, part)));
     }
 
     private SlotRule fuelRule() {
@@ -640,7 +658,7 @@ public final class PodMenu extends SlottedMenu {
                 .ghost(
                         new ItemStack(SlagBrick.item()),
                         Component.translatable(
-                                "screen.deepcharter.pod.rack_slot", PodLiningTuning.DEFAULT.brickCapacity()));
+                                "screen.deepcharter.pod.rack_slot", PodLiningTuning.DEFAULT.bricksPerSlot()));
     }
 
     /**
@@ -679,7 +697,10 @@ public final class PodMenu extends SlottedMenu {
         if (store.isPresent()) {
             return store;
         }
-        int limit = PodLiningTuning.DEFAULT.brickCapacity();
+        int limit = rackSize();
+        if (rackOver()) {
+            return Optional.of(PodLining.rackOverLine(bricks(), limit));
+        }
         return full(rack, index, stack, limit)
                 ? Optional.of(Component.translatable("deepcharter.pod.screen.refusal.rack_full", limit))
                 : Optional.empty();
@@ -700,9 +721,10 @@ public final class PodMenu extends SlottedMenu {
         if (!isStore(slot)) {
             return super.maxStack(slot);
         }
-        int limit = isHopper(slot) ? PodLiningTuning.DEFAULT.spoilCapacity() : PodLiningTuning.DEFAULT.brickCapacity();
         int others = count(slot.container) - slot.getItem().getCount();
-        return Math.max(0, limit - others);
+        return isHopper(slot)
+                ? Math.max(0, PodLiningTuning.DEFAULT.spoilCapacity() - others)
+                : Math.clamp(rackSize() - others, 0, PodLiningTuning.DEFAULT.bricksPerSlot());
     }
 
     private SlotRule strongboxRule() {
@@ -811,7 +833,7 @@ public final class PodMenu extends SlottedMenu {
     /** A unit shift-clicked from the inventory goes to its track's slot or is refused there, never into the hold. */
     @Override
     protected boolean routes(RuleSlot slot, ItemStack stack) {
-        if (isHold(slot) && PartUnits.trackOf(stack).isPresent()) {
+        if (isHold(slot) && PartFitting.Fittable.of(stack).isPresent()) {
             return false;
         }
         if (isStrongbox(slot)) {
@@ -830,7 +852,7 @@ public final class PodMenu extends SlottedMenu {
     /** A full hold says so, as a click on an empty slot of it does. */
     @Override
     protected Optional<Component> noRoom(ItemStack stack) {
-        return PartUnits.trackOf(stack).isEmpty() && occupied() >= capacity()
+        return PartFitting.Fittable.of(stack).isEmpty() && occupied() >= capacity()
                 ? Optional.of(Component.translatable("deepcharter.pod.screen.refusal.hold_full", capacity()))
                 : Optional.empty();
     }
@@ -857,39 +879,42 @@ public final class PodMenu extends SlottedMenu {
             // enum-default: no other input puts a stack on a slot
             default -> ItemStack.EMPTY;
         };
-        Optional<ComponentTrack> track = PartUnits.trackOf(unit);
-        if (track.isEmpty()) {
+        Optional<PartFitting.Fittable> part = PartFitting.Fittable.of(unit);
+        if (part.isEmpty()) {
             return false;
         }
-        RuleSlot target = partSlot(track.get());
+        RuleSlot target = partSlot(part.get().track());
         if (!target.hasItem() || (input != ContainerInput.QUICK_MOVE && clicked != target)) {
             return false;
         }
-        int tier = PartUnits.tierOf(unit);
         Optional<Component> why = target.rule().refusal(unit);
         if (why.isPresent()) {
             tell(player, why.get());
             return true;
         }
-        // The unit goes first, as in a use on the pod. The client only takes it: the server shows the new part.
+        // The item goes first, as in a use on the pod. The client only takes it: the server shows the new part.
         unit.consume(1, player);
         pack.setChanged();
-        server.ifPresent(own -> swap(own, track.get(), tier));
+        server.ifPresent(own -> swap(own, part.get()));
         return true;
     }
 
-    /** Server only: fits the unit over the part in its slot, and says what became of that part. */
-    private void swap(Server own, ComponentTrack track, int tier) {
+    /** Server only: fits {@code part} over the part in its slot, and says what became of that part. */
+    private void swap(Server own, PartFitting.Fittable part) {
+        ComponentTrack track = part.track();
         // The slot's rule passed, so the pod is registered to the player's charter.
         CharterId owner = PodComponents.registration(own.pod()).orElseThrow().owner();
         // A part that does not count for the owner is another charter's, void here: fitting drops it at the pod.
-        boolean dropped = PodComponents.partOf(own.pod(), track, owner).isEmpty();
-        PartFitting.fit(own.player(), own.pod(), track, tier);
+        boolean isVoid = PodComponents.partOf(own.pod(), track, owner).isEmpty();
+        Optional<PartFitting.Replaced> replaced = PartFitting.fit(own.player(), own.pod(), part);
         refresh();
         Component name = Component.translatable("item.deepcharter.part_" + track.id());
-        Component line = dropped
+        int tier = part.tier();
+        Component line = isVoid
                 ? Component.translatable("screen.deepcharter.pod.swapped_void", name)
-                : Component.translatable("screen.deepcharter.pod.swapped", name, tier, tier - 1);
+                : replaced.map(old -> old.message(track, tier))
+                        .orElseGet(
+                                () -> Component.translatable("screen.deepcharter.pod.swapped", name, tier, tier - 1));
         sendMoved(own.player(), PodMovedPayload.ANY_SLOT, line);
     }
 
@@ -906,7 +931,7 @@ public final class PodMenu extends SlottedMenu {
             return hopperShown();
         }
         if (slot.container == rack) {
-            return rackShown();
+            return rackShown() && slot.getContainerSlot() < shownRackSlots();
         }
         if (isStrongbox(slot)) {
             return strongboxShown();
@@ -921,13 +946,15 @@ public final class PodMenu extends SlottedMenu {
         if (server.isEmpty() || slot.container != parts) {
             return;
         }
-        ComponentTrack track = ComponentTrack.values()[slot.getContainerSlot()];
-        // The unit is spent in the fit: the refresh below shows the part in its place. As in a use on the pod, a player
+        // The item is spent in the fit: the refresh below shows the part in its place. As in a use on the pod, a player
         // in creative keeps it: given back after the click, which still has the slot it came from to clear.
         if (server.get().player().hasInfiniteMaterials()) {
             kept = stack.copy();
         }
-        PartFitting.fit(server.get().player(), server.get().pod(), track, PartUnits.tierOf(stack));
+        PartFitting.fit(
+                server.get().player(),
+                server.get().pod(),
+                PartFitting.Fittable.of(stack).orElseThrow());
         refresh();
     }
 
@@ -980,8 +1007,13 @@ public final class PodMenu extends SlottedMenu {
                 && hopperShown()
                 && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()) {
             tell(player, Component.translatable("deepcharter.pod.screen.refusal.overflow"));
-        } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= PodLiningTuning.DEFAULT.brickCapacity()) {
-            tell(player, Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
+        } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= rackSize()) {
+            // Over its size it took none and one brick out would not help, so it says how many have to go.
+            tell(
+                    player,
+                    rackOver()
+                            ? PodLining.rackOverLine(bricks(), rackSize())
+                            : Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
         }
     }
 

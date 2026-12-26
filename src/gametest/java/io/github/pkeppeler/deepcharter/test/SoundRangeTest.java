@@ -130,6 +130,7 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.TOOL_DECOY, 3f); // ThrownKitEntity.DECOY_VOLUME: a decoy draws from far off
         LOUDER.put(DeepSound.STALK_COLLAPSE, 1.2f); // StalkCollapse: a great stalk
         LOUDER.put(DeepSound.SCANNER_PING, 2f); // PodSonar.PING_VOLUME: a sonar carries
+        LOUDER.put(DeepSound.LIGHT_LOW, 3f); // LightTowerBlockEntity.LOW_VOLUME: heard past the light's edge
         LOUDER.put(DeepSound.LANDER_FALL, 4f); // LanderFall.CRASH_VOLUME: hundreds of plates land, heard over the yard
         LOUDER.put(DeepSound.FIND_SET_COMPLETE, 2f); // FindSets: the pit bell of a whole set rings across the colony
         LOUDER.put(DeepSound.TOWN_BREAKER, 5f); // TownPowerTuning.breakerVolume: the breaker's slam carries the town

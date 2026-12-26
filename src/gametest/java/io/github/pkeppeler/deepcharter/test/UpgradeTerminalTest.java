@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Serials;
@@ -761,6 +762,34 @@ public class UpgradeTerminalTest {
         });
     }
 
+    /** #2311: the larger slag rack is sold at its price, keeps the bricks of the stock one and holds a slot more. */
+    @GameTest
+    public void theLargerSlagRackIsSoldAndKeepsTheBricksThere(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            try {
+                ComponentTrack track = ComponentTrack.BRICK_RACK;
+                PodLining.modify(scene.pod(), state -> state.racking(24));
+                expectEqual(helper, "the stock rack", 24, PodLining.rackSize(scene.pod()));
+                expectDone(helper, buy(scene, track, 1), "buying the larger slag rack");
+                expectEqual(
+                        helper,
+                        "the rack at its price",
+                        10_000 - UpgradeTuning.DEFAULT.price(track, 1),
+                        balance(helper, scene));
+                expectEqual(helper, "the larger rack", 48, PodLining.rackSize(scene.pod()));
+                expectEqual(
+                        helper,
+                        "the bricks in it",
+                        24,
+                        PodLining.of(scene.pod()).bricks());
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
     /**
      * #1275: the return gauge is a shop part from tier 1, as the passive listener is. Tier 1 is bought outright, tier 2
      * is bought over it at its price less the trade-in, and the pod works the tier bought.
@@ -917,7 +946,8 @@ public class UpgradeTerminalTest {
                 float before = FuelPump.litres(pod);
                 expectDone(helper, buy(scene, ComponentTrack.FUEL_TANK, 2), "buying a tank for a wreck");
                 expectEqual(helper, "litres after a bought tank", before, FuelPump.litres(pod));
-                PartFitting.fit(scene.player(), pod, ComponentTrack.FUEL_TANK, 3);
+                PartFitting.fit(
+                        scene.player(), pod, new PartFitting.Fittable(ComponentTrack.FUEL_TANK, 3, Optional.empty()));
                 expectEqual(helper, "litres after a fitted tank", before, FuelPump.litres(pod));
                 if (!pod.stranded()) {
                     throw failure(helper, "the wreck is no longer stranded");
@@ -954,11 +984,11 @@ public class UpgradeTerminalTest {
                         buy(scene, ComponentTrack.ENGINE, 2),
                         "tier 2 over a void tier 2");
                 expectEqual(helper, "nothing charged", 10_000, balance(helper, scene));
-                if (PartFitting.check(scene.player(), scene.pod(), ComponentTrack.ENGINE, 1)
-                        .isPresent()) {
+                PartFitting.Fittable unit = new PartFitting.Fittable(ComponentTrack.ENGINE, 1, Optional.empty());
+                if (PartFitting.check(scene.player(), scene.pod(), unit).isPresent()) {
                     throw failure(helper, "the unit should fit over the void part");
                 }
-                PartFitting.fit(scene.player(), scene.pod(), ComponentTrack.ENGINE, 1);
+                PartFitting.fit(scene.player(), scene.pod(), unit);
                 expectDone(helper, buy(scene, ComponentTrack.ENGINE, 2), "buying tier 2 over the fitted unit");
                 expectEqual(
                         helper,

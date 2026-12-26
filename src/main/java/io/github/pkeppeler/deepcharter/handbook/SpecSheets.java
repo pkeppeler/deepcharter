@@ -66,6 +66,7 @@ public final class SpecSheets {
     private static void company(Item item, Identifier id, List<SpecSheet.Rating> ratings) {
         if (item instanceof ComponentItem part) {
             partTiers(part.track(), 0, ratings);
+            ratings.add(rating("fit", "use_on_pod"));
             return;
         }
         Optional<ComponentTrack> unit = PartUnits.trackOf(new ItemStack(item));

@@ -33,12 +33,15 @@ public final class RealPods implements ModInitializer {
      * A pod as the model asks after it: {@code stats} for what the parts give a number, and {@code pod} itself for what
      * the game asks of the pod, such as what its radiator leaves of a blast. It is in no world. {@code works} keeps
      * what it made of each layer it was asked about.
+     *
+     * @param deadWeight mass aboard that is of no use, for a question of what a part does besides what it weighs
      */
     record Fit(
             Chassis chassis,
             Map<ComponentTrack, Integer> tiers,
             PodEntity pod,
             PodStats stats,
+            float deadWeight,
             Map<Digging.Ground, Digging.Work> works) {
         /** There is one for each chassis and set of parts, so it is only ever itself. */
         @Override
@@ -57,6 +60,11 @@ public final class RealPods implements ModInitializer {
             changed.putAll(tiers);
             changed.put(track, tier);
             return fit(chassis, changed);
+        }
+
+        /** This pod with {@code mass} aboard that is of no use. */
+        Fit laden(float mass) {
+            return new Fit(chassis, tiers, pod, stats, mass, new HashMap<>());
         }
     }
 
@@ -97,7 +105,7 @@ public final class RealPods implements ModInitializer {
                         new PodComponents.State(Optional.of(new PodComponents.Registration(charter, "MODEL")), parts)));
         PodStats stats = PodStats.of(pod);
         pod.discard();
-        return new Fit(fitted.chassis(), Map.copyOf(fitted.tiers()), pod, stats, new HashMap<>());
+        return new Fit(fitted.chassis(), Map.copyOf(fitted.tiers()), pod, stats, 0f, new HashMap<>());
     }
 
     private static MinecraftServer server() {

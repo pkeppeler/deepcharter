@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -37,7 +38,6 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -53,7 +53,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -112,7 +111,7 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
         TerminalActions.register(TYPE, TowJob.TAKE_JOB, TowJob::take);
-        PodPick.register(TYPE);
+        PodPick.registerWithBay(TYPE, Hangar::podsAtBay, HangarTerminal::isCharters);
         TerminalWares.register(TYPE, TAKE_MOLE, ware(TAKE_MOLE), "screen.deepcharter.hangar.about.take_mole");
         TerminalWares.register(
                 TYPE, RESTORE_WRECK, ware(RESTORE_WRECK), "screen.deepcharter.hangar.about.restore_wreck");
@@ -120,6 +119,11 @@ public final class HangarTerminal {
         TerminalWares.register(TYPE, BUY_TUG, ware(BUY_TUG), "screen.deepcharter.hangar.about.buy_tug");
         TerminalWares.register(TYPE, PAINT_POD, ware(PAINT_POD), "screen.deepcharter.hangar.about.paint_pod");
         TerminalFeatures.register(TYPE, HangarView.STREAM_CODEC, HangarTerminal::view);
+    }
+
+    /** Whether {@code pod} is one of the charter's own: an unowned pod, the derelict (ADR 0213) among them, is not. */
+    private static boolean isCharters(PodEntity pod, Optional<Charter> charter) {
+        return charter.filter(own -> isOwn(pod, own)).isPresent();
     }
 
     /** The ware id of a row that one action sells. */
@@ -134,7 +138,7 @@ public final class HangarTerminal {
         HangarView.PaintOffer paint = charter.isEmpty()
                 ? HangarView.PaintOffer.NO_POD
                 : PodPick.served(player, pos, charter)
-                        .map(pod -> paintOffer(pod, charter.get()))
+                        .map(HangarTerminal::paintOffer)
                         .orElse(HangarView.PaintOffer.NO_POD);
         if (data.isEmpty() || charter.isEmpty()) {
             return HangarView.noMole(paint);
@@ -342,12 +346,9 @@ public final class HangarTerminal {
             return refuse("paint_no_pod");
         }
         PodEntity pod = served.get();
-        HangarView.PaintOffer offer = paintOffer(pod, charter);
+        HangarView.PaintOffer offer = paintOffer(pod);
         switch (offer) {
             case NO_POD -> throw new IllegalStateException("a served pod is never offered as no pod");
-            case UNREGISTERED -> {
-                return refuse("paint_unregistered");
-            }
             case WRECK -> {
                 return refuse("paint_wreck");
             }
@@ -389,17 +390,10 @@ public final class HangarTerminal {
     }
 
     /**
-     * What a pick would do to {@code pod} for {@code charter}: only a working pod registered to the charter takes
-     * paint. A parked pod the charter may use is its own or unowned ({@code PodComponents.mayAccess}), so a registered
-     * one is its own. Never throws.
+     * What a pick would do to {@code pod}, one of the charter's own as the console serves no other: only a working pod
+     * takes paint. Never throws.
      */
-    private static HangarView.PaintOffer paintOffer(PodEntity pod, Charter charter) {
-        boolean ours = PodComponents.registration(pod)
-                .map(registration -> registration.owner().equals(charter.id()))
-                .orElse(false);
-        if (!ours) {
-            return HangarView.PaintOffer.UNREGISTERED;
-        }
+    private static HangarView.PaintOffer paintOffer(PodEntity pod) {
         if (Wrecks.isWreck(pod)) {
             return HangarView.PaintOffer.WRECK;
         }
@@ -449,8 +443,9 @@ public final class HangarTerminal {
     /**
      * Scraps the nearest wreck of the charter in reach of the console, for no money: the hold's contents, and what its
      * strongbox kept (#1878), go to the player's pack (what does not fit drops at their feet), the fitted parts drop
-     * as items at the wreck, and the pod is gone. If it held a player's Mole place, the place is free. Only a wreck
-     * the charter owns can be scrapped, so a wreck nobody owns is restored first.
+     * as items at the wreck, to be fitted by hand ({@code PartFitting}), and the pod is gone. If it held a player's
+     * Mole place, the place is free. Only a wreck the charter owns can be scrapped, so a wreck nobody owns is restored
+     * first.
      */
     private static Optional<Component> scrapWreck(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -502,16 +497,9 @@ public final class HangarTerminal {
         if (Wrecks.packHasNoRecipient(server, wreck, holder)) {
             return refuse("pack_owner_away");
         }
-        for (ComponentTrack track : ComponentTrack.values()) {
-            PodComponents.partOf(wreck, track)
-                    .ifPresent(label -> wreck.level()
-                            .addFreshEntity(new ItemEntity(
-                                    wreck.level(),
-                                    wreck.getX(),
-                                    wreck.getY() + wreck.getBbHeight(),
-                                    wreck.getZ(),
-                                    ComponentItems.stackOf(track, label))));
-        }
+        // A void part drops too, but the line promises only what this charter can fit.
+        boolean dropped = PodComponents.dropParts(wreck).stream()
+                .anyMatch(label -> label.charter().equals(charter.id()));
         handBackPack(server, wreck, holder);
         Wrecks.salvage(context.player(), wreck);
         // The salvage took the hold, hopper and rack. What is left goes to the scrapper too: the fuel slot, and what a
@@ -526,51 +514,40 @@ public final class HangarTerminal {
         data.get().release(wreck.getUUID());
         Pods.remove(wreck, PodReason.SCRAPPED);
         Records.salvaged(server, charter.id());
-        context.player().sendOverlayMessage(Component.translatable("deepcharter.hangar.scrapped"));
+        String line = dropped ? "deepcharter.hangar.scrapped" : "deepcharter.hangar.scrapped_bare";
+        // action-bar: deepcharter.hangar.scrapped deepcharter.hangar.scrapped_bare
+        context.player().sendOverlayMessage(Component.translatable(line));
+        // The console stays open over the action bar, so its page says it too.
+        WriteOff.say(server, context.player(), Component.translatable(line));
         return Optional.empty();
     }
 
     /**
      * Moves the charter's parts to its bigger pod (#1681, SPEC section 7: parts move over when you change chassis).
-     * Exactly two of the charter's working pods must stand parked in reach of the console, with nobody aboard, on
-     * chassis of different caps: the parts go from the smaller to the bigger. The player names no pod, so the client
-     * sends nothing the server must trust. Each track's better part ends on the bigger pod and the one it displaces
-     * goes back to the smaller ({@link PodComponents#moveBetterParts}): nothing drops and nothing costs money.
+     * Exactly two of the charter's working pods must stand at the bay or before its door ({@link Hangar#podsAtBay}),
+     * with nobody aboard, on chassis of different caps: the parts go from the smaller to the bigger. The player names
+     * no pod, so the client sends nothing the server must trust. Each track's better part ends on the bigger pod and
+     * the one it displaces goes back to the smaller ({@link PodComponents#moveBetterParts}): nothing drops and nothing
+     * costs money.
      */
     private static Optional<Component> moveParts(TerminalAction.Context context) {
         Charter charter = context.charter()
                 .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
-        Vec3 console = Vec3.atCenterOf(context.pos());
-        double radius = HangarTuning.DEFAULT.wreckRadius();
-        int reach = (int) radius;
-        // entity-query: the player stands within reach of the console, so the wreckRadius (24 blocks) round it lies
-        // within the entity-ticking distance round the player, which EntityQueryAuditTest measures; a miss refuses
-        // before anything moves
-        List<PodEntity> owned =
-                context
-                        .player()
-                        .level()
-                        .getEntitiesOfClass(PodEntity.class, new AABB(context.pos()).inflate(radius))
-                        .stream()
-                        // A pod whose components cannot be read shows no registration, so it never counts. A tug takes
-                        // a tank only and is used up at the dock, so it is no pod to move parts to or from.
-                        .filter(pod -> !pod.chassis().isTug()
-                                && pod.position().distanceTo(console) <= radius
-                                && PodComponents.registration(pod)
-                                        .map(registration ->
-                                                registration.owner().equals(charter.id()))
-                                        .orElse(false))
-                        .toList();
+        List<PodEntity> owned = Hangar.podsAtBay(context.player().level(), context.pos()).stream()
+                // A pod whose components cannot be read shows no registration, so it never counts. A tug takes
+                // a tank only and is used up at the dock, so it is no pod to move parts to or from.
+                .filter(pod -> !pod.chassis().isTug() && isOwn(pod, charter))
+                .toList();
         List<PodEntity> parked = owned.stream()
                 .filter(pod -> !Wrecks.isWreck(pod) && !pod.isVehicle())
                 .toList();
         if (parked.size() > 2) {
-            return refuse("move_too_many", parked.size(), reach);
+            return refuse("move_too_many", parked.size());
         }
         if (parked.size() < 2) {
             // Say why a pod of the charter in reach did not count, so the player knows what to fix.
             MutableComponent refusal =
-                    Component.translatable("deepcharter.hangar.refusal.move_needs_two", parked.size(), reach);
+                    Component.translatable("deepcharter.hangar.refusal.move_needs_two", parked.size());
             long wrecked = owned.stream().filter(Wrecks::isWreck).count();
             long aboard = owned.stream()
                     .filter(pod -> !Wrecks.isWreck(pod) && pod.isVehicle())
@@ -627,6 +604,16 @@ public final class HangarTerminal {
                             PodCargo.overLine(
                                     from.cargo().occupied(), PodStats.of(from).cargoSlots())));
         }
+        // The same for a rack moved off a pod with more brick than its stock rack takes (#2311).
+        int rackSize = PodLining.rackSize(from);
+        PodLining.readable(from)
+                .map(PodLining.State::bricks)
+                .filter(bricks -> PodCargo.isOver(bricks, rackSize))
+                .ifPresent(bricks -> context.player()
+                        .sendSystemMessage(Component.translatable(
+                                "deepcharter.hangar.moved.rack_over",
+                                fromSerial,
+                                PodLining.rackOverLine(bricks, rackSize))));
         // A strongbox moves as a part, but what is in its slots stays in the pod it left (#1878): say so, in chat, as
         // the line names no part.
         boolean strongboxMoved = moved.stream().anyMatch(move -> move.track() == ComponentTrack.STRONGBOX);

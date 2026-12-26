@@ -21,7 +21,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 merge_pr=${MERGE_PR:-$root/tools/merge-pr.sh}
 lock=${MERGE_QUEUE_LOCK:-$HOME/.cache/deepcharter/merge-queue.lock}
 ci_poll=${MERGE_BATCH_CI_POLL:-20}
-# Must stay above the longest CI chain: a build shard or build-checks then the build aggregate, or the client shards in waves of
+# Must stay above the longest CI chain: a build shard, build-checks or build-style then the build aggregate, or the client shards in waves of
 # max-parallel after the changes job, with room for queueing.
 ci_max=${MERGE_BATCH_CI_MAX:-4200}
 stale_sleep=${MERGE_BATCH_STALE_SLEEP:-90}

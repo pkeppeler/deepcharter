@@ -83,6 +83,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             REFUSALS + "hold_full",
             REFUSALS + "hopper_full",
             REFUSALS + "rack_full",
+            REFUSALS + "rack_over",
             REFUSALS + "past_the_bay");
 
     /** Something the screen draws, and where. */
@@ -113,9 +114,9 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                         + " the PACK label. Give PodMenu an eighth column and move the fuel slot, the hopper and the"
                         + " rack right of it, or put the scanner's parts on a page of their own");
         require(
-                PodLining.rackSlots() <= PodMenu.RACK_ROOM,
+                PodLining.MOST_RACK_SLOTS <= PodMenu.RACK_ROOM,
                 "the pod screen has room for " + PodMenu.RACK_ROOM + " rack slots and the rack has "
-                        + PodLining.rackSlots() + ": give it a second row in PodMenu, left of the strongbox's");
+                        + PodLining.MOST_RACK_SLOTS + ": give it a second row in PodMenu, left of the strongbox's");
     }
 
     private static List<String> problemsOn(
@@ -346,6 +347,21 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("screen.deepcharter.pod.swapped", part, 5, 4));
         lines.add(Component.translatable("screen.deepcharter.pod.swapped_void", part));
+        // A loose part of any track goes in here, the ones with no unit included.
+        Component loose = widest(
+                client,
+                Arrays.stream(ComponentTrack.values())
+                        .map(track -> "item.deepcharter.part_" + track.id())
+                        .toList());
+        Component tiered = widest(
+                client,
+                Arrays.stream(ComponentTrack.values())
+                        .filter(track -> track.maxTier() > 1)
+                        .map(track -> "item.deepcharter.part_" + track.id())
+                        .toList());
+        lines.add(Component.translatable("message.deepcharter.upgrade.fitting.fitted", loose, 6));
+        lines.add(Component.translatable("message.deepcharter.upgrade.fitting.swapped", tiered, 6, 5));
+        lines.add(Component.translatable("message.deepcharter.upgrade.fitting.swapped_at_feet", tiered, 6, 5));
         return lines;
     }
 
@@ -368,7 +384,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         require(!lines.isEmpty(), "the lang file has no line under " + REFUSALS);
         for (PartFitting.Refusal refusal : PartFitting.Refusal.values()) {
             for (ComponentTrack track : ComponentTrack.values()) {
-                if (track.hasUnit() && refuses(refusal, track)) {
+                if ((track.hasUnit() || refusesLoose(refusal)) && refuses(refusal, track)) {
                     lines.add(refusal.message(track, track.maxTier()));
                 }
             }
@@ -376,14 +392,38 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
         return lines;
     }
 
-    /** Whether {@code refusal} can be about a unit of {@code track}. */
+    /** Whether {@code refusal} can be about a loose part, which tracks with no unit have too. */
+    private static boolean refusesLoose(PartFitting.Refusal refusal) {
+        return switch (refusal) {
+            case NEEDS_TIER_BELOW, ALREADY_FITTED, SERIALS_UNREADABLE -> false;
+            case CHARTERS_UNREADABLE,
+                    NO_CHARTER,
+                    TUG_TANK_ONLY,
+                    NO_NAVIGATOR_SEAT,
+                    NOT_REGISTERED,
+                    NOT_YOUR_POD,
+                    FOREIGN_PART,
+                    NOT_BETTER,
+                    NEEDS_PART,
+                    OVER_CHASSIS_CAP -> true;
+        };
+    }
+
+    /** Whether {@code refusal} can be about a part of {@code track}. */
     private static boolean refuses(PartFitting.Refusal refusal, ComponentTrack track) {
         return switch (refusal) {
             case NEEDS_TIER_BELOW, OVER_CHASSIS_CAP -> track.maxTier() > 1;
             case NO_NAVIGATOR_SEAT -> track.navigators();
             case TUG_TANK_ONLY -> track != ComponentTrack.FUEL_TANK;
-            case CHARTERS_UNREADABLE, NO_CHARTER, NOT_REGISTERED, NOT_YOUR_POD, ALREADY_FITTED, SERIALS_UNREADABLE ->
-                true;
+            case NEEDS_PART -> track.needs().isPresent();
+            case CHARTERS_UNREADABLE,
+                    NO_CHARTER,
+                    NOT_REGISTERED,
+                    NOT_YOUR_POD,
+                    FOREIGN_PART,
+                    ALREADY_FITTED,
+                    NOT_BETTER,
+                    SERIALS_UNREADABLE -> true;
         };
     }
 
@@ -437,7 +477,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                     top + first.y + i / PodMenu.PART_COLUMNS * SLOT));
         }
         Slot rack = menu.rackSlot(0);
-        for (int i = PodLining.rackSlots(); screen.shows(rack) && i < PodMenu.RACK_ROOM; i++) {
+        for (int i = PodLining.MOST_RACK_SLOTS; screen.shows(rack) && i < PodMenu.RACK_ROOM; i++) {
             all.add(slotAt("the room for rack slot " + (i + 1), left + rack.x + i * SLOT, top + rack.y));
         }
         for (DrawnText.Drawn text : DrawnText.of(screen)) {

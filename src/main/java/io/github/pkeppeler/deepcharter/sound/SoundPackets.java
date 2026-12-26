@@ -27,6 +27,7 @@ public final class SoundPackets {
             return;
         }
         Holder<SoundEvent> event = BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound.event());
+        // sound-at-ears: the packet goes to that player alone, bound to them
         player.connection.send(new ClientboundSoundEntityPacket(
                 event, source, player, 1f, pitch, player.getRandom().nextLong()));
     }
