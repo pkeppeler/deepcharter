@@ -307,7 +307,7 @@ Mining gear comes first; the turret comes late (SPEC section 13). Every round fi
 | Passive listening | navigator | layer 3 part | silent; hears movement at short range | Drifters, Listeners, the Hush | the part |
 | Sonar burst | navigator | layer 5 part | stuns the Sleeper's for a few seconds and wakes everything else near | Listeners, the Great Listener | power; very loud |
 | Manipulator arm | operator | the Badger | pries off clingers, cuts clamps, grabs | Limpets, masks, Recovery clamps | nothing |
-| Charge launcher | operator | the Badger | fires bought charges at range: dynamite, plastic, blasting and shaped charges | everything; the only ranged pod damage before layer 6 | the charges |
+| Charge launcher | operator | built | fires bought charges at range: dynamite, plastic, blasting and shaped charges ([mechanics.md](design/mechanics.md#the-charge-launcher-923-a)) | everything; the only ranged pod damage before layer 6 | the charges |
 | Flare rounds | operator | layer 4 | a burst of light | Moloch's | the round |
 | Light tower | placed | built | lights 24 blocks round it while it burns pod fuel; nothing of Moloch's enters its light or holds anything in it ([mechanics.md](design/mechanics.md#the-light-tower-1614-a)) | the Retained, Tallies | the tower, fuel |
 | Decoy rounds | operator | layer 4 | a noise far off | the Sleeper's | the round |
@@ -391,9 +391,10 @@ A few in-game weeks away from a camp built of colony materials is a ruin. A clos
 - [#918](https://github.com/pkeppeler/deepcharter/issues/918) Drifters and the alarm
 - [#919](https://github.com/pkeppeler/deepcharter/issues/919) Overgrowth
 - [#920](https://github.com/pkeppeler/deepcharter/issues/920) The Hush
-- [#921](https://github.com/pkeppeler/deepcharter/issues/921) Limpets
+- [#921](https://github.com/pkeppeler/deepcharter/issues/921) Limpets, and the operator's manipulator arm
 - [#922](https://github.com/pkeppeler/deepcharter/issues/922) The Undertow
-- [#923](https://github.com/pkeppeler/deepcharter/issues/923) Operator combat kit
+- [#923](https://github.com/pkeppeler/deepcharter/issues/923) The operator's charge launcher
+- [#2469](https://github.com/pkeppeler/deepcharter/issues/2469) Flare and decoy rounds
 - [#924](https://github.com/pkeppeler/deepcharter/issues/924) Sonar signatures
 - [#925](https://github.com/pkeppeler/deepcharter/issues/925) On-foot combat kit
 - [#926](https://github.com/pkeppeler/deepcharter/issues/926) Creatures and placed blocks

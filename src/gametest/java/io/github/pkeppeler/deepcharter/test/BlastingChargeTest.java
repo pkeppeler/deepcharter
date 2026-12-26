@@ -401,7 +401,7 @@ public class BlastingChargeTest {
                                     != 1
                             || pilot.actionBarMessages().stream()
                                             .filter(message ->
-                                                    message.getString().equals("Charge: blast in 3"))
+                                                    message.getString().equals("Charge: blast in 3 s"))
                                             .count()
                                     != 0) {
                         throw failure(

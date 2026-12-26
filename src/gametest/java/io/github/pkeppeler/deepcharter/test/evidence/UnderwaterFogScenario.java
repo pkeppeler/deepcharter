@@ -1,16 +1,54 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UnderwaterFog;
+import io.github.pkeppeler.deepcharter.test.support.UnderwaterFogPools;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * Evidence for #1187: the view of {@code UnderwaterFogClientTest} in each layer ({@code UnderwaterFog.tour}).
+ * Evidence for #1187 and #2496: the view of {@code UnderwaterFogClientTest} in each layer ({@code UnderwaterFog.tour}),
+ * its pool in each surface biome and Topsoil Claims ({@code UnderwaterFogPools.tour}), a pool dug into the surface's
+ * own ground, unlit and by a pod's lamp, and a pool with its end wall 25 blocks off in a zone of each layer. Each
+ * pool's shot starts with fresh eyes.
  */
 public class UnderwaterFogScenario extends EvidenceScenario {
+    /** Far from the colony and from the pools of {@code UnderwaterFogPools}. */
+    private static final int GROUND_X = 14_000;
+
+    /** Mid-chunk, so the pool's walls are in the camera's own chunks. */
+    private static final int GROUND_Z = 12_008;
+    /** The end wall's distance from the camera, past where the fog of unadjusted eyes ends. */
+    private static final int GROUND_LENGTH = 60;
+    /** As wide as the pool in the issue's picture, whose end wall fills the middle of the view. */
+    private static final int GROUND_HALF_WIDTH = 6;
+
+    private static final int GROUND_DEPTH = 5;
+    /** The end wall's distance in the zones' pools. */
+    private static final int DEEP_LENGTH = 25;
+    /** The rock of each layer's second zone, layer 1 first. */
+    private static final List<String> DEEP_ROCKS = List.of("packed_shale", "green_shale", "basalt_core", "siltstone");
+    /** The biomes whose pool is also shown by a lamp: the surface's and the zone the surface opens into. */
+    private static final Set<String> LAMP_BIOMES = Set.of("regolith_plains", "topsoil_claims");
+
     @Override
     protected String name() {
         return "underwater-fog";
@@ -32,6 +70,104 @@ public class UnderwaterFogScenario extends EvidenceScenario {
                         screenshot(context, "underwater-layer-" + layer);
                         frame(context);
                     }));
+            pools(context, server);
+            groundPool(context, server);
+            deepPools(context, server);
         }
+    }
+
+    private void pools(ClientGameTestContext context, TestServerContext server) {
+        List<UnderwaterFogPools.Pool> pools = UnderwaterFogPools.pools(server).stream()
+                .filter(UnderwaterFogPools.Pool::ruled)
+                .toList();
+        List<UnderwaterFogPools.Pool> lit = pools.stream()
+                .filter(pool -> LAMP_BIOMES.contains(pool.biome()))
+                .toList();
+        ClientChecks.withHudHidden(context, ParticleStatus.MINIMAL, () -> {
+            UnderwaterFogPools.tour(context, server, pools, false, pool -> poolStill(context, "pool-" + pool.biome()));
+            UnderwaterFogPools.tour(
+                    context, server, lit, true, pool -> poolStill(context, "pool-lamp-" + pool.biome()));
+        });
+    }
+
+    private void groundPool(ClientGameTestContext context, TestServerContext server) {
+        server.runCommand(
+                "forceload add %d %d %d %d".formatted(GROUND_X - 16, GROUND_Z - 16, GROUND_X + 80, GROUND_Z + 16));
+        BlockPos feet = server.computeOnServer(s -> {
+            ServerLevel level = s.overworld();
+            // The lowest ground over the pool and its walls, so no side of it stands open.
+            int top = Integer.MAX_VALUE;
+            for (int x = GROUND_X - 3; x <= GROUND_X + GROUND_LENGTH + 1; x++) {
+                for (int z = GROUND_Z - GROUND_HALF_WIDTH - 1; z <= GROUND_Z + GROUND_HALF_WIDTH + 1; z++) {
+                    // sync-load: the forced load above may still be generating, and the height must be of done ground
+                    level.getChunk(x >> 4, z >> 4);
+                    top = Math.min(top, level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 1);
+                }
+            }
+            BlockPos at = new BlockPos(GROUND_X, top - GROUND_DEPTH + 1, GROUND_Z);
+            RoomCarver.carve(
+                    level,
+                    at.offset(-2, 0, -GROUND_HALF_WIDTH),
+                    at.offset(GROUND_LENGTH, GROUND_DEPTH - 1, GROUND_HALF_WIDTH),
+                    Blocks.WATER.defaultBlockState());
+            return at;
+        });
+        ClientChecks.withHudHidden(context, ParticleStatus.MINIMAL, () -> {
+            for (boolean lamp : new boolean[] {false, true}) {
+                shootGroundPool(context, server, feet, lamp);
+            }
+        });
+    }
+
+    private void shootGroundPool(ClientGameTestContext context, TestServerContext server, BlockPos feet, boolean lamp) {
+        server.runOnServer(s -> UnderwaterFogPools.setLamp(s.overworld(), feet, lamp));
+        // The water's fog then ends about 24 blocks off, as in the issue's picture.
+        UnderwaterFogPools.dive(context, server, feet, -8f);
+        // tick-wait: the lightmap and the lamp's light reach the meshes, all still being built 10 ticks in; the fog
+        // ends short of the end wall yet
+        context.waitTicks(25);
+        screenshot(context, lamp ? "ground-pool-lamp" : "ground-pool");
+        frame(context);
+    }
+
+    /** Each layer under the water of its second zone. */
+    private void deepPools(ClientGameTestContext context, TestServerContext server) {
+        ClientChecks.withHudHidden(
+                context,
+                ParticleStatus.MINIMAL,
+                () -> IntStream.rangeClosed(1, CampaignBands.lastLayer()).forEach(layer -> {
+                    BlockPos feet = server.computeOnServer(s -> digDeepPool(s, layer));
+                    UnderwaterFogPools.dive(context, server, feet, -8f);
+                    // tick-wait: the meshes are still being built 10 ticks in; the eyes have barely adjusted
+                    context.waitTicks(25);
+                    screenshot(context, "deep-pool-layer-" + layer);
+                    frame(context);
+                }));
+    }
+
+    private static BlockPos digDeepPool(MinecraftServer server, int layer) {
+        ServerLevel level = TestLayers.level(server, layer);
+        Zones.Span zone = Zones.span(TestLayers.band(level, layer), 1);
+        BlockPos feet = new BlockPos(GROUND_X, (zone.low() + zone.high()) / 2, GROUND_Z);
+        Block rock = BuiltInRegistries.BLOCK.getValue(
+                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, DEEP_ROCKS.get(layer - 1)));
+        RoomCarver.carve(
+                level,
+                feet.offset(-3, -4, -GROUND_HALF_WIDTH - 1),
+                feet.offset(DEEP_LENGTH + 2, 5, GROUND_HALF_WIDTH + 1),
+                rock.defaultBlockState());
+        RoomCarver.carve(
+                level,
+                feet.offset(-2, 0, -GROUND_HALF_WIDTH),
+                feet.offset(DEEP_LENGTH, 3, GROUND_HALF_WIDTH),
+                Blocks.WATER.defaultBlockState());
+        return feet;
+    }
+
+    private void poolStill(ClientGameTestContext context, String name) {
+        // tick-wait: the fog and the lightmap take the change within these ticks; a longer wait would adjust the eyes
+        context.waitTicks(5);
+        screenshot(context, name);
+        frame(context);
     }
 }
