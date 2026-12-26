@@ -23,7 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
  * here the day it does. What the pilot makes of it is in {@link Assumption}.
  *
  * <p>The rack and the coolant run down by what is due on average: a pod whose rack pays for eight openings meets the
- * ninth bare.
+ * ninth bare. The pump fills the coolant for every dive, and the rack gets only what the hopper's spoil makes (#2311).
  */
 final class Hazards {
     private static final double TICKS_PER_SECOND = 20;
@@ -32,6 +32,7 @@ final class Hazards {
     private final RealPods.Fit fit;
     private final PodEntity pod;
     private final HullChance hull;
+    private final double racked;
     private final double ballast;
     private double bricks;
     private double quenches;
@@ -44,7 +45,11 @@ final class Hazards {
     /** True with a hopper and a part that takes its bricks. With no such part the pilot dumps the spoil. */
     private final boolean brickMade;
 
-    Hazards(Pilot pilot, RealPods.Fit fit, double ballast) {
+    /**
+     * @param racked  slag bricks at hand on leaving, of which the pod takes what its rack holds
+     * @param ballast what the pod weighs more than it does
+     */
+    Hazards(Pilot pilot, RealPods.Fit fit, double racked, double ballast) {
         this.ballast = ballast;
         this.pilot = pilot;
         this.fit = fit;
@@ -53,7 +58,8 @@ final class Hazards {
         // Bricks are pressed from the spoil that only a hopper keeps.
         brickMade = PodLining.hasHopper(pod)
                 && Buy.USE_BRICK.stream().anyMatch(part -> PodComponents.effectiveTier(pod, part) > 0);
-        bricks = brickMade ? PodLiningTuning.DEFAULT.brickCapacity() : 0;
+        this.racked = racked;
+        bricks = brickMade ? Math.min(racked, PodLining.rackSize(pod)) : 0;
         quenches = PodCoolant.capacity(pod);
         hull.hit(1, pilot.get(Assumption.HULL_LOST));
     }
@@ -62,10 +68,22 @@ final class Hazards {
         return hull;
     }
 
-    /** What the hopper's spoil and the rack's bricks weigh now, and the ballast. */
+    /**
+     * Slag bricks at hand for the next dive if the pod went home now: what is left in the rack, and what the hopper's
+     * spoil makes, as far as the rack holds them. So a rack that burns more than a hopper makes runs down from dive to
+     * dive, whatever its size.
+     */
+    double rackedAtHome() {
+        if (!brickMade) {
+            return racked;
+        }
+        return Math.min(PodLining.rackSize(pod), bricks + spoil / PodLiningTuning.DEFAULT.spoilPerBrick());
+    }
+
+    /** What the hopper's spoil, the rack's bricks, the ballast and any dead weight weigh now. */
     double extraMass() {
         PodLiningTuning lining = PodLiningTuning.DEFAULT;
-        return ballast + spoil * lining.spoilMass() + bricks * lining.brickMass();
+        return ballast + fit.deadWeight() + spoil * lining.spoilMass() + bricks * lining.brickMass();
     }
 
     /** The drill has bored {@code blocks} of waste rock: a hopper keeps them for brick while its bay has room. */

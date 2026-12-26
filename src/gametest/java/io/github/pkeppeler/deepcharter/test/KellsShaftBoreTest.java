@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
-import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
@@ -77,7 +76,7 @@ import org.slf4j.LoggerFactory;
  * lined and no touch of lava, and the bare one must meet the gaps. It proves the shaft can be gone down and re-lined. The measurement
  * is the same test with {@value #SHAFTS_ENV}{@code =<n>} in the environment, for example
  * {@code DEEPCHARTER_KELLS_SHAFTS=30 tools/gametest.sh 'kells_shaft_bore_test*'}: n shafts, all four columns each, printing lines that
- * start with {@code [kells-bore]}. Every pod has a tier 1 scanner and a rack of {@code brickCapacity} bricks, and the pilot
+ * start with {@code [kells-bore]}. Every pod has a tier 1 scanner and a full stock rack, and the pilot
  * never leaves the seat or reads more than the lining key. The tank is topped up when it runs low.
  */
 public class KellsShaftBoreTest {
@@ -322,7 +321,7 @@ public class KellsShaftBoreTest {
             run.pilot.player().getInventory().add(new ItemStack(SlagBrick.item(), CARRIED_BRICKS));
             run.startBricks = CARRIED_BRICKS;
         } else if (run.column.lines) {
-            int bricks = PodLiningTuning.DEFAULT.brickCapacity();
+            int bricks = PodLining.rackSize(0);
             PodLining.modify(pod, state -> LiningStocks.state(0, bricks, 0, false, false));
             run.startBricks = bricks;
         }
