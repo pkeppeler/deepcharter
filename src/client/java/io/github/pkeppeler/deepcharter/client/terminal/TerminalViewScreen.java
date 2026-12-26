@@ -91,6 +91,14 @@ public abstract class TerminalViewScreen extends CrtScreen {
         return refusal.isPresent();
     }
 
+    /**
+     * What the greeting says that a press needs, such as a price: it stays on the second row while the refusal takes
+     * only the first.
+     */
+    protected Optional<Component> keptOfGreeting() {
+        return Optional.empty();
+    }
+
     /** The room the lines under the header take on the sheet shown now ({@link TerminalNoticeLine}). */
     protected int noticeHeight() {
         return 0;
@@ -158,8 +166,10 @@ public abstract class TerminalViewScreen extends CrtScreen {
         }
         refusal.ifPresent(line -> {
             List<String> rows = refusalRows(line);
-            // One row stands in the middle of the room, about where the greeting does.
-            int y = refusalTop() + (rows.size() == 1 ? (refusalBottom() - refusalTop() - font.lineHeight) / 2 : 0);
+            Optional<Component> kept = rows.size() == 1 ? keptOfGreeting() : Optional.empty();
+            // One row alone stands in the middle of the room, about where the greeting does.
+            int y = refusalTop()
+                    + (rows.size() == 1 && kept.isEmpty() ? (refusalBottom() - refusalTop() - font.lineHeight) / 2 : 0);
             for (String row : rows) {
                 CrtDraw.glowText(
                         graphics,
@@ -170,6 +180,14 @@ public abstract class TerminalViewScreen extends CrtScreen {
                         CrtTuning.current().refusalColor());
                 y += font.lineHeight;
             }
+            int below = y;
+            kept.ifPresent(text -> CrtDraw.glowText(
+                    graphics,
+                    font,
+                    text.getString(),
+                    contentLeft(margin),
+                    below,
+                    CrtTuning.current().phosphorColor()));
         });
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

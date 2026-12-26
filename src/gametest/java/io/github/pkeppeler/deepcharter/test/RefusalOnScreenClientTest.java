@@ -120,6 +120,16 @@ public class RefusalOnScreenClientTest implements FabricClientGameTest {
         server.runOnServer(RefusalScene::fillPack);
         RefusalScene.press(context, "TANK $");
         RefusalScene.awaitRefusal(context, "Your inventory is full");
+        // The greeting's price stays, and a crew mate's money moving the account does not wipe the line.
+        server.runOnServer(world -> require(
+                TestMoney.deposit(world, RefusalScene.charter(world), 7).isEmpty(), "a deposit should succeed"));
+        ClientWait.until(
+                context,
+                "the new balance beside the refusal and the price",
+                client -> RefusalScene.refusals(client).contains("Your inventory is full")
+                        && RefusalScene.drawn(client).stream().anyMatch(line -> line.endsWith("007"))
+                        && RefusalScene.drawn(client).stream().anyMatch(line -> line.endsWith("A LITRE.")),
+                client -> "the page says " + RefusalScene.drawn(client));
         // The next press that works clears it.
         server.runOnServer(world -> RefusalScene.player(world).getInventory().clearContent());
         RefusalScene.press(context, "TANK $");

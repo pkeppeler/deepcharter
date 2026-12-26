@@ -113,6 +113,11 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
         return typewriter;
     }
 
+    @Override
+    protected Optional<Component> keptOfGreeting() {
+        return Optional.of(Component.translatable("screen.deepcharter.fuel_pump.price", Money.format(price())));
+    }
+
     /** The view's risk line, which the text below it moves down by. */
     @Override
     protected int noticeHeight() {
