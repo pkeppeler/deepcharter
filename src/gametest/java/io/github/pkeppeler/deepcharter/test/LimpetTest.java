@@ -165,6 +165,15 @@ public class LimpetTest {
             return limpets().size() > before;
         }
 
+        /** Puts a second pod, with fuel and nobody aboard, {@code east} blocks east of the middle. */
+        PodEntity another(double east) {
+            PodEntity other = TestEntities.create(PodRegistry.POD, level);
+            other.setPos(x + east, FLOOR, Z + 0.5);
+            other.setFuel(100f);
+            level.addFreshEntity(other);
+            return other;
+        }
+
         int on() {
             return PodLimpets.of(pod).grips().size();
         }
@@ -248,6 +257,20 @@ public class LimpetTest {
                 .thenIdle(5);
     }
 
+    /** The pilot holds the drill's key until the drill has started. */
+    private static GameTestSequence drilling(GameTestSequence sequence, Dive[] into) {
+        return sequence.thenExecute(() -> into[0].pilot().setInput(SPRINT)).thenIdle(10);
+    }
+
+    /** The pilot's gauges say {@code key}, so the action bar, which would lie over them, must not. */
+    private static void expectLeftToGauges(GameTestHelper helper, Dive dive, String key) {
+        expect(
+                helper,
+                !told(dive.pilot().actionBarMessages(), key),
+                "the pilot's gauges say %s, and the action bar would lie over them",
+                key);
+    }
+
     /** Whether a press sends the arm out. */
     private static boolean swings(PodEntity pod) {
         Optional<HullArm.Swing> before = HullArm.swing(pod);
@@ -280,7 +303,7 @@ public class LimpetTest {
 
     private static Limpet body(Dive dive) {
         List<Limpet> bodies = dive.limpets().stream()
-                .filter(limpet -> limpet.phase() == Limpet.Phase.HULL || limpet.phase() == Limpet.Phase.SUIT)
+                .filter(limpet -> limpet.phase().sealed())
                 .toList();
         if (bodies.isEmpty()) {
             throw failure(dive.helper, "nothing sits on the pod or the suit, there are %s", dive.limpets());
@@ -296,9 +319,7 @@ public class LimpetTest {
     public void aWorkingDrillDrawsOneThatSealsOnAndKnocksBeforeItCosts(GameTestHelper helper) {
         Dive[] into = {null};
         long[] sent = {0};
-        dive(helper, 0, PodRegistry.BADGER, Map.of(ComponentTrack.HULL, 3), 2, into)
-                .thenExecute(() -> into[0].pilot().setInput(SPRINT))
-                .thenIdle(10)
+        drilling(dive(helper, 0, PodRegistry.BADGER, Map.of(ComponentTrack.HULL, 3), 2, into), into)
                 .thenExecute(() -> {
                     Dive dive = into[0];
                     expect(helper, dive.pod.drilling(), "the pod should be drilling");
@@ -379,10 +400,7 @@ public class LimpetTest {
                 .thenIdle(2)
                 .thenExecute(() -> {
                     expectTold(helper, into[0].crew.get(1), "limpet_settles");
-                    expect(
-                            helper,
-                            !told(into[0].pilot().actionBarMessages(), "limpet_settles"),
-                            "the pilot's gauges say it, and the action bar would lie over them");
+                    expectLeftToGauges(helper, into[0], "limpet_settles");
                     end(into).run();
                 });
     }
@@ -473,9 +491,7 @@ public class LimpetTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aPodThatStopsDrillingIsLeftAlone(GameTestHelper helper) {
         Dive[] into = {null};
-        dive(helper, 1, PodRegistry.BADGER, Map.of(), 1, into)
-                .thenExecute(() -> into[0].pilot().setInput(SPRINT))
-                .thenIdle(10)
+        drilling(dive(helper, 1, PodRegistry.BADGER, Map.of(), 1, into), into)
                 .thenExecute(() -> {
                     Dive dive = into[0];
                     expect(helper, dive.sends(dive.pod), "one should come");
@@ -525,10 +541,7 @@ public class LimpetTest {
                 .thenIdle(40)
                 .thenExecute(() -> {
                     Dive dive = into[0];
-                    expect(
-                            helper,
-                            !told(dive.pilot().actionBarMessages(), "limpet_cracks"),
-                            "the pilot's gauges say it, and the action bar would lie over them");
+                    expectLeftToGauges(helper, dive, "limpet_cracks");
                     int air = dive.pilot().player().getAirSupply();
                     expect(
                             helper,
@@ -616,10 +629,7 @@ public class LimpetTest {
                     Dive dive = into[0];
                     expect(helper, dive.pod.hull() < hull[0], "now the water eats it");
                     expectTold(helper, dive.crew.get(1), "limpet_presses");
-                    expect(
-                            helper,
-                            !told(dive.pilot().actionBarMessages(), "limpet_presses"),
-                            "the pilot's gauges say it, and the action bar would lie over them");
+                    expectLeftToGauges(helper, dive, "limpet_presses");
                     PodLimpets.pry(dive.pod, HullSpot.LEFT);
                     PodLimpets.pry(dive.pod, HullSpot.RIGHT);
                 })
@@ -1034,9 +1044,7 @@ public class LimpetTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aBlastShutsOneOnItsWayAndMovesNoneThatIsSealedOn(GameTestHelper helper) {
         Dive[] into = {null};
-        dive(helper, 25, PodRegistry.BADGER, Map.of(), 1, into)
-                .thenExecute(() -> into[0].pilot().setInput(SPRINT))
-                .thenIdle(10)
+        drilling(dive(helper, 25, PodRegistry.BADGER, Map.of(), 1, into), into)
                 .thenExecute(() -> {
                     Dive dive = into[0];
                     expect(helper, dive.sends(dive.pod), "one should come");
@@ -1067,9 +1075,7 @@ public class LimpetTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aHitOnItsWayShutsIt(GameTestHelper helper) {
         Dive[] into = {null};
-        dive(helper, 21, PodRegistry.BADGER, Map.of(), 1, into)
-                .thenExecute(() -> into[0].pilot().setInput(SPRINT))
-                .thenIdle(10)
+        drilling(dive(helper, 21, PodRegistry.BADGER, Map.of(), 1, into), into)
                 .thenExecute(() -> expect(helper, into[0].sends(into[0].pod), "one should come"))
                 .thenIdle(LimpetTuning.DEFAULT.stirTicks() + 5)
                 .thenExecute(() -> {
@@ -1250,10 +1256,7 @@ public class LimpetTest {
         dive(helper, 11, PodRegistry.POD, Map.of(), 2, into)
                 .thenExecute(() -> {
                     Dive dive = into[0];
-                    PodEntity pod = TestEntities.create(PodRegistry.POD, dive.level);
-                    pod.setPos(dive.x + 8.5, FLOOR, Z + 0.5);
-                    pod.setFuel(100f);
-                    dive.level.addFreshEntity(pod);
+                    PodEntity pod = dive.another(8.5);
                     expect(helper, dive.crew.get(1).player().startRiding(pod), "the second crew boards its own");
                     other[0] = pod;
                     dive.crew.forEach(mock -> mock.setInput(SPRINT));
@@ -1298,10 +1301,7 @@ public class LimpetTest {
         dive(helper, 18, PodRegistry.POD, Map.of(), 1, into)
                 .thenExecute(() -> {
                     Dive dive = into[0];
-                    empty[0] = TestEntities.create(PodRegistry.POD, dive.level);
-                    empty[0].setPos(dive.x + 4.5, FLOOR, Z + 0.5);
-                    empty[0].setFuel(100f);
-                    dive.level.addFreshEntity(empty[0]);
+                    empty[0] = dive.another(4.5);
                     dive.pilot().setInput(SPRINT);
                 })
                 .thenIdle(10)

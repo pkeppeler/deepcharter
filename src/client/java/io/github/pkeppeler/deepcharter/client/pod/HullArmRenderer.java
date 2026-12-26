@@ -67,14 +67,15 @@ public final class HullArmRenderer {
         Vec3 camera = context.levelState().cameraRenderState.pos;
         float partial = context.levelState().worldPartialTicks;
         for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof PodEntity pod
-                    && pod.distanceToSqr(camera) < DRAW_DISTANCE * DRAW_DISTANCE
-                    && HullArm.swing(pod).isPresent()) {
-                Arm arm = arm(level, pod, HullArm.swing(pod).orElseThrow(), partial, camera);
-                context.submitNodeCollector()
-                        .submitCustomGeometry(context.poseStack(), RenderTypes.entityCutout(TEXTURE), arm::ram);
-                context.submitNodeCollector()
-                        .submitCustomGeometry(context.poseStack(), RenderTypes.entityCutout(CLAW_TEXTURE), arm::claw);
+            if (entity instanceof PodEntity pod && pod.distanceToSqr(camera) < DRAW_DISTANCE * DRAW_DISTANCE) {
+                HullArm.swing(pod).ifPresent(swing -> {
+                    Arm arm = arm(level, pod, swing, partial, camera);
+                    context.submitNodeCollector()
+                            .submitCustomGeometry(context.poseStack(), RenderTypes.entityCutout(TEXTURE), arm::ram);
+                    context.submitNodeCollector()
+                            .submitCustomGeometry(
+                                    context.poseStack(), RenderTypes.entityCutout(CLAW_TEXTURE), arm::claw);
+                });
             }
         }
     }

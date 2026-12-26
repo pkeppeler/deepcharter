@@ -56,7 +56,17 @@ public final class Limpet extends PathfinderMob {
         /** Sealed on a suit. */
         SUIT,
         /** Shut, sinking out of sight. */
-        SHUT
+        SHUT;
+
+        /** Off every hull and suit and still coming, its shell open. */
+        public boolean loose() {
+            return this == ROCK || this == SWIM;
+        }
+
+        /** On a hull or a suit. */
+        public boolean sealed() {
+            return this == HULL || this == SUIT;
+        }
     }
 
     private static final EntityDataAccessor<Integer> PHASE =
@@ -149,7 +159,7 @@ public final class Limpet extends PathfinderMob {
 
     /** Whether it is off every hull and suit and still coming, so that it counts against what may come. */
     boolean atLarge() {
-        return isAlive() && (phase() == Phase.ROCK || phase() == Phase.SWIM);
+        return isAlive() && phase().loose();
     }
 
     boolean comesFor(Entity target) {
@@ -158,7 +168,7 @@ public final class Limpet extends PathfinderMob {
 
     /** Whether it is the body of what is sealed on {@code holder}. */
     boolean sitsOn(Entity holder) {
-        return isAlive() && mark == holder && (phase() == Phase.HULL || phase() == Phase.SUIT);
+        return isAlive() && mark == holder && phase().sealed();
     }
 
     /** The pod or person it is sealed on or comes for; null for one that is shut. Server only. */
@@ -247,8 +257,8 @@ public final class Limpet extends PathfinderMob {
         switch (phase()) {
             case ROCK -> rock(level);
             case SWIM -> swim(level);
-            case HULL -> hull();
-            case SUIT -> suit();
+            case HULL -> hull(level);
+            case SUIT -> suit(level);
             case SHUT -> {
                 setDeltaMovement(0, -SINK, 0);
                 if (since >= LimpetTuning.DEFAULT.shutTicks()) {
@@ -329,37 +339,31 @@ public final class Limpet extends PathfinderMob {
         }
     }
 
-    private void hull() {
+    private void hull(ServerLevel level) {
         if (!(mark instanceof PodEntity pod) || pod.isRemoved() || pod.level() != level()) {
             discard();
             return;
         }
         if (PodLimpets.of(pod).grips().stream().noneMatch(grip -> grip.spot() == spot())) {
-            drop();
+            // Its grip is gone: it comes away from the plate and sinks.
+            shut(level);
             return;
         }
         setPos(spot().hold(pod));
         setDeltaMovement(Vec3.ZERO);
     }
 
-    private void suit() {
+    private void suit(ServerLevel level) {
         if (!(mark instanceof ServerPlayer person) || person.isRemoved() || person.level() != level()) {
             discard();
             return;
         }
         if (!SuitLimpet.on(person)) {
-            drop();
+            shut(level);
             return;
         }
         setPos(chest(person));
         setDeltaMovement(Vec3.ZERO);
-    }
-
-    /** Its grip is gone: it comes away from the plate and sinks. */
-    private void drop() {
-        if (level() instanceof ServerLevel level) {
-            shut(level);
-        }
     }
 
     /** Plays {@code sound} where it is. Server only. */
@@ -398,7 +402,7 @@ public final class Limpet extends PathfinderMob {
         if (phase == Phase.SHUT) {
             return false;
         }
-        if (phase == Phase.HULL || phase == Phase.SUIT) {
+        if (phase.sealed()) {
             return source.getDirectEntity() instanceof ServerPlayer hand && Limpets.pull(this, hand);
         }
         if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_FALL)) {
@@ -413,7 +417,7 @@ public final class Limpet extends PathfinderMob {
     @Override
     protected InteractionResult mobInteract(Player hand, InteractionHand with) {
         // A rider's click passes one on the hull, or the operator's shot would never leave the launcher.
-        if (hand.isPassenger() || (phase() != Phase.HULL && phase() != Phase.SUIT)) {
+        if (hand.isPassenger() || !phase().sealed()) {
             return InteractionResult.PASS;
         }
         if (hand instanceof ServerPlayer person) {

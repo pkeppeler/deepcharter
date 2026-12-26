@@ -259,10 +259,11 @@ public final class PodStatusHud {
         }
         OptionalInt crack = state.nextCrack();
         int eaten = PodLimpetTuning.DEFAULT.pressSeconds() - state.leaked();
+        boolean leaks = PodLimpets.leaks(pod);
         Component what;
-        if (PodLimpets.leaks(pod) && state.presses()) {
+        if (leaks && state.presses()) {
             what = Component.translatable("hud.deepcharter.pod.limpets_press", on);
-        } else if (PodLimpets.leaks(pod) && (crack.isEmpty() || eaten <= crack.getAsInt())) {
+        } else if (leaks && (crack.isEmpty() || eaten <= crack.getAsInt())) {
             what = Component.translatable("hud.deepcharter.pod.limpets_eaten", on, eaten);
         } else if (crack.isPresent()) {
             what = Component.translatable(

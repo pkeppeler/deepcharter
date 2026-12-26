@@ -1,9 +1,12 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.netty.buffer.ByteBuf;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,6 +22,9 @@ public enum HullSpot {
     LEFT(1, 0, 0),
     RIGHT(-1, 0, 0),
     TOP(0, 1, 0);
+
+    static final StreamCodec<ByteBuf, HullSpot> STREAM =
+            ByteBufCodecs.idMapper(index -> HullSpot.values()[index], HullSpot::ordinal);
 
     /**
      * Where the plates are, in the models' pixels from the pod's feet, read off the models ({@code

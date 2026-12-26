@@ -126,9 +126,6 @@ public final class SuitLimpet {
             return false;
         }
         end(person);
-        if (hand != person) {
-            hand.sendOverlayMessage(Component.translatable("creature.deepcharter.limpet_pried"));
-        }
         return true;
     }
 

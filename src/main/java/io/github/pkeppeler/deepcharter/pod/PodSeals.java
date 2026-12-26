@@ -79,7 +79,7 @@ public final class PodSeals {
 
     /** The pressure the pod's seals hold: its hull tier's, less a level for each seal a limpet has cracked (#921). */
     public static int seal(PodEntity pod) {
-        return Math.max(0, tierSeal(pod) - PodLimpets.cracked(pod));
+        return Math.max(0, tierSeal(pod) - PodLimpets.of(pod).cracked());
     }
 
     /** The pressure the hull tier's seals hold when none is cracked. */

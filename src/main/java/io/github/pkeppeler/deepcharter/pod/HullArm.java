@@ -35,11 +35,7 @@ public final class HullArm {
     public record Swing(Optional<HullSpot> spot, long since) {
         public static final Swing REST = new Swing(Optional.empty(), 0L);
         public static final StreamCodec<ByteBuf, Swing> STREAM = StreamCodec.composite(
-                ByteBufCodecs.optional(ByteBufCodecs.idMapper(index -> HullSpot.values()[index], HullSpot::ordinal)),
-                Swing::spot,
-                ByteBufCodecs.VAR_LONG,
-                Swing::since,
-                Swing::new);
+                ByteBufCodecs.optional(HullSpot.STREAM), Swing::spot, ByteBufCodecs.VAR_LONG, Swing::since, Swing::new);
     }
 
     public static final AttachmentType<Versioned<Swing>> SWING = AttachmentRegistry.create(

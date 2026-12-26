@@ -47,7 +47,6 @@ public final class LimpetRenderer extends GeoReplacedEntityRenderer<LimpetAnimat
     @Override
     public void extractRenderState(Limpet limpet, LimpetRenderState state, float partialTick) {
         state.phase = limpet.phase();
-        state.open = state.phase == Limpet.Phase.ROCK || state.phase == Limpet.Phase.SWIM;
         state.turn = limpet.getId() * TURN_EACH;
         super.extractRenderState(limpet, state, partialTick);
         Entity holder = limpet.holder();
