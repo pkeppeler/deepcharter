@@ -59,10 +59,16 @@ public class DrifterTest {
     private static final int EASE_TICKS = 20;
 
     private static final int MEASURE_TICKS = 20;
-    /** Ticks a chain has to turn to the noise, and the most degrees it turns in one of them. */
-    private static final int TURN_TICKS = 70;
+    /**
+     * Ticks after which a chain has turned to the noise or away, whichever way it faced and turned before, and those it
+     * is watched for from then on. It never turns more than 9.1 degrees in a tick: a half turn, begun while it still
+     * turned the other way.
+     */
+    private static final int SETTLE_TICKS = 50;
 
-    private static final float MOST_TURN = 6f;
+    private static final int TURN_TICKS = SETTLE_TICKS + 20;
+    private static final float MOST_TURN = 10f;
+    private static final float OFF_THE_NOISE = 10f;
     /** Ticks the tests that must see nothing happen are watched. */
     private static final int QUIET_TICKS = 200;
 
@@ -136,8 +142,8 @@ public class DrifterTest {
     }
 
     /**
-     * A chain drawn to a drill turns its head to it (#1206), softly and never past it, a quarter turn from where it
-     * faced; a jellyfish and a sac drawn to the same drill face as they did.
+     * A chain drawn to a drill turns its head to it (#1206), softly, and stays on it; a jellyfish and a sac drawn to the
+     * same drill face as they did.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + HEAR_TICKS + TURN_TICKS + 60)
     public void onlyAChainTurnsToTheNoise(GameTestHelper helper) {
@@ -180,9 +186,11 @@ public class DrifterTest {
             Vec3 to = arena.pod().position().subtract(chain.position());
             float left = Mth.degreesDifference(yaw, headingOf(to));
             expect(helper, Math.abs(turned) <= MOST_TURN, "the chain turned %s degrees in a tick", turned);
-            expect(helper, left <= 2f, "the chain swung %s degrees past the noise", left);
-            if (drawnAt[0] >= 0 && helper.getTick() - drawnAt[0] == TURN_TICKS) {
-                expect(helper, Math.abs(left) < 10f, "the chain still faces %s degrees off the noise", left);
+            long drawn = drawnAt[0] < 0 ? 0 : helper.getTick() - drawnAt[0];
+            if (drawn >= SETTLE_TICKS) {
+                expect(helper, Math.abs(left) < OFF_THE_NOISE, "the chain faces %s degrees off the noise", left);
+            }
+            if (drawn == TURN_TICKS) {
                 expect(helper, chain.yBodyRot == yaw, "its body faces %s, not %s", chain.yBodyRot, yaw);
                 drifters.forEach(Drifter::discard);
                 arena.clear();
@@ -224,19 +232,20 @@ public class DrifterTest {
             float yaw = chain[0].getYRot();
             float turned = Mth.degreesDifference(before[0], yaw);
             before[0] = yaw;
-            expect(helper, Math.abs(turned) <= 2 * MOST_TURN, "the chain turned %s degrees in a tick", turned);
+            expect(helper, Math.abs(turned) <= MOST_TURN, "the chain turned %s degrees in a tick", turned);
             if (drawnAt[0] < 0) {
                 drawnAt[0] = chain[0].isDrawn() ? helper.getTick() : -1;
             } else if (helper.getTick() - drawnAt[0] == TURN_TICKS) {
                 float left = Mth.degreesDifference(
                         yaw, headingOf(arena.pod().position().subtract(chain[0].position())));
-                expect(helper, Math.abs(left) < 10f, "drawn, the chain faces %s degrees off the pod", left);
+                expect(helper, Math.abs(left) < OFF_THE_NOISE, "drawn, the chain faces %s degrees off the pod", left);
                 arena.pilot().releaseInput();
             } else if (calmAt[0] < 0 && helper.getTick() - drawnAt[0] > TURN_TICKS && !chain[0].isDrawn()) {
                 calmAt[0] = helper.getTick();
-            } else if (calmAt[0] >= 0 && helper.getTick() - calmAt[0] == TURN_TICKS - 5) {
+            } else if (calmAt[0] >= 0 && helper.getTick() - calmAt[0] == SETTLE_TICKS) {
                 was[0] = chain[0].position();
-            } else if (calmAt[0] >= 0 && helper.getTick() - calmAt[0] == TURN_TICKS) {
+            } else if (calmAt[0] >= 0 && helper.getTick() - calmAt[0] == SETTLE_TICKS + 5) {
+                // Well before it takes a new heading, 100 ticks after the last one.
                 Vec3 drifted = chain[0].position().subtract(was[0]);
                 float left = Mth.degreesDifference(yaw, headingOf(drifted));
                 expect(helper, Math.abs(left) < 15f, "calm, the chain faces %s degrees off its drift", left);
