@@ -194,8 +194,7 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
                 }
                 part.getQuads(null).forEach(quad -> textures.add(nameOf(quad)));
             }
-            // The scanner and the map draw the first variant in every cell: a pale line through it would rule the
-            // picture.
+            // The scanner and the map draw the first variant in every cell: a pale line would rule the picture.
             require(
                     seed > 0 || textures.stream().noneMatch(name -> name.contains("_line_")),
                     state + " in " + look + " is drawn by the scanner as " + textures);
