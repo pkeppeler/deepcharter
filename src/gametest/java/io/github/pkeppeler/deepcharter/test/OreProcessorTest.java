@@ -180,6 +180,37 @@ public class OreProcessorTest {
         }
     }
 
+    /**
+     * #2534: a second sale that finds nothing left says that it is sold, so that the sale does not read as failed. A page
+     * opened anew has sold nothing.
+     */
+    @GameTest
+    public void aSecondSaleSaysThatItIsAllSold(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withProcessorOnline(server, () -> {
+            MockPlayer mock = player(helper, "Twice", true);
+            ServerPlayer player = mock.player();
+            BlockPos processor = processorFor(helper, mock);
+            carry(player, OreType.BRONZIUM);
+            expectDone(
+                    helper,
+                    Terminals.act(player, processor, OreProcessor.SELL_INVENTORY, new CompoundTag()),
+                    "the sale");
+            expectKey(
+                    helper,
+                    "deepcharter.market.refusal.pack_sold",
+                    OreProcessor.sellInventory(context(server, player, processor)),
+                    "the second press");
+            Terminals.open(player, processor);
+            expectKey(
+                    helper,
+                    NOTHING_TO_SELL,
+                    OreProcessor.sellInventory(context(server, player, processor)),
+                    "a press on a page opened anew");
+            helper.succeed();
+        });
+    }
+
     private static void expectKey(GameTestHelper helper, String key, Optional<Component> refusal, String what) {
         if (refusal.isEmpty()
                 || !(refusal.get().getContents() instanceof TranslatableContents contents)

@@ -130,7 +130,7 @@ public final class OreProcessor {
             return Optional.of(Component.translatable("deepcharter.market.refusal.unreadable_cargo"));
         }
         Tally tally = tallyHolds(level, context.pos().getY(), readable);
-        if (tally.isEmpty() && SOLD_HOLDS.contains(context.player())) {
+        if (tally.isEmpty() && skipped == 0 && SOLD_HOLDS.contains(context.player())) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.holds_sold"));
         }
         Optional<Component> refusal = credit(context, charter, tally, skipped);
