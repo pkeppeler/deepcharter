@@ -108,7 +108,6 @@ public class ColonyScenario extends EvidenceScenario {
         }
     }
 
-    /** Puts the player at {@code at} in the overworld, looking at {@code target}. */
     /** The middle of the blocks at {@code anchors}. */
     private static Vec3 middle(ColonySite.Placed colony, ColonyAnchor... anchors) {
         Vec3 sum = Vec3.ZERO;
@@ -118,6 +117,7 @@ public class ColonyScenario extends EvidenceScenario {
         return sum.scale(1.0 / anchors.length);
     }
 
+    /** Puts the player at {@code at} in the overworld, looking at {@code target}. */
     private static void fly(TestSingleplayerContext singleplayer, Vec3 at, Vec3 target) {
         Aim aim = Aim.from(at, target);
         singleplayer
