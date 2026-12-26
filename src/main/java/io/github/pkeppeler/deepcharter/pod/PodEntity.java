@@ -10,6 +10,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityAttachment;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.world.entity.InterpolationHandler;
@@ -322,7 +324,7 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
 
     @Override
     public @Nullable LivingEntity getControllingPassenger() {
-        return getFirstPassenger() instanceof Player player ? player : null;
+        return PodSeats.atTheControls(this) instanceof Player player ? player : null;
     }
 
     @Override
@@ -364,7 +366,9 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
-        if (player.isSecondaryUseActive() || !canAddPassenger(player)) {
+        // A rider's own crosshair is on the pod round them: with a seat free, boarding it again would swallow the click
+        // that fires a charge or uses any other item (#923).
+        if (player.getVehicle() == this || player.isSecondaryUseActive() || !canAddPassenger(player)) {
             return InteractionResult.PASS;
         }
         if (level().isClientSide()) {
@@ -384,6 +388,14 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         // Only the server asks the listeners: the client guesses, and the server settles it.
         return getPassengers().size() < chassis.seats()
                 && (level().isClientSide() || PodEvents.canMount(this, passenger));
+    }
+
+    /** A rider sits where its seat is, which after a swap is not its place in the passenger list (ADR 0260). */
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return PodSeat.find(this, passenger)
+                .map(seat -> dimensions.attachments().getClamped(EntityAttachment.PASSENGER, seat.ordinal(), getYRot()))
+                .orElseGet(() -> super.getPassengerAttachmentPoint(passenger, dimensions, scale));
     }
 
     /** A seat that would put its rider's eyes in rock gives way: the eyes stop at the rock ({@link PodHeadroom}). */

@@ -132,6 +132,8 @@ public final class PodMenu extends SlottedMenu {
     public static final int PREVIOUS_PAGE = 0;
 
     public static final int NEXT_PAGE = 1;
+    /** Button id: the rider changes seats, to the operator's or from it ({@link PodSeats#swap}, #923). */
+    public static final int SWAP_SEAT = 2;
 
     /** The data slot of the hold's size, as the server sends it. */
     public static final int CAPACITY = 0;
@@ -1086,6 +1088,11 @@ public final class PodMenu extends SlottedMenu {
 
     @Override
     public boolean clickMenuButton(Player clicker, int id) {
+        if (id == SWAP_SEAT) {
+            // The client only says it was pressed: its own seat changes when the server's assignment arrives.
+            server.ifPresent(own -> swapSeat(own.pod(), own.player()));
+            return true;
+        }
         int next = switch (id) {
             case PREVIOUS_PAGE -> page() - 1;
             case NEXT_PAGE -> page() + 1;
@@ -1096,6 +1103,22 @@ public final class PodMenu extends SlottedMenu {
         }
         page.set(next);
         return true;
+    }
+
+    /** The rider's press: they move and the screen closes on the seat's own view, or they are told why not. */
+    private static void swapSeat(PodEntity pod, ServerPlayer rider) {
+        PodSeats.Swap swap =
+                rider.getVehicle() == pod && mayOpen(rider, pod) ? PodSeats.swap(pod, rider) : PodSeats.Swap.NONE;
+        if (swap.moves()) {
+            rider.closeContainer();
+        }
+        if (swap == PodSeats.Swap.TO_LAUNCHER) {
+            rider.sendOverlayMessage(
+                    Component.translatable("deepcharter.pod.seat.at_launcher", Component.keybind("key.inventory")));
+        } else {
+            // action-bar: deepcharter.pod.seat.not_at_rest deepcharter.pod.seat.taken deepcharter.pod.seat.full
+            swap.line().ifPresent(rider::sendOverlayMessage);
+        }
     }
 
     @Override

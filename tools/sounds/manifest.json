@@ -263,6 +263,10 @@
     "ogg_sha256": "fe61c14e91a9e2f067a1ca86abab16fabe71a188ccab3b0a8a432450ca8a7faf",
     "pcm_sha256": "7667cab0c4bb96584689aa003e5c9efad3074b712e1583ca05364947a9c2f764"
   },
+  "pod/launcher_fire": {
+    "ogg_sha256": "e71080c7f3e26334c16805098b1c37b112677a6710d8f8b3f086063fbc37fca8",
+    "pcm_sha256": "46f2bae1a3c01e3a0f564f67700f45ec580a9fe8b80f60bd460193c1b6e0cc51"
+  },
   "pod/lining_place": {
     "ogg_sha256": "bb2b94ec039bb7f33d452c0038b22849068ec998a86c2034303336170ec8b18b",
     "pcm_sha256": "88cb7b2056d83822811db2caea0ae9536ec1aaeb1f9d6870d3e9f6767f1d5f33"

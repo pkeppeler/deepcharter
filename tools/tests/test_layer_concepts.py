@@ -222,6 +222,46 @@ class ModelGuardTest(unittest.TestCase):
         self.assertGreaterEqual(checked, 24, "the 24 models of the mod's rock and rubble")
 
 
+class ColumnTest(unittest.TestCase):
+    """#2510: a column runs unbroken from end to end of its block, or the backdrop shows through where it breaks; its overlapping end caps
+    are a hair apart in height, or they fight."""
+
+    def columns(self):
+        files, _ = outputs()
+        found = {p.stem: json.loads(b) for p, b in files.items() if re.fullmatch(rf"{make.COLUMNS}_\d", p.stem) and p.parent.name == "block"}
+        self.assertEqual(make.ROCK_VARIANTS[3], len(found))
+        return found
+
+    def test_the_flanks_of_a_column_run_the_full_height_of_the_block(self):
+        for name, model in self.columns().items():
+            flanks = [e for e in model["elements"] if {"north", "south"} & set(e["faces"])]
+            with self.subTest(model=name):
+                self.assertEqual(set(shapes.HEX_ROTATIONS), {e.get("rotation", {}).get("y", 0.0) for e in flanks})
+                self.assertEqual(3, len(flanks), "a column is one drum")
+                self.assertEqual({(0, 16)}, {(e["from"][1], e["to"][1]) for e in flanks})
+
+    def test_the_three_caps_at_each_end_of_a_column_are_at_three_heights(self):
+        for name, model in self.columns().items():
+            for face, corner, end in (("up", "to", 16), ("down", "from", 0)):
+                heights = [e[corner][1] for e in model["elements"] if face in e["faces"]]
+                with self.subTest(model=name, cap=face):
+                    self.assertEqual(3, len(heights))
+                    self.assertTrue(all(abs(y - end) < 0.1 for y in heights), "a cap inside the block, where nothing sees it")
+                    self.assertEqual(3, len(set(heights)), "two caps lie in one plane")
+
+    def test_the_cross_joints_are_cracks_at_rows_of_their_own(self):
+        rows = list(make.CRACK_ROWS.values())
+        self.assertEqual(len(rows), len(set(rows)), "two cracks at one height make a stripe along a wall")
+        grids = make.column_grids()
+        plain = make.rock_grids(3)
+        for variant, row in make.CRACK_ROWS.items():
+            grid, before = grids[f"{make.COLUMNS}_{variant}"], plain[f"{make.LAYER_3_STEMS[0]}_{variant}"]
+            changed = {y for y in range(SIZE) if grid[y] != before[y]}
+            with self.subTest(variant=variant):
+                self.assertTrue(changed, "no crack")
+                self.assertLessEqual(changed, {row - 1, row, row + 1})
+
+
 class GridTest(unittest.TestCase):
     """The rendered check (grid.py): noise passes, and a line that comes back every block does not, wherever it comes from."""
 
