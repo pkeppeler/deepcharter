@@ -49,8 +49,15 @@ public final class PencilPaths {
     public static final PencilPath OLD_SHAFT =
             new PencilPath("old_shaft", 10, new PencilPlace.Structure(StructureKind.KELLS_SHAFT));
 
+    /**
+     * N16, Captain Okoro's log at the head of Convoy Nine, draws the way to the Lymphium: straight down under the lead
+     * pod, on the Basin's floor (#2550).
+     */
+    public static final PencilPath UNDER_THE_LEAD =
+            new PencilPath("under_the_lead", 16, new PencilPlace.LymphiumNode());
+
     /** Every pencil path, in the order the sheet draws them. */
-    public static final List<PencilPath> ALL = List.of(ONES_BELOW, OLD_SHAFT);
+    public static final List<PencilPath> ALL = List.of(ONES_BELOW, OLD_SHAFT, UNDER_THE_LEAD);
 
     private PencilPaths() {}
 

@@ -17,7 +17,7 @@ import net.minecraft.world.entity.EntityType;
 public final class FittedPods {
     /** Each pod a player opens the pod screen of. */
     public static final List<EntityType<PodEntity>> TYPES =
-            List.of(PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.BADGER, PodRegistry.TUG);
+            List.of(PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.BADGER, PodRegistry.HAULER, PodRegistry.TUG);
 
     private static final int SPOIL = 30;
     private static final int BRICKS = 13;

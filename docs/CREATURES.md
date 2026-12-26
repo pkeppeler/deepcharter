@@ -244,7 +244,7 @@ Layer 3, the Quiet. The Sleeper's. On foot, then a tow. **Guards:** the Badger w
 
 #### The Undertow
 
-Layer 4, the Basin. The Sleeper's. In pods. **Guards:** the Lymphium.
+Layer 4, the Basin. The Sleeper's. In pods. **Guards:** the Lymphium, whose node lies on the Basin's floor straight under the head of Convoy Nine (#2550).
 
 - A shape the size of the cavern, seen only on sonar. It drags pods with current into the walls and coils around them: a grip the drill cuts, the Retained's rule at boss scale.
 - The navigator marks it, the pilot flies blind by the marks, and the operator lands charges on the mark. The first true crew fight.

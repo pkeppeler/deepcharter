@@ -21,9 +21,6 @@ import java.util.stream.IntStream;
  * start_stages.json}: one crew at one stage a line. It asks the steady crew of the snapshot, who buy everything.
  */
 public final class StageFile {
-    /** The world has one Badger (its shrine's), though the model sells one to each pilot. */
-    private static final int BADGERS = 1;
-
     private StageFile() {}
 
     public static List<String> lines() {
@@ -63,8 +60,9 @@ public final class StageFile {
     }
 
     private static String fact(String key, Crew crew) {
-        // The biggest pod first, so that whoever is alone at the start has it and no one who joins gets another Badger.
-        List<Rig> pods = oneBadger(crew.pods().stream()
+        // The biggest pod first, so that whoever is alone at the start has it and no one who joins gets another of a
+        // kind the world has one of.
+        List<Rig> pods = oneOfEach(crew.pods().stream()
                 .sorted(Comparator.comparingInt((Rig rig) -> rig.chassis().tierCap())
                         .reversed())
                 .toList());
@@ -76,20 +74,28 @@ public final class StageFile {
                         pods.stream().map(StageFile::pod).collect(Collectors.joining(", ")));
     }
 
-    /** The crew with the world's one Badger for its first pilot who has one, and a Prospector's best for the others. */
-    private static List<Rig> oneBadger(List<Rig> pods) {
+    /**
+     * The crew with the wrecks one world gives it: one Hauler (#2550), the one Badger, and a Prospector's best for the
+     * others. A pilot whose pod is taken gets the next smaller that is left.
+     */
+    private static List<Rig> oneOfEach(List<Rig> pods) {
+        List<Chassis> left = new ArrayList<>(List.of(Chassis.HAULER, Chassis.BADGER));
         List<Rig> real = new ArrayList<>();
-        int badgers = 0;
         for (Rig rig : pods) {
-            boolean spare = rig.chassis().equals(Chassis.BADGER) && ++badgers > BADGERS;
+            Chassis due = left.stream()
+                    .filter(chassis -> chassis.tierCap() <= rig.chassis().tierCap())
+                    .findFirst()
+                    .orElse(Chassis.PROSPECTOR);
+            boolean spare = due.tierCap() < rig.chassis().tierCap();
+            left.remove(due);
             real.add(
                     spare
                             ? new Rig(
-                                    Chassis.PROSPECTOR,
+                                    due,
                                     rig.tiers().entrySet().stream()
                                             .collect(Collectors.toMap(
                                                     part -> part.getKey(),
-                                                    part -> Math.min(part.getValue(), Chassis.PROSPECTOR.tierCap()))),
+                                                    part -> Math.min(part.getValue(), due.tierCap()))),
                                     rig.owned())
                             : rig);
         }

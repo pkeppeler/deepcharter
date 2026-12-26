@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "facing=north,part=hull": {
+      "model": "deepcharter:block/drowned_pod_hull"
+    },
+    "facing=north,part=shell": {
+      "model": "deepcharter:block/drowned_pod_shell"
+    },
+    "facing=east,part=hull": {
+      "model": "deepcharter:block/drowned_pod_hull",
+      "y": 90
+    },
+    "facing=east,part=shell": {
+      "model": "deepcharter:block/drowned_pod_shell"
+    },
+    "facing=south,part=hull": {
+      "model": "deepcharter:block/drowned_pod_hull",
+      "y": 180
+    },
+    "facing=south,part=shell": {
+      "model": "deepcharter:block/drowned_pod_shell"
+    },
+    "facing=west,part=hull": {
+      "model": "deepcharter:block/drowned_pod_hull",
+      "y": 270
+    },
+    "facing=west,part=shell": {
+      "model": "deepcharter:block/drowned_pod_shell"
+    }
+  }
+}
