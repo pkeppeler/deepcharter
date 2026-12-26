@@ -138,7 +138,7 @@ public final class ColumnarScene {
         /** The block of that wall next to its end, open on two opposite sides only. */
         BESIDE_END("beside-end", 1, 210, 330),
         /** Where a wall that runs east meets one that runs south, seen from outside: open to the north and west. */
-        CORNER("corner", 0, 300, 315, 345);
+        CORNER("corner", 0, 285, 300, 315, 345);
 
         private final String slug;
         private final int east;
@@ -191,8 +191,8 @@ public final class ColumnarScene {
     }
 
     /**
-     * Where the lowest end block of an {@link #edgeRoom} stands. The column a block shows goes by where it stands, and
-     * this one's has a cross-joint.
+     * Where the lowest end block of an {@link #edgeRoom} stands. The column a block shows goes by where it stands: the
+     * place was chosen because the column it had while the joint was built of two drums had the shifted joint (#2510).
      */
     public static BlockPos edgeFoot(BlockPos corner) {
         return corner.offset(4, 1, 6);
