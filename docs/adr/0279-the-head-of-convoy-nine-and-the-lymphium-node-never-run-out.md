@@ -23,7 +23,7 @@ A Hauler takes a wreck and Lymphium, and a world has one place for each. Charter
 
 - **One wreck and one Lymphium, as at the Badger's shrine.** Rejected: the second crew is locked out of layer 5.
 - **A fixed number of Haulers in the line.** Rejected: it runs out, and nobody can say how many charters a world will have.
-- **A thicker hold instead of a thicker hull.** The Hauler leans toward cargo, and with its main parts alone it earned 3% less than a Badger. A hold cannot mend that: those dives end on the hull before the hold is heavy. So its hull is 1.4 times another pod's with the same part, and the lean pays from the first dive.
+- **A thicker hold instead of a thicker hull.** The Hauler leans toward cargo, and with its main parts alone it earned 3% less than a Badger. A hold cannot mend that: those dives end on the hull before the hold is heavy. So its hull is 1.55 times another pod's with the same part, and the lean pays from the first dive.
 - **Lymphium as an ore of the Basin.** Rejected: it would have a price, so a crew could sell what it needs, and a rate that is quick enough for one Hauler makes it the best sale in the layer.
 - **A stock of Lymphium for each charter, handed out once.** Rejected: one lost in a flooded cavern would be lost for good.
 

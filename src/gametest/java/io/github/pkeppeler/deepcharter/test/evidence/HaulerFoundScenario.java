@@ -1,10 +1,12 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientNotes;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
@@ -24,6 +26,8 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene;
@@ -36,12 +40,12 @@ import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -53,6 +57,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
@@ -67,6 +72,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public class HaulerFoundScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 30;
+    private static final int LINE_TICKS = 80;
+    private static final int TOW_FRAMES = 40;
+    private static final int TYPED_TICKS = 120;
     private static final double EYE = 1.62;
 
     @Override
@@ -152,6 +160,7 @@ public class HaulerFoundScenario extends EvidenceScenario {
         context.getInput().releaseKey(options -> options.keySprint);
 
         singleplayer.getServer().runOnServer(server -> player(server).stopRiding());
+        context.waitTicks(LINE_TICKS); // tick-wait: the line about the parked pod's fuel comes, and is cleared below
         onFoot(context, singleplayer, BlockPos.containing(line.get(1)).below(), "drowned-pod");
         BlockPos node = singleplayer.getServer().computeOnServer(server -> {
             ServerLevel level = TestLayers.level(server, ConvoyNine.LAYER);
@@ -180,26 +189,51 @@ public class HaulerFoundScenario extends EvidenceScenario {
         frames(context, 10);
     }
 
-    /** The Badger over the head lifts the Hauler off the road, seen from beside. */
+    /** A crewmate in the Badger over the head lifts the Hauler off the road, seen from beside. */
     private void tow(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, int badger, int found, Vec3 head) {
-        put(singleplayer, GameType.CREATIVE, head.add(9, 6, 9), head.add(0, 4, 0));
+        Vec3 eye = head.add(9, 5, 9);
+        put(singleplayer, GameType.SPECTATOR, eye, head.add(0, 4, 0));
         ClientWait.arrived(context, singleplayer.getServer());
-        singleplayer.getServer().runOnServer(server -> {
+        MockPlayer pilot = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = player(server);
+            ServerLevel level = TestLayers.level(server, ConvoyNine.LAYER);
+            MockPlayer mock = MockPlayers.join(server, "MockPilot", level, head.add(0, 8, 0));
+            CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
+                    .orElseThrow()
+                    .id();
+            UUID crewmate = mock.player().getUUID();
+            if (Charters.apply(server, crewmate, charter).isPresent()
+                    || Charters.approve(server, player.getUUID(), crewmate).isPresent()) {
+                throw new AssertionError("the mock pilot should join the charter");
+            }
             PodEntity tower = podOnServer(server, badger);
-            tower.setPos(head.add(0, 8, 0));
-            PodEntity find = podOnServer(server, found);
-            PodTowing.attach(tower, find);
-            player.startRiding(tower);
+            tower.setPos(head.add(0, 7, 0));
+            if (!mock.player().startRiding(tower)) {
+                throw new AssertionError("the mock pilot should board the Badger");
+            }
+            PodTowing.attach(tower, podOnServer(server, found));
+            return mock;
         });
-        context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
         settle(context);
-        context.getInput().holdKey(options -> options.keyJump);
-        frames(context, 30);
-        screenshot(context, "hauler-under-tow");
-        context.getInput().releaseKey(options -> options.keyJump);
-        context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+        singleplayer
+                .getServer()
+                .runOnServer(server -> pilot.setInput(new Input(false, false, false, false, true, false, false)));
+        for (int i = 0; i < TOW_FRAMES; i++) {
+            singleplayer.getServer().runOnServer(server -> {
+                Vec3 towed = podOnServer(server, found).position();
+                aim(server, GameType.SPECTATOR, towed.add(9, 5, 9), towed.add(0, 3.5, 0));
+            });
+            frames(context, 1);
+            if (i == TOW_FRAMES / 2) {
+                screenshot(context, "hauler-under-tow");
+            }
+        }
+        singleplayer.getServer().runOnServer(server -> {
+            // Out first: a player who leaves the game takes the pod they ride with them.
+            pilot.player().stopRiding();
+            pilot.leave();
+        });
     }
 
     /** Okoro's log, the console and the upgrade terminal. */
@@ -220,8 +254,7 @@ public class HaulerFoundScenario extends EvidenceScenario {
         context.getInput().resizeWindow(640, 480);
         context.waitTicks(10); // tick-wait: the window takes its size
         open(context, scene.hangar(), HangarScreen.class);
-        typeOut(context);
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the last line is drawn
+        context.waitTicks(TYPED_TICKS); // tick-wait: the console types itself out, and frames are for the full window
         resizedStill(context, "hangar-console-320x240");
         context.setScreen(() -> null);
         context.getInput().resizeWindow(854, 480);
@@ -298,6 +331,7 @@ public class HaulerFoundScenario extends EvidenceScenario {
             TransmissionOverlay.reset();
             client.gui.hud.getChat().clearMessages(false);
             client.gui.toastManager().clear();
+            StepToast.dismissShown();
             // The objective here is a step of the test mod's sample chapter, which has no words.
             if (ObjectiveHud.shown(client).isPresent()) {
                 ObjectiveHud.toggle();
@@ -327,21 +361,23 @@ public class HaulerFoundScenario extends EvidenceScenario {
     }
 
     private static void put(TestSingleplayerContext singleplayer, GameType mode, Vec3 eye, Vec3 target) {
+        singleplayer.getServer().runOnServer(server -> aim(server, mode, eye, target));
+    }
+
+    private static void aim(MinecraftServer server, GameType mode, Vec3 eye, Vec3 target) {
         Aim aim = Aim.from(eye, target);
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = player(server);
-            player.setGameMode(mode);
-            player.teleportTo(
-                    TestLayers.level(server, ConvoyNine.LAYER),
-                    eye.x,
-                    eye.y - EYE,
-                    eye.z,
-                    Set.of(),
-                    aim.yaw(),
-                    aim.pitch(),
-                    true);
-            player.getAbilities().flying = true;
-            player.onUpdateAbilities();
-        });
+        ServerPlayer player = player(server);
+        player.setGameMode(mode);
+        player.teleportTo(
+                TestLayers.level(server, ConvoyNine.LAYER),
+                eye.x,
+                eye.y - EYE,
+                eye.z,
+                Set.of(),
+                aim.yaw(),
+                aim.pitch(),
+                true);
+        player.getAbilities().flying = true;
+        player.onUpdateAbilities();
     }
 }

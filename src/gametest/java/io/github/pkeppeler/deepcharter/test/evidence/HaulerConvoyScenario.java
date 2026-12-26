@@ -295,6 +295,17 @@ public class HaulerConvoyScenario extends EvidenceScenario {
                         }
                     });
                     view(context, singleplayer, middle.add(2.6, 0.8, 4.6), middle, "hauler-three-aboard");
+                    double[][] probe = {
+                        {4, 1.2, 2.5}, {3.2, 1.4, 2.8}, {0, 2, 4}, {-4, 1.2, 2.5}, {1.8, 1.4, 3}, {4.5, .4, 1.6}
+                    };
+                    for (int i = 0; i < probe.length; i++) {
+                        view(
+                                context,
+                                singleplayer,
+                                middle.add(probe[i][0], probe[i][1], probe[i][2]),
+                                middle,
+                                "probe" + i);
+                    }
                     view(context, singleplayer, middle.add(-3.5, 4.5, -5), middle, "hauler-three-aboard-behind");
                 } finally {
                     // Out first: a player who leaves the game takes the pod they ride with them.

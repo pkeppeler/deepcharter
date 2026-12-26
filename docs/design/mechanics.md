@@ -4210,14 +4210,14 @@ No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so 
 
 **The lean.** Ore weighs `HaulerTuning.oreWeightShare` (0.6) of what it would on another chassis with the same cargo bay. It is a multiplier on a stat of its own, `PodStats.oreWeightShare`, which the bay's tier sets first ([ADR 0010](../adr/0010-pod-stats-are-a-modifier-pipeline.md)). The lean is weight and not slots: in layer 4 every pod leaves on weight long before its hold is full, and half as many slots again moved nothing in the model. `HaulerChassisTest` weighs the same ore on both pods.
 
-**The hull.** A Hauler has 1.4 times the hull of another pod with the same hull part (`HaulerTuning.hullTimes`). With the main parts alone the hull ends most dives in layer 4, long before the hold is heavy, so the lean gave a new Hauler nothing: it earned 3% less than the Badger it was bought with. With every part fitted the hull is not what ends a dive, and the thicker one changes that figure by less than half a percent.
+**The hull.** A Hauler has 1.55 times the hull of another pod with the same hull part (`HaulerTuning.hullTimes`). With the main parts alone the hull ends most dives in layer 4, long before the hold is heavy, so the lean gave a new Hauler nothing: it earned 3% less than the Badger it was bought with. At 1.4 times the haul paid, but its longer dives used up 11% more of the hull than a Badger's do. At 1.6 times the hull outlasts the dive and the tier 5 engine falls under the 5% each part has to add. At 1.55 it is within 2% of the Badger. The price is the repair: at $1 a hull point, a wreck with a tier 4 hull costs $2,170 to mend, and a Badger $1,400.
 
 **What it is worth** (modelled, layer 4, by the [balance model](balance.md); `BalanceModelTest.aHaulerPaysFromTheDayItIsBought` holds both rows to 5%):
 
 | Parts, at tier 4 | Badger, dollars a minute | Hauler |
 |---|---|---|
-| The main ones | 4,070 | 4,450 (+9%) |
-| Every one | 4,660 | 5,210 (+12%) |
+| The main ones | 4,070 | 4,560 (+12%) |
+| Every one | 4,660 | 5,220 (+12%) |
 
 **Tier 5 (A).** It has a pod now, so each part has to pay for itself by 5% like the ones below. Two did not, and were raised: the tier 5 cargo bay bears 50% of the ore's weight (it was 40%), and the tier 5 engine lifts 4.4 times the stock one (it was 4). Tier 6's engine went up with it, and no chassis takes it. No price moved.
 
