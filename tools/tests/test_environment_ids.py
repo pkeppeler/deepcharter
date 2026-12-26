@@ -202,10 +202,6 @@ class FixtureTest(unittest.TestCase):
                     'static final String P = "deepcharter-test:";\n'
                     '@GameTest(\n  maxTicks = (2),\n  environment =\n    P + "one")\nvoid t() {}')
 
-    def test_a_concatenation_is_seen(self):
-        self.shared('@GameTest(environment = "deepcharter-test:one")\nvoid t() {}',
-                    'static final String P = "deepcharter-test:";\n@GameTest(environment = P + "one")\nvoid t() {}')
-
     def test_a_second_writer_outside_an_annotation_is_seen(self):
         self.shared('@GameTest(environment = "deepcharter-test:one")\nvoid t() {}',
                     'static final String ONE = "deepcharter-test:" + "one";')
