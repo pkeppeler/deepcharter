@@ -51,6 +51,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Plain text readout of the ridden pod; its margin, spacing and colour are the HUD theme's. One line to a row, until it
@@ -682,16 +683,32 @@ public final class PodStatusHud {
     /** The readout as it is drawn: its rows and the box they cover, top left. */
     private record Block(List<CockpitHud.Row> rows, HudKeepClear.Rect box) {}
 
+    /** What a readout beside chat is fitted from: two that are equal fit alike. */
+    private record Fit(
+            List<CockpitHud.Row> rows,
+            List<Integer> widths,
+            int top,
+            int floor,
+            int guiWidth,
+            int guiHeight,
+            Optional<HudKeepClear.Rect> altimeter,
+            HudLook look,
+            CockpitLook cockpit) {}
+
+    private record Fitted(Fit fit, Optional<Block> block) {}
+
+    private static @Nullable Fitted lastFitted;
+
     /**
      * The plain readout on a GUI {@code guiWidth} x {@code guiHeight}: a pilot's pod and no cockpit on this GUI; empty
      * otherwise. What is drawn and what is kept clear are this one box. It gives way where chat's lines reach it.
      */
     private static Optional<Block> block(Minecraft client, int guiWidth, int guiHeight) {
         return whole(client, guiWidth, guiHeight)
-                .map(whole -> ChatKeepsClear.showing(client, guiHeight)
+                .flatMap(whole -> ChatKeepsClear.showing(client, guiHeight)
                         .filter(whole.box()::overlaps)
                         .map(chat -> aboveChat(client, whole.rows(), chat, guiWidth, guiHeight))
-                        .orElse(whole));
+                        .orElseGet(() -> Optional.of(whole)));
     }
 
     /** {@link #block} with every line, one to a row, whatever chat shows. */
@@ -710,21 +727,49 @@ public final class PodStatusHud {
     }
 
     /**
-     * {@code rows} fitted to the room above {@code chat}. The altimeter hangs at the top centre: no rows are put side
-     * by side under it. Where the first row is still too long to pass it, as the one row an open chat leaves may be,
-     * the readout starts below it if chat leaves a row there.
+     * {@code rows} fitted to the room above {@code chat}; empty when no row fits there, which a player reaches with a
+     * window shrunk under 240 GUI pixels high, or a large top margin, and chat open. The draw, the keep-clear list and
+     * the line above the item bar all ask each frame, so the last answer is kept while nothing it was made from changes.
      */
-    private static Block aboveChat(
+    private static Optional<Block> aboveChat(
             Minecraft client, List<CockpitHud.Row> rows, HudKeepClear.Rect chat, int guiWidth, int guiHeight) {
-        int top = HudTop.margin(client) + HudLook.current().podStatusMargin();
-        Optional<HudKeepClear.Rect> altimeter = BreachHud.altimeterBox(client, guiWidth, guiHeight);
-        Block block = fitted(client, rows, top, chat.y(), altimeter);
-        return altimeter
+        // The widths too: a rebound key or a new language changes what a line reads without changing the line.
+        Fit fit = new Fit(
+                rows,
+                rows.stream()
+                        .map(row -> row.width(client.font, CockpitLook.current()))
+                        .toList(),
+                HudTop.margin(client) + HudLook.current().podStatusMargin(),
+                chat.y(),
+                guiWidth,
+                guiHeight,
+                BreachHud.altimeterBox(client, guiWidth, guiHeight),
+                HudLook.current(),
+                CockpitLook.current());
+        Fitted last = lastFitted;
+        if (last == null || !last.fit().equals(fit)) {
+            last = new Fitted(fit, aboveChat(client, fit));
+            lastFitted = last;
+        }
+        return last.block();
+    }
+
+    /**
+     * The altimeter hangs at the top centre: no rows are put side by side under it. Where the first row is still too
+     * long to pass it, as the one row an open chat leaves may be, the readout starts below it if chat leaves a row
+     * there.
+     */
+    private static Optional<Block> aboveChat(Minecraft client, Fit fit) {
+        if (fit.floor() - fit.top() < client.font.lineHeight) {
+            return Optional.empty();
+        }
+        Block block = fitted(client, fit, fit.top());
+        return Optional.of(fit.altimeter()
                 .filter(passed -> firstRow(client, block).overlaps(passed))
                 .map(HudKeepClear.Rect::bottom)
-                .filter(below -> below + client.font.lineHeight <= chat.y())
-                .map(below -> fitted(client, rows, below, chat.y(), altimeter))
-                .orElse(block);
+                .filter(below -> below + client.font.lineHeight <= fit.floor())
+                .map(below -> fitted(client, fit, below))
+                .orElse(block));
     }
 
     /** The box of {@code block}'s first row alone, the one row level with the altimeter. */
@@ -737,21 +782,21 @@ public final class PodStatusHud {
                 client.font.lineHeight);
     }
 
-    /** {@code rows} from {@code top} down to {@code floor}: those that have no room give way. */
-    private static Block fitted(
-            Minecraft client, List<CockpitHud.Row> rows, int top, int floor, Optional<HudKeepClear.Rect> altimeter) {
-        HudLook look = HudLook.current();
-        CockpitLook cockpit = CockpitLook.current();
+    /** The fit's rows from {@code top} down to its floor: those that have no room give way. */
+    private static Block fitted(Minecraft client, Fit fit, int top) {
+        HudLook look = fit.look();
+        CockpitLook cockpit = fit.cockpit();
         int pitch = client.font.lineHeight + look.podStatusLineGap();
-        int maxRows = Math.max(1, (floor - top + look.podStatusLineGap()) / pitch);
+        int maxRows = Math.max(1, (fit.floor() - top + look.podStatusLineGap()) / pitch);
+        int across = fit.guiWidth() - 2 * look.podStatusMargin();
         return block(
                 client,
-                CockpitHud.fitting(rows, maxRows, client.font, cockpit, row -> {
+                CockpitHud.fitting(fit.rows(), maxRows, client.font, cockpit, row -> {
                     int y = top + row * pitch;
-                    return altimeter
+                    return fit.altimeter()
                             .filter(box -> y < box.bottom() && box.y() < y + client.font.lineHeight)
                             .map(box -> box.x() - cockpit.warningGap() - look.podStatusMargin())
-                            .orElse(Integer.MAX_VALUE);
+                            .orElse(across);
                 }),
                 top);
     }

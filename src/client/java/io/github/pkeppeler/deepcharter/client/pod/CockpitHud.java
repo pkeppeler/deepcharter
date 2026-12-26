@@ -216,6 +216,9 @@ public final class CockpitHud {
     /** The lang key of the plate's own row, the ore in the bay over its slots, which no plain readout has. */
     private static final String TALLY = "hud.deepcharter.pod.tally_cargo";
 
+    private static final String HULL = "hud.deepcharter.pod.hull";
+    private static final String OVERLOADED_FALLS = "hud.deepcharter.pod.overloaded_falls";
+
     /** The lang key of every short name the FUEL tab can show besides FUEL, which the tab's size reads. */
     private static final List<String> SHORT_KEYS = List.of(
             PUMP_TITLE,
@@ -1011,14 +1014,18 @@ public final class CockpitHud {
      * everything comes back as soon as there is room.
      *
      * <p>The plain readout gives way by the same rule beside chat ({@link PodStatusHud}). Its standing values are rows
-     * too: they share rows like short warnings, and go before any warning, the hull last.
+     * too: they share rows like short warnings. Fuel, cargo and depth go before any warning. The hull, which no gauge
+     * shows there, goes only after what merely slows the pod ({@link #removalRank}).
      */
     public static List<Row> fitting(List<Row> rows, int maxRows, Font font, CockpitLook look) {
         return fitting(rows, maxRows, font, look, row -> Integer.MAX_VALUE);
     }
 
-    /** {@link #fitting}, with cells side by side on row {@code i} no wider than {@code room.applyAsInt(i)} pixels. */
-    static List<Row> fitting(List<Row> rows, int maxRows, Font font, CockpitLook look, IntUnaryOperator room) {
+    /**
+     * {@link #fitting}, with cells side by side on row {@code i} no wider than {@code room.applyAsInt(i)} pixels. While
+     * the row that counts those gone is wider than its room, one more goes; the last cell always stays.
+     */
+    public static List<Row> fitting(List<Row> rows, int maxRows, Font font, CockpitLook look, IntUnaryOperator room) {
         List<Row> kept = new ArrayList<>(rows);
         for (int i = kept.size() - 1; i > 0 && kept.size() > maxRows; i--) {
             if (kept.get(i).first().kind() == Kind.INFO) {
@@ -1036,23 +1043,45 @@ public final class CockpitHud {
                 new ArrayList<>(kept.stream().map(row -> row.cells().getFirst()).toList());
         List<Row> packed = packed(cells, maxRows, widest, font, look, room);
         int gone = 0;
-        while (packed.size() > maxRows && cells.size() > 1) {
-            // Of two that rank alike, standing values all of them, the later one goes: the hull is read first.
+        while (cells.size() > 1 && (packed.size() > maxRows || countedRowTooWide(packed, gone, font, look, room))) {
+            // Of two that rank alike, standing values all of them, the later one goes.
             Cell least = cells.stream()
-                    .reduce((a, b) -> b.line().urgencyRank() >= a.line().urgencyRank() ? b : a)
+                    .reduce((a, b) -> removalRank(b.line()) >= removalRank(a.line()) ? b : a)
                     .orElseThrow();
             cells.remove(least);
             gone++;
             packed = packed(cells, maxRows, widest, font, look, room);
         }
         if (gone > 0) {
-            Row last = packed.getLast();
-            List<Cell> counted = new ArrayList<>(last.cells());
-            Component more = Component.translatable("hud.deepcharter.pod.more", gone);
-            counted.add(new Cell(new Line(more, HudLook.current().podStatusColor()), null));
-            packed.set(packed.size() - 1, new Row(counted));
+            packed.set(packed.size() - 1, counted(packed.getLast(), gone));
         }
         return packed;
+    }
+
+    /** Whether the row that counts the {@code gone} lines is wider than its room; false while none are counted. */
+    private static boolean countedRowTooWide(
+            List<Row> packed, int gone, Font font, CockpitLook look, IntUnaryOperator room) {
+        return gone > 0 && counted(packed.getLast(), gone).width(font, look) > room.applyAsInt(packed.size() - 1);
+    }
+
+    /** {@code row} with the count of the {@code gone} lines after it. */
+    private static Row counted(Row row, int gone) {
+        List<Cell> cells = new ArrayList<>(row.cells());
+        Component more = Component.translatable("hud.deepcharter.pod.more", gone);
+        cells.add(new Cell(new Line(more, HudLook.current().podStatusColor()), null));
+        return new Row(cells);
+    }
+
+    /**
+     * The order lines leave in, the highest first: {@link Line#urgencyRank}, doubled to leave a place between two
+     * warnings for the plain readout's hull line, just above the overload. The plate has no hull line: its gauge shows
+     * the hull.
+     */
+    private static int removalRank(Line line) {
+        return line.text().getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals(HULL)
+                ? 2 * PodStatusHud.URGENCY.indexOf(OVERLOADED_FALLS) - 1
+                : 2 * line.urgencyRank();
     }
 
     private static boolean isTally(Row row) {

@@ -4,8 +4,11 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.theme.BreachLook;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
+import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -52,8 +55,11 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
     /** The windows that give 320 x 240 and 427 x 240 at GUI scale 2. */
     private static final int[][] WINDOWS = {{640, 480}, {854, 480}};
 
+    private static final int SMALLEST_WIDTH = 320;
     private static final String MORE = "hud.deepcharter.pod.more";
     private static final int PACK_ORE = 16;
+    /** The share of its hull the pod has left: a pilot must be able to read it. */
+    private static final float HURT = 0.3f;
     /** More lines than any page of chat holds. */
     private static final int FULL_CHAT = 40;
 
@@ -71,6 +77,8 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
         List<String> problems = new ArrayList<>();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             stage(context, singleplayer);
+            problems.addAll(context.computeOnClient(PlainReadoutClearsChatClientTest::orderProblems));
+            problems.addAll(context.computeOnClient(PlainReadoutClearsChatClientTest::countProblems));
             ClientPacks.enable(context, TestPacks.COCKPIT_OFF);
             try {
                 for (int[] window : WINDOWS) {
@@ -138,7 +146,7 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
                             ComponentTrack.SCANNER,
                             1),
                     player);
-            pod.setHull(pod.maxHull());
+            pod.setHull(pod.maxHull() * HURT);
             pod.setFuel(5f);
             pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(40f, 0f, 0f, Optional.empty())));
             for (int i = 0; i < PodStats.of(pod).cargoSlots(); i++) {
@@ -152,12 +160,12 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the worst readout", client -> keys(client).containsAll(MUST_HAVE));
     }
 
-    /** The limpets eat the hull while the test runs: it is made whole between stages, so the pod is not lost. */
+    /** The limpets eat the hull while the test runs: it is set back between stages, so the pod is not lost. */
     private static void mend(TestSingleplayerContext singleplayer) {
         singleplayer.getServer().runOnServer(server -> {
             PodEntity pod =
                     TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
-            pod.setHull(pod.maxHull());
+            pod.setHull(pod.maxHull() * HURT);
         });
     }
 
@@ -233,6 +241,7 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
         if (ranked.isEmpty() || !texts.contains(ranked.getFirst().text().getString())) {
             problems.add(where + "the most urgent warning is not drawn: " + texts);
         }
+        problems.addAll(hullProblems(client, where, texts));
         long gone = readout(client).stream()
                 .filter(line -> line.kind() != PodStatusHud.Kind.INFO)
                 .filter(line -> !texts.contains(line.text().getString()))
@@ -242,6 +251,98 @@ public class PlainReadoutClearsChatClientTest implements FabricClientGameTest {
             problems.add(where + gone + " lines are left out and \"" + counted + "\" is not drawn: " + texts);
         }
         return problems;
+    }
+
+    /**
+     * The hull's line leaves only after every warning that merely slows the pod, and after fuel, cargo and depth. Beside
+     * a full chat, which leaves several rows, it shows.
+     */
+    private static List<String> hullProblems(Minecraft client, String where, List<String> texts) {
+        int slows = PodStatusHud.URGENCY.indexOf("hud.deepcharter.pod.overloaded_falls");
+        List<PodStatusHud.Line> lines = readout(client);
+        PodStatusHud.Line hull = lines.getFirst();
+        if (texts.contains(hull.text().getString())) {
+            return List.of();
+        }
+        List<String> problems = new ArrayList<>();
+        if (!(client.gui.screen() instanceof ChatScreen)) {
+            problems.add(where + "the hurt hull \"" + hull.text().getString() + "\" is not drawn: " + texts);
+        }
+        lines.stream()
+                .skip(1)
+                .filter(line -> line.kind() == PodStatusHud.Kind.BASE
+                        || (line.kind() == PodStatusHud.Kind.ALERT && line.urgencyRank() >= slows))
+                .map(line -> line.text().getString())
+                .filter(texts::contains)
+                .forEach(text -> problems.add(where + "\"" + text + "\" is drawn and the hull is not"));
+        return problems;
+    }
+
+    /** Of the standing values, alike in rank, the last goes first: fuel outlasts depth. The hull outlasts the loose ore. */
+    private static List<String> orderProblems(Minecraft client) {
+        List<String> problems = new ArrayList<>();
+        List<CockpitHud.Row> values =
+                List.of(row("hull", 180, 180), row("fuel", 61), row("cargo", 7), row("depth", "-937 m"));
+        List<String> two = keysOf(CockpitHud.fitting(values, 2, client.font, CockpitLook.current()));
+        if (!two.equals(List.of("hud.deepcharter.pod.hull", "hud.deepcharter.pod.fuel", MORE))) {
+            problems.add("of the standing values, two rows keep " + two);
+        }
+        List<String> one = keysOf(CockpitHud.fitting(
+                List.of(row("hull", 180, 180), row("loose"), row("fuel", 61)), 1, client.font, CockpitLook.current()));
+        if (!one.equals(List.of("hud.deepcharter.pod.hull", MORE))) {
+            problems.add("of the hull, the loose ore and the fuel, one row keeps " + one);
+        }
+        // Two warnings share the row, which has room for them and none for the count beside them: one more goes.
+        CockpitLook look = CockpitLook.current();
+        int pair = row("burning").width(client.font, look)
+                + look.warningGap()
+                + row("loose").width(client.font, look);
+        List<String> counted = keysOf(CockpitHud.fitting(
+                List.of(row("burning"), row("loose"), row("coolant_low", "0.5", 3)),
+                1,
+                client.font,
+                look,
+                row -> pair));
+        if (!counted.equals(List.of("hud.deepcharter.pod.burning", MORE))) {
+            problems.add("a row with room for two warnings and no count keeps " + counted);
+        }
+        return problems;
+    }
+
+    /**
+     * Every warning, alone above two lesser ones on the one row of the smallest GUI: the row with its count stays on the
+     * screen, the longest key names in it.
+     */
+    private static List<String> countProblems(Minecraft client) {
+        List<String> problems = new ArrayList<>();
+        int across = SMALLEST_WIDTH - 2 * HudLook.current().podStatusMargin();
+        for (List<CockpitHud.Row> plate : CockpitHudClientTest.plateCases()) {
+            PodStatusHud.Line line = plate.getLast().first();
+            if (plate.size() != 2 || line.kind() != PodStatusHud.Kind.ALERT) {
+                continue;
+            }
+            List<CockpitHud.Row> rows = List.of(plate.getLast(), row("lining_dry"), row("coolant_low", "0.5", 3));
+            CockpitHud.Row kept = CockpitHud.fitting(rows, 1, client.font, CockpitLook.current(), row -> across)
+                    .getFirst();
+            int width = kept.width(client.font, CockpitLook.current());
+            if (width > across) {
+                problems.add("\"" + line.text().getString() + "\" and its count are " + width + " wide of " + across);
+            }
+        }
+        return problems;
+    }
+
+    private static CockpitHud.Row row(String name, Object... args) {
+        return CockpitHud.Row.of(new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod." + name, args), 0));
+    }
+
+    private static List<String> keysOf(List<CockpitHud.Row> rows) {
+        return rows.stream()
+                .flatMap(row -> row.cells().stream())
+                .map(cell -> cell.line().text().getContents() instanceof TranslatableContents contents
+                        ? contents.getKey()
+                        : "")
+                .toList();
     }
 
     private static String size(Minecraft client) {
