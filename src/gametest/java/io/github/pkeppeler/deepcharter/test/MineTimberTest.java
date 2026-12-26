@@ -88,6 +88,9 @@ public class MineTimberTest {
                 .tags()
                 .map(TagKey::location)
                 .filter(tag -> !tag.getNamespace().equals(DeepCharter.MOD_ID))
+                // Cut timber is no oak and no trunk that grew where it stands.
+                .filter(tag ->
+                        !tag.getPath().contains("oak") && !tag.getPath().contains("natural"))
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
