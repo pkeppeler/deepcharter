@@ -12,12 +12,14 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlockEntity;
+import io.github.pkeppeler.deepcharter.terminal.TerminalClosedPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -44,6 +46,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -272,6 +275,83 @@ public class TerminalFrameworkTest {
             }
         });
         helper.succeed();
+    }
+
+    /** #2431: the view that answers a refused press says why, whatever refused it; one that ends the page closes it. */
+    @GameTest
+    public void everyRefusalIsToldOnceOnThePageOrClosesIt(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer[] pressed = new MockPlayer[2];
+        BlockPos terminal = place(helper, TerminalTestTypes.POWERED, 0);
+        unpowered(server, () -> {
+            MockPlayer member = charterMember(helper, "Refused");
+            pressed[0] = member;
+            member.announceChannel(TerminalViewPayload.TYPE);
+            member.announceChannel(TerminalClosedPayload.TYPE);
+            // A second player at the same terminal, who presses nothing.
+            MockPlayer beside = charterMember(helper, "Bystander");
+            pressed[1] = beside;
+            beside.announceChannel(TerminalViewPayload.TYPE);
+            beside.announceChannel(TerminalClosedPayload.TYPE);
+            stand(helper, beside, terminal, 2);
+            CompoundTag none = new CompoundTag();
+            stand(helper, member, terminal, 2);
+            Terminals.act(member.player(), terminal, TerminalTestTypes.PING, none);
+            if (!Terminals.powerOn(member.player())) {
+                throw failure(helper, "the power should go on");
+            }
+            Terminals.act(member.player(), terminal, UNKNOWN, none);
+            Terminals.act(member.player(), terminal, TerminalTestTypes.DENY, none);
+            expectDone(helper, Terminals.act(member.player(), terminal, TerminalTestTypes.PING, none), "a ping");
+            stand(helper, member, terminal, 6.5);
+            Terminals.act(member.player(), terminal, TerminalTestTypes.PING, none);
+        });
+        List<Component> refusals = List.of(
+                TerminalRefusal.NO_POWER.message(),
+                TerminalRefusal.NO_SUCH_ACTION.message(),
+                Component.literal("denied for the test"),
+                TerminalRefusal.TOO_FAR.message());
+        // The mock reads what it was sent on the ticks after.
+        helper.runAfterDelay(5, () -> {
+            MockPlayer member = pressed[0];
+            // The powering of the town may say things of its own on the bar.
+            List<Component> bar = member.actionBarMessages().stream()
+                    .filter(refusals::contains)
+                    .toList();
+            if (!bar.equals(refusals)) {
+                throw failure(helper, "the bar should tell each refusal once, got %s", member.actionBarMessages());
+            }
+            if (!pressed[1].payloadsOf(TerminalViewPayload.class).isEmpty()
+                    || !pressed[1].payloadsOf(TerminalClosedPayload.class).isEmpty()) {
+                throw failure(helper, "only the one who pressed is answered, the other got a view or a closed page");
+            }
+            List<TerminalView> views = member.payloadsOf(TerminalViewPayload.class).stream()
+                    .map(TerminalViewPayload::view)
+                    .toList();
+            List<Optional<Component>> told =
+                    views.stream().map(TerminalView::refusal).toList();
+            // One view for each press: the ping that was done says nothing, and out of reach there is none.
+            if (!told.equals(List.of(
+                    Optional.of(refusals.get(0)),
+                    Optional.of(refusals.get(1)),
+                    Optional.of(refusals.get(2)),
+                    Optional.empty()))) {
+                throw failure(helper, "each answer should carry its own refusal, got %s", told);
+            }
+            for (TerminalView view : views) {
+                if (view.opens()) {
+                    throw failure(helper, "the answer to a press opens no page, got %s", view);
+                }
+                if (!roundTrip(view).equals(view)) {
+                    throw failure(helper, "the view should survive the wire, got %s", roundTrip(view));
+                }
+            }
+            List<TerminalClosedPayload> closed = member.payloadsOf(TerminalClosedPayload.class);
+            if (!closed.equals(List.of(new TerminalClosedPayload(terminal)))) {
+                throw failure(helper, "only the press from out of reach closes the page, got %s", closed);
+            }
+            helper.succeed();
+        });
     }
 
     @GameTest

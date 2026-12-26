@@ -12,7 +12,6 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
-import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HoveredItemScreen;
@@ -60,14 +59,13 @@ import org.jspecify.annotations.Nullable;
  * certainly be refused; it never decides. The server checks every press and answers with the new view, which {@link
  * #update} takes in place.
  */
-public final class FuelPumpScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
+public final class FuelPumpScreen extends TerminalViewScreen implements HoveredItemScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_WIDTH = 70;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 6;
     private static final int PADS_WIDTH = 56;
 
-    private TerminalView view;
     private final Typewriter typewriter;
     private final List<CrtButton> buyButtons = new ArrayList<>();
     private @Nullable CrtButton fillButton;
@@ -79,8 +77,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     private int coolantLineY = -1;
 
     public FuelPumpScreen(TerminalView view) {
-        super(Component.translatable(typeOf(view).block().getDescriptionId()));
-        this.view = view;
+        super(Component.translatable(typeOf(view).block().getDescriptionId()), view, MARGIN);
         this.typewriter = typewriter(
                 Component.translatable("screen.deepcharter.fuel_pump.online", Money.format(price())),
                 new TypewriterSound());
@@ -99,12 +96,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     }
 
     @Override
-    public boolean accepts(TerminalView other) {
-        return view.pos().equals(other.pos()) && view.type().equals(other.type());
-    }
-
-    @Override
-    public void update(TerminalView newer) {
+    protected void update(TerminalView newer) {
         boolean podsChanged = !view.pods().equals(newer.pods())
                 || !view.feature(PadView.class)
                         .map(PadView::awake)
@@ -121,8 +113,14 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         return typewriter;
     }
 
-    /** The room the view's risk line takes under the header, which the text below it moves down by. */
-    private int noticeHeight() {
+    @Override
+    protected Optional<Component> keptOfGreeting() {
+        return Optional.of(Component.translatable("screen.deepcharter.fuel_pump.price", Money.format(price())));
+    }
+
+    /** The view's risk line, which the text below it moves down by. */
+    @Override
+    protected int noticeHeight() {
         return TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
     }
 
@@ -406,7 +404,8 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     /** PADS sits at the end of the account line, which moves down as the intro types out. */
     private void placePads(Rows rows) {
         if (padsButton != null) {
-            padsButton.setY(rows.account() - (BUTTON_HEIGHT - font.lineHeight) / 2);
+            // Beside a one-line intro its top edge would stand in the refusal's room.
+            padsButton.setY(Math.max(rows.account() - (BUTTON_HEIGHT - font.lineHeight) / 2, refusalBottom() + 1));
         }
     }
 
@@ -427,7 +426,8 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
             return new Rows(account, account + step, coolant - step, coolant, false);
         }
         int close = font.lineHeight + 1;
-        int top = intro + GAP / 2;
+        // Clear of the refusal's room, which starts lower under a notice.
+        int top = Math.max(intro + GAP / 2, refusalBottom() + 1);
         return new Rows(top, top + close, top, top + (1 + debtRows) * close, true);
     }
 

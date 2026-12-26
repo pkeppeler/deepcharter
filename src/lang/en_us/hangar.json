@@ -127,6 +127,7 @@
   "screen.deepcharter.hangar.paint.free": "FIRST COAT FREE. PICK A PAINT.",
   "screen.deepcharter.hangar.paint.no_pod": "PARK ONE OF YOUR CHARTER'S PODS IN THE HANGAR BAY OR BEFORE ITS DOOR TO PAINT IT.",
   "screen.deepcharter.hangar.paint.price": "REPAINT: $%s. PICK A PAINT.",
+  "screen.deepcharter.hangar.paint.price_kept": "REPAINT: $%s.",
   "screen.deepcharter.hangar.paint.unreadable": "%s'S PAINT IS FROM ANOTHER VERSION OF THE MOD.",
   "screen.deepcharter.hangar.paint.wears": "%s WEARS %s.",
   "screen.deepcharter.hangar.paint.wreck": "%s IS A WRECK: RESTORE IT TO PAINT IT.",

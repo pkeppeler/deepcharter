@@ -512,7 +512,7 @@ Swap **(c)**.
 
 ### Contract Terminal screen
 
-Source `client/charter/terminal/ContractScreen.java`; the one terminal that is online from the start. Refusal text colour at `ContractScreen.java:48`.
+Source `client/charter/terminal/ContractScreen.java`; the one terminal that is online from the start. A refused press is told under the header on every terminal's page, in the `refusalColor` of `theme/crt.json` (`client/terminal/TerminalViewScreen.java`).
 
 ![screen-contract-terminal](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-contract-terminal.png?raw=true)
 
