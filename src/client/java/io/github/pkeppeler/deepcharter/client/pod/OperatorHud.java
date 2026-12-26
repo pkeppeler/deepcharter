@@ -29,8 +29,8 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The operator's panel (#2164, #923), at the left of the screen, and the mark where a shot would land, both drawn only
- * for the player in a Badger's operator seat. The panel says which charge, flare or decoy the launcher holds, how many
+ * The operator's panel (#2164, #923), at the left of the screen, and the mark where a shot lands, both drawn only for
+ * the player in a Badger's operator seat. The panel says which charge, flare or decoy the launcher holds, how many
  * are left in the pack and what a flare or a decoy does, whether it is ready, reloading or would refuse the shot and why
  * ({@link ChargeLauncher#aim}, the sum the server makes), and what to press or where to aim instead. The mark stands at
  * the landing place, since the chase view has no crosshair and a shot falls as it flies. The panel stands where the
