@@ -13,7 +13,6 @@ import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.ConvoyNineFeature;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -63,8 +62,8 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "hauler-found" for #2550, as a crew meets it: the wreck locator names a Hauler, a ping near the
  * convoy is answered, a drowned pod is clicked and drilled, the node gives its Lymphium, and a Badger lifts the find
  * off the road. Then what they read: Okoro's log, the console with the longest price list at 320 x 240, and the upgrade
- * terminal with a bare Hauler and with a Badger. SHORTCUT: night vision, so that the clip can be followed; the stills of
- * "hauler-convoy" show the place as it is.
+ * terminal with a bare Hauler and with a Badger. SHORTCUT: night vision, so that the clip can be followed; the stills
+ * of "hauler-convoy" show the place as it is.
  */
 public class HaulerFoundScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 30;
@@ -107,8 +106,9 @@ public class HaulerFoundScenario extends EvidenceScenario {
         ClientWait.arrived(context, singleplayer.getServer());
         ClientWait.until(
                 context, "the Hauler at the head", client -> hauler(client).isPresent());
-        Vec3 head =
-                context.computeOnClient(client -> hauler(client).orElseThrow()).position();
+        Entity find = context.computeOnClient(client -> hauler(client).orElseThrow());
+        int found = find.getId();
+        Vec3 head = find.position();
         int badger = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = player(server);
             PodEntity pod = TestEntities.create(PodRegistry.BADGER, player.level());
@@ -160,7 +160,7 @@ public class HaulerFoundScenario extends EvidenceScenario {
             return top(level, basin, stop.x(), stop.z(), LayerBlocks.LYMPHIUM_NODE);
         });
         onFoot(context, singleplayer, node, "lymphium-node");
-        tow(context, singleplayer, badger, head);
+        tow(context, singleplayer, badger, found, head);
     }
 
     /** Walks up to {@code at}, reads its hint, and clicks it. */
@@ -181,20 +181,15 @@ public class HaulerFoundScenario extends EvidenceScenario {
     }
 
     /** The Badger over the head lifts the Hauler off the road, seen from beside. */
-    private void tow(ClientGameTestContext context, TestSingleplayerContext singleplayer, int badger, Vec3 head) {
+    private void tow(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, int badger, int found, Vec3 head) {
         put(singleplayer, GameType.CREATIVE, head.add(9, 6, 9), head.add(0, 4, 0));
         ClientWait.arrived(context, singleplayer.getServer());
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
             PodEntity tower = podOnServer(server, badger);
             tower.setPos(head.add(0, 8, 0));
-            PodEntity find = player
-                    .level()
-                    .getEntitiesOfClass(
-                            PodEntity.class, new AABB(head, head).inflate(3), pod -> pod.chassis() == Chassis.HAULER)
-                    .stream()
-                    .findFirst()
-                    .orElseThrow();
+            PodEntity find = podOnServer(server, found);
             PodTowing.attach(tower, find);
             player.startRiding(tower);
         });

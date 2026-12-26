@@ -10,11 +10,11 @@ package io.github.pkeppeler.deepcharter.pod;
  *                       nothing in the balance model
  * @param hullTimes      a Hauler's hull against any other chassis' with the same hull part. A pod with only its main
  *                       parts comes home from layer 4 on its hull, long before its hold is heavy, so without a hull
- *                       to match the lean a new Hauler earned 3% less than the Badger before it. With every part its dives are
- *                       half as long again, and this keeps the harm they take the same share of its hull
+ *                       to match the lean a new Hauler earned 3% less than the Badger before it. With every part its
+ *                       dives are half as long again, and this keeps the harm they take the same share of its hull
  */
 public record HaulerTuning(float oreWeightShare, float hullTimes) {
-    public static final HaulerTuning DEFAULT = new HaulerTuning(0.6f, 1.6f);
+    public static final HaulerTuning DEFAULT = new HaulerTuning(0.6f, 1.55f);
 
     public HaulerTuning {
         if (!(oreWeightShare > 0f && oreWeightShare < 1f)) {

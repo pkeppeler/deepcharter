@@ -123,7 +123,7 @@ upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first
 upgrade cargo_bay 2: $1,550, solo 60 min (50 to 70), straight down 50, crew of 4 first 46, all 70, straight down 42
 upgrade cargo_bay 3: $3,100, solo 190 min (155 to 240), straight down 70, crew of 4 first 175, all 200, straight down 65
 upgrade cargo_bay 4: $11,125, solo 290 min (240 to 350), straight down 135, crew of 4 first 280, all 300, straight down 120
-upgrade cargo_bay 5: $47,000, solo 390 min (320 to 460), crew of 4 first 360, all 390
+upgrade cargo_bay 5: $47,000, solo 390 min (320 to 460), crew of 4 first 370, all 390
 upgrade drill 1: $400, solo 6 min (5 to 16), straight down 6, crew of 4 first 6, all 10, straight down 6
 upgrade drill 2: $1,200, solo 46 min (38 to 54), straight down 36, crew of 4 first 36, all 48, straight down 22
 upgrade drill 3: $3,675, solo 220 min (175 to 260), straight down 85, crew of 4 first 190, all 220, straight down 75
@@ -140,7 +140,7 @@ upgrade hull 1: $500, solo 22 min (18 to 28), straight down 15, crew of 4 first 
 upgrade hull 2: $875, solo 32 min (28 to 40), straight down 22, crew of 4 first 18, all 38, straight down 18
 upgrade hull 3: $3,950, solo 220 min (180 to 270), straight down 65, crew of 4 first 200, all 230, straight down 58
 upgrade hull 4: $12,950, solo 310 min (260 to 360), straight down 120, crew of 4 first 290, all 310, straight down 105
-upgrade hull 5: $51,500, solo 410 min (350 to 490), crew of 4 first 390, all 420
+upgrade hull 5: $51,500, solo 410 min (350 to 490), crew of 4 first 390, all 410
 upgrade hull 6: $206,250, no built pod takes it
 upgrade engine 1: $600, solo 26 min (22 to 32), straight down 18, crew of 4 first 18, all 28, straight down 15
 upgrade engine 2: $1,250, solo 54 min (42 to 60), straight down 40, crew of 4 first 42, all 58, straight down 28
@@ -187,7 +187,7 @@ upgrade map_memory 1: $250, solo 6 min (5 to 7), crew of 4 first 6, all 6
 upgrade map_above 1: $750, solo 70 min (58 to 85), crew of 4 first 58, all 80
 upgrade map_outlines 1: $1,000, solo 90 min (75 to 105), crew of 4 first 70, all 100
 upgrade map_crew 1: $2,500, solo 165 min (135 to 210), crew of 4 first 150, all 175
-upgrade map_xray 1: $50,000, solo 400 min (340 to 470), crew of 4 first 370, all 400
+upgrade map_xray 1: $50,000, solo 400 min (340 to 470), crew of 4 first 380, all 400
 upgrade suit_heat 1: $450, solo 65 min (54 to 80), crew of 4 first 52, all 75
 upgrade suit_heat 2: $1,100, an extra, bought once nothing else is left
 upgrade suit_heat 3: $2,500, an extra, bought once nothing else is left
@@ -225,7 +225,7 @@ answer payoff cargo_bay 1: in layer 1, haul +19%, reach 0%, survive -10%, in a c
 answer payoff cargo_bay 2: in layer 1, haul +14%, reach 0%, survive -26%, in a crew of 4 +14% at most
 answer payoff cargo_bay 3: in layer 3, haul +13%, reach 0%, survive -14%, in a crew of 4 +12% at most
 answer payoff cargo_bay 4: in layer 4, haul +9.6%, reach 0%, survive -16%, in a crew of 4 +9.1% at most
-answer payoff cargo_bay 5: in layer 4, haul +8.0%, reach 0%, survive 0%, in a crew of 4 +8.0% at most
+answer payoff cargo_bay 5: in layer 4, haul +7.4%, reach 0%, survive 0%, in a crew of 4 +7.4% at most
 answer payoff drill 1: in layer 1, haul +9.6%, reach 0%, survive -4.7%, in a crew of 4 +9.6% at most
 answer payoff drill 2: in layer 2, haul +10%, reach 0%, survive -0.4%, in a crew of 4 +5.5% at most
 answer payoff drill 3: in layer 2, haul +6.0%, reach 0%, survive 0%, in a crew of 4 +3.6% at most
@@ -240,17 +240,17 @@ answer payoff hull 1: in layer 1, haul +12%, reach 0%, survive +134%, in a crew 
 answer payoff hull 2: in layer 1, haul +3.4%, reach 0%, survive +156%, in a crew of 4 +156% at most
 answer payoff hull 3: in layer 2, haul +19%, reach 0%, survive +164%, in a crew of 4 +120% at most
 answer payoff hull 4: in layer 3, haul +14%, reach 0%, survive +90%, in a crew of 4 +86% at most
-answer payoff hull 5: in layer 4, haul +0.5%, reach 0%, survive +53%, in a crew of 4 +53% at most
+answer payoff hull 5: in layer 4, haul +0.4%, reach 0%, survive +55%, in a crew of 4 +55% at most
 answer payoff engine 1: in layer 1, haul +25%, reach 0%, survive -20%, in a crew of 4 +17% at most
 answer payoff engine 2: in layer 2, haul +22%, reach 0%, survive -18%, in a crew of 4 +18% at most
 answer payoff engine 3: in layer 3, haul +25%, reach 0%, survive -24%, in a crew of 4 +25% at most
 answer payoff engine 4: in layer 3, haul +17%, reach 0%, survive 0%, in a crew of 4 +14% at most
-answer payoff engine 5: in layer 4, haul +5.3%, reach 0%, survive 0%, in a crew of 4 +5.3% at most
+answer payoff engine 5: in layer 4, haul +5.5%, reach 0%, survive 0%, in a crew of 4 +5.5% at most
 answer payoff radiator 1: in layer 2, haul +5.0%, reach 0%, survive +15%, in a crew of 4 +15% at most
 answer payoff radiator 2: in layer 2, haul +8.1%, reach 0%, survive +26%, in a crew of 4 +26% at most
 answer payoff radiator 3: in layer 3, haul +1.8%, reach 0%, survive +26%, in a crew of 4 +26% at most
 answer payoff radiator 4: in layer 4, haul +3.9%, reach 0%, survive +58%, in a crew of 4 +52% at most
-answer payoff radiator 5: in layer 4, haul +0.5%, reach 0%, survive +132%, in a crew of 4 +132% at most
+answer payoff radiator 5: in layer 4, haul +0.6%, reach 0%, survive +133%, in a crew of 4 +133% at most
 answer payoff brick_rack 1: in layer 2, haul 0%, reach 0%, survive +20%, in a crew of 4 +20% at most
 answer payoff liner 1: in layer 1, haul -6.3%, reach 0%, survive +154%, in a crew of 4 +76% at most
 answer payoff liner 2: in layer 2, haul +2.1%, reach 0%, survive +34%, in a crew of 4 +34% at most
@@ -261,7 +261,7 @@ answer payoff heat_shield 2: in layer 1, haul 0%, reach 0%, survive +14%, in a c
 answer payoff heat_shield 3: in layer 3, haul +8.9%, reach 0%, survive +97%, in a crew of 4 +97% at most
 answer payoff coolant 1: in layer 1, haul +1.8%, reach 0%, survive +203%, in a crew of 4 +70% at most
 answer payoff coolant 2: in layer 2, haul +7.3%, reach 0%, survive +44%, in a crew of 4 +44% at most
-answer payoff hauler restore: in layer 4, haul +12%, reach 0%, survive -11%, in a crew of 4 +12% at most
+answer payoff hauler restore: in layer 4, haul +12%, reach 0%, survive -1.4%, in a crew of 4 +12% at most
 answer payoff scanner 1: sight, stated and not measured
 answer payoff scanner 2: sight, stated and not measured
 answer payoff scanner 3: sight, stated and not measured
@@ -336,7 +336,7 @@ answer extras core for layer 2, one player: drill, hull, engine, fuel_tank, carg
 answer extras core for layer 3, one player: drill, engine, fuel_tank, cargo_bay, sounder; every other track is an extra
 answer extras core for layer 4, one player: drill, engine, fuel_tank, cargo_bay; every other track is an extra
 answer extras upgrades: 440 min for one player, 450 for a crew of 4
-answer extras everything, the tools too: 440 min for one player, 480 for a crew of 4
+answer extras everything, the tools too: 440 min for one player, 470 for a crew of 4
 assumption aim_seconds: 8, worth measuring
 assumption seen_per_taken: 2, worth measuring
 assumption bore_yield: 0.7

@@ -249,8 +249,9 @@ public enum UpgradeStat {
     }
 
     /**
-     * {@link #figure(int)} times {@code scale}, what the pod's chassis makes of it ({@link ChassisLean#of(UpgradeStat)}):
-     * a rescue tug's tank holds a share of a Mole's (#1627), a Hauler's hull is thicker (#2550).
+     * {@link #figure(int)} times {@code scale}, what the pod's chassis makes of it ({@link
+     * ChassisLean#of(UpgradeStat)}): a rescue tug's tank holds a share of a Mole's (#1627), a Hauler's hull is
+     * thicker (#2550).
      */
     public String figure(int tier, float scale) {
         float number =
